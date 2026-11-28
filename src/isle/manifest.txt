@@ -17,6 +17,7 @@ rules.js
 world.js
 isle.js
 tiers.js
+bite.js
 build.js
 xp.js
 ruins.js
