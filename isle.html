@@ -815,7 +815,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261128202252">
+<meta name="app-ver" content="20261128212756">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2772,6 +2772,7 @@ function reachOk(x, z) {
 function signSpot([ni, nj, a, b]) {
   for (const inn of [0.85, 1.4, 2.0]) for (const lat of [0.9, -0.9, 0, 1.6, -1.6]) { const x = ni * GS + a * (GS / 2 - inn) + (b ? lat : 0), z = nj * GS + b * (GS / 2 - inn) + (a ? lat : 0);
     if (!walkFree(x, z, 0.25) || MS.list.some((m) => !m.par && mesaIn(m, x, z, 0.9))) continue;
+    if (ruins.some((R) => Math.hypot(R.x - x, R.z - z) < 2.6)) continue; /* an old cottage's walls (ruins.js): Pip walks round them, and a sign tucked behind one is hard to get to */
     if (nodes.some((n) => !n.mesa && Math.hypot(n.x - x, n.z - z) < 0.8) || chests.some((c) => Math.hypot(c.x - x, c.z - z) < 1.3) || signs.some((s) => Math.hypot(s.x - x, s.z - z) < 1.6)) continue;
     if (reachOk(x, z)) return [x, z]; }
   return null;
@@ -2784,7 +2785,10 @@ function signWants() {
     if (A.lift) { if (mineS().g2) want.set('l:' + A.id, { kind: 'lift', A }); return; } /* the lift at the end of the mine (cave.js) */
     /* the owned square touching this area that is nearest its middle: the sign stands there, by the shared edge */
     const old = signs.find((s) => s.key === 'a:' + A.id); if (old && old.at) { used.add(old.at[0] + ',' + old.at[1]); want.set(old.key, { kind: 'area', A, at: old.at }); return; }
-    const C = []; areaSquares(A, (i, j) => DIRS.forEach(([a, b]) => { const ni = i - a, nj = j - b; if (!owned(ni, nj) || used.has(ni + ',' + nj)) return; C.push([ni, nj, a, b, Math.hypot(ni * GS - A.cx, nj * GS - A.cz)]); }));
+    /* never on a hidden world or in the mine (Leon, 2026-11-28: the sign for the Coral square east of the islet stood in the
+       Sea Garden, where Pip can't walk up to it): those are owned, but walled off or reached only by a ride */
+    const C = []; areaSquares(A, (i, j) => DIRS.forEach(([a, b]) => { const ni = i - a, nj = j - b; if (!owned(ni, nj) || used.has(ni + ',' + nj)) return;
+      const H = areaAt(ni * GS, nj * GS); if (H && (H.secret || H.cave)) return; C.push([ni, nj, a, b, Math.hypot(ni * GS - A.cx, nj * GS - A.cz)]); }));
     C.sort((p, q) => p[4] - q[4]);
     /* the nearest square where the sign can be walked to (Leon, 2026-11-27: "ensure all unlock points are accessible"): not behind a rock table, in a pond or on a cut-off strip of shore */
     let best = null; for (const c of C) { const at = signSpot(c); if (at) { best = [c[0], c[1], c[2], c[3], at[0], at[1]]; break; } }
