@@ -599,7 +599,7 @@ function isleStep(dt) {
   /* work the nearest ready thing within reach */
   hitT -= dt; giveT -= dt; pickHintT -= dt;
   let best = null, bd = 9;
-  nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if (d < 0.75 && d < bd) { bd = d; best = n; } });
+  nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if ((d < 0.75 || (biteTree(n) && d + NODE_R.tree < biteReach(n))) && d < bd) { bd = d; best = n; } }); /* a tree is worked from a step back (bite.js) */
   if (best && gated(best)) { if (pickHintT <= 0 && hitT <= 0) { pickHintT = 2.5; tierBounce(best); } best = null; } /* too weak a tool: it bounces off, and shows the tool it needs */
   if (best && canWork(best) && hitT <= 0 && !enSleep) {
     if (enHas(best.kind)) { hitT = best.kind === 'bush' || best.kind === 'grass' || best.kind === 'shroom' ? 0.5 : 0.55; workStart(best); enUse(best.kind); if (HEAVY[work.anim]) { hitT *= HEAVY[work.anim]; for (let k = 1; k < HEAVY[work.anim]; k++) enUse(best.kind); } }
@@ -843,11 +843,11 @@ function toolMove(w, u) {
     case 'axe3': { /* the bow saw: arms out front, three strokes back and forth, the body rocking along */
       const s = Math.sin(u * Math.PI * 6), k = Math.floor(u * 3);
       sfx('s' + k, 'swish', { gain: 0.22, f: 900 + k * 120 });
-      return { a: -1.4 + s * 0.28, b: -1.4 - s * 0.12, lean: 0.12 + s * 0.06, yaw: s * 0.14, at: 0.92 }; }
+      return { a: -0.98 + s * 0.22, b: -0.98 - s * 0.1, lean: 0.26 + s * 0.05, yaw: s * 0.14, hop: -0.05, at: 0.92 }; } /* low, at the foot of the trunk where it is bare (bite.js) */
     case 'axe4': { /* the great saw: Pip winds round to one side and sweeps it through the trunk in one long pull */
       let yaw; if (u < 0.42) yaw = -1.05 * ease(u / 0.42); else if (u < 0.62) yaw = -1.05 + 2.0 * ease((u - 0.42) / 0.2); else yaw = 0.95 * (1 - ease((u - 0.62) / 0.38));
       if (u > 0.42) sfx('s', 'whoosh', { gain: 0.25 });
-      return { a: -1.5, b: -1.45, lean: 0.1 + (u > 0.42 && u < 0.62 ? 0.12 : 0), yaw, at: 0.55 }; }
+      return { a: -1.05, b: -1.0, lean: 0.22 + (u > 0.42 && u < 0.62 ? 0.1 : 0), yaw, hop: -0.04, at: 0.55 }; }
     case 'pick2': { /* the mattock: Pip winds it back over the shoulder, turned a little to the side, and brings the wide blade down in one big blow */
       const m = toolHeavy(u, 3.05, 1.25); m.yaw = u < 0.62 ? -0.35 * ease(Math.min(1, u / 0.5)) : u < 0.7 ? -0.35 * (1 - (u - 0.62) / 0.08) : 0;
       if (u >= 0.6) sfx('w', 'whoosh', { gain: 0.18, f: 300 }); m.at = 0.7; return m; }
@@ -874,7 +874,7 @@ function workStep(dt) {
   if (!w.anim) w.anim = toolAnimFor(w.kind);
   const D = hand ? 0.48 : TOOL_ANIM_D[w.anim] || 0.5;
   w.t += dt / D; const u = Math.min(1, w.t);
-  pip.rotation.y = Math.atan2(n.x - pip.position.x, n.z - pip.position.z);
+  biteStep(w, dt); pip.rotation.y = workFace(n); /* a tree: stand back and turn so the blade meets the trunk (bite.js) */
   TOOL.axe.visible = w.kind === 'tree' || w.kind === 'planks'; TOOL.pick.visible = !byHand(w.kind) && NEED[w.kind] === 'pick'; TOOL.shovel.visible = !byHand(w.kind) && NEED[w.kind] === 'shovel'; TOOL.sickle.visible = !byHand(w.kind) && NEED[w.kind] === 'sickle';
   let a, b, lean, yaw = 0, hop = 0, shake = 0;
   if (hand) { const s = Math.sin(u * Math.PI * 2); a = -1.25 + s * 0.35; b = -1.25 - s * 0.35; lean = 0.18 * Math.sin(u * Math.PI); if (!w.hit && u > 0.5) { w.hit = true; if (n.st === 'ready') nodeHit(n); } }
