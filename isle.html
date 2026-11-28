@@ -815,7 +815,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261128204452">
+<meta name="app-ver" content="20261128212756">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2981,7 +2981,7 @@ function isleStep(dt) {
   /* work the nearest ready thing within reach */
   hitT -= dt; giveT -= dt; pickHintT -= dt;
   let best = null, bd = 9;
-  nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if (d < 0.75 && d < bd) { bd = d; best = n; } });
+  nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if ((d < 0.75 || (biteTree(n) && d + NODE_R.tree < biteReach(n))) && d < bd) { bd = d; best = n; } }); /* a tree is worked from a step back (bite.js) */
   if (best && gated(best)) { if (pickHintT <= 0 && hitT <= 0) { pickHintT = 2.5; tierBounce(best); } best = null; } /* too weak a tool: it bounces off, and shows the tool it needs */
   if (best && canWork(best) && hitT <= 0 && !enSleep) {
     if (enHas(best.kind)) { hitT = best.kind === 'bush' || best.kind === 'grass' || best.kind === 'shroom' ? 0.5 : 0.55; workStart(best); enUse(best.kind); if (HEAVY[work.anim]) { hitT *= HEAVY[work.anim]; for (let k = 1; k < HEAVY[work.anim]; k++) enUse(best.kind); } }
@@ -3225,11 +3225,11 @@ function toolMove(w, u) {
     case 'axe3': { /* the bow saw: arms out front, three strokes back and forth, the body rocking along */
       const s = Math.sin(u * Math.PI * 6), k = Math.floor(u * 3);
       sfx('s' + k, 'swish', { gain: 0.22, f: 900 + k * 120 });
-      return { a: -1.4 + s * 0.28, b: -1.4 - s * 0.12, lean: 0.12 + s * 0.06, yaw: s * 0.14, at: 0.92 }; }
+      return { a: -0.98 + s * 0.22, b: -0.98 - s * 0.1, lean: 0.26 + s * 0.05, yaw: s * 0.14, hop: -0.05, at: 0.92 }; } /* low, at the foot of the trunk where it is bare (bite.js) */
     case 'axe4': { /* the great saw: Pip winds round to one side and sweeps it through the trunk in one long pull */
       let yaw; if (u < 0.42) yaw = -1.05 * ease(u / 0.42); else if (u < 0.62) yaw = -1.05 + 2.0 * ease((u - 0.42) / 0.2); else yaw = 0.95 * (1 - ease((u - 0.62) / 0.38));
       if (u > 0.42) sfx('s', 'whoosh', { gain: 0.25 });
-      return { a: -1.5, b: -1.45, lean: 0.1 + (u > 0.42 && u < 0.62 ? 0.12 : 0), yaw, at: 0.55 }; }
+      return { a: -1.05, b: -1.0, lean: 0.22 + (u > 0.42 && u < 0.62 ? 0.1 : 0), yaw, hop: -0.04, at: 0.55 }; }
     case 'pick2': { /* the mattock: Pip winds it back over the shoulder, turned a little to the side, and brings the wide blade down in one big blow */
       const m = toolHeavy(u, 3.05, 1.25); m.yaw = u < 0.62 ? -0.35 * ease(Math.min(1, u / 0.5)) : u < 0.7 ? -0.35 * (1 - (u - 0.62) / 0.08) : 0;
       if (u >= 0.6) sfx('w', 'whoosh', { gain: 0.18, f: 300 }); m.at = 0.7; return m; }
@@ -3256,7 +3256,7 @@ function workStep(dt) {
   if (!w.anim) w.anim = toolAnimFor(w.kind);
   const D = hand ? 0.48 : TOOL_ANIM_D[w.anim] || 0.5;
   w.t += dt / D; const u = Math.min(1, w.t);
-  pip.rotation.y = Math.atan2(n.x - pip.position.x, n.z - pip.position.z);
+  biteStep(w, dt); pip.rotation.y = workFace(n); /* a tree: stand back and turn so the blade meets the trunk (bite.js) */
   TOOL.axe.visible = w.kind === 'tree' || w.kind === 'planks'; TOOL.pick.visible = !byHand(w.kind) && NEED[w.kind] === 'pick'; TOOL.shovel.visible = !byHand(w.kind) && NEED[w.kind] === 'shovel'; TOOL.sickle.visible = !byHand(w.kind) && NEED[w.kind] === 'sickle';
   let a, b, lean, yaw = 0, hop = 0, shake = 0;
   if (hand) { const s = Math.sin(u * Math.PI * 2); a = -1.25 + s * 0.35; b = -1.25 - s * 0.35; lean = 0.18 * Math.sin(u * Math.PI); if (!w.hit && u > 0.5) { w.hit = true; if (n.st === 'ready') nodeHit(n); } }
@@ -3570,6 +3570,44 @@ function toolShape(kind, t, L, tc) {
   q = new T.OctahedronGeometry(0.1, 0); q.scale(1, 0.9, 1.8); q.translate(0, -0.87, 0); L.push(fac(q, (cx, cy, cz, i) => new T.Color(i % 3 ? metal : '#e9fbff'), 1704));
 }
 const W3 = '#a8774f';
+/* ---- where Pip stands to chop or saw a tree, so the blade meets the trunk (Leon 2026-11-28: "hit target for the saw and
+   trees is off": Pip stood inside the pine and the saw cut the air beside it).
+   Every axe and saw is held in one hand, off to Pip's side, and reaches well ahead of Pip, so Pip cannot just walk up to the
+   trunk and face its middle. BITE is where the blade meets the wood at the moment of the hit, in Pip's own frame:
+   [to the side, ahead] in metres (measured from the swings in isle.js toolMove, tool scale and Pip's 0.8 body included).
+   Pip stands that far from the trunk, turned a little so the blade, not Pip's nose, lines up with it, and on the side of
+   the tree the camera sees, so a tree never hides Pip. ---- */
+const BITE = { axe1: [-0.36, 0.97], axe2: [-0.36, 0.97], axe3: [-0.34, 0.82], axe4: [0, 1.13] };
+const biteTree = (n) => n && n.kind === 'tree';
+/* how thick the trunk is where the blade bites: pines are slim, the big oaks (tier 2+) stout */
+function trunkR(n) { const pine = n.main.children.some((c) => c.userData && c.userData.pine); return (pine ? 0.07 : n.tier >= 2 ? 0.15 : 0.09) * n.full; }
+function biteOf(n) { const b = BITE[toolAnimFor(n.kind)] || BITE.axe1, ahead = b[1] + trunkR(n); return { d: Math.hypot(b[0], ahead), off: Math.atan2(b[0], ahead) }; }
+/* how far from a tree's middle Pip starts working it */
+const biteReach = (n) => biteOf(n).d + 0.3;
+/* which way Pip faces while working n: at the trunk, minus the turn that brings the blade onto it */
+function workFace(n) { const f = Math.atan2(n.x - pip.position.x, n.z - pip.position.z); return biteTree(n) ? f - biteOf(n).off : f; }
+/* the spot to work a tree from: the side Pip came from, swung round toward the camera if the tree stands between them */
+function workSpot(n) {
+  const B = biteOf(n), wrap = (v) => Math.atan2(Math.sin(v), Math.cos(v));
+  /* beside the tree as the camera sees it, so the blade shows in profile: not behind it (the tree hides Pip) and not
+     right in front (Pip's back hides the blade) */
+  let a = Math.atan2(pip.position.x - n.x, pip.position.z - n.z); const ac = Math.atan2(cam.position.x - n.x, cam.position.z - n.z), d = wrap(a - ac), sd = d < 0 ? -1 : 1;
+  a = ac + sd * Math.min(1.6, Math.max(1.1, Math.abs(d)));
+  /* the spot must be ground Pip can stand on (a tree by the shore, a cliff, a house): try round the tree, nearest first */
+  const v = new T.Vector3(), at = (a) => [n.x + Math.sin(a) * B.d, n.z + Math.cos(a) * B.d],
+    ok = (a) => { const [x, z] = at(a); v.set(x, 0, z); wClamp(v); return Math.hypot(v.x - x, v.z - z) < 0.03 && !nodes.some((o) => o !== n && o.st === 'ready' && Math.hypot(o.x - x, o.z - z) < (NODE_R[o.kind] || 0.4) + 0.15); };
+  for (let k = 0; k <= 12; k++) for (const s of k ? [1, -1] : [1]) { const b = a + s * k * 0.26; if (ok(b)) return at(b); }
+  return at(a);
+}
+/* each frame of work on a tree: step to the spot, unless the child is steering Pip somewhere else */
+function biteStep(w, dt) {
+  const n = w.n; if (!biteTree(n)) return;
+  if (!w.spot) w.spot = workSpot(n);
+  if (Math.hypot(target.x - n.x, target.z - n.z) > biteReach(n) + 0.1) return; /* heading away: let Pip go */
+  const [sx, sz] = w.spot, dx = sx - pip.position.x, dz = sz - pip.position.z, d = Math.hypot(dx, dz);
+  target.set(sx, 0, sz);
+  if (joy && d > 0.02) { const st = Math.min(d, dt * 2.5); pip.position.x += dx / d * st; pip.position.z += dz / d * st; } /* the stick resets the target each frame */
+}
 /* ---------- the build menu (Leon's idea list, 2026-11-23): make the camp better ----------
    A hammer button opens two picture cards: the tent (a bigger tent, then a little hut: more energy) and the campfire
    (benches, then a cooking pot: energy comes back faster). Each card shows the next look, what it does, and what it
