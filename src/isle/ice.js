@@ -5,15 +5,19 @@
    is frozen into the middle: the only way to stand beside it is to stop at the right rocks on the way.
    The lake is set per area (rules.js: ice, as { dx, dz, nx, nz, stop: [[col, row]], gem: [[col, row]] }; col 0 is west,
    row 0 is north). */
-const IC = { L: null, rest: null, s: null, seen: false };
+const IC = { lakes: [], L: null, rest: null, s: null, seen: false, bumpT: 0 };
+/* a lake may hold things that stop a slide and do something when bumped (frostquest.js): grid 2. A push block frozen into
+   the ice (pushblock.js) is grid 3. ICE_BUMP: (L, col, row) => ... runs when Pip's slide ends against one, or he pushes into it */
+const ICE_BUMP = [];
 const iceMat = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#2f6f8c', emissiveIntensity: 0.3, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.95 }); iceMat.userData = { noSnow: 1 };
 const iceCell = (L, x, z) => [Math.floor(x - L.x0), Math.floor(z - L.z0)];
 const iceIn = (L, c, r) => c >= 0 && r >= 0 && c < L.nx && r < L.nz;
-const iceBlock = (L, c, r) => iceIn(L, c, r) && L.grid[r * L.nx + c] === 1;
+const iceBlock = (L, c, r) => iceIn(L, c, r) && L.grid[r * L.nx + c] > 0; /* a rock, a brazier or a frozen block */
 const iceAt = (L, c, r) => [L.x0 + c + 0.5, L.z0 + r + 0.5];
 function iceFill(A, fresh) {
-  const D = A.ice; if (!D || IC.L) return;
-  const L = IC.L = { A, nx: D.nx, nz: D.nz, x0: A.cx + D.dx - D.nx / 2, z0: A.cz + D.dz - D.nz / 2, grid: new Uint8Array(D.nx * D.nz) }, g = new T.Group(); sc.add(g); L.g = g;
+  const D = A.ice; if (!D || IC.lakes.some((q) => q.A === A)) return;
+  const L = { A, nx: D.nx, nz: D.nz, x0: A.cx + D.dx - D.nx / 2, z0: A.cz + D.dz - D.nz / 2, grid: new Uint8Array(D.nx * D.nz) }, g = new T.Group(); sc.add(g); L.g = g; IC.lakes.push(L); if (!IC.L) IC.L = L;
+  (D.fire || []).forEach(([cc, r]) => { L.grid[r * D.nx + cc] = 2; });
   /* the sheet: pale ice with skate-like streaks and the squares scored faintly into it */
   const c = document.createElement('canvas'); c.width = D.nx * 96; c.height = D.nz * 96; const x = c.getContext('2d');
   const gr = x.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, '#d9f3fb'); gr.addColorStop(0.5, '#a9dcf0'); gr.addColorStop(1, '#c6ecf8'); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
@@ -42,27 +46,34 @@ function iceGot(n) {
 const iceKeep = (a, x, z) => !!a.ice && Math.abs(x - a.cx - a.ice.dx) < a.ice.nx / 2 + 1.0 && Math.abs(z - a.cz - a.ice.dz) < a.ice.nz / 2 + 1.0;
 /* from square (c, r) heading (dc, dr): the square the slide ends on, or null when it runs off the lake */
 function iceRun(L, c, r, dc, dr) { for (;;) { const nc = c + dc, nr = r + dr; if (!iceIn(L, nc, nr)) return { c, r, off: true }; if (iceBlock(L, nc, nr)) return { c, r, off: false }; c = nc; r = nr; } }
+const iceLakeOf = (id) => IC.lakes.find((L) => L.A.id === id) || null;
+/* the lake and the square a point is on, or null */
+function iceHere(x, z) { for (const L of IC.lakes) { const [c, r] = iceCell(L, x, z); if (iceIn(L, c, r)) return { L, c, r }; } return null; }
+function iceFreeze(L, c, r, on) { if (L && iceIn(L, c, r)) L.grid[r * L.nx + c] = on ? 3 : 0; }
+function iceBump(L, c, r) { if (!iceIn(L, c, r) || L.grid[r * L.nx + c] === 1 || IC.bumpT > 0) return; IC.bumpT = 0.4; ICE_BUMP.forEach((f) => f(L, c, r)); }
 function iceStep(dt) {
-  const L = IC.L; if (!L) return; const pp = pip.position;
-  if (L.pop) { L.pop = Math.min(1, L.pop + dt * 1.5); L.g.scale.y = L.pop; if (L.pop >= 1) L.pop = 0; return; }
-  if (!HAS[L.A.id] || inCave) return;
+  if (!IC.lakes.length) return; const pp = pip.position; IC.bumpT = Math.max(0, IC.bumpT - dt);
+  for (const L of IC.lakes) if (L.pop) { L.pop = Math.min(1, L.pop + dt * 1.5); L.g.scale.y = L.pop; if (L.pop >= 1) L.pop = 0; }
+  if (inCave) return;
   const S = IC.s;
   if (S) { /* sliding: straight on to where the run ends */
     const dx = S.to[0] - pp.x, dz = S.to[1] - pp.z, d = Math.hypot(dx, dz), st = 6.5 * dt; S.t -= dt;
     if (S.t <= 0 && S.off) { IC.s = null; return; } /* something on the shore is in the way (a signpost): the slide just ends there */
-    if (d <= st || S.t <= 0) { pp.x = S.to[0]; pp.z = S.to[1]; IC.s = null; IC.rest = S.off ? null : S.to; if (!S.off) { Snd.play('tock', { gain: 0.4, f: 320 }); splash(pp.x + S.dc * 0.4, 0.3, pp.z + S.dr * 0.4, 4); } }
+    if (d <= st || S.t <= 0) { pp.x = S.to[0]; pp.z = S.to[1]; IC.s = null; IC.rest = S.off ? null : { L: S.L, at: S.to }; if (!S.off) { Snd.play('tock', { gain: 0.4, f: 320 }); splash(pp.x + S.dc * 0.4, 0.3, pp.z + S.dr * 0.4, 4); if (S.hit) iceBump(S.L, S.hit[0], S.hit[1]); } }
     else { pp.x += dx / d * st; pp.z += dz / d * st; }
     pip.rotation.y = Math.atan2(S.dc, S.dr); target.set(pp.x, 0, pp.z); return;
   }
-  if (IC.rest && Math.hypot(pp.x - IC.rest[0], pp.z - IC.rest[1]) > 1.6) IC.rest = null; /* carried off (sleep, a travel mat) */
+  if (IC.rest && Math.hypot(pp.x - IC.rest.at[0], pp.z - IC.rest.at[1]) > 1.6) IC.rest = null; /* carried off (sleep, a travel mat) */
   const ix = target.x - pp.x, iz = target.z - pp.z, push = Math.hypot(ix, iz) > 0.15 && !enSleep;
-  let c, r;
-  if (IC.rest) { [c, r] = iceCell(L, IC.rest[0], IC.rest[1]); pp.x = IC.rest[0]; pp.z = IC.rest[1]; if (!push) { target.set(pp.x, 0, pp.z); return; } }
-  else { [c, r] = iceCell(L, pp.x, pp.z); if (!iceIn(L, c, r)) return; /* on the shore */
-    if (iceBlock(L, c, r)) { const [bx, bz] = iceAt(L, c, r), ox = pp.x - bx, oz = pp.z - bz; if (Math.abs(ox) > Math.abs(oz)) pp.x = bx + Math.sign(ox || 1) * 0.56; else pp.z = bz + Math.sign(oz || 1) * 0.56; return; } /* a rock right at the shore: no way in here */
+  let c, r, L;
+  if (IC.rest) { L = IC.rest.L; [c, r] = iceCell(L, IC.rest.at[0], IC.rest.at[1]); pp.x = IC.rest.at[0]; pp.z = IC.rest.at[1]; if (!push) { target.set(pp.x, 0, pp.z); return; } }
+  else { const H = iceHere(pp.x, pp.z); if (!H) return; /* on the shore */ L = H.L; c = H.c; r = H.r;
+    if (!HAS[L.A.id]) return;
+    if (iceBlock(L, c, r)) { const [bx, bz] = iceAt(L, c, r), ox = pp.x - bx, oz = pp.z - bz; if (Math.abs(ox) > Math.abs(oz)) pp.x = bx + Math.sign(ox || 1) * 0.56; else pp.z = bz + Math.sign(oz || 1) * 0.56; if (push) iceBump(L, c, r); return; } /* a rock right at the shore: no way in here */
     if (!push) return; }
+  if (!HAS[L.A.id]) return;
   const dc = Math.abs(ix) > Math.abs(iz) ? Math.sign(ix) : 0, dr = dc ? 0 : Math.sign(iz), E = iceRun(L, c, r, dc, dr);
-  if (!E.off && E.c === c && E.r === r) { if (IC.rest) target.set(pp.x, 0, pp.z); else { const [bx, bz] = iceAt(L, c, r); pp.x = bx - dc * 0.62; pp.z = bz - dr * 0.62; target.set(pp.x, 0, pp.z); } return; } /* a rock straight ahead: nothing happens */
-  const [tx, tz] = iceAt(L, E.c, E.r); const to = E.off ? [tx + dc * 0.9, tz + dr * 0.9] : [tx, tz]; IC.s = { to, off: E.off, dc, dr, t: Math.hypot(to[0] - pp.x, to[1] - pp.z) / 6.5 + 0.35 }; IC.rest = null; work = null;
+  if (!E.off && E.c === c && E.r === r) { iceBump(L, c + dc, r + dr); if (IC.rest) target.set(pp.x, 0, pp.z); else { const [bx, bz] = iceAt(L, c, r); pp.x = bx - dc * 0.62; pp.z = bz - dr * 0.62; target.set(pp.x, 0, pp.z); } return; } /* a rock straight ahead: nothing happens (a brazier lights) */
+  const [tx, tz] = iceAt(L, E.c, E.r); const to = E.off ? [tx + dc * 0.9, tz + dr * 0.9] : [tx, tz]; IC.s = { L, to, off: E.off, dc, dr, hit: E.off ? null : [E.c + dc, E.r + dr], t: Math.hypot(to[0] - pp.x, to[1] - pp.z) / 6.5 + 0.35 }; IC.rest = null; work = null;
   Snd.play('whoosh', { gain: 0.3, f: 520 }); if (!IC.seen) IC.seen = true;
 }

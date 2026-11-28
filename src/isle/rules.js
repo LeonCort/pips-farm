@@ -10,7 +10,11 @@ const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given
 /* the whole island from the start (Leon, 2026-11-28: "option to unlock the full island from the get go"): isle.html?open=1,
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
 const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+/* the puzzle island (Leon, 2026-11-28, from a design he liked: "solving opens the land, paying builds on it"): isle.html?quest=1,
+   picked on the start page. Its own save. The rest of the world is open as on the whole island; Winter is the test: past
+   its paid bridge no square is bought, each one rises when a puzzle on the land before it is solved (frostquest.js). */
+const ISLE_QUEST = !SHOW && !ISLE_OPEN && /[?&]quest=1\b/.test(location.search);
+const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_QUEST ? 'pip-isle-quest' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-2'; /* the map's version: a save made for another map starts over */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
@@ -22,6 +26,7 @@ const gCell = (x) => Math.round(x / GS);
    bridge from another area (x0, z0 to x1, z1), and drawn from the start so it can be seen across the water. chest: a tool inside. */
 /* the hidden worlds plug in here (secret.js says how) */
 const ISLE_STEPS = [], ISLE_KEEPS = [], ISLE_KEYS = [], ISLE_GATE = {}, SECRET_FILL = {}, ISLE_ICON = {};
+const ISLE_WALL = []; /* (x, z) => a value above 0 where Pip may not walk (open water in the puzzle island's crack, frostquest.js); walkSdf takes the largest */
 const NO_BASKET = true; /* nothing is carried on the island: Pip has no carrying frame on the back (engine/pip2.js) */
 const AREAS = [
   { id: 'h0', i: -1, j: -1, biome: 'home', start: 1 },
@@ -124,6 +129,18 @@ const RAFT = { e: [-14.95, 7.6], w: [-17.05, 16.4], x: -14.95, z: 7.6, on: true 
    2026-11-27): a friend, a wonder, a way on, or at least a treasure chest. It stands in the middle unless chestAt says where. */
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
+/* the puzzle island: Winter past its bridge is not bought (solve: the puzzle that raises it, frostquest.js). The first lake
+   gets three braziers in place of its crystal and new rocks; a second lake lies on w2 with a beacon in a nook of rocks. The
+   chests and finds that would stand on a puzzle move aside. (Every layout was checked with a small slide solver.) */
+if (ISLE_QUEST) {
+  const W = AREA_BY;
+  W.w0.ice = { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[4, 0], [3, 1], [5, 3], [0, 4], [4, 4], [3, 5]], fire: [[2, 3, 'A'], [3, 3, 'B'], [4, 3, 'C']] };
+  W.w2.ice = { dx: 0, dz: -1.5, nx: 7, nz: 6, stop: [[0, 0], [5, 0], [4, 1], [6, 1], [0, 2], [2, 3], [5, 4]], fire: [[5, 1, 'K']] };
+  W.w1.solve = 'braziers'; W.w2.solve = 'bell'; W.w3.solve = 'beacon'; W.w4.solve = 'plates';
+  ['w1', 'w2', 'w3', 'w4'].forEach((id) => { delete W[id].cost; });
+  W.w2.chestAt = [-4.4, 4.4]; W.w2.finds = [['frostflower', -4.6, -4.6], ['frostflower', 4.6, 4.6]];
+  W.w3.chestAt = [-1.2, 3.4];
+}
 /* what each biome looks like: a tint over the grass */
 const BIOME_BEACH = { ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
 const BIOME_TINT = { home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
@@ -147,6 +164,17 @@ if (ISLE_OPEN) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) s = fresh();
   const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret) I.areas[a.id] = 1; });
+  I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
+  I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
+  I.bld = I.bld || { tent: 1, fire: 1 }; ['torch', 'scooter'].forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
+  I.seen = I.seen || {}; I.seen.torch = 1; I.seen.scooter = 1; s.moved = true;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
+/* the puzzle island: the world is open as above, all but Winter. A new game starts with enough in the stores for Winter's
+   bridge, and Pip starts at its foot (frostquest.js), so the test begins where the change is. */
+if (ISLE_QUEST) try {
+  let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) { s = fresh(); s.isle.store = { log: 90, stone: 70, berry: 40, crystal: 16 }; }
+  const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret && a.id[0] !== 'w') I.areas[a.id] = 1; });
   I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
   I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
   I.bld = I.bld || { tent: 1, fire: 1 }; ['torch', 'scooter'].forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
@@ -242,6 +270,7 @@ function walkSdf(x, z, m) {
     if (RAFT.on) d = Math.min(d, Math.hypot(x - RAFT.x, z - RAFT.z) - 0.85); }
   if (HAS.r5 && z > 30) for (const q of HERON.pads) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); /* the giant lily pads round Heron Isle */
   if (HAS.e0 && x > 21 && z > 21) d = Math.max(d, -emberLava(x, z) - 0.2, EMBER.cone[2] - Math.hypot(x - EMBER.cone[0], z - EMBER.cone[1]) - 0.2); /* lava and the volcano are no ground to walk on */
+  for (const f of ISLE_WALL) d = Math.max(d, f(x, z));
   return d;
 }
 /* keep a point where Pip may walk: slide it down the slope of walkSdf; if that finds nothing, pull it back toward Pip */
@@ -334,6 +363,18 @@ const TRAILS = [
   [[31.4, 31.7], [32.2, 30], [34.4, 29.6], [37, 30], [41, 30.4], [45, 29.4], [48.5, 28.6], [50.4, 28]],
   [[34.4, 29.8], [34.2, 33], [32.8, 35.4], [31, 37.6], [30.2, 38.4]], [[32.8, 35.4], [36, 35.2], [39.6, 36.2], [43, 38.6], [43.6, 41]]
 ];
+/* the puzzle island: the boards' places (frostquest.js) keep a straight coast, and the trails, the tower and the houses
+   that would cross a puzzle go round it */
+const QUEST_AT = { crack: { x0: 22.2, z0: -38.4 }, yard: { x0: 34.6, z0: -37.6 }, ring: { x: 37.5, z: -45.5 }, lens: [43.4, -44.2], totem: [30.8, -24.7] };
+if (ISLE_QUEST) {
+  COAST.keep.push([25.7, -35.9, 3.8], [37.6, -35.1, 3.6], [37.5, -44, 3.2], [40, -21.5, 4.8]);
+  TRAILS.forEach((L, k) => { const has = (x, z) => L.some((q) => q[0] === x && q[1] === z);
+    if (has(27.8, -28.2) && has(28.8, -36.4)) TRAILS[k] = [[27.8, -28.2], [30.2, -30.6], [30.9, -32.6]];
+    else if (has(36, -17) && has(38.4, -38.5)) TRAILS[k] = [[23.2, -16.2], [27, -15.3], [32, -15.5], [36, -16.6], [44.6, -17.2], [44.8, -24], [41, -26.8], [38, -28], [37.6, -32.2], [41.2, -35.6], [41, -39], [40.5, -43]];
+    else if (has(39.4, -33.8)) TRAILS[k] = [[37.6, -32.2], [40.8, -32.1], [41.8, -33.5], [43.2, -32.3], [46.6, -32], [49.6, -32]]; });
+  const H = HAMLET_AT.tower; H.h[1] = [23.8, -28.2]; H.more[0] = [45, -25]; H.more[1] = [43, -37]; H.more[2] = [36.6, -27.4];
+  LOOP_SITES.tower.mx = 1.4; LOOP_SITES.tower.mz = -1.6;
+}
 TRAILS.forEach((L) => { for (let k = 0; k + 1 < L.length; k++) ISLAND.roads.push([L[k][0], L[k][1], L[k + 1][0], L[k + 1][1], 0.4, 1, 1]); });
 /* how far a point is from the nearest trail, and the nearest point on one */
 function trailNear(x, z) { let bd = 1e9, bp = null; for (const L of TRAILS) for (let k = 0; k + 1 < L.length; k++) { const ax = L[k][0], az = L[k][1], dx = L[k + 1][0] - ax, dz = L[k + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < bd) { bd = d; bp = [px, pz, dx, dz]; } } return { d: bd, p: bp }; }

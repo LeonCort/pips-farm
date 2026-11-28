@@ -401,7 +401,7 @@ function signSpot([ni, nj, a, b]) {
 function signWants() {
   const want = new Map(), used = new Set();
   AREAS.forEach((A) => {
-    if (A.secret || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return;
+    if (A.secret || A.solve || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return; /* solve: raised by a puzzle, never bought (frostquest.js) */
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }
     if (A.lift) { if (mineS().g2) want.set('l:' + A.id, { kind: 'lift', A }); return; } /* the lift at the end of the mine (cave.js) */
     /* the owned square touching this area that is nearest its middle: the sign stands there, by the shared edge */
@@ -649,7 +649,7 @@ function isleInit() {
   chests.forEach((c) => { c.pop = 1; c.g.scale.setScalar(1); });
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); spotInit(); giftSync(false);
   isleSigns();
-  pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
+  pip.position.set(0, 0, 0.4); if (ISLE_QUEST) pip.position.set(HAS.w0 ? 24.4 : 15.6, 0, -16); /* the puzzle island starts by Winter's bridge */ target.copy(pip.position); camFocus.copy(pip.position);
   dog.g.position.set(-1.2, 0, -0.6); petsInit();
 }
 function isleTest() {

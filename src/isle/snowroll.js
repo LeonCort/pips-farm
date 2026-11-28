@@ -10,7 +10,7 @@ const SNOW_ISLE = (A) => A && !A.secret && A.id[0] === 'w';
 const snowS = () => state.isle.snow || (state.isle.snow = { day: -1, done: {} });
 const SNOW_R0 = 0.22, SNOW_BIG = 0.62, SNOW_GROW = 0.035; /* radius at start, radius that breaks the ice, growth per metre */
 function snowFree(A, x, z, r) {
-  if (areaAt(x, z) !== A || walkSdf(x, z) > -1.4 || campNear(x, z, 1.6)) return false;
+  if (areaAt(x, z) !== A || walkSdf(x, z) > -1.4 || campNear(x, z, 1.6) || ISLE_KEEPS.some((f) => f(A, x, z)) || iceKeep(A, x, z)) return false;
   return !nodes.some((n) => n.st !== 'gone' && Math.hypot(n.x - x, n.z - z) < r + (n.kind === 'tree' ? 0.8 : 0));
 }
 function snowPick(A, salt, far) {
