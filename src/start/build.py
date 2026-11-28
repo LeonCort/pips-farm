@@ -75,7 +75,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   picks += '<a class="pick sbx" data-go="go" href="bondgard.html?sandbox=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Sandl\u00e5da: allt \u00e4r redan k\u00f6pt"><span class="disc">' + RAINBOW + '</span>Sandl\u00e5da</a>';
   /* the whole island from the start: its own save too (isle.html?open=1, rules.js) */
   picks += '<a class="pick sbx" data-go="go" href="isle.html?open=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Hela \u00f6n: alla \u00f6ar \u00e4r redan \u00f6ppna"><span class="disc">' + ISLES + '</span>Hela \u00f6n</a>';
-  /* the Winter puzzle island: its own save (isle.html?quest=1, rules.js and frostquest.js) */
+  /* the Winter puzzle island: its own save (isle.html?quest=1, rules.js and lab.js) */
   picks += '<a class="pick sbx" data-go="go" href="isle.html?quest=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Pussel\u00f6n: l\u00f6s pusslen s\u00e5 stiger vinter\u00f6arna upp"><span class="disc">' + QUEST + '</span>Pussel\u00f6n</a>';
   el.insertAdjacentHTML('beforeend', '<div class="stand">' + (me.pet === 'none' ? '' : '<div class="who pet" style="width:clamp(60px,11vh,96px)">' + PipsScene.petSVG(me.pet) + '</div>') + '<div class="who pip" style="width:clamp(54px,10vh,86px)">' + PipsScene.pipSVG(me.av, true) + '</div></div><nav class="picks three four' + (has ? ' five' : '') + '">' + picks + '</nav>');
   var going = false;

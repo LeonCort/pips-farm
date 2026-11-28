@@ -68,7 +68,7 @@ function mapDraw() {
   const sea = x.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#7fcbe8'); sea.addColorStop(1, '#5fb4dc'); x.fillStyle = sea; x.fillRect(0, 0, W, H);
   x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; for (let k = 0; k < 46; k++) { const wx = hash(k, 301) * W, wz = hash(k, 302) * H; x.beginPath(); x.moveTo(wx - 14, wz); x.quadraticCurveTo(wx - 7, wz - 7, wx, wz); x.quadraticCurveTo(wx + 7, wz + 7, wx + 14, wz); x.stroke(); }
   const buy = {}; signs.forEach((s) => { if (s.A) buy[s.A.id] = 1; });
-  const sq = (A, grow, r) => { const [px, pz] = mapXY(A.cx - 6 - grow, A.cz - 6 - grow); x.beginPath(); x.roundRect(px, pz, (12 + grow * 2) * S, (12 + grow * 2) * S, r * S); };
+  const sq = (A, grow, r) => { const h = areaHalf(A); const [px, pz] = mapXY(A.cx - h - grow, A.cz - h - grow); x.beginPath(); x.roundRect(px, pz, (2 * h + grow * 2) * S, (2 * h + grow * 2) * S, r * S); };
   /* owned land with its real, wandering coast: a dark edge, a sand rim, then the island's own colour; ponds stay sea */
   x.drawImage(mapLand(), 0, 0);
   /* land Pip does not own yet */
@@ -107,7 +107,7 @@ function mapDraw() {
   /* something to pay for here */
   signs.forEach((s) => { if (s.A || s.x == null) return; const [px, pz] = mapXY(s.x, s.z); x.beginPath(); x.arc(px, pz, 11, 0, 7); x.fillStyle = '#f4b23a'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#6e4426'; x.stroke(); x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); });
   mapStars(x);
-  if (typeof questClouds === 'function') questClouds(x); /* the puzzle island: clouds over the squares Pip has not set foot on (frostquest.js) */
+  if (typeof questClouds === 'function') questClouds(x); /* the puzzle island: clouds over the squares Pip has not set foot on (lab.js) */
   /* where Pip is */
   const P = inCave ? [AREA_BY.cave.cx, AREA_BY.cave.cz] : [pip.position.x, pip.position.z], [qx, qz] = mapXY(P[0], P[1]);
   MP.pip.style.left = (qx / W * 100) + '%'; MP.pip.style.top = (qz / H * 100) + '%';

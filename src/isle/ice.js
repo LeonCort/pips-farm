@@ -6,7 +6,7 @@
    The lake is set per area (rules.js: ice, as { dx, dz, nx, nz, stop: [[col, row]], gem: [[col, row]] }; col 0 is west,
    row 0 is north). */
 const IC = { lakes: [], L: null, rest: null, s: null, seen: false, bumpT: 0 };
-/* a lake may hold things that stop a slide and do something when bumped (frostquest.js): grid 2. A push block frozen into
+/* a lake may hold things that stop a slide and do something when bumped (lab.js): grid 2. A push block frozen into
    the ice (pushblock.js) is grid 3. ICE_BUMP: (L, col, row) => ... runs when Pip's slide ends against one, or he pushes into it */
 const ICE_BUMP = [];
 const iceMat = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#2f6f8c', emissiveIntensity: 0.3, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.95 }); iceMat.userData = { noSnow: 1 };

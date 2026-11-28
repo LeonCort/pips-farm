@@ -10,9 +10,8 @@ const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given
 /* the whole island from the start (Leon, 2026-11-28: "option to unlock the full island from the get go"): isle.html?open=1,
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
 const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
-/* the puzzle island (Leon, 2026-11-28, from a design he liked: "solving opens the land, paying builds on it"): isle.html?quest=1,
-   picked on the start page. Its own save. The rest of the world is open as on the whole island; Winter is the test: past
-   its paid bridge no square is bought, each one rises when a puzzle on the land before it is solved (frostquest.js). */
+/* the Winter ice lab (Leon, 2026-11-28: movement and height are the core): isle.html?quest=1, picked on the start page as
+   "Pusselön". Its own save, and its own small world: Home and five Winter areas of 5 x 5 squares (lab.js, labmaps.js). */
 const ISLE_QUEST = !SHOW && !ISLE_OPEN && /[?&]quest=1\b/.test(location.search);
 const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_QUEST ? 'pip-isle-quest' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
@@ -26,7 +25,7 @@ const gCell = (x) => Math.round(x / GS);
    bridge from another area (x0, z0 to x1, z1), and drawn from the start so it can be seen across the water. chest: a tool inside. */
 /* the hidden worlds plug in here (secret.js says how) */
 const ISLE_STEPS = [], ISLE_KEEPS = [], ISLE_KEYS = [], ISLE_GATE = {}, SECRET_FILL = {}, ISLE_ICON = {};
-const ISLE_WALL = []; /* (x, z) => a value above 0 where Pip may not walk (open water in the puzzle island's crack, frostquest.js); walkSdf takes the largest */
+const ISLE_WALL = []; /* (x, z) => a value above 0 where Pip may not walk (open water in the puzzle island's crack, lab.js); walkSdf takes the largest */
 const NO_BASKET = true; /* nothing is carried on the island: Pip has no carrying frame on the back (engine/pip2.js) */
 const AREAS = [
   { id: 'h0', i: -1, j: -1, biome: 'home', start: 1 },
@@ -97,6 +96,15 @@ const AREAS = [
   { id: 'cave6', i: -4, j: 10, biome: 'cave', cave: 1, secret: 1 }, /* the glow cavern */
   { id: 'cave7', i: -1, j: 13, biome: 'cave', cave: 1, secret: 1 } /* the Crystal Cathedral, under the lake */
 ];
+/* the ice lab's Winter (?quest=1): four big areas of 5 by 5 squares and a small last one, north of Home over a bridge.
+   They rise when the area before them is solved (lab.js); only the bridge is paid. */
+const LAB_AREAS = [ /* the Winter ice lab (lab.js, labmaps.js): areas of 5 x 5 squares; only the first is bought, a bell raises each next one */
+  { id: 'wa', i: -2, j: -8, n: 5, biome: 'snow', cost: { log: 20, stone: 10 }, bridge: { from: 'h0', x0: 0, z0: -6.4, x1: 0, z1: -13.6 } },
+  { id: 'wb', i: 3, j: -8, n: 5, biome: 'snow', solve: 'lab' },
+  { id: 'wc', i: 3, j: -13, n: 5, biome: 'snow', solve: 'lab' },
+  { id: 'wd', i: -2, j: -13, n: 5, biome: 'snow', solve: 'lab' },
+  { id: 'we', i: -7, j: -13, n: 5, biome: 'snow', solve: 'lab' }
+];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
    The stone island: the mine and its lift are the first way there; after that a bridge runs to the west meadow. */
@@ -128,19 +136,13 @@ const RAFT = { e: [-14.95, 7.6], w: [-17.05, 16.4], x: -14.95, z: 7.6, on: true 
 /* a square's chest: a tool (a word) or a treasure (what is inside). Every square holds something worth the price (Leon,
    2026-11-27): a friend, a wonder, a way on, or at least a treasure chest. It stands in the middle unless chestAt says where. */
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
-const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
-/* the puzzle island: Winter past its bridge is not bought (solve: the puzzle that raises it, frostquest.js). The first lake
-   gets three braziers in place of its crystal and new rocks; a second lake lies on w2 with a beacon in a nook of rocks. The
-   chests and finds that would stand on a puzzle move aside. (Every layout was checked with a small slide solver.) */
-if (ISLE_QUEST) {
-  const W = AREA_BY;
-  W.w0.ice = { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[4, 0], [3, 1], [5, 3], [0, 4], [4, 4], [3, 5]], fire: [[2, 3, 'A'], [3, 3, 'B'], [4, 3, 'C']] };
-  W.w2.ice = { dx: 0, dz: -1.5, nx: 7, nz: 6, stop: [[0, 0], [5, 0], [4, 1], [6, 1], [0, 2], [2, 3], [5, 4]], fire: [[5, 1, 'K']] };
-  W.w1.solve = 'braziers'; W.w2.solve = 'bell'; W.w3.solve = 'beacon'; W.w4.solve = 'plates';
-  ['w1', 'w2', 'w3', 'w4'].forEach((id) => { delete W[id].cost; });
-  W.w2.chestAt = [-4.4, 4.4]; W.w2.finds = [['frostflower', -4.6, -4.6], ['frostflower', 4.6, 4.6]];
-  W.w3.chestAt = [-1.2, 3.4];
-}
+/* the ice lab (Leon, 2026-11-28: "3x3 is too small now, we need to go 5x5"): the start pick Pusselön (?quest=1) keeps only
+   Home and the mine, and lays out a Winter of big areas, five squares across (20 m), to try the ice lanes (lab.js) */
+const LAB_GONE = {}; /* the areas the lab leaves out still answer AREA_BY (their places, nothing more), so code that looks one up keeps working */
+if (ISLE_QUEST) { for (let k = AREAS.length - 1; k >= 0; k--) if (!/^(h\d|cave)/.test(AREAS[k].id)) { const a = AREAS.splice(k, 1)[0]; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; LAB_GONE[a.id] = a; } AREAS.push(...LAB_AREAS); }
+/* half the width of an area: 6 m for the usual 3 by 3 squares, 10 m for a lab area of 5 by 5 */
+const areaHalf = (a) => GS * (a.n || 3) / 2;
+const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + ((a.n || 3) - 1) / 2) * GS; a.cz = (a.j + ((a.n || 3) - 1) / 2) * GS; }); Object.keys(LAB_GONE).forEach((id) => { if (!AREA_BY[id]) AREA_BY[id] = LAB_GONE[id]; });
 /* what each biome looks like: a tint over the grass */
 const BIOME_BEACH = { ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
 const BIOME_TINT = { home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
@@ -150,7 +152,7 @@ const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_A
 const HAS = {}; /* areas owned */
 /* ?new=1 starts a new island (for testing) */
 try { if (/[?&]new=1/.test(location.search)) localStorage.removeItem(SAVE_KEY); } catch (e) {}
-function areaSquares(a, f) { for (let i = a.i; i < a.i + 3; i++) for (let j = a.j; j < a.j + 3; j++) { if (a.holes && a.holes.some((h) => h[0] === i - a.i && h[1] === j - a.j)) continue; f(i, j); } }
+function areaSquares(a, f) { const n = a.n || 3; for (let i = a.i; i < a.i + n; i++) for (let j = a.j; j < a.j + n; j++) { if (a.holes && a.holes.some((h) => h[0] === i - a.i && h[1] === j - a.j)) continue; f(i, j); } }
 function areaMark(a) { HAS[a.id] = 1; areaSquares(a, (i, j) => { WALK[gIdx(i, j)] = 1; if (!a.cave) LAND[gIdx(i, j)] = 1; }); if (typeof seaShoreDirty === 'function') seaShoreDirty(); }
 AREAS.forEach((a, k) => { areaSquares(a, (i, j) => { AREA_AT[gIdx(i, j)] = k; if (a.bridge || a.lift) LAND[gIdx(i, j)] = 1; /* the mine is not land: from outside there is only sea there (Leon 2026-11-28: the mine must not be seen from the shores) */ }); });
 if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cave) I.areas[a.id] = 1; }); I.ruins = { h3: 1, s1: 1, w1: 1 }; I.folk = { smith: 3, baker: 3, mason: 3, knitter: 3, miner: 3 };
@@ -169,16 +171,12 @@ if (ISLE_OPEN) try {
   I.bld = I.bld || { tent: 1, fire: 1 }; ['torch', 'scooter'].forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
   I.seen = I.seen || {}; I.seen.torch = 1; I.seen.scooter = 1; s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
-/* the puzzle island: the world is open as above, all but Winter. A new game starts with enough in the stores for Winter's
-   bridge, and Pip starts at its foot (frostquest.js), so the test begins where the change is. */
+/* the ice lab: Home is open (all four parts), Winter waits past its bridge, and a new game starts with enough for it */
 if (ISLE_QUEST) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
-  if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) { s = fresh(); s.isle.store = { log: 90, stone: 70, berry: 40, crystal: 16 }; }
-  const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret && a.id[0] !== 'w') I.areas[a.id] = 1; });
-  I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
-  I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
-  I.bld = I.bld || { tent: 1, fire: 1 }; ['torch', 'scooter'].forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
-  I.seen = I.seen || {}; I.seen.torch = 1; I.seen.scooter = 1; s.moved = true;
+  if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) { s = fresh(); s.isle.store = { log: 40, stone: 30, berry: 20, crystal: 6 }; }
+  const I = s.isle; I.areas = I.areas || {}; ['h0', 'h1', 'h2', 'h3'].forEach((id) => { I.areas[id] = 1; });
+  I.tools = Object.assign(I.tools || {}, { pick: 1, bag: 1 }); I.seen = I.seen || {}; s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 (function () {
   let I = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.isle && s.isle.map === MAP_V) I = s.isle; } catch (e) {}
@@ -363,18 +361,6 @@ const TRAILS = [
   [[31.4, 31.7], [32.2, 30], [34.4, 29.6], [37, 30], [41, 30.4], [45, 29.4], [48.5, 28.6], [50.4, 28]],
   [[34.4, 29.8], [34.2, 33], [32.8, 35.4], [31, 37.6], [30.2, 38.4]], [[32.8, 35.4], [36, 35.2], [39.6, 36.2], [43, 38.6], [43.6, 41]]
 ];
-/* the puzzle island: the boards' places (frostquest.js) keep a straight coast, and the trails, the tower and the houses
-   that would cross a puzzle go round it */
-const QUEST_AT = { crack: { x0: 22.2, z0: -38.4 }, yard: { x0: 34.6, z0: -37.6 }, ring: { x: 37.5, z: -45.5 }, lens: [43.4, -44.2], totem: [30.8, -24.7] };
-if (ISLE_QUEST) {
-  COAST.keep.push([25.7, -35.9, 3.8], [37.6, -35.1, 3.6], [37.5, -44, 3.2], [40, -21.5, 4.8]);
-  TRAILS.forEach((L, k) => { const has = (x, z) => L.some((q) => q[0] === x && q[1] === z);
-    if (has(27.8, -28.2) && has(28.8, -36.4)) TRAILS[k] = [[27.8, -28.2], [30.2, -30.6], [30.9, -32.6]];
-    else if (has(36, -17) && has(38.4, -38.5)) TRAILS[k] = [[23.2, -16.2], [27, -15.3], [32, -15.5], [36, -16.6], [44.6, -17.2], [44.8, -24], [41, -26.8], [38, -28], [37.6, -32.2], [41.2, -35.6], [41, -39], [40.5, -43]];
-    else if (has(39.4, -33.8)) TRAILS[k] = [[37.6, -32.2], [40.8, -32.1], [41.8, -33.5], [43.2, -32.3], [46.6, -32], [49.6, -32]]; });
-  const H = HAMLET_AT.tower; H.h[1] = [23.8, -28.2]; H.more[0] = [45, -25]; H.more[1] = [43, -37]; H.more[2] = [36.6, -27.4];
-  LOOP_SITES.tower.mx = 1.4; LOOP_SITES.tower.mz = -1.6;
-}
 TRAILS.forEach((L) => { for (let k = 0; k + 1 < L.length; k++) ISLAND.roads.push([L[k][0], L[k][1], L[k + 1][0], L[k + 1][1], 0.4, 1, 1]); });
 /* how far a point is from the nearest trail, and the nearest point on one */
 function trailNear(x, z) { let bd = 1e9, bp = null; for (const L of TRAILS) for (let k = 0; k + 1 < L.length; k++) { const ax = L[k][0], az = L[k][1], dx = L[k + 1][0] - ax, dz = L[k + 1][1] - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1), px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz); if (d < bd) { bd = d; bp = [px, pz, dx, dz]; } } return { d: bd, p: bp }; }

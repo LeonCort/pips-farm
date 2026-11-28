@@ -72,7 +72,8 @@ glass.js
 cathedral.js
 ice.js
 pushblock.js
-frostquest.js
+labmaps.js
+lab.js
 marsh.js
 coral.js
 ember.js
