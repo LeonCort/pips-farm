@@ -77,5 +77,5 @@ function mesaStep(dt) {
   /* walls: the tables standing on this level; and the rim of the one Pip is on */
   MS.list.forEach((m) => { if (m.par !== on || m.pop) return; mesaOut(m, pp, 0.3); if (state.ctrl !== 'tap') mesaOut(m, target, 0.05); });
   if (on) { const hx = on.w / 2 - 0.32, hz = on.d / 2 - 0.32; pp.x = clamp(pp.x, on.x - hx, on.x + hx); pp.z = clamp(pp.z, on.z - hz, on.z + hz); target.x = clamp(target.x, on.x - hx - 0.4, on.x + hx + 0.4); target.z = clamp(target.z, on.z - hz - 0.4, on.z + hz + 0.4); pp.y = mesaTop(on); }
-  else if (pp.y !== 0 && !inCave) pp.y = 0;
+  else if (pp.y !== 0 && !inCave && !(typeof labAt === 'function' && labAt(pp.x, pp.z))) pp.y = 0; /* the ice lab's levels keep their own height (lab.js) */
 }

@@ -25,7 +25,7 @@ ISLE_ICON.crampons = (x) => { x.lineWidth = 3; x.strokeStyle = PAL.ink; x.save()
   x.restore(); };
 ISLE_ICON.labreset = (x) => { x.lineWidth = 5; x.strokeStyle = '#2f78a8'; x.beginPath(); x.arc(0, 0, 14, -2.6, 2.2); x.stroke(); x.fillStyle = '#2f78a8'; x.beginPath(); x.moveTo(-15, -15); x.lineTo(-3, -11); x.lineTo(-14, -1); x.closePath(); x.fill(); };
 
-if (ISLE_QUEST) {
+if (ISLE_QUEST || (AREA_BY.wa && AREA_BY.wa.wing)) { /* Pusselön, or the wing north of Winter in the real game */
   Object.keys(LAB_MAPS).forEach((id) => { const A = AREA_BY[id]; if (!A) return; const M = labParse(id, LAB_MAPS[id]); M.A = A; M.x0 = A.cx - LAB_N / 2; M.z0 = A.cz - LAB_N / 2; LB.by[id] = M; });
   /* nothing grows by chance in a lab area: its trees and rocks are drawn on its map */
   ISLE_KEEPS.push((a) => !!LB.by[a.id]);
@@ -316,7 +316,7 @@ function labSlideStep(dt) {
 
 /* ---- the clouds on the map: every lab area Pip has not set foot on ---- */
 function questClouds(x) {
-  if (!ISLE_QUEST || !state.isle) return; const S = labS().seen;
+  if (!LB.list.length && !Object.keys(LB.by).length || !state.isle) return; const S = labS().seen;
   AREAS.forEach((A) => { if (!LB.by[A.id] || S[A.id]) return;
     const [px, pz] = mapXY(A.cx, A.cz), r = areaHalf(A) * MP.S;
     x.save(); x.beginPath(); x.rect(px - r - 6, pz - r - 6, 2 * r + 12, 2 * r + 12); x.clip();
