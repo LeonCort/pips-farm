@@ -106,6 +106,18 @@ function clHoldsMesh(M, i, g, sd) {
   [[0.0, y0 + 0.025], [0.82, y1 + 0.025]].forEach(([o, yy], k) => { const q = new T.CircleGeometry(0.3, 10); q.rotateX(-Math.PI / 2); q.scale(dz ? 1.1 : 0.8, 1, dz ? 0.8 : 1.1); q.translate(...at(o, 0, yy)); L.push(fac(q, (cx, cy, cz, kk) => tone(cr ? '#b5aa98' : '#dcc99c', kk, 0.15), sd + i + 30 + k)); });
   const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), clHoldMat, g); if (m && m.isMesh) m.castShadow = true; return m;
 }
+/* a cracked ladder after its one climb: two snapped stumps on the rock and its rungs lying at the foot, so it reads as
+   broken rather than gone (Leon, 2026-11-29: "the ladder disappears"); the reset stone mends it */
+function clBrokenMesh(M, i, g, sd) {
+  const d = M.up[i], [x, z] = clC(M, i), y0 = clGY(M, i), y1 = M.top[i] * CL_LH, L = [];
+  const dx = CL_D[d][0], dz = CL_D[d][1], sx = dz ? 1 : 0, sz = dx ? 1 : 0, at = (o, s, y) => [x + dx * o + sx * s, y, z + dz * o + sz * s];
+  const fo = 0.12, to = 0.47, ys = y0 + (y1 - y0) * 0.28, os = fo + (to - fo) * 0.28;
+  [-1, 1].forEach((k) => { const h = ys + k * 0.06, q = clBeam(at(fo, k * 0.24, y0), at(os, k * 0.24, h), 0.07, 0.07); L.push(fac(q, (cx, cy, cz, kk) => tone('#8d8478', kk, 0.2), sd + i + k));
+    const sp = clBeam(at(os, k * 0.24, h), at(os + 0.03, k * 0.24 + k * 0.03, h + 0.1), 0.03, 0.03); L.push(fac(sp, () => new T.Color('#b5aa98'), 1)); });
+  for (let k = 0; k < 3; k++) { const a = hash(k, sd + i) * 6.28, ox = -0.05 - k * 0.12, ss = (hash(k, sd + i + 5) - 0.5) * 0.5, y = y0 + 0.04 + k * 0.03;
+    const c = at(ox, ss, y), q = clBeam([c[0] - Math.cos(a) * 0.27, y, c[2] - Math.sin(a) * 0.27], [c[0] + Math.cos(a) * 0.27, y, c[2] + Math.sin(a) * 0.27], 0.06, 0.05); L.push(fac(q, (cx, cy, cz, kk) => tone(k === 2 ? '#8d8478' : '#a89c8c', kk, 0.2), sd + i + 40 + k)); }
+  const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), clHoldMat, g); if (m && m.isMesh) m.castShadow = true; return m;
+}
 function clGravel(M, i, x, z, y, B, sd) {
   const q = new T.PlaneGeometry(0.96, 0.96, 3, 3); q.rotateX(-Math.PI / 2); q.translate(x, y + 0.03, z); B.push(fac(q, (cx, cy, cz, k) => tone('#b8ada0', k * 3 + i, 0.5), sd + i));
   for (let k = 0; k < 5; k++) { const r = 0.05 + hash(k, sd + i) * 0.05, p = ico(r, 0, sd + i * 9 + k); p.scale(1.2, 0.6, 1); p.translate(x + (hash(k, i + 1) - 0.5) * 0.78, y + 0.04, z + (hash(k, i + 2) - 0.5) * 0.78); B.push(fac(p, (cx, cy, cz, kk) => tone('#9a9088', kk, 0.4), sd + i + k)); }
@@ -144,7 +156,7 @@ function clBuild(M, fresh) {
         clFace(M, i, d, x, z, y, B, sd); clEdge(M, i, d, x, z, y, B, sd, j >= 0 && clHolds(M.tile[j]) && M.up[j] === (d + 2) % 4); } }
     if (t === ',') clGravel(M, i, x, z, y, B, sd);
     if (t === '#') { const q = ROCK_GEOS[i % 3].clone(); q.scale(0.85, 1.0, 0.85); q.rotateY(hash(i, 3640) * 6.28); q.translate(x, y, z); B.push(q); }
-    if (clHolds(t) && M.up[i] >= 0) M.holdM[i] = clHoldsMesh(M, i, g, sd);
+    if (clHolds(t) && M.up[i] >= 0) { M.holdM[i] = clHoldsMesh(M, i, g, sd); if (t === 'h') (M.brokeM || (M.brokeM = {}))[i] = clBrokenMesh(M, i, g, sd); }
   }
   const bm = merged(B.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
   M.nodes.forEach(([i, k], q) => { if (k === 'tree' && clHides(M, i)) k = 'bush'; const [x, z] = clC(M, i), n = makeNode(k, x, z, sd + 100 + q); n.g.position.y = clGY(M, i); n.lab = 1; if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } });
@@ -186,7 +198,7 @@ function clKit(M) {
   const glow = hollowGlow(hollowGlowTex('#ffe2a8', 'rgba(255,200,120,.25)'), 2.2, 0.6); glow.position.y = 1.2; g.add(glow);
   return { g, sp };
 }
-function clHoldsShow(M) { Object.keys(M.holdM).forEach((k) => { const m = M.holdM[k]; if (m) m.visible = M.S.broken.indexOf(+k) < 0; }); }
+function clHoldsShow(M) { Object.keys(M.holdM).forEach((k) => { const m = M.holdM[k], b = M.brokeM && M.brokeM[k], gone = M.S.broken.indexOf(+k) >= 0; if (m) m.visible = !gone; if (b) b.visible = gone; }); }
 function clBouldersShow(M) { (M.bm || []).forEach((m) => sc.remove(m)); M.bm = M.S.blocks.map((i, k) => { const m = clBoulderMesh(k); const [x, z] = clC(M, i); m.position.set(x, clGY(M, i), z); m.userData.cell = i; return m; }); }
 
 /* ---- moving ---- */
