@@ -762,10 +762,10 @@ function invFly(t, wp) {
 }
 function invFlyStep(dt) {
   for (let k = invFlies.length - 1; k >= 0; k--) { const f = invFlies[k]; f.u += dt / f.D; if (f.u < 0) continue;
-    const u = Math.min(1, f.u), e = u * u * (3 - 2 * u), q = INV['m' + f.t].getBoundingClientRect(), x1 = q.left + q.width / 2, y1 = q.top + q.height / 2;
+    const u = Math.min(1, f.u), e = u * u * (3 - 2 * u), q = ((typeof h2FlyTo === 'function' && h2FlyTo()) || INV['m' + f.t]).getBoundingClientRect(), /* the calm HUD sends finds into the backpack while the pills are hidden (hud2.js) */ x1 = q.left + q.width / 2, y1 = q.top + q.height / 2;
     const x = f.x0 + (x1 - f.x0) * e + f.side * Math.sin(u * Math.PI) * (1 - u), y = f.y0 + (y1 - f.y0) * e - 90 * Math.sin(u * Math.PI), s = 0.6 + 0.7 * Math.sin(u * Math.PI) + 0.35 * u;
     f.el.style.opacity = String(Math.min(1, u * 6)); f.el.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (u > 0.85 ? s * (1 - (u - 0.85) * 3) : s) + ') rotate(' + (u * 360 * (f.side > 0 ? 1 : -1)) + 'deg)';
-    if (u >= 1) { f.el.remove(); invFlies.splice(k, 1); state.isle.store[f.t] = storeN(f.t) + 1; invWig(f.t); Snd.play('tock', { gain: 0.3, f: 560 + (storeN(f.t) % 8) * 35 }); } }
+    if (u >= 1) { f.el.remove(); invFlies.splice(k, 1); state.isle.store[f.t] = storeN(f.t) + 1; invWig(f.t); if (typeof h2Land === 'function') h2Land(); Snd.play('tock', { gain: 0.3, f: 560 + (storeN(f.t) % 8) * 35 }); } }
 }
 function invWig(t) { const it = INV['p' + t]; if (!it) return; it.classList.remove('wig'); void it.offsetWidth; it.classList.add('wig'); }
 function invStep() {
