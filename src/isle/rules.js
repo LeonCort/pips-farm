@@ -152,14 +152,14 @@ if (ISLE_QUEST) { for (let k = AREAS.length - 1; k >= 0; k--) if (!/^(h\d|cave)/
    optional extra once Stone's star is done. Only the rope bridge from the far west square is paid; each area's bells
    raise the next. ka and kd, kb and kc share a side but no way across (trees on both). */
 const CLIMB_AREAS = [
-  { id: 'ka', i: -17, j: -4, n: 5, biome: 'stone', wing: 'climb', cost: { log: 30, stone: 30, iron: 4 }, after: () => !!(state.isle && state.isle.stars && state.isle.stars.s),
+  { id: 'ka', i: -17, j: -4, n: 5, biome: 'stone', season: 'spring', wing: 'climb', cost: { log: 30, stone: 30, iron: 4 }, after: () => !!(state.isle && state.isle.stars && state.isle.stars.s),
     bridge: { from: 's3', x0: -46.4, z0: -13.5, x1: -49.6, z1: -13.5 } },
-  { id: 'kb', i: -22, j: -4, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' },
-  { id: 'kc', i: -22, j: 1, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' },
-  { id: 'kd', i: -17, j: 1, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' },
-  { id: 'ke', i: -17, j: 6, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' }
+  { id: 'kb', i: -22, j: -4, n: 5, biome: 'stone', season: 'spring', wing: 'climb', solve: 'climb' },
+  { id: 'kc', i: -22, j: 1, n: 5, biome: 'stone', season: 'spring', wing: 'climb', solve: 'climb' },
+  { id: 'kd', i: -17, j: 1, n: 5, biome: 'stone', season: 'spring', wing: 'climb', solve: 'climb' },
+  { id: 'ke', i: -17, j: 6, n: 5, biome: 'stone', season: 'spring', wing: 'climb', solve: 'climb' }
 ];
-if (!ISLE_QUEST && !SHOW && CLIMB_AREAS.every((a) => gIn(a.i, a.j) && gIn(a.i + 4, a.j + 4))) AREAS.push(...CLIMB_AREAS); /* needs the world grid grown west (the ice lab wing grows it) */
+if (!ISLE_QUEST && !ISLE_OPEN && !SHOW && CLIMB_AREAS.every((a) => gIn(a.i, a.j) && gIn(a.i + 4, a.j + 4))) AREAS.push(...CLIMB_AREAS); /* needs the world grid grown west (the ice lab wing grows it) */
 /* half the width of an area: 6 m for the usual 3 by 3 squares, 10 m for a lab area of 5 by 5 */
 const areaHalf = (a) => GS * (a.n || 3) / 2;
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + ((a.n || 3) - 1) / 2) * GS; a.cz = (a.j + ((a.n || 3) - 1) / 2) * GS; }); Object.keys(LAB_GONE).forEach((id) => { if (!AREA_BY[id]) AREA_BY[id] = LAB_GONE[id]; });
@@ -308,7 +308,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, mask
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: wClamp,
-  gw: 140, gh: 168, gx: 5, gz: -20, /* the ground covers the whole world, the cave hill too, and the ice lab wing in the far north */
+  gw: 172, gh: 168, gx: -11, gz: -20, /* the ground covers the whole world, the cave hill too, the ice lab wing in the far north and the climbing wing in the far west */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };

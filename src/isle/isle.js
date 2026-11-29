@@ -402,7 +402,6 @@ function signSpot([ni, nj, a, b]) {
 function signWants() {
   const want = new Map(), used = new Set();
   AREAS.forEach((A) => {
-    if (A.after && !A.after()) return; /* a wing that opens later (the climbing wing: once Stone's star is done) */
     if (A.secret || A.solve || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return; /* solve: raised by a puzzle, never bought (lab.js) */
     if (A.after && !A.after()) return; /* an extra that waits for something (the ice lab wing waits for the Winter tower) */
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }

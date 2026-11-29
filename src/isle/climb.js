@@ -101,7 +101,7 @@ function clGravel(M, i, x, z, y, B, sd) {
 }
 function clBoulderMesh(k) {
   const q = ico(0.44, 1, 8800 + k); q.scale(1.0, 0.92, 1.0); q.translate(0, 0.43, 0);
-  const m = new T.Mesh(fac(q, (cx, cy, cz, kk) => (hash(kk, 8810 + k) > 0.85 ? tone('#9db06e', kk, 0.4) : shadeY('#9c958c', cy, 0, 0.86, kk, 0.4)), 8800 + k), MAT); m.castShadow = true; m.receiveShadow = true; sc.add(m); return m;
+  const m = new T.Mesh(fac(q, (cx, cy, cz, kk) => (Math.abs(cy - 0.43) < 0.07 ? tone('#8a5a32', kk, 0.2) : hash(kk, 8810 + k) > 0.88 ? tone('#9db06e', kk, 0.4) : shadeY('#d0a468', cy, 0, 0.86, kk, 0.3)), 8800 + k), MAT); m.castShadow = true; m.receiveShadow = true; sc.add(m); return m;
 }
 function clRingMesh(M, i, g) {
   const [x, z] = clC(M, i), y = clGY(M, i), G = new T.Group(); G.position.set(x + 0.3, y, z + 0.3); g.add(G);
