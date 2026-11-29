@@ -56,9 +56,15 @@ function labWall(x, z) {
 /* ---- building an area ---- */
 const labRockMat = MAT;
 const labGlass = new T.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.72, emissive: '#3a86b0', emissiveIntensity: 0.25 }); labGlass.userData = { noSnow: 1 };
+/* a snow cell a block could reach: within two cells of a block's start or of ice */
+function labGrid(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N);
+  for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= LAB_N || rr >= LAB_N) continue; const j = rr * LAB_N + cc; if (M.start.indexOf(j) >= 0) return true; }
+  return false; }
 function labIceTex(M, L) {
   const P = 48, c = document.createElement('canvas'); c.width = c.height = LAB_N * P; const x = c.getContext('2d'), S = M.S;
-  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (!labIce(t) || M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+    if (!labIce(t)) { /* where blocks are pushed about, faint squares on the snow show the rows and columns they move along */
+      if (M.start.length && (t === ' ' || t === 'b' || t === 'R') && labGrid(M, i)) { x.strokeStyle = 'rgba(60,100,140,.55)'; x.lineWidth = 3; x.setLineDash([10, 6]); x.strokeRect(px + 3, pz + 3, P - 6, P - 6); x.setLineDash([]); } continue; }
     const g = x.createLinearGradient(px, pz, px + P, pz + P); g.addColorStop(0, '#dcf4fc'); g.addColorStop(1, t === '.' ? '#b4e1f3' : '#a6d8ef'); x.fillStyle = g; x.fillRect(px, pz, P, P);
     x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineCap = 'round'; for (let k = 0; k < 2; k++) { const a = hash(i, 3700 + k) * 6.28, l = 8 + hash(i, 3702 + k) * 18, sx = px + hash(i, 3704 + k) * P, sz = pz + hash(i, 3706 + k) * P; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx, sz); x.lineTo(sx + Math.cos(a) * l, sz + Math.sin(a) * l); x.stroke(); }
     x.strokeStyle = 'rgba(70,140,175,.22)'; x.lineWidth = 2; x.strokeRect(px + 1, pz + 1, P - 2, P - 2);
@@ -75,7 +81,7 @@ function labBlockMesh(M, k) { const g = pbMesh('ice', k + 7); sc.add(g); return 
 function labBuild(M, fresh) {
   const g = new T.Group(); sc.add(g); M.g = g; const B = [], I = [], N = LAB_N, sd = 7000 + Object.keys(LAB_MAPS).indexOf(M.id) * 300;
   for (let i = 0; i < N * N; i++) { const t = M.tile[i], h = M.lv[i], [x, z] = labC(M, i), y = h * LAB_LH; let q;
-    if (t !== ' ' || h) lookFoot(x, z, 0.55, 0.55);
+    if (t !== ' ' || h || (M.start.length && labGrid(M, i))) lookFoot(x, z, 0.55, 0.55);
     /* a raised cell: a block of snow-capped rock */
     if (h) { q = new T.BoxGeometry(1.002, y, 1.002, 1, Math.max(1, h * 2), 1); q.translate(x, y / 2, z);
       B.push(fac(q, (cx, cy, cz, k) => (cy > y - 0.02 ? tone(hash(k, sd) > 0.8 ? '#e8eff6' : '#f4f8fc', k, 0.2) : shadeY(Math.floor(cy / 0.37 + hash(i, 5) * 0.5) % 2 ? '#a7b6c4' : '#93a3b3', cy, 0, y, k, 0.35)), sd + i)); }
@@ -95,7 +101,7 @@ function labBuild(M, fresh) {
   const bm = merged(B.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
   if (I.length) { const im = merged(I.map((p) => (p.index ? p.toNonIndexed() : p)), labGlass, g); if (im && im.isMesh) im.renderOrder = 2; }
   /* the ice, one sheet for each level that has some */
-  [0, 1, 2, 3].forEach((L) => { if (M.tile.some((t, i) => labIce(t) && M.lv[i] === L)) g.add(labIceTex(M, L)); });
+  [0, 1, 2, 3].forEach((L) => { if (M.tile.some((t, i) => (labIce(t) || M.start.length) && M.lv[i] === L)) g.add(labIceTex(M, L)); });
   /* open water in the ice, and the patch that freezes over it */
   M.water = {}; M.holes.forEach((i) => { const [x, z] = labC(M, i), w = new T.Mesh(new T.BoxGeometry(0.96, 0.05, 0.96), pbWaterMat); w.position.set(x, labY(M, i) + 0.02, z); g.add(w); const p = new T.Mesh(new T.BoxGeometry(0.98, 0.06, 0.98), pbIceMat); p.position.set(x, labY(M, i) + 0.05, z); p.visible = false; g.add(p); M.water[i] = { w, p }; });
   labHolesShow(M);
@@ -236,7 +242,9 @@ function labStep(dt) {
   /* pushing a block: lean on it a moment */
   if (push) { const d = labDir(ix, iz), n = labNext(P.i, d);
     if (n >= 0 && labHasBlock(S, n)) { const [bx, bz] = labC(M, n), along = Math.abs((bx - pp.x) * LAB_D[d][0] + (bz - pp.z) * LAB_D[d][1]), side = Math.abs((bx - pp.x) * LAB_D[d][1] - (bz - pp.z) * LAB_D[d][0]);
-      if (along < 0.95 && side < 0.45) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) labPush(M, R.push, R.R); else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
+      if (along < 1.2 && side < 0.8) { /* lined up enough: draw Pip onto the block's row (or column) so a joystick held a little off does not slip round it */
+        const k = Math.min(1, dt * 10); if (LAB_D[d][0]) { pp.z += (bz - pp.z) * k; target.z = bz; } else { pp.x += (bx - pp.x) * k; target.x = bx; } }
+      if (along < 1.2 && side < 0.8) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) labPush(M, R.push, R.R); else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
     else LB.pushT = 0; } else LB.pushT = 0;
   /* the reset stone */
   const onR = t === 'R'; if (onR && !LB.onR) labReset(M); LB.onR = onR;
