@@ -69,13 +69,15 @@ function clMove(M, S, a, d, grap) {
     if (M.lv[n] === ha && !onB) { const R = clPushBlock(M, S, n, d); if (R) return { push: n, R }; return { to: n, kind: 'mount', crumble: -1 }; }
     if (hb === ha) return { to: n, kind: 'walk', crumble: -1 };
     if (hb === ha - 1) return { to: n, kind: 'hop', crumble: -1 };
+    const ta0 = clTile(M, S, a); /* a boulder resting at the top of the holds: Pip climbs up onto it (Leon, 2026-11-29: the holds must still work after a boulder moved) */
+    if (!onB && clHolds(ta0) && M.up[a] === d && M.lv[n] === M.top[a]) return { to: n, kind: 'climb', crumble: ta0 === 'h' ? a : -1 };
     return null;
   }
   const hb = M.lv[n], ta = clTile(M, S, a);
   if (hb === ha) return { to: n, kind: 'walk', crumble: -1 };
   if (hb === ha - 1) return { to: n, kind: 'hop', crumble: -1 };
   if (!onB && clHolds(ta) && M.up[a] === d && hb === M.top[a]) return { to: n, kind: 'climb', crumble: ta === 'h' ? a : -1 };
-  if (clHolds(tn) && M.up[n] === (d + 2) % 4 && ha === M.top[n]) return { to: n, kind: 'climb', crumble: tn === 'h' ? n : -1 };
+  if (clHolds(tn) && M.up[n] === (d + 2) % 4 && (ha === M.top[n] || (onB && M.lv[a] === M.top[n]))) return { to: n, kind: 'climb', crumble: tn === 'h' ? n : -1 };
   return grap && hb < ha ? clGrap(M, S, a, d) : null;
 }
 function clGrap(M, S, a, d) { const j = clGrapple(M, S, a, d); return j < 0 ? null : { to: j, kind: 'grapple', crumble: -1 }; }

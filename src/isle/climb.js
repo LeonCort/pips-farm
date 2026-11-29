@@ -68,7 +68,7 @@ function clFace(M, i, d, x, z, y, B, sd) {
   const j = clNext(i, d), nh = clNbH(M, j) * CL_LH, y0 = (j >= 0 && M.tile[j] === 'X' ? -0.6 : nh) - 0.02, hh = y - y0, ox = CL_D[d][0] * 0.5, oz = CL_D[d][1] * 0.5;
   const q = new T.PlaneGeometry(1.0, hh, 4, Math.max(3, Math.round(hh * 4))); q.rotateY(Math.atan2(CL_D[d][0], CL_D[d][1])); q.translate(x + ox, y0 + hh / 2, z + oz);
   const p = q.attributes.position; for (let v = 0; v < p.count; v++) { const vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v); if (vy > y - 0.03 || vy < y0 + 0.03) continue;
-    const n = clRockN(vx, vy, vz, sd * 0.01), out = 0.08 + n * 0.11; p.setXYZ(v, vx + CL_D[d][0] * out + clRockN(vz, vy, vx, 3) * 0.03, vy + clRockN(vx, vz, vy, 5) * 0.05, vz + CL_D[d][1] * out + clRockN(vz, vy, vx, 7) * 0.03); }
+    const n = clRockN(vx, vy, vz, sd * 0.01), out = n * 0.07 - 0.04; /* bumps stay inside the line, so a boulder at the foot never sinks into the rock */ p.setXYZ(v, vx + CL_D[d][0] * out + clRockN(vz, vy, vx, 3) * 0.03, vy + clRockN(vx, vz, vy, 5) * 0.05, vz + CL_D[d][1] * out + clRockN(vz, vy, vx, 7) * 0.03); }
   B.push(fac(q, (cx, cy, cz, k) => { const band = Math.floor((cy + clRockN(cx, 0, cz, 9) * 0.12) / 0.3); const base = CL_STRATA[((band % 4) + 4) % 4];
     return hash(k, sd + i) > 0.92 ? tone('#d8cbb4', k, 0.2) : shadeY(base, cy, y0, y, k, 0.35); }, sd + i * 4 + d));
 }
@@ -83,16 +83,27 @@ function clEdge(M, i, d, x, z, y, B, sd, gap) {
     const q = ico(r, 0, sd + i * 16 + d * 4 + s); q.scale(1.2, 0.8, 1.1); q.translate(x + ox * 0.86 + (d % 2 ? 0 : f), y + r * 0.5, z + oz * 0.86 + (d % 2 ? f : 0));
     B.push(fac(q, (cx, cy, cz, k) => tone('#8e8a84', k, 0.35), sd + i * 4 + s)); }
 }
-/* the handholds on a face: ochre knobs and chalk; cracked ones darker, with cracks and grit (their own mesh, so they can crumble) */
+/* the handholds on a face: a wooden ladder leaning on the rock (Leon, 2026-11-29: they must be easy to see), its rails
+   standing up over the top edge so it shows from above too, with a worn sandy spot at its foot and on top.
+   Cracked holds are an old grey ladder with a rung gone and splits in the wood (their own mesh, so they can crumble). */
+const clBeamO = new T.Object3D();
+function clBeam(a, b, w, h) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), q = new T.BoxGeometry(w, h, L);
+  clBeamO.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); clBeamO.lookAt(b[0], b[1], b[2]); clBeamO.updateMatrix(); q.applyMatrix4(clBeamO.matrix); return q; }
 function clHoldsMesh(M, i, g, sd) {
-  const d = M.up[i], j = clNext(i, d), [x, z] = clC(M, i), y0 = clGY(M, i), y1 = M.top[i] * CL_LH, cr = M.tile[i] === 'h', L = [];
-  const fx = x + CL_D[d][0] * 0.42, fz = z + CL_D[d][1] * 0.42, n = Math.max(3, Math.round((y1 - y0) / 0.28));
-  for (let k = 0; k < n * 2; k++) { const t = (Math.floor(k / 2) + 0.5) / n, s = (k % 2 ? 0.18 : -0.18) + (hash(k, sd + i) - 0.5) * 0.14, yy = y0 + 0.12 + t * (y1 - y0 - 0.16);
-    const q = ico(0.075 + hash(k, sd + i + 1) * 0.03, 0, sd + i * 40 + k); q.scale(1.2, 0.7, 0.9); q.translate(fx + (d % 2 ? 0 : s), yy, fz + (d % 2 ? s : 0));
-    L.push(fac(q, (cx, cy, cz, kk) => tone(cr ? '#a8743e' : '#e09a3a', kk, 0.25), sd + i + k)); }
-  /* chalk on the face, and a pale worn spot where the climb comes out on top */
-  { const q = new T.PlaneGeometry(0.56, y1 - y0 - 0.1); q.rotateY(Math.atan2(-CL_D[d][0], -CL_D[d][1])); q.translate(fx - CL_D[d][0] * 0.03, (y0 + y1) / 2, fz - CL_D[d][1] * 0.03); L.push(fac(q, (cx, cy, cz, kk) => tone(cr ? '#8a7258' : '#efe6d4', kk, 0.2), sd + i + 7)); }
-  if (cr) for (let k = 0; k < 3; k++) { const yy = y0 + (k + 0.6) / 3.2 * (y1 - y0), q = new T.BoxGeometry(d % 2 ? 0.02 : 0.42, 0.035, d % 2 ? 0.42 : 0.02); q.rotateZ(d % 2 ? 0 : (k % 2 ? 0.5 : -0.4)); q.rotateX(d % 2 ? (k % 2 ? 0.5 : -0.4) : 0); q.translate(fx - CL_D[d][0] * 0.04, yy, fz - CL_D[d][1] * 0.04); L.push(fac(q, () => new T.Color('#2e2219'), 1)); }
+  const d = M.up[i], [x, z] = clC(M, i), y0 = clGY(M, i), y1 = M.top[i] * CL_LH, cr = M.tile[i] === 'h', L = [];
+  const dx = CL_D[d][0], dz = CL_D[d][1], sx = dz ? 1 : 0, sz = dx ? 1 : 0; /* toward the rock, and along it */
+  const rail = cr ? '#8d8478' : '#c4823a', rung = cr ? '#a89c8c' : '#e3ad5e', at = (o, s, y) => [x + dx * o + sx * s, y, z + dz * o + sz * s];
+  const fo = 0.12, to = 0.47, top = y1 + 0.42; /* foot out from the rock, top against the edge, rails standing over it */
+  const lean = (y) => fo + (to - fo) * clamp((y - y0) / (y1 - y0), 0, 1);
+  [-1, 1].forEach((k) => { const q = clBeam(at(fo, k * 0.24, y0), at(to, k * 0.24, y1), 0.07, 0.07); L.push(fac(q, (cx, cy, cz, kk) => tone(rail, kk, 0.2), sd + i + k));
+    const p = clBeam(at(to, k * 0.24, y1), at(to + 0.02, k * 0.24, top), 0.07, 0.07); L.push(fac(p, (cx, cy, cz, kk) => tone(rail, kk, 0.2), sd + i + k + 3));
+    const cap = ico(0.065, 0, sd + i + k); cap.translate(...at(to + 0.02, k * 0.24, top)); L.push(fac(cap, () => new T.Color(cr ? '#6e665c' : '#9a5a22'), 1)); });
+  const n = Math.max(3, Math.round((y1 - y0) / 0.3));
+  for (let k = 0; k < n; k++) { const yy = y0 + 0.2 + (k / Math.max(1, n - 1)) * (y1 - y0 - 0.3); if (cr && k === 1) continue; /* the old ladder has lost a rung */
+    const o = lean(yy) - 0.02, q = clBeam(at(o, -0.27, yy), at(o, 0.27, yy), 0.06, 0.05); L.push(fac(q, (cx, cy, cz, kk) => tone(rung, kk, 0.2), sd + i + 10 + k)); }
+  if (cr) for (let k = 0; k < 2; k++) { const yy = y0 + (k + 0.7) / 2.4 * (y1 - y0), q = clBeam(at(lean(yy) - 0.05, -0.26, yy), at(lean(yy) - 0.05, -0.22, yy + 0.18), 0.02, 0.02); L.push(fac(q, () => new T.Color('#2e2219'), 1)); }
+  /* worn sand at the foot and on top, where the climb comes out */
+  [[0.0, y0 + 0.025], [0.82, y1 + 0.025]].forEach(([o, yy], k) => { const q = new T.CircleGeometry(0.3, 10); q.rotateX(-Math.PI / 2); q.scale(dz ? 1.1 : 0.8, 1, dz ? 0.8 : 1.1); q.translate(...at(o, 0, yy)); L.push(fac(q, (cx, cy, cz, kk) => tone(cr ? '#b5aa98' : '#dcc99c', kk, 0.15), sd + i + 30 + k)); });
   const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), clHoldMat, g); if (m && m.isMesh) m.castShadow = true; return m;
 }
 function clGravel(M, i, x, z, y, B, sd) {
@@ -100,8 +111,8 @@ function clGravel(M, i, x, z, y, B, sd) {
   for (let k = 0; k < 5; k++) { const r = 0.05 + hash(k, sd + i) * 0.05, p = ico(r, 0, sd + i * 9 + k); p.scale(1.2, 0.6, 1); p.translate(x + (hash(k, i + 1) - 0.5) * 0.78, y + 0.04, z + (hash(k, i + 2) - 0.5) * 0.78); B.push(fac(p, (cx, cy, cz, kk) => tone('#9a9088', kk, 0.4), sd + i + k)); }
 }
 function clBoulderMesh(k) {
-  const q = ico(0.44, 1, 8800 + k); q.scale(1.0, 0.92, 1.0); q.translate(0, 0.43, 0);
-  const m = new T.Mesh(fac(q, (cx, cy, cz, kk) => (Math.abs(cy - 0.43) < 0.07 ? tone('#8a5a32', kk, 0.2) : hash(kk, 8810 + k) > 0.88 ? tone('#9db06e', kk, 0.4) : shadeY('#d0a468', cy, 0, 0.86, kk, 0.3)), 8800 + k), MAT); m.castShadow = true; m.receiveShadow = true; sc.add(m); return m;
+  const q = ico(0.42, 1, 8800 + k); q.scale(1.0, 0.92, 1.0); q.translate(0, 0.41, 0);
+  const m = new T.Mesh(fac(q, (cx, cy, cz, kk) => (Math.abs(cy - 0.41) < 0.07 ? tone('#8a5a32', kk, 0.2) : hash(kk, 8810 + k) > 0.88 ? tone('#9db06e', kk, 0.4) : shadeY('#d0a468', cy, 0, 0.86, kk, 0.3)), 8800 + k), MAT); m.castShadow = true; m.receiveShadow = true; sc.add(m); return m;
 }
 function clRingMesh(M, i, g) {
   const [x, z] = clC(M, i), y = clGY(M, i), G = new T.Group(); G.position.set(x + 0.3, y, z + 0.3); g.add(G);
@@ -113,6 +124,11 @@ function clRingMesh(M, i, g) {
 function clGorge(M, i, x, z, g) { /* a gorge: a dark drop, with a few stones round its lip */
   const m = new T.Mesh(new T.PlaneGeometry(1.0, 1.0), clGorgeMat); m.rotation.x = -Math.PI / 2; m.position.set(x, M.tile[i] === 'X' && M.lv[i] ? 0.05 : 0.05, z); g.add(m);
 }
+/* a tree whose crown would hide steps, holds or anything to find just north of it, from the camera in the south (Leon, 2026-11-29) */
+function clHides(M, i) { const c = i % CL_N, r = Math.floor(i / CL_N);
+  for (let dr = -3; dr <= 0; dr++) for (let dc = -2; dc <= 2; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= CL_N || rr >= CL_N) continue; const j = rr * CL_N + cc;
+    if (M.lv[j] !== M.lv[i] || 'HhGCRJKZ,'.indexOf(M.tile[j]) >= 0) return true; }
+  return false; }
 function clBuild(M, fresh) {
   const g = new T.Group(); sc.add(g); M.g = g; const B = [], N = CL_N, sd = 12000 + Object.keys(CL_MAPS).indexOf(M.id) * 300;
   M.holdM = {};
@@ -129,15 +145,37 @@ function clBuild(M, fresh) {
     if (clHolds(t) && M.up[i] >= 0) M.holdM[i] = clHoldsMesh(M, i, g, sd);
   }
   const bm = merged(B.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
-  M.nodes.forEach(([i, k], q) => { const [x, z] = clC(M, i), n = makeNode(k, x, z, sd + 100 + q); n.g.position.y = clGY(M, i); n.lab = 1; if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } });
+  M.nodes.forEach(([i, k], q) => { if (k === 'tree' && clHides(M, i)) k = 'bush'; const [x, z] = clC(M, i), n = makeNode(k, x, z, sd + 100 + q); n.g.position.y = clGY(M, i); n.lab = 1; if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } });
   M.bells = M.goals.map((i) => labBell(M, i));
-  M.chests.forEach((i, k) => { const idx = 'cl-' + M.id + '-' + k; if (state.isle.chests[idx]) { M.tile[i] = ' '; return; } const [x, z] = clC(M, i), loot = (M.D.loot && M.D.loot[k]) || { coin: 30, iron: 3 }, c = makeChest(x, z, loot, idx); c.g.position.y = clGY(M, i); c.ring.position.y = clGY(M, i + N) + 0.035; });
+  M.chests.forEach((i, k) => { const idx = 'cl-' + M.id + '-' + k; if (state.isle.chests[idx]) { M.tile[i] = ' '; return; } const [x, z] = clC(M, i), loot = (M.D.loot && M.D.loot[k]) || { coin: 30, iron: 3 }, c = makeChest(x, z, loot, idx); c.g.position.y = clGY(M, i); c.ring.position.y = clGY(M, i + N) + 0.035; c.yAt = clGY(M, i + N); });
   M.reset.forEach((i) => { const [x, z] = clC(M, i), y = clGY(M, i); const q = new T.CylinderGeometry(0.42, 0.46, 0.12, 14); q.translate(x, y + 0.06, z); g.add(new T.Mesh(fac(q, (cx, cy, cz, k) => tone('#c9a878', k, 0.25), sd + 90), MAT)); const sp = isleSprite(isleBubbleFree('climbreset'), 0.8); sp.position.set(x, y + 1.0, z); g.add(sp); });
   M.ringM = M.rings.map((i) => clRingMesh(M, i, g));
   if (M.kit >= 0 && !clHasGrap()) M.kitM = clKit(M);
   if (M.summit >= 0) { M.crampons = -1; M.peak = labSummit(M); if (clS().top) M.peak.glow.material.opacity = 0.9; }
-  clHoldsShow(M); clBouldersShow(M);
+  clHoldsShow(M); clBouldersShow(M); clBoard(M);
   if (fresh) { g.scale.y = 0.01; M.pop = 0.001; }
+}
+/* the bell board (Leon, 2026-11-29: when an area needs several bells, show how far along you are): a sign by the way in,
+   one bell on it for each bell in the area, gold once rung */
+function clBoardDraw(x, n, got) { const w = x.canvas.width, h = x.canvas.height; x.clearRect(0, 0, w, h);
+  x.fillStyle = '#8a5a32'; x.strokeStyle = PAL.ink; x.lineWidth = 6; x.beginPath(); x.roundRect(4, 4, w - 8, h - 8, 18); x.fill(); x.stroke();
+  x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(14, 14, w - 28, 8);
+  for (let k = 0; k < n; k++) { const cx = 52 + k * 80, cy = h / 2 + 4, on = k < got;
+    x.beginPath(); x.moveTo(cx - 24, cy + 20); x.quadraticCurveTo(cx - 22, cy - 26, cx, cy - 26); x.quadraticCurveTo(cx + 22, cy - 26, cx + 24, cy + 20); x.closePath();
+    x.fillStyle = on ? '#f2c14e' : '#5e4129'; x.fill(); x.lineWidth = 5; x.strokeStyle = on ? PAL.ink : '#3b2818'; x.stroke();
+    x.beginPath(); x.arc(cx, cy + 24, 6, 0, 7); x.fillStyle = on ? '#c48a22' : '#3b2818'; x.fill();
+    if (on) { x.strokeStyle = '#fff6c8'; x.lineWidth = 4; x.beginPath(); x.moveTo(cx - 12, cy - 12); x.quadraticCurveTo(cx - 14, cy, cx - 13, cy + 10); x.stroke(); } } }
+function clBoard(M) {
+  const n = M.goals.length; if (n < 2) return; const G = clAS(M.id).g, got = M.goals.filter((i) => G[i]).length;
+  if (!M.board) { const e = M.D.entry, ei = e[1] * CL_N + e[0]; let d = 0; for (let k = 0; k < 4; k++) { const j = clNext(ei, k); if (j >= 0 && clNext(j, k) >= 0 && clNext(ei, (k + 2) % 4) < 0) d = k; }
+    const j = clNext(ei, d), [x, z] = clC(M, j), sx = CL_D[d][1] ? 1 : 0, sz = CL_D[d][0] ? 1 : 0, gx = x + sx * 0.62, gz = z + sz * 0.62, gy = clGY(M, j), g = new T.Group(); g.position.set(gx, gy, gz); M.g.add(g);
+    let hm = 0; for (let dr = -3; dr <= 3; dr++) for (let dc = -3; dc <= 3; dc++) { const c = (j % CL_N) + dc, r = Math.floor(j / CL_N) + dr; if (c >= 0 && r >= 0 && c < CL_N && r < CL_N) hm = Math.max(hm, clGY(M, r * CL_N + c)); }
+    const by = Math.max(1.75, hm - gy + 1.6); /* tall enough to stand clear of the rock behind it */
+    const q = new T.CylinderGeometry(0.07, 0.09, by - 0.2, 6); q.translate(0, (by - 0.2) / 2, 0); g.add(new T.Mesh(fac(q, (cx, cy, cz, kk) => tone('#7a5638', kk, 0.3), 9230), MAT));
+    const c = document.createElement('canvas'); c.width = 40 + n * 80 - 16 + 40; c.height = 112; const tex = new T.CanvasTexture(c);
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); const hgt = 0.75; sp.scale.set(hgt * c.width / c.height, hgt, 1); sp.position.y = by; g.add(sp);
+    M.board = { c, x: c.getContext('2d'), tex, got: -1 }; }
+  if (M.board.got === got) return; M.board.got = got; clBoardDraw(M.board.x, n, got); M.board.tex.needsUpdate = true;
 }
 function clKit(M) {
   const i = M.kit, [x, z] = clC(M, i), g = new T.Group(); g.position.set(x, clGY(M, i), z); sc.add(g);
@@ -168,13 +206,13 @@ function clReset(M) {
 function clRing(M, B) {
   B.t = 2.4; B.swing = 1; Snd.play('bell', { gain: 0.6, f: 'C5' }); const [x, z] = clC(M, B.i); burst(x, clGY(M, B.i) + 1.9, z, 6);
   const G = clAS(M.id).g; if (G[B.i]) return; G[B.i] = 1; CB.xp += 15; save();
-  if (M.goals.every((i) => G[i])) { Snd.play('secret', { gain: 0.6 }, 0.5); clRaise(CL_NEXT[M.id]); }
+  clBoard(M); if (M.goals.every((i) => G[i])) clRaise(CL_NEXT[M.id]); /* the discovery sound plays once, when the next area rises */
   else { Snd.play('sparkle', { gain: 0.45 }); xpGain(CB.xp); CB.xp = 0; }
 }
 /* start a move that Pip makes on his own for a moment: a climb, onto a boulder, or the grapple */
 function clAct(M, P, d, R) {
   const pp = pip.position, [ax, az] = clC(M, P.i), [bx, bz] = clC(M, R.to), ya = clHt(M, M.S, P.i) * CL_LH;
-  const yb = (R.kind === 'mount' ? M.lv[R.to] + 1 : M.lv[R.to]) * CL_LH; work = null; PAIM.tap = 0;
+  const yb = clHt(M, M.S, R.to) * CL_LH; /* onto a boulder too (a mount, or a climb that comes out on one) */ work = null; PAIM.tap = 0;
   if (R.kind === 'grapple') { const rg = M.ringM.find((g) => g.i === R.to);
     CB.anim = { kind: 'grapple', M, t: 0, a: [pp.x, ya, pp.z], b: [bx, yb, bz], d, ring: rg, len: Math.hypot(bx - pp.x, bz - pp.z) };
     if (!CB.rope) { CB.rope = new T.Mesh(new T.CylinderGeometry(0.025, 0.025, 1, 5), new T.MeshStandardMaterial({ color: '#c99a5a', roughness: 0.9 })); sc.add(CB.rope); }
@@ -223,8 +261,11 @@ function clStep(dt) {
     CB.panV.set(P.x0 + (A.cx - P.x0) * f, 0, P.z0 + (A.cz - P.z0) * f); CB.panV.zoom = zm;
     if (CB.pan) { target.set(pp.x, 0, pp.z); pp.y = CB.y; return; } }
   /* boulders on the move: a roll, a fall off an edge, or down into a gorge */
-  for (let q = CB.moves.length - 1; q >= 0; q--) { const V = CB.moves[q], m = V.m; V.t += dt; const dur = V.fall ? 0.55 : 0.35, f = Math.min(1, V.t / dur), e = f * f * (3 - 2 * f);
-    m.position.x = V.x0 + (V.to[0] - V.x0) * e; m.position.z = V.z0 + (V.to[1] - V.z0) * e; m.position.y = V.fall ? V.y0 + (V.to[2] - V.y0) * Math.max(0, (f - 0.45) / 0.55) ** 2 : V.y0;
+  for (let q = CB.moves.length - 1; q >= 0; q--) { const V = CB.moves[q], m = V.m; V.t += dt; const dur = V.fall ? 0.6 : 0.35, f = Math.min(1, V.t / dur), e = f * f * (3 - 2 * f);
+    if (V.fall) { /* it rolls right out over the edge at its own height, then drops straight down (never through the ledge) */
+      const h = Math.min(1, f / 0.45), eh = h * (2 - h), dz = Math.max(0, (f - 0.45) / 0.55);
+      m.position.x = V.x0 + (V.to[0] - V.x0) * eh; m.position.z = V.z0 + (V.to[1] - V.z0) * eh; m.position.y = V.y0 + (V.to[2] - V.y0) * dz * dz; }
+    else { m.position.x = V.x0 + (V.to[0] - V.x0) * e; m.position.z = V.z0 + (V.to[1] - V.z0) * e; m.position.y = V.y0; }
     m.rotation[V.d % 2 ? 'z' : 'x'] += (V.d === 1 || V.d === 2 ? 1 : -1) * (V.d % 2 ? -1 : 1) * dt * 6;
     if (f >= 1) { CB.moves.splice(q, 1);
       if (V.lost) { sc.remove(m); V.M.bm = V.M.bm.filter((x) => x !== m); Snd.play('tock', { gain: 0.5, f: 90 }); smokePuff(V.to[0], 0.3, V.to[1], '#5a5048'); }
