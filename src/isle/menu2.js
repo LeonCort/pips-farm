@@ -57,7 +57,7 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
     + '.m2row{display:flex;gap:16px}.m2 .m2big{width:76px;height:76px}.m2big svg{width:46px;height:46px}'
     + '.m2foot{display:flex;width:100%;justify-content:space-between;align-items:center;flex-direction:row-reverse}.m2 .m2home{width:54px;height:54px}.m2home svg{width:32px;height:32px}.m2 .m2cog{width:44px;height:44px;background:#9aa3ad}.m2cog svg{width:26px;height:26px}'
     + '.m2snd .m2m{display:none}.m2snd.off{background:#e6d9bd}.m2snd.off .m2w{display:none}.m2snd.off .m2m{display:inline}.m2ctl .m2t{display:none}.m2ctl.tap .m2d{display:none}.m2ctl.tap .m2t{display:inline}'
-    + '@media (max-height:520px){.m2sign{transform-origin:50% 50%;scale:.74}}'
+    + '@media (max-height:520px){.m2sign{scale:.74}}@media (min-width:900px) and (min-height:700px){.m2sign,.m2card{scale:1.25}}'
     /* the yes/no card */
     + '.m2ask{z-index:170;background:rgba(34,48,60,.55)}.m2card{width:280px;box-sizing:border-box;padding:22px 20px 20px;border-radius:30px;border:5px solid #8a5a36;background:#fbefd9;box-shadow:0 8px 0 rgba(34,48,60,.4);display:flex;flex-direction:column;align-items:center;gap:8px}'
     + '.m2pic{width:112px;height:112px;border-radius:50%;border:3px solid #22303c;background:#fff6e4;display:flex;align-items:center;justify-content:center}.m2pic svg{width:72px;height:72px}.m2ask[data-k="again"] .m2pic{background:#f7dcd0}'

@@ -817,7 +817,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261129194821">
+<meta name="app-ver" content="20261129195554">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -13072,6 +13072,12 @@ const PK_GOLD = { comb: 'gold_comb', hammer: 'gold_hammer', lily: 'gold_lily', s
     x.beginPath(); x.roundRect(-18, -15, 36, 37, 11); fill(x, '#d9734a'); x.beginPath(); x.roundRect(-12, 2, 24, 15, 5); fill(x, '#c25e38');
     x.beginPath(); x.moveTo(-18, -4); x.quadraticCurveTo(0, 4, 18, -4); x.lineTo(18, -10); x.quadraticCurveTo(0, -2, -18, -10); x.closePath(); fill(x, '#e9906a');
     x.beginPath(); x.roundRect(-4, -4, 8, 8, 2); fill(x, '#f2c23c'); x.fillStyle = '#f6b08e'; x.beginPath(); x.arc(-11, -11, 2.4, 0, 7); x.fill(); };
+  /* the inventory button's own picture, an open chest with what Pip has found (the backpack is the dock button now, hud2.js) */
+  ISLE_ICON.chestBtn = (x) => {
+    x.beginPath(); x.moveTo(-19, -6); x.lineTo(-15, -22); x.quadraticCurveTo(0, -29, 15, -22); x.lineTo(19, -6); x.closePath(); fill(x, '#8a5a36'); /* the lid, tipped back */
+    x.beginPath(); x.arc(-8, -7, 6, 0, 7); fill(x, '#f2c23c'); x.beginPath(); x.arc(7, -8, 6.5, 0, 7); fill(x, '#f6d76a'); x.beginPath(); x.moveTo(0, -17); x.lineTo(5, -10); x.lineTo(0, -3); x.lineTo(-5, -10); x.closePath(); fill(x, '#7cc4e8'); /* coins and a gem */
+    x.beginPath(); x.roundRect(-20, -6, 40, 27, 5); fill(x, '#c98c52'); x.beginPath(); x.moveTo(-20, 4); x.lineTo(20, 4); x.stroke();
+    x.beginPath(); x.roundRect(-5, -1, 10, 11, 3); fill(x, '#f2c23c'); x.fillStyle = '#3a2414'; x.beginPath(); x.arc(0, 4, 1.8, 0, 7); x.fill(); };
 }
 /* the shelves: [picture, has it, the next one to get (twinkles), the one in hand (gold ring + sharpness), what a tap does] */
 function packRows() {
@@ -13138,7 +13144,7 @@ function packInit() {
     + '@media (prefers-reduced-motion: reduce){.pkSlot,.pkSlot.wig,.pkTw{animation:none}}'
     + '.pkMenu .x{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);font:700 34px Fredoka,sans-serif;align-self:flex-start}';
   document.head.appendChild(st);
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'bldBtn packBtn'; b.setAttribute('aria-label', 'Ryggsäck'); b.appendChild(bldPic('packBtn', 96)); document.body.appendChild(b); PK.btn = b;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'bldBtn packBtn'; b.setAttribute('aria-label', 'Det Pip har hittat'); b.appendChild(bldPic('chestBtn', 96)); document.body.appendChild(b); PK.btn = b;
   const m = document.createElement('div'); m.className = 'pkMenu'; m.hidden = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Ryggsäck');
   const board = document.createElement('div'); board.className = 'pkBoard'; m.appendChild(board); PK.board = board;
   const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', 'Stäng'); x.textContent = '✕'; m.appendChild(x);
@@ -13692,9 +13698,12 @@ function h2Build() {
     + 'body .bldBtn{' + fan(0, 112) + ';transition:transform .18s ease-out,opacity .18s}body .bldBtn.mapBtn{' + fan(0, 112) + '}body .bldBtn:not(.mapBtn):not(.packBtn){' + fan(79, 79) + '}body .bldBtn.packBtn{' + fan(112, 0) + '}'
     + 'body:not(.dockOpen) .bldBtn{opacity:0!important;pointer-events:none!important;transform:scale(.3)!important;animation:none!important}'
     + '.inv.invf{top:calc(' + SAFE_T + ' + 62px)!important;left:calc(' + SAFE_L + ' + var(--h2w,300px) + 14px)!important;right:110px;flex-wrap:wrap}'
+    /* big screens: an eye button after the pills hides them; hidden, they behave as on a phone (pop up on a gain, and with the backpack) */
+    + '.h2tog{order:99;align-self:center;pointer-events:auto;width:40px;height:40px;padding:0;border-radius:50%;border:3px solid #22303c;background:#9aa3ad;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}.h2tog svg{width:26px;height:26px}.h2tog:active{transform:translateY(3px)}.h2tog .sl{display:none}body.h2hide .h2tog .sl{display:inline}'
+    + 'body.h2hide .inv .it{display:none}body.h2hide .inv .it.h2on,body.h2hide.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}'
     + '@media (max-width:700px),(max-height:520px){:root{--h2d:92px}.h2v{top:' + SAFE_T + ';transform:scale(.9)}.h2v.h2low{animation:none}'
     + '.inv{top:calc(' + SAFE_T + ' + 112px)!important;left:' + SAFE_L + '!important;right:10px;flex-wrap:wrap;gap:4px!important}.inv.invf{top:calc(' + SAFE_T + ' + 154px)!important;left:' + SAFE_L + '!important}'
-    + '.inv .it{display:none}.inv .it.h2on,body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
+    + '.h2tog{display:none}.inv .it{display:none}.inv .it.h2on,body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
     + '@media (prefers-reduced-motion: reduce){.h2v,.h2v.h2low,.h2v.wig,.h2v.h2grow,.h2v.h2up .pl,.inv .it{animation:none!important}.h2v .lf,body .bldBtn{transition:none}}';
   document.head.appendChild(st);
   /* the plaque and the vine */
@@ -13711,6 +13720,14 @@ function h2Build() {
   H2.num = h2El('text', { x: 37, y: 57, 'text-anchor': 'middle', 'font-family': 'Fredoka, sans-serif', 'font-weight': 700, fill: '#3a2a22' }, svg);
   const pies = document.createElement('div'); pies.className = 'pies'; el.appendChild(pies); H2.pies = pies; H2.pieSrc = bldPic('pie', 64).toDataURL();
   document.body.appendChild(el); H2.el = el; H2.svg = svg;
+  /* the eye after the pills (big screens only); the choice is remembered on this device */
+  { const inv = document.querySelector('.inv:not(.invf)'), t = document.createElement('button'); t.type = 'button'; t.className = 'h2tog';
+    t.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24 C12 11 36 11 44 24 C36 37 12 37 4 24 Z" fill="#eef3f5" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6.5" fill="#22303c"/><path class="sl" d="M9 40 L39 8" stroke="#22303c" stroke-width="8" stroke-linecap="round"/><path class="sl" d="M9 40 L39 8" stroke="#eef3f5" stroke-width="3" stroke-linecap="round"/></svg>';
+    let hide = false; try { hide = localStorage.getItem('pip-isle-pills') === '0'; } catch (e) {}
+    const set = (h) => { hide = h; document.body.classList.toggle('h2hide', h); t.setAttribute('aria-pressed', String(!h)); t.setAttribute('aria-label', h ? 'Visa vad Pip har' : 'Göm vad Pip har'); };
+    set(hide); if (inv) inv.appendChild(t);
+    t.addEventListener('click', (e) => { e.stopPropagation(); set(!hide); try { localStorage.setItem('pip-isle-pills', hide ? '0' : '1'); } catch (er) {} Snd.init(); Snd.play('pop', { gain: 0.3, f: hide ? 420 : 620 }); });
+    ['pointerdown', 'pointerup', 'touchstart'].forEach((ev) => t.addEventListener(ev, (e) => e.stopPropagation())); }
   /* the backpack button with the day ring */
   const b = document.createElement('button'); b.type = 'button'; b.className = 'h2dock'; b.setAttribute('aria-label', 'Ryggsäck'); b.setAttribute('aria-expanded', 'false');
   const inn = document.createElement('span'); inn.className = 'in'; inn.appendChild(bldPic('packBtn', 96)); b.appendChild(inn);
@@ -13822,7 +13839,7 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
     + '.m2row{display:flex;gap:16px}.m2 .m2big{width:76px;height:76px}.m2big svg{width:46px;height:46px}'
     + '.m2foot{display:flex;width:100%;justify-content:space-between;align-items:center;flex-direction:row-reverse}.m2 .m2home{width:54px;height:54px}.m2home svg{width:32px;height:32px}.m2 .m2cog{width:44px;height:44px;background:#9aa3ad}.m2cog svg{width:26px;height:26px}'
     + '.m2snd .m2m{display:none}.m2snd.off{background:#e6d9bd}.m2snd.off .m2w{display:none}.m2snd.off .m2m{display:inline}.m2ctl .m2t{display:none}.m2ctl.tap .m2d{display:none}.m2ctl.tap .m2t{display:inline}'
-    + '@media (max-height:520px){.m2sign{transform-origin:50% 50%;scale:.74}}'
+    + '@media (max-height:520px){.m2sign{scale:.74}}@media (min-width:900px) and (min-height:700px){.m2sign,.m2card{scale:1.25}}'
     /* the yes/no card */
     + '.m2ask{z-index:170;background:rgba(34,48,60,.55)}.m2card{width:280px;box-sizing:border-box;padding:22px 20px 20px;border-radius:30px;border:5px solid #8a5a36;background:#fbefd9;box-shadow:0 8px 0 rgba(34,48,60,.4);display:flex;flex-direction:column;align-items:center;gap:8px}'
     + '.m2pic{width:112px;height:112px;border-radius:50%;border:3px solid #22303c;background:#fff6e4;display:flex;align-items:center;justify-content:center}.m2pic svg{width:72px;height:72px}.m2ask[data-k="again"] .m2pic{background:#f7dcd0}'
