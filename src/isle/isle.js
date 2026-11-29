@@ -603,10 +603,13 @@ function isleStep(dt) {
   /* work the nearest ready thing within reach */
   hitT -= dt; giveT -= dt; pickHintT -= dt;
   let best = null, bd = 9;
-  nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if ((d < 0.75 || (biteTree(n) && d + NODE_R.tree < biteReach(n))) && d < bd) { bd = d; best = n; } }); /* a tree is worked from a step back (bite.js) */
+  nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if (d < 0.75 && d < bd) { bd = d; best = n; } });
   if (best && gated(best)) { if (pickHintT <= 0 && hitT <= 0) { pickHintT = 2.5; tierBounce(best); } best = null; } /* too weak a tool: it bounces off, and shows the tool it needs */
   if (best && canWork(best) && hitT <= 0 && !enSleep) {
-    if (enHas(best.kind)) { hitT = best.kind === 'bush' || best.kind === 'grass' || best.kind === 'shroom' ? 0.5 : 0.55; workStart(best); enUse(best.kind); if (HEAVY[work.anim]) { hitT *= HEAVY[work.anim]; for (let k = 1; k < HEAVY[work.anim]; k++) enUse(best.kind); } }
+    if (enHas(best.kind)) { hitT = best.kind === 'bush' || best.kind === 'grass' || best.kind === 'shroom' ? 0.5 : 0.55; workStart(best); enUse(best.kind); if (HEAVY[work.anim]) { hitT *= HEAVY[work.anim]; for (let k = 1; k < HEAVY[work.anim]; k++) enUse(best.kind); }
+      /* the next swing may not start before this one has landed its hit (Leon 2026-11-28: the bow saw's hit came at 0.61 s, the
+         next stroke started at 0.55 s, so a tree never got cut) */
+      hitT = Math.max(hitT, (TOOL_ANIM_D[work.anim] || 0) * 0.98); }
     else if (pickHintT <= 0) { pickHintT = 2.5; enTired(); }
   }
   workStep(dt);
@@ -818,7 +821,7 @@ const TOOL = (() => {
 /* each tool of each family moves its own way (Leon 2026-11-28: "we need new animations for each new tool").
    u runs 0..1 over one go; a/b = the two arms (b defaults to a), lean = body tip forward, yaw = body turn, hop = lift, shake = a fast judder;
    at = when the hit lands. */
-const TOOL_ANIM_D = { axe1: 0.5, axe2: 0.6, axe3: 0.66, axe4: 0.62, pick1: 1.1, pick2: 1.1, pick3: 0.6, pick4: 1.1 };
+const TOOL_ANIM_D = { axe1: 0.5, axe2: 0.6, axe3: 0.55, axe4: 0.62, pick1: 1.1, pick2: 1.1, pick3: 0.6, pick4: 1.1 };
 /* Leon 2026-11-28: on stone the quick little jabs looked wrong. Every pick but the rock drill now swings slow and heavy:
    a long wind-up, a hang at the top, one hard slam and a bounce back. Each slam counts for HEAVY hits, so a rock takes
    as long and costs as much energy as before, just in fewer, bigger blows. */
@@ -878,7 +881,7 @@ function workStep(dt) {
   if (!w.anim) w.anim = toolAnimFor(w.kind);
   const D = hand ? 0.48 : TOOL_ANIM_D[w.anim] || 0.5;
   w.t += dt / D; const u = Math.min(1, w.t);
-  biteStep(w, dt); pip.rotation.y = workFace(n); /* a tree: stand back and turn so the blade meets the trunk (bite.js) */
+  pip.rotation.y = Math.atan2(n.x - pip.position.x, n.z - pip.position.z);
   TOOL.axe.visible = w.kind === 'tree' || w.kind === 'planks'; TOOL.pick.visible = !byHand(w.kind) && NEED[w.kind] === 'pick'; TOOL.shovel.visible = !byHand(w.kind) && NEED[w.kind] === 'shovel'; TOOL.sickle.visible = !byHand(w.kind) && NEED[w.kind] === 'sickle';
   let a, b, lean, yaw = 0, hop = 0, shake = 0;
   if (hand) { const s = Math.sin(u * Math.PI * 2); a = -1.25 + s * 0.35; b = -1.25 - s * 0.35; lean = 0.18 * Math.sin(u * Math.PI); if (!w.hit && u > 0.5) { w.hit = true; if (n.st === 'ready') nodeHit(n); } }
