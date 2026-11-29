@@ -27,6 +27,7 @@ const LOG = window.PipsLog;
 function frame(now) {
   requestAnimationFrame(frame);
   if (now - lastT < 1000 / fpsCap - 3) return;
+  if (typeof gamePaused === 'function' && gamePaused()) { lastT = now; return; } /* a game may hold the world still behind a pause card (isle menu2.js); the last picture stays on screen */
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.1) dt = 0.1;
   if (LOG) LOG.tick();
   if (dt > 0) { try { step(dt); } catch (e) { if (LOG) LOG.caught(e); else console.error(e); } if (typeof warmStep === 'function') warmStep(); else if (window.PipsBoot) PipsBoot.frame(); }

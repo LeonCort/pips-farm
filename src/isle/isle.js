@@ -891,6 +891,15 @@ function workStep(dt) {
   if (u >= 1) { work = null; toolHold = 0.4; pb.rotation.y = 0; }
 }
 
+/* wipes the island's progress and loads it fresh (also called from the pause sign's settings page, menu2.js) */
+function isleRestart() {
+  Snd.play('whoosh', { gain: 0.4 });
+  /* the island is wiped in place, so every later save (the page's own save on the way out included) writes the fresh island */
+  const keep = Object.assign(fresh(), { sound: state.sound, ctrl: state.ctrl });
+  Object.keys(state).forEach((k) => { delete state[k]; }); Object.assign(state, keep);
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  const f = document.getElementById('fade'); if (f) f.style.opacity = '1'; setTimeout(() => location.replace(location.pathname + location.search.replace(/[?&]new=1/, '')), 450);
+}
 /* ---------- start over: a button in the settings sheet; hold it until the ring is full, then the island starts fresh (copied from the farm's catalog.js) ----------
    Only the game's progress is wiped; how Pip looks and the device settings (sound, steering) stay. */
 {
@@ -903,14 +912,7 @@ function workStep(dt) {
     const draw = (f) => arc.setAttribute('stroke-dasharray', (f * L).toFixed(1) + ' 999');
     const stop = () => { if (done) return; cancelAnimationFrame(raf); t0 = 0; draw(0); };
     const tick = () => { if (!t0) return; const f = Math.min(1, (performance.now() - t0) / 1000 / HOLD); draw(f); if (f >= 1) return restart(); if (Math.round(f * 10) !== Math.round((f - 0.016) * 10)) Snd.play('tick', { gain: 0.25, f: 600 + f * 900 }); raf = requestAnimationFrame(tick); };
-    const restart = () => {
-      done = true; Snd.play('whoosh', { gain: 0.4 });
-      /* the island is wiped in place, so every later save (the page's own save on the way out included) writes the fresh island */
-      const keep = Object.assign(fresh(), { sound: state.sound, ctrl: state.ctrl });
-      Object.keys(state).forEach((k) => { delete state[k]; }); Object.assign(state, keep);
-      try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
-      const f = document.getElementById('fade'); if (f) f.style.opacity = '1'; setTimeout(() => location.replace(location.pathname + location.search.replace(/[?&]new=1/, '')), 450);
-    };
+    const restart = () => { done = true; isleRestart(); };
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Snd.init(); if (done) return; t0 = performance.now(); raf = requestAnimationFrame(tick); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
     b.addEventListener('click', (e) => { e.stopPropagation(); if (!done && !t0) { Snd.play('tock', { gain: 0.3, f: 420 }); b.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(0)' }], { duration: 300 }); } });
