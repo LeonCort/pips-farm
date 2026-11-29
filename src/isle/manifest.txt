@@ -89,6 +89,7 @@ docks.js
 cargo.js
 show.js
 snowfx.js
+hud2.js
 ../engine/input.js
 ../engine/loop.js
 step.js
