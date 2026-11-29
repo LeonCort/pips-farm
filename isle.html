@@ -19,6 +19,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f8dcc0; col
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 .scene { position: fixed; inset: 0; touch-action: none; }
+/* iPhone: a fixed inset:0 box can stop short of the screen edge (home-screen app, or under Safari's floating bar) and the page colour shows as a strip; the large viewport reaches the physical edge */
+@supports (height: 100lvh) { .scene { bottom: auto; height: max(100%, 100lvh); } }
 .scene canvas { width: 100%; height: 100%; display: block; }
 .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(34,48,60,0) 60%, rgba(34,48,60,0.2) 100%); }
 .coins { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; border-radius: 999px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(34,48,60,0.25); pointer-events: none; }
@@ -815,7 +817,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261129193122">
+<meta name="app-ver" content="20261129193909">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -4314,7 +4316,7 @@ function mineDarkStep(dt) {
   CV.da += ((inCave ? 1 : 0) - CV.da) * Math.min(1, dt * 3); const pp = pip.position, inCath = inCave && pp.z > 50.4;
   CV.dim += ((inCath ? 0.5 : 1) - CV.dim) * Math.min(1, dt * 2);
   if (CV.da < 0.02) { if (CV.cv && CV.cv.style.display !== 'none') CV.cv.style.display = 'none'; return; }
-  if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
+  if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
   const c = CV.cv, x = CV.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
   x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(10,7,22,' + (0.84 * CV.da * CV.dim).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = CV.v, fx = camFocus.x, fz = camFocus.z;
@@ -12300,7 +12302,7 @@ function nightStep(dt) {
   NT.a += (want - NT.a) * Math.min(1, dt * 1.5);
   if (isNight !== NT.was) { NT.was = isNight; if (isNight && !inCave && !gearHas('lantern') && !enSleep) gearHint('lantern'); } /* nightfall: this is what would help */
   if (NT.a < 0.02) { if (NT.cv && NT.cv.style.display !== 'none') NT.cv.style.display = 'none'; return; }
-  if (!NT.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); NT.cv = c; NT.x = c.getContext('2d'); }
+  if (!NT.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); NT.cv = c; NT.x = c.getContext('2d'); }
   const c = NT.cv, x = NT.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
   x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(9,13,38,' + (0.74 * NT.a).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = NT.v;
@@ -13671,6 +13673,8 @@ function h2Build() {
   const st = document.createElement('style'), SAFE_T = 'max(10px,env(safe-area-inset-top,0px))', SAFE_L = 'max(10px,env(safe-area-inset-left,0px))', R0 = 'max(14px,env(safe-area-inset-right,0px))', B0 = 'max(16px,env(safe-area-inset-bottom,0px))';
   const fan = (dx, dy) => 'right:calc(' + R0 + ' + var(--h2d)/2 - 32px + ' + dx + 'px)!important;bottom:calc(' + B0 + ' + var(--h2d)/2 - 32px + ' + dy + 'px)!important;top:auto!important';
   st.textContent = ':root{--h2d:100px}.enb,.clock{display:none!important}'
+    /* page colour = grass, so any sliver the canvas can't reach is never a cream band */
+    + 'html,body{background:#5f8f45}'
     /* the settings cog: small, grey and quiet, so it stops shouting over the game */
     + 'body .menuBtn{width:58px;height:58px;padding:7px;background:#9aa3ad!important;border:3px solid #22303c!important;box-shadow:0 4px 0 rgba(34,48,60,.35)!important}body .menuBtn>svg g{fill:#eef3f5}body .menuBtn>svg circle{fill:#9aa3ad}body .menuBtn .badge{top:-8px;right:-8px;width:26px;height:26px;font-size:19px;line-height:20px}'
     + '.h2v{position:fixed;left:' + SAFE_L + ';top:calc(' + SAFE_T + ' + 54px);pointer-events:none;z-index:5;transform-origin:left top;filter:drop-shadow(0 4px 0 rgba(34,48,60,.3))}'
