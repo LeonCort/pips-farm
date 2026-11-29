@@ -35,9 +35,12 @@ function h2Build() {
     + 'body .bldBtn{' + fan(0, 112) + ';transition:transform .18s ease-out,opacity .18s}body .bldBtn.mapBtn{' + fan(0, 112) + '}body .bldBtn:not(.mapBtn):not(.packBtn){' + fan(79, 79) + '}body .bldBtn.packBtn{' + fan(112, 0) + '}'
     + 'body:not(.dockOpen) .bldBtn{opacity:0!important;pointer-events:none!important;transform:scale(.3)!important;animation:none!important}'
     + '.inv.invf{top:calc(' + SAFE_T + ' + 62px)!important;left:calc(' + SAFE_L + ' + var(--h2w,300px) + 14px)!important;right:110px;flex-wrap:wrap}'
+    /* big screens: an eye button after the pills hides them; hidden, they behave as on a phone (pop up on a gain, and with the backpack) */
+    + '.h2tog{order:99;align-self:center;pointer-events:auto;width:40px;height:40px;padding:0;border-radius:50%;border:3px solid #22303c;background:#9aa3ad;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}.h2tog svg{width:26px;height:26px}.h2tog:active{transform:translateY(3px)}.h2tog .sl{display:none}body.h2hide .h2tog .sl{display:inline}'
+    + 'body.h2hide .inv .it{display:none}body.h2hide .inv .it.h2on,body.h2hide.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}'
     + '@media (max-width:700px),(max-height:520px){:root{--h2d:92px}.h2v{top:' + SAFE_T + ';transform:scale(.9)}.h2v.h2low{animation:none}'
     + '.inv{top:calc(' + SAFE_T + ' + 112px)!important;left:' + SAFE_L + '!important;right:10px;flex-wrap:wrap;gap:4px!important}.inv.invf{top:calc(' + SAFE_T + ' + 154px)!important;left:' + SAFE_L + '!important}'
-    + '.inv .it{display:none}.inv .it.h2on,body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
+    + '.h2tog{display:none}.inv .it{display:none}.inv .it.h2on,body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
     + '@media (prefers-reduced-motion: reduce){.h2v,.h2v.h2low,.h2v.wig,.h2v.h2grow,.h2v.h2up .pl,.inv .it{animation:none!important}.h2v .lf,body .bldBtn{transition:none}}';
   document.head.appendChild(st);
   /* the plaque and the vine */
@@ -54,6 +57,14 @@ function h2Build() {
   H2.num = h2El('text', { x: 37, y: 57, 'text-anchor': 'middle', 'font-family': 'Fredoka, sans-serif', 'font-weight': 700, fill: '#3a2a22' }, svg);
   const pies = document.createElement('div'); pies.className = 'pies'; el.appendChild(pies); H2.pies = pies; H2.pieSrc = bldPic('pie', 64).toDataURL();
   document.body.appendChild(el); H2.el = el; H2.svg = svg;
+  /* the eye after the pills (big screens only); the choice is remembered on this device */
+  { const inv = document.querySelector('.inv:not(.invf)'), t = document.createElement('button'); t.type = 'button'; t.className = 'h2tog';
+    t.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24 C12 11 36 11 44 24 C36 37 12 37 4 24 Z" fill="#eef3f5" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6.5" fill="#22303c"/><path class="sl" d="M9 40 L39 8" stroke="#22303c" stroke-width="8" stroke-linecap="round"/><path class="sl" d="M9 40 L39 8" stroke="#eef3f5" stroke-width="3" stroke-linecap="round"/></svg>';
+    let hide = false; try { hide = localStorage.getItem('pip-isle-pills') === '0'; } catch (e) {}
+    const set = (h) => { hide = h; document.body.classList.toggle('h2hide', h); t.setAttribute('aria-pressed', String(!h)); t.setAttribute('aria-label', h ? 'Visa vad Pip har' : 'Göm vad Pip har'); };
+    set(hide); if (inv) inv.appendChild(t);
+    t.addEventListener('click', (e) => { e.stopPropagation(); set(!hide); try { localStorage.setItem('pip-isle-pills', hide ? '0' : '1'); } catch (er) {} Snd.init(); Snd.play('pop', { gain: 0.3, f: hide ? 420 : 620 }); });
+    ['pointerdown', 'pointerup', 'touchstart'].forEach((ev) => t.addEventListener(ev, (e) => e.stopPropagation())); }
   /* the backpack button with the day ring */
   const b = document.createElement('button'); b.type = 'button'; b.className = 'h2dock'; b.setAttribute('aria-label', 'Ryggsäck'); b.setAttribute('aria-expanded', 'false');
   const inn = document.createElement('span'); inn.className = 'in'; inn.appendChild(bldPic('packBtn', 96)); b.appendChild(inn);

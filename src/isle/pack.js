@@ -33,6 +33,12 @@ const PK_GOLD = { comb: 'gold_comb', hammer: 'gold_hammer', lily: 'gold_lily', s
     x.beginPath(); x.roundRect(-18, -15, 36, 37, 11); fill(x, '#d9734a'); x.beginPath(); x.roundRect(-12, 2, 24, 15, 5); fill(x, '#c25e38');
     x.beginPath(); x.moveTo(-18, -4); x.quadraticCurveTo(0, 4, 18, -4); x.lineTo(18, -10); x.quadraticCurveTo(0, -2, -18, -10); x.closePath(); fill(x, '#e9906a');
     x.beginPath(); x.roundRect(-4, -4, 8, 8, 2); fill(x, '#f2c23c'); x.fillStyle = '#f6b08e'; x.beginPath(); x.arc(-11, -11, 2.4, 0, 7); x.fill(); };
+  /* the inventory button's own picture, an open chest with what Pip has found (the backpack is the dock button now, hud2.js) */
+  ISLE_ICON.chestBtn = (x) => {
+    x.beginPath(); x.moveTo(-19, -6); x.lineTo(-15, -22); x.quadraticCurveTo(0, -29, 15, -22); x.lineTo(19, -6); x.closePath(); fill(x, '#8a5a36'); /* the lid, tipped back */
+    x.beginPath(); x.arc(-8, -7, 6, 0, 7); fill(x, '#f2c23c'); x.beginPath(); x.arc(7, -8, 6.5, 0, 7); fill(x, '#f6d76a'); x.beginPath(); x.moveTo(0, -17); x.lineTo(5, -10); x.lineTo(0, -3); x.lineTo(-5, -10); x.closePath(); fill(x, '#7cc4e8'); /* coins and a gem */
+    x.beginPath(); x.roundRect(-20, -6, 40, 27, 5); fill(x, '#c98c52'); x.beginPath(); x.moveTo(-20, 4); x.lineTo(20, 4); x.stroke();
+    x.beginPath(); x.roundRect(-5, -1, 10, 11, 3); fill(x, '#f2c23c'); x.fillStyle = '#3a2414'; x.beginPath(); x.arc(0, 4, 1.8, 0, 7); x.fill(); };
 }
 /* the shelves: [picture, has it, the next one to get (twinkles), the one in hand (gold ring + sharpness), what a tap does] */
 function packRows() {
@@ -99,7 +105,7 @@ function packInit() {
     + '@media (prefers-reduced-motion: reduce){.pkSlot,.pkSlot.wig,.pkTw{animation:none}}'
     + '.pkMenu .x{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);font:700 34px Fredoka,sans-serif;align-self:flex-start}';
   document.head.appendChild(st);
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'bldBtn packBtn'; b.setAttribute('aria-label', 'Ryggsäck'); b.appendChild(bldPic('packBtn', 96)); document.body.appendChild(b); PK.btn = b;
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'bldBtn packBtn'; b.setAttribute('aria-label', 'Det Pip har hittat'); b.appendChild(bldPic('chestBtn', 96)); document.body.appendChild(b); PK.btn = b;
   const m = document.createElement('div'); m.className = 'pkMenu'; m.hidden = true; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', 'Ryggsäck');
   const board = document.createElement('div'); board.className = 'pkBoard'; m.appendChild(board); PK.board = board;
   const x = document.createElement('button'); x.type = 'button'; x.className = 'x'; x.setAttribute('aria-label', 'Stäng'); x.textContent = '✕'; m.appendChild(x);
