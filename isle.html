@@ -817,7 +817,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261129195554">
+<meta name="app-ver" content="20261129200711">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -13873,7 +13873,7 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); m2Draw(); });
   ward.addEventListener('click', () => { m2Close(); openWardrobe(); });
   M2.home.addEventListener('click', () => m2Ask('home', () => { try { save(); } catch (e) {} const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
-  cog.addEventListener('click', () => { m2Close(); openMenu(); });
+  cog.addEventListener('click', () => { m2Close(); m2Page(true); });
 
   /* the yes/no card */
   const ask = document.createElement('div'); ask.className = 'm2 m2ask'; ask.hidden = true; ask.setAttribute('role', 'alertdialog');
@@ -13881,10 +13881,10 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   const no = m2Btn('m2no', 'no', 'Nej'), yes = m2Btn('m2yes', 'yes', 'Ja'); ask.querySelector('.m2yn').append(no, yes); document.body.appendChild(ask); M2.askEl = ask; M2.askPic = ask.querySelector('.m2pic');
   no.addEventListener('click', () => m2Answer(false)); yes.addEventListener('click', () => m2Answer(true));
   ask.addEventListener('pointerdown', (e) => { if (e.target === ask) m2Answer(false); });
-  window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (M2.ask) m2Answer(false); else if (M2.on) m2Close(); });
+  window.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; if (M2.ask) m2Answer(false); else if (M2.pg && !M2.pg.hidden) { m2Page(false); m2Open(); } else if (M2.on) m2Close(); });
 
   /* the cog opens the sign, not the panel (this listener runs before the engine's own) */
-  $('menuBtn').addEventListener('click', (e) => { e.stopImmediatePropagation(); if (M2.on) m2Close(); else if (!$('menu').hidden) closeMenu(); else m2Open(); }, true);
+  $('menuBtn').addEventListener('click', (e) => { e.stopImmediatePropagation(); if (M2.on) m2Close(); else if (M2.pg && !M2.pg.hidden) m2Page(false); else if (!$('menu').hidden) closeMenu(); else m2Open(); }, true);
 
   /* the grown-up page: a way back to the sign, start over with a question, and the version line (five quick taps = dev bar) */
   const top = document.querySelector('#menu .sheetTop');
@@ -13908,9 +13908,91 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   r2.append(M2.hold, sl, tx); bar.append(r1, r2); document.body.appendChild(bar);
   sl.addEventListener('input', () => { const day = Math.floor(state.clock / DAY); state.clock = day * DAY + (+sl.value / 1000) * DAY * 0.9999; });
   ['pointerdown', 'touchstart'].forEach((ev) => bar.addEventListener(ev, (e) => e.stopPropagation()));
-  setInterval(() => { if (!devOn || typeof state === 'undefined' || !state || state.clock == null) return; const f = dayFrac(), h = (6 + f * 24) % 24; if (document.activeElement !== sl) sl.value = Math.round(f * 1000); tx.textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0'); M2.hold.classList.toggle('on', timeHold); }, 250);
+  setInterval(() => { if (!devOn || typeof state === 'undefined' || !state || state.clock == null) return; const f = dayFrac(), h = (6 + f * 24) % 24; if (document.activeElement !== sl) sl.value = Math.round(f * 1000); tx.textContent = String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0') + (M2.fps ? ' · ' + M2.fps + ' fps' : ''); M2.hold.classList.toggle('on', timeHold); }, 250);
   document.body.classList.toggle('m2dev', devOn);
 }
+
+/* ---------- screen 2: the grown-up settings page (Leon, 2026-11-29: "add the second and third screen as well") ----------
+   A page of its own, as on the mockup: Grafik with one Lätt / Full / Ultra choice and the fine-tune rows under it, then Spelet
+   with camera, update, log and start over, and the version line at the bottom. Each row shows its value on the right.
+   The rows drive the engine's own buttons in the old panel (hidden), so every setting keeps its one source of truth.
+   Full screen on a phone; a centred card on big screens, where the game keeps running behind it so graphics changes show. */
+const M2P = { rows: {}, t: 0 };
+const m2Chip = (t) => '<i class="m2chip">' + t + '</i>';
+const m2Tog = (on) => '<i class="m2tog' + (on ? ' on' : '') + '"><i></i></i>';
+function m2PageDraw() {
+  const r = M2P.rows; if (!r.fps) return;
+  M2P.seg.forEach((b, i) => { b.classList.toggle('on', gfxLv === i); b.setAttribute('aria-pressed', String(gfxLv === i)); });
+  r.fps.v.innerHTML = m2Chip(fpsCap); r.draw.v.innerHTML = m2Chip(drawLv + 1);
+  const hi = typeof FX !== 'undefined' && FX.hi; r.fx.v.innerHTML = m2Tog(hi); r.fx.b.setAttribute('aria-pressed', String(hi));
+  r.grass.v.innerHTML = m2Chip(typeof grSize !== 'undefined' ? grSize : '-'); r.grass.b.classList.toggle('dim', !hi);
+  r.cam.v.innerHTML = m2Chip(camMode + 1);
+  const up = $('updBtn'); r.upd.b.hidden = !up || up.hidden; if (up) r.upd.t.textContent = up.classList.contains('busy') ? 'Söker…' : up.classList.contains('ok') ? 'Senaste versionen' : up.classList.contains('bad') ? 'Inget nät?' : up.classList.contains('new') ? 'Uppdaterar…' : 'Sök uppdatering';
+  r.upd.b.classList.toggle('has', !!up && up.classList.contains('has'));
+  const lg = $('logBtn'); r.log.b.hidden = !lg; r.log.t.textContent = lg && lg.classList.contains('ok') ? 'Kopierad!' : 'Kopiera loggen';
+}
+function m2Page(on) {
+  if (!M2.pg) return; M2.pg.hidden = !on; $('menuBtn').setAttribute('aria-expanded', String(on));
+  clearInterval(M2P.t); if (on) { m2PageDraw(); M2P.t = setInterval(m2PageDraw, 300); M2.pg.querySelector('.m2pgIn').scrollTop = 0; Snd.play('pop', { gain: 0.4, f: 640 }); }
+}
+{
+  const st = document.createElement('style');
+  st.textContent = ''
+    + '.m2pg{position:fixed;inset:0;z-index:160;background:rgba(34,48,60,.42);display:flex;align-items:center;justify-content:center;font-family:Fredoka,system-ui,sans-serif;color:#22303c}.m2pg[hidden]{display:none}'
+    + '.m2pgIn{position:relative;width:100%;height:100%;box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#fbefd9;'
+    + 'padding:max(16px,env(safe-area-inset-top,0px)) max(20px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(20px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:10px;animation:m2in .2s ease-out}'
+    + '@keyframes m2in{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.m2pgIn{animation:none}}'
+    + '@media (min-width:701px) and (min-height:521px){.m2pgIn{width:440px;height:auto;max-height:calc(100% - 48px);border:5px solid #8a5a36;border-radius:30px;box-shadow:0 8px 0 rgba(34,48,60,.35);padding:18px 22px 20px}}'
+    + '.m2pg button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}'
+    + '.m2hd{display:flex;align-items:center;gap:12px;min-height:56px}.m2hd h2{margin:0;font-size:26px;font-weight:700}'
+    + '.m2rnd{flex:none;width:48px;height:48px;padding:0;border-radius:50%;border:3px solid #22303c;background:#fff6e4;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 0 rgba(34,48,60,.25)}.m2rnd svg{width:30px;height:30px}.m2rnd:active{transform:translateY(2px)}'
+    + '.m2h{margin:8px 0 0;font-size:14px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#8a5a36}'
+    + '.m2seg{display:flex;border:3px solid #22303c;border-radius:16px;overflow:hidden;background:#fff6e4;flex:none}.m2seg button{flex:1;border:0;background:none;padding:12px 0;font-size:18px;font-weight:600}.m2seg button+button{border-left:3px solid #22303c}.m2seg button.on{background:#8fbf6a}'
+    + '.m2r{display:flex;align-items:center;gap:12px;width:100%;padding:3px 0;border:0;background:none;text-align:left;flex:none}.m2r[hidden]{display:none}.m2r.dim{opacity:.5}'
+    + '.m2r>svg{flex:none;width:48px;height:48px;box-sizing:border-box;padding:7px;border-radius:50%;border:3px solid #22303c;background:#fff6e4}.m2r:active>svg{transform:translateY(2px)}'
+    + '.m2r>span{flex:1;min-width:0;font-size:18px;font-weight:600}.m2r>em{flex:none;font-style:normal}.m2r.red>span{color:#b8401f}.m2r.has>svg{background:#e3f0d2}'
+    + '.m2chip{display:inline-block;min-width:24px;text-align:center;font-style:normal;font-size:16px;font-weight:700;padding:3px 10px;border:2px solid #22303c;border-radius:12px;background:#fff6e4}'
+    + '.m2tog{display:inline-block;position:relative;width:50px;height:30px;box-sizing:border-box;border-radius:15px;border:3px solid #22303c;background:#d9cdb8;vertical-align:middle}.m2tog>i{position:absolute;top:2px;left:2px;width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:2px solid #22303c;background:#fff6e4;transition:left .15s}.m2tog.on{background:#8fbf6a}.m2tog.on>i{left:22px}'
+    + '.m2sep{border-top:2px dashed #cdb89a;margin:8px 0 2px}.m2fill{flex:1;min-height:8px}'
+    + '.m2ver{flex:none;align-self:center;border:0;background:none;padding:10px 24px;font-size:13px;color:#8a7a68;user-select:none;-webkit-user-select:none}'
+    + '@media (max-height:520px){.m2pgIn{gap:6px}.m2hd{min-height:46px}.m2r>svg{width:40px;height:40px;padding:5px}.m2seg button{padding:8px 0}}';
+  document.head.appendChild(st);
+  const pg = document.createElement('div'); pg.className = 'm2pg'; pg.hidden = true; pg.setAttribute('role', 'dialog'); pg.setAttribute('aria-label', 'Inställningar');
+  const ic = {
+    fps: '<path d="M8 33 A17 17 0 1 1 40 33" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path d="M24 30 L33 17" stroke="#e9684a" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="30" r="3.5" fill="#22303c"/>',
+    draw: '<path d="M4 30 Q14 14 24 24 Q33 13 44 26" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path d="M4 41 Q16 29 26 37 Q36 29 44 39 V44 H4 Z" fill="#8fbf6a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
+    fx: '<path d="M24 6 L28 19 L41 23 L28 27 L24 40 L20 27 L7 23 L20 19 Z" fill="#ffd66a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
+    grass: '<path d="M10 38 Q12 24 8 14 Q16 24 17 38 M19 38 Q22 20 24 8 Q26 20 29 38 M31 38 Q32 24 40 14 Q36 24 38 38" fill="#8fc163" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"/>',
+    cam: '<rect x="6" y="15" width="30" height="22" rx="5" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M36 22 L44 17 V35 L36 30 Z" fill="#cfe3b0" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
+    upd: '<path d="M38 20 A15 15 0 0 0 11 15 M8 8 L10 17 L19 15 M10 28 A15 15 0 0 0 37 33 M40 40 L38 31 L29 33" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  };
+  const svgOf = (k) => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (ic[k] || M2I[k]) + '</svg>';
+  const row = (k, label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm2r' + (cls ? ' ' + cls : ''); b.innerHTML = svgOf(k) + '<span>' + label + '</span><em></em>';
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); setTimeout(m2PageDraw, 0); }); M2P.rows[k] = { b, v: b.querySelector('em'), t: b.querySelector('span') }; return b; };
+  const tap = (id) => () => { const b = $(id); if (b) b.click(); };
+  const h = (t) => { const d = document.createElement('div'); d.className = 'm2h'; d.textContent = t; return d; };
+  const inn = document.createElement('div'); inn.className = 'm2pgIn';
+  const hd = document.createElement('div'); hd.className = 'm2hd'; const back = document.createElement('button'); back.type = 'button'; back.className = 'm2rnd'; back.setAttribute('aria-label', 'Tillbaka'); back.innerHTML = m2Svg('back');
+  const tt = document.createElement('h2'); tt.textContent = 'Inställningar'; hd.append(back, tt);
+  back.addEventListener('click', (e) => { e.stopPropagation(); m2Page(false); m2Open(); });
+  const seg = document.createElement('div'); seg.className = 'm2seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Grafik');
+  M2P.seg = ['Lätt', 'Full', 'Ultra'].map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; seg.appendChild(b);
+    b.addEventListener('click', (e) => { e.stopPropagation(); if (gfxLv === i) return; gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
+  const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
+  const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
+  ver.addEventListener('click', (e) => { e.stopPropagation(); const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
+    if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
+  inn.append(hd, h('Grafik'), seg,
+    row('fps', 'Bilder per sekund', tap('fpsBtn')), row('draw', 'Hur långt man ser', tap('drawBtn')), row('fx', 'Ljuseffekter', tap('fxQBtn')), row('grass', 'Gräs runt Pip', tap('grassBtn')),
+    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
+    sep, row('again', 'Börja om från början', () => m2Ask('again', () => isleRestart()), 'red'), fill, ver);
+  pg.appendChild(inn); document.body.appendChild(pg); M2.pg = pg;
+  pg.addEventListener('pointerdown', (e) => { if (e.target === pg) m2Page(false); });
+  ['pointerdown', 'touchstart'].forEach((ev) => inn.addEventListener(ev, (e) => e.stopPropagation()));
+}
+/* ---------- screen 3: the dev bar shows the frame rate next to the clock, as on the mockup ---------- */
+{ let n = 0, t0 = performance.now(); const cnt = () => { n++; const now = performance.now(); if (now - t0 >= 1000) { M2.fps = Math.round(n * 1000 / (now - t0)); n = 0; t0 = now; } requestAnimationFrame(cnt); }; requestAnimationFrame(cnt);
+  const st = document.createElement('style'); st.textContent = '.m2bar{width:272px}.m2bar span{min-width:96px;white-space:nowrap}'; document.head.appendChild(st); }
 
 /* ---------- camera and input ---------- */
 let aspect = 1;
