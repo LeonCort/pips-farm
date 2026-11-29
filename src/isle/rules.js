@@ -140,6 +140,18 @@ const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] :
    Home and the mine, and lays out a Winter of big areas, five squares across (20 m), to try the ice lanes (lab.js) */
 const LAB_GONE = {}; /* the areas the lab leaves out still answer AREA_BY (their places, nothing more), so code that looks one up keeps working */
 if (ISLE_QUEST) { for (let k = AREAS.length - 1; k >= 0; k--) if (!/^(h\d|cave)/.test(AREAS[k].id)) { const a = AREAS.splice(k, 1)[0]; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; LAB_GONE[a.id] = a; } AREAS.push(...LAB_AREAS); }
+/* the Stone climbing wing (climb.js, climbmaps.js; Leon, 2026-11-29): five areas of 5 by 5 squares west of Stone, an
+   optional extra once Stone's star is done. Only the rope bridge from the far west square is paid; each area's bells
+   raise the next. ka and kd, kb and kc share a side but no way across (trees on both). */
+const CLIMB_AREAS = [
+  { id: 'ka', i: -17, j: -4, n: 5, biome: 'stone', wing: 'climb', cost: { log: 30, stone: 30, iron: 4 }, after: () => !!(state.isle && state.isle.stars && state.isle.stars.s),
+    bridge: { from: 's3', x0: -46.4, z0: -13.5, x1: -49.6, z1: -13.5 } },
+  { id: 'kb', i: -22, j: -4, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' },
+  { id: 'kc', i: -22, j: 1, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' },
+  { id: 'kd', i: -17, j: 1, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' },
+  { id: 'ke', i: -17, j: 6, n: 5, biome: 'stone', wing: 'climb', solve: 'climb' }
+];
+if (!ISLE_QUEST && !SHOW && CLIMB_AREAS.every((a) => gIn(a.i, a.j) && gIn(a.i + 4, a.j + 4))) AREAS.push(...CLIMB_AREAS); /* needs the world grid grown west (the ice lab wing grows it) */
 /* half the width of an area: 6 m for the usual 3 by 3 squares, 10 m for a lab area of 5 by 5 */
 const areaHalf = (a) => GS * (a.n || 3) / 2;
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + ((a.n || 3) - 1) / 2) * GS; a.cz = (a.j + ((a.n || 3) - 1) / 2) * GS; }); Object.keys(LAB_GONE).forEach((id) => { if (!AREA_BY[id]) AREA_BY[id] = LAB_GONE[id]; });
