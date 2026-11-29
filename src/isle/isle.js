@@ -404,6 +404,7 @@ function signWants() {
   AREAS.forEach((A) => {
     if (A.after && !A.after()) return; /* a wing that opens later (the climbing wing: once Stone's star is done) */
     if (A.secret || A.solve || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return; /* solve: raised by a puzzle, never bought (lab.js) */
+    if (A.after && !A.after()) return; /* an extra that waits for something (the ice lab wing waits for the Winter tower) */
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }
     if (A.lift) { if (mineS().g2) want.set('l:' + A.id, { kind: 'lift', A }); return; } /* the lift at the end of the mine (cave.js) */
     /* the owned square touching this area that is nearest its middle: the sign stands there, by the shared edge */

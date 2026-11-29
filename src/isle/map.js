@@ -127,7 +127,9 @@ function mapHintSpots(t) {
   else if (KINDS.indexOf(t) >= 0) AREAS.forEach((A) => { if (!A.cave && HAS[A.id] && MAP_RES[A.biome] === t) out.push({ t, x: A.cx, z: A.cz, need: null }); });
   return out;
 }
-function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
+/* the map grows north once the ice lab wing is on offer (Winter's tower stands), so the far north is not empty paper before */
+function mapFit() { if (MP.big || ISLE_QUEST || !AREA_BY.wa || !AREA_BY.wa.wing || !(HAS.wa || labWinterDone())) return; MP.big = 1; MP.z0 = -96; MP.h = 145; MP.w = 124; MP.cv.width = MP.w * MP.S; MP.cv.height = MP.h * MP.S; }
+function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; mapFit(); MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
 function mapShut() { if (MP.el.hidden) return; MP.el.hidden = true; Snd.play('pop', { gain: 0.25, f: 380 }); }
 function mapInit() {
   if (MP.btn || SHOW) return;
