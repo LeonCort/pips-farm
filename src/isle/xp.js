@@ -83,10 +83,10 @@ function xpStep(dt) {
   const X = xpS();
   if (X.pend > 0 && xpFull()) { xpTreat(); return; }
   if (xpUpT > 0) { xpUpT -= dt; if (xpUpT <= 0 && X.pend > 0) xpShow(); }
-  else if (X.pend > 0 && XPB.menu.hidden && !enSleep && !rising && (!BM.menu || BM.menu.hidden)) xpShow();
+  else if (X.pend > 0 && XPB.menu.hidden && !enSleep && !rising && !(typeof camCut === 'function' && camCut()) && (!BM.menu || BM.menu.hidden)) xpShow();
 }
 function xpShow() {
-  if (enSleep || rising) { xpUpT = 1; return; }
+  if (enSleep || rising || (typeof camCut === 'function' && camCut())) { xpUpT = 1; return; } /* not while the camera shows something elsewhere (gold.js, lab.js) */
   XPB.el.classList.remove('up'); void XPB.el.offsetWidth; XPB.el.classList.add('up');
   xpPicks(); XPB.menu.hidden = false; XPB.big.style.animation = 'none'; void XPB.big.offsetWidth; XPB.big.style.animation = '';
   Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.45 }, 0.15); burst(pip.position.x, 1.4, pip.position.z, 12);

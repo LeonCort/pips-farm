@@ -160,9 +160,9 @@ function labReset(M) {
 const labDir = (ix, iz) => (Math.abs(ix) > Math.abs(iz) ? (ix > 0 ? 1 : 3) : iz > 0 ? 2 : 0);
 function labRing(M, B) {
   B.t = 2.4; B.swing = 1; Snd.play('bell', { gain: 0.6, f: 'G4' }); const [x, z] = labC(M, B.i); burst(x, labY(M, B.i) + 1.9, z, 6);
-  const G = labAS(M.id).g; if (G[B.i]) return; G[B.i] = 1; xpGain(15); save();
+  const G = labAS(M.id).g; if (G[B.i]) return; G[B.i] = 1; LB.xp = (LB.xp || 0) + 15; save(); /* the star comes after the look at the new area */
   if (M.goals.every((i) => G[i])) { Snd.play('secret', { gain: 0.6 }, 0.5); labRaise(LAB_NEXT[M.id]); }
-  else Snd.play('sparkle', { gain: 0.45 });
+  else { Snd.play('sparkle', { gain: 0.45 }); xpGain(LB.xp); LB.xp = 0; }
 }
 function labStep(dt) {
   if (!state.isle || inCave) return; const pp = pip.position, L = labS();
@@ -172,10 +172,17 @@ function labStep(dt) {
     M.S = { blocks: A.b ? A.b.slice() : M.start.slice(), filled: A.f ? A.f.slice() : [] }; labBuild(M, !!LB.fresh); LB.list.push(M); } }
   LB.fresh = true;
   LB.list.forEach((M) => { if (M.pop) { M.pop = Math.min(1, M.pop + dt * 1.5); M.g.scale.y = M.pop; if (M.pop >= 1) M.pop = 0; } });
-  /* the rise queue, with a look at what rose */
-  if (LB.q.length && !rising && !building) { const id = LB.q.shift(), A = AREA_BY[id]; if (A && !HAS[id]) { Snd.play('secret', { gain: 0.6 }); areaRise(A); LB.pan = { x: A.cx, z: A.cz, t: 0, at: [target.x, target.z] }; } }
-  if (LB.pan) { const P = LB.pan; P.t += dt; const k = clamp(P.t / 1.0, 0, 1) * clamp((3.6 - P.t) / 1.0, 0, 1), e = k * k * (3 - 2 * k); LB.panV.set(pp.x + (P.x - pp.x) * e * 0.8, pp.y, pp.z + (P.z - pp.z) * e * 0.8);
-    if (P.t > 3.6 || Math.hypot(target.x - P.at[0], target.z - P.at[1]) > 0.3) LB.pan = null; }
+  /* the rise queue (Leon 2026-11-29: show where the new area rises): the camera pulls back, flies to the area, comes in close,
+     the area rises in view, then the camera goes back the same way. Pip waits meanwhile. */
+  if (LB.q.length && !rising && !building && !LB.pan) { const id = LB.q.shift(), A = AREA_BY[id]; if (A && !HAS[id]) { LB.pan = { id, A, t: 0, ph: 0, x0: pp.x, z0: pp.z, hold: 0 }; Snd.play('whoosh', { gain: 0.35, f: 300 }); } }
+  if (LB.pan) { const P = LB.pan, A = P.A, sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; P.t += dt; let f = 0, zm = 1;
+    if (P.ph === 0) { /* out, across, in */ const t = P.t; zm = 1 + 0.9 * sm(t / 1.0) - 0.5 * sm((t - 2.4) / 0.9); f = sm((t - 0.9) / 1.5);
+      if (t >= 3.3) { P.ph = 1; P.t = 0; Snd.play('secret', { gain: 0.6 }); areaRise(A); } }
+    else if (P.ph === 1) { /* watch it rise and fill */ f = 1; zm = 1.4; if (!rising && LB.made[P.id]) { P.hold += dt; if (P.hold > 1.4) { P.ph = 2; P.t = 0; } } }
+    else { /* and back to Pip */ const t = P.t; zm = 1.4 + 0.5 * sm(t / 0.8) - 0.9 * sm((t - 2.0) / 0.9); f = 1 - sm((t - 0.6) / 1.4); if (t >= 2.9) { LB.pan = null; } }
+    if (!LB.pan && LB.xp) { xpGain(LB.xp); LB.xp = 0; }
+    LB.panV.set(P.x0 + (A.cx - P.x0) * f, 0, P.z0 + (A.cz - P.z0) * f); LB.panV.zoom = zm;
+    if (LB.pan) { target.set(pp.x, 0, pp.z); return; } }
   /* blocks on the move */
   for (let q = LB.moves.length - 1; q >= 0; q--) { const V = LB.moves[q], m = V.m, to = V.pts[V.k], dx = to[0] - m.position.x, dz = to[1] - m.position.z, d = Math.hypot(dx, dz), st = 7 * dt;
     m.position.y += (to[2] - m.position.y) * Math.min(1, dt * 14);
