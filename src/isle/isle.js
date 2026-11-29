@@ -933,7 +933,7 @@ function enUse(k) { state.isle.en = Math.max(0, state.isle.en - enCost(k)); }
 function enLow() { return state.isle && typeof state.isle.en === 'number' && state.isle.en < 3; }
 /* a bubble over Pip: a sleepy tent, so the child knows where to go */
 const enHint = isleSprite(isleBubble('tent'), 0.85); enHint.visible = false; sc.add(enHint);
-function enTired() { enHint.visible = true; enHint.t = 2; Snd.play('blip', { gain: 0.2, f: 300 }); const b = ENB.el; if (b) { b.classList.remove('wig'); void b.offsetWidth; b.classList.add('wig'); } }
+function enTired() { enHint.visible = true; enHint.t = 2; Snd.play('blip', { gain: 0.2, f: 300 }); const b = H2.el || ENB.el; if (b) { b.classList.remove('wig'); void b.offsetWidth; b.classList.add('wig'); } }
 /* the mat in front of the tent: night-blue with a tent and moon, a gold arc fills while Pip stands on it */
 const TENT_RING = (() => {
   const x = TENT.x + Math.sin(0.5) * 1.45, z = TENT.z + Math.cos(0.5) * 1.45, R = 0.6;
