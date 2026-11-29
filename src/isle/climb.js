@@ -111,8 +111,10 @@ function clGravel(M, i, x, z, y, B, sd) {
   for (let k = 0; k < 5; k++) { const r = 0.05 + hash(k, sd + i) * 0.05, p = ico(r, 0, sd + i * 9 + k); p.scale(1.2, 0.6, 1); p.translate(x + (hash(k, i + 1) - 0.5) * 0.78, y + 0.04, z + (hash(k, i + 2) - 0.5) * 0.78); B.push(fac(p, (cx, cy, cz, kk) => tone('#9a9088', kk, 0.4), sd + i + k)); }
 }
 function clBoulderMesh(k) {
-  const q = ico(0.42, 1, 8800 + k); q.scale(1.0, 0.92, 1.0); q.translate(0, 0.41, 0);
-  const m = new T.Mesh(fac(q, (cx, cy, cz, kk) => (Math.abs(cy - 0.41) < 0.07 ? tone('#8a5a32', kk, 0.2) : hash(kk, 8810 + k) > 0.88 ? tone('#9db06e', kk, 0.4) : shadeY('#d0a468', cy, 0, 0.86, kk, 0.3)), 8800 + k), MAT); m.castShadow = true; m.receiveShadow = true; sc.add(m); return m;
+  /* the stone sits in a group at its foot and spins round its own middle, so a rolling boulder stays on top of the ground (Leon, 2026-11-29) */
+  const q = ico(0.42, 1, 8800 + k); q.scale(1.0, 0.92, 1.0);
+  const ball = new T.Mesh(fac(q, (cx, cy, cz, kk) => (Math.abs(cy) < 0.07 ? tone('#8a5a32', kk, 0.2) : hash(kk, 8810 + k) > 0.88 ? tone('#9db06e', kk, 0.4) : shadeY('#d0a468', cy, -0.41, 0.45, kk, 0.3)), 8800 + k), MAT); ball.castShadow = true; ball.receiveShadow = true; ball.position.y = 0.44; /* its widest reach is 0.42 + bumps: never below the ground, whichever way it has turned */
+  const m = new T.Group(); m.add(ball); m.userData.ball = ball; sc.add(m); return m;
 }
 function clRingMesh(M, i, g) {
   const [x, z] = clC(M, i), y = clGY(M, i), G = new T.Group(); G.position.set(x + 0.3, y, z + 0.3); g.add(G);
@@ -266,7 +268,7 @@ function clStep(dt) {
       const h = Math.min(1, f / 0.45), eh = h * (2 - h), dz = Math.max(0, (f - 0.45) / 0.55);
       m.position.x = V.x0 + (V.to[0] - V.x0) * eh; m.position.z = V.z0 + (V.to[1] - V.z0) * eh; m.position.y = V.y0 + (V.to[2] - V.y0) * dz * dz; }
     else { m.position.x = V.x0 + (V.to[0] - V.x0) * e; m.position.z = V.z0 + (V.to[1] - V.z0) * e; m.position.y = V.y0; }
-    m.rotation[V.d % 2 ? 'z' : 'x'] += (V.d === 1 || V.d === 2 ? 1 : -1) * (V.d % 2 ? -1 : 1) * dt * 6;
+    m.userData.ball.rotation[V.d % 2 ? 'z' : 'x'] += (V.d === 1 || V.d === 2 ? 1 : -1) * (V.d % 2 ? -1 : 1) * dt * 6;
     if (f >= 1) { CB.moves.splice(q, 1);
       if (V.lost) { sc.remove(m); V.M.bm = V.M.bm.filter((x) => x !== m); Snd.play('tock', { gain: 0.5, f: 90 }); smokePuff(V.to[0], 0.3, V.to[1], '#5a5048'); }
       else { Snd.play('tock', { gain: V.fall ? 0.55 : 0.35, f: V.fall ? 140 : 240 }); if (V.fall) { smokePuff(V.to[0], V.to[2] + 0.2, V.to[1], '#d8cbb4'); if (typeof camShake === 'function') camShake(0.15); } } } }
