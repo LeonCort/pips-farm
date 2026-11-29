@@ -216,7 +216,10 @@ function labStep(dt) {
   if (LB.moves.length) { target.set(pp.x, 0, pp.z); return; } /* Pip waits while a block slides */
   const P = labAt(pp.x, pp.z), cr = labCramp();
   if (!P) { LB.rest = null; LB.prev = null; if (pp.y && !MS.list.length) pp.y = Math.max(0, pp.y - dt * 4); LB.last = [pp.x, pp.z]; return; }
-  const M = P.M, S = M.S, t = labTile(M, S, P.i), ix = target.x - pp.x, iz = target.z - pp.z, push = Math.hypot(ix, iz) > 0.15 && !enSleep;
+  const M = P.M, S = M.S, t = labTile(M, S, P.i); let ix = target.x - pp.x, iz = target.z - pp.z;
+  /* the way the stick (or a tap) leans, not the target: that is kept off a block's cell, so leaning on a block would read as standing still */
+  if (PAIM.on) { ix = PAIM.x; iz = PAIM.z; } else if (PAIM.tap && Math.hypot(PAIM.tx - target.x, PAIM.tz - target.z) > 0.1 && Math.hypot(PAIM.tx - pp.x, PAIM.tz - pp.z) < 2.2) { ix = PAIM.tx - pp.x; iz = PAIM.tz - pp.z; }
+  const push = Math.hypot(ix, iz) > 0.15 && !enSleep;
   if (LB.rest && (LB.rest.M !== M || LB.rest.i !== P.i)) LB.rest = null; /* carried off (sleep, a travel mat) */
   if (labIce(t) && !cr) {
     if (!LB.rest) { /* just stepped on: the slide goes on the way Pip came */
@@ -244,7 +247,7 @@ function labStep(dt) {
     if (n >= 0 && labHasBlock(S, n)) { const [bx, bz] = labC(M, n), along = Math.abs((bx - pp.x) * LAB_D[d][0] + (bz - pp.z) * LAB_D[d][1]), side = Math.abs((bx - pp.x) * LAB_D[d][1] - (bz - pp.z) * LAB_D[d][0]);
       if (along < 1.2 && side < 0.8) { /* lined up enough: draw Pip onto the block's row (or column) so a joystick held a little off does not slip round it */
         const k = Math.min(1, dt * 10); if (LAB_D[d][0]) { pp.z += (bz - pp.z) * k; target.z = bz; } else { pp.x += (bx - pp.x) * k; target.x = bx; } }
-      if (along < 1.2 && side < 0.8) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) labPush(M, R.push, R.R); else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
+      if (along < 1.2 && side < 0.8) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) { PAIM.tap = 0; labPush(M, R.push, R.R); } else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
     else LB.pushT = 0; } else LB.pushT = 0;
   /* the reset stone */
   const onR = t === 'R'; if (onR && !LB.onR) labReset(M); LB.onR = onR;

@@ -815,7 +815,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261129063629">
+<meta name="app-ver" content="20261129065251">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -12646,7 +12646,10 @@ function labStep(dt) {
   if (LB.moves.length) { target.set(pp.x, 0, pp.z); return; } /* Pip waits while a block slides */
   const P = labAt(pp.x, pp.z), cr = labCramp();
   if (!P) { LB.rest = null; LB.prev = null; if (pp.y && !MS.list.length) pp.y = Math.max(0, pp.y - dt * 4); LB.last = [pp.x, pp.z]; return; }
-  const M = P.M, S = M.S, t = labTile(M, S, P.i), ix = target.x - pp.x, iz = target.z - pp.z, push = Math.hypot(ix, iz) > 0.15 && !enSleep;
+  const M = P.M, S = M.S, t = labTile(M, S, P.i); let ix = target.x - pp.x, iz = target.z - pp.z;
+  /* the way the stick (or a tap) leans, not the target: that is kept off a block's cell, so leaning on a block would read as standing still */
+  if (PAIM.on) { ix = PAIM.x; iz = PAIM.z; } else if (PAIM.tap && Math.hypot(PAIM.tx - target.x, PAIM.tz - target.z) > 0.1 && Math.hypot(PAIM.tx - pp.x, PAIM.tz - pp.z) < 2.2) { ix = PAIM.tx - pp.x; iz = PAIM.tz - pp.z; }
+  const push = Math.hypot(ix, iz) > 0.15 && !enSleep;
   if (LB.rest && (LB.rest.M !== M || LB.rest.i !== P.i)) LB.rest = null; /* carried off (sleep, a travel mat) */
   if (labIce(t) && !cr) {
     if (!LB.rest) { /* just stepped on: the slide goes on the way Pip came */
@@ -12674,7 +12677,7 @@ function labStep(dt) {
     if (n >= 0 && labHasBlock(S, n)) { const [bx, bz] = labC(M, n), along = Math.abs((bx - pp.x) * LAB_D[d][0] + (bz - pp.z) * LAB_D[d][1]), side = Math.abs((bx - pp.x) * LAB_D[d][1] - (bz - pp.z) * LAB_D[d][0]);
       if (along < 1.2 && side < 0.8) { /* lined up enough: draw Pip onto the block's row (or column) so a joystick held a little off does not slip round it */
         const k = Math.min(1, dt * 10); if (LAB_D[d][0]) { pp.z += (bz - pp.z) * k; target.z = bz; } else { pp.x += (bx - pp.x) * k; target.x = bx; } }
-      if (along < 1.2 && side < 0.8) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) labPush(M, R.push, R.R); else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
+      if (along < 1.2 && side < 0.8) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) { PAIM.tap = 0; labPush(M, R.push, R.R); } else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
     else LB.pushT = 0; } else LB.pushT = 0;
   /* the reset stone */
   const onR = t === 'R'; if (onR && !LB.onR) labReset(M); LB.onR = onR;
@@ -14336,12 +14339,14 @@ resize();
 const camFocus = new T.Vector3().copy(pip.position);
 const ray = new T.Raycaster(), ndc = new T.Vector2(), groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 let holding = false, keys = {}, joy = null;
+/* where the player is steering, before the target is kept on walkable ground (a game that pushes things needs the way Pip leans, even into a wall) */
+const PAIM = { on: 0, x: 0, z: 0, tap: 0, tx: 0, tz: 0 };
 /* two ways to steer: drag like a joystick (Pip walks while the finger is down, stops when it lifts), or tap where Pip should go */
 const dragMode = () => state.ctrl !== 'tap';
 const joyEl = $('joy'), JOY_R = 56;
 function joyShow() { if (!joyEl) return; joyEl.hidden = false; joyEl.style.left = joy.x0 + 'px'; joyEl.style.top = joy.y0 + 'px'; joyKnob(); }
 function joyKnob() { if (!joyEl) return; const l = Math.hypot(joy.dx, joy.dy), k = l > JOY_R ? JOY_R / l : 1; joyEl.firstElementChild.style.transform = 'translate(' + joy.dx * k + 'px,' + joy.dy * k + 'px)'; }
-function aim(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); if (curveHit(ray.ray, tmpV)) { target.set(tmpV.x, 0, tmpV.z); onIsle(target); if (typeof routeStop === 'function') routeStop(); } }
+function aim(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); if (curveHit(ray.ray, tmpV)) { PAIM.tap = 1; PAIM.tx = tmpV.x; PAIM.tz = tmpV.z; target.set(tmpV.x, 0, tmpV.z); onIsle(target); if (typeof routeStop === 'function') routeStop(); } }
 wrap.addEventListener('pointerdown', (e) => { if (e.button && e.button !== 0) return; closeMenu(); Snd.init(); holding = true; try { wrap.setPointerCapture(e.pointerId); } catch (er) {} if (dragMode()) { joy = { x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; joyShow(); } else aim(e); if (!state.moved) { state.moved = true; $('hint').hidden = true; } });
 wrap.addEventListener('pointermove', (e) => { if (!holding) return; if (joy) { joy.dx = e.clientX - joy.x0; joy.dy = e.clientY - joy.y0; /* the stick stays where the finger first touched; lift and touch again to move it */ joyKnob(); } else aim(e); });
 ['pointerup', 'pointercancel'].forEach((ev) => wrap.addEventListener(ev, () => { holding = false; if (joy) { joy = null; if (joyEl) joyEl.hidden = true; target.copy(pip.position); } }));
@@ -14425,7 +14430,7 @@ function step(dt) {
   /* Pip moves toward the touch point, or by keys */
   let kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), kz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (joy) { if (Math.hypot(joy.dx, joy.dy) > 10) { kx = joy.dx; kz = joy.dy; } else target.copy(pip.position); }
-  if (kx || kz) { const l = Math.hypot(kx, kz); target.set(pip.position.x + kx / l * 0.6, 0, pip.position.z + kz / l * 0.6); onIsle(target); if (typeof routeStop === 'function') routeStop(); }
+  PAIM.on = 0; if (kx || kz) { const l = Math.hypot(kx, kz); PAIM.on = 1; PAIM.tap = 0; PAIM.x = kx / l; PAIM.z = kz / l; target.set(pip.position.x + kx / l * 0.6, 0, pip.position.z + kz / l * 0.6); onIsle(target); if (typeof routeStop === 'function') routeStop(); }
   const moving = !walkTo(pip, target.x, target.z, dt, speed());
   pipWalk = moving ? pipWalk + dt : 0;
   pb.position.y = reduced ? 0 : moving ? Math.abs(Math.sin(pipWalk * 11)) * 0.07 : Math.sin(time * 2.1) * 0.03;
