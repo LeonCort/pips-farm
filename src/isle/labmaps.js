@@ -12,8 +12,8 @@
    Heights: a second grid of digits, 0 to 3 (one level = LAB_LH metres); a stair or frozen fall cell has the lower height.
    Rules: on ice Pip slides straight on until something stops him; a lane cannot be entered or left from the side; a slope
    turns the slide its way; sliding off a ledge drops to the level below (and slides on if that is ice); snow stops a
-   slide on it. On snow Pip walks; he cannot walk off or up a ledge except by stairs. With crampons ice is walked like snow,
-   lanes and slopes do not hold, and frozen falls climb. Blocks slide by the same rules (they wear no crampons); a block
+   slide on it. On snow Pip walks; he cannot walk off or up a ledge except by stairs. With the ice pick (state 'cramp') frozen falls climb;
+   ice is still slid (Leon, 2026-11-29: the gear opens routes, it never skips the sliding). Blocks slide by the same rules (they wear no crampons); a block
    pushed on snow moves one cell. */
 const LAB_LH = 1.1, LAB_N = 20;
 const LAB_D = [[0, -1], [1, 0], [0, 1], [-1, 0]]; /* N E S W as (dc, dr) */
@@ -52,8 +52,8 @@ const labMeet = (a, b) => a.some((x) => b.indexOf(x) >= 0);
 function labCanWalk(M, S, a, b, d, cramp) {
   if (b < 0 || labHasBlock(S, b)) return false; const t = labTile(M, S, b);
   if (!labWalk(t) && !labIce(t)) return false;
-  if (labIce(t) && !cramp) { if (!labLaneOk(t, d)) return false; return labLevels(M, a, cramp).indexOf(M.lv[b]) >= 0; }
-  if (labIce(labTile(M, S, a)) && !cramp) return false; /* off the ice only by sliding */
+  if (labIce(t)) { if (!labLaneOk(t, d)) return false; return labLevels(M, a, cramp).indexOf(M.lv[b]) >= 0; }
+  if (labIce(labTile(M, S, a))) return false; /* off the ice only by sliding */
   return labMeet(labLevels(M, a, cramp), labLevels(M, b, cramp)) && labStairOk(M, a, b, d, cramp);
 }
 /* a stair is climbed and left only along its own way up */
@@ -61,6 +61,9 @@ function labStairOk(M, a, b, d, cramp) {
   const st = (i) => M.tile[i] === 'S' || (M.tile[i] === 'F' && cramp);
   if (st(a) && M.lv[b] === M.top[a] && M.up[a] !== d) return false;
   if (st(b) && M.lv[a] === M.top[b] && M.up[b] !== (d + 2) % 4) return false;
+  /* stairs are walked up and down along their length only, never stepped on or off from the side (Leon, 2026-11-29: it looked unclear) */
+  if (M.tile[a] === 'S' && M.up[a] >= 0 && d % 2 !== M.up[a] % 2) return false;
+  if (M.tile[b] === 'S' && M.up[b] >= 0 && d % 2 !== M.up[b] % 2) return false;
   return true;
 }
 /* a slide from cell c heading d (Pip, or a block when blk): the cells passed, where it ends, what it bumped, a hole filled */
@@ -98,7 +101,7 @@ function labApplyPush(S, b, R) { const k = S.blocks.indexOf(b); S.blocks.splice(
    or { to, path, slide } */
 function labMove(M, S, a, d, cramp) {
   const ta = labTile(M, S, a), n = labNext(a, d);
-  if (labIce(ta) && !cramp) {
+  if (labIce(ta)) {
     if (!labLaneOk(ta, d) && labArrow(ta) === undefined) return null;
     if (n >= 0 && labHasBlock(S, n)) { const R = labPushBlock(M, S, n, d); return R ? { push: n, R } : null; }
     const R = labRun(M, S, a, d, false); return R.end === a ? null : { to: R.end, path: R.path, slide: true, bump: R.bump, drop: R.drop };
@@ -107,7 +110,7 @@ function labMove(M, S, a, d, cramp) {
   if (labHasBlock(S, n)) { if (!labMeet(labLevels(M, a, cramp), [M.lv[n]])) return null; const R = labPushBlock(M, S, n, d); return R ? { push: n, R } : null; }
   if (!labCanWalk(M, S, a, n, d, cramp)) return null;
   const tn = labTile(M, S, n);
-  if (labIce(tn) && !cramp) { const a2 = labArrow(tn), R = labRun(M, S, n, a2 === undefined ? d : a2, false); R.path.unshift(a); return { to: R.end, path: R.path, slide: true, bump: R.bump, drop: R.drop }; }
+  if (labIce(tn)) { const a2 = labArrow(tn), R = labRun(M, S, n, a2 === undefined ? d : a2, false); R.path.unshift(a); return { to: R.end, path: R.path, slide: true, bump: R.bump, drop: R.drop }; }
   return { to: n, path: [a, n], slide: false };
 }
 
@@ -212,26 +215,27 @@ LAB_MAPS.wd = { loot: [{ coin: 60, crystal: 8 }], entry: [19, 8], rows: [
   h: ['33333300000000000000', '33333300000000000000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000',
     '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000'],
   goals: [[2, 3]] };
-/* Area 5: the free climb. With the crampons ice is walked like snow and frozen falls climb: up the terraces to the star. */
-LAB_MAPS.we = { loot: [{ coin: 80, crystal: 10 }], entry: [19, 14], cramp: 1, goals: ['summit'], rows: [
-  'TwwwwwwwwwwwwwwwwwwT',
+/* Area 5: the climb (Leon, 2026-11-29: the ice pick climbs frozen falls, nothing else). Ice terraces one to four: slide to
+   the foot of a frozen fall, climb it, and land sliding on the terrace above (falls and rocks laid by a search, no dead ends). */
+LAB_MAPS.we = { loot: [{ coin: 80, crystal: 10 }], entry: [19, 14], cramp: 1, goals: ['summit'], extra: [188], rows: [
+  ' wwwwwwwwwwwwwwwwww ',
   '                    ',
-  '  T .... .... T     ',
-  '   .... .... *.  T  ',
-  '  .... .... ...     ',
-  '  ... .... Q...     ',
-  '  .. .    C...    Q ',
-  '  . .F y   .. .     ',
-  '   ...     . ..     ',
-  '  ....  Z   ...     ',
-  '  .F.      .... y   ',
-  '  .. .     ...      ',
-  '  . ..  F  .. .   T ',
-  '   ...     . ..     ',
-  '  .... .... ...     ',
-  '  ... .... ....F    ',
-  '  .* .... ....      ',
-  '  . .... .... .     ',
-  '     Q           T  ',
-  ' T        T         '],
+  ' T....C.......     ',
+  '  .............  T  ',
+  '  .............     ',
+  '  ............. *   ',
+  '  ..#..#.......     ',
+  '  .........F...   Q ',
+  '  ....F   .....     ',
+  '  ...F. Z #....     ',
+  '  .....   ..... y   ',
+  '  .....   .....   T ',
+  '  ...........F.     ',
+  '  .F...........F    ',
+  '  #............     ',
+  '  ...#..#......     ',
+  ' Q.....##..#...     ',
+  '  .............  T  ',
+  '    y     T         ',
+  'T                   '],
   h: ['00000000000000000000', '00000000000000000000', '00111111111111100000', '00111111111111100000', '00112222222221100000', '00112222222221100000', '00112233333221100000', '00112233333221100000', '00112234443221100000', '00112234443221100000', '00112234443221100000', '00112234443221100000', '00112233333221100000', '00112233333221100000', '00112222222221100000', '00112222222221100000', '00111111111111100000', '00111111111111100000', '00000000000000000000', '00000000000000000000'] };

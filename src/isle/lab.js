@@ -1,7 +1,7 @@
 /* ---------- the Winter ice lab (Leon, 2026-11-28: the start-page pick "Pusselön", isle.html?quest=1) ----------
    A small world of Home and five Winter areas of 5 x 5 squares, built on one moving mechanic that grows area by area
    (labmaps.js has the maps and the rules): wa teaches the slide and the lanes, wb mixes in blocks, wc tests everything
-   with three bells, wd is the frozen falls whose top holds the crampons, and we is the free climb to the summit star.
+   with three bells, wd is the frozen falls whose top holds the ice pick, and we is the climb to the summit star: slide to the foot of a fall, then climb it.
    No sign sells a lab square: ringing an area's bell raises the next one. Bonus chests sit where a harder route ends.
    Saved: state.isle.lab = { a: { id: { b: blocks, f: filled holes, g: { cell: 1 } } }, seen: { id: 1 }, cramp, top }. */
 const LB = { by: {}, list: [], made: {}, q: [], pan: null, panV: new T.Vector3(), init: false, s: null, rest: null, prev: null, last: [0, 0], pushT: 0, bumpT: 0, moves: [], onR: false, star: null };
@@ -16,10 +16,13 @@ function labAt(x, z) {
   return null;
 }
 
-ISLE_ICON.crampons = (x) => { x.lineWidth = 3; x.strokeStyle = PAL.ink;
-  x.beginPath(); x.moveTo(-14, -20); x.lineTo(2, -20); x.lineTo(4, 2); x.quadraticCurveTo(18, 2, 20, 10); x.lineTo(-16, 10); x.closePath(); x.fillStyle = '#c96a3a'; x.fill(); x.stroke();
-  x.beginPath(); x.moveTo(-18, 12); x.lineTo(22, 12); x.lineWidth = 5; x.strokeStyle = '#7f93aa'; x.stroke(); x.lineWidth = 3; x.strokeStyle = PAL.ink;
-  x.fillStyle = '#dfe7ef'; for (let k = 0; k < 5; k++) { const px = -15 + k * 8.5; x.beginPath(); x.moveTo(px - 3.5, 13); x.lineTo(px, 22); x.lineTo(px + 3.5, 13); x.closePath(); x.fill(); x.stroke(); } };
+/* the ice pick (Leon, 2026-11-29): it climbs frozen falls and nothing else; on flat ice Pip still slides (state name stays 'cramp') */
+ISLE_ICON.crampons = (x) => { x.lineWidth = 3; x.strokeStyle = PAL.ink; x.save(); x.rotate(-0.35);
+  x.beginPath(); x.moveTo(-3, -16); x.quadraticCurveTo(-7, 4, -2, 24); x.lineTo(4, 24); x.quadraticCurveTo(0, 4, 4, -16); x.closePath(); x.fillStyle = '#a8774f'; x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(-6, 14); x.lineTo(6, 14); x.lineTo(6, 22); x.lineTo(-6, 22); x.closePath(); x.fillStyle = '#e4664a'; x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(-24, -10); x.quadraticCurveTo(-8, -24, 10, -20); x.lineTo(16, -22); x.lineTo(14, -14); x.lineTo(6, -13); x.quadraticCurveTo(-8, -16, -20, -6); x.closePath(); x.fillStyle = '#9fd8ef'; x.fill(); x.stroke();
+  x.fillStyle = '#9fd8ef'; [-18, -12].forEach((px) => { x.beginPath(); x.moveTo(px, -8 - (px + 18) * 0.4); x.lineTo(px + 1, -1 - (px + 18) * 0.3); x.lineTo(px + 4, -10 - (px + 18) * 0.4); x.closePath(); x.fill(); x.stroke(); });
+  x.restore(); };
 ISLE_ICON.labreset = (x) => { x.lineWidth = 5; x.strokeStyle = '#2f78a8'; x.beginPath(); x.arc(0, 0, 14, -2.6, 2.2); x.stroke(); x.fillStyle = '#2f78a8'; x.beginPath(); x.moveTo(-15, -15); x.lineTo(-3, -11); x.lineTo(-14, -1); x.closePath(); x.fill(); };
 
 if (ISLE_QUEST) {
@@ -38,7 +41,7 @@ function labPass(P, Q, cr) {
   const lp = P ? labLevels(P.M, P.i, cr) : [0];
   const dx = P ? Q.M.x0 + Q.c - (P.M.x0 + P.c) : 0, dz = P ? Q.M.z0 + Q.r - (P.M.z0 + P.r) : 0, orth = Math.abs(dx) + Math.abs(dz) === 1;
   const d = orth ? (dz < 0 ? 0 : dx > 0 ? 1 : dz > 0 ? 2 : 3) : -1;
-  if (labIce(t) && !cr) { if (!P) return M.lv[Q.i] === 0; if (Math.abs(dx) > 1 || Math.abs(dz) > 1) return lp.indexOf(M.lv[Q.i]) >= 0; return orth && labLaneOk(t, d) && lp.indexOf(M.lv[Q.i]) >= 0; }
+  if (labIce(t)) { if (!P) return M.lv[Q.i] === 0; if (Math.abs(dx) > 1 || Math.abs(dz) > 1) return lp.indexOf(M.lv[Q.i]) >= 0; return orth && labLaneOk(t, d) && lp.indexOf(M.lv[Q.i]) >= 0; }
   if (!labMeet(lp, labLevels(M, Q.i, cr))) return false;
   if (P && orth && P.M === Q.M) return labStairOk(M, P.i, Q.i, d, cr);
   return true;
@@ -60,6 +63,10 @@ const labGlass = new T.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.1, 
 function labGrid(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N);
   for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= LAB_N || rr >= LAB_N) continue; const j = rr * LAB_N + cc; if (M.start.indexOf(j) >= 0) return true; }
   return false; }
+/* the level a snow wall must top: its own, or the highest open ground round it */
+function labWallTop(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N); let t = M.lv[i];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= LAB_N || rr >= LAB_N) continue; const j = rr * LAB_N + cc; if (M.tile[j] !== 'w' && M.tile[j] !== '#') t = Math.max(t, M.tile[j] === 'S' && M.top[j] != null ? M.top[j] : M.lv[j]); }
+  return t; }
 function labIceTex(M, L) {
   const P = 48, c = document.createElement('canvas'); c.width = c.height = LAB_N * P; const x = c.getContext('2d'), S = M.S;
   for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
@@ -90,7 +97,8 @@ function labBuild(M, fresh) {
     if (t === 'F') { const d = M.up[i], ex = d === 1 ? 0.42 : d === 3 ? -0.42 : 0, ez = d === 2 ? 0.42 : d === 0 ? -0.42 : 0; const fh = (M.top[i] - h) * LAB_LH; q = new T.BoxGeometry(d % 2 ? 0.2 : 0.96, fh + 0.06, d % 2 ? 0.96 : 0.2, 1, M.top[i] - h, 1); q.translate(x + ex, y + fh / 2, z + ez); I.push(q);
       for (let k = 0; k < 4; k++) { q = new T.ConeGeometry(0.06, 0.32 + hash(k, i) * 0.2, 5); q.rotateX(Math.PI); const s = (k + 0.5) / 4 - 0.5; q.translate(x + ex * 0.8 + (d % 2 ? 0 : s * 0.8), y + fh - 0.2, z + ez * 0.8 + (d % 2 ? s * 0.8 : 0)); I.push(q); } }
     if (t === 'w') { /* a wall of packed snow: joined to its neighbours, with a soft rounded top */
-      const nb = (d) => { const j = labNext(i, d); return j >= 0 && M.tile[j] === 'w' && M.lv[j] === h; }, x0 = nb(3) ? -0.5 : -0.42, x1 = nb(1) ? 0.5 : 0.42, z0 = nb(0) ? -0.5 : -0.42, z1 = nb(2) ? 0.5 : 0.42, wh = 0.5 + hash(i, sd + 3) * 0.08;
+      /* it stands up above any higher ground next to it, so from up there it still reads as a wall that stops you, not a drop */
+      const wt = labWallTop(M, i), nb = (d) => { const j = labNext(i, d); return j >= 0 && M.tile[j] === 'w' && labWallTop(M, j) === wt; }, x0 = nb(3) ? -0.5 : -0.42, x1 = nb(1) ? 0.5 : 0.42, z0 = nb(0) ? -0.5 : -0.42, z1 = nb(2) ? 0.5 : 0.42, wh = (wt - h) * LAB_LH + 0.5 + hash(i, sd + 3) * 0.08;
       q = new T.BoxGeometry(x1 - x0, wh, z1 - z0, 2, 1, 2); jit(q, 0.03, sd + i); q.translate(x + (x0 + x1) / 2, y + wh / 2, z + (z0 + z1) / 2); B.push(fac(q, (cx, cy, cz, k) => (cy > y + wh - 0.02 ? tone('#fbfdff', k, 0.12) : shadeY('#e3ecf5', cy, y, y + wh, k, 0.2)), sd + i));
       q = ico(0.3, 1, sd + i * 2); q.scale(1.5, 0.35, 1.5); q.translate(x + (hash(i, sd + 5) - 0.5) * 0.2, y + wh, z + (hash(i, sd + 6) - 0.5) * 0.2); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.12), sd + i * 2)); }
     if (t === '#') { q = ROCK_GEOS[i % 3].clone(); q.scale(0.82, 0.95, 0.82); q.rotateY(hash(i, 3640) * 6.28); q.translate(x, y, z); B.push(q); q = ico(0.24, 1, 3650 + i); q.scale(1.1, 0.35, 1.0); q.translate(x, y + 0.66, z); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.2), 3650 + i)); }
@@ -221,7 +229,7 @@ function labStep(dt) {
   if (PAIM.on) { ix = PAIM.x; iz = PAIM.z; } else if (PAIM.tap && Math.hypot(PAIM.tx - target.x, PAIM.tz - target.z) > 0.1 && Math.hypot(PAIM.tx - pp.x, PAIM.tz - pp.z) < 2.2) { ix = PAIM.tx - pp.x; iz = PAIM.tz - pp.z; }
   const push = Math.hypot(ix, iz) > 0.15 && !enSleep;
   if (LB.rest && (LB.rest.M !== M || LB.rest.i !== P.i)) LB.rest = null; /* carried off (sleep, a travel mat) */
-  if (labIce(t) && !cr) {
+  if (labIce(t)) {
     if (!LB.rest) { /* just stepped on: the slide goes on the way Pip came */
       let d; const Pv = LB.prev;
       if (Pv && Pv.M === M && Math.abs(Pv.c - P.c) + Math.abs(Pv.r - P.r) === 1) d = Pv.r > P.r ? 0 : Pv.c < P.c ? 1 : Pv.r < P.r ? 2 : 3;
@@ -257,7 +265,7 @@ function labSlideStep(dt) {
   const S = LB.s, pp = pip.position, M = S.M, to = S.pts[S.k], fr = S.pts[S.k - 1], dx = to[0] - pp.x, dz = to[1] - pp.z, d = Math.hypot(dx, dz), st = 7 * dt;
   if (to[2] < fr[2]) { const f = 1 - clamp(d, 0, 1); pp.y = fr[2] + (to[2] - fr[2]) * f * f + Math.sin(f * Math.PI) * 0.35; } else pp.y = to[2];
   if (d <= st) { pp.x = to[0]; pp.z = to[1]; pp.y = to[2]; if (to[2] < fr[2]) { Snd.play('pop', { gain: 0.35, f: 300 }); splash(pp.x, pp.y + 0.2, pp.z, 5); } S.k++;
-    if (S.k >= S.pts.length) { LB.s = null; const t = labTile(M, M.S, S.end); LB.rest = labIce(t) && !labCramp() ? { M, i: S.end } : null; LB.prev = { M, i: S.end, c: S.end % LAB_N, r: Math.floor(S.end / LAB_N) };
+    if (S.k >= S.pts.length) { LB.s = null; const t = labTile(M, M.S, S.end); LB.rest = labIce(t) ? { M, i: S.end } : null; LB.prev = { M, i: S.end, c: S.end % LAB_N, r: Math.floor(S.end / LAB_N) };
       if (S.bump >= 0) { Snd.play('tock', { gain: 0.4, f: 320 }); splash(pp.x + LAB_D[S.d][0] * 0.4, pp.y + 0.3, pp.z + LAB_D[S.d][1] * 0.4, 4); } } }
   else { pp.x += dx / d * st; pp.z += dz / d * st; pip.rotation.y = Math.atan2(dx, dz); }
   target.set(pp.x, 0, pp.z); LB.last = [pp.x, pp.z];
