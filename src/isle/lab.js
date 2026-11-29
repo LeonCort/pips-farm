@@ -67,14 +67,51 @@ function labGrid(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N);
 function labWallTop(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N); let t = M.lv[i];
   for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= LAB_N || rr >= LAB_N) continue; const j = rr * LAB_N + cc; if (M.tile[j] !== 'w' && M.tile[j] !== '#') t = Math.max(t, M.tile[j] === 'S' && M.top[j] != null ? M.top[j] : M.lv[j]); }
   return t; }
+/* a raised cell (Leon, 2026-11-29: less like solid boxes): an even snow top, and on each side that drops a cliff of
+   layered rock bent by a noise of the world position (so neighbouring faces meet without gaps), a rounded snow lip along
+   its top, icicles under the lip where the top is ice, a few stones at its foot */
+const labRockN = (x, y, z, k) => Math.sin(x * 3.1 + y * 1.7 + k) * 0.5 + Math.sin(z * 2.7 - y * 2.3 + k * 2.1) * 0.35 + Math.sin((x + z) * 5.3 + y * 4.1 + k * 0.7) * 0.15;
+function labCliff(M, i, x, z, y, B, I, sd) {
+  const t = M.tile[i], h = M.lv[i]; let q = new T.PlaneGeometry(1.0, 1.0, 2, 2); q.rotateX(-Math.PI / 2); q.translate(x, y, z);
+  B.push(fac(q, (cx, cy, cz) => tone('#f3f7fb', Math.round(cx * 1.3) * 7.1 + Math.round(cz * 1.3) * 13.7, 0.12), sd));
+  for (let d = 0; d < 4; d++) { const j = labNext(i, d), nh = j < 0 ? 0 : M.lv[j]; if (nh >= h && j >= 0) continue; const y0 = (j < 0 ? 0 : nh) * LAB_LH - 0.02, hh = y - y0, ox = LAB_D[d][0] * 0.5, oz = LAB_D[d][1] * 0.5;
+    q = new T.PlaneGeometry(1.0, hh, 4, Math.max(3, Math.round(hh * 4))); q.rotateY(Math.atan2(LAB_D[d][0], LAB_D[d][1])); q.translate(x + ox, y0 + hh / 2, z + oz);
+    const p = q.attributes.position; for (let v = 0; v < p.count; v++) { const vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v); if (vy > y - 0.03 || vy < y0 + 0.03) continue;
+      const n = labRockN(vx, vy, vz, sd * 0.01), out = 0.09 + n * 0.12; p.setXYZ(v, vx + LAB_D[d][0] * out + labRockN(vz, vy, vx, 3) * 0.03, vy + labRockN(vx, vz, vy, 5) * 0.05, vz + LAB_D[d][1] * out + labRockN(vz, vy, vx, 7) * 0.03); }
+    B.push(fac(q, (cx, cy, cz, k) => { const band = Math.floor((cy + labRockN(cx, 0, cz, 9) * 0.12) / 0.27); const base = ['#7d8ea2', '#9aaabb', '#6c7d92', '#8a9bb0'][((band % 4) + 4) % 4];
+      return hash(k, sd + i) > 0.9 ? tone('#dfe8f0', k, 0.2) : shadeY(base, cy, y0, y, k, 0.35); }, sd + i * 4 + d));
+    /* the snow lip along the top edge */
+    q = new T.BoxGeometry(d % 2 ? 0.22 : 1.06, 0.16, d % 2 ? 1.06 : 0.22, d % 2 ? 1 : 5, 1, d % 2 ? 5 : 1); jit(q, 0.035, sd + i * 4 + d); q.translate(x + ox * 0.96, y - 0.03, z + oz * 0.96);
+    B.push(fac(q, (cx, cy, cz, k) => tone(cy > y - 0.02 ? '#fbfdff' : '#e6eef5', k, 0.12), sd + i));
+    if (labIce(t) || t === 'F') { const nI = 1 + Math.floor(hash(i * 4 + d, sd + 11) * 3); for (let k = 0; k < nI; k++) { const s = hash(i * 4 + d + k, sd + 12) - 0.5, ln = 0.14 + hash(i + k, sd + 13) * Math.min(0.42, hh * 0.4);
+      q = new T.ConeGeometry(0.035 + hash(k, i) * 0.025, ln, 5); q.rotateX(Math.PI); q.translate(x + ox * 1.08 + (d % 2 ? 0 : s * 0.85), y - 0.1 - ln / 2, z + oz * 1.08 + (d % 2 ? s * 0.85 : 0)); I.push(q); } }
+    if (j >= 0 && M.tile[j] === ' ' && hash(i * 4 + d, sd + 21) > 0.6) { q = ico(0.09 + hash(i, sd + 22) * 0.08, 0, sd + i * 4 + d); q.scale(1.3, 0.7, 1.1); q.translate(x + ox * 1.25 + (hash(i, sd + 23) - 0.5) * 0.6 * (d % 2 ? 0 : 1), y0 + 0.05, z + oz * 1.25 + (hash(i, sd + 24) - 0.5) * 0.6 * (d % 2 ? 1 : 0)); B.push(fac(q, (cx, cy, cz, k) => tone(cy > y0 + 0.08 ? '#f2f6fa' : '#8796a8', k, 0.3), sd + i)); } }
+}
+/* a rock or chest standing out in the ice: the ice runs on under it, so it does not sit on a square of snow */
+function labOnIce(M, i) { const t = M.tile[i]; if (t !== '#' && t !== 'C') return false; let n = 0; for (let d = 0; d < 4; d++) { const j = labNext(i, d); if (j >= 0 && labIce(M.tile[j]) && M.lv[j] === M.lv[i]) n++; } return n >= 2; }
 function labIceTex(M, L) {
   const P = 48, c = document.createElement('canvas'); c.width = c.height = LAB_N * P; const x = c.getContext('2d'), S = M.S;
   for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+    if (!labIce(t) && !labOnIce(M, i)) continue;
+    x.fillStyle = labIce(t) && t !== '.' ? '#a8d8ee' : '#bfe5f5'; x.fillRect(px, pz, P, P); }
+  /* one sheet of ice, not tiles: soft light and dark patches, long hairline cracks, frost where it meets snow (painted only over the ice) */
+  x.globalCompositeOperation = 'source-atop';
+  for (let k = 0; k < 90; k++) { const cx = hash(k, 3710 + L) * c.width, cz = hash(k, 3711 + L) * c.height, r = 30 + hash(k, 3712) * 110, lt = hash(k, 3713) > 0.45;
+    const g = x.createRadialGradient(cx, cz, 0, cx, cz, r); g.addColorStop(0, lt ? 'rgba(240,252,255,.45)' : 'rgba(90,160,200,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(cx - r, cz - r, 2 * r, 2 * r); }
+  x.lineCap = 'round';
+  for (let k = 0; k < 46; k++) { let cx = hash(k, 3720 + L) * c.width, cz = hash(k, 3721 + L) * c.height, a = hash(k, 3722) * 6.28; x.strokeStyle = k % 3 ? 'rgba(255,255,255,.75)' : 'rgba(70,140,180,.35)'; x.lineWidth = k % 3 ? 1.4 : 1.1; x.beginPath(); x.moveTo(cx, cz);
+    for (let s = 0; s < 6; s++) { a += (hash(k * 7 + s, 3723) - 0.5) * 1.1; cx += Math.cos(a) * (10 + hash(k + s, 3724) * 22); cz += Math.sin(a) * (10 + hash(k + s, 3725) * 22); x.lineTo(cx, cz);
+      if (hash(k + s, 3726) > 0.7) { const b = a + (hash(k + s, 3727) > 0.5 ? 0.9 : -0.9); x.moveTo(cx, cz); x.lineTo(cx + Math.cos(b) * 12, cz + Math.sin(b) * 12); x.moveTo(cx, cz); } }
+    x.stroke(); }
+  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L || !labIce(t)) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+    [0, 1, 2, 3].forEach((d) => { const j = labNext(i, d); if (j >= 0 && (labIce(M.tile[j]) || labOnIce(M, j)) && M.lv[j] === L) return;
+      const fx = d === 1 ? px + P : px, fz = d === 2 ? pz + P : pz, gx = d === 1 ? -1 : d === 3 ? 1 : 0, gz = d === 2 ? -1 : d === 0 ? 1 : 0, w = 13;
+      const g = x.createLinearGradient(fx + (d === 1 ? 0 : 0), fz, fx + gx * w, fz + gz * w); if (d % 2) { const g2 = x.createLinearGradient(fx, 0, fx + gx * w, 0); g2.addColorStop(0, 'rgba(250,253,255,.95)'); g2.addColorStop(1, 'rgba(250,253,255,0)'); x.fillStyle = g2; x.fillRect(Math.min(fx, fx + gx * w), pz, w, P); }
+      else { const g2 = x.createLinearGradient(0, fz, 0, fz + gz * w); g2.addColorStop(0, 'rgba(250,253,255,.95)'); g2.addColorStop(1, 'rgba(250,253,255,0)'); x.fillStyle = g2; x.fillRect(px, Math.min(fz, fz + gz * w), P, w); } }); }
+  x.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
     if (!labIce(t)) { /* where blocks are pushed about, faint squares on the snow show the rows and columns they move along */
       if (M.start.length && (t === ' ' || t === 'b' || t === 'R') && labGrid(M, i)) { x.strokeStyle = 'rgba(60,100,140,.55)'; x.lineWidth = 3; x.setLineDash([10, 6]); x.strokeRect(px + 3, pz + 3, P - 6, P - 6); x.setLineDash([]); } continue; }
-    const g = x.createLinearGradient(px, pz, px + P, pz + P); g.addColorStop(0, '#dcf4fc'); g.addColorStop(1, t === '.' ? '#b4e1f3' : '#a6d8ef'); x.fillStyle = g; x.fillRect(px, pz, P, P);
-    x.strokeStyle = 'rgba(255,255,255,.8)'; x.lineCap = 'round'; for (let k = 0; k < 2; k++) { const a = hash(i, 3700 + k) * 6.28, l = 8 + hash(i, 3702 + k) * 18, sx = px + hash(i, 3704 + k) * P, sz = pz + hash(i, 3706 + k) * P; x.lineWidth = 1.5; x.beginPath(); x.moveTo(sx, sz); x.lineTo(sx + Math.cos(a) * l, sz + Math.sin(a) * l); x.stroke(); }
-    x.strokeStyle = 'rgba(70,140,175,.22)'; x.lineWidth = 2; x.strokeRect(px + 1, pz + 1, P - 2, P - 2);
     /* lanes: two deep grooves along the way they go */
     x.strokeStyle = 'rgba(40,110,150,.55)'; x.lineWidth = 4;
     if (t === '-' || t === '+') [0.32, 0.68].forEach((f) => { x.beginPath(); x.moveTo(px, pz + P * f); x.lineTo(px + P, pz + P * f); x.stroke(); });
@@ -90,17 +127,23 @@ function labBuild(M, fresh) {
   for (let i = 0; i < N * N; i++) { const t = M.tile[i], h = M.lv[i], [x, z] = labC(M, i), y = h * LAB_LH; let q;
     if (t !== ' ' || h || (M.start.length && labGrid(M, i))) lookFoot(x, z, 0.55, 0.55);
     /* a raised cell: a block of snow-capped rock */
-    if (h) { q = new T.BoxGeometry(1.002, y, 1.002, 1, Math.max(1, h * 2), 1); q.translate(x, y / 2, z);
-      B.push(fac(q, (cx, cy, cz, k) => (cy > y - 0.02 ? tone(hash(k, sd) > 0.8 ? '#e8eff6' : '#f4f8fc', k, 0.2) : shadeY(Math.floor(cy / 0.37 + hash(i, 5) * 0.5) % 2 ? '#a7b6c4' : '#93a3b3', cy, 0, y, k, 0.35)), sd + i)); }
+    if (h) labCliff(M, i, x, z, y, B, I, sd);
     if (t === 'S') { const d = M.up[i]; for (let s = 0; s < 3; s++) { const hh = (s + 1) / 3 * LAB_LH; q = new T.BoxGeometry(d % 2 ? 1 / 3 : 0.98, hh, d % 2 ? 0.98 : 1 / 3); const o = -0.5 + (s + 0.5) / 3, ox = d === 1 ? o : d === 3 ? -o : 0, oz = d === 2 ? o : d === 0 ? -o : 0; q.translate(x + ox, y + hh / 2, z + oz);
       B.push(fac(q, (cx, cy, cz, k) => (cy > y + hh - 0.02 ? tone('#f0f5fa', k, 0.15) : tone('#c3d0dc', k, 0.3)), sd + i * 3 + s)); } }
     if (t === 'F') { const d = M.up[i], ex = d === 1 ? 0.42 : d === 3 ? -0.42 : 0, ez = d === 2 ? 0.42 : d === 0 ? -0.42 : 0; const fh = (M.top[i] - h) * LAB_LH; q = new T.BoxGeometry(d % 2 ? 0.2 : 0.96, fh + 0.06, d % 2 ? 0.96 : 0.2, 1, M.top[i] - h, 1); q.translate(x + ex, y + fh / 2, z + ez); I.push(q);
       for (let k = 0; k < 4; k++) { q = new T.ConeGeometry(0.06, 0.32 + hash(k, i) * 0.2, 5); q.rotateX(Math.PI); const s = (k + 0.5) / 4 - 0.5; q.translate(x + ex * 0.8 + (d % 2 ? 0 : s * 0.8), y + fh - 0.2, z + ez * 0.8 + (d % 2 ? s * 0.8 : 0)); I.push(q); } }
     if (t === 'w') { /* a wall of packed snow: joined to its neighbours, with a soft rounded top */
       /* it stands up above any higher ground next to it, so from up there it still reads as a wall that stops you, not a drop */
-      const wt = labWallTop(M, i), nb = (d) => { const j = labNext(i, d); return j >= 0 && M.tile[j] === 'w' && labWallTop(M, j) === wt; }, x0 = nb(3) ? -0.5 : -0.42, x1 = nb(1) ? 0.5 : 0.42, z0 = nb(0) ? -0.5 : -0.42, z1 = nb(2) ? 0.5 : 0.42, wh = (wt - h) * LAB_LH + 0.5 + hash(i, sd + 3) * 0.08;
-      q = new T.BoxGeometry(x1 - x0, wh, z1 - z0, 2, 1, 2); jit(q, 0.03, sd + i); q.translate(x + (x0 + x1) / 2, y + wh / 2, z + (z0 + z1) / 2); B.push(fac(q, (cx, cy, cz, k) => (cy > y + wh - 0.02 ? tone('#fbfdff', k, 0.12) : shadeY('#e3ecf5', cy, y, y + wh, k, 0.2)), sd + i));
-      q = ico(0.3, 1, sd + i * 2); q.scale(1.5, 0.35, 1.5); q.translate(x + (hash(i, sd + 5) - 0.5) * 0.2, y + wh, z + (hash(i, sd + 6) - 0.5) * 0.2); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.12), sd + i * 2)); }
+      /* one long drift, not a row of boxes: joined cells share edges, the top rolls with a noise of the world position, open sides are rounded off */
+      const wt = labWallTop(M, i), nb = (d) => { const j = labNext(i, d); return j >= 0 && M.tile[j] === 'w' && labWallTop(M, j) === wt; }, x0 = nb(3) ? -0.5 : -0.44, x1 = nb(1) ? 0.5 : 0.44, z0 = nb(0) ? -0.5 : -0.44, z1 = nb(2) ? 0.5 : 0.44, wh = (wt - h) * LAB_LH + 0.52;
+      q = new T.BoxGeometry(x1 - x0, wh, z1 - z0, 4, 3, 4); q.translate(x + (x0 + x1) / 2, y + wh / 2, z + (z0 + z1) / 2);
+      const p = q.attributes.position, top = y + wh;
+      for (let v = 0; v < p.count; v++) { let vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v); const ex = (vx < x + x0 + 0.01 && !nb(3)) || (vx > x + x1 - 0.01 && !nb(1)), ez = (vz < z + z0 + 0.01 && !nb(0)) || (vz > z + z1 - 0.01 && !nb(2));
+        if (vy > top - 0.01) { vy += labRockN(vx * 1.3, 0, vz * 1.3, 11) * 0.09 + 0.04; if (ex || ez) { vy -= 0.16; vx += ex ? (vx < x ? 0.07 : -0.07) : 0; vz += ez ? (vz < z ? 0.07 : -0.07) : 0; } }
+        else if (vy > y + 0.01 && (ex || ez)) { const o = labRockN(vx, vy * 2, vz, 13) * 0.05; vx += ex ? (vx < x ? -o : o) : 0; vz += ez ? (vz < z ? -o : o) : 0; }
+        p.setXYZ(v, vx, vy, vz); }
+      B.push(fac(q, (cx, cy, cz, k) => (cy > top - 0.2 ? tone('#fbfdff', Math.round(cx * 3) + Math.round(cz * 3) * 7, 0.1) : shadeY('#e3ecf5', cy, y, top, k, 0.2)), sd + i));
+      if (hash(i, sd + 4) > 0.72) { q = ico(0.22, 1, sd + i * 2); q.scale(1.4, 0.45, 1.2); q.translate(x + (hash(i, sd + 5) - 0.5) * 0.4, top + 0.02, z + (hash(i, sd + 6) - 0.5) * 0.4); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.12), sd + i * 2)); } }
     if (t === '#') { q = ROCK_GEOS[i % 3].clone(); q.scale(0.82, 0.95, 0.82); q.rotateY(hash(i, 3640) * 6.28); q.translate(x, y, z); B.push(q); q = ico(0.24, 1, 3650 + i); q.scale(1.1, 0.35, 1.0); q.translate(x, y + 0.66, z); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.2), 3650 + i)); }
     /* a lane keeps to its way: low ridges of packed snow along both sides */
     if (t === '-' || t === '|') for (const s of [-1, 1]) { const ox = t === '|' ? s * 0.47 : 0, oz = t === '-' ? s * 0.47 : 0; q = new T.BoxGeometry(t === '-' ? 1.0 : 0.14, 0.17, t === '-' ? 0.14 : 1.0, 3, 1, 3); jit(q, 0.02, sd + i); q.translate(x + ox, y + 0.1, z + oz); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.15), sd + i)); }
