@@ -815,7 +815,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261128230232">
+<meta name="app-ver" content="20261129061250">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -12567,7 +12567,7 @@ function labBuild(M, fresh) {
   /* the things on the map */
   M.nodes.forEach(([i, k], q) => { const [x, z] = labC(M, i), n = makeNode(k, x, z, sd + 100 + q); n.g.position.y = labY(M, i); n.lab = 1; if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } });
   M.bells = M.goals.map((i) => labBell(M, i));
-  M.chests.forEach((i, k) => { const idx = 'lab-' + M.id + '-' + k; if (state.isle.chests[idx]) return; const [x, z] = labC(M, i), loot = (M.D.loot && M.D.loot[k]) || { coin: 30, crystal: 4 }, c = makeChest(x, z, loot, idx); c.g.position.y = labY(M, i); c.ring.position.y = labY(M, i + LAB_N) + 0.035; });
+  M.chests.forEach((i, k) => { const idx = 'lab-' + M.id + '-' + k; if (state.isle.chests[idx]) { M.tile[i] = ' '; return; } const [x, z] = labC(M, i), loot = (M.D.loot && M.D.loot[k]) || { coin: 30, crystal: 4 }, c = makeChest(x, z, loot, idx); c.g.position.y = labY(M, i); c.ring.position.y = labY(M, i + LAB_N) + 0.035; });
   M.reset.forEach((i) => { const [x, z] = labC(M, i), y = labY(M, i); const q = new T.CylinderGeometry(0.42, 0.46, 0.12, 14); q.translate(x, y + 0.06, z); const m = new T.Mesh(fac(q, (cx, cy, cz, k) => tone('#9fb7cc', k, 0.25), sd + 90), MAT); g.add(m); const sp = isleSprite(isleBubbleFree('labreset'), 0.8); sp.position.set(x, y + 1.0, z); g.add(sp); });
   if (M.crampons >= 0 && !labCramp()) M.kit = labCrampKit(M);
   if (M.summit >= 0) M.peak = labSummit(M);
@@ -12659,6 +12659,8 @@ function labStep(dt) {
       if (!L.top && Math.hypot(pp.x - x, pp.z - z) < 1.0 && Math.abs(pp.y - labY(M, M.summit)) < 0.5) { L.top = 1; M.peak.glow.material.opacity = 0.9; Snd.play('fanfare', { gain: 0.7 }); burst(x, labY(M, M.summit) + 2, z, 26);
         state.isle.store.coin = (state.isle.store.coin || 0) + 100; xpGain(60); invDirty = true; const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex('coin', 100), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, labY(M, M.summit) + 2.4, z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 }); save(); } }
   });
+  /* an opened chest leaves plain snow where it stood (Leon 2026-11-29: it was an invisible wall) */
+  LB.list.forEach((M) => M.chests.forEach((i, k) => { if (M.tile[i] === 'C' && state.isle.chests['lab-' + M.id + '-' + k]) M.tile[i] = ' '; }));
   /* the map lifts its cloud once Pip has set foot on an area */
   if (LB.list.length) { const H = labAt(pp.x, pp.z); if (H && !L.seen[H.M.id]) { L.seen[H.M.id] = 1; save(); } }
   LB.bumpT -= dt;
