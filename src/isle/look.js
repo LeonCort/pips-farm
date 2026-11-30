@@ -93,6 +93,16 @@ function lookGround() {
 }
 /* a new corner of the first island: its streets are painted in, and the shade pools are put back on the fresh ground texture */
 function lookRepaint() { paintGroundTex(); nodes.forEach((n) => { n.shade = 0; }); LOOK.feet.push(...LOOK.all.splice(0)); LOOK.t = 0; }
+/* the same for one box of land only (a home square rising), as a job: the textures are painted again inside the box, and
+   the shade pools that reach into it are laid again, clipped to it (painting them all again darkened the rest twice) */
+const LOOK_R = { tree: 0.95, rock: 0.6, boulder: 0.9, bush: 0.6, crystal: 0.6 };
+function* lookRepaintJob(R) {
+  const P = yield* paintGroundJob(R); if (!P) { nodes.forEach((n) => { n.shade = 0; }); LOOK.feet.push(...LOOK.all.splice(0)); LOOK.t = 0; return; }
+  const inP = (x, z, r) => x + r > P[0] && x - r < P[2] && z + r > P[1] && z - r < P[3], L = [];
+  LOOK.all.forEach(([x, z, rx, rz, k]) => { if (k !== 0 && inP(x, z, Math.max(rx, rz) + 0.4)) L.push([x, z, rx + 0.35, rz + 0.35, k == null ? 0.42 : k]); });
+  nodes.forEach((n) => { const r = LOOK_R[n.kind]; if (n.shade && r && inP(n.x, n.z, r + 0.4)) L.push([n.x, n.z, r + 0.35, r + 0.35, 0.3]); });
+  groundShade(L, P);
+}
 function lookStep() {
   LOOK.t = (LOOK.t || 0) - 1; if (LOOK.t <= 0) { LOOK.t = 90; lookGround(); }
   if (!reduced) LOOK.flames.forEach((f, k) => { const a = 1 + Math.sin(time * 11 + k * 2) * 0.12 + Math.sin(time * 23 + k) * 0.08; f.scale.set(1 + Math.sin(time * 7 + k) * 0.08, a, 1); f.rotation.y = time * 2 + k; });
