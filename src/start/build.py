@@ -56,8 +56,15 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     + '<path d="M50 62 L58 48 L66 62 Z" fill="#e9684a"/><path d="M56 62 L58 56 L60 62 Z" fill="#7a3a2a"/><path d="M98 44 L102 34 L106 44 Z" fill="#fffaf0"/><path d="M18 50 L22 40 L26 50 Z" fill="#74a857"/></g>'
     + '<g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M60 4 l4 9 l9 4 l-9 4 l-4 9 l-4 -9 l-9 -4 l9 -4 z"/><path d="M28 18 l2.5 5 l5 2.5 l-5 2.5 l-2.5 5 l-2.5 -5 l-5 -2.5 l5 -2.5 z"/><path d="M92 16 l2.5 5 l5 2.5 l-5 2.5 l-2.5 5 l-2.5 -5 l-5 -2.5 l5 -2.5 z"/></g></svg>';
   var RING = '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#e9684a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 50 50)"/></svg>';
+  /* "Fortsätt" goes back to the game and mode the child last played (the island, the sandbox, the open island...), which
+     every game page writes to pips-last as it loads (engine/core.js). With no farm save it is still shown for those. */
+  var last = ''; try { last = localStorage.getItem('pips-last') || ''; } catch (e) {}
+  if (!/^(bondgard|isle|zoo)\\.html(\\?(sandbox|open|quest)=1)?$/.test(last)) last = 'bondgard.html';
+  if (last !== 'bondgard.html') has = true;
+  var lastQ = last + (v ? (last.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v) : '');
+  var lastPic = /^(isle|zoo)/.test(last) ? ISLES : /sandbox/.test(last) ? RAINBOW : FARM;
   var picks = has
-    ? '<a class="pick main" data-go="go" href="bondgard.html' + q + '" aria-label="Forts\u00e4tt spela"><span class="disc">' + FARM + PLAY + '</span>Forts\u00e4tt</a>'
+    ? '<a class="pick main" data-go="go" href="' + lastQ + '" aria-label="Forts\u00e4tt spela"><span class="disc">' + lastPic + PLAY + '</span>Forts\u00e4tt</a>'
       + '<a class="pick hold" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel: h\u00e5ll inne"><span class="disc">' + SPROUT + RING + '</span>Nytt spel</a>'
     : '<a class="pick main" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel"><span class="disc">' + SPROUT + PLAY + '</span>Nytt spel</a>';
   /* the sandbox has its own save, so it never touches the farm above */
@@ -68,7 +75,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   var going = false;
   function go(a) {
     if (going) return; going = true;
-    if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); } catch (e) {} }
+    if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); localStorage.removeItem('pips-last'); } catch (e) {} }
     a.classList.add('press'); el.classList.add('toNight');
     setTimeout(function () { location.href = a.href; }, 750);
   }
