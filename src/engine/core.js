@@ -1,5 +1,9 @@
 (function () {
 'use strict';
+/* remember where the child last played in the main game (the farm or the island, which share one story through the boat), so
+   "Fortsätt" on the start page goes straight back there (Leon, 2026-11-30). The side modes (Sandlåda, Hela ön, ...) have
+   their own saves and their own buttons, so they never take over Fortsätt and the real game is always one tap away. */
+try { const pg = (location.pathname.split('/').pop() || '').replace(/^test-/, ''); if (/^(bondgard|isle)\.html$/.test(pg) && !/[?&](sandbox|open|quest)=1/.test(location.search)) localStorage.setItem('pips-last', pg); } catch (e) {}
 const $ = (id) => document.getElementById(id);
 const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 function hash(x, y, z) { const h = Math.sin(x * 127.1 + (y || 0) * 311.7 + (z || 0) * 74.7) * 43758.5453123; return h - Math.floor(h); }
