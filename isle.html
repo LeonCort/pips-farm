@@ -817,7 +817,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261130200251">
+<meta name="app-ver" content="20261130202629">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1239,7 +1239,13 @@ const AREAS = [
   { id: 'cave4', i: 2, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the crystal grotto, a dead end */
   { id: 'cave5', i: -1, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the lake room */
   { id: 'cave6', i: -4, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the glow cavern */
-  { id: 'cave7', i: -1, j: 31, biome: 'cave', cave: 1, secret: 1 } /* the Crystal Cathedral, under the lake */
+  { id: 'cave7', i: -1, j: 31, biome: 'cave', cave: 1, secret: 1 }, /* the Crystal Cathedral, under the lake */
+  /* Sun Lagoon (Leon, 2026-11-30; sunlagoon.js): one shared lagoon of calm water right south of home, with islets in it.
+     Gathering, exploring and the swimming are woven through every islet (Leon's rule): the Landing Beach is reached by a
+     plank bridge from the bakery's square; its chest holds the swim ring. The Rock Pools are an islet joined to the
+     Landing only by a spit of sand on its south side (holes: the channel), bought with shells that Pip dives for. */
+  { id: 'l0', chest: { coin: 10, berry: 4, gear: 'ring' }, chestAt: [-3.0, 2.6], i: -1, j: 6, biome: 'lagoon', cost: { log: 16, stone: 8, berry: 6 }, bridge: { from: 'h2', x0: 1.2, z0: 17.4, x1: 1.2, z1: 22.6 } },
+  { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] }
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -1248,7 +1254,7 @@ const AREAS = [
 const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -32.9, z1: -29.5, gate: -31.2, hive: [-15.6, -31.2], chest: [-12.6, -32.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
 const SHORTS = [{ id: 'sm', need: ['s0', 'm1'], bridge: { x0: -22.6, z0: -12.2, x1: -17.4, z1: -12.2 } }];
 /* the special finds (finds.js): what each find node gives, how many, and the tool level it needs */
-const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost'];
+const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost', 'shell'];
 const FIND_NODE = { hive: { t: 'honey', n: 1, tier: 1 }, copper: { t: 'copper', n: 2, tier: 1 }, iron: { t: 'iron', n: 2, tier: 2 }, glow: { t: 'glow', n: 1, tier: 3 }, reeds: { t: 'reed', n: 2, tier: 1, hand: 1 }, clam: { t: 'pearl', n: 1, tier: 1, hand: 1 }, cinder: { t: 'ember', n: 1, tier: 3 } };
 /* the ember island (ember.js): the volcano in its corner, the two lava streams (the points each runs through), and where
    each can be cooled into a crossing (a, b: the ends of the slab; ring: where Pip stands to cool it; n: crystals it takes) */
@@ -1274,8 +1280,8 @@ const RAFT = { e: [-14.95, 7.6], w: [-17.05, 16.4], x: -14.95, z: 7.6, on: true 
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
-const BIOME_BEACH = { ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_BEACH = { lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
+const BIOME_TINT = { lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
@@ -1394,11 +1400,19 @@ function walkSdf(x, z, m) {
   return d;
 }
 /* keep a point where Pip may walk: slide it down the slope of walkSdf; if that finds nothing, pull it back toward Pip */
-function wClamp(v, m) {
-  let s = walkSdf(v.x, v.z, m); if (s < -0.2) return v;
-  for (let k = 0; k < 10 && s >= -0.2; k++) { const e = 0.05, gx = walkSdf(v.x + e, v.z, m) - walkSdf(v.x - e, v.z, m), gz = walkSdf(v.x, v.z + e, m) - walkSdf(v.x, v.z - e, m), l = Math.hypot(gx, gz);
-    if (l < 1e-5) break; const st = s + 0.24; v.x -= gx / l * st; v.z -= gz / l * st; s = walkSdf(v.x, v.z, m); }
-  if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = walkSdf(v.x, v.z, m); } }
+/* Sun Lagoon's water (sunlagoon.js): the calm water Pip may swim in once he has the swim ring. Two boxes: the lagoon
+   itself, and a strip along the home island's south beach (so Pip can wade in from the bakery's shore). Below 0 inside. */
+const SUN_L = { x0: -18.5, x1: 18.5, z0: 20, z1: 47.5, nx0: -6.5, nx1: 18.5, nz0: 16.2 };
+function slSdf(x, z) { const L = SUN_L; return Math.min(Math.max(L.x0 - x, x - L.x1, L.z0 - z, z - L.z1), Math.max(L.nx0 - x, x - L.nx1, L.nz0 - z, z - L.z0 - 1)); }
+const slCan = () => !inCave && typeof gearHas === 'function' && gearHas('ring'); /* Pip may swim */
+const swimSdf = (x, z, m) => Math.min(walkSdf(x, z, m), slSdf(x, z) + 0.2); /* where Pip may be: land, or the lagoon */
+/* sw: Pip himself (and the point he heads for) may swim; drops and pets never do */
+function wClamp(v, m, sw) {
+  const f = sw && slCan() ? swimSdf : walkSdf;
+  let s = f(v.x, v.z, m); if (s < -0.2) return v;
+  for (let k = 0; k < 10 && s >= -0.2; k++) { const e = 0.05, gx = f(v.x + e, v.z, m) - f(v.x - e, v.z, m), gz = f(v.x, v.z + e, m) - f(v.x, v.z - e, m), l = Math.hypot(gx, gz);
+    if (l < 1e-5) break; const st = s + 0.24; v.x -= gx / l * st; v.z -= gz / l * st; s = f(v.x, v.z, m); }
+  if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = f(v.x, v.z, m); } }
   return v;
 }
 const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, maskW: 2048, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
@@ -1409,7 +1423,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, mask
   /* the settlement's streets show on owned land; an island's trails show on any of its land, risen or not (what has not risen lies under the sea), so nothing needs painting again when a square rises */
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
-  d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: wClamp,
+  d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
   gw: 124, gh: 124, gx: 0, gz: 0, /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
@@ -1508,7 +1522,7 @@ SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [
 const KENNEL = { x: -1.3, z: -3.7 }; /* the pet's kennel, by the camp in the start area */
 function fresh() { return { v: 1, coins: 0, total: 0, lv: { speed: 0, bag: 0 }, sound: true, moved: false, wx: { rain: 0, next: 150 },
   isle: { map: MAP_V, areas: { h0: 1 }, paid: {}, tools: { pick: 0, bag: 0, sickle: 0, shovel: 0 }, chests: {}, ruins: {}, store: { log: 0, stone: 0, berry: 0 } } }; }
-const speed = () => (3.2 + 0.45 * state.lv.speed + 0.2 * xpRun()) * gearSlow() * scootFast(); /* deep snow without boots (gear.js) */
+const speed = () => (3.2 + 0.45 * state.lv.speed + 0.2 * xpRun()) * gearSlow() * scootFast() * slSlow(); /* deep snow without boots (gear.js) */
 const cap = () => (state.isle && state.isle.tools.bag ? 10 : 6) + (state.isle ? dogBags() + 2 * xpBag() : 0); /* + the dog's saddlebags (isledog.js) */
 const UPS = [{ id: 'speed', base: 10, g: 1.8, max: 8 }, { id: 'bag', base: 15, g: 1.8, max: 8 }];
 const upCost = (u) => Math.round(u.base * Math.pow(u.g, state.lv[u.id]));
@@ -2445,6 +2459,7 @@ function isleIcon(x, t, cx, cy, s) {
   else if (/^axe/.test(t)) tiersIcon(x, t);
   else if (t === 'dog' || t === 'fetch' || t === 'dig' || t === 'paw') dogIcon(x, t);
   else if (['torch', 'coat', 'boots', 'lantern', 'scooter', 'trail', 'web', 'bees', 'dark', 'rain', 'snowDeep'].indexOf(t) >= 0) gearIcon(x, t);
+  else if (t === 'ring' || t === 'dive') slIcon(x, t);
   else loopIcon(x, t);
   x.restore();
 }
@@ -2543,7 +2558,7 @@ function makeNode(kind, x, z, seed) {
   else if (kind === 'shroom') { n.main = new T.Mesh(SHROOM_GEO, shroomMat); n.full = 1; g.add(n.main); }
   else if (kind === 'crystal') { n.main = new T.Mesh(CRYSTAL_GEO, crystalMat); n.full = 0.9 + hash(seed, 4) * 0.3; n.main.scale.setScalar(n.full); g.add(n.main); }
   else if (kind === 'planks') { n.main = new T.Mesh(RUIN_BOARDS, MAT); n.main.castShadow = true; n.full = 1; g.add(n.main); }
-  else if (kind === 'tree') { n.main = propTree(hash(seed, 2) > 0.7 || (areaAt(x, z) && areaAt(x, z).biome === 'snow') ? 'pine' : 'tree', seed, SHOW_T.tier || nodeTier('tree', x, z)); n.main.scale.setScalar(1.05 + hash(seed, 9) * 0.25); n.full = n.main.scale.x; g.add(n.main);
+  else if (kind === 'tree') { n.main = propTree(areaAt(x, z) && (areaAt(x, z).biome === 'lagoon' || areaAt(x, z).biome === 'pools') ? 'palm' : hash(seed, 2) > 0.7 || (areaAt(x, z) && areaAt(x, z).biome === 'snow') ? 'pine' : 'tree', seed, SHOW_T.tier || nodeTier('tree', x, z)); n.main.scale.setScalar(1.05 + hash(seed, 9) * 0.25); n.full = n.main.scale.x; g.add(n.main);
     n.stump = new T.Mesh(STUMP_GEO, MAT); n.stump.castShadow = true; n.stump.receiveShadow = true; n.stump.visible = false; g.add(n.stump); }
   else if (kind === 'rock' || kind === 'ore' || kind === 'boulder' || kind === 'clay' || kind === 'grass') { n.main = new T.Mesh(kind === 'ore' ? ORE_GEO : kind === 'rock' ? ROCK_GEOS[seed % 3] : kind === 'boulder' ? BOULDER_GEOS[seed % 2] : kind === 'clay' ? CLAY_GEO : GRASS_GEO, MAT); n.main.castShadow = kind !== 'clay'; n.main.receiveShadow = true;
     n.full = kind === 'grass' ? 0.9 + hash(seed, 4) * 0.3 : 0.9 + hash(seed, 4) * 0.25; n.main.scale.setScalar(n.full); g.add(n.main); }
@@ -2564,6 +2579,8 @@ const LAYOUT = {
   cave: (x, z, h, n) => (n > 0.6 ? (h > 0.4 ? 'crystal' : null) : n < -0.8 ? (h > 0.5 ? 'boulder' : null) : h > 0.62 ? 'rock' : h > 0.5 ? 'crystal' : null),
   ember: () => null, /* set out by hand between the lava streams (ember.js) */
   ash: (x, z, h, n) => (n > 0.6 ? (h > 0.4 ? 'boulder' : null) : n < -0.8 ? (h > 0.45 ? 'crystal' : null) : h > 0.8 ? 'tree' : h > 0.62 ? 'rock' : h > 0.52 ? 'bush' : null),
+  lagoon: (x, z, h, n) => (n > 0.6 ? (h > 0.45 ? 'tree' : null) : n < -0.85 ? (h > 0.45 ? 'bush' : null) : h > 0.88 ? 'rock' : h > 0.74 ? 'tree' : h > 0.66 ? 'bush' : null), /* Sun Lagoon's sand: palms, a few bushes and stones */
+  pools: (x, z, h, n) => (n > 0.3 ? (h > 0.35 ? 'rock' : null) : n < -0.9 ? (h > 0.5 ? 'bush' : null) : h > 0.84 ? 'boulder' : h > 0.62 ? 'rock' : h > 0.54 ? 'tree' : null), /* the Rock Pools: grey stones round the pools */
   coral: (x, z, h, n) => (n > 0.7 ? (h > 0.4 ? 'rock' : null) : n < -0.9 ? (h > 0.5 ? 'crystal' : null) : h > 0.86 ? 'boulder' : h > 0.72 ? 'tree' : h > 0.58 ? 'bush' : null),
   marsh: (x, z, h, n) => (n > 0.3 ? (h > 0.3 ? 'tree' : null) : n < -0.8 ? (h > 0.35 ? 'bush' : null) : h > 0.82 ? 'rock' : h > 0.58 ? 'bush' : h > 0.42 ? 'tree' : null),
   clay: (x, z, h, n) => (n > 0.2 ? (h > 0.35 ? (h > 0.72 ? 'boulder' : 'rock') : null) : h > 0.9 ? 'crystal' : h > 0.75 ? 'boulder' : h > 0.5 ? 'rock' : h > 0.4 ? 'tree' : null)
@@ -2636,8 +2653,8 @@ function areaDecor(A) {
     /* a few clover-dark patches of low leaves */
     for (let k = 0; k < 14; k++) { const p = spot(k, 75, 11); if (!p) continue; for (let j = 0; j < 5; j++) { const q = ico(0.09, 0, 2200 + k + j); q.scale(1, 0.25, 1); q.translate(p[0] + (hash(k, j + 50) - 0.5) * 0.5, 0.03, p[1] + (hash(k, j + 60) - 0.5) * 0.5); L.push(fac(q, tone('#4f9a48', j, 0.5), 2200 + k)); } }
   }
-  if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home') {
-    const nP = { rocks: 40, home: 10, stone: 90, clay: 90 }[b];
+  if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home' || b === 'pools') {
+    const nP = { rocks: 40, home: 10, stone: 90, clay: 90, pools: 70 }[b];
     for (let k = 0; k < nP; k++) { const p = spot(k, 81, 11.4); if (!p) continue; const r = 0.06 + hash(k, 83) * 0.1, q = ico(r, 1, 2000 + k, r * 0.08); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 84) * 6); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, (cx, cy, cz, i) => shadeY(b === 'clay' ? '#b98a6a' : '#a9b2bb', cy, 0, 0.12, i + k, 0.5), 2000 + k)); }
     if (b === 'stone' || b === 'clay') for (let k = 0; k < 30; k++) { const p = spot(k, 91, 11); if (!p) continue; /* dry autumn tufts and fallen leaves */
       for (let j = 0; j < 3; j++) { const h = 0.14 + hash(k, j + 20) * 0.1, q = new T.ConeGeometry(0.03, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 1.0); q.rotateY(j * 2.1); q.translate(p[0], 0, p[1]); L.push(fac(q, '#c9a24e', 2300 + k)); }
@@ -2650,7 +2667,7 @@ function areaDecor(A) {
   }
   if (b === 'cave') caveDecor(A, L, base);
   if (b === 'marsh') marshDecor(A, L, base);
-  if (b === 'coral') coralDecor(A, L, base);
+  if (b === 'coral' || b === 'lagoon' || b === 'pools') coralDecor(A, L, base);
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
@@ -2974,7 +2991,7 @@ function isleStep(dt) {
   const px = pip.position.x, pz = pip.position.z;
   isleRiseStep(dt); bridgeStep(dt); shortStep(dt); isleBoxStep();
   /* keep Pip and the touch point on land, and out of trees and rocks */
-  const v = tmpV.set(px, 0, pz); wClamp(v); pip.position.x = v.x; pip.position.z = v.z;
+  const v = tmpV.set(px, 0, pz); wClamp(v, 0, 1); pip.position.x = v.x; pip.position.z = v.z;
   nodes.forEach((n) => { if (Math.abs(n.x - pip.position.x) > 3 || Math.abs(n.z - pip.position.z) > 3 || !mesaLevel(n)) return; const r = n.kind === 'tree' ? NODE_R.tree : n.kind === 'grass' ? 0.2 : n.st === 'ready' || n.st === 'grow' ? NODE_R[n.kind] * (n.kind === 'bush' ? 1 : n.main.scale.x / n.full) : 0.2;
     if (n.box && n.st === 'ready') { tallPush(n); return; } /* tall grass is a wall, not a round thing (tall.js) */
     const dx = pip.position.x - n.x, dz = pip.position.z - n.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { pip.position.x = n.x + dx / d * r; pip.position.z = n.z + dz / d * r; }
@@ -3433,7 +3450,7 @@ function enSleepStart() {
    (the smith makes them: people.js). A weaker tool bounces off, and a bubble shows the tool it needs. A better tool hits
    harder, pulls the drops in from further away, and the crystal tools hit the thing next to it too.
    Things grow back after Pip has slept in the tent, not on a timer. */
-const BIOME_TIER = { home: 1, rocks: 1, berry: 1, meadow: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
+const BIOME_TIER = { lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
 const TIER_MUL = [1, 1, 1.5, 2, 2.5]; /* how big the pile is (Leon 2026-11-28: was 1, 2.5, 5, 10, and each island went faster than the last) */
 const HIT_MUL = [1, 1, 1.25, 1.5, 1.75]; /* how many more hits it takes, with the right tool */
 const HAND = { bush: 1, planks: 1, shroom: 1 }; /* always open: picked by hand, or a door's old boards */
@@ -4454,7 +4471,7 @@ function springCoin(S, k) {
    On the island the seasons do not follow the calendar: each island has its own. Home is spring (mild), the meadow
    island is summer (hot sun, a warm shimmer), the stone island is autumn (rain), and the far island over the orchard
    bridge is winter (snow). Walking onto an island turns the season and its weather; the season dial shows where Pip is. */
-const ZONE_SEASON = { home: 'spring', rocks: 'spring', berry: 'spring', cave: 'spring', marsh: 'spring', coral: 'summer', ember: 'summer', ash: 'summer', meadow: 'summer', orchard: 'summer', stone: 'autumn', clay: 'autumn', snow: 'winter' };
+const ZONE_SEASON = { lagoon: 'summer', pools: 'summer', home: 'spring', rocks: 'spring', berry: 'spring', cave: 'spring', marsh: 'spring', coral: 'summer', ember: 'summer', ash: 'summer', meadow: 'summer', orchard: 'summer', stone: 'autumn', clay: 'autumn', snow: 'winter' };
 const ZONE_WX = { spring: ['clear', 120], summer: ['clear', 150], autumn: ['rain', 100], winter: ['snow', 100] };
 let zoneSeason = 'spring';
 ISLAND.seasonAt = () => zoneSeason;
@@ -5051,32 +5068,35 @@ let skyT = 0, timeHold = false;
    4. Ripples: thin bright lines that drift over the open water, in patches.
    2 and 3 need to know how far each point is from a shore: seaShore() paints that into a small texture from isleD (so it
    follows whatever coast the game has), and paints it again when the land changes (seaShoreDirty, the island's squares). */
-const SEA = { t: { value: 0 }, amp: { value: 1 }, chop: { value: 0 }, shore: { value: null }, foam: { value: 1 }, hole: { value: new T.Vector4(1e6, 1e6, 0, 0) }, /* hole: x, z, half width, half depth of a box where the sea is not drawn (a pit cut into the land: the sea lies under all land) */ N: SEAW > 160 ? 512 : 384, far: 8, lo: wg, hi: null, low: null, dirty: 1, wait: 0 };
+const SEA = { t: { value: 0 }, amp: { value: 1 }, chop: { value: 0 }, shore: { value: null }, foam: { value: 1 }, hole: { value: new T.Vector4(1e6, 1e6, 0, 0) }, lag: { value: 0 }, /* lag: 1 where a game paints a calm lagoon into the shore map's green (Pips Island's Sun Lagoon: seaLagoon) */ /* hole: x, z, half width, half depth of a box where the sea is not drawn (a pit cut into the land: the sea lies under all land) */ N: SEAW > 160 ? 512 : 384, far: 8, lo: wg, hi: null, low: null, dirty: 1, wait: 0 };
 function seaShoreDirty() { try { SEA.dirty = 1; } catch (e) {} } /* may be called while the page is still loading: the first paint comes anyway */
 function seaShore() {
   const N = SEA.N, K = 6, /* the island game's coast: isleD is 1 + metres / 6; an oval coast is measured by its slope */ c = SEA.cv || (SEA.cv = document.createElement('canvas')); c.width = c.height = N;
   const x = c.getContext('2d'), im = x.createImageData(N, N), D = im.data;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const wx = ((i + 0.5) / N - 0.5) * SEAW, wz = ((j + 0.5) / N - 0.5) * SEAW, d0 = isleD(wx, wz), m = ISL.d ? (d0 - 1.0375) * K : (d0 - 1.0375) / Math.max(0.02, Math.hypot(isleD(wx + 0.5, wz) - d0, isleD(wx, wz + 0.5) - d0) * 2), o = (j * N + i) * 4; /* metres out from the water's edge */
-    D[o] = D[o + 1] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 3] = 255; }
+    D[o] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 1] = typeof seaLagoon === 'function' ? Math.round(seaLagoon(wx, wz) * 255) : D[o]; D[o + 3] = 255; }
   x.putImageData(im, 0, 0);
   if (SEA.shore.value) SEA.shore.value.needsUpdate = true; else { const t = new T.CanvasTexture(c); t.flipY = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; SEA.shore.value = t; }
 }
 if (typeof water !== 'undefined' && water.material && water.material.isMeshStandardMaterial) {
   const prev = water.material.onBeforeCompile;
   water.material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
-    sh.uniforms.uSeaT = SEA.t; sh.uniforms.uSeaAmp = SEA.amp; sh.uniforms.uSeaChop = SEA.chop; sh.uniforms.uShore = SEA.shore; sh.uniforms.uSeaFoam = SEA.foam; sh.uniforms.uSeaHole = SEA.hole;
+    sh.uniforms.uSeaT = SEA.t; sh.uniforms.uSeaAmp = SEA.amp; sh.uniforms.uSeaChop = SEA.chop; sh.uniforms.uShore = SEA.shore; sh.uniforms.uSeaFoam = SEA.foam; sh.uniforms.uSeaHole = SEA.hole; sh.uniforms.uSeaLag = SEA.lag;
     sh.vertexShader = `uniform float uSeaT; uniform float uSeaAmp; uniform float uSeaChop; varying vec2 vSeaW;
       float seaH(vec2 p) { return (sin(p.x * 0.5 + uSeaT * 0.9) + sin(p.y * 0.42 - uSeaT * 0.7)) * 0.06 * uSeaAmp
         + (sin(p.x * 1.25 + p.y * 0.8 + uSeaT * 1.6) * 0.03 + sin(p.y * 1.6 - p.x * 0.55 - uSeaT * 1.3) * 0.024) * uSeaChop; }
       ` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       { vec2 sp = position.xz; objectNormal = normalize(vec3(seaH(sp - vec2(0.3, 0.0)) - seaH(sp + vec2(0.3, 0.0)), 0.6, seaH(sp - vec2(0.0, 0.3)) - seaH(sp + vec2(0.0, 0.3)))); }`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed.y += seaH(position.xz); vSeaW = position.xz;');
-    sh.fragmentShader = `uniform float uSeaT; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; varying vec2 vSeaW;
+    sh.fragmentShader = `uniform float uSeaT; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; uniform float uSeaLag; varying vec2 vSeaW;
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; float d = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5).r * ${SEA.far.toFixed(1)};
+      { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; vec4 sht = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5); float d = sht.r * ${SEA.far.toFixed(1)}, lag = sht.g * uSeaLag;
         float w1 = sin(p.x * 1.9 + uSeaT * 0.8 + sin(p.y * 1.3 - uSeaT * 0.5)), w2 = sin(p.y * 2.3 - uSeaT * 0.7 + sin(p.x * 1.1 + uSeaT * 0.4) * 1.3);
         /* shallows */
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.86, 0.80), smoothstep(3.2, 0.0, d) * 0.38);
+        /* a calm lagoon: clear turquoise over pale sand, with the sun's net of light drifting on its floor */
+        if (lag > 0.0) { float cn = abs(sin(p.x * 2.1 + sin(p.y * 1.7 + uSeaT * 0.6) * 1.4 + uSeaT * 0.5) * sin(p.y * 2.4 - sin(p.x * 1.3 - uSeaT * 0.5) * 1.3 - uSeaT * 0.4));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.84, 0.84) + vec3(0.30, 0.22, 0.10) * smoothstep(2.6, 0.2, d) * 0.6, lag * 0.62) + vec3(0.16, 0.2, 0.18) * smoothstep(0.82, 1.0, 1.0 - cn) * lag * 0.5; }
         /* ripples: thin bright lines where two slow wave fields cross, in drifting patches */
         float ptc = smoothstep(0.1, 0.9, sin(p.x * 0.21 + uSeaT * 0.11) * sin(p.y * 0.17 - uSeaT * 0.09) * 0.5 + 0.5);
         float q1 = sin(p.x * 1.15 + uSeaT * 0.55 + sin(p.y * 0.8 + uSeaT * 0.3) * 1.5), q2 = sin(p.y * 1.4 - uSeaT * 0.45 + sin(p.x * 0.9 - uSeaT * 0.25) * 1.6);
@@ -5088,7 +5108,7 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
         float band = smoothstep(0.84, 0.97, roll) * brk * smoothstep(3.0, 1.2, d) * smoothstep(0.35, 0.8, d);
         float foam = clamp(max(edge, band * 0.6), 0.0, 1.0) * uSeaFoam * step(0.001, d + 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.96), foam * 0.9); }`); };
-  water.material.customProgramCacheKey = () => 'pipsSeaLook3'; water.material.needsUpdate = true;
+  water.material.customProgramCacheKey = () => 'pipsSeaLook4'; water.material.needsUpdate = true;
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;
@@ -7740,7 +7760,7 @@ function digSpot(A) {
 }
 /* sleeping fills the holes and buries new treasure */
 function dogWake() { state.isle.dug = {}; Object.keys(DIG).forEach((k) => { delete DIG[k]; }); DG.holes.forEach((h) => sc.remove(h)); DG.holes.length = 0; }
-const DIG_FIND = { meadow: 'honey', orchard: 'honey', stone: 'iron', clay: 'iron', cave: 'copper', marsh: 'reed', coral: 'pearl', ember: 'ember', ash: 'ember' };
+const DIG_FIND = { lagoon: 'shell', pools: 'shell', meadow: 'honey', orchard: 'honey', stone: 'iron', clay: 'iron', cave: 'copper', marsh: 'reed', coral: 'pearl', ember: 'ember', ash: 'ember' };
 function digLoot(A) {
   const t = BIOME_TIER[A.biome] || 1, out = [];
   for (let k = 0; k < (1 + t * 2) * (dogLv() >= 4 ? 2 : 1); k++) out.push('coin'); /* trick 4: twice the coins */
@@ -8080,6 +8100,8 @@ const GEAR = {
   lantern: { cost: { ember: 2, honey: 2, coin: 20 }, eff: ['dark'], found: 'e1' }, /* the dark night (night.js) */
   /* the bigger islands (Leon, 2026-11-27: "a scooter or thing to move around the islands at a quicker pace"): after a few
      steps of walking Pip hops on and rolls, faster still along a trail (wear.js). Its card comes after the first long walk. */
+  /* Sun Lagoon (sunlagoon.js): the swim ring lies in the Landing Beach's chest; with it Pip swims in the lagoon */
+  ring: { cost: { shell: 4, log: 10, coin: 10 }, eff: ['swim'], found: 'l0' },
   scooter: { cost: { copper: 3, log: 20, coin: 20 }, eff: ['trail'] }
 };
 Object.keys(GEAR).forEach((k) => { BLD[k] = { max: 2, cost: [null, null, GEAR[k].cost], pic: [null, k, k] }; });
@@ -9063,6 +9085,10 @@ function findIcon(x, t) {
     x.fillStyle = c[1]; x.beginPath(); x.moveTo(-8, -7); x.lineTo(0, -11); x.lineTo(4, -8); x.lineTo(-3, -4); x.closePath(); x.fill(); }
   else if (t === 'reed') { [[-10, 0.12], [0, -0.05], [10, -0.2]].forEach(([a, r]) => { x.save(); x.translate(a, 0); x.rotate(r); x.beginPath(); x.moveTo(0, 22); x.lineTo(0, -6); x.lineWidth = 6; x.strokeStyle = PAL.ink; x.stroke(); x.lineWidth = 3; x.strokeStyle = '#7fae4f'; x.stroke(); x.strokeStyle = PAL.ink;
       x.beginPath(); x.roundRect(-4.5, -22, 9, 18, 4.5); x.fillStyle = '#8a5a34'; x.fill(); x.stroke(); x.restore(); }); }
+  else if (t === 'shell') { /* a scallop shell: a fan of ribs over a little hinge (Sun Lagoon's find, sunlagoon.js) */
+    x.beginPath(); x.moveTo(-6, 18); x.lineTo(-22, -2); x.arc(0, -2, 22, Math.PI, 0); x.lineTo(6, 18); x.closePath(); blob('#ffb48f');
+    x.beginPath(); x.rect(-8, 14, 16, 8); blob('#f2906a'); x.lineWidth = 2.2; x.strokeStyle = '#d9714f';
+    [-1.0, -0.6, -0.2, 0.2, 0.6, 1.0].forEach((a) => { x.beginPath(); x.moveTo(0, 14); x.lineTo(Math.sin(a) * 19, -2 - Math.cos(a) * 17); x.stroke(); }); x.strokeStyle = PAL.ink; x.lineWidth = 3; }
   else if (t === 'pearl') { x.beginPath(); x.moveTo(-22, 0); x.quadraticCurveTo(-18, 20, 0, 20); x.quadraticCurveTo(18, 20, 22, 0); x.closePath(); blob('#f3b8c8'); x.beginPath(); x.moveTo(-22, -2); x.quadraticCurveTo(-16, -22, 0, -20); x.quadraticCurveTo(16, -22, 22, -2); x.closePath(); blob('#f9d3dd');
     x.beginPath(); x.arc(0, 1, 9, 0, 7); blob('#ffffff'); x.fillStyle = '#dfe9f5'; x.beginPath(); x.arc(2, 3, 4, 0, 7); x.fill(); }
   else if (t === 'ember') { x.beginPath(); x.moveTo(-18, 10); x.lineTo(-15, -8); x.lineTo(-2, -16); x.lineTo(15, -9); x.lineTo(19, 9); x.lineTo(3, 16); x.closePath(); blob('#4a4038');
@@ -12171,6 +12197,128 @@ function tideStep(dt) {
   if (CR.was !== TIDE.low && Math.hypot(pp.x - B.x0, pp.z - B.z0) < 9) { splash(B.x0 + (B.x1 - B.x0) * 0.5, -0.3, B.z0 + (B.z1 - B.z0) * 0.5, 6); Snd.play(TIDE.low ? 'sparkle' : 'whoosh', { gain: 0.25, f: 300 }); }
   CR.was = TIDE.low;
 }
+/* ---------- Sun Lagoon (Leon, 2026-11-30: "my daughter keeps asking for a beach island"; a semi-new mechanic: swimming) ----------
+   One calm lagoon right south of home, with islets in it (rules.js: SUN_L is its water, areas l0 and l1 the first islets).
+   Leon's rule for this island and all later ones: gathering, exploring and the island's mechanic are woven through every
+   square, never "first explore, then the challenge". So the lagoon is swimmable from the first islet on:
+     the swim ring  lies in the Landing Beach's chest (gear.js: ring). With it Pip wades into the lagoon and swims: low in
+                    the water, a red and white ring round him, paddling, a wake behind him. Without it the water's edge
+                    stops him, and a bubble shows the ring he needs.
+     bubbles        mark the spots to dive. Small white bubbles: a shell lies below (it comes back the next day). Golden
+                    bubbles: a one-time find. Pip dives by stopping on the bubbles: a splash, he ducks under, and comes up
+                    holding what he found. A dive costs one energy, like a swing of the axe.
+     shells         are the lagoon's own find. They pay the Rock Pools' sign, so the next islet is opened by diving.
+   No breath meter and nothing to fail: the water only ever carries Pip. Nothing here reads text.
+   state.isle.sl = { day: { spot id: the day its shell was taken }, gold: { spot id: 1 } } */
+const SL = { g: null, ring: null, sink: 0, spots: [], wakes: [], wakeT: 0, dive: null, still: 0, hintT: 0, hint: null, swim: 0, mats: null };
+const slS = () => state.isle.sl || (state.isle.sl = { day: {}, gold: {} });
+SEA.lag.value = 1; /* the lagoon's clear turquoise water (engine/sea.js reads seaLagoon below into the shore map) */
+function seaLagoon(x, z) { return clamp(0.5 - slSdf(x, z) / 3, 0, 1); }
+EN_COST.dive = 1; XP_FOR.dive = 2;
+/* where Pip may dive: x, z; k: shell (comes back daily) or gold (once, with its loot); need: an islet that must be risen */
+const SL_SPOTS = [
+  { id: 'a', x: 8.0, z: 20.2, k: 'shell' }, { id: 'b', x: -3.0, z: 20.0, k: 'shell' }, /* off the home island's south beach: seen from the bakery */
+  { id: 'c', x: 8.0, z: 25.0, k: 'shell' }, { id: 'd', x: 8.2, z: 28.6, k: 'shell' }, /* the channel between the Landing and the Rock Pools */
+  { id: 'e', x: -3.6, z: 37.2, k: 'shell' }, { id: 'f', x: 3.0, z: 38.4, k: 'shell' }, { id: 'g', x: -1.2, z: 43.0, k: 'shell' }, { id: 'h', x: 5.4, z: 44.2, k: 'shell' }, /* the open lagoon */
+  { id: 'i', x: -9.0, z: 26.0, k: 'shell' }, { id: 'j', x: -9.4, z: 31.6, k: 'shell' }, { id: 'k', x: 12.4, z: 37.6, k: 'shell' }, { id: 'l', x: 16.2, z: 42.0, k: 'shell' },
+  { id: 'p', x: 14.1, z: 25.4, k: 'shell', need: 'l1' }, /* in the big rock pool */
+  { id: 'G1', x: 0.6, z: 40.6, k: 'gold', loot: { coin: 15, shell: 3 } }, /* golden bubbles out in the middle of the lagoon */
+  { id: 'G2', x: 15.9, z: 29.0, k: 'gold', loot: { coin: 12, crystal: 3 }, need: 'l1' } /* golden bubbles in the small rock pool */
+];
+const slDay = () => Math.floor(state.clock / DAY);
+const slReady = (S) => (S.need && !HAS[S.need] ? false : walkSdf(S.x, S.z) < 0.35 ? false : S.k === 'gold' ? !slS().gold[S.id] : slS().day[S.id] !== slDay());
+const slInWater = (x, z) => slCan() && walkSdf(x, z) > 0.05 && slSdf(x, z) < 0.3;
+const slSlow = () => (SL.swim > 0.5 ? 0.78 : 1); /* swimming is a little slower than walking (rules.js: speed) */
+function slHintSpots() { const out = []; ['c', 'f', 'i', 'k', 'a'].forEach((id) => { const S = SL_SPOTS.find((q) => q.id === id); if (walkSdf(S.x, S.z) > 0.35 && out.length < 3) out.push({ t: 'shell', x: S.x, z: S.z, need: slCan() ? null : 'ring' }); }); return out; } /* three spread over the lagoon */
+
+/* ---- pictures: the swim ring and a dive ---- */
+function slIcon(x, t) {
+  if (t === 'ring') { x.lineWidth = 3; x.strokeStyle = PAL.ink; x.beginPath(); x.arc(0, 0, 22, 0, 7); x.fillStyle = '#ffffff'; x.fill(); x.stroke();
+    for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(0, 0, 22, k * Math.PI / 2 + 0.25, k * Math.PI / 2 + 1.3); x.arc(0, 0, 10, k * Math.PI / 2 + 1.3, k * Math.PI / 2 + 0.25, true); x.closePath(); x.fillStyle = '#ef5a4a'; x.fill(); }
+    x.beginPath(); x.arc(0, 0, 10, 0, 7); x.fillStyle = '#7fd8dc'; x.fill(); x.stroke(); x.beginPath(); x.arc(0, 0, 22, 0, 7); x.stroke(); }
+  else { /* a dive: a splash with bubbles over it */ x.fillStyle = '#7fd8dc'; x.beginPath(); x.ellipse(0, 12, 24, 9, 0, 0, 7); x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke();
+    [[-8, -6, 6], [6, -14, 4.5], [0, -24, 3.5]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#ffffff'; x.fill(); x.stroke(); }); }
+}
+
+/* ---- the scenery: built the first time it is needed ---- */
+function slBuild() {
+  SL.g = new T.Group(); sc.add(SL.g);
+  /* the swim ring round Pip: red and white quarters */
+  const q = new T.TorusGeometry(0.4, 0.12, 8, 24); q.rotateX(Math.PI / 2);
+  SL.ring = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cz, cx) + Math.PI) / (Math.PI / 3)) % 2 ? '#ef4a3a' : '#fffaf2', i, 0.05), 7100), MAT); SL.ring.visible = false; SL.ring.castShadow = true; sc.add(SL.ring);
+  SL.mats = { foam: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), bub: new T.MeshBasicMaterial({ color: '#f4ffff', transparent: true, opacity: 0.85 }),
+    gold: new T.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0.95 }), gfoam: new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.6, depthWrite: false }),
+    wake: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }) };
+  const ringG = new T.RingGeometry(0.32, 0.46, 24); ringG.rotateX(-Math.PI / 2); const bubG = new T.SphereGeometry(1, 8, 6);
+  SL.spots = SL_SPOTS.map((S) => { const g = new T.Group(), gold = S.k === 'gold'; g.position.set(S.x, -0.3, S.z); SL.g.add(g);
+    const foam = new T.Mesh(ringG, gold ? SL.mats.gfoam : SL.mats.foam); foam.renderOrder = 2; g.add(foam);
+    const bubs = []; for (let k = 0; k < (gold ? 7 : 5); k++) { const b = new T.Mesh(bubG, gold ? SL.mats.gold : SL.mats.bub); b.userData = { ph: k / (gold ? 7 : 5), a: k * 2.4, r: 0.08 + (k % 3) * 0.06 }; g.add(b); bubs.push(b); }
+    return { S, g, foam, bubs }; });
+  /* the lagoon's edge out at sea: a line of red and white floats on a rope, so the swimming water is plain to see */
+  const L = [], L2 = []; const edge = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.7); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (walkSdf(x, z) < 1.2 || drawSdf(x, z) < 1.2) continue;
+    const b = new T.SphereGeometry(0.17, 8, 6); b.scale(1, 0.8, 1); b.translate(x, -0.36, z); L.push(fac(b, k % 2 ? '#ef5a4a' : '#ffffff', 7200 + k));
+    if (k < n && walkSdf(x + (x1 - x0) / n, z + (z1 - z0) / n) > 1.2) { const r = new T.CylinderGeometry(0.02, 0.02, Math.hypot(x1 - x0, z1 - z0) / n, 4); r.rotateZ(Math.PI / 2); r.rotateY(-Math.atan2(z1 - z0, x1 - x0)); r.translate(x + (x1 - x0) / n / 2, -0.38, z + (z1 - z0) / n / 2); L2.push(fac(r, '#f2e6c8', 7300 + k)); } } };
+  const U = SUN_L; edge(U.x0 + 0.3, U.z0 + 0.6, U.x0 + 0.3, U.z1 - 0.3); edge(U.x0 + 0.3, U.z1 - 0.3, U.x1 - 0.3, U.z1 - 0.3); edge(U.x1 - 0.3, U.z1 - 0.3, U.x1 - 0.3, U.z0 + 0.6);
+  if (L.length) SL.floats = merged(L.concat(L2), MAT, SL.g);
+  for (let k = 0; k < 8; k++) { const w = new T.Mesh(ringG, SL.mats.wake.clone()); w.visible = false; w.renderOrder = 2; sc.add(w); SL.wakes.push({ m: w, t: 1 }); }
+  SL.hint = isleSprite(isleBubble('ring'), 0.85); SL.hint.visible = false; sc.add(SL.hint);
+}
+
+/* ---- a dive: Pip stops on the bubbles, ducks under and comes up with what lay there ---- */
+function slDiveStart(P) {
+  SL.dive = { P, t: 0, got: 0 }; enUse('dive'); Snd.play('swish', { gain: 0.5, f: 180 }); splash(pip.position.x, -0.3, pip.position.z, 10);
+}
+function slDiveStep(dt) {
+  const D = SL.dive, pp = pip.position; D.t += dt; target.copy(pp);
+  const t = D.t, T0 = 0.35, T1 = 0.95, T2 = 1.35, dn = t < T0 ? t / T0 : t < T1 ? 1 : Math.max(0, 1 - (t - T1) / (T2 - T1));
+  pb.position.y = -1.02 - dn * 1.7; pb.rotation.x = Math.sin(Math.min(1, t / T1) * Math.PI) * 0.9;
+  if (!reduced && t > T0 && t < T1 && Math.random() < dt * 14) splash(pp.x + (Math.random() - 0.5) * 0.4, -0.35, pp.z + (Math.random() - 0.5) * 0.4, 1);
+  if (!D.got && t >= T1) { D.got = 1; slGive(D.P); }
+  if (t >= T2) { SL.dive = null; pb.rotation.x = 0; SL.still = 0; }
+}
+function slGive(P) {
+  const S = P.S, I = slS(), pp = pip.position; splash(pp.x, -0.2, pp.z, 12);
+  const loot = S.k === 'gold' ? S.loot : { shell: 1 + (hash(slDay(), S.id.charCodeAt(0)) > 0.7 ? 1 : 0) };
+  if (S.k === 'gold') I.gold[S.id] = 1; else I.day[S.id] = slDay();
+  Object.keys(loot).forEach((t, k) => { state.isle.store[t] = (state.isle.store[t] || 0) + loot[t];
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex(t, loot[t]), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(pp.x, 1.3 + k * 0.8, pp.z); sc.add(sp); FD.floats.push({ sp, t: 0, y: k * 0.8 - 0.2 }); });
+  invDirty = true; xpGain(S.k === 'gold' ? 8 : XP_FOR.dive); if (typeof bldBadge === 'function') bldBadge();
+  if (S.k === 'gold') { burst(pp.x, 0.8, pp.z, 16); Snd.play('fanfare', { gain: 0.5 }); } else Snd.play('sparkle', { gain: 0.4 });
+  save();
+}
+
+/* ---- every frame ---- */
+function slStep(dt) {
+  if (!state.isle || !HAS.h2) return;
+  if (!SL.g) slBuild();
+  const pp = pip.position, far = inCave || Math.hypot(pp.x - 2, pp.z - 32) > 46; SL.g.visible = !far;
+  /* swimming: how deep Pip is in (0 on the beach, 1 out in the water), eased so he wades in */
+  const want = slInWater(pp.x, pp.z) ? clamp(walkSdf(pp.x, pp.z) / 0.9, 0, 1) : 0;
+  SL.swim += (want - SL.swim) * Math.min(1, dt * 7);
+  const sw = SL.swim > 0.02;
+  if (SL.dive) slDiveStep(dt);
+  else if (sw) { const moving = Math.hypot(target.x - pp.x, target.z - pp.z) > 0.08;
+    pb.position.y += -1.02 * SL.swim + (reduced ? 0 : Math.sin(time * 2.6) * 0.03); pb.rotation.z = 0;
+    if (SL.swim > 0.5) limbs.forEach((l, k) => { l.g.rotation.x = reduced ? (l.arm ? -0.6 : 0) : l.arm ? -0.9 + Math.sin(time * (moving ? 7 : 3) + k * Math.PI) * (moving ? 0.9 : 0.35) : Math.sin(time * 8 + k * Math.PI) * 0.5; });
+    /* a wake behind him while he swims */
+    SL.wakeT -= dt; if (moving && SL.swim > 0.6 && SL.wakeT <= 0 && !reduced) { SL.wakeT = 0.28; const w = SL.wakes.find((q) => q.t >= 1); if (w) { w.t = 0; w.m.position.set(pp.x, -0.3, pp.z); w.m.visible = true; } }
+    /* stopping on bubbles: a dive */
+    let best = null, bd = 0.75; if (SL.swim > 0.7 && !moving) SL.spots.forEach((P) => { if (!P.g.visible) return; const d = Math.hypot(P.S.x - pp.x, P.S.z - pp.z); if (d < bd) { bd = d; best = P; } });
+    if (best) { SL.still += dt; if (SL.still > 0.35) { if (enHas('dive') && !enSleep) slDiveStart(best); else { enTired(); SL.still = -2.5; } } } /* too tired: the tent bubble, and a while before it shows again */
+    else if (SL.still > 0) SL.still = 0; else SL.still = Math.min(0, SL.still + dt);
+  } else SL.still = 0;
+  SL.ring.visible = sw || !!SL.dive; if (SL.ring.visible) { SL.ring.position.set(pp.x, -0.28 + (reduced ? 0 : Math.sin(time * 2.6) * 0.03), pp.z); SL.ring.rotation.y = pip.rotation.y; SL.ring.rotation.z = SL.dive ? 0.1 : 0; }
+  SL.wakes.forEach((w) => { if (w.t >= 1) return; w.t = Math.min(1, w.t + dt * 1.1); w.m.scale.setScalar(1 + w.t * 2.2); w.m.material.opacity = 0.45 * (1 - w.t); if (w.t >= 1) w.m.visible = false; });
+  /* the bubbles: rising, wobbling, popping at the top */
+  if (!far) SL.spots.forEach((P) => { const on = slReady(P.S); P.g.visible = on; if (!on) return; const gold = P.S.k === 'gold';
+    P.foam.scale.setScalar(1 + Math.sin(time * 2 + P.S.x) * 0.12); P.foam.material.opacity = gold ? 0.6 : 0.5;
+    P.bubs.forEach((b) => { const u = b.userData, f = reduced ? u.ph : (time * (gold ? 0.7 : 0.55) + u.ph) % 1; b.position.set(Math.cos(u.a + f * 3) * 0.18, -0.15 + f * 0.32, Math.sin(u.a + f * 3) * 0.18); b.scale.setScalar(u.r * (f < 0.85 ? 0.6 + f * 0.6 : (1 - f) * 6)); }); });
+  /* no ring yet: walking into the lagoon stops at the edge, and a bubble shows the ring */
+  SL.hintT -= dt;
+  if (!slCan() && !inCave && SL.hintT <= 0 && slSdf(target.x, target.z) < 0 && walkSdf(target.x, target.z) > 0.3 && walkSdf(pp.x, pp.z) > -0.6 && Math.hypot(target.x - pp.x, target.z - pp.z) > 0.3) { SL.hintT = 3; SL.hint.visible = true; SL.hint.t = 1.8; Snd.play('blip', { gain: 0.2, f: 420 }); }
+  if (SL.hint.visible) { SL.hint.t -= dt; SL.hint.position.set(pp.x, 2.5, pp.z); SL.hint.material.opacity = Math.min(1, SL.hint.t * 2); if (SL.hint.t <= 0) SL.hint.visible = false; }
+}
+const slTest = () => ({ swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });
 /* ---------- the ember island and its lava (Leon, 2026-11-25: each island should differ in how Pip gets about) ----------
    The last island: one square of black rock under a small volcano. Two streams of lava run from the crater to the sea
    and cut the square in three; lava is no ground to walk on. The way on is to cool it: at each stream a rope ring lies
@@ -12807,7 +12955,26 @@ function propStumpGeo() {
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
-  if (kind === 'pine') {
+  if (kind === 'palm') {
+    /* a palm on Sun Lagoon's sand (Leon, 2026-11-30): a ringed trunk that leans and curves, a crown of long drooping
+       fronds, and coconuts under them. Taller with a better axe's tier, like every tree */
+    const h = tier >= 2 ? 1.9 : 1.6, lean = 0.28 + hash(s, 3) * 0.2, ph = hash(s, 4) * 6.283, cx = Math.cos(ph), cz = Math.sin(ph), at = (b) => [cx * lean * b * b, h * b, cz * lean * b * b];
+    for (let k = 0; k < 7; k++) { const b0 = k / 7, b1 = (k + 1) / 7, p0 = at(b0), p1 = at(b1), len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), r = 0.085 - b0 * 0.03, q = new T.CylinderGeometry(r * 0.9, r * 1.12, len, 7);
+      q.translate(0, len / 2, 0); dv.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).normalize(); qt.setFromUnitVectors(up, dv); q.applyMatrix4(mt.makeRotationFromQuaternion(qt)); q.translate(p0[0], p0[1], p0[2]);
+      W.push(fac(q, (x, y, z, i) => shadeY(k % 2 ? '#9a7048' : '#b88a5c', y, 0, h, k, 0.25), s + 30 + k)); }
+    const top = at(1);
+    for (let k = 0; k < 3; k++) { const a = ph + k * 2.1, q = ico(0.085, 1, s + 40 + k); q.translate(top[0] + Math.cos(a) * 0.1, top[1] - 0.1, top[2] + Math.sin(a) * 0.1); W.push(fac(q, (x, y, z, i) => tone('#6b4a2c', i, 0.2), s + 40 + k)); }
+    /* fronds: each a strip of leaves that rises a little and droops to its tip */
+    const nf = 8;
+    for (let f = 0; f < nf; f++) { const a = f / nf * 6.283 + hash(s, f + 50) * 0.4, L = 0.78 + hash(s, f + 60) * 0.25, up0 = 0.32 + hash(s, f + 70) * 0.2, P = [];
+      for (let k = 0; k <= 6; k++) { const t = k / 6, r = L * t, y = up0 * t - 1.15 * t * t * L * 0.6; P.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+      for (let k = 0; k < 6; k++) { const w = 0.15 * Math.sin((k + 0.5) / 6 * Math.PI) + 0.03, p0 = P[k], p1 = P[k + 1], q = new T.BufferGeometry(), sx = -Math.sin(a) * w, sz = Math.cos(a) * w;
+        q.setAttribute('position', new T.Float32BufferAttribute([p0[0] - sx, p0[1], p0[2] - sz, p0[0] + sx, p0[1], p0[2] + sz, p1[0] + sx, p1[1] - 0.04, p1[2] + sz, p0[0] - sx, p0[1], p0[2] - sz, p1[0] + sx, p1[1] - 0.04, p1[2] + sz, p1[0] - sx, p1[1] - 0.04, p1[2] - sz,
+          p0[0] - sx, p0[1] - 0.01, p0[2] - sz, p1[0] + sx, p1[1] - 0.05, p1[2] + sz, p0[0] + sx, p0[1] - 0.01, p0[2] + sz, p0[0] - sx, p0[1] - 0.01, p0[2] - sz, p1[0] - sx, p1[1] - 0.05, p1[2] - sz, p1[0] + sx, p1[1] - 0.05, p1[2] + sz], 3));
+        q.computeVertexNormals(); q.translate(top[0], top[1], top[2]); C.push(q); } }
+    const cr = ico(0.12, 1, s + 80); cr.translate(top[0], top[1] + 0.02, top[2]); C.push(cr);
+    base = s % 2 ? '#4f9f45' : '#5aaa4c'; y0 = h - 0.7; y1 = h + 0.4;
+  } else if (kind === 'pine') {
     pine = 1; const n = tier >= 2 ? 6 : 5, th = 0.5; W.push(prTrunk(th + 0.1, 0.11, 0.06, 0.05, s, 0.02));
     for (let i = 0; i < n; i++) { const R = 0.62 - i * (0.5 / n), yb = 0.36 + i * 0.3, h = 0.52, ph = hash(s, i) * 6, lob = (a) => 0.5 + 0.5 * Math.cos(7 * a * 6.2832 + ph);
       const fn = (r1, dy, r2) => (a, b0) => { const b = r1 + ((r2 || 1) - r1) * b0, t = a * 6.2832, l = lob(a), r = R * Math.pow(1 - b, 0.85) * (0.8 + 0.3 * l * (1 - b)); return [Math.cos(t) * r, yb + h * b - 0.13 * l * (1 - b) * (1 - b) + dy, Math.sin(t) * r]; };
@@ -12896,8 +13063,8 @@ function propKennel(g) {
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
 const MP = { hint: null, hints: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
-const MAP_COL = { home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
-const MAP_RES = { home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
+const MAP_COL = { lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
+const MAP_RES = { lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
 const mapMineAt = () => (typeof stairsDown !== 'undefined' && stairsDown ? [stairsDown.x, stairsDown.z] : [AREA_BY.h3.cx - 0.8, AREA_BY.h3.cz + 2.2]);
 function mapXY(x, z) { return [(x - MP.x0) * MP.S, (z - MP.z0) * MP.S]; }
@@ -12920,7 +13087,8 @@ function mapLand() {
   const c = MP.land || (MP.land = document.createElement('canvas')); c.width = W; c.height = H; const cx = c.getContext('2d'), im = cx.createImageData(W, H), px = im.data, q = 2 / S;
   for (let y = 0; y < H; y++) { const fy = y * q, j = Math.min(gh - 2, fy | 0), v = fy - j, r0 = j * gw, r1 = r0 + gw;
     for (let xx = 0; xx < W; xx++) { const fx = xx * q, i = Math.min(gw - 2, fx | 0), u = fx - i;
-      const d = (D[r0 + i] * (1 - u) + D[r0 + i + 1] * u) * (1 - v) + (D[r1 + i] * (1 - u) + D[r1 + i + 1] * u) * v; if (d > 0.05) continue;
+      const d = (D[r0 + i] * (1 - u) + D[r0 + i + 1] * u) * (1 - v) + (D[r1 + i] * (1 - u) + D[r1 + i + 1] * u) * v;
+      if (d > 0.05) { const lg = seaLagoon(MP.x0 + fx * 0.5, MP.z0 + fy * 0.5); if (lg > 0.02) { const o = (y * W + xx) * 4; px[o] = 150; px[o + 1] = 232; px[o + 2] = 226; px[o + 3] = lg * 200; } continue; } /* Sun Lagoon's calm water, pale turquoise (sunlagoon.js) */
       let k = K[(v < 0.5 ? r0 : r1) + (u < 0.5 ? i : i + 1)]; if (k < 0) { k = Math.max(K[r0 + i], K[r0 + i + 1], K[r1 + i], K[r1 + i + 1]); if (k < 0) continue; }
       const g = G[k], b = B[k], t = clamp((-0.62 - d) * S * 0.5 + 0.5, 0, 1), e = clamp((d + 0.2) * S * 0.6, 0, 1) * 0.5, o = (y * W + xx) * 4;
       px[o] = (b[0] + (g[0] - b[0]) * t) * (1 - e) + 58 * e; px[o + 1] = (b[1] + (g[1] - b[1]) * t) * (1 - e) + 36 * e; px[o + 2] = (b[2] + (g[2] - b[2]) * t) * (1 - e) + 20 * e; px[o + 3] = clamp(0.5 - d * S, 0, 1) * 255; } }
@@ -13009,6 +13177,7 @@ function mapDraw() {
 /* where a thing is found: the areas with that find (and the gear Pip still lacks to get it), or the owned land that grows it */
 function mapHintSpots(t) {
   const out = [];
+  if (t === 'shell') return slHintSpots(); /* shells: the bubbles in Sun Lagoon (sunlagoon.js) */
   if (FINDS.indexOf(t) >= 0) { AREAS.forEach((A) => { const f = (A.finds || []).find((q) => FIND_NODE[q[0]].t === t); if (!f) return; const F = FIND_NODE[f[0]];
       const need = A.cave && !gearHas('torch') ? 'torch' : !F.hand && toolTier('pick') < F.tier ? 'pick' + F.tier : null; if (A.cave) { if (!out.some((q) => q.mine)) { const [mx, mz] = mapMineAt(); out.push({ t, x: mx, z: mz, need, mine: 1 }); if (!inCave && HAS.h3 && stairsDown) out.push({ t: 'stairsDown', x: stairsDown.x + 2.2, z: stairsDown.z - 1.6, need: null }); } return; }
       out.push({ t, x: A.cx, z: A.cz, need }); }); }
@@ -13632,7 +13801,7 @@ function snxMap() {
   SNX.tex.needsUpdate = true; if (typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
 }
 function snxAt(x, z) { const b = SNX.box, W = SNX.W, i = Math.floor((x - b.x) / b.z * W), j = Math.floor((z - b.y) / b.w * W); return i >= 0 && j >= 0 && i < W && j < W && SNX.map[(j * W + i) * 4] > 127; }
-function snxGrass(x, z) { const A = areaAt(x, z); return snxAt(x, z) || (A && (A.biome === 'coral' || A.biome === 'ember' || A.biome === 'ash')) ? 0 : 1; } /* nor on the coral beach's sand */ /* no tall grass in the snow (engine rays.js asks) */
+function snxGrass(x, z) { const A = areaAt(x, z); return snxAt(x, z) || (A && (A.biome === 'coral' || A.biome === 'lagoon' || A.biome === 'pools' || A.biome === 'ember' || A.biome === 'ash')) ? 0 : 1; } /* nor on the coral beach's sand */ /* no tall grass in the snow (engine rays.js asks) */
 /* press the snow down at a spot */
 function snxStamp(x, z, r, amt) {
   const W = SNX.TW, c = SNX.TS / W, n = Math.ceil(r / c), ix = Math.floor(x / c), iz = Math.floor(z / c), d = SNX.trail;
@@ -14310,7 +14479,7 @@ function step(dt) {
   const near = (x, z, r) => Math.hypot(pip.position.x - x, pip.position.z - z) < r;
   /* ---------- the island's part of each frame (inside step(), between the engine's loop.js and loop-end.js) ---------- */
   skyStep(dt); dogStep(dt); weatherStep(dt); rainLate(); petsStep(dt); storeStep(dt);
-  isleStep(dt); hud2Step(dt);
+  isleStep(dt); slStep(dt); hud2Step(dt);
   /* flying items */
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += dt / f.dur; const to = f.toFn().clone(), q = Math.min(1, f.t); f.m.position.lerpVectors(f.from, to, q); f.m.position.y += Math.sin(q * Math.PI) * 0.7; if (f.t >= 1) { flyers.splice(i, 1); f.done(); } }
   for (let i = pops.length - 1; i >= 0; i--) { const m = pops[i], u = m.userData; u.t += dt; u.v.y -= 12 * dt; m.position.addScaledVector(u.v, dt); m.rotation.y += dt * 8; if (u.t > 1.2) { sc.remove(m); pops.splice(i, 1); } }

@@ -65,6 +65,7 @@ function isleIcon(x, t, cx, cy, s) {
   else if (/^axe/.test(t)) tiersIcon(x, t);
   else if (t === 'dog' || t === 'fetch' || t === 'dig' || t === 'paw') dogIcon(x, t);
   else if (['torch', 'coat', 'boots', 'lantern', 'scooter', 'trail', 'web', 'bees', 'dark', 'rain', 'snowDeep'].indexOf(t) >= 0) gearIcon(x, t);
+  else if (t === 'ring' || t === 'dive') slIcon(x, t);
   else loopIcon(x, t);
   x.restore();
 }
@@ -163,7 +164,7 @@ function makeNode(kind, x, z, seed) {
   else if (kind === 'shroom') { n.main = new T.Mesh(SHROOM_GEO, shroomMat); n.full = 1; g.add(n.main); }
   else if (kind === 'crystal') { n.main = new T.Mesh(CRYSTAL_GEO, crystalMat); n.full = 0.9 + hash(seed, 4) * 0.3; n.main.scale.setScalar(n.full); g.add(n.main); }
   else if (kind === 'planks') { n.main = new T.Mesh(RUIN_BOARDS, MAT); n.main.castShadow = true; n.full = 1; g.add(n.main); }
-  else if (kind === 'tree') { n.main = propTree(hash(seed, 2) > 0.7 || (areaAt(x, z) && areaAt(x, z).biome === 'snow') ? 'pine' : 'tree', seed, SHOW_T.tier || nodeTier('tree', x, z)); n.main.scale.setScalar(1.05 + hash(seed, 9) * 0.25); n.full = n.main.scale.x; g.add(n.main);
+  else if (kind === 'tree') { n.main = propTree(areaAt(x, z) && (areaAt(x, z).biome === 'lagoon' || areaAt(x, z).biome === 'pools') ? 'palm' : hash(seed, 2) > 0.7 || (areaAt(x, z) && areaAt(x, z).biome === 'snow') ? 'pine' : 'tree', seed, SHOW_T.tier || nodeTier('tree', x, z)); n.main.scale.setScalar(1.05 + hash(seed, 9) * 0.25); n.full = n.main.scale.x; g.add(n.main);
     n.stump = new T.Mesh(STUMP_GEO, MAT); n.stump.castShadow = true; n.stump.receiveShadow = true; n.stump.visible = false; g.add(n.stump); }
   else if (kind === 'rock' || kind === 'ore' || kind === 'boulder' || kind === 'clay' || kind === 'grass') { n.main = new T.Mesh(kind === 'ore' ? ORE_GEO : kind === 'rock' ? ROCK_GEOS[seed % 3] : kind === 'boulder' ? BOULDER_GEOS[seed % 2] : kind === 'clay' ? CLAY_GEO : GRASS_GEO, MAT); n.main.castShadow = kind !== 'clay'; n.main.receiveShadow = true;
     n.full = kind === 'grass' ? 0.9 + hash(seed, 4) * 0.3 : 0.9 + hash(seed, 4) * 0.25; n.main.scale.setScalar(n.full); g.add(n.main); }
@@ -184,6 +185,8 @@ const LAYOUT = {
   cave: (x, z, h, n) => (n > 0.6 ? (h > 0.4 ? 'crystal' : null) : n < -0.8 ? (h > 0.5 ? 'boulder' : null) : h > 0.62 ? 'rock' : h > 0.5 ? 'crystal' : null),
   ember: () => null, /* set out by hand between the lava streams (ember.js) */
   ash: (x, z, h, n) => (n > 0.6 ? (h > 0.4 ? 'boulder' : null) : n < -0.8 ? (h > 0.45 ? 'crystal' : null) : h > 0.8 ? 'tree' : h > 0.62 ? 'rock' : h > 0.52 ? 'bush' : null),
+  lagoon: (x, z, h, n) => (n > 0.6 ? (h > 0.45 ? 'tree' : null) : n < -0.85 ? (h > 0.45 ? 'bush' : null) : h > 0.88 ? 'rock' : h > 0.74 ? 'tree' : h > 0.66 ? 'bush' : null), /* Sun Lagoon's sand: palms, a few bushes and stones */
+  pools: (x, z, h, n) => (n > 0.3 ? (h > 0.35 ? 'rock' : null) : n < -0.9 ? (h > 0.5 ? 'bush' : null) : h > 0.84 ? 'boulder' : h > 0.62 ? 'rock' : h > 0.54 ? 'tree' : null), /* the Rock Pools: grey stones round the pools */
   coral: (x, z, h, n) => (n > 0.7 ? (h > 0.4 ? 'rock' : null) : n < -0.9 ? (h > 0.5 ? 'crystal' : null) : h > 0.86 ? 'boulder' : h > 0.72 ? 'tree' : h > 0.58 ? 'bush' : null),
   marsh: (x, z, h, n) => (n > 0.3 ? (h > 0.3 ? 'tree' : null) : n < -0.8 ? (h > 0.35 ? 'bush' : null) : h > 0.82 ? 'rock' : h > 0.58 ? 'bush' : h > 0.42 ? 'tree' : null),
   clay: (x, z, h, n) => (n > 0.2 ? (h > 0.35 ? (h > 0.72 ? 'boulder' : 'rock') : null) : h > 0.9 ? 'crystal' : h > 0.75 ? 'boulder' : h > 0.5 ? 'rock' : h > 0.4 ? 'tree' : null)
@@ -256,8 +259,8 @@ function areaDecor(A) {
     /* a few clover-dark patches of low leaves */
     for (let k = 0; k < 14; k++) { const p = spot(k, 75, 11); if (!p) continue; for (let j = 0; j < 5; j++) { const q = ico(0.09, 0, 2200 + k + j); q.scale(1, 0.25, 1); q.translate(p[0] + (hash(k, j + 50) - 0.5) * 0.5, 0.03, p[1] + (hash(k, j + 60) - 0.5) * 0.5); L.push(fac(q, tone('#4f9a48', j, 0.5), 2200 + k)); } }
   }
-  if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home') {
-    const nP = { rocks: 40, home: 10, stone: 90, clay: 90 }[b];
+  if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home' || b === 'pools') {
+    const nP = { rocks: 40, home: 10, stone: 90, clay: 90, pools: 70 }[b];
     for (let k = 0; k < nP; k++) { const p = spot(k, 81, 11.4); if (!p) continue; const r = 0.06 + hash(k, 83) * 0.1, q = ico(r, 1, 2000 + k, r * 0.08); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 84) * 6); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, (cx, cy, cz, i) => shadeY(b === 'clay' ? '#b98a6a' : '#a9b2bb', cy, 0, 0.12, i + k, 0.5), 2000 + k)); }
     if (b === 'stone' || b === 'clay') for (let k = 0; k < 30; k++) { const p = spot(k, 91, 11); if (!p) continue; /* dry autumn tufts and fallen leaves */
       for (let j = 0; j < 3; j++) { const h = 0.14 + hash(k, j + 20) * 0.1, q = new T.ConeGeometry(0.03, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 1.0); q.rotateY(j * 2.1); q.translate(p[0], 0, p[1]); L.push(fac(q, '#c9a24e', 2300 + k)); }
@@ -270,7 +273,7 @@ function areaDecor(A) {
   }
   if (b === 'cave') caveDecor(A, L, base);
   if (b === 'marsh') marshDecor(A, L, base);
-  if (b === 'coral') coralDecor(A, L, base);
+  if (b === 'coral' || b === 'lagoon' || b === 'pools') coralDecor(A, L, base);
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
@@ -594,7 +597,7 @@ function isleStep(dt) {
   const px = pip.position.x, pz = pip.position.z;
   isleRiseStep(dt); bridgeStep(dt); shortStep(dt); isleBoxStep();
   /* keep Pip and the touch point on land, and out of trees and rocks */
-  const v = tmpV.set(px, 0, pz); wClamp(v); pip.position.x = v.x; pip.position.z = v.z;
+  const v = tmpV.set(px, 0, pz); wClamp(v, 0, 1); pip.position.x = v.x; pip.position.z = v.z;
   nodes.forEach((n) => { if (Math.abs(n.x - pip.position.x) > 3 || Math.abs(n.z - pip.position.z) > 3 || !mesaLevel(n)) return; const r = n.kind === 'tree' ? NODE_R.tree : n.kind === 'grass' ? 0.2 : n.st === 'ready' || n.st === 'grow' ? NODE_R[n.kind] * (n.kind === 'bush' ? 1 : n.main.scale.x / n.full) : 0.2;
     if (n.box && n.st === 'ready') { tallPush(n); return; } /* tall grass is a wall, not a round thing (tall.js) */
     const dx = pip.position.x - n.x, dz = pip.position.z - n.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { pip.position.x = n.x + dx / d * r; pip.position.z = n.z + dz / d * r; }

@@ -8,8 +8,8 @@
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
 const MP = { hint: null, hints: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
-const MAP_COL = { home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
-const MAP_RES = { home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
+const MAP_COL = { lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
+const MAP_RES = { lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
 const mapMineAt = () => (typeof stairsDown !== 'undefined' && stairsDown ? [stairsDown.x, stairsDown.z] : [AREA_BY.h3.cx - 0.8, AREA_BY.h3.cz + 2.2]);
 function mapXY(x, z) { return [(x - MP.x0) * MP.S, (z - MP.z0) * MP.S]; }
@@ -32,7 +32,8 @@ function mapLand() {
   const c = MP.land || (MP.land = document.createElement('canvas')); c.width = W; c.height = H; const cx = c.getContext('2d'), im = cx.createImageData(W, H), px = im.data, q = 2 / S;
   for (let y = 0; y < H; y++) { const fy = y * q, j = Math.min(gh - 2, fy | 0), v = fy - j, r0 = j * gw, r1 = r0 + gw;
     for (let xx = 0; xx < W; xx++) { const fx = xx * q, i = Math.min(gw - 2, fx | 0), u = fx - i;
-      const d = (D[r0 + i] * (1 - u) + D[r0 + i + 1] * u) * (1 - v) + (D[r1 + i] * (1 - u) + D[r1 + i + 1] * u) * v; if (d > 0.05) continue;
+      const d = (D[r0 + i] * (1 - u) + D[r0 + i + 1] * u) * (1 - v) + (D[r1 + i] * (1 - u) + D[r1 + i + 1] * u) * v;
+      if (d > 0.05) { const lg = seaLagoon(MP.x0 + fx * 0.5, MP.z0 + fy * 0.5); if (lg > 0.02) { const o = (y * W + xx) * 4; px[o] = 150; px[o + 1] = 232; px[o + 2] = 226; px[o + 3] = lg * 200; } continue; } /* Sun Lagoon's calm water, pale turquoise (sunlagoon.js) */
       let k = K[(v < 0.5 ? r0 : r1) + (u < 0.5 ? i : i + 1)]; if (k < 0) { k = Math.max(K[r0 + i], K[r0 + i + 1], K[r1 + i], K[r1 + i + 1]); if (k < 0) continue; }
       const g = G[k], b = B[k], t = clamp((-0.62 - d) * S * 0.5 + 0.5, 0, 1), e = clamp((d + 0.2) * S * 0.6, 0, 1) * 0.5, o = (y * W + xx) * 4;
       px[o] = (b[0] + (g[0] - b[0]) * t) * (1 - e) + 58 * e; px[o + 1] = (b[1] + (g[1] - b[1]) * t) * (1 - e) + 36 * e; px[o + 2] = (b[2] + (g[2] - b[2]) * t) * (1 - e) + 20 * e; px[o + 3] = clamp(0.5 - d * S, 0, 1) * 255; } }
@@ -121,6 +122,7 @@ function mapDraw() {
 /* where a thing is found: the areas with that find (and the gear Pip still lacks to get it), or the owned land that grows it */
 function mapHintSpots(t) {
   const out = [];
+  if (t === 'shell') return slHintSpots(); /* shells: the bubbles in Sun Lagoon (sunlagoon.js) */
   if (FINDS.indexOf(t) >= 0) { AREAS.forEach((A) => { const f = (A.finds || []).find((q) => FIND_NODE[q[0]].t === t); if (!f) return; const F = FIND_NODE[f[0]];
       const need = A.cave && !gearHas('torch') ? 'torch' : !F.hand && toolTier('pick') < F.tier ? 'pick' + F.tier : null; if (A.cave) { if (!out.some((q) => q.mine)) { const [mx, mz] = mapMineAt(); out.push({ t, x: mx, z: mz, need, mine: 1 }); if (!inCave && HAS.h3 && stairsDown) out.push({ t: 'stairsDown', x: stairsDown.x + 2.2, z: stairsDown.z - 1.6, need: null }); } return; }
       out.push({ t, x: A.cx, z: A.cz, need }); }); }

@@ -90,7 +90,13 @@ const AREAS = [
   { id: 'cave4', i: 2, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the crystal grotto, a dead end */
   { id: 'cave5', i: -1, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the lake room */
   { id: 'cave6', i: -4, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the glow cavern */
-  { id: 'cave7', i: -1, j: 31, biome: 'cave', cave: 1, secret: 1 } /* the Crystal Cathedral, under the lake */
+  { id: 'cave7', i: -1, j: 31, biome: 'cave', cave: 1, secret: 1 }, /* the Crystal Cathedral, under the lake */
+  /* Sun Lagoon (Leon, 2026-11-30; sunlagoon.js): one shared lagoon of calm water right south of home, with islets in it.
+     Gathering, exploring and the swimming are woven through every islet (Leon's rule): the Landing Beach is reached by a
+     plank bridge from the bakery's square; its chest holds the swim ring. The Rock Pools are an islet joined to the
+     Landing only by a spit of sand on its south side (holes: the channel), bought with shells that Pip dives for. */
+  { id: 'l0', chest: { coin: 10, berry: 4, gear: 'ring' }, chestAt: [-3.0, 2.6], i: -1, j: 6, biome: 'lagoon', cost: { log: 16, stone: 8, berry: 6 }, bridge: { from: 'h2', x0: 1.2, z0: 17.4, x1: 1.2, z1: 22.6 } },
+  { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] }
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -99,7 +105,7 @@ const AREAS = [
 const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -32.9, z1: -29.5, gate: -31.2, hive: [-15.6, -31.2], chest: [-12.6, -32.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
 const SHORTS = [{ id: 'sm', need: ['s0', 'm1'], bridge: { x0: -22.6, z0: -12.2, x1: -17.4, z1: -12.2 } }];
 /* the special finds (finds.js): what each find node gives, how many, and the tool level it needs */
-const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost'];
+const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost', 'shell'];
 const FIND_NODE = { hive: { t: 'honey', n: 1, tier: 1 }, copper: { t: 'copper', n: 2, tier: 1 }, iron: { t: 'iron', n: 2, tier: 2 }, glow: { t: 'glow', n: 1, tier: 3 }, reeds: { t: 'reed', n: 2, tier: 1, hand: 1 }, clam: { t: 'pearl', n: 1, tier: 1, hand: 1 }, cinder: { t: 'ember', n: 1, tier: 3 } };
 /* the ember island (ember.js): the volcano in its corner, the two lava streams (the points each runs through), and where
    each can be cooled into a crossing (a, b: the ends of the slab; ring: where Pip stands to cool it; n: crystals it takes) */
@@ -125,8 +131,8 @@ const RAFT = { e: [-14.95, 7.6], w: [-17.05, 16.4], x: -14.95, z: 7.6, on: true 
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
-const BIOME_BEACH = { ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_BEACH = { lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
+const BIOME_TINT = { lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
@@ -245,11 +251,19 @@ function walkSdf(x, z, m) {
   return d;
 }
 /* keep a point where Pip may walk: slide it down the slope of walkSdf; if that finds nothing, pull it back toward Pip */
-function wClamp(v, m) {
-  let s = walkSdf(v.x, v.z, m); if (s < -0.2) return v;
-  for (let k = 0; k < 10 && s >= -0.2; k++) { const e = 0.05, gx = walkSdf(v.x + e, v.z, m) - walkSdf(v.x - e, v.z, m), gz = walkSdf(v.x, v.z + e, m) - walkSdf(v.x, v.z - e, m), l = Math.hypot(gx, gz);
-    if (l < 1e-5) break; const st = s + 0.24; v.x -= gx / l * st; v.z -= gz / l * st; s = walkSdf(v.x, v.z, m); }
-  if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = walkSdf(v.x, v.z, m); } }
+/* Sun Lagoon's water (sunlagoon.js): the calm water Pip may swim in once he has the swim ring. Two boxes: the lagoon
+   itself, and a strip along the home island's south beach (so Pip can wade in from the bakery's shore). Below 0 inside. */
+const SUN_L = { x0: -18.5, x1: 18.5, z0: 20, z1: 47.5, nx0: -6.5, nx1: 18.5, nz0: 16.2 };
+function slSdf(x, z) { const L = SUN_L; return Math.min(Math.max(L.x0 - x, x - L.x1, L.z0 - z, z - L.z1), Math.max(L.nx0 - x, x - L.nx1, L.nz0 - z, z - L.z0 - 1)); }
+const slCan = () => !inCave && typeof gearHas === 'function' && gearHas('ring'); /* Pip may swim */
+const swimSdf = (x, z, m) => Math.min(walkSdf(x, z, m), slSdf(x, z) + 0.2); /* where Pip may be: land, or the lagoon */
+/* sw: Pip himself (and the point he heads for) may swim; drops and pets never do */
+function wClamp(v, m, sw) {
+  const f = sw && slCan() ? swimSdf : walkSdf;
+  let s = f(v.x, v.z, m); if (s < -0.2) return v;
+  for (let k = 0; k < 10 && s >= -0.2; k++) { const e = 0.05, gx = f(v.x + e, v.z, m) - f(v.x - e, v.z, m), gz = f(v.x, v.z + e, m) - f(v.x, v.z - e, m), l = Math.hypot(gx, gz);
+    if (l < 1e-5) break; const st = s + 0.24; v.x -= gx / l * st; v.z -= gz / l * st; s = f(v.x, v.z, m); }
+  if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = f(v.x, v.z, m); } }
   return v;
 }
 const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, maskW: 2048, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
@@ -260,7 +274,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, mask
   /* the settlement's streets show on owned land; an island's trails show on any of its land, risen or not (what has not risen lies under the sea), so nothing needs painting again when a square rises */
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
-  d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: wClamp,
+  d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
   gw: 124, gh: 124, gx: 0, gz: 0, /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
@@ -359,7 +373,7 @@ SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [
 const KENNEL = { x: -1.3, z: -3.7 }; /* the pet's kennel, by the camp in the start area */
 function fresh() { return { v: 1, coins: 0, total: 0, lv: { speed: 0, bag: 0 }, sound: true, moved: false, wx: { rain: 0, next: 150 },
   isle: { map: MAP_V, areas: { h0: 1 }, paid: {}, tools: { pick: 0, bag: 0, sickle: 0, shovel: 0 }, chests: {}, ruins: {}, store: { log: 0, stone: 0, berry: 0 } } }; }
-const speed = () => (3.2 + 0.45 * state.lv.speed + 0.2 * xpRun()) * gearSlow() * scootFast(); /* deep snow without boots (gear.js) */
+const speed = () => (3.2 + 0.45 * state.lv.speed + 0.2 * xpRun()) * gearSlow() * scootFast() * slSlow(); /* deep snow without boots (gear.js) */
 const cap = () => (state.isle && state.isle.tools.bag ? 10 : 6) + (state.isle ? dogBags() + 2 * xpBag() : 0); /* + the dog's saddlebags (isledog.js) */
 const UPS = [{ id: 'speed', base: 10, g: 1.8, max: 8 }, { id: 'bag', base: 15, g: 1.8, max: 8 }];
 const upCost = (u) => Math.round(u.base * Math.pow(u.g, state.lv[u.id]));

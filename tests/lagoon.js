@@ -1,0 +1,49 @@
+// Sun Lagoon, first slice (2026-11-30): the Landing Beach and the Rock Pools stand, every bubble spot lies in water, Pip
+// swims with the ring (and not without it), and stopping on bubbles dives for a shell. Shots go to build/lagoon-*.png.
+//   python3 tools/build.py && node tests/lagoon.js
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 1000, height: 700 } });
+  const errs = [], bad = [];
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => { window.__farmTest = 1; localStorage.setItem('pips-avatar', JSON.stringify({ skin: 1, hs: 6, hc: 1, sh: 0, bs: 0, bc: 0, ss: 0, sc: 0 })); });
+  await p.goto('file://' + path.resolve(path.join(__dirname, '..', 'build', 'test-isle.html')) + '?open=1&new=1');
+  await p.waitForTimeout(7000);
+  const run = (src) => p.evaluate((s) => window.__farmTest.isle().run(s), src);
+  const shot = (n) => p.screenshot({ path: path.join(__dirname, '..', 'build', 'lagoon-' + n + '.png') });
+  const go = (x, z) => run(`(() => { pip.position.set(${x}, 0, ${z}); target.set(${x}, 0, ${z}); camFocus.set(${x}, 0, ${z}); })()`);
+  const own = await run('[!!HAS.l0, !!HAS.l1]');
+  if (!own[0] || !own[1]) bad.push('islets not risen: ' + own);
+  const dry = await run('SL_SPOTS.filter((S) => (!S.need || HAS[S.need]) && walkSdf(S.x, S.z) < 0.6).map((S) => S.id + " " + walkSdf(S.x, S.z).toFixed(2))');
+  if (dry.length) bad.push('bubbles too near land: ' + dry.join(', '));
+  // the view from the bakery's beach, over the bridge
+  await go(1.2, 15); await p.waitForTimeout(2000); await shot('bridge');
+  // no ring: the water's edge stops Pip
+  await go(-2, 32); await run('target.set(-2, 0, 39)'); await p.waitForTimeout(2500);
+  const dryZ = await run('pip.position.z'); if (dryZ > 34.6) bad.push('walked into the lagoon without the ring: z=' + dryZ.toFixed(2));
+  // with the ring he swims out
+  await run('state.isle.bld.ring = 2'); await run('target.set(-2, 0, 39)'); await p.waitForTimeout(3000);
+  const sw = await run('slTest()'); if (sw.swim < 0.8 || !sw.ring) bad.push('not swimming: ' + JSON.stringify(sw));
+  await shot('swim');
+  // stop on the bubbles: a dive and a shell
+  const before = (await run('slTest()')).shell;
+  await run('target.set(-3.6, 0, 37.2)'); await p.waitForTimeout(3500);
+  await run('state.isle.en = 20');
+  const midDive = await run('slTest()'); await p.waitForTimeout(500); await shot('dive');
+  await p.waitForTimeout(2500);
+  const after = await run('slTest()'); if (after.shell <= before) bad.push('no shell from a dive: ' + JSON.stringify([before, midDive, after]));
+  if (after.ready.indexOf('e') >= 0) bad.push('the dived spot still shows bubbles');
+  // the golden bubbles in the middle of the lagoon
+  await run('target.set(0.6, 0, 40.6)'); await p.waitForTimeout(14000); /* swiftshader runs few frames a second, and each frame's step is capped */
+  const gold = await run('[!!slS().gold.G1, state.isle.store.coin || 0, +pip.position.x.toFixed(2), +pip.position.z.toFixed(2), state.isle.en, SL.still, +target.x.toFixed(2), +target.z.toFixed(2), walkSdf(0.6, 40.6), slSdf(0.6, 40.6)]'); if (!gold[0]) bad.push('golden bubbles gave nothing');
+  // the Rock Pools
+  await go(13.5, 31.5); await p.waitForTimeout(2000); await shot('pools');
+  await go(0, 27); await p.waitForTimeout(2000); await shot('landing');
+  await b.close();
+  console.log('swim:', JSON.stringify(sw), 'shells', before, '->', after.shell, 'gold', JSON.stringify(gold));
+  console.log(bad.length ? 'PROBLEMS:\n  ' + bad.join('\n  ') : 'the lagoon works');
+  console.log(errs.length ? errs : 'no page errors');
+  process.exit(!bad.length && !errs.length ? 0 : 1);
+})();

@@ -72,6 +72,7 @@ cathedral.js
 ice.js
 marsh.js
 coral.js
+sunlagoon.js
 ember.js
 wonders.js
 night.js

@@ -229,7 +229,26 @@ function propStumpGeo() {
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
-  if (kind === 'pine') {
+  if (kind === 'palm') {
+    /* a palm on Sun Lagoon's sand (Leon, 2026-11-30): a ringed trunk that leans and curves, a crown of long drooping
+       fronds, and coconuts under them. Taller with a better axe's tier, like every tree */
+    const h = tier >= 2 ? 1.9 : 1.6, lean = 0.28 + hash(s, 3) * 0.2, ph = hash(s, 4) * 6.283, cx = Math.cos(ph), cz = Math.sin(ph), at = (b) => [cx * lean * b * b, h * b, cz * lean * b * b];
+    for (let k = 0; k < 7; k++) { const b0 = k / 7, b1 = (k + 1) / 7, p0 = at(b0), p1 = at(b1), len = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]), r = 0.085 - b0 * 0.03, q = new T.CylinderGeometry(r * 0.9, r * 1.12, len, 7);
+      q.translate(0, len / 2, 0); dv.set(p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]).normalize(); qt.setFromUnitVectors(up, dv); q.applyMatrix4(mt.makeRotationFromQuaternion(qt)); q.translate(p0[0], p0[1], p0[2]);
+      W.push(fac(q, (x, y, z, i) => shadeY(k % 2 ? '#9a7048' : '#b88a5c', y, 0, h, k, 0.25), s + 30 + k)); }
+    const top = at(1);
+    for (let k = 0; k < 3; k++) { const a = ph + k * 2.1, q = ico(0.085, 1, s + 40 + k); q.translate(top[0] + Math.cos(a) * 0.1, top[1] - 0.1, top[2] + Math.sin(a) * 0.1); W.push(fac(q, (x, y, z, i) => tone('#6b4a2c', i, 0.2), s + 40 + k)); }
+    /* fronds: each a strip of leaves that rises a little and droops to its tip */
+    const nf = 8;
+    for (let f = 0; f < nf; f++) { const a = f / nf * 6.283 + hash(s, f + 50) * 0.4, L = 0.78 + hash(s, f + 60) * 0.25, up0 = 0.32 + hash(s, f + 70) * 0.2, P = [];
+      for (let k = 0; k <= 6; k++) { const t = k / 6, r = L * t, y = up0 * t - 1.15 * t * t * L * 0.6; P.push([Math.cos(a) * r, y, Math.sin(a) * r]); }
+      for (let k = 0; k < 6; k++) { const w = 0.15 * Math.sin((k + 0.5) / 6 * Math.PI) + 0.03, p0 = P[k], p1 = P[k + 1], q = new T.BufferGeometry(), sx = -Math.sin(a) * w, sz = Math.cos(a) * w;
+        q.setAttribute('position', new T.Float32BufferAttribute([p0[0] - sx, p0[1], p0[2] - sz, p0[0] + sx, p0[1], p0[2] + sz, p1[0] + sx, p1[1] - 0.04, p1[2] + sz, p0[0] - sx, p0[1], p0[2] - sz, p1[0] + sx, p1[1] - 0.04, p1[2] + sz, p1[0] - sx, p1[1] - 0.04, p1[2] - sz,
+          p0[0] - sx, p0[1] - 0.01, p0[2] - sz, p1[0] + sx, p1[1] - 0.05, p1[2] + sz, p0[0] + sx, p0[1] - 0.01, p0[2] + sz, p0[0] - sx, p0[1] - 0.01, p0[2] - sz, p1[0] - sx, p1[1] - 0.05, p1[2] - sz, p1[0] + sx, p1[1] - 0.05, p1[2] + sz], 3));
+        q.computeVertexNormals(); q.translate(top[0], top[1], top[2]); C.push(q); } }
+    const cr = ico(0.12, 1, s + 80); cr.translate(top[0], top[1] + 0.02, top[2]); C.push(cr);
+    base = s % 2 ? '#4f9f45' : '#5aaa4c'; y0 = h - 0.7; y1 = h + 0.4;
+  } else if (kind === 'pine') {
     pine = 1; const n = tier >= 2 ? 6 : 5, th = 0.5; W.push(prTrunk(th + 0.1, 0.11, 0.06, 0.05, s, 0.02));
     for (let i = 0; i < n; i++) { const R = 0.62 - i * (0.5 / n), yb = 0.36 + i * 0.3, h = 0.52, ph = hash(s, i) * 6, lob = (a) => 0.5 + 0.5 * Math.cos(7 * a * 6.2832 + ph);
       const fn = (r1, dy, r2) => (a, b0) => { const b = r1 + ((r2 || 1) - r1) * b0, t = a * 6.2832, l = lob(a), r = R * Math.pow(1 - b, 0.85) * (0.8 + 0.3 * l * (1 - b)); return [Math.cos(t) * r, yb + h * b - 0.13 * l * (1 - b) * (1 - b) + dy, Math.sin(t) * r]; };

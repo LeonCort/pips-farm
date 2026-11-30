@@ -7,8 +7,8 @@
 //   python3 tools/build.py && node tests/signs.js [c4,m1 ...]
 const { chromium } = require('playwright');
 const path = require('path');
-const ALL = 'h1 h2 h3 m0 m1 m2 m3 m4 s0 s1 s2 s3 s4 w0 w1 w2 w3 w4 r0 r1 r2 r3 r4 c0 c1 c2 c3 c4 e0 e1 e2 e3 e4 cave cave2 cave3 m5 s5 w5 r5 c5 e5 cave4 cave5 cave6 cave7'.split(' ');
-const PLAIN = 'h1 h2 h3 m1 m2 m3 m4 s1 s2 s3 s4 w1 w2 w3 w4 r1 r2 r3 r4 c2 c3 c4 e1 e2 e3 e4'.split(' ');
+const ALL = 'h1 h2 h3 m0 m1 m2 m3 m4 s0 s1 s2 s3 s4 w0 w1 w2 w3 w4 r0 r1 r2 r3 r4 c0 c1 c2 c3 c4 e0 e1 e2 e3 e4 cave cave2 cave3 m5 s5 w5 r5 c5 e5 cave4 cave5 cave6 cave7 l0 l1'.split(' ');
+const PLAIN = 'h1 h2 h3 m1 m2 m3 m4 s1 s2 s3 s4 w1 w2 w3 w4 r1 r2 r3 r4 c2 c3 c4 e1 e2 e3 e4 l1'.split(' ');
 /* what each hidden world or mine room opens from */
 const GATE = { cave: 'h3', cave2: 'cave', cave3: 'cave2', cave4: 'cave', cave5: 'cave2', cave6: 'cave3', cave7: 'cave5', m5: 'm4', s5: 's4', w5: 'w3', r5: 'r2', c5: 'c3', e5: 'e4' };
 const FLOOD = `(() => {
