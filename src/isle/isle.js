@@ -104,11 +104,34 @@ function itemGeo(t) {
 function itemModel(t) { const m = new T.Group(); const me = new T.Mesh(itemGeo(t), MAT); me.castShadow = true; m.add(me); m.userData.type = t; return m; }
 
 /* ---- the ground: lift a square out of the sea ---- */
-function isleGroundTo(idx, t) { /* move the listed ground points from their sea depth toward the land height, and recolour them */
+function isleGroundTo(idx, t) {
   const p = ground.geometry.attributes.position, col = ground.geometry.attributes.color, R = rising;
   const e = t * t * (3 - 2 * t);
   for (let n = 0; n < idx.length; n++) { const i = idx[n], x = p.getX(i), z = p.getZ(i), y = R.y0[n] + (R.y1[n] - R.y0[n]) * e; p.setY(i, y); const c = groundCol(x, y, z, vkey(x, y, z)); col.setXYZ(i, c.r, c.g, c.b); }
-  p.needsUpdate = true; col.needsUpdate = true;
+  groundSend(p, R.lo, R.hi); groundSend(col, R.lo, R.hi);
+}
+/* send only the changed stretch of a ground buffer to the graphics card: the ground has ~350,000 corners, and sending all of
+   them every frame of a rise (8 MB a frame) was part of the stutter on tablets. The ground is laid in rows, so a box of land
+   is one stretch of the buffer. */
+function groundSend(a, lo, hi) { if (hi < lo) return; a.updateRange.offset = lo * a.itemSize; a.updateRange.count = (hi - lo + 1) * a.itemSize; a.needsUpdate = true; }
+/* new normals (and the soft colour blend at shared corners, as smoothGeo does at load) for the ground in a box only. Doing
+   the whole island (computeVertexNormals + smoothGeo) took a quarter of a second in one frame at the end of each rise. */
+function groundNormalsBox(cx, cz, hx, hz, t0, t1) {
+  const g = ground.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color.array, nT = P.length / 9;
+  const ox = hx + 1.2, oz = hz + 1.2, ix = hx + 0.6, iz = hz + 0.6, fl = new Map(), map = new Map(); let lo = Infinity, hi = -1;
+  /* flat normals of every triangle in the box and a margin round it; written back only for corners well inside, whose every triangle is in the list */
+  for (let t = t0 == null ? 0 : t0, te = t1 == null ? nT - 1 : t1; t <= te; t++) { const a = t * 9, mx = (P[a] + P[a + 3] + P[a + 6]) / 3, mz = (P[a + 2] + P[a + 5] + P[a + 8]) / 3; if (Math.abs(mx - cx) > ox || Math.abs(mz - cz) > oz) continue;
+    const ux = P[a + 3] - P[a], uy = P[a + 4] - P[a + 1], uz = P[a + 5] - P[a + 2], vx = P[a + 6] - P[a], vy = P[a + 7] - P[a + 1], vz = P[a + 8] - P[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+    for (let k = 0; k < 3; k++) { const v = t * 3 + k, q = v * 3; fl.set(v, [nx, ny, nz, C[q], C[q + 1], C[q + 2]]);
+      const key = Math.round(P[q] * 1000) + ',' + Math.round(P[q + 1] * 1000) + ',' + Math.round(P[q + 2] * 1000), L = map.get(key); if (L) L.push(v); else map.set(key, [v]); } }
+  for (const L of map.values()) {
+    const v0 = L[0] * 3; if (Math.abs(P[v0] - cx) > ix || Math.abs(P[v0 + 2] - cz) > iz) continue; /* the outer ring keeps what it had */
+    for (const i of L) { const A = fl.get(i); let nx = 0, ny = 0, nz = 0, r = 0, gg = 0, b = 0, c = 0;
+      for (const j of L) { const B = fl.get(j); if (A[0] * B[0] + A[1] * B[1] + A[2] * B[2] < CREASE) continue; nx += B[0]; ny += B[1]; nz += B[2]; r += B[3]; gg += B[4]; b += B[5]; c++; }
+      const l = Math.hypot(nx, ny, nz), q = i * 3; if (l > 0) { N[q] = nx / l; N[q + 1] = ny / l; N[q + 2] = nz / l; } if (c) { C[q] = r / c; C[q + 1] = gg / c; C[q + 2] = b / c; }
+      if (i < lo) lo = i; if (i > hi) hi = i; } }
+  return [lo, hi];
 }
 /* lift the ground in a box round (cx, cz) to what hAt now says (call after the land has changed); done runs when it is up
    The ground is a loose triangle list, so one corner is stored once per triangle that meets there: the small bump on
@@ -117,13 +140,15 @@ function isleGroundTo(idx, t) { /* move the listed ground points from their sea 
 function riseArea(cx, cz, hx, hz, done) {
   const p = ground.geometry.attributes.position, idx = [], y0 = [], y1 = [], pin = ground.userData.pin;
   for (let k = 0; k < p.count; k++) { const x = p.getX(k), z = p.getZ(k); if (Math.abs(x - cx) > hx || Math.abs(z - cz) > hz) continue; if (pin && pin.has(k)) continue; /* a point dropped into a cut in the ground stays there (entr.js) */ const ht = hAt(x, z); if (Math.abs(ht - p.getY(k)) < 0.05 && ht !== 0) continue; idx.push(k); y0.push(p.getY(k)); y1.push(ht === 0 ? 0.02 * hash(Math.round(x * 16), Math.round(z * 16)) : ht); }
-  rising = { cx, cz, hx: hx - 1.4, hz: hz - 1.4, t: 0, idx, y0, y1, sp: 0, done };
+  let lo = Infinity, hi = -1; for (const k of idx) { if (k < lo) lo = k; if (k > hi) hi = k; }
+  let tlo = Infinity, thi = -1; for (let t = 0; t < p.count / 3; t++) { const a = t * 3, mx = (p.getX(a) + p.getX(a + 1) + p.getX(a + 2)) / 3, mz = (p.getZ(a) + p.getZ(a + 1) + p.getZ(a + 2)) / 3; if (Math.abs(mx - cx) > hx + 1.2 || Math.abs(mz - cz) > hz + 1.2) continue; if (t < tlo) tlo = t; thi = t; } /* the triangles round the box, for the normals at the end */
+  rising = { cx, cz, hx: hx - 1.4, hz: hz - 1.4, bx: hx, bz: hz, t: 0, idx, y0, y1, sp: 0, done, lo, hi, tlo, thi };
   Snd.play('riser', { gain: 0.5 }); Snd.play('whoosh', { gain: 0.4 });
 }
 /* raise a whole area (3 by 3 squares) out of the sea, then fill it with what grows there */
 function areaRise(A) {
   areaMark(A); state.isle.areas[A.id] = 1; xpGain(10);
-  riseArea(A.cx, A.cz, areaHalf(A) + 1.4, areaHalf(A) + 1.4, () => areaFill(A, true));
+  riseArea(A.cx, A.cz, areaHalf(A) + 1.4, areaHalf(A) + 1.4, () => jobAdd(areaFillJob(A, true)));
   rising.area = A.id;
 }
 function isleRiseStep(dt) {
@@ -131,9 +156,11 @@ function isleRiseStep(dt) {
   R.t = Math.min(1, R.t + dt / 1.6); isleGroundTo(R.idx, R.t);
   R.sp -= dt; if (R.sp <= 0 && R.t < 0.95) { R.sp = 0.12; const a = Math.random() * 4, sx = (Math.random() - 0.5) * 2 * R.hx, sz = (Math.random() - 0.5) * 2 * R.hz; const ex = R.cx + (a < 1 ? sx : a < 2 ? R.hx : a < 3 ? sx : -R.hx), ez = R.cz + (a < 1 ? -R.hz : a < 2 ? sz : a < 3 ? R.hz : sz); splash(ex, -0.2, ez, 5); }
   if (R.t >= 1) {
-    rising = null; ground.geometry.computeVertexNormals(); smoothGeo(ground.geometry); ground.geometry.attributes.normal.needsUpdate = true; ground.geometry.attributes.color.needsUpdate = true;
-    pop([R.cx, R.cz]); Snd.play('success', { gain: 0.5 }); Snd.play('sparkle', { gain: 0.4 });
-    if (R.done) R.done(); if (/^h/.test(R.area || '')) lookRepaint(); isleSigns(); save();
+    rising = null; const [lo, hi] = groundNormalsBox(R.cx, R.cz, R.bx, R.bz, R.tlo, R.thi), ga = ground.geometry.attributes; groundSend(ga.normal, lo, hi); groundSend(ga.color, lo, hi);
+    pop([R.cx, R.cz]); Snd.play('success', { gain: 0.5 }); Snd.play('sparkle', { gain: 0.4 }); save();
+    /* what grows there, the new streets (home squares) and the next signs come over the next frames, a few ms at a time (jobs.js) */
+    const box = [R.cx - R.bx, R.cz - R.bz, R.cx + R.bx, R.cz + R.bz];
+    JOBS.rest = 1; if (R.done) R.done(); if (/^h/.test(R.area || '')) jobAdd(lookRepaintJob(box)); jobAdd((function* () { isleSigns(); save(); })());
   }
 }
 
@@ -210,64 +237,74 @@ const START_NODES = [['tree', -4.9, -4.9], ['tree', 4.9, -4.9], ['tree', -3.7, 5
 /* the basics on every square (Leon, 2026-11-27): no price may send Pip back to another island just to chop wood. After
    the biome has grown its own things, each square is topped up to at least two trees, two stones and a berry bush. */
 const BASICS = [['tree', 2, ['tree']], ['rock', 2, ['rock', 'boulder']], ['bush', 1, ['bush']]];
-function basicsFill(A, fresh) {
+function basicsFill(A, fresh) { jobRun(basicsFillJob(A, fresh)); }
+function* basicsFillJob(A, fresh) {
   if (A.cave || A.start) return; const H = areaHalf(A), inA = nodes.filter((n) => Math.abs(n.x - A.cx) < H + 0.6 && Math.abs(n.z - A.cz) < H + 0.6), base = 90000 + AREAS.indexOf(A) * 400; let c = 0;
-  BASICS.forEach(([k, min, like]) => { let have = inA.filter((n) => like.includes(n.kind) && Math.abs(n.x - A.cx) < H && Math.abs(n.z - A.cz) < H).length;
+  for (const [k, min, like] of BASICS) { let have = inA.filter((n) => like.includes(n.kind) && Math.abs(n.x - A.cx) < H && Math.abs(n.z - A.cz) < H).length;
     for (let t = 0; t < 90 && have < min; t++) { const sd = base + c++, x = A.cx + (hash(sd, 1) - 0.5) * (2 * H - 2.2), z = A.cz + (hash(sd, 2) - 0.5) * (2 * H - 2.2);
+      if (t % 15 === 14) yield;
       if (!areaClear(x, z) || drawSdf(x, z) > -0.9 || inA.some((n) => Math.hypot(n.x - x, n.z - z) < 1.8)) continue;
-      const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } inA.push(nd); have++; } });
+      const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } inA.push(nd); have++; yield; } }
 }
-function areaFill(A, fresh) {
+function areaFill(A, fresh) { jobRun(areaFillJob(A, fresh)); }
+/* the same as a job (jobs.js): it stops for a frame every few things, so a new area fills in over several frames instead of one long one */
+function* areaFillJob(A, fresh) {
   if (SHOW && SHOW_YARD[A.id]) return; /* the asset yard keeps these two areas as an empty lawn */
   if (A.secret) { if (SECRET_FILL[A.id]) SECRET_FILL[A.id](A, fresh); return; } /* a hidden world is laid by hand, piece by piece (secret.js) */
-  if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); areaDecor(A); return; }
-  const SP = 2.05, base = AREAS.indexOf(A) * 997, H = areaHalf(A) - 0.8; let c = 0;
+  if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); yield* areaDecorJob(A); return; }
+  const SP = 2.05, base = AREAS.indexOf(A) * 997, H = areaHalf(A) - 0.8; let c = 0, made = 0;
   for (let gx = A.cx - H; gx <= A.cx + H + 0.1; gx += SP) for (let gz = A.cz - H; gz <= A.cz + H + 0.1; gz += SP) {
     const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
     if (Math.abs(x - A.cx) > H - 0.2 || Math.abs(z - A.cz) > H - 0.2 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
     const n = Math.sin(x * 0.45 + base * 0.13) + Math.cos(z * 0.41 - base * 0.07), k = LAYOUT[A.biome](x, z, hash(sd, 3), n); if (!k) continue;
     const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); }
+    if (++made % 3 === 0) yield;
   }
-  findFill(A, fresh); tallFill(A, fresh); mesaFill(A, fresh); gardenFill(A, fresh); iceFill(A, fresh); marshFill(A, fresh); coralFill(A, fresh); emberFill(A, fresh); basicsFill(A, fresh);
+  yield;
+  for (const f of [findFill, tallFill, mesaFill, gardenFill, iceFill, marshFill, coralFill, emberFill]) { f(A, fresh); yield; }
+  yield* basicsFillJob(A, fresh);
   if (A.chest && !state.isle.chests[A.id]) { const c = chestAt(A); makeChest(c[0], c[1], A.chest, A.id); }
   if (A.ruin) makeRuin(A, fresh);
   if (A.stairs) stairsBuild(A, fresh);
   if (A.cave) caveBuild(A);
   if (A.lift) liftTopBuild(A, fresh);
-  areaDecor(A);
+  yield;
+  yield* areaDecorJob(A);
 }
 /* little things that make each biome look like itself (one mesh per area, nothing to gather): flowers on grass, pebbles on stone */
-function areaDecor(A) {
+function areaDecor(A) { jobRun(areaDecorJob(A)); }
+function* areaDecorJob(A) {
   const L = [], b = A.biome, base = AREAS.indexOf(A) * 131;
   const spot = (k, n, w) => { const x = A.cx + (hash(k, n + base) - 0.5) * w, z = A.cz + (hash(k, n + 1 + base) - 0.5) * w; if (walkSdfArea(A, x, z)) return null; if (landSdf(x, z) > -0.5) return null; if (nodes.some((q) => Math.abs(q.x - x) < 0.55 && Math.abs(q.z - z) < 0.55)) return null; if (roadKind(x, z) || campNear(x, z, 1.5)) return null; return [x, z]; };
   const green = b === 'home' || b === 'meadow' || b === 'orchard' || b === 'berry';
   if (green) {
     /* flowers with petals, in little groups */
     const COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0', '#ff8a5c'], nF = { home: 26, berry: 40, meadow: 90, orchard: 70 }[b];
-    for (let k = 0; k < nF; k++) { const p = spot(k, 61, 11); if (!p) continue; const col = COLS[Math.floor(hash(k, 66 + base) * 5)];
+    for (let k = 0; k < nF; k++) { if (k % 12 === 11) yield; const p = spot(k, 61, 11); if (!p) continue; const col = COLS[Math.floor(hash(k, 66 + base) * 5)];
       for (let j = 0; j < 1 + Math.floor(hash(k, 67) * 3); j++) { const x = p[0] + (hash(k, j + 3) - 0.5) * 0.45, z = p[1] + (hash(k, j + 9) - 0.5) * 0.45, h = 0.11 + hash(k, j) * 0.09;
         const st = new T.CylinderGeometry(0.011, 0.014, h, 3); st.translate(x, h / 2, z); L.push(fac(st, '#5d8a3a', 1950));
         const pe = ico(0.075, 1, 1900 + k); pe.scale(1, 0.32, 1); pe.rotateX(0.35); pe.translate(x, h, z); L.push(fac(pe, col, 1900 + k));
         const ce = ico(0.03, 0, 1901 + k); ce.translate(x, h + 0.025, z + 0.012); L.push(fac(ce, col === '#f6d24a' ? '#e58a2c' : '#f6d24a', 1902)); } }
     /* tufts of longer grass */
     const nT = { home: 46, berry: 60, meadow: 80, orchard: 60 }[b], gcol = b === 'meadow' ? '#9bcf52' : b === 'orchard' ? '#a9c85a' : '#6fae4c';
-    for (let k = 0; k < nT; k++) { const p = spot(k, 71, 11.3); if (!p) continue;
+    for (let k = 0; k < nT; k++) { if (k % 12 === 11) yield; const p = spot(k, 71, 11.3); if (!p) continue;
       for (let j = 0; j < 4; j++) { const h = 0.16 + hash(k, j + 20) * 0.14, q = new T.ConeGeometry(0.035, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 0.9); q.rotateY(j * 1.6); q.translate(p[0] + (j - 1.5) * 0.04, 0, p[1] + (hash(k, j + 40) - 0.5) * 0.08); L.push(fac(q, (cx, cy, cz, i) => shadeY(gcol, cy, 0, 0.3, i, 0.3), 2100 + k)); } }
     /* a few clover-dark patches of low leaves */
-    for (let k = 0; k < 14; k++) { const p = spot(k, 75, 11); if (!p) continue; for (let j = 0; j < 5; j++) { const q = ico(0.09, 0, 2200 + k + j); q.scale(1, 0.25, 1); q.translate(p[0] + (hash(k, j + 50) - 0.5) * 0.5, 0.03, p[1] + (hash(k, j + 60) - 0.5) * 0.5); L.push(fac(q, tone('#4f9a48', j, 0.5), 2200 + k)); } }
+    for (let k = 0; k < 14; k++) { if (k % 12 === 11) yield; const p = spot(k, 75, 11); if (!p) continue; for (let j = 0; j < 5; j++) { const q = ico(0.09, 0, 2200 + k + j); q.scale(1, 0.25, 1); q.translate(p[0] + (hash(k, j + 50) - 0.5) * 0.5, 0.03, p[1] + (hash(k, j + 60) - 0.5) * 0.5); L.push(fac(q, tone('#4f9a48', j, 0.5), 2200 + k)); } }
   }
   if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home') {
     const nP = { rocks: 40, home: 10, stone: 90, clay: 90 }[b];
-    for (let k = 0; k < nP; k++) { const p = spot(k, 81, 11.4); if (!p) continue; const r = 0.06 + hash(k, 83) * 0.1, q = ico(r, 1, 2000 + k, r * 0.08); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 84) * 6); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, (cx, cy, cz, i) => shadeY(b === 'clay' ? '#b98a6a' : '#a9b2bb', cy, 0, 0.12, i + k, 0.5), 2000 + k)); }
-    if (b === 'stone' || b === 'clay') for (let k = 0; k < 30; k++) { const p = spot(k, 91, 11); if (!p) continue; /* dry autumn tufts and fallen leaves */
+    for (let k = 0; k < nP; k++) { if (k % 12 === 11) yield; const p = spot(k, 81, 11.4); if (!p) continue; const r = 0.06 + hash(k, 83) * 0.1, q = ico(r, 1, 2000 + k, r * 0.08); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 84) * 6); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, (cx, cy, cz, i) => shadeY(b === 'clay' ? '#b98a6a' : '#a9b2bb', cy, 0, 0.12, i + k, 0.5), 2000 + k)); }
+    if (b === 'stone' || b === 'clay') for (let k = 0; k < 30; k++) { if (k % 12 === 11) yield; const p = spot(k, 91, 11); if (!p) continue; /* dry autumn tufts and fallen leaves */
       for (let j = 0; j < 3; j++) { const h = 0.14 + hash(k, j + 20) * 0.1, q = new T.ConeGeometry(0.03, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 1.0); q.rotateY(j * 2.1); q.translate(p[0], 0, p[1]); L.push(fac(q, '#c9a24e', 2300 + k)); }
       const lf = ico(0.07, 0, 2350 + k); lf.scale(1.2, 0.12, 0.8); lf.translate(p[0] + 0.3, 0.02, p[1] + 0.2); L.push(fac(lf, ['#d9742c', '#e0a030', '#b5562f'][k % 3], 2350 + k)); }
   }
   if (b === 'snow') {
     /* soft drifts of snow, and a few icy stones */
-    if (!ISLAND.snowFx) for (let k = 0; k < 34; k++) { const p = spot(k, 95, 11); if (!p) continue; const r = 0.3 + hash(k, 96) * 0.45, q = ico(r, 2, 2400 + k, 0.01); q.scale(1.3, 0.28, 1); q.translate(p[0], 0.0, p[1]); L.push(fac(q, (cx, cy, cz, i) => tone(cy > 0.06 ? '#e4eefc' : '#c4d6ee', i, 0.06), 2400 + k)); }
-    for (let k = 0; k < 24; k++) { const p = spot(k, 98, 11.4); if (!p) continue; const r = 0.07 + hash(k, 99) * 0.08, q = ico(r, 1, 2450 + k); q.scale(1.2, 0.6, 1); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, '#b9c7d6', 2450 + k)); }
+    if (!ISLAND.snowFx) for (let k = 0; k < 34; k++) { if (k % 12 === 11) yield; const p = spot(k, 95, 11); if (!p) continue; const r = 0.3 + hash(k, 96) * 0.45, q = ico(r, 2, 2400 + k, 0.01); q.scale(1.3, 0.28, 1); q.translate(p[0], 0.0, p[1]); L.push(fac(q, (cx, cy, cz, i) => tone(cy > 0.06 ? '#e4eefc' : '#c4d6ee', i, 0.06), 2400 + k)); }
+    for (let k = 0; k < 24; k++) { if (k % 12 === 11) yield; const p = spot(k, 98, 11.4); if (!p) continue; const r = 0.07 + hash(k, 99) * 0.08, q = ico(r, 1, 2450 + k); q.scale(1.2, 0.6, 1); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, '#b9c7d6', 2450 + k)); }
   }
+  yield;
   if (b === 'cave') caveDecor(A, L, base);
   if (b === 'marsh') marshDecor(A, L, base);
   if (b === 'coral') coralDecor(A, L, base);
@@ -449,7 +486,7 @@ function signStep(s, dt) {
   if (signSmallKey(s) !== s.smKey) drawSmall(s);
   s.ghost.material.opacity = 0.55 + (reduced ? 0 : Math.sin(time * 2.4 + s.seed) * 0.25);
   if (s.kind === 'bridge') bridgePart(s, dt);
-  if (rising || building || giveT > 0 || Math.hypot(pip.position.x - s.x, pip.position.z - s.z) > 0.85) return;
+  if (rising || building || jobBusy() || giveT > 0 || Math.hypot(pip.position.x - s.x, pip.position.z - s.z) > 0.85) return;
   if (loopSignShut(s)) return; /* the bridge needs its key first (loop.js) */
   if (gearSignShut(s)) return; /* a spider web over the bridge (gear.js) */
   if (typeof payHeld === 'function' && !payHeld('s:' + s.key)) return; /* pieces only go in while the hold hammer is held (upbub.js), unless the auto mode is on */
@@ -594,7 +631,7 @@ function canWork(n) { return n.st === 'ready' && n.pop >= 0 && (n.pop === 0 || n
 /* ---- the island's part of every frame ---- */
 function isleStep(dt) {
   const px = pip.position.x, pz = pip.position.z;
-  isleRiseStep(dt); bridgeStep(dt); shortStep(dt); isleBoxStep();
+  isleRiseStep(dt); jobStep(); riseFxStep(dt); bridgeStep(dt); shortStep(dt); isleBoxStep();
   /* keep Pip and the touch point on land, and out of trees and rocks */
   const v = tmpV.set(px, 0, pz); wClamp(v); pip.position.x = v.x; pip.position.z = v.z;
   nodes.forEach((n) => { if (Math.abs(n.x - pip.position.x) > 3 || Math.abs(n.z - pip.position.z) > 3 || !mesaLevel(n)) return; const r = n.kind === 'tree' ? NODE_R.tree : n.kind === 'grass' ? 0.2 : n.st === 'ready' || n.st === 'grow' ? NODE_R[n.kind] * (n.kind === 'bush' ? 1 : n.main.scale.x / n.full) : 0.2;

@@ -10,12 +10,15 @@
    follows whatever coast the game has), and paints it again when the land changes (seaShoreDirty, the island's squares). */
 const SEA = { t: { value: 0 }, amp: { value: 1 }, chop: { value: 0 }, shore: { value: null }, foam: { value: 1 }, hole: { value: new T.Vector4(1e6, 1e6, 0, 0) }, /* hole: x, z, half width, half depth of a box where the sea is not drawn (a pit cut into the land: the sea lies under all land) */ N: SEAW > 160 ? 512 : 384, far: 8, lo: wg, hi: null, low: null, dirty: 1, wait: 0 };
 function seaShoreDirty() { try { SEA.dirty = 1; } catch (e) {} } /* may be called while the page is still loading: the first paint comes anyway */
-function seaShore() {
-  const N = SEA.N, K = 6, /* the island game's coast: isleD is 1 + metres / 6; an oval coast is measured by its slope */ c = SEA.cv || (SEA.cv = document.createElement('canvas')); c.width = c.height = N;
-  const x = c.getContext('2d'), im = x.createImageData(N, N), D = im.data;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const wx = ((i + 0.5) / N - 0.5) * SEAW, wz = ((j + 0.5) / N - 0.5) * SEAW, d0 = isleD(wx, wz), m = ISL.d ? (d0 - 1.0375) * K : (d0 - 1.0375) / Math.max(0.02, Math.hypot(isleD(wx + 0.5, wz) - d0, isleD(wx, wz + 0.5) - d0) * 2), o = (j * N + i) * 4; /* metres out from the water's edge */
-    D[o] = D[o + 1] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 3] = 255; }
-  x.putImageData(im, 0, 0);
+/* rows: paint this many rows now and go on next time (the land rising: the whole map took ~40 ms in one frame); none = all */
+function seaShore(rows) {
+  const N = SEA.N, K = 6, /* the island game's coast: isleD is 1 + metres / 6; an oval coast is measured by its slope */ c = SEA.cv || (SEA.cv = document.createElement('canvas'));
+  if (!SEA.job) { if (c.width !== N) { c.width = c.height = N; } SEA.job = { j: 0, im: c.getContext('2d').createImageData(N, N) }; }
+  const J = SEA.job, D = J.im.data, end = rows ? Math.min(N, J.j + rows) : N;
+  for (; J.j < end; J.j++) { const j = J.j; for (let i = 0; i < N; i++) { const wx = ((i + 0.5) / N - 0.5) * SEAW, wz = ((j + 0.5) / N - 0.5) * SEAW, d0 = isleD(wx, wz), m = ISL.d ? (d0 - 1.0375) * K : (d0 - 1.0375) / Math.max(0.02, Math.hypot(isleD(wx + 0.5, wz) - d0, isleD(wx, wz + 0.5) - d0) * 2), o = (j * N + i) * 4; /* metres out from the water's edge */
+    D[o] = D[o + 1] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 3] = 255; } }
+  if (J.j < N) return; SEA.job = null;
+  c.getContext('2d').putImageData(J.im, 0, 0);
   if (SEA.shore.value) SEA.shore.value.needsUpdate = true; else { const t = new T.CanvasTexture(c); t.flipY = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; SEA.shore.value = t; }
 }
 if (typeof water !== 'undefined' && water.material && water.material.isMeshStandardMaterial) {
@@ -49,7 +52,8 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;
-  if (SEA.dirty) { SEA.wait -= dt; if (SEA.wait <= 0) { SEA.dirty = 0; SEA.wait = 1.2; seaShore(); } } /* at most one repaint in a while: the land rises over a second or two */
+  if (SEA.job) seaShore(SEA.N >> 3); /* a repaint under way: an eighth a frame */
+  else if (SEA.dirty) { SEA.wait -= dt; if (SEA.wait <= 0) { SEA.dirty = 0; SEA.wait = 1.2; seaShore(SEA.shore.value ? SEA.N >> 3 : 0); } } /* at most one repaint in a while: the land rises over a second or two; the first one all at once */
   if (SEA.low !== gfxLow || SEA.lv !== gfxLv) { SEA.low = gfxLow; SEA.lv = gfxLv;
     if (!gfxLow && !SEA.hi) { let g = new T.PlaneGeometry(SEAW, SEAW, Math.round(SEAW * 0.8), Math.round(SEAW * 0.8)); g.rotateX(-Math.PI / 2);
       SEA.hi = fac(g, (cx, cy, cz, i) => { const d = ISL.d ? 16 * clamp((ISL.d(cx, cz) - 1) / 1.3, 0, 2) : Math.hypot(cx / 1.6, cz) * 0.8; return tone(d < 16 ? PAL.seaShallow : d < 28 ? PAL.sea : PAL.seaDeep, i, 0.9); }); }
