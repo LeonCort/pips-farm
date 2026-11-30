@@ -21,6 +21,10 @@ button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 .scene { position: fixed; inset: 0; touch-action: none; }
 /* iPhone: a fixed inset:0 box can stop short of the screen edge (home-screen app, or under Safari's floating bar) and the page colour shows as a strip; the large viewport reaches the physical edge */
 @supports (height: 100lvh) { .scene { bottom: auto; height: max(100%, 100lvh); } }
+/* added to the iPhone home screen (black-translucent status bar), portrait: the page slides up under the status bar but its
+   height stays the screen minus the status bar, which left a band of page colour at the bottom (Leon, 2026-11-30). Grow
+   the scene by the top inset there; in landscape the inset is 0, so nothing changes. html.pwa is set in engine/core.js. */
+@supports (height: 100lvh) { .pwa .scene { height: max(100%, 100lvh, calc(100vh + env(safe-area-inset-top, 0px))); } }
 .scene canvas { width: 100%; height: 100%; display: block; }
 .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(34,48,60,0) 60%, rgba(34,48,60,0.2) 100%); }
 .coins { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; border-radius: 999px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(34,48,60,0.25); pointer-events: none; }
@@ -817,7 +821,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261130193122">
+<meta name="app-ver" content="dev">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1132,6 +1136,8 @@ window.PIPS_SFX={"hen":"//MwxAAN6IZ4VUlIAACELgP/7mjRtsKICAKAgCAoYhCCAgFAIAgCAGwT
 <script>
 (function () {
 'use strict';
+/* running as a home-screen app (iPhone/iPad): style.css grows the scene under the status bar */
+try { if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) document.documentElement.classList.add('pwa'); } catch (e) {}
 /* remember where the child last played in the main game (the farm or the island, which share one story through the boat), so
    "Fortsätt" on the start page goes straight back there (Leon, 2026-11-30). The side modes (Sandlåda, Hela ön, ...) have
    their own saves and their own buttons, so they never take over Fortsätt and the real game is always one tap away. */
@@ -4408,7 +4414,7 @@ function mineDarkStep(dt) {
   CV.da += ((inCave ? 1 : 0) - CV.da) * Math.min(1, dt * 3); const pp = pip.position, inCath = inCave && pp.z > 50.4;
   CV.dim += ((inCath ? 0.5 : 1) - CV.dim) * Math.min(1, dt * 2);
   if (CV.da < 0.02) { if (CV.cv && CV.cv.style.display !== 'none') CV.cv.style.display = 'none'; return; }
-  if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
+  if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:' + (document.documentElement.classList.contains('pwa') ? 'max(100%,100lvh,calc(100vh + env(safe-area-inset-top,0px)))' : 'max(100%,100lvh)') + ';pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
   const c = CV.cv, x = CV.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
   x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(10,7,22,' + (0.84 * CV.da * CV.dim).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = CV.v, fx = camFocus.x, fz = camFocus.z;
@@ -12411,7 +12417,7 @@ function nightStep(dt) {
   NT.a += (want - NT.a) * Math.min(1, dt * 1.5);
   if (isNight !== NT.was) { NT.was = isNight; if (isNight && !inCave && !gearHas('lantern') && !enSleep) gearHint('lantern'); } /* nightfall: this is what would help */
   if (NT.a < 0.02) { if (NT.cv && NT.cv.style.display !== 'none') NT.cv.style.display = 'none'; return; }
-  if (!NT.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); NT.cv = c; NT.x = c.getContext('2d'); }
+  if (!NT.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:' + (document.documentElement.classList.contains('pwa') ? 'max(100%,100lvh,calc(100vh + env(safe-area-inset-top,0px)))' : 'max(100%,100lvh)') + ';pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); NT.cv = c; NT.x = c.getContext('2d'); }
   const c = NT.cv, x = NT.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
   x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(9,13,38,' + (0.74 * NT.a).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = NT.v;
