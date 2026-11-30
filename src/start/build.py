@@ -67,8 +67,14 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     + '<path d="M82 72 L80 58 L92 58 L90 72 Z" fill="#8f9aa6"/><path d="M78 58 L94 58 L92 54 L80 54 Z" fill="#4a4038"/><path d="M86 54 C80 46 84 40 86 34 C90 40 94 46 86 54 Z" fill="#f29a2e"/></g>'
     + '<g stroke="#22303c" stroke-width="3"><circle cx="60" cy="18" r="13" fill="#bfe6ff"/><circle cx="60" cy="18" r="9.5" fill="none" stroke="#c9a227" stroke-width="4"/></g><path d="M54 13 Q58 10 62 11" stroke="#ffffff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>';
   var RING = '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#e9684a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 50 50)"/></svg>';
+  /* "Fortsätt" goes back to where the main game was last played: the farm or the island (engine/core.js writes pips-last).
+     Sandlåda and Hela ön keep their own saves and buttons, so the real game is always one tap away. */
+  var last = ''; try { last = localStorage.getItem('pips-last') || ''; } catch (e) {}
+  if (last !== 'isle.html') last = 'bondgard.html';
+  if (last === 'isle.html') has = true;
+  var lastQ = last + q, lastPic = last === 'isle.html' ? ISLES : FARM;
   var picks = has
-    ? '<a class="pick main" data-go="go" href="bondgard.html' + q + '" aria-label="Forts\u00e4tt spela"><span class="disc">' + FARM + PLAY + '</span>Forts\u00e4tt</a>'
+    ? '<a class="pick main" data-go="go" href="' + lastQ + '" aria-label="Forts\u00e4tt spela"><span class="disc">' + lastPic + PLAY + '</span>Forts\u00e4tt</a>'
       + '<a class="pick hold" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel: h\u00e5ll inne"><span class="disc">' + SPROUT + RING + '</span>Nytt spel</a>'
     : '<a class="pick main" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel"><span class="disc">' + SPROUT + PLAY + '</span>Nytt spel</a>';
   /* the sandbox has its own save, so it never touches the farm above */
@@ -81,7 +87,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   var going = false;
   function go(a) {
     if (going) return; going = true;
-    if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); } catch (e) {} }
+    if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); localStorage.removeItem('pips-last'); } catch (e) {} }
     a.classList.add('press'); el.classList.add('toNight');
     setTimeout(function () { location.href = a.href; }, 750);
   }
