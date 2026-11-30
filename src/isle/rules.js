@@ -14,7 +14,7 @@ const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isl
 const HERE = 'isle';
 const MAP_V = 'areas-2'; /* the map's version: a save made for another map starts over */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
-const GI0 = -15, GWN = 31; /* squares from -15 to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew) */
+const GI0 = -15, GWN = 49; /* squares from -15 to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
 const gIn = (i, j) => i >= GI0 && i < GI0 + GWN && j >= GI0 && j < GI0 + GWN;
 const gCell = (x) => Math.round(x / GS);
@@ -72,11 +72,11 @@ const AREAS = [
   { id: 'e3', chest: { coin: 40, ember: 2 }, chestAt: [-3.2, 2.6], i: 9, j: 9, biome: 'ash', cost: { stone: 64, log: 54, ember: 2 }, finds: [['cinder', 3.4, 3.2], ['cinder', -3.4, -2.6], ['cinder', 0.4, 4.2]], ponds: [[0.4, 0, 1.8]] },
   { id: 'e4', chest: { coin: 50, ember: 2, pearl: 2 }, i: 12, j: 6, biome: 'ash', cost: { stone: 70, log: 60, ember: 3 }, finds: [['cinder', 3.8, -2.8], ['cinder', 2.4, 3.6], ['cinder', -3.0, -3.6]] },
   /* the cave under the hill: not bought, reached down the stairs in h3 (cave.js); from outside it is a rocky hill out at sea */
-  { id: 'cave', i: 2, j: 7, biome: 'cave', cave: 1, secret: 1 },
+  { id: 'cave', i: 2, j: 25, biome: 'cave', cave: 1, secret: 1 },
   /* the mine runs on west under the sea (cave.js lays every room by hand, hence secret: 1): the ore gallery behind rubble, and
      the deep gallery with the lift at the far end of a long way round (three more rooms, at the end of this list) */
-  { id: 'cave2', i: -1, j: 7, biome: 'cave', cave: 1, secret: 1, finds: [['copper', 2.6, -2.7], ['copper', 4.0, -1.4], ['copper', 0.6, -3.1], ['copper', -3.6, 2.6], ['copper', -2.4, 2.9], ['copper', -4.2, 0.8]] },
-  { id: 'cave3', i: -4, j: 7, biome: 'cave', cave: 1, secret: 1, finds: [['glow', -0.8, -4.0], ['glow', 3.6, 3.4], ['glow', -3.9, 3.6], ['glow', -3.6, -3.6]] },
+  { id: 'cave2', i: -1, j: 25, biome: 'cave', cave: 1, secret: 1, finds: [['copper', 2.6, -2.7], ['copper', 4.0, -1.4], ['copper', 0.6, -3.1], ['copper', -3.6, 2.6], ['copper', -2.4, 2.9], ['copper', -4.2, 0.8]] },
+  { id: 'cave3', i: -4, j: 25, biome: 'cave', cave: 1, secret: 1, finds: [['glow', -0.8, -4.0], ['glow', 3.6, 3.4], ['glow', -3.9, 3.6], ['glow', -3.6, -3.6]] },
   /* the hidden worlds (Leon, 2026-11-28; secret.js): no sign, not on the map, each rises from the sea when its island's sealed
      place is opened with something from another island. ALWAYS add new areas at the end: every area's random layout hangs on its place in this list. */
   { id: 'm5', i: -4, j: -11, biome: 'meadow', secret: 1 }, /* the Garden of Giant Flowers, behind the Bee Queen's garden (giant.js) */
@@ -87,10 +87,10 @@ const AREAS = [
   { id: 'e5', i: 12, j: 9, biome: 'ash', secret: 1 }, /* the Glass Forest, past the great lava river (glass.js) */
   /* the mine grew (Leon, 2026-11-28): a second row of rooms south of the first, all under one hill, and under the lake the
      Crystal Cathedral (cathedral.js). Laid by hand, never bought, not on the map. */
-  { id: 'cave4', i: 2, j: 10, biome: 'cave', cave: 1, secret: 1 }, /* the crystal grotto, a dead end */
-  { id: 'cave5', i: -1, j: 10, biome: 'cave', cave: 1, secret: 1 }, /* the lake room */
-  { id: 'cave6', i: -4, j: 10, biome: 'cave', cave: 1, secret: 1 }, /* the glow cavern */
-  { id: 'cave7', i: -1, j: 13, biome: 'cave', cave: 1, secret: 1 } /* the Crystal Cathedral, under the lake */
+  { id: 'cave4', i: 2, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the crystal grotto, a dead end */
+  { id: 'cave5', i: -1, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the lake room */
+  { id: 'cave6', i: -4, j: 28, biome: 'cave', cave: 1, secret: 1 }, /* the glow cavern */
+  { id: 'cave7', i: -1, j: 31, biome: 'cave', cave: 1, secret: 1 } /* the Crystal Cathedral, under the lake */
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -352,7 +352,7 @@ const DOCKS = { camp: { x: -6, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-8.3,
    the Marsh, across the bay, and nose in at the end of the quay on the camp's west shore, between the camp's dock and the
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
 const CARGO = { on: 0, z: -1.0, x0: -5.7, x1: -8.5, berth: [-9.45, -1.0], pile: { x: -6.55, z: -1.0 }, lane: [[-11.4, -1.0], [-14.5, 0.3], [-20, 3.3], [-29, 4.0]] };
-const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 29.2 };
+const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
 const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-0.75, -2.7], gear: [-2.9, 2.9] }; /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
