@@ -155,7 +155,7 @@ function slStep(dt) {
   /* no ring yet: walking into the lagoon stops at the edge, and a bubble shows the ring */
   SL.hintT -= dt;
   if (!slCan() && !inCave && SL.hintT <= 0 && slSdf(target.x, target.z) < 0 && walkSdf(target.x, target.z) > 0.3 && walkSdf(pp.x, pp.z) > -0.6 && Math.hypot(target.x - pp.x, target.z - pp.z) > 0.3) { SL.hintT = 3; slHintShow('ring'); }
-  slFlowStep(dt); if (!far) { slBellStep(dt); slSealStep(dt); slLookStep(dt); } slWhaleStep(dt);
+  slFlowStep(dt); if (!far) { slBellStep(dt); slSealStep(dt); slLookStep(dt); }
   /* pets that followed Pip into the lagoon paddle with only their heads out */
   Object.values(PETS).forEach((d) => { if (!d || !d.g || !d.g.visible) return; const w = !inCave && walkSdf(d.g.position.x, d.g.position.z) > 0.1 ? clamp(walkSdf(d.g.position.x, d.g.position.z) / 0.8, 0, 1) : 0; if (w > 0) d.body.position.y = -0.6 * w + (reduced ? 0 : Math.sin(time * 3 + 1) * 0.02); });
   if (SL.hint.visible) { SL.hint.t -= dt; SL.hint.position.set(pp.x, 2.5, pp.z); SL.hint.material.opacity = Math.min(1, SL.hint.t * 2); if (SL.hint.t <= 0) SL.hint.visible = false; }
@@ -292,57 +292,23 @@ function slSealStep(dt) {
   else SL.ball.position.set(s.position.x + Math.sin(s.rotation.y) * 0.75, 0.86 + (reduced ? 0 : Math.sin(time * 2) * 0.03), s.position.z + Math.cos(s.rotation.y) * 0.75);
 }
 
-/* ---------- Lookout Rock and the Whale Grotto (step 5) ----------
-   Lookout Rock: a tall rock with a ladder, and a spyglass on top. Standing up there, beams of golden light rise from every
-   find still waiting in the lagoon (golden bubbles, bells, dark swirls), and far to the south a whale's spout shows where
-   the Whale Grotto sleeps under the sea.
-   The Whale Grotto rises once the Coral tide bell (the coral island's monument) and the three sunken bells have all rung.
-   A great whale sleeps in its pool. Five giant shells lie on its beach: each sings a note when Pip steps on it. Play them
-   from left to right and the whale wakes, sings back, sends up a spout, and the treasure of the lagoon rises. */
-const SL_GROTTO = { whale: [0.0, 66.2], shells: [[-4.4, 71.6], [-2.2, 72.4], [0, 72.7], [2.2, 72.4], [4.4, 71.6]], chest: [-3.4, 64.6] };
-const SL_NOTES = [392, 440, 494, 587, 659];
-ISLE_KEEPS.push((a, x, z) => a.id === 'l8' && (z > 70 || Math.hypot(x + 3.4, z - 64.6) < 1.4));
+/* ---------- Lookout Rock (step 5) ----------
+   A tall rock with a ladder, and a spyglass on top. Standing up there, the camera rises over the lagoon and beams of golden
+   light rise from every find still waiting (golden bubbles, bells, dark swirls) and from the Tide Stone while the Whale
+   Grotto still sleeps. The Grotto itself is in whale.js. */
 function slLookStep(dt) {
   const m = MS.list.find((q) => q.id === 'l7a'); if (!m) return; const on = MS.on === m;
   if (!SL.scope && HAS.l7) { const g = new T.Group(); const L = []; let q = new T.CylinderGeometry(0.03, 0.03, 0.9, 6); q.translate(0, 0.45, 0); L.push(fac(q, '#6b4a2c', 7800)); q = new T.CylinderGeometry(0.07, 0.1, 0.6, 10); q.rotateZ(Math.PI / 2 - 0.3); q.translate(0, 0.95, 0); L.push(fac(q, '#d9a22a', 7801));
     merged(L, MAT, g); g.position.set(m.x - 0.9, mesaTop(m), m.z - 0.6); g.rotation.y = 2.6; sc.add(g); SL.scope = g; SL.beams = []; }
-  if (!SL.beams) return; const want = on ? SL.spots.filter((P) => P.g.visible && P.S.k !== 'shell' && P.S.k !== 'blow').map((P) => [P.S.x, P.S.z]).concat(HAS.l8 ? [] : [SL_GROTTO.whale]) : [];
+  if (!SL.beams) return; const want = on ? SL.spots.filter((P) => P.g.visible && P.S.k !== 'shell' && P.S.k !== 'blow').map((P) => [P.S.x, P.S.z]).concat(HAS.l8 ? [] : [WG_STONE.at]) : [];
   while (SL.beams.length < want.length) { const b = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 12, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); b.position.y = 5.5; b.renderOrder = 4; sc.add(b); SL.beams.push(b); }
   SL.beams.forEach((b, k) => { const w = want[k]; if (w) b.position.set(w[0], 5.5, w[1]); b.material.opacity += ((w ? 0.55 : 0) - b.material.opacity) * Math.min(1, dt * 3); b.visible = b.material.opacity > 0.01; });
   SL.lookK = clamp((SL.lookK || 0) + (on && !inCave ? dt / 1.2 : -dt / 0.8), 0, 1);
   if (on && !SL.lookT) { SL.lookT = 1; Snd.play('sparkle', { gain: 0.4 }); } if (!on) SL.lookT = 0;
 }
-function slWhaleModel() { const g = new T.Group(), L = [];
-  let q = ico(1.0, 2, 7900, 0.02); q.scale(1.5, 0.9, 3.2); q.translate(0, -0.1, 0); L.push(fac(q, (cx, cy, cz, i) => shadeY(cy < -0.25 ? '#dfe8ee' : '#4f6f9a', cy, -0.9, 0.8, i, 0.25), 7900));
-  [-1, 1].forEach((sd, k) => { const f = ico(0.5, 1, 7901 + k); f.scale(1.4, 0.18, 0.6); f.rotateY(sd * 0.5); f.translate(sd * 1.6, -0.3, 0.8); L.push(fac(f, '#456590', 7901 + k)); const t = ico(0.6, 1, 7903 + k); t.scale(1.3, 0.15, 0.6); t.rotateY(sd * 0.4); t.translate(sd * 0.7, 0.1, -3.4); L.push(fac(t, '#456590', 7903 + k)); });
-  merged(L, MAT, g); [-1, 1].forEach((sd) => { const e = new T.Mesh(new T.SphereGeometry(0.1, 8, 6), ink); e.position.set(sd * 1.15, 0.05, 1.7); g.add(e); }); return g; }
-SECRET_FILL.l8 = (A, fresh) => {
-  SL.whale = slWhaleModel(); SL.whale.position.set(SL_GROTTO.whale[0], -0.2, SL_GROTTO.whale[1]); sc.add(SL.whale); SL.organ = [];
-  SL_GROTTO.shells.forEach(([x, z], k) => { const g = new T.Group(); const q = new T.SphereGeometry(0.62, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2); q.scale(1, 0.55, 1); const m = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(['#ffb48f', '#f9d3dd', '#ffe08a', '#bfe6ee', '#d7c4f2'][k], Math.floor((Math.atan2(cz, cx) + 3.2) * 2), 0.25), 7950 + k), MAT); m.castShadow = true; g.add(m); g.position.set(x, 0, z); sc.add(g); SL.organ.push({ g, x, z, k, t: 0 }); });
-  SL.tune = 0; if (slS().whale && !state.isle.chests.slWhale) SL.wchest = makeChest(SL_GROTTO.chest[0], SL_GROTTO.chest[1], { coin: 60, pearl: 4, shell: 10 }, 'slWhale');
-};
-function slWhaleStep(dt) {
-  const I = slS(), pp = pip.position;
-  /* Leon 2026-11-30: the last part could not be opened. It also waited for the Coral tide bell, a monument on another
-     island with nothing in the lagoon pointing to it; now the three sunken bells alone raise the Grotto */
-  if (!HAS.l8 && ['B1', 'B2', 'B3'].every((id) => slBellS().bell[id])) secretOpen('l8');
-  /* before it rises, a whale's spout puffs now and then out at sea where the Grotto sleeps, so there is something to see */
-  if (!HAS.l8 && !SL.preSpout && SL.g) { SL.preSpout = slSpoutMesh(SL_GROTTO.whale[0], 0.1, SL_GROTTO.whale[1]); SL.preT = 0; }
-  if (SL.preSpout) { if (HAS.l8) { sc.remove(SL.preSpout); SL.preSpout = null; } else { SL.preT += dt; const u = SL.preT / 2.0, h = u < 1 ? Math.sin(u * Math.PI) : 0; SL.preSpout.scale.set(1 + h * 0.4, 0.05 + h * 2.6, 1 + h * 0.4); SL.preSpout.material.opacity = 0.75 * h; SL.preSpout.visible = h > 0.01; if (SL.preT > 6) SL.preT = 0; } }
-  if (!SL.whale) return; const awake = !!I.whale;
-  SL.whale.position.y = -0.25 + (reduced ? 0 : Math.sin(time * (awake ? 1.4 : 0.6)) * (awake ? 0.12 : 0.05)); SL.whale.rotation.z = reduced ? 0 : Math.sin(time * 0.5) * 0.03;
-  SL.organ.forEach((o) => { const on = Math.hypot(pp.x - o.x, pp.z - o.z) < 0.7; if (on && !o.on) { o.t = 1; Snd.play('ding', { gain: 0.45, f: SL_NOTES[o.k] });
-      if (!awake) { SL.tune = o.k === SL.tune ? SL.tune + 1 : o.k === 0 ? 1 : 0; if (SL.tune >= 5) slWhaleWake(); } }
-    o.on = on; o.t = Math.max(0, o.t - dt * 2); o.g.scale.set(1 + o.t * 0.15, 1 - o.t * 0.25, 1 + o.t * 0.15); });
-  if (SL.spout) { SL.spout.t += dt; const u = SL.spout.t / 2.2, h = Math.sin(Math.min(1, u) * Math.PI); SL.spout.m.scale.set(1 + h * 0.4, 0.05 + h * 3.2, 1 + h * 0.4); SL.spout.m.material.opacity = 0.8 * h; if (u >= 1) SL.spout.t = awake ? -2.5 : 0; }
-}
-function slSpoutMesh(x, y, z) { const q = new T.CylinderGeometry(0.15, 0.55, 1, 12, 1, true); q.translate(0, 0.5, 0); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); m.position.set(x, y, z); sc.add(m); return m; }
 /* on Lookout Rock the camera rises and looks out over the lagoon, so the beams can be seen (Leon, 2026-11-30: the spot was
    hard to notice from the usual view); gold.js camCut asks for it */
 const SL_LOOK_AT = [-3, 44];
-function slLookCut() { const k = SL.lookK || 0; if (k <= 0.001) return null; const e = k * k * (3 - 2 * k), p = pip.position; SL.lookV = SL.lookV || new T.Vector3();
+function slLookCut() { const w = typeof wgCut === 'function' && wgCut(); if (w) return w; const k = SL.lookK || 0; if (k <= 0.001) return null; const e = k * k * (3 - 2 * k), p = pip.position; SL.lookV = SL.lookV || new T.Vector3();
   SL.lookV.set(p.x + (SL_LOOK_AT[0] - p.x) * 0.3 * e, 0, p.z + (SL_LOOK_AT[1] - p.z) * 0.3 * e); SL.lookV.zoom = 1 + 0.75 * e; return SL.lookV; }
-function slWhaleWake() { slS().whale = 1; const w = SL.whale; Snd.play('fanfare', { gain: 0.6 }); [0, 1, 2, 3, 4].forEach((k) => Snd.play('ding', { gain: 0.35, f: SL_NOTES[4 - k] / 2 }, k * 0.18)); burst(w.position.x, 1.5, w.position.z + 1.5, 24);
-  SL.spout = { m: slSpoutMesh(w.position.x, 0.3, w.position.z + 0.6), t: 0 };
-  if (!state.isle.chests.slWhale) SL.wchest = makeChest(SL_GROTTO.chest[0], SL_GROTTO.chest[1], { coin: 60, pearl: 4, shell: 10 }, 'slWhale'); xpGain(30); save(); }
-const slTest = () => ({ whale: !!slS().whale, grotto: !!HAS.l8, fly: !!SL.fly, on: MS.on ? MS.on.id : null, seal: slS().seal, bells: Object.assign({}, slBellS().bell), chains: Object.assign({}, slBellS().chain), mask: gearHas('mask'), flow: SL.inFlow || 0, nuts: SLF.nuts.length, laid: SLF.laid.length, logs: SLF.logs.length, swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });
+const slTest = () => ({ whale: !!wgS().awake, grotto: !!HAS.l8, fly: !!SL.fly, on: MS.on ? MS.on.id : null, seal: slS().seal, bells: Object.assign({}, slBellS().bell), chains: Object.assign({}, slBellS().chain), mask: gearHas('mask'), flow: SL.inFlow || 0, nuts: SLF.nuts.length, laid: SLF.laid.length, logs: SLF.logs.length, swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });
