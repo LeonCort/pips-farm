@@ -307,8 +307,9 @@ function slLookStep(dt) {
   if (!SL.scope && HAS.l7) { const g = new T.Group(); const L = []; let q = new T.CylinderGeometry(0.03, 0.03, 0.9, 6); q.translate(0, 0.45, 0); L.push(fac(q, '#6b4a2c', 7800)); q = new T.CylinderGeometry(0.07, 0.1, 0.6, 10); q.rotateZ(Math.PI / 2 - 0.3); q.translate(0, 0.95, 0); L.push(fac(q, '#d9a22a', 7801));
     merged(L, MAT, g); g.position.set(m.x - 0.9, mesaTop(m), m.z - 0.6); g.rotation.y = 2.6; sc.add(g); SL.scope = g; SL.beams = []; }
   if (!SL.beams) return; const want = on ? SL.spots.filter((P) => P.g.visible && P.S.k !== 'shell' && P.S.k !== 'blow').map((P) => [P.S.x, P.S.z]).concat(HAS.l8 ? [] : [SL_GROTTO.whale]) : [];
-  while (SL.beams.length < want.length) { const b = new T.Mesh(new T.CylinderGeometry(0.22, 0.22, 7, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); b.position.y = 3; b.renderOrder = 4; sc.add(b); SL.beams.push(b); }
-  SL.beams.forEach((b, k) => { const w = want[k]; if (w) b.position.set(w[0], 3, w[1]); b.material.opacity += ((w ? 0.4 : 0) - b.material.opacity) * Math.min(1, dt * 3); b.visible = b.material.opacity > 0.01; });
+  while (SL.beams.length < want.length) { const b = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 12, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); b.position.y = 5.5; b.renderOrder = 4; sc.add(b); SL.beams.push(b); }
+  SL.beams.forEach((b, k) => { const w = want[k]; if (w) b.position.set(w[0], 5.5, w[1]); b.material.opacity += ((w ? 0.55 : 0) - b.material.opacity) * Math.min(1, dt * 3); b.visible = b.material.opacity > 0.01; });
+  SL.lookK = clamp((SL.lookK || 0) + (on && !inCave ? dt / 1.2 : -dt / 0.8), 0, 1);
   if (on && !SL.lookT) { SL.lookT = 1; Snd.play('sparkle', { gain: 0.4 }); } if (!on) SL.lookT = 0;
 }
 function slWhaleModel() { const g = new T.Group(), L = [];
@@ -322,7 +323,12 @@ SECRET_FILL.l8 = (A, fresh) => {
 };
 function slWhaleStep(dt) {
   const I = slS(), pp = pip.position;
-  if (!HAS.l8 && mons().bell && ['B1', 'B2', 'B3'].every((id) => slBellS().bell[id])) secretOpen('l8');
+  /* Leon 2026-11-30: the last part could not be opened. It also waited for the Coral tide bell, a monument on another
+     island with nothing in the lagoon pointing to it; now the three sunken bells alone raise the Grotto */
+  if (!HAS.l8 && ['B1', 'B2', 'B3'].every((id) => slBellS().bell[id])) secretOpen('l8');
+  /* before it rises, a whale's spout puffs now and then out at sea where the Grotto sleeps, so there is something to see */
+  if (!HAS.l8 && !SL.preSpout && SL.g) { SL.preSpout = slSpoutMesh(SL_GROTTO.whale[0], 0.1, SL_GROTTO.whale[1]); SL.preT = 0; }
+  if (SL.preSpout) { if (HAS.l8) { sc.remove(SL.preSpout); SL.preSpout = null; } else { SL.preT += dt; const u = SL.preT / 2.0, h = u < 1 ? Math.sin(u * Math.PI) : 0; SL.preSpout.scale.set(1 + h * 0.4, 0.05 + h * 2.6, 1 + h * 0.4); SL.preSpout.material.opacity = 0.75 * h; SL.preSpout.visible = h > 0.01; if (SL.preT > 6) SL.preT = 0; } }
   if (!SL.whale) return; const awake = !!I.whale;
   SL.whale.position.y = -0.25 + (reduced ? 0 : Math.sin(time * (awake ? 1.4 : 0.6)) * (awake ? 0.12 : 0.05)); SL.whale.rotation.z = reduced ? 0 : Math.sin(time * 0.5) * 0.03;
   SL.organ.forEach((o) => { const on = Math.hypot(pp.x - o.x, pp.z - o.z) < 0.7; if (on && !o.on) { o.t = 1; Snd.play('ding', { gain: 0.45, f: SL_NOTES[o.k] });
@@ -330,7 +336,13 @@ function slWhaleStep(dt) {
     o.on = on; o.t = Math.max(0, o.t - dt * 2); o.g.scale.set(1 + o.t * 0.15, 1 - o.t * 0.25, 1 + o.t * 0.15); });
   if (SL.spout) { SL.spout.t += dt; const u = SL.spout.t / 2.2, h = Math.sin(Math.min(1, u) * Math.PI); SL.spout.m.scale.set(1 + h * 0.4, 0.05 + h * 3.2, 1 + h * 0.4); SL.spout.m.material.opacity = 0.8 * h; if (u >= 1) SL.spout.t = awake ? -2.5 : 0; }
 }
+function slSpoutMesh(x, y, z) { const q = new T.CylinderGeometry(0.15, 0.55, 1, 12, 1, true); q.translate(0, 0.5, 0); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); m.position.set(x, y, z); sc.add(m); return m; }
+/* on Lookout Rock the camera rises and looks out over the lagoon, so the beams can be seen (Leon, 2026-11-30: the spot was
+   hard to notice from the usual view); gold.js camCut asks for it */
+const SL_LOOK_AT = [-3, 44];
+function slLookCut() { const k = SL.lookK || 0; if (k <= 0.001) return null; const e = k * k * (3 - 2 * k), p = pip.position; SL.lookV = SL.lookV || new T.Vector3();
+  SL.lookV.set(p.x + (SL_LOOK_AT[0] - p.x) * 0.3 * e, 0, p.z + (SL_LOOK_AT[1] - p.z) * 0.3 * e); SL.lookV.zoom = 1 + 0.75 * e; return SL.lookV; }
 function slWhaleWake() { slS().whale = 1; const w = SL.whale; Snd.play('fanfare', { gain: 0.6 }); [0, 1, 2, 3, 4].forEach((k) => Snd.play('ding', { gain: 0.35, f: SL_NOTES[4 - k] / 2 }, k * 0.18)); burst(w.position.x, 1.5, w.position.z + 1.5, 24);
-  const q = new T.CylinderGeometry(0.15, 0.55, 1, 12, 1, true); q.translate(0, 0.5, 0); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8, depthWrite: false, side: T.DoubleSide })); m.position.set(w.position.x, 0.3, w.position.z + 0.6); sc.add(m); SL.spout = { m, t: 0 };
+  SL.spout = { m: slSpoutMesh(w.position.x, 0.3, w.position.z + 0.6), t: 0 };
   if (!state.isle.chests.slWhale) SL.wchest = makeChest(SL_GROTTO.chest[0], SL_GROTTO.chest[1], { coin: 60, pearl: 4, shell: 10 }, 'slWhale'); xpGain(30); save(); }
 const slTest = () => ({ whale: !!slS().whale, grotto: !!HAS.l8, fly: !!SL.fly, on: MS.on ? MS.on.id : null, seal: slS().seal, bells: Object.assign({}, slBellS().bell), chains: Object.assign({}, slBellS().chain), mask: gearHas('mask'), flow: SL.inFlow || 0, nuts: SLF.nuts.length, laid: SLF.laid.length, logs: SLF.logs.length, swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });

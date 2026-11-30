@@ -65,7 +65,10 @@ const path = require('path');
   const ch = await run('slTest().chains'); if (!ch.B1) bad.push('the bubble line did not show the bell: ' + JSON.stringify(ch));
   await go(-12.0, 28.1); await p.waitForTimeout(4500); const bl = await run('slTest().bells'); if (!bl.B1) bad.push('the bell did not ring');
   await shot('bell');
-  await run('slBellS().bell.B2 = 1; slBellS().bell.B3 = 1'); await p.waitForTimeout(800);
+  // the other two bells, played like a player: through their bubble lines, then a dive on each
+  for (const [id, line, at] of [['B2', [[-11.0, 39.4], [-12.6, 39.8], [-14.2, 40.2]], [-15.6, 40.9]], ['B3', [[-16.4, 43.0], [-15.6, 44.6], [-13.8, 44.8]], [-12.0, 44.0]]]) {
+    for (const q of line) { await go(q[0], q[1]); await p.waitForTimeout(1200); }
+    await run('state.isle.en = 30'); await go(at[0], at[1]); await p.waitForTimeout(4500); if (!(await run('slTest().bells.' + id))) bad.push('bell ' + id + ' did not ring: ' + JSON.stringify(await run('slTest().chains'))); }
   await go(-16.0, 36.85); await p.waitForTimeout(3000); if (!(await run('gearHas("mask")'))) bad.push('the giant clam gave no mask');
   await go(-2.5, 40.0); await run('state.isle.en = 30; delete slS().day.D3'); await p.waitForTimeout(4500); if ((await run('slS().day.D3')) == null) bad.push('no dive on a dark swirl with the mask');
   await go(-13, 41); await p.waitForTimeout(2000); await shot('kelp');
@@ -81,7 +84,7 @@ const path = require('path');
   const bm = await run('SL.beams ? SL.beams.filter((b) => b.visible).length : -1'); if (!(bm > 0)) bad.push('no beams from the Lookout: ' + bm);
   await shot('lookout'); await run('MS.on = null');
   // the Whale Grotto rises when the Coral tide bell and the three sunken bells have rung; the shells played in order wake the whale
-  await run('mons().bell = 1'); await p.waitForTimeout(6000); if (!(await run('slTest().grotto'))) bad.push('the Whale Grotto did not rise');
+  await p.waitForTimeout(6000); if (!(await run('slTest().grotto'))) bad.push('the Whale Grotto did not rise after the three bells (no Coral tide bell needed)');
   else { await go(0, 69); await p.waitForTimeout(1500);
     for (const q of [[-4.4, 71.6], [-2.2, 72.4], [0, 72.7], [2.2, 72.4], [4.4, 71.6]]) { await go(q[0], q[1]); await p.waitForTimeout(900); await go(q[0], q[1] - 1.6); await p.waitForTimeout(500); }
     await p.waitForTimeout(1500); if (!(await run('slTest().whale'))) bad.push('the shell tune did not wake the whale: ' + await run('SL.tune'));
