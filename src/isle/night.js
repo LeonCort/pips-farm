@@ -24,7 +24,7 @@ function nightStep(dt) {
   NT.a += (want - NT.a) * Math.min(1, dt * 1.5);
   if (isNight !== NT.was) { NT.was = isNight; if (isNight && !inCave && !gearHas('lantern') && !enSleep) gearHint('lantern'); } /* nightfall: this is what would help */
   if (NT.a < 0.02) { if (NT.cv && NT.cv.style.display !== 'none') NT.cv.style.display = 'none'; return; }
-  if (!NT.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); NT.cv = c; NT.x = c.getContext('2d'); }
+  if (!NT.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:' + (document.documentElement.classList.contains('pwa') ? 'max(100%,100lvh,calc(100vh + env(safe-area-inset-top,0px)))' : 'max(100%,100lvh)') + ';pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); NT.cv = c; NT.x = c.getContext('2d'); }
   const c = NT.cv, x = NT.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
   x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(9,13,38,' + (0.74 * NT.a).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = NT.v;
