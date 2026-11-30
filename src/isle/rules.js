@@ -96,7 +96,10 @@ const AREAS = [
      plank bridge from the bakery's square; its chest holds the swim ring. The Rock Pools are an islet joined to the
      Landing only by a spit of sand on its south side (holes: the channel), bought with shells that Pip dives for. */
   { id: 'l0', chest: { coin: 10, berry: 4, gear: 'ring' }, chestAt: [-3.0, 2.6], i: -1, j: 6, biome: 'lagoon', cost: { log: 16, stone: 8, berry: 6 }, bridge: { from: 'h2', x0: 1.2, z0: 17.4, x1: 1.2, z1: 22.6 } },
-  { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] }
+  { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] },
+  /* Coconut Isle: south of the Rock Pools, joined to them at its north-east corner (holes: the bay). A current runs past its
+     south shore, west round the open lagoon to the Landing's beach, and carries its coconuts there (sunlagoon.js) */
+  { id: 'l2', chest: { coin: 18, shell: 4 }, chestAt: [2.4, 1.2], i: 2, j: 9, biome: 'lagoon', cost: { shell: 8, log: 18, berry: 8 }, holes: [[0, 0], [1, 0]] }
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -183,6 +186,7 @@ function gSdfBox(on, x, z) {
 const COAST = { st: 0.5, x0: (GI0 - 0.5) * GS - 2, n: 0, F: null,
   /* things set by hand near a shore that the lists below do not know: [x, z, r] */
   keep: [[0, 0, 3.4], [54.6, 6.4, 2.6], [-52.6, -28, 8.2]] }; /* the Sky Garden keeps a square rim under its cloud bank (sky.js); the second: the diver's stand on the lagoon shore (seagarden.js) */
+COAST.keep.push([12.8, 45.2, 2.0]); /* Coconut Isle's big palm on its south shore (sunlagoon.js: SL_PALM) */
 for (let k = 0; k <= 6; k++) COAST.keep.push([46 + k * 2, -10, 1.7], [46 + k * 2, 2, 1.7], [58, -10 + k * 2, 1.7]); /* the Sea Garden's reef rim stands on a straight shore */
 for (let k = 0; k < 8; k++) COAST.keep.push([52 + Math.cos(k * 0.7854) * 5.2, -32 + Math.sin(k * 0.7854) * 5.2, 1.5]); COAST.keep.push([47.2, -37, 1.4], [47.2, -27, 1.4]); /* the Summer Hollow's rim and its two west corners (hollow.js) */
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

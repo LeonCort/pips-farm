@@ -65,7 +65,7 @@ function isleIcon(x, t, cx, cy, s) {
   else if (/^axe/.test(t)) tiersIcon(x, t);
   else if (t === 'dog' || t === 'fetch' || t === 'dig' || t === 'paw') dogIcon(x, t);
   else if (['torch', 'coat', 'boots', 'lantern', 'scooter', 'trail', 'web', 'bees', 'dark', 'rain', 'snowDeep'].indexOf(t) >= 0) gearIcon(x, t);
-  else if (t === 'ring' || t === 'dive') slIcon(x, t);
+  else if (t === 'ring' || t === 'dive' || t === 'flippers' || t === 'coconut') slIcon(x, t);
   else loopIcon(x, t);
   x.restore();
 }
@@ -586,7 +586,7 @@ function nodeHit(n, side) {
   if (n.gate === 'garden') { gardenGateOpen(n); return; } if (ISLE_GATE[n.gate]) { ISLE_GATE[n.gate](n); return; }
   if (n.gate) { mineGateOpen(n); return; }
   if (n.kind === 'planks') { n.st = 'gone'; n.main.visible = false; Snd.play('thud', { gain: 0.5 }); ruinOpen(n.ruin); return; }
-  if (n.kind === 'tree') { n.st = 'fall'; n.fall = 0; n.stump.visible = true; Snd.play('thud', { gain: 0.5 }); }
+  if (n.kind === 'tree') { n.st = 'fall'; n.fall = 0; n.stump.visible = true; Snd.play('thud', { gain: 0.5 }); slTreeFell(n); } /* a palm at the water's edge drops a log into the lagoon (sunlagoon.js) */
   else if (LOW[n.kind]) { n.st = 'gone'; n.main.scale.setScalar(n.full * LOW[n.kind]); Snd.play(n.kind === 'grass' ? 'swish' : 'stamp', { gain: 0.4 }); }
   else { n.st = 'gone'; n.berries.visible = false; }
 }

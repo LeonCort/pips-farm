@@ -817,7 +817,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261130202629">
+<meta name="app-ver" content="20261130204009">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1245,7 +1245,10 @@ const AREAS = [
      plank bridge from the bakery's square; its chest holds the swim ring. The Rock Pools are an islet joined to the
      Landing only by a spit of sand on its south side (holes: the channel), bought with shells that Pip dives for. */
   { id: 'l0', chest: { coin: 10, berry: 4, gear: 'ring' }, chestAt: [-3.0, 2.6], i: -1, j: 6, biome: 'lagoon', cost: { log: 16, stone: 8, berry: 6 }, bridge: { from: 'h2', x0: 1.2, z0: 17.4, x1: 1.2, z1: 22.6 } },
-  { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] }
+  { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] },
+  /* Coconut Isle: south of the Rock Pools, joined to them at its north-east corner (holes: the bay). A current runs past its
+     south shore, west round the open lagoon to the Landing's beach, and carries its coconuts there (sunlagoon.js) */
+  { id: 'l2', chest: { coin: 18, shell: 4 }, chestAt: [2.4, 1.2], i: 2, j: 9, biome: 'lagoon', cost: { shell: 8, log: 18, berry: 8 }, holes: [[0, 0], [1, 0]] }
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -1332,6 +1335,7 @@ function gSdfBox(on, x, z) {
 const COAST = { st: 0.5, x0: (GI0 - 0.5) * GS - 2, n: 0, F: null,
   /* things set by hand near a shore that the lists below do not know: [x, z, r] */
   keep: [[0, 0, 3.4], [54.6, 6.4, 2.6], [-52.6, -28, 8.2]] }; /* the Sky Garden keeps a square rim under its cloud bank (sky.js); the second: the diver's stand on the lagoon shore (seagarden.js) */
+COAST.keep.push([12.8, 45.2, 2.0]); /* Coconut Isle's big palm on its south shore (sunlagoon.js: SL_PALM) */
 for (let k = 0; k <= 6; k++) COAST.keep.push([46 + k * 2, -10, 1.7], [46 + k * 2, 2, 1.7], [58, -10 + k * 2, 1.7]); /* the Sea Garden's reef rim stands on a straight shore */
 for (let k = 0; k < 8; k++) COAST.keep.push([52 + Math.cos(k * 0.7854) * 5.2, -32 + Math.sin(k * 0.7854) * 5.2, 1.5]); COAST.keep.push([47.2, -37, 1.4], [47.2, -27, 1.4]); /* the Summer Hollow's rim and its two west corners (hollow.js) */
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -2459,7 +2463,7 @@ function isleIcon(x, t, cx, cy, s) {
   else if (/^axe/.test(t)) tiersIcon(x, t);
   else if (t === 'dog' || t === 'fetch' || t === 'dig' || t === 'paw') dogIcon(x, t);
   else if (['torch', 'coat', 'boots', 'lantern', 'scooter', 'trail', 'web', 'bees', 'dark', 'rain', 'snowDeep'].indexOf(t) >= 0) gearIcon(x, t);
-  else if (t === 'ring' || t === 'dive') slIcon(x, t);
+  else if (t === 'ring' || t === 'dive' || t === 'flippers' || t === 'coconut') slIcon(x, t);
   else loopIcon(x, t);
   x.restore();
 }
@@ -2980,7 +2984,7 @@ function nodeHit(n, side) {
   if (n.gate === 'garden') { gardenGateOpen(n); return; } if (ISLE_GATE[n.gate]) { ISLE_GATE[n.gate](n); return; }
   if (n.gate) { mineGateOpen(n); return; }
   if (n.kind === 'planks') { n.st = 'gone'; n.main.visible = false; Snd.play('thud', { gain: 0.5 }); ruinOpen(n.ruin); return; }
-  if (n.kind === 'tree') { n.st = 'fall'; n.fall = 0; n.stump.visible = true; Snd.play('thud', { gain: 0.5 }); }
+  if (n.kind === 'tree') { n.st = 'fall'; n.fall = 0; n.stump.visible = true; Snd.play('thud', { gain: 0.5 }); slTreeFell(n); } /* a palm at the water's edge drops a log into the lagoon (sunlagoon.js) */
   else if (LOW[n.kind]) { n.st = 'gone'; n.main.scale.setScalar(n.full * LOW[n.kind]); Snd.play(n.kind === 'grass' ? 'swish' : 'stamp', { gain: 0.4 }); }
   else { n.st = 'gone'; n.berries.visible = false; }
 }
@@ -7988,7 +7992,7 @@ function landRoute(d, tx, tz) {
 }
 /* never out at sea: slide back to the shore (the cave has its own walls) */
 function landKeep(p) {
-  if (inCave) return; if (walkSdf(p.x, p.z, PET_M) > -0.15) wClamp(p, PET_M);
+  if (inCave) return; if (walkSdf(p.x, p.z, PET_M) > -0.15) wClamp(p, PET_M, SL.swim > 0.3); /* while Pip swims, the pets paddle after him in the lagoon (sunlagoon.js) */
   /* nor through the rock tables and the garden walls (pets stay on the ground level) */
   MS.list.forEach((m) => { if (!m.par && !m.pop) mesaOut(m, p, 0.25); });
   if (typeof GD !== 'undefined' && GD.walls) GD.walls.forEach((m) => { mesaOut(m, p, 0.25); });
@@ -8102,6 +8106,7 @@ const GEAR = {
      steps of walking Pip hops on and rolls, faster still along a trail (wear.js). Its card comes after the first long walk. */
   /* Sun Lagoon (sunlagoon.js): the swim ring lies in the Landing Beach's chest; with it Pip swims in the lagoon */
   ring: { cost: { shell: 4, log: 10, coin: 10 }, eff: ['swim'], found: 'l0' },
+  flippers: { cost: { shell: 6, coin: 14 }, eff: ['swimFast'], found: 'slG3' }, /* in the golden bubbles in Coconut Isle's bay: faster swimming, and Pip swims against a current */
   scooter: { cost: { copper: 3, log: 20, coin: 20 }, eff: ['trail'] }
 };
 Object.keys(GEAR).forEach((k) => { BLD[k] = { max: 2, cost: [null, null, GEAR[k].cost], pic: [null, k, k] }; });
@@ -12219,16 +12224,17 @@ EN_COST.dive = 1; XP_FOR.dive = 2;
 const SL_SPOTS = [
   { id: 'a', x: 8.0, z: 20.2, k: 'shell' }, { id: 'b', x: -3.0, z: 20.0, k: 'shell' }, /* off the home island's south beach: seen from the bakery */
   { id: 'c', x: 8.0, z: 25.0, k: 'shell' }, { id: 'd', x: 8.2, z: 28.6, k: 'shell' }, /* the channel between the Landing and the Rock Pools */
-  { id: 'e', x: -3.6, z: 37.2, k: 'shell' }, { id: 'f', x: 3.0, z: 38.4, k: 'shell' }, { id: 'g', x: -1.2, z: 43.0, k: 'shell' }, { id: 'h', x: 5.4, z: 44.2, k: 'shell' }, /* the open lagoon */
-  { id: 'i', x: -9.0, z: 26.0, k: 'shell' }, { id: 'j', x: -9.4, z: 31.6, k: 'shell' }, { id: 'k', x: 12.4, z: 37.6, k: 'shell' }, { id: 'l', x: 16.2, z: 42.0, k: 'shell' },
+  { id: 'e', x: -3.6, z: 37.2, k: 'shell' }, { id: 'f', x: 3.0, z: 38.4, k: 'shell' }, { id: 'g', x: -1.2, z: 43.0, k: 'shell' }, { id: 'h', x: 2.8, z: 43.4, k: 'shell' }, /* the open lagoon */
+  { id: 'i', x: -9.0, z: 26.0, k: 'shell' }, { id: 'j', x: -9.4, z: 31.6, k: 'shell' }, { id: 'k', x: 7.4, z: 36.2, k: 'shell' }, { id: 'l', x: -12.0, z: 40.0, k: 'shell' }, { id: 'm', x: -11.0, z: 23.4, k: 'shell' }, { id: 'n', x: -15.4, z: 30.6, k: 'shell' },
   { id: 'p', x: 14.1, z: 25.4, k: 'shell', need: 'l1' }, /* in the big rock pool */
   { id: 'G1', x: 0.6, z: 40.6, k: 'gold', loot: { coin: 15, shell: 3 } }, /* golden bubbles out in the middle of the lagoon */
-  { id: 'G2', x: 15.9, z: 29.0, k: 'gold', loot: { coin: 12, crystal: 3 }, need: 'l1' } /* golden bubbles in the small rock pool */
+  { id: 'G2', x: 15.9, z: 29.0, k: 'gold', loot: { coin: 12, crystal: 3 }, need: 'l1' }, /* golden bubbles in the small rock pool */
+  { id: 'G3', x: 11.2, z: 35.8, k: 'gold', loot: { coin: 10, gear: 'flippers' }, need: 'l2' } /* the flippers, in Coconut Isle's bay */
 ];
 const slDay = () => Math.floor(state.clock / DAY);
 const slReady = (S) => (S.need && !HAS[S.need] ? false : walkSdf(S.x, S.z) < 0.35 ? false : S.k === 'gold' ? !slS().gold[S.id] : slS().day[S.id] !== slDay());
 const slInWater = (x, z) => slCan() && walkSdf(x, z) > 0.05 && slSdf(x, z) < 0.3;
-const slSlow = () => (SL.swim > 0.5 ? 0.78 : 1); /* swimming is a little slower than walking (rules.js: speed) */
+const slSlow = () => (SL.swim > 0.5 ? (gearHas('flippers') ? 1.08 : 0.78) : 1); /* swimming is a little slower than walking (rules.js: speed) */
 function slHintSpots() { const out = []; ['c', 'f', 'i', 'k', 'a'].forEach((id) => { const S = SL_SPOTS.find((q) => q.id === id); if (walkSdf(S.x, S.z) > 0.35 && out.length < 3) out.push({ t: 'shell', x: S.x, z: S.z, need: slCan() ? null : 'ring' }); }); return out; } /* three spread over the lagoon */
 
 /* ---- pictures: the swim ring and a dive ---- */
@@ -12236,6 +12242,10 @@ function slIcon(x, t) {
   if (t === 'ring') { x.lineWidth = 3; x.strokeStyle = PAL.ink; x.beginPath(); x.arc(0, 0, 22, 0, 7); x.fillStyle = '#ffffff'; x.fill(); x.stroke();
     for (let k = 0; k < 4; k++) { x.beginPath(); x.arc(0, 0, 22, k * Math.PI / 2 + 0.25, k * Math.PI / 2 + 1.3); x.arc(0, 0, 10, k * Math.PI / 2 + 1.3, k * Math.PI / 2 + 0.25, true); x.closePath(); x.fillStyle = '#ef5a4a'; x.fill(); }
     x.beginPath(); x.arc(0, 0, 10, 0, 7); x.fillStyle = '#7fd8dc'; x.fill(); x.stroke(); x.beginPath(); x.arc(0, 0, 22, 0, 7); x.stroke(); }
+  else if (t === 'flippers') { [[-11, -1], [11, 1]].forEach(([a, r]) => { x.save(); x.translate(a, 0); x.rotate(r * 0.25); x.beginPath(); x.moveTo(-5, -20); x.lineTo(5, -20); x.lineTo(12, 18); x.quadraticCurveTo(0, 26, -12, 18); x.closePath(); x.fillStyle = '#3ba3be'; x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke();
+      x.lineWidth = 2; x.strokeStyle = '#2a7a90'; [-4, 0, 4].forEach((q) => { x.beginPath(); x.moveTo(q * 0.5, -12); x.lineTo(q * 1.6, 16); x.stroke(); }); x.beginPath(); x.ellipse(0, -14, 6, 4, 0, 0, 7); x.fillStyle = '#ffd54a'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = PAL.ink; x.stroke(); x.restore(); }); }
+  else if (t === 'coconut') { x.beginPath(); x.arc(0, 2, 20, 0, 7); x.fillStyle = '#8a5a34'; x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke(); x.fillStyle = '#5a3a20'; [[-6, -4], [3, -8], [5, 2]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); });
+    x.beginPath(); x.moveTo(-4, -16); x.quadraticCurveTo(-2, -30, 14, -30); x.quadraticCurveTo(6, -20, -4, -16); x.fillStyle = '#5aaa4c'; x.fill(); x.stroke(); }
   else { /* a dive: a splash with bubbles over it */ x.fillStyle = '#7fd8dc'; x.beginPath(); x.ellipse(0, 12, 24, 9, 0, 0, 7); x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke();
     [[-8, -6, 6], [6, -14, 4.5], [0, -24, 3.5]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#ffffff'; x.fill(); x.stroke(); }); }
 }
@@ -12278,8 +12288,9 @@ function slDiveStep(dt) {
 }
 function slGive(P) {
   const S = P.S, I = slS(), pp = pip.position; splash(pp.x, -0.2, pp.z, 12);
-  const loot = S.k === 'gold' ? S.loot : { shell: 1 + (hash(slDay(), S.id.charCodeAt(0)) > 0.7 ? 1 : 0) };
+  let loot = S.k === 'gold' ? S.loot : { shell: 1 + (hash(slDay(), S.id.charCodeAt(0)) > 0.7 ? 1 : 0) };
   if (S.k === 'gold') I.gold[S.id] = 1; else I.day[S.id] = slDay();
+  if (loot.gear) { gearFind(loot.gear); loot = Object.assign({}, loot); delete loot.gear; }
   Object.keys(loot).forEach((t, k) => { state.isle.store[t] = (state.isle.store[t] || 0) + loot[t];
     const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex(t, loot[t]), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(pp.x, 1.3 + k * 0.8, pp.z); sc.add(sp); FD.floats.push({ sp, t: 0, y: k * 0.8 - 0.2 }); });
   invDirty = true; xpGain(S.k === 'gold' ? 8 : XP_FOR.dive); if (typeof bldBadge === 'function') bldBadge();
@@ -12316,9 +12327,82 @@ function slStep(dt) {
   /* no ring yet: walking into the lagoon stops at the edge, and a bubble shows the ring */
   SL.hintT -= dt;
   if (!slCan() && !inCave && SL.hintT <= 0 && slSdf(target.x, target.z) < 0 && walkSdf(target.x, target.z) > 0.3 && walkSdf(pp.x, pp.z) > -0.6 && Math.hypot(target.x - pp.x, target.z - pp.z) > 0.3) { SL.hintT = 3; SL.hint.visible = true; SL.hint.t = 1.8; Snd.play('blip', { gain: 0.2, f: 420 }); }
+  slFlowStep(dt);
+  /* pets that followed Pip into the lagoon paddle with only their heads out */
+  Object.values(PETS).forEach((d) => { if (!d || !d.g || !d.g.visible) return; const w = !inCave && walkSdf(d.g.position.x, d.g.position.z) > 0.1 ? clamp(walkSdf(d.g.position.x, d.g.position.z) / 0.8, 0, 1) : 0; if (w > 0) d.body.position.y = -0.6 * w + (reduced ? 0 : Math.sin(time * 3 + 1) * 0.02); });
   if (SL.hint.visible) { SL.hint.t -= dt; SL.hint.position.set(pp.x, 2.5, pp.z); SL.hint.material.opacity = Math.min(1, SL.hint.t * 2); if (SL.hint.t <= 0) SL.hint.visible = false; }
 }
-const slTest = () => ({ swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });
+
+/* ---------- the current, coconuts and floating logs (step 3, Coconut Isle) ----------
+   A current: a lane of moving water, marked by foam arrows that slide along it. It carries anything floating in it, Pip
+   too: swim into it and it sweeps him round like a water slide; tap somewhere off it to swim out. With the flippers Pip
+   swims against it. It runs from off Coconut Isle's south shore, west round the open lagoon, to the Landing's south beach.
+   Coconuts: once Coconut Isle has risen, its big palm drops a coconut into the current every little while. It bobs round
+   the lagoon and washes up on the Landing's beach. Walking over one, Pip eats it: energy back (no reading needed: the
+   energy bar fills). So the current is learnt by watching it before riding it.
+   Floating logs: a palm felled at the water's edge drops a log into the lagoon. Pip pushes it by swimming into it; a
+   current carries it. Once it bumps a beach it washes up as three logs, straight to the store. */
+const SL_FLOW = { pts: [[13.0, 47.0], [6.0, 47.1], [0.5, 46.6], [-4.6, 44.6], [-7.6, 40.6], [-7.2, 36.4], [-4.2, 35.6], [-2.0, 35.2]], w: 1.05, v: 2.3 };
+const SL_PALM = [12.8, 45.2]; /* Coconut Isle's big palm, on its south shore */
+ISLE_KEEPS.push((a, x, z) => a.id === 'l2' && Math.hypot(x - SL_PALM[0], z - SL_PALM[1]) < 1.6);
+const SLF = { palm: null, arrows: [], len: 0, cum: [], nuts: [], logs: [], nutT: 3, laid: [], tex: null };
+(() => { let L = 0; SLF.cum = [0]; for (let k = 1; k < SL_FLOW.pts.length; k++) { const a = SL_FLOW.pts[k - 1], b = SL_FLOW.pts[k]; L += Math.hypot(b[0] - a[0], b[1] - a[1]); SLF.cum.push(L); } SLF.len = L; })();
+/* a point along the current, s metres from its start: [x, z, direction x, direction z] */
+function slFlowAt(s) { const P = SL_FLOW.pts, C = SLF.cum; let k = 1; while (k < C.length - 1 && C[k] < s) k++; const a = P[k - 1], b = P[k], l = C[k] - C[k - 1], u = clamp((s - C[k - 1]) / l, 0, 1);
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, (b[0] - a[0]) / l, (b[1] - a[1]) / l]; }
+/* how far a point is from the current's middle line, and where along it: [distance, s] */
+function slFlowNear(x, z) { const P = SL_FLOW.pts, C = SLF.cum; let bd = 1e9, bs = 0; for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, u = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / l2, 0, 1), d = Math.hypot(x - a[0] - dx * u, z - a[1] - dz * u); if (d < bd) { bd = d; bs = C[k - 1] + u * Math.sqrt(l2); } } return [bd, bs]; }
+function slFlowBuild() {
+  const c = document.createElement('canvas'); c.width = 64; c.height = 64; const x = c.getContext('2d'); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#ffffff'; x.lineWidth = 9;
+  x.beginPath(); x.moveTo(14, 46); x.lineTo(32, 20); x.lineTo(50, 46); x.stroke(); SLF.tex = new T.CanvasTexture(c);
+  const g = new T.PlaneGeometry(0.75, 0.75); g.rotateX(-Math.PI / 2); const m = new T.MeshBasicMaterial({ map: SLF.tex, transparent: true, opacity: 0.75, depthWrite: false });
+  for (let k = 0; k < Math.floor(SLF.len / 1.25); k++) { const a = new T.Mesh(g, m.clone()); a.renderOrder = 3; a.userData = { s: k * 1.25, side: (k % 3 - 1) * 0.35 }; SL.g.add(a); SLF.arrows.push(a); }
+  const ng = new T.IcosahedronGeometry(0.17, 1); ng.scale(1, 0.92, 1); SLF.nutGeo = fac(ng, (cx, cy, cz, i) => tone(cy > 0.1 && Math.abs(cx) < 0.06 ? '#5a3a20' : '#8a5a34', i, 0.25), 7400);
+  const lg = new T.CylinderGeometry(0.16, 0.16, 1.5, 9); lg.rotateZ(Math.PI / 2); SLF.logGeo = fac(lg, (cx, cy, cz, i) => tone(Math.abs(cx) > 0.7 ? '#e0c08a' : '#9a7048', i, 0.2), 7410);
+}
+const slNut = (x, z) => { const m = new T.Mesh(SLF.nutGeo, MAT); m.castShadow = true; m.position.set(x, -0.3, z); sc.add(m); return m; };
+function slTreeFell(n) {
+  const A = areaAt(n.x, n.z); if (!A || (A.biome !== 'lagoon' && A.biome !== 'pools')) return;
+  /* the water nearest the palm: it falls away from Pip, toward the lagoon */
+  let best = null, bd = 9; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, x = n.x + Math.cos(a) * 2.0, z = n.z + Math.sin(a) * 2.0; if (slSdf(x, z) > -0.4 || walkSdf(x, z) < 0.45) continue; const d = Math.hypot(x - pip.position.x, z - pip.position.z); if (!best || d > bd) { best = [x, z, a]; bd = d; } }
+  if (!best || SLF.logs.length >= 4) return;
+  const m = new T.Mesh(SLF.logGeo || (slFlowBuild(), SLF.logGeo), MAT); m.castShadow = true; m.position.set(best[0], -0.32, best[1]); m.rotation.y = -best[2]; sc.add(m);
+  SLF.logs.push({ m, vx: Math.cos(best[2]) * 0.6, vz: Math.sin(best[2]) * 0.6, t: 0 }); splash(best[0], -0.2, best[1], 10); Snd.play('swish', { gain: 0.4, f: 160 });
+}
+function slFlowStep(dt) {
+  if (!SLF.tex) slFlowBuild();
+  const pp = pip.position, near = !SL.g.visible ? 0 : 1, ph = reduced ? 0 : time;
+  SLF.arrows.forEach((a) => { a.visible = !!near; if (!near) return; const s = (a.userData.s + ph * SL_FLOW.v * 0.6) % SLF.len, f = slFlowAt(s); a.position.set(f[0] - f[3] * a.userData.side, -0.29, f[1] + f[2] * a.userData.side); a.rotation.y = Math.atan2(f[2], f[3]) + Math.PI; a.material.opacity = 0.7 * Math.min(1, s / 2, (SLF.len - s) / 2); });
+  /* Pip in the current: it carries him, and the point he swims for too while that lies in it */
+  if (SL.swim > 0.6 && !SL.dive) { const [d, s] = slFlowNear(pp.x, pp.z); if (d < SL_FLOW.w && s < SLF.len - 0.6) { const f = slFlowAt(s), v = SL_FLOW.v * (gearHas('flippers') ? 0.45 : 1) * dt * clamp((SL_FLOW.w - d) / 0.4, 0, 1);
+    pp.x += f[2] * v; pp.z += f[3] * v; const [td] = slFlowNear(target.x, target.z); if (td < SL_FLOW.w + 0.3 && !gearHas('flippers')) { target.x += f[2] * v; target.z += f[3] * v; } SL.inFlow = 1; } else SL.inFlow = 0; } else SL.inFlow = 0;
+  /* coconuts from the big palm, once Coconut Isle has risen */
+  if (HAS.l2 && !SLF.palm) { SLF.palm = propTree('palm', 77, 3); SLF.palm.scale.setScalar(1.55); SLF.palm.position.set(SL_PALM[0], 0, SL_PALM[1]); SLF.palm.rotation.y = 2.2; sc.add(SLF.palm); }
+  if (HAS.l2 && near) { SLF.nutT -= dt; if (SLF.nutT <= 0 && SLF.nuts.length < 4 && SLF.laid.length < 4) { SLF.nutT = 9; const m = slNut(SL_PALM[0], SL_PALM[1]); m.position.y = 2.6; SLF.nuts.push({ m, s: 0, fall: 1 }); } }
+  for (let k = SLF.nuts.length - 1; k >= 0; k--) { const N = SLF.nuts[k];
+    if (N.fall) { N.m.position.y -= dt * 3.2; const u = clamp(1 - (N.m.position.y + 0.3) / 2.9, 0, 1), e = SL_FLOW.pts[0]; N.m.position.x = SL_PALM[0] + (e[0] - SL_PALM[0]) * u; N.m.position.z = SL_PALM[1] + (e[1] - SL_PALM[1]) * u;
+      if (N.m.position.y <= -0.3) { N.fall = 0; splash(N.m.position.x, -0.2, N.m.position.z, 6); Snd.play('swish', { gain: 0.25, f: 220 }); } continue; } /* it drops off the palm and rolls into the current */
+    N.s += dt * SL_FLOW.v * 0.8; const f = slFlowAt(N.s); N.m.position.set(f[0], -0.3 + (reduced ? 0 : Math.sin(time * 3 + k) * 0.04), f[1]); N.m.rotation.y += dt;
+    if (N.s >= SLF.len) { sc.remove(N.m); SLF.nuts.splice(k, 1); slNutLand(); } }
+  SLF.laid.forEach((L, k) => { if (L.eaten) return; if (Math.hypot(pp.x - L.x, pp.z - L.z) < 0.6) { L.eaten = 1; sc.remove(L.m); state.isle.en = Math.min(enMax(), state.isle.en + 8);
+      const sp = isleSprite(isleBubble('coconut'), 0.8); sp.position.set(L.x, 1.6, L.z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0.1 }); Snd.play('pop', { gain: 0.45 }); burst(L.x, 0.6, L.z, 6); } });
+  SLF.laid = SLF.laid.filter((L) => !L.eaten);
+  /* floating logs: Pip pushes them, the current carries them, a beach takes them in */
+  for (let k = SLF.logs.length - 1; k >= 0; k--) { const L = SLF.logs[k], m = L.m; L.t += dt;
+    const dx = m.position.x - pp.x, dz = m.position.z - pp.z, d = Math.hypot(dx, dz); if (d < 1.1 && SL.swim > 0.4) { L.vx += dx / d * 3 * dt; L.vz += dz / d * 3 * dt; } /* a push */
+    const [fd, fs] = slFlowNear(m.position.x, m.position.z); if (fd < SL_FLOW.w) { const f = slFlowAt(fs); L.vx += (f[2] * SL_FLOW.v * 0.8 - L.vx) * dt * 1.5; L.vz += (f[3] * SL_FLOW.v * 0.8 - L.vz) * dt * 1.5; }
+    else { L.vx *= Math.max(0, 1 - dt * 0.8); L.vz *= Math.max(0, 1 - dt * 0.8); }
+    const nx = m.position.x + L.vx * dt, nz = m.position.z + L.vz * dt;
+    if (L.t > 1.2 && walkSdf(nx, nz) < 0.25 && Math.hypot(L.vx, L.vz) > 0.25) { slLogLand(L); SLF.logs.splice(k, 1); continue; } /* it bumps a beach */
+    if (slSdf(nx, nz) < -0.2 && walkSdf(nx, nz) >= 0.25) { m.position.x = nx; m.position.z = nz; } else { L.vx *= -0.3; L.vz *= -0.3; }
+    m.position.y = -0.32 + (reduced ? 0 : Math.sin(time * 2.4 + k) * 0.03); }
+}
+/* a coconut washes up on the Landing's beach: a few steps up the sand from the current's end */
+function slNutLand() { if (!HAS.l0) return; const e = SL_FLOW.pts[SL_FLOW.pts.length - 1]; let x = e[0], z = e[1]; for (let k = 0; k < 30 && walkSdf(x, z) > -0.5; k++) z -= 0.15; x += (SLF.laid.length - 1.5) * 0.55;
+  if (walkSdf(x, z) > -0.3) return; const m = slNut(x, z); m.position.y = 0.12; SLF.laid.push({ x, z, m }); splash(x, 0.1, z, 4); }
+function slLogLand(L) { const m = L.m, x = m.position.x, z = m.position.z; sc.remove(m); splash(x, 0, z, 8); state.isle.store.log = (state.isle.store.log || 0) + 3; invDirty = true;
+  const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex('log', 3), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, 1.4, z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 }); Snd.play('thud', { gain: 0.45 }); xpGain(3); save(); }
+const slTest = () => ({ flow: SL.inFlow || 0, nuts: SLF.nuts.length, laid: SLF.laid.length, logs: SLF.logs.length, swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });
 /* ---------- the ember island and its lava (Leon, 2026-11-25: each island should differ in how Pip gets about) ----------
    The last island: one square of black rock under a small volcano. Two streams of lava run from the crater to the sea
    and cut the square in three; lava is no ground to walk on. The way on is to cool it: at each stream a rope ring lies
