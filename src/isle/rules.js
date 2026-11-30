@@ -103,7 +103,16 @@ const AREAS = [
   /* the Mangroves, west of the Landing: tangled trees round a pool of still water (holes), the first sunken bell in it.
      The Kelp Bank, south of them: a hook of sand round a kelp forest, with two more bells (sunlagoon.js: SL_BELLS) */
   { id: 'l3', chest: { coin: 16, reed: 2 }, chestAt: [-3.4, -3.2], i: -4, j: 6, biome: 'mangrove', cost: { shell: 6, log: 20, berry: 10 }, holes: [[1, 1]] },
-  { id: 'l4', chest: { coin: 20, shell: 5 }, chestAt: [3.4, -3.0], i: -4, j: 9, biome: 'lagoon', cost: { shell: 10, log: 24, stone: 12 }, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] }
+  { id: 'l4', chest: { coin: 20, shell: 5 }, chestAt: [3.4, -3.0], i: -4, j: 9, biome: 'lagoon', cost: { shell: 10, log: 24, stone: 12 }, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] },
+  /* the far row, past the current (step 5): Seal Cove over a plank bridge from Coconut Isle (the bridge crosses the current),
+     where Sela the seal and her pups sun themselves; west of it the Blowhole Cliffs, a sea cliff with no way up but the
+     blowhole in the cove below it (mesa blow: sunlagoon.js); west again Lookout Rock, a tall rock with a ladder */
+  { id: 'l5', chest: { coin: 22, shell: 4 }, chestAt: [3.2, 2.8], i: 2, j: 13, biome: 'lagoon', cost: { shell: 12, log: 26, berry: 12 }, bridge: { from: 'l2', x0: 12.4, z0: 45.4, x1: 12.4, z1: 50.6 } },
+  { id: 'l6', i: -1, j: 13, biome: 'pools', cost: { shell: 14, stone: 24, log: 20 }, holes: [[1, 0]], mesas: [{ id: 'l6a', dx: 0.2, dz: 1.9, w: 5.4, d: 3.6, h: 1.9, blow: 1, chest: [{ coin: 36, shell: 8, crystal: 4 }, 1.2, -0.4] }] },
+  { id: 'l7', chest: { coin: 24, pearl: 2 }, chestAt: [3.4, 3.4], i: -4, j: 13, biome: 'lagoon', cost: { shell: 16, stone: 28, log: 26 }, mesas: [{ id: 'l7a', dx: -1.0, dz: -0.4, w: 3.6, d: 3.4, h: 2.4, lx: 0.6, finds: [] }] },
+  /* the Whale Grotto (hidden world, sunlagoon.js): south of the sea cliff, risen once the Coral tide bell and all three
+     sunken bells have rung. A great whale sleeps in its pool (holes); five giant shells on its beach are an organ */
+  { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[1, 0], [1, 1]] }
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -261,7 +270,7 @@ function walkSdf(x, z, m) {
 /* keep a point where Pip may walk: slide it down the slope of walkSdf; if that finds nothing, pull it back toward Pip */
 /* Sun Lagoon's water (sunlagoon.js): the calm water Pip may swim in once he has the swim ring. Two boxes: the lagoon
    itself, and a strip along the home island's south beach (so Pip can wade in from the bakery's shore). Below 0 inside. */
-const SUN_L = { x0: -18.5, x1: 18.5, z0: 20, z1: 47.5, nx0: -6.5, nx1: 18.5, nz0: 16.2 };
+const SUN_L = { x0: -18.5, x1: 18.5, z0: 20, z1: 75.5, nx0: -6.5, nx1: 18.5, nz0: 16.2 };
 function slSdf(x, z) { const L = SUN_L; return Math.min(Math.max(L.x0 - x, x - L.x1, L.z0 - z, z - L.z1), Math.max(L.nx0 - x, x - L.nx1, L.nz0 - z, z - L.z0 - 1)); }
 const slCan = () => !inCave && typeof gearHas === 'function' && gearHas('ring'); /* Pip may swim */
 const swimSdf = (x, z, m) => Math.min(walkSdf(x, z, m), slSdf(x, z) + 0.2); /* where Pip may be: land, or the lagoon */
@@ -283,7 +292,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, mask
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
-  gw: 124, gh: 124, gx: 0, gz: 0, /* the ground covers the whole world, the cave hill too */
+  gw: 124, gh: 140, gx: 0, gz: 8, /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };

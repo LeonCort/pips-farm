@@ -7,18 +7,20 @@
 //   python3 tools/build.py && node tests/signs.js [c4,m1 ...]
 const { chromium } = require('playwright');
 const path = require('path');
-const ALL = 'h1 h2 h3 m0 m1 m2 m3 m4 s0 s1 s2 s3 s4 w0 w1 w2 w3 w4 r0 r1 r2 r3 r4 c0 c1 c2 c3 c4 e0 e1 e2 e3 e4 cave cave2 cave3 m5 s5 w5 r5 c5 e5 cave4 cave5 cave6 cave7 l0 l1 l2 l3 l4'.split(' ');
-const PLAIN = 'h1 h2 h3 m1 m2 m3 m4 s1 s2 s3 s4 w1 w2 w3 w4 r1 r2 r3 r4 c2 c3 c4 e1 e2 e3 e4 l1 l2 l3 l4'.split(' ');
+const ALL = 'h1 h2 h3 m0 m1 m2 m3 m4 s0 s1 s2 s3 s4 w0 w1 w2 w3 w4 r0 r1 r2 r3 r4 c0 c1 c2 c3 c4 e0 e1 e2 e3 e4 cave cave2 cave3 m5 s5 w5 r5 c5 e5 cave4 cave5 cave6 cave7 l0 l1 l2 l3 l4 l5 l6 l7'.split(' ');
+const PLAIN = 'h1 h2 h3 m1 m2 m3 m4 s1 s2 s3 s4 w1 w2 w3 w4 r1 r2 r3 r4 c2 c3 c4 e1 e2 e3 e4 l1 l2 l3 l4 l6 l7'.split(' ');
 /* what each hidden world or mine room opens from */
 const GATE = { cave: 'h3', cave2: 'cave', cave3: 'cave2', cave4: 'cave', cave5: 'cave2', cave6: 'cave3', cave7: 'cave5', m5: 'm4', s5: 's4', w5: 'w3', r5: 'r2', c5: 'c3', e5: 'e4' };
 const FLOOD = `(() => {
   TIDE.low = true; EMBER.cross.forEach((c) => { EMBER.cool[c.id] = 1; }); EMBER.river.cool = 1;
   SHORTS.forEach((S) => { if (S.need.every((id) => HAS[id])) S.on = 1; });
+  /* with the swim ring (in the Landing's chest) Pip also swims the Sun Lagoon */
+  const swim = HAS.l0 && typeof slSdf === 'function', free = (x, z) => walkFree(x, z, 0) || (swim && slSdf(x, z) < -0.5 && !MS.list.some((m) => !m.par && mesaIn(m, x, z, 0.35)));
   const st = 0.4, seen = new Set(), Q = [];
   const seed = (x, z) => { const i = Math.round(x / st), j = Math.round(z / st), k = i + ',' + j; if (!seen.has(k)) { seen.add(k); Q.push([i, j]); } };
   seed(0, 0.4); seed(RAFT.e[0], RAFT.e[1]); seed(RAFT.w[0], RAFT.w[1]);
   if (HAS.s0) { const s0 = AREAS.find((a) => a.id === 's0'); seed(s0.cx + s0.lift[0] - 1.6, s0.cz + s0.lift[1]); } /* the lift up from the mine */
-  for (let k = 0; k < Q.length; k++) { const [i, j] = Q[k]; for (const [a, b] of DIRS) { const key = (i + a) + ',' + (j + b); if (seen.has(key)) continue; seen.add(key); if (walkFree((i + a) * st, (j + b) * st, 0)) Q.push([i + a, j + b]); } }
+  for (let k = 0; k < Q.length; k++) { const [i, j] = Q[k]; for (const [a, b] of DIRS) { const key = (i + a) + ',' + (j + b); if (seen.has(key)) continue; seen.add(key); if (free((i + a) * st, (j + b) * st)) Q.push([i + a, j + b]); } }
   const ok = new Set(Q.map((q) => q[0] + ',' + q[1]));
   return signs.filter((s) => s.kind === 'area').map((s) => { const i = Math.round(s.x / st), j = Math.round(s.z / st); let r = false;
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (Math.hypot(a, b) * st <= 0.8 && ok.has((i + a) + ',' + (j + b))) r = true;

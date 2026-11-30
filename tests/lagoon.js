@@ -14,6 +14,7 @@ const path = require('path');
   const run = (src) => p.evaluate((s) => window.__farmTest.isle().run(s), src);
   const shot = (n) => p.screenshot({ path: path.join(__dirname, '..', 'build', 'lagoon-' + n + '.png') });
   const go = (x, z) => run(`(() => { pip.position.set(${x}, 0, ${z}); target.set(${x}, 0, ${z}); camFocus.set(${x}, 0, ${z}); })()`);
+  await run('try { xpGain = () => {}; } catch (e) {}');
   const own = await run('[!!HAS.l0, !!HAS.l1]');
   if (!own[0] || !own[1]) bad.push('islets not risen: ' + own);
   const dry = await run('SL_SPOTS.filter((S) => (!S.need || HAS[S.need]) && !(S.until && HAS[S.until]) && walkSdf(S.x, S.z) < 0.6).map((S) => S.id + " " + walkSdf(S.x, S.z).toFixed(2))');
@@ -68,6 +69,23 @@ const path = require('path');
   await go(-16.0, 36.85); await p.waitForTimeout(3000); if (!(await run('gearHas("mask")'))) bad.push('the giant clam gave no mask');
   await go(-2.5, 40.0); await run('state.isle.en = 30; delete slS().day.D3'); await p.waitForTimeout(4500); if ((await run('slS().day.D3')) == null) bad.push('no dive on a dark swirl with the mask');
   await go(-13, 41); await p.waitForTimeout(2000); await shot('kelp');
+  // the blowhole throws Pip up the sea cliff; tapping the water jumps him back down
+  await go(0.0, 51.8); await p.waitForTimeout(4000); const up = await run('slTest().on'); if (up !== 'l6a') bad.push('the blowhole did not throw Pip up the cliff: ' + up);
+  await shot('cliff');
+  await run('target.set(0.2, 0, 52.0)'); await p.waitForTimeout(3500); const dn = await run('[slTest().on, +pip.position.y.toFixed(2), +pip.position.z.toFixed(2)]'); if (dn[0]) bad.push('could not jump off the cliff: ' + JSON.stringify(dn));
+  // Sela gives two shells once a day
+  const sh0 = await run('state.isle.store.shell || 0'); await go(14.2, 58.3); await p.waitForTimeout(2500); const sh1 = await run('state.isle.store.shell || 0'); if (sh1 < sh0 + 2) bad.push('Sela gave no shells: ' + JSON.stringify([sh0, sh1]));
+  await shot('seal');
+  // Lookout Rock: on top, golden beams rise over the finds still waiting
+  await run('(() => { const m = MS.list.find((q) => q.id === "l7a"); MS.on = m; pip.position.set(m.x, mesaTop(m), m.z); target.set(m.x, 0, m.z); camFocus.set(m.x, 0, m.z); })()'); await p.waitForTimeout(2500);
+  const bm = await run('SL.beams ? SL.beams.filter((b) => b.visible).length : -1'); if (!(bm > 0)) bad.push('no beams from the Lookout: ' + bm);
+  await shot('lookout'); await run('MS.on = null');
+  // the Whale Grotto rises when the Coral tide bell and the three sunken bells have rung; the shells played in order wake the whale
+  await run('mons().bell = 1'); await p.waitForTimeout(6000); if (!(await run('slTest().grotto'))) bad.push('the Whale Grotto did not rise');
+  else { await go(0, 69); await p.waitForTimeout(1500);
+    for (const q of [[-4.4, 71.6], [-2.2, 72.4], [0, 72.7], [2.2, 72.4], [4.4, 71.6]]) { await go(q[0], q[1]); await p.waitForTimeout(900); await go(q[0], q[1] - 1.6); await p.waitForTimeout(500); }
+    await p.waitForTimeout(1500); if (!(await run('slTest().whale'))) bad.push('the shell tune did not wake the whale: ' + await run('SL.tune'));
+    await go(0, 70); await p.waitForTimeout(1500); await shot('grotto'); }
   // the Rock Pools
   await go(13.5, 31.5); await p.waitForTimeout(2000); await shot('pools');
   await go(0, 27); await p.waitForTimeout(2000); await shot('landing');
