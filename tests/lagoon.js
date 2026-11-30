@@ -16,7 +16,7 @@ const path = require('path');
   const go = (x, z) => run(`(() => { pip.position.set(${x}, 0, ${z}); target.set(${x}, 0, ${z}); camFocus.set(${x}, 0, ${z}); })()`);
   const own = await run('[!!HAS.l0, !!HAS.l1]');
   if (!own[0] || !own[1]) bad.push('islets not risen: ' + own);
-  const dry = await run('SL_SPOTS.filter((S) => (!S.need || HAS[S.need]) && walkSdf(S.x, S.z) < 0.6).map((S) => S.id + " " + walkSdf(S.x, S.z).toFixed(2))');
+  const dry = await run('SL_SPOTS.filter((S) => (!S.need || HAS[S.need]) && !(S.until && HAS[S.until]) && walkSdf(S.x, S.z) < 0.6).map((S) => S.id + " " + walkSdf(S.x, S.z).toFixed(2))');
   if (dry.length) bad.push('bubbles too near land: ' + dry.join(', '));
   // the view from the bakery's beach, over the bridge
   await go(1.2, 15); await p.waitForTimeout(2000); await shot('bridge');
@@ -57,6 +57,17 @@ const path = require('path');
   // the flippers, in the golden bubbles in Coconut Isle's bay
   await go(11.2, 35.8); await run('state.isle.en = 20'); await p.waitForTimeout(4500); const fl = await run('gearHas("flippers")'); if (!fl) bad.push('no flippers from the golden bubbles');
   await go(12, 42); await p.waitForTimeout(2000); await shot('coconut');
+  // a dark swirl: no dive without the mask
+  await go(-2.5, 40.0); await run('state.isle.en = 30'); await p.waitForTimeout(3000); if ((await run('slS().day.D3')) != null) bad.push('dived a dark swirl without the mask');
+  // the bells: swim through the line of bubbles in the Mangroves' pool, then dive on the bell
+  for (const q of [[-10.6, 26.6], [-12.4, 26.5], [-13.4, 27.6], [-13.1, 29.2]]) { await go(q[0], q[1]); await p.waitForTimeout(1200); }
+  const ch = await run('slTest().chains'); if (!ch.B1) bad.push('the bubble line did not show the bell: ' + JSON.stringify(ch));
+  await go(-12.0, 28.1); await p.waitForTimeout(4500); const bl = await run('slTest().bells'); if (!bl.B1) bad.push('the bell did not ring');
+  await shot('bell');
+  await run('slBellS().bell.B2 = 1; slBellS().bell.B3 = 1'); await p.waitForTimeout(800);
+  await go(-16.0, 36.85); await p.waitForTimeout(3000); if (!(await run('gearHas("mask")'))) bad.push('the giant clam gave no mask');
+  await go(-2.5, 40.0); await run('state.isle.en = 30; delete slS().day.D3'); await p.waitForTimeout(4500); if ((await run('slS().day.D3')) == null) bad.push('no dive on a dark swirl with the mask');
+  await go(-13, 41); await p.waitForTimeout(2000); await shot('kelp');
   // the Rock Pools
   await go(13.5, 31.5); await p.waitForTimeout(2000); await shot('pools');
   await go(0, 27); await p.waitForTimeout(2000); await shot('landing');

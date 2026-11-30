@@ -65,7 +65,7 @@ function isleIcon(x, t, cx, cy, s) {
   else if (/^axe/.test(t)) tiersIcon(x, t);
   else if (t === 'dog' || t === 'fetch' || t === 'dig' || t === 'paw') dogIcon(x, t);
   else if (['torch', 'coat', 'boots', 'lantern', 'scooter', 'trail', 'web', 'bees', 'dark', 'rain', 'snowDeep'].indexOf(t) >= 0) gearIcon(x, t);
-  else if (t === 'ring' || t === 'dive' || t === 'flippers' || t === 'coconut') slIcon(x, t);
+  else if (t === 'ring' || t === 'dive' || t === 'flippers' || t === 'coconut' || t === 'mask' || t === 'bell2') slIcon(x, t);
   else loopIcon(x, t);
   x.restore();
 }
@@ -186,6 +186,7 @@ const LAYOUT = {
   ember: () => null, /* set out by hand between the lava streams (ember.js) */
   ash: (x, z, h, n) => (n > 0.6 ? (h > 0.4 ? 'boulder' : null) : n < -0.8 ? (h > 0.45 ? 'crystal' : null) : h > 0.8 ? 'tree' : h > 0.62 ? 'rock' : h > 0.52 ? 'bush' : null),
   lagoon: (x, z, h, n) => (n > 0.6 ? (h > 0.45 ? 'tree' : null) : n < -0.85 ? (h > 0.45 ? 'bush' : null) : h > 0.88 ? 'rock' : h > 0.74 ? 'tree' : h > 0.66 ? 'bush' : null), /* Sun Lagoon's sand: palms, a few bushes and stones */
+  mangrove: (x, z, h, n) => (n > 0.1 ? (h > 0.3 ? 'tree' : null) : n < -0.8 ? (h > 0.4 ? 'bush' : null) : h > 0.85 ? 'rock' : h > 0.5 ? 'tree' : null), /* Sun Lagoon's mangroves: thick with trees */
   pools: (x, z, h, n) => (n > 0.3 ? (h > 0.35 ? 'rock' : null) : n < -0.9 ? (h > 0.5 ? 'bush' : null) : h > 0.84 ? 'boulder' : h > 0.62 ? 'rock' : h > 0.54 ? 'tree' : null), /* the Rock Pools: grey stones round the pools */
   coral: (x, z, h, n) => (n > 0.7 ? (h > 0.4 ? 'rock' : null) : n < -0.9 ? (h > 0.5 ? 'crystal' : null) : h > 0.86 ? 'boulder' : h > 0.72 ? 'tree' : h > 0.58 ? 'bush' : null),
   marsh: (x, z, h, n) => (n > 0.3 ? (h > 0.3 ? 'tree' : null) : n < -0.8 ? (h > 0.35 ? 'bush' : null) : h > 0.82 ? 'rock' : h > 0.58 ? 'bush' : h > 0.42 ? 'tree' : null),
@@ -272,7 +273,7 @@ function areaDecor(A) {
     for (let k = 0; k < 24; k++) { const p = spot(k, 98, 11.4); if (!p) continue; const r = 0.07 + hash(k, 99) * 0.08, q = ico(r, 1, 2450 + k); q.scale(1.2, 0.6, 1); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, '#b9c7d6', 2450 + k)); }
   }
   if (b === 'cave') caveDecor(A, L, base);
-  if (b === 'marsh') marshDecor(A, L, base);
+  if (b === 'marsh' || b === 'mangrove') marshDecor(A, L, base);
   if (b === 'coral' || b === 'lagoon' || b === 'pools') coralDecor(A, L, base);
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }

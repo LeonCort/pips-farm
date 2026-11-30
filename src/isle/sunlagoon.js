@@ -21,14 +21,23 @@ const SL_SPOTS = [
   { id: 'a', x: 8.0, z: 20.2, k: 'shell' }, { id: 'b', x: -3.0, z: 20.0, k: 'shell' }, /* off the home island's south beach: seen from the bakery */
   { id: 'c', x: 8.0, z: 25.0, k: 'shell' }, { id: 'd', x: 8.2, z: 28.6, k: 'shell' }, /* the channel between the Landing and the Rock Pools */
   { id: 'e', x: -3.6, z: 37.2, k: 'shell' }, { id: 'f', x: 3.0, z: 38.4, k: 'shell' }, { id: 'g', x: -1.2, z: 43.0, k: 'shell' }, { id: 'h', x: 2.8, z: 43.4, k: 'shell' }, /* the open lagoon */
-  { id: 'i', x: -9.0, z: 26.0, k: 'shell' }, { id: 'j', x: -9.4, z: 31.6, k: 'shell' }, { id: 'k', x: 7.4, z: 36.2, k: 'shell' }, { id: 'l', x: -12.0, z: 40.0, k: 'shell' }, { id: 'm', x: -11.0, z: 23.4, k: 'shell' }, { id: 'n', x: -15.4, z: 30.6, k: 'shell' },
+  { id: 'i', x: -9.0, z: 26.0, k: 'shell', until: 'l3' }, { id: 'j', x: -9.4, z: 31.6, k: 'shell', until: 'l3' }, { id: 'k', x: 7.4, z: 36.2, k: 'shell' }, { id: 'l', x: -12.0, z: 40.0, k: 'shell' }, { id: 'm', x: -11.0, z: 23.4, k: 'shell', until: 'l3' }, { id: 'n', x: -15.4, z: 30.6, k: 'shell', until: 'l3' }, /* i, j, m, n: where the Mangroves rise */
+  { id: 'r', x: -16.6, z: 45.0, k: 'shell', need: 'l4' }, { id: 's', x: -11.0, z: 41.4, k: 'shell', need: 'l4' },
   { id: 'p', x: 14.1, z: 25.4, k: 'shell', need: 'l1' }, /* in the big rock pool */
   { id: 'G1', x: 0.6, z: 40.6, k: 'gold', loot: { coin: 15, shell: 3 } }, /* golden bubbles out in the middle of the lagoon */
   { id: 'G2', x: 15.9, z: 29.0, k: 'gold', loot: { coin: 12, crystal: 3 }, need: 'l1' }, /* golden bubbles in the small rock pool */
-  { id: 'G3', x: 11.2, z: 35.8, k: 'gold', loot: { coin: 10, gear: 'flippers' }, need: 'l2' } /* the flippers, in Coconut Isle's bay */
+  { id: 'G3', x: 11.2, z: 35.8, k: 'gold', loot: { coin: 10, gear: 'flippers' }, need: 'l2' }, /* the flippers, in Coconut Isle's bay */
+  /* dark swirls: deep water, seen from the start, dived once Pip has the dive mask; three shells each, back the next day */
+  { id: 'D1', x: -14.2, z: 42.4, k: 'deep', need: 'l4' }, { id: 'D2', x: 4.4, z: 20.0, k: 'deep' }, { id: 'D3', x: -2.5, z: 40.0, k: 'deep' },
+  /* the three sunken bells (step 4): each shows once the line of bubbles leading to it has been swum through */
+  { id: 'B1', x: -12.0, z: 28.1, k: 'bell', need: 'l3' }, { id: 'B2', x: -15.6, z: 40.9, k: 'bell', need: 'l4' }, { id: 'B3', x: -12.0, z: 44.0, k: 'bell', need: 'l4' }
 ];
 const slDay = () => Math.floor(state.clock / DAY);
-const slReady = (S) => (S.need && !HAS[S.need] ? false : walkSdf(S.x, S.z) < 0.35 ? false : S.k === 'gold' ? !slS().gold[S.id] : slS().day[S.id] !== slDay());
+const slBellS = () => { const I = slS(); I.bell = I.bell || {}; I.chain = I.chain || {}; return I; };
+const slReady = (S) => ((S.need && !HAS[S.need]) || (S.until && HAS[S.until]) ? false : walkSdf(S.x, S.z) < 0.35 ? false : S.k === 'gold' ? !slS().gold[S.id] : S.k === 'bell' ? !!slBellS().chain[S.id] && !slBellS().bell[S.id] : slS().day[S.id] !== slDay());
+/* the lines of bubbles to the bells: swim through each in turn; the last shows the bell */
+const SL_CHAINS = { B1: [[-10.6, 26.6], [-12.4, 26.5], [-13.4, 27.6], [-13.1, 29.2]], B2: [[-11.0, 39.4], [-12.6, 39.8], [-14.2, 40.2]], B3: [[-16.4, 43.0], [-15.6, 44.6], [-13.8, 44.8]] };
+const SL_CLAM = [-16.0, 36.0]; /* the giant clam on the Kelp Bank: it opens when all three bells have rung, and holds the dive mask */
 const slInWater = (x, z) => slCan() && walkSdf(x, z) > 0.05 && slSdf(x, z) < 0.3;
 const slSlow = () => (SL.swim > 0.5 ? (gearHas('flippers') ? 1.08 : 0.78) : 1); /* swimming is a little slower than walking (rules.js: speed) */
 function slHintSpots() { const out = []; ['c', 'f', 'i', 'k', 'a'].forEach((id) => { const S = SL_SPOTS.find((q) => q.id === id); if (walkSdf(S.x, S.z) > 0.35 && out.length < 3) out.push({ t: 'shell', x: S.x, z: S.z, need: slCan() ? null : 'ring' }); }); return out; } /* three spread over the lagoon */
@@ -42,6 +51,10 @@ function slIcon(x, t) {
       x.lineWidth = 2; x.strokeStyle = '#2a7a90'; [-4, 0, 4].forEach((q) => { x.beginPath(); x.moveTo(q * 0.5, -12); x.lineTo(q * 1.6, 16); x.stroke(); }); x.beginPath(); x.ellipse(0, -14, 6, 4, 0, 0, 7); x.fillStyle = '#ffd54a'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = PAL.ink; x.stroke(); x.restore(); }); }
   else if (t === 'coconut') { x.beginPath(); x.arc(0, 2, 20, 0, 7); x.fillStyle = '#8a5a34'; x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke(); x.fillStyle = '#5a3a20'; [[-6, -4], [3, -8], [5, 2]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); });
     x.beginPath(); x.moveTo(-4, -16); x.quadraticCurveTo(-2, -30, 14, -30); x.quadraticCurveTo(6, -20, -4, -16); x.fillStyle = '#5aaa4c'; x.fill(); x.stroke(); }
+  else if (t === 'mask') { x.beginPath(); x.roundRect(-24, -12, 48, 24, 11); x.fillStyle = '#f2c14a'; x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke();
+    [-11, 11].forEach((a) => { x.beginPath(); x.ellipse(a, 0, 9, 8, 0, 0, 7); x.fillStyle = '#9fe0ee'; x.fill(); x.stroke(); }); x.beginPath(); x.moveTo(20, -8); x.lineTo(26, -26); x.lineWidth = 6; x.stroke(); x.lineWidth = 3.5; x.strokeStyle = '#ef5a4a'; x.stroke(); }
+  else if (t === 'bell2') { x.beginPath(); x.moveTo(-16, 12); x.quadraticCurveTo(-14, -20, 0, -20); x.quadraticCurveTo(14, -20, 16, 12); x.lineTo(20, 16); x.lineTo(-20, 16); x.closePath(); x.fillStyle = '#f2c14a'; x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke();
+    x.beginPath(); x.arc(0, 20, 5, 0, 7); x.fillStyle = '#d9a22a'; x.fill(); x.stroke(); x.beginPath(); x.arc(0, -23, 4, 0, 7); x.stroke(); }
   else { /* a dive: a splash with bubbles over it */ x.fillStyle = '#7fd8dc'; x.beginPath(); x.ellipse(0, 12, 24, 9, 0, 0, 7); x.fill(); x.lineWidth = 3; x.strokeStyle = PAL.ink; x.stroke();
     [[-8, -6, 6], [6, -14, 4.5], [0, -24, 3.5]].forEach(([a, b, r]) => { x.beginPath(); x.arc(a, b, r, 0, 7); x.fillStyle = '#ffffff'; x.fill(); x.stroke(); }); }
 }
@@ -56,10 +69,21 @@ function slBuild() {
     gold: new T.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0.95 }), gfoam: new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.6, depthWrite: false }),
     wake: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }) };
   const ringG = new T.RingGeometry(0.32, 0.46, 24); ringG.rotateX(-Math.PI / 2); const bubG = new T.SphereGeometry(1, 8, 6);
-  SL.spots = SL_SPOTS.map((S) => { const g = new T.Group(), gold = S.k === 'gold'; g.position.set(S.x, -0.3, S.z); SL.g.add(g);
-    const foam = new T.Mesh(ringG, gold ? SL.mats.gfoam : SL.mats.foam); foam.renderOrder = 2; g.add(foam);
-    const bubs = []; for (let k = 0; k < (gold ? 7 : 5); k++) { const b = new T.Mesh(bubG, gold ? SL.mats.gold : SL.mats.bub); b.userData = { ph: k / (gold ? 7 : 5), a: k * 2.4, r: 0.08 + (k % 3) * 0.06 }; g.add(b); bubs.push(b); }
-    return { S, g, foam, bubs }; });
+  SL.mats.deep = new T.MeshBasicMaterial({ color: '#16466e', transparent: true, opacity: 0.55, depthWrite: false });
+  const swirlG = new T.RingGeometry(0.15, 0.85, 40, 1, 0, Math.PI * 1.4); swirlG.rotateX(-Math.PI / 2);
+  SL.spots = SL_SPOTS.map((S) => { const g = new T.Group(), gold = S.k === 'gold' || S.k === 'bell', deep = S.k === 'deep'; g.position.set(S.x, -0.3, S.z); SL.g.add(g);
+    const foam = new T.Mesh(deep ? swirlG : ringG, deep ? SL.mats.deep : gold ? SL.mats.gfoam : SL.mats.foam); foam.renderOrder = 2; g.add(foam);
+    const bubs = []; for (let k = 0; k < (deep ? 0 : gold ? 7 : 5); k++) { const b = new T.Mesh(bubG, gold ? SL.mats.gold : SL.mats.bub); b.userData = { ph: k / (gold ? 7 : 5), a: k * 2.4, r: 0.08 + (k % 3) * 0.06 }; g.add(b); bubs.push(b); }
+    if (S.k === 'bell') { const sp = isleSprite(isleBubble('bell2'), 0.7); sp.position.y = 1.0; g.add(sp); }
+    return { S, g, foam, bubs, deep }; });
+  /* the chains of bubbles, and a bell on a float over each bell that has rung */
+  SL.chains = {}; Object.keys(SL_CHAINS).forEach((id) => { SL.chains[id] = SL_CHAINS[id].map(([x, z], k) => { const b = new T.Mesh(bubG, SL.mats.bub); b.position.set(x, -0.2, z); b.scale.setScalar(0.16); SL.g.add(b); return b; }); SL.chains[id].next = 0; });
+  SL.buoys = {}; SL_SPOTS.filter((S) => S.k === 'bell').forEach((S) => { const g = new T.Group(); g.position.set(S.x, -0.35, S.z); const f = new T.CylinderGeometry(0.3, 0.36, 0.2, 12); f.translate(0, 0.08, 0); part(fac(f, '#ef5a4a', 7500), g);
+    const bl = new T.CylinderGeometry(0.08, 0.2, 0.3, 12); bl.translate(0, 0.38, 0); part(fac(bl, '#f2c14a', 7501), g); const kn = ico(0.06, 1, 7502); kn.translate(0, 0.56, 0); part(fac(kn, '#d9a22a', 7502), g); g.visible = false; SL.g.add(g); SL.buoys[S.id] = g; });
+  /* kelp: long ribbons of leaves lying on the water over the kelp forest */
+  { const Lk = []; for (let k = 0; k < 110; k++) { const x = -17.6 + hash(k, 901) * 7.4, z = 38.6 + hash(k, 902) * 7.0; if (walkSdf(x, z) < 0.6 && HAS.l4) continue;
+      const q = new T.PlaneGeometry(0.13, 0.55 + hash(k, 903) * 0.45, 1, 6), qp = q.attributes.position; for (let v = 0; v < qp.count; v++) qp.setX(v, qp.getX(v) + Math.sin(qp.getY(v) * 7 + k) * 0.07); q.rotateX(-Math.PI / 2); q.rotateY(hash(k, 904) * 6.28); q.translate(x, -0.36 + hash(k, 905) * 0.03, z); Lk.push(fac(q, (cx, cy, cz, i) => tone(k % 3 ? '#5f9a3a' : '#8ab84a', i, 0.3), 7600 + k)); }
+    SL.kelp = merged(Lk, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide, transparent: true, opacity: 0.8 }), SL.g); SL.kelp.visible = false; }
   /* the lagoon's edge out at sea: a line of red and white floats on a rope, so the swimming water is plain to see */
   const L = [], L2 = []; const edge = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.7); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (walkSdf(x, z) < 1.2 || drawSdf(x, z) < 1.2) continue;
     const b = new T.SphereGeometry(0.17, 8, 6); b.scale(1, 0.8, 1); b.translate(x, -0.36, z); L.push(fac(b, k % 2 ? '#ef5a4a' : '#ffffff', 7200 + k));
@@ -84,7 +108,8 @@ function slDiveStep(dt) {
 }
 function slGive(P) {
   const S = P.S, I = slS(), pp = pip.position; splash(pp.x, -0.2, pp.z, 12);
-  let loot = S.k === 'gold' ? S.loot : { shell: 1 + (hash(slDay(), S.id.charCodeAt(0)) > 0.7 ? 1 : 0) };
+  if (S.k === 'bell') { slBellRing(S); return; }
+  let loot = S.k === 'gold' ? S.loot : S.k === 'deep' ? { shell: 3 } : { shell: 1 + (hash(slDay(), S.id.charCodeAt(0)) > 0.7 ? 1 : 0) };
   if (S.k === 'gold') I.gold[S.id] = 1; else I.day[S.id] = slDay();
   if (loot.gear) { gearFind(loot.gear); loot = Object.assign({}, loot); delete loot.gear; }
   Object.keys(loot).forEach((t, k) => { state.isle.store[t] = (state.isle.store[t] || 0) + loot[t];
@@ -111,19 +136,21 @@ function slStep(dt) {
     SL.wakeT -= dt; if (moving && SL.swim > 0.6 && SL.wakeT <= 0 && !reduced) { SL.wakeT = 0.28; const w = SL.wakes.find((q) => q.t >= 1); if (w) { w.t = 0; w.m.position.set(pp.x, -0.3, pp.z); w.m.visible = true; } }
     /* stopping on bubbles: a dive */
     let best = null, bd = 0.75; if (SL.swim > 0.7 && !moving) SL.spots.forEach((P) => { if (!P.g.visible) return; const d = Math.hypot(P.S.x - pp.x, P.S.z - pp.z); if (d < bd) { bd = d; best = P; } });
-    if (best) { SL.still += dt; if (SL.still > 0.35) { if (enHas('dive') && !enSleep) slDiveStart(best); else { enTired(); SL.still = -2.5; } } } /* too tired: the tent bubble, and a while before it shows again */
+    if (best && best.S.k === 'deep' && !gearHas('mask')) { SL.still += dt; if (SL.still > 0.35) { SL.still = -2.5; slHintShow('mask'); } } /* too deep without the mask: Pip bobs, and a bubble shows the mask */
+    else if (best) { SL.still += dt; if (SL.still > 0.35) { if (enHas('dive') && !enSleep) slDiveStart(best); else { enTired(); SL.still = -2.5; } } } /* too tired: the tent bubble, and a while before it shows again */
     else if (SL.still > 0) SL.still = 0; else SL.still = Math.min(0, SL.still + dt);
   } else SL.still = 0;
   SL.ring.visible = sw || !!SL.dive; if (SL.ring.visible) { SL.ring.position.set(pp.x, -0.28 + (reduced ? 0 : Math.sin(time * 2.6) * 0.03), pp.z); SL.ring.rotation.y = pip.rotation.y; SL.ring.rotation.z = SL.dive ? 0.1 : 0; }
   SL.wakes.forEach((w) => { if (w.t >= 1) return; w.t = Math.min(1, w.t + dt * 1.1); w.m.scale.setScalar(1 + w.t * 2.2); w.m.material.opacity = 0.45 * (1 - w.t); if (w.t >= 1) w.m.visible = false; });
   /* the bubbles: rising, wobbling, popping at the top */
   if (!far) SL.spots.forEach((P) => { const on = slReady(P.S); P.g.visible = on; if (!on) return; const gold = P.S.k === 'gold';
+    if (P.deep) { P.foam.rotation.y = reduced ? 0 : -time * 1.4 + P.S.x; return; }
     P.foam.scale.setScalar(1 + Math.sin(time * 2 + P.S.x) * 0.12); P.foam.material.opacity = gold ? 0.6 : 0.5;
     P.bubs.forEach((b) => { const u = b.userData, f = reduced ? u.ph : (time * (gold ? 0.7 : 0.55) + u.ph) % 1; b.position.set(Math.cos(u.a + f * 3) * 0.18, -0.15 + f * 0.32, Math.sin(u.a + f * 3) * 0.18); b.scale.setScalar(u.r * (f < 0.85 ? 0.6 + f * 0.6 : (1 - f) * 6)); }); });
   /* no ring yet: walking into the lagoon stops at the edge, and a bubble shows the ring */
   SL.hintT -= dt;
-  if (!slCan() && !inCave && SL.hintT <= 0 && slSdf(target.x, target.z) < 0 && walkSdf(target.x, target.z) > 0.3 && walkSdf(pp.x, pp.z) > -0.6 && Math.hypot(target.x - pp.x, target.z - pp.z) > 0.3) { SL.hintT = 3; SL.hint.visible = true; SL.hint.t = 1.8; Snd.play('blip', { gain: 0.2, f: 420 }); }
-  slFlowStep(dt);
+  if (!slCan() && !inCave && SL.hintT <= 0 && slSdf(target.x, target.z) < 0 && walkSdf(target.x, target.z) > 0.3 && walkSdf(pp.x, pp.z) > -0.6 && Math.hypot(target.x - pp.x, target.z - pp.z) > 0.3) { SL.hintT = 3; slHintShow('ring'); }
+  slFlowStep(dt); if (!far) slBellStep(dt);
   /* pets that followed Pip into the lagoon paddle with only their heads out */
   Object.values(PETS).forEach((d) => { if (!d || !d.g || !d.g.visible) return; const w = !inCave && walkSdf(d.g.position.x, d.g.position.z) > 0.1 ? clamp(walkSdf(d.g.position.x, d.g.position.z) / 0.8, 0, 1) : 0; if (w > 0) d.body.position.y = -0.6 * w + (reduced ? 0 : Math.sin(time * 3 + 1) * 0.02); });
   if (SL.hint.visible) { SL.hint.t -= dt; SL.hint.position.set(pp.x, 2.5, pp.z); SL.hint.material.opacity = Math.min(1, SL.hint.t * 2); if (SL.hint.t <= 0) SL.hint.visible = false; }
@@ -198,4 +225,24 @@ function slNutLand() { if (!HAS.l0) return; const e = SL_FLOW.pts[SL_FLOW.pts.le
   if (walkSdf(x, z) > -0.3) return; const m = slNut(x, z); m.position.y = 0.12; SLF.laid.push({ x, z, m }); splash(x, 0.1, z, 4); }
 function slLogLand(L) { const m = L.m, x = m.position.x, z = m.position.z; sc.remove(m); splash(x, 0, z, 8); state.isle.store.log = (state.isle.store.log || 0) + 3; invDirty = true;
   const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex('log', 3), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, 1.4, z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 }); Snd.play('thud', { gain: 0.45 }); xpGain(3); save(); }
-const slTest = () => ({ flow: SL.inFlow || 0, nuts: SLF.nuts.length, laid: SLF.laid.length, logs: SLF.logs.length, swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });
+
+/* ---------- the sunken bells (step 4: the Mangroves and the Kelp Bank) ----------
+   Three bells lie on the floor of the Mangroves' pool and the kelp forest. A line of bubbles leads to each: swim through
+   them one after another (each pops with a higher note), and at the end the bell's golden bubbles show. Dive there and the
+   bell rings out and comes up on a float. With all three rung, the giant clam on the Kelp Bank opens: the dive mask. With
+   the mask Pip dives the dark swirls, deep water he has been seeing all along. */
+function slHintShow(t) { SL.hint.material.map = isleBubble(t); SL.hint.visible = true; SL.hint.t = 1.8; Snd.play('blip', { gain: 0.2, f: 420 }); }
+function slBellStep(dt) {
+  const I = slBellS(), pp = pip.position;
+  if (SL.kelp) SL.kelp.visible = !!HAS.l4 || !!HAS.l3;
+  Object.keys(SL_CHAINS).forEach((id) => { const S = SL_SPOTS.find((q) => q.id === id), C = SL.chains[id], show = HAS[S.need] && !I.chain[id];
+    C.forEach((b, k) => { b.visible = show && k >= C.next; if (!b.visible) return; const on = k === C.next; b.position.y = -0.22 + (reduced ? 0 : Math.sin(time * 3 + k) * 0.05); b.scale.setScalar(on ? 0.2 + (reduced ? 0 : Math.sin(time * 6) * 0.04) : 0.13); });
+    if (show && SL.swim > 0.5) { const q = SL_CHAINS[id][C.next]; if (Math.hypot(pp.x - q[0], pp.z - q[1]) < 0.75) { splash(q[0], -0.2, q[1], 5); Snd.play('blip', { gain: 0.3, f: 520 + C.next * 130 }); C.next++;
+      if (C.next >= C.length) { I.chain[id] = 1; Snd.play('sparkle', { gain: 0.45 }); burst(S.x, 0.4, S.z, 8); save(); } } }
+    else if (!show) C.next = 0; });
+  Object.keys(SL.buoys).forEach((id) => { const g = SL.buoys[id]; g.visible = !!I.bell[id]; if (g.visible && !reduced) { g.position.y = -0.38 + Math.sin(time * 2 + g.position.x) * 0.04; g.rotation.z = Math.sin(time * 1.6 + g.position.z) * 0.08; } });
+  if (['B1', 'B2', 'B3'].every((id) => I.bell[id]) && !state.isle.chests.slMask && !SL.clam) { SL.clam = makeChest(SL_CLAM[0], SL_CLAM[1], { coin: 20, gear: 'mask' }, 'slMask'); }
+}
+function slBellRing(S) { const I = slBellS(); I.bell[S.id] = 1; const pp = pip.position; Snd.play('bell', { gain: 0.6 }); Snd.play('secret', { gain: 0.4 }); burst(pp.x, 1.0, pp.z, 14); xpGain(10);
+  const n = ['B1', 'B2', 'B3'].filter((id) => I.bell[id]).length, sp = isleSprite(isleBubble('bell2'), 1.0); sp.position.set(pp.x, 1.6, pp.z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0.2 }); save(); return n; }
+const slTest = () => ({ bells: Object.assign({}, slBellS().bell), chains: Object.assign({}, slBellS().chain), mask: gearHas('mask'), flow: SL.inFlow || 0, nuts: SLF.nuts.length, laid: SLF.laid.length, logs: SLF.logs.length, swim: +SL.swim.toFixed(2), can: slCan(), diving: !!SL.dive, shell: state.isle.store.shell || 0, ready: SL_SPOTS.filter((S) => slReady(S)).map((S) => S.id), ring: SL.ring ? SL.ring.visible : false });

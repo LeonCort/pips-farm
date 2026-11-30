@@ -99,7 +99,11 @@ const AREAS = [
   { id: 'l1', chest: { coin: 14, shell: 3 }, chestAt: [3.2, 3.0], i: 2, j: 6, biome: 'pools', cost: { shell: 5, log: 14, stone: 6 }, holes: [[0, 0], [0, 1]], ponds: [[2.1, -2.6, 1.55], [3.9, 1.0, 1.15]] },
   /* Coconut Isle: south of the Rock Pools, joined to them at its north-east corner (holes: the bay). A current runs past its
      south shore, west round the open lagoon to the Landing's beach, and carries its coconuts there (sunlagoon.js) */
-  { id: 'l2', chest: { coin: 18, shell: 4 }, chestAt: [2.4, 1.2], i: 2, j: 9, biome: 'lagoon', cost: { shell: 8, log: 18, berry: 8 }, holes: [[0, 0], [1, 0]] }
+  { id: 'l2', chest: { coin: 18, shell: 4 }, chestAt: [2.4, 1.2], i: 2, j: 9, biome: 'lagoon', cost: { shell: 8, log: 18, berry: 8 }, holes: [[0, 0], [1, 0]] },
+  /* the Mangroves, west of the Landing: tangled trees round a pool of still water (holes), the first sunken bell in it.
+     The Kelp Bank, south of them: a hook of sand round a kelp forest, with two more bells (sunlagoon.js: SL_BELLS) */
+  { id: 'l3', chest: { coin: 16, reed: 2 }, chestAt: [-3.4, -3.2], i: -4, j: 6, biome: 'mangrove', cost: { shell: 6, log: 20, berry: 10 }, holes: [[1, 1]] },
+  { id: 'l4', chest: { coin: 20, shell: 5 }, chestAt: [3.4, -3.0], i: -4, j: 9, biome: 'lagoon', cost: { shell: 10, log: 24, stone: 12 }, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] }
 ];
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -134,8 +138,8 @@ const RAFT = { e: [-14.95, 7.6], w: [-17.05, 16.4], x: -14.95, z: 7.6, on: true 
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
-const BIOME_BEACH = { lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_BEACH = { mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
+const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
