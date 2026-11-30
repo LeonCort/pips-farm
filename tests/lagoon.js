@@ -86,17 +86,19 @@ const path = require('path');
   // the Whale Grotto (whale.js): the Tide Stone shows what is missing; the Coral tide bell gives the little tide bell; hung on
   // the stone it brings the great low tide and the Grotto rises; Glim plays the lullaby, Pip plays it back, the whale wakes
   // and drops the golden conch; then the whale carries Pip to the Landing
-  await go(4.0, 59.8); await p.waitForTimeout(3000);
+  await go(4.4, 60.0); await p.waitForTimeout(3000);
   if (await run('HAS.l8')) bad.push('the Grotto rose without the Coral tide bell');
   if (!((await run('wgTest().need')) > 0.5)) bad.push('the Tide Stone did not show the missing tide bell');
   await run('mons().bell = 1'); await p.waitForTimeout(3000); if (!(await run('wgTest().tb'))) bad.push('no tide bell after the Coral bell was built');
-  await p.waitForTimeout(3000); await go(4.9, 60.25); await p.waitForTimeout(22000); if (!(await run('slTest().grotto'))) bad.push('hanging the tide bell did not raise the Grotto: ' + JSON.stringify(await run('wgTest()')));
-  else { await go(0, 63.6); await p.waitForTimeout(9000); const sh = await run('WG.organ.map((o) => [o.x, o.z])'), tune = await run('WG.tune'); await run('WG.demo = null');
-    for (const k of tune) { await go(sh[k][0], sh[k][1]); await p.waitForTimeout(900); await go(sh[k][0], sh[k][1] + 1.3); await p.waitForTimeout(500); }
+  await p.waitForTimeout(3000); await go(4.3, 58.6); await p.waitForTimeout(22000); if (!(await run('slTest().grotto'))) bad.push('hanging the tide bell did not raise the Grotto: ' + JSON.stringify(await run('wgTest()')));
+  else { await go(1.4, 63.6); await p.waitForTimeout(9000); const sh = await run('WG.organ.map((o) => [o.x, o.z])'), tune = await run('WG.tune'); await run('WG.demo = null');
+    for (const k of tune) { await go(sh[k][0], sh[k][1]); await p.waitForTimeout(900); await go(2.4, 65.9); await p.waitForTimeout(500); }
     await p.waitForTimeout(9000); if (!(await run('slTest().whale'))) bad.push('the lullaby did not wake the whale: ' + JSON.stringify(await run('wgTest()')));
-    await shot('grotto'); await go(1.4, 65.1); await p.waitForTimeout(3000); if (!(await run('wgTest().conch'))) bad.push('no golden conch');
-    await p.waitForTimeout(5000); await go(3.1, 68.4); await p.waitForTimeout(3000); if (!(await run('wgTest().riding'))) bad.push('the whale ride did not start');
-    await p.waitForTimeout(40000); const at = await run('[+pip.position.x.toFixed(1), +pip.position.z.toFixed(1), wgTest().riding]'); if (at[2] || Math.hypot(at[0] - 0.5, at[1] - 32.4) > 1) bad.push('the whale did not bring Pip to the Landing: ' + JSON.stringify(at)); }
+    await shot('grotto'); await go(0.9, 65.1); await p.waitForTimeout(3000); if (!(await run('wgTest().conch'))) bad.push('no golden conch');
+    await p.waitForTimeout(5000); await go(2.8, 71.1); await p.waitForTimeout(3000); if (!(await run('wgTest().riding'))) bad.push('the whale ride did not start');
+    await p.waitForTimeout(40000); const at = await run('[+pip.position.x.toFixed(1), +pip.position.z.toFixed(1), wgTest().riding]'); if (at[2] || Math.hypot(at[0] - 0.5, at[1] - 32.4) > 1) bad.push('the whale did not bring Pip to the Landing: ' + JSON.stringify(at));
+    /* and back again: the conch's ring on the Landing's beach calls it */
+    await p.waitForTimeout(4000); await go(2.3, 31.9); await p.waitForTimeout(45000); const bk = await run('[+pip.position.x.toFixed(1), +pip.position.z.toFixed(1), wgTest().riding]'); if (bk[2] || Math.hypot(bk[0] - 3.2, bk[1] - 70) > 1) bad.push('the whale did not bring Pip back to the Grotto: ' + JSON.stringify(bk)); }
   // the Rock Pools
   await go(13.5, 31.5); await p.waitForTimeout(2000); await shot('pools');
   await go(0, 27); await p.waitForTimeout(2000); await shot('landing');
