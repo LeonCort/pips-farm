@@ -6,15 +6,34 @@
        with many levels never gets long);
      - what the next level does, as the "now -> after" strip (bldHow) or the effect picture (bldEff);
      - one chip per thing it costs. A chip fills like a bar as pieces are paid in; a pale part shows what Pip still has.
-   The hammer sits in the bottom middle of a phone screen, where it covers nothing, and just left of the backpack on bigger
-   screens (Leon, 2026-11-30; first drawn above the backpack), and is only there while a bubble is open. Holding it
+   The hammer sits just left of the backpack on every screen, so all actions are in one thumb corner (Leon, 2026-11-30:
+   the bottom middle was a stretch in landscape on a phone), and is only there while a bubble is open. Holding it
    pays the way the island signs do: pieces jump out of the backpack and fly into their chips, a handful at a time, and
    a ring round the hammer fills. Let go and what was paid stays paid (state.isle.bpaid, per thing and level). When every
    chip is full the upgrade happens. When nothing Pip has is still needed, the hammer goes grey and shakes, the missing
    chip glows and the map opens where it is found.
    The hammer button's full list (bldOpen(null)) keeps its cards in the middle, drawn the same way; there the hammer
    at the bottom of each card is the hold button. */
-const UB = { hold: null, t: 0, fl: [], sel: null, rt: 0, cards: {}, gone: 0 };
+const UB = { hold: null, t: 0, fl: [], sel: null, rt: 0, cards: {}, gone: 0, auto: (() => { try { return localStorage.getItem('pips-autopay') === '1'; } catch (e) { return false; } })() };
+/* paying is something the child does on purpose (Leon, 2026-11-30): gathering is as before, but whenever things go INTO
+   something (an island sign, a bridge, a key, an upgrade, the lava crossings) the hold hammer must be held. The settings
+   page has a switch, "Betala av sig själv", for the old way: signs and upgrades fill by themselves while Pip stands there.
+   It is kept per device (pips-autopay), off by default. */
+function autoPaySet(on) { UB.auto = !!on; try { localStorage.setItem('pips-autopay', on ? '1' : '0'); } catch (e) {} }
+/* may this thing take pieces now? Yes in the auto mode, else only while the hammer is held on it (isle.js signStep, ember.js) */
+const payHeld = (id) => UB.auto || !!(UB.hold && UB.hold.id === id);
+const signShutNow = (s) => (((s.kind === 'bridge' || s.kind === 'lift') && LOOP_KEY[s.A.id] && !lkeys()[LOOP_KEY[s.A.id]]) || (s.kind === 'bridge' && GE.webs.some((w) => w.id === s.A.id)));
+const signGive = (s) => FINDS.concat(KINDS, ['coin']).find((t) => haveN(t) > 0 && signNeed(s, t) > 0);
+const signFrac = (s) => { const c = signCost(s); let a = 0, b = 0; Object.keys(c).forEach((t) => { a += Math.min(c[t], paidN(s, t)); b += c[t]; }); return b ? a / b : 1; };
+/* what the hold hammer works on right now: the open upgrade bubble, else a sign Pip stands at, else a lava crossing */
+function ubTarget() {
+  if (ubWalk() && UB.sel && BLD[UB.sel].cost[bldLv(UB.sel) + 1]) return { id: 'k:' + UB.sel, k: UB.sel };
+  if (rising || building || jobBusy() || enSleep) return null; /* jobBusy: a new square still filling in (jobs.js) */
+  const pp = pip.position, s = signs.find((q) => Math.hypot(pp.x - q.x, pp.z - q.z) <= 0.85 && !signShutNow(q));
+  if (s) return { id: 's:' + s.key, sign: s };
+  const C = typeof emberRingAt === 'function' ? emberRingAt() : null; if (C) return { id: 'e:' + C.id, ember: C };
+  return null;
+}
 const bldPaidN = (k, t) => { const p = state.isle.bpaid && state.isle.bpaid[k]; return p && p.lv === bldLv(k) + 1 ? p[t] || 0 : 0; };
 function bldPaidAdd(k, t, n) { const I = state.isle, lv = bldLv(k) + 1; I.bpaid = I.bpaid || {}; let p = I.bpaid[k]; if (!p || p.lv !== lv) p = I.bpaid[k] = { lv }; p[t] = (p[t] || 0) + n; }
 const ubFlyN = (k, t) => UB.fl.reduce((q, f) => q + (f.k === k && f.t === t ? f.n : 0), 0);
@@ -48,14 +67,12 @@ function ubCss() {
     + '.ubc .cost span.full{border-color:#3f8a3a}.ubc .cost span.full u{background:#bfe3a4}.ubc .cost span img{width:26px;height:26px}.ubc .cost span.bump{animation:h2Bump .25s ease-out}'
     + '.ubc .cost span.want{box-shadow:0 0 0 4px #f4b23a;animation:costTap 1.1s ease-in-out infinite}'
     + '.ubc .go{position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}.ubc .go u{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(242,193,74,.75);z-index:-1}'
-    + '.ubHold{position:fixed;left:calc(50% - 46px);bottom:calc(' + B0 + ' + 8px);width:92px;height:92px;border-radius:50%;border:none;background:none;padding:0;z-index:7;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'
+    + '.ubHold{position:fixed;right:calc(max(14px,env(safe-area-inset-right,0px)) + var(--h2d,100px) + 18px);bottom:calc(' + B0 + ' + var(--h2d,100px)/2 - 46px);width:92px;height:92px;border-radius:50%;border:none;background:none;padding:0;z-index:7;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'
     + '.ubHold[hidden]{display:none}.ubHold svg{position:absolute;left:-8px;top:-8px;width:108px;height:108px;pointer-events:none}'
     + '.ubHold .in{position:absolute;inset:0;border-radius:50%;border:4px solid #22303c;background:#cfc6b4;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;transition:transform .1s}'
     + '.ubHold .in canvas{width:66%;height:66%;pointer-events:none}.ubHold.can .in{background:linear-gradient(#8cc46a,#5f9a48);box-shadow:0 0 0 6px rgba(140,196,106,.35),0 5px 0 #3f6a30}'
     + '.ubHold.can:not(.down) .in{animation:ready 1.4s ease-in-out infinite}.ubHold.down .in{transform:scale(.9)}.ubHold.no .in{animation:invWig .32s ease-out}.ubHold:not(.can) .in canvas{opacity:.65}'
     + '.ubHold.pop{animation:h2Pop .3s ease-out}body.dockOpen .ubHold{display:none}'
-    /* on bigger screens it sits just left of the backpack, so every action is in one corner (Leon, 2026-11-30) */
-    + '@media (min-width:701px) and (min-height:521px){.ubHold{left:auto;right:calc(max(14px,env(safe-area-inset-right,0px)) + var(--h2d,100px) + 18px);bottom:calc(' + B0 + ' + var(--h2d,100px)/2 - 46px)}}'
     + '@media (prefers-reduced-motion: reduce){.ubHold .in,.ubc .cost span.want{animation:none!important}}';
   document.head.appendChild(st);
 }
@@ -85,7 +102,7 @@ function ubCard(k, list) {
       s.addEventListener('click', (e) => { e.stopPropagation(); if (haveN(t) + bldPaidN(k, t) < c[t] && mapHintSpots(t).length) mapOpen(t); });
       ch.chips[t] = { s, h, n }; cost.appendChild(s); });
     card.appendChild(cost);
-    if (list) { const go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.setAttribute('aria-label', 'Håll för att bygga'); go.appendChild(document.createElement('u')); go.appendChild(bldPic('hammer', 96)); ubHoldOn(go, () => k); ch.go = go; card.appendChild(go); }
+    if (list) { const go = document.createElement('button'); go.type = 'button'; go.className = 'go'; go.setAttribute('aria-label', 'Håll för att bygga'); go.appendChild(document.createElement('u')); go.appendChild(bldPic('hammer', 96)); ubHoldOn(go, () => ({ id: 'k:' + k, k })); ch.go = go; card.appendChild(go); }
   } else if (list) { const d = document.createElement('div'); d.className = 'done'; d.textContent = '⭐'; card.appendChild(d); }
   ubChips(k);
   return card;
@@ -116,20 +133,20 @@ function ubFill() {
   UB.place = 0;
 }
 
-/* the hold hammer, bottom middle */
+/* the hold hammer, left of the backpack */
 function ubBtn() {
   if (UB.btn) return UB.btn; ubCss();
   const b = document.createElement('button'); b.type = 'button'; b.className = 'ubHold'; b.hidden = true; b.setAttribute('aria-label', 'Håll för att bygga');
   b.innerHTML = '<svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="54" cy="54" r="48" fill="none" stroke="rgba(255,250,240,.9)" stroke-width="9"/><circle class="ar" cx="54" cy="54" r="48" fill="none" stroke="#f2c23c" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 54 54)"/></svg><span class="in"></span>';
   b.querySelector('.in').appendChild(bldPic('hammer', 96)); document.body.appendChild(b); UB.btn = b; UB.arc = b.querySelector('.ar');
-  ubHoldOn(b, () => (ubWalk() ? UB.sel : null));
+  ubHoldOn(b, ubTarget);
   return b;
 }
-function ubHoldOn(el, keyFn) {
+function ubHoldOn(el, tFn) {
   const up = (e) => { if (UB.hold && UB.hold.el === el) { UB.hold = null; el.classList.remove('down'); } };
-  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); Snd.init(); const k = keyFn(); if (!k || !BLD[k].cost[bldLv(k) + 1]) return;
+  el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); Snd.init(); const T = tFn(); if (!T || (T.k && !BLD[T.k].cost[bldLv(T.k) + 1])) return;
     try { el.setPointerCapture(e.pointerId); } catch (_) {}
-    UB.hold = { k, el, stuck: 0 }; UB.t = 0; el.classList.add('down'); Snd.play('tock', { gain: 0.3, f: 440 }); });
+    UB.hold = Object.assign({ el, stuck: 0 }, T); UB.t = 0; el.classList.add('down'); Snd.play('tock', { gain: 0.3, f: 440 }); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => el.addEventListener(ev, up));
   el.addEventListener('click', (e) => e.stopPropagation()); el.addEventListener('contextmenu', (e) => e.preventDefault());
 }
@@ -137,6 +154,13 @@ function ubHoldOn(el, keyFn) {
 function ubStuck(k, el) {
   const c = BLD[k].cost[bldLv(k) + 1], ch = UB.cards[k]; el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); Snd.play('blip', { gain: 0.2, f: 260 });
   const miss = Object.keys(c).filter((t) => ubNeed(k, t) > 0); if (ch) miss.forEach((t) => ch.chips[t] && ch.chips[t].s.classList.add('want'));
+  const hint = miss.filter((t) => mapHintSpots(t).length).sort((a, b) => (FINDS.indexOf(b) >= 0) - (FINDS.indexOf(a) >= 0));
+  if (hint.length) setTimeout(() => { if (!UB.hold) mapOpen(hint[0]); }, 650);
+}
+/* the same for a sign or a lava crossing: shake, and the map shows where the first missing thing is found */
+function ubStuckAt(T, el) {
+  el.classList.remove('no'); void el.offsetWidth; el.classList.add('no'); Snd.play('blip', { gain: 0.2, f: 260 });
+  const miss = T.ember ? ['crystal'] : costKinds(T.sign).filter((t) => signNeed(T.sign, t) > 0 && haveN(t) <= 0);
   const hint = miss.filter((t) => mapHintSpots(t).length).sort((a, b) => (FINDS.indexOf(b) >= 0) - (FINDS.indexOf(a) >= 0));
   if (hint.length) setTimeout(() => { if (!UB.hold) mapOpen(hint[0]); }, 650);
 }
@@ -161,13 +185,20 @@ function ubStep(dt) {
     BM.row.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
     if (UB.tail) { const tl = Math.max(18, Math.min(w - 48, sx - x - 15)); UB.tail.style.left = Math.round(tl) + 'px'; UB.tail.style.display = sy - h - 24 < 96 ? 'none' : ''; }
   }
-  /* the hold hammer: there while a bubble with something to build is open */
-  const k = walk ? UB.sel : null, want = !!(k && BLD[k].cost[bldLv(k) + 1]);
+  /* the hold hammer: there while Pip is at something to pay into (not in the auto mode, where things fill by themselves) */
+  const T = ubTarget(), want = !!T && !UB.auto;
   if (want === b.hidden) { b.hidden = !want; document.body.classList.toggle('ubOn', want); if (want) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
-  if (want) { b.classList.toggle('can', !!ubGive(k) || bldCan(k)); UB.arc.setAttribute('stroke-dasharray', (2 * Math.PI * 48 * ubFrac(k)).toFixed(1) + ' 999'); }
-  if (!open && UB.hold) UB.hold = null;
+  if (want) { const can = T.k ? !!ubGive(T.k) || bldCan(T.k) : T.sign ? !!signGive(T.sign) : haveN('crystal') >= T.ember.n, fr = T.k ? ubFrac(T.k) : T.sign ? signFrac(T.sign) : (typeof EM !== 'undefined' ? Math.min(1, EM.hold / 0.5) : 0);
+    b.classList.toggle('can', can); UB.arc.setAttribute('stroke-dasharray', (2 * Math.PI * 48 * fr).toFixed(1) + ' 999'); }
+  if (UB.hold && UB.hold.el === b && (!T || T.id !== UB.hold.id)) { UB.hold = null; b.classList.remove('down'); } /* walked off it */
+  if (!open && UB.hold && UB.hold.k && UB.hold.el !== b) UB.hold = null;
+  /* the auto mode: an open upgrade fills by itself, as long as Pip has something for it */
+  if (UB.auto && !UB.hold && T && T.k && ubGive(T.k)) { UB.t -= dt; if (UB.t <= 0) { UB.t = 0.12; ubPay(T.k); } }
   /* paying while held: a handful every 0.12 s, like the signs (no sign takes more than about three seconds) */
-  if (UB.hold) { UB.t -= dt; if (UB.t <= 0) { UB.t = 0.12; const H = UB.hold;
+  if (UB.hold && !UB.hold.k) { const H = UB.hold; /* a sign or a crossing takes pieces itself while held (payHeld); stop when nothing Pip has is needed */
+    if (H.sign && !signGive(H.sign) && !Object.keys(H.sign.fly).some((t) => H.sign.fly[t] > 0) && !signFull(H.sign)) { UB.hold = null; H.el.classList.remove('down'); ubStuckAt(H, H.el); }
+    else if (H.ember && haveN('crystal') < H.ember.n) { UB.hold = null; H.el.classList.remove('down'); ubStuckAt(H, H.el); } }
+  if (UB.hold && UB.hold.k) { UB.t -= dt; if (UB.t <= 0) { UB.t = 0.12; const H = UB.hold;
     if (!ubPay(H.k) && !UB.fl.some((f) => f.k === H.k)) { UB.hold = null; H.el.classList.remove('down'); if (BLD[H.k].cost[bldLv(H.k) + 1] && ubFrac(H.k) >= 1) bldUp(H.k); else ubStuck(H.k, H.el); } } }
   for (let i = UB.fl.length - 1; i >= 0; i--) { const f = UB.fl[i]; f.u += dt / 0.45;
     const ch = UB.cards[f.k] && UB.cards[f.k].chips[f.t], q = ch && ch.s.isConnected ? ch.s.getBoundingClientRect() : null, x1 = q ? q.left + 16 : f.x0, y1 = q ? q.top + q.height / 2 : f.y0 - 200;
@@ -177,6 +208,6 @@ function ubStep(dt) {
       if (bldLv(f.k) < BLD[f.k].max) bldPaidAdd(f.k, f.t, f.n);
       if (ch) { ch.s.classList.remove('bump', 'want'); void ch.s.offsetWidth; ch.s.classList.add('bump'); }
       ubChips(f.k); Snd.play('tock', { gain: 0.4, f: 520 + (bldPaidN(f.k, f.t) % 12) * 40 }); save();
-      if (ubFrac(f.k) >= 1 && !UB.fl.some((g) => g.k === f.k)) { UB.hold = null; b.classList.remove('down'); document.querySelectorAll('.ubc .go.down').forEach((g) => g.classList.remove('down')); bldUp(f.k); } } }
+      if (ubFrac(f.k) >= 1 && !UB.fl.some((g) => g.k === f.k) && (!UB.hold || UB.hold.k === f.k || UB.auto)) { UB.hold = null; b.classList.remove('down'); document.querySelectorAll('.ubc .go.down').forEach((g) => g.classList.remove('down')); bldUp(f.k); } } }
   UB.rt -= dt; if (open && UB.rt <= 0 && !ubBusy()) { UB.rt = 0.3; Object.keys(UB.cards).forEach(ubChips); }
 }
