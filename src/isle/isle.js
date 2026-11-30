@@ -451,6 +451,7 @@ function signStep(s, dt) {
   if (rising || building || giveT > 0 || Math.hypot(pip.position.x - s.x, pip.position.z - s.z) > 0.85) return;
   if (loopSignShut(s)) return; /* the bridge needs its key first (loop.js) */
   if (gearSignShut(s)) return; /* a spider web over the bridge (gear.js) */
+  if (typeof payHeld === 'function' && !payHeld('s:' + s.key)) return; /* pieces only go in while the hold hammer is held (upbub.js), unless the auto mode is on */
   { const f = FINDS.find((q) => haveN(q) > 0 && signNeed(s, q) > 0); /* a find has no piece to fly: it is counted straight onto the sign */
     if (f) { spendN(f, 1); signPaid(s)[f] = paidN(s, f) + 1; giveT = 0.18; s.payT = 1.2; s.bump = 1; drawSign(s); Snd.play('tock', { gain: 0.4, f: 620 + paidN(s, f) * 40 }); save(); if (signFull(s) && !rising && !building) isleBuy(s); return; } }
   const t = KINDS.concat(['coin']).find((q) => haveN(q) > 0 && signNeed(s, q) > 0); if (!t) return;

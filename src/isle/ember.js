@@ -55,6 +55,8 @@ function emberDecor(A, L, base) {
   for (let k = 0; k < 150; k++) { const x = A.cx + (hash(k, 501 + base) - 0.5) * 11.4, z = A.cz + (hash(k, 502 + base) - 0.5) * 11.4; if (emberLava(x, z) < 0.2 || Math.hypot(x - EMBER.cone[0], z - EMBER.cone[1]) < EMBER.cone[2] + 0.2 || nodes.some((q) => Math.abs(q.x - x) < 0.55 && Math.abs(q.z - z) < 0.55)) continue;
     const r = 0.05 + hash(k, 503) * 0.1, q = ico(r, 1, 7300 + k, r * 0.1); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 504) * 6); q.translate(x, r * 0.3, z); L.push(fac(q, (cx, cy, cz, i) => (k % 9 === 0 ? tone('#e8641f', i, 0.5) : shadeY('#2f2a27', cy, 0, 0.12, i + k, 0.5)), 7300 + k)); }
 }
+/* the lava crossing ring Pip stands in, for the hold hammer (upbub.js) */
+function emberRingAt() { if (!HAS.e0 || inCave || typeof EM === 'undefined' || !EM.rings) return null; const pp = pip.position; return EMBER.cross.find((C) => EM.rings[C.id] && Math.hypot(pp.x - C.ring[0], pp.z - C.ring[1]) <= 0.55) || null; }
 function emberStep(dt) {
   if (!EM.g) return; const pp = pip.position;
   if (EM.lavaTex && !reduced) EM.lavaTex.offset.y = -time * 0.07;
@@ -68,6 +70,7 @@ function emberStep(dt) {
     R.sp.position.y = 1.75 + (reduced ? 0 : Math.sin(time * (can ? 4 : 2)) * (can ? 0.09 : 0.04));
     if (Math.hypot(pp.x - C.ring[0], pp.z - C.ring[1]) > 0.55 || enSleep) return; inRing = true;
     if (!can) { if (EM.hold <= 0) { EM.hold = 1.5; Snd.play('blip', { gain: 0.2, f: 300 }); } return; }
+    if (typeof payHeld === 'function' && !payHeld('e:' + C.id)) { EM.hold = 0; return; } /* the crystals go in only while the hold hammer is held (upbub.js), unless the auto mode is on */
     EM.hold += dt; if (EM.hold < 0.5) return; EM.hold = 0;
     /* the crystals go in, the lava hisses and sets */
     spendN('crystal', C.n).forEach((m) => { if (m.parent) m.parent.remove(m); }); emberCool()[C.id] = 1; EMBER.cool[C.id] = 1; sc.remove(R.ring); sc.remove(R.sp); delete EM.rings[C.id];
