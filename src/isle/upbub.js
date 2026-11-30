@@ -28,7 +28,7 @@ const signFrac = (s) => { const c = signCost(s); let a = 0, b = 0; Object.keys(c
 /* what the hold hammer works on right now: the open upgrade bubble, else a sign Pip stands at, else a lava crossing */
 function ubTarget() {
   if (ubWalk() && UB.sel && BLD[UB.sel].cost[bldLv(UB.sel) + 1]) return { id: 'k:' + UB.sel, k: UB.sel };
-  if (rising || building || enSleep) return null;
+  if (rising || building || jobBusy() || enSleep) return null; /* jobBusy: a new square still filling in (jobs.js) */
   const pp = pip.position, s = signs.find((q) => Math.hypot(pp.x - q.x, pp.z - q.z) <= 0.85 && !signShutNow(q));
   if (s) return { id: 's:' + s.key, sign: s };
   const C = typeof emberRingAt === 'function' ? emberRingAt() : null; if (C) return { id: 'e:' + C.id, ember: C };
