@@ -363,7 +363,7 @@ function mineDarkStep(dt) {
   CV.da += ((inCave ? 1 : 0) - CV.da) * Math.min(1, dt * 3); const pp = pip.position, inCath = inCave && pp.z > 50.4;
   CV.dim += ((inCath ? 0.5 : 1) - CV.dim) * Math.min(1, dt * 2);
   if (CV.da < 0.02) { if (CV.cv && CV.cv.style.display !== 'none') CV.cv.style.display = 'none'; return; }
-  if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:' + (document.documentElement.classList.contains('pwa') ? 'max(100%,100lvh,calc(100vh + env(safe-area-inset-top,0px)))' : 'max(100%,100lvh)') + ';pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
+  if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
   const c = CV.cv, x = CV.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
   x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(10,7,22,' + (0.84 * CV.da * CV.dim).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = CV.v, fx = camFocus.x, fz = camFocus.z;

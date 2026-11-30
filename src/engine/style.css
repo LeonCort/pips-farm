@@ -5,10 +5,8 @@ button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 .scene { position: fixed; inset: 0; touch-action: none; }
 /* iPhone: a fixed inset:0 box can stop short of the screen edge (home-screen app, or under Safari's floating bar) and the page colour shows as a strip; the large viewport reaches the physical edge */
 @supports (height: 100lvh) { .scene { bottom: auto; height: max(100%, 100lvh); } }
-/* added to the iPhone home screen (black-translucent status bar), portrait: the page slides up under the status bar but its
-   height stays the screen minus the status bar, which left a band of page colour at the bottom (Leon, 2026-11-30). Grow
-   the scene by the top inset there; in landscape the inset is 0, so nothing changes. html.pwa is set in engine/core.js. */
-@supports (height: 100lvh) { .pwa .scene { height: max(100%, 100lvh, calc(100vh + env(safe-area-inset-top, 0px))); } }
+/* iPhone home-screen app: the status bar is a plain black bar ('black', engine/head.part). With 'black-translucent' iOS 26-27
+   draws the web layer 62 px short of the bottom in portrait (WebKit bug 301994), a band no page code can reach (Leon, 2026-11-30). */
 .scene canvas { width: 100%; height: 100%; display: block; }
 .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(34,48,60,0) 60%, rgba(34,48,60,0.2) 100%); }
 .coins { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; border-radius: 999px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(34,48,60,0.25); pointer-events: none; }
