@@ -6,8 +6,8 @@
        with many levels never gets long);
      - what the next level does, as the "now -> after" strip (bldHow) or the effect picture (bldEff);
      - one chip per thing it costs. A chip fills like a bar as pieces are paid in; a pale part shows what Pip still has.
-   The hammer sits in the bottom middle of a phone screen, where it covers nothing, and just left of the backpack on bigger
-   screens (Leon, 2026-11-30; first drawn above the backpack), and is only there while a bubble is open. Holding it
+   The hammer sits just left of the backpack on every screen, so all actions are in one thumb corner (Leon, 2026-11-30:
+   the bottom middle was a stretch in landscape on a phone), and is only there while a bubble is open. Holding it
    pays the way the island signs do: pieces jump out of the backpack and fly into their chips, a handful at a time, and
    a ring round the hammer fills. Let go and what was paid stays paid (state.isle.bpaid, per thing and level). When every
    chip is full the upgrade happens. When nothing Pip has is still needed, the hammer goes grey and shakes, the missing
@@ -67,14 +67,12 @@ function ubCss() {
     + '.ubc .cost span.full{border-color:#3f8a3a}.ubc .cost span.full u{background:#bfe3a4}.ubc .cost span img{width:26px;height:26px}.ubc .cost span.bump{animation:h2Bump .25s ease-out}'
     + '.ubc .cost span.want{box-shadow:0 0 0 4px #f4b23a;animation:costTap 1.1s ease-in-out infinite}'
     + '.ubc .go{position:relative;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}.ubc .go u{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(242,193,74,.75);z-index:-1}'
-    + '.ubHold{position:fixed;left:calc(50% - 46px);bottom:calc(' + B0 + ' + 8px);width:92px;height:92px;border-radius:50%;border:none;background:none;padding:0;z-index:7;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'
+    + '.ubHold{position:fixed;right:calc(max(14px,env(safe-area-inset-right,0px)) + var(--h2d,100px) + 18px);bottom:calc(' + B0 + ' + var(--h2d,100px)/2 - 46px);width:92px;height:92px;border-radius:50%;border:none;background:none;padding:0;z-index:7;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}'
     + '.ubHold[hidden]{display:none}.ubHold svg{position:absolute;left:-8px;top:-8px;width:108px;height:108px;pointer-events:none}'
     + '.ubHold .in{position:absolute;inset:0;border-radius:50%;border:4px solid #22303c;background:#cfc6b4;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;transition:transform .1s}'
     + '.ubHold .in canvas{width:66%;height:66%;pointer-events:none}.ubHold.can .in{background:linear-gradient(#8cc46a,#5f9a48);box-shadow:0 0 0 6px rgba(140,196,106,.35),0 5px 0 #3f6a30}'
     + '.ubHold.can:not(.down) .in{animation:ready 1.4s ease-in-out infinite}.ubHold.down .in{transform:scale(.9)}.ubHold.no .in{animation:invWig .32s ease-out}.ubHold:not(.can) .in canvas{opacity:.65}'
     + '.ubHold.pop{animation:h2Pop .3s ease-out}body.dockOpen .ubHold{display:none}'
-    /* on bigger screens it sits just left of the backpack, so every action is in one corner (Leon, 2026-11-30) */
-    + '@media (min-width:701px) and (min-height:521px){.ubHold{left:auto;right:calc(max(14px,env(safe-area-inset-right,0px)) + var(--h2d,100px) + 18px);bottom:calc(' + B0 + ' + var(--h2d,100px)/2 - 46px)}}'
     + '@media (prefers-reduced-motion: reduce){.ubHold .in,.ubc .cost span.want{animation:none!important}}';
   document.head.appendChild(st);
 }
@@ -135,7 +133,7 @@ function ubFill() {
   UB.place = 0;
 }
 
-/* the hold hammer, bottom middle */
+/* the hold hammer, left of the backpack */
 function ubBtn() {
   if (UB.btn) return UB.btn; ubCss();
   const b = document.createElement('button'); b.type = 'button'; b.className = 'ubHold'; b.hidden = true; b.setAttribute('aria-label', 'Håll för att bygga');
