@@ -15,6 +15,7 @@ rules.js
 ../engine/fx.js
 ../engine/base.js
 world.js
+jobs.js
 isle.js
 tiers.js
 build.js
@@ -92,6 +93,7 @@ snowfx.js
 hud2.js
 menu2.js
 upbub.js
+risefx.js
 ../engine/input.js
 ../engine/loop.js
 step.js

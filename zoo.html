@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Pips gård">
 <meta name="theme-color" content="#a5bf66">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -21,6 +21,8 @@ button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 .scene { position: fixed; inset: 0; touch-action: none; }
 /* iPhone: a fixed inset:0 box can stop short of the screen edge (home-screen app, or under Safari's floating bar) and the page colour shows as a strip; the large viewport reaches the physical edge */
 @supports (height: 100lvh) { .scene { bottom: auto; height: max(100%, 100lvh); } }
+/* iPhone home-screen app: the status bar is a plain black bar ('black', engine/head.part). With 'black-translucent' iOS 26-27
+   draws the web layer 62 px short of the bottom in portrait (WebKit bug 301994), a band no page code can reach (Leon, 2026-11-30). */
 .scene canvas { width: 100%; height: 100%; display: block; }
 .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(34,48,60,0) 60%, rgba(34,48,60,0.2) 100%); }
 .coins { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; border-radius: 999px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(34,48,60,0.25); pointer-events: none; }
@@ -817,7 +819,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261130193104">
+<meta name="app-ver" content="20261130225501">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1132,6 +1134,8 @@ window.PIPS_SFX={"hen":"//MwxAAN6IZ4VUlIAACELgP/7mjRtsKICAKAgCAoYhCCAgFAIAgCAGwT
 <script>
 (function () {
 'use strict';
+/* running as a home-screen app (iPhone/iPad): html.pwa, for styles that only apply there */
+try { if (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches)) document.documentElement.classList.add('pwa'); } catch (e) {}
 /* remember where the child last played in the main game (the farm or the island, which share one story through the boat), so
    "Fortsätt" on the start page goes straight back there (Leon, 2026-11-30). The side modes (Sandlåda, Hela ön, ...) have
    their own saves and their own buttons, so they never take over Fortsätt and the real game is always one tap away. */
@@ -1535,54 +1539,82 @@ let ground, GMASK = null; /* GMASK: road kind per mask pixel */
 }
 /* world (x, z) to texture pixels: the farm ground is 58 x 40 */
 const GX = (x, W) => (x - GRX0) / GRW * W, GZ = (z, H) => (z - GRZ0) / GRH * H;
-function paintGroundTex() {
-  const GN = ISL.detN || 1, MW = ISL.maskW || 1024, MH = ISL.maskH || 512, /* a game with a bigger world asks for bigger textures and more strokes (the island game) */ mc = document.createElement('canvas'); mc.width = MW; mc.height = MH; const mx = mc.getContext('2d'), id = mx.createImageData(MW, MH), K = new Uint8Array(MW * MH);
-  for (let py = 0; py < MH; py++) for (let px = 0; px < MW; px++) {
+function paintGroundTex(R) { const g = paintGroundJob(R); while (!g.next().done); }
+/* send a part of a canvas texture to the graphics card (texSubImage2D) instead of all of it: the island's ground textures are
+   2048 and 3072 pixels square, and sending one whole takes tens of ms on a tablet. Falls back to a whole upload for big parts. */
+const TEXSUB = { c: null, v: null };
+function texSub(tex, cv, x, y, w, h) {
+  x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(cv.width - x, Math.ceil(w)); h = Math.min(cv.height - y, Math.ceil(h)); if (w <= 0 || h <= 0) return;
+  const ok = typeof renderer !== 'undefined' && renderer.copyTextureToTexture && tex.version > 0 && renderer.properties.get(tex).__webglTexture;
+  if (!ok || w * h > cv.width * cv.height * 0.4) { tex.needsUpdate = true; return; }
+  const c = TEXSUB.c || (TEXSUB.c = document.createElement('canvas')); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h);
+  const s = new T.CanvasTexture(c); s.flipY = tex.flipY; renderer.copyTextureToTexture(TEXSUB.v || (TEXSUB.v = new T.Vector2()), s, tex); s.dispose(); }
+/* the ground's two textures. With R ([x0, z0, x1, z1] in metres) only that box is painted again, on the textures there are
+   (the island when land rises): every stroke is placed by its number, so drawing just the ones that reach into the box,
+   clipped to it, gives the same picture as painting it all. As a job it stops now and then (yield), so the island can
+   spread it over frames (isle jobs.js); paintGroundTex runs it to the end at once. */
+function* paintGroundJob(R) {
+  const GN = ISL.detN || 1, MW = ISL.maskW || 1024, MH = ISL.maskH || 512; /* a game with a bigger world asks for bigger textures and more strokes (the island game) */
+  /* painting it all again: free the old texture and its canvas first, or each repaint keeps tens of MB that a tablet never gets back */
+  const freeTex = (t) => { if (t && t.isTexture) { const im = t.image; t.dispose(); if (im && im.getContext) { im.width = 1; im.height = 1; } } };
+  const part = !!(R && GU.mask.value && GU.det.value && GU.detC && GMASK);
+  const mc = part ? GU.mask.value.image : document.createElement('canvas'); if (!part) { mc.width = MW; mc.height = MH; } const mx = mc.getContext('2d'), K = part ? GMASK.K : new Uint8Array(MW * MH);
+  /* I: the mask pixels to paint; B: a few more round it, so the blur at I's edge sees the real mask */
+  const ev = (v) => v & ~1, I = part ? [ev(Math.max(0, Math.floor(GX(R[0], MW)) - 6)), ev(Math.max(0, Math.floor(GZ(R[1], MH)) - 6)), ev(Math.min(MW, Math.ceil(GX(R[2], MW)) + 8)), ev(Math.min(MH, Math.ceil(GZ(R[3], MH)) + 8))] : [0, 0, MW, MH];
+  const B = part ? [Math.max(0, I[0] - 16), Math.max(0, I[1] - 16), Math.min(MW, I[2] + 16), Math.min(MH, I[3] + 16)] : I, bw = B[2] - B[0], bh = B[3] - B[1];
+  const oc = part ? document.createElement('canvas') : mc; if (part) { oc.width = bw; oc.height = bh; } const ox = oc.getContext('2d'), id = ox.createImageData(bw, bh);
+  for (let py = B[1]; py < B[3]; py++) { for (let px = B[0]; px < B[2]; px++) {
     const x = (px + 0.5) / MW * GRW + GRX0, z = (py + 0.5) / MH * GRH + GRZ0;
     const wx = x + Math.sin(z * 2.3 + x * 0.7) * 0.09 + Math.sin(z * 5.1) * 0.04, wz = z + Math.sin(x * 2.1 - z * 0.5) * 0.09 + Math.sin(x * 4.7) * 0.04;
-    const k = (ISL.roadShow ? ISL.roadShow(x, z) : isleD(x, z) < 0.99 && (!ISL.roadOk || ISL.roadOk(x, z))) ? roadKind(wx, wz) : 0, o = (py * MW + px) * 4; K[py * MW + px] = k;
+    const k = (ISL.roadShow ? ISL.roadShow(x, z) : isleD(x, z) < 0.99 && (!ISL.roadOk || ISL.roadOk(x, z))) ? roadKind(wx, wz) : 0, o = ((py - B[1]) * bw + px - B[0]) * 4; K[py * MW + px] = k;
     id.data[o] = k === 1 ? 255 : 0; id.data[o + 1] = k === 2 ? 255 : 0; id.data[o + 3] = 255;
-  }
-  mx.putImageData(id, 0, 0); GMASK = { K, W: MW, H: MH };
+  } if (part && (py & 15) === 15) yield; }
+  ox.putImageData(id, 0, 0); GMASK = { K, W: MW, H: MH };
   /* a softer edge for a game whose mask is coarse for its world (the island): down to half size and up again, which blurs the stair steps (no canvas filter: tablets lack it) */
-  if (ISL.maskSoft) { const t = document.createElement('canvas'); t.width = MW >> 1; t.height = MH >> 1; const tx = t.getContext('2d'); tx.imageSmoothingEnabled = true; tx.drawImage(mc, 0, 0, MW >> 1, MH >> 1); mx.imageSmoothingEnabled = true; mx.drawImage(t, 0, 0, MW, MH); t.width = t.height = 1; }
+  if (ISL.maskSoft) { const t = document.createElement('canvas'); t.width = bw >> 1; t.height = bh >> 1; const tx = t.getContext('2d'); tx.imageSmoothingEnabled = true; tx.drawImage(oc, 0, 0, bw >> 1, bh >> 1); ox.imageSmoothingEnabled = true; ox.drawImage(t, 0, 0, bw, bh); t.width = t.height = 1; }
+  if (part) { mx.drawImage(oc, I[0] - B[0], I[1] - B[1], I[2] - I[0], I[3] - I[1], I[0], I[1], I[2] - I[0], I[3] - I[1]); oc.width = oc.height = 1; mx.save(); mx.beginPath(); mx.rect(I[0], I[1], I[2] - I[0], I[3] - I[1]); mx.clip(); yield; }
+  const inM = (px, py, m) => px >= I[0] - m && py >= I[1] - m && px < I[2] + m && py < I[3] + m;
   /* overgrown edges: grass blades reaching from the verge onto the dirt */
   mx.strokeStyle = '#000'; mx.lineWidth = 1.3; mx.lineCap = 'round'; mx.beginPath();
-  for (let i = 0; i < 26000 * GN; i++) { const px = Math.floor(hash(i, 3.1) * MW), py = Math.floor(hash(i, 5.7) * MH), k = K[py * MW + px]; if (k !== 1) continue;
+  for (let i = 0; i < 26000 * GN; i++) { if (part && i % 12000 === 11999) yield; const px = Math.floor(hash(i, 3.1) * MW), py = Math.floor(hash(i, 5.7) * MH); if (part && !inM(px, py, 8)) continue; const k = K[py * MW + px]; if (k !== 1) continue;
     let gx = 0, gy = 0; for (const [dx, dy] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { const qx = px + dx, qy = py + dy; if (qx >= 0 && qy >= 0 && qx < MW && qy < MH && K[qy * MW + qx] === 0) { gx += dx; gy += dy; } }
     if (!gx && !gy) continue; const l = Math.hypot(gx, gy) || 1, L = 2 + hash(i, 9.1) * 3.5, a = (hash(i, 2.2) - 0.5) * 1.2, ux = -gx / l, uy = -gy / l, ca = Math.cos(a), sa = Math.sin(a);
     mx.moveTo(px + gx / l * 1.5, py + gy / l * 1.5); mx.lineTo(px + (ux * ca - uy * sa) * L, py + (ux * sa + uy * ca) * L); }
   mx.stroke();
-  /* painting again (the island does when land rises): free the old texture and its canvas first, or each repaint keeps tens of MB that a tablet never gets back */
-  const freeTex = (t) => { if (t && t.isTexture) { const im = t.image; t.dispose(); if (im && im.getContext) { im.width = 1; im.height = 1; } } };
-  freeTex(GU.mask.value);
-  const mt = new T.CanvasTexture(mc); mt.flipY = false; mt.anisotropy = 4; GU.mask.value = mt;
+  if (part) { mx.restore(); texSub(GU.mask.value, mc, I[0], I[1], I[2] - I[0], I[3] - I[1]); yield; }
+  else { freeTex(GU.mask.value); const mt = new T.CanvasTexture(mc); mt.flipY = false; mt.anisotropy = 4; GU.mask.value = mt; }
   /* detail: a multiplier (white = unchanged) with painted grass strokes, pebbles, cobbles and fallen leaves */
-  const DW = ISL.detW || 2048, DH = ISL.detH || 1024, dc = document.createElement('canvas'); dc.width = DW; dc.height = DH; const d = dc.getContext('2d');
-  d.fillStyle = '#e8e8e8'; d.fillRect(0, 0, DW, DH);
+  const DW = ISL.detW || 2048, DH = ISL.detH || 1024, dc = part ? GU.detC : document.createElement('canvas'); if (!part) { dc.width = DW; dc.height = DH; } const d = dc.getContext('2d');
+  const D = part ? [Math.floor(I[0] * DW / MW), Math.floor(I[1] * DH / MH), Math.ceil(I[2] * DW / MW), Math.ceil(I[3] * DH / MH)] : [0, 0, DW, DH];
+  const inD = (x, y, m) => !part || (x >= D[0] - m && y >= D[1] - m && x < D[2] + m && y < D[3] + m);
+  if (part) { d.save(); d.beginPath(); d.rect(D[0], D[1], D[2] - D[0], D[3] - D[1]); d.clip(); }
+  d.fillStyle = '#e8e8e8'; d.fillRect(D[0], D[1], D[2] - D[0], D[3] - D[1]);
   const kAt = (px, py) => K[Math.min(MH - 1, Math.max(0, Math.floor(py / DH * MH))) * MW + Math.min(MW - 1, Math.max(0, Math.floor(px / DW * MW)))];
   /* soft blotches so big lawns are not flat */
-  for (let i = 0; i < 900 * GN; i++) { const x = hash(i, 11.1) * DW, y = hash(i, 12.3) * DH, r = 14 + hash(i, 13.7) * 40, v = hash(i, 14.9) > 0.5; const g = d.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, v ? 'rgba(255,255,240,0.35)' : 'rgba(150,160,120,0.22)'); g.addColorStop(1, 'rgba(232,232,232,0)'); d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 900 * GN; i++) { const x = hash(i, 11.1) * DW, y = hash(i, 12.3) * DH, r = 14 + hash(i, 13.7) * 40; if (!inD(x, y, r + 2)) continue; const v = hash(i, 14.9) > 0.5; const g = d.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, v ? 'rgba(255,255,240,0.35)' : 'rgba(150,160,120,0.22)'); g.addColorStop(1, 'rgba(232,232,232,0)'); d.fillStyle = g; d.fillRect(x - r, y - r, r * 2, r * 2); }
   /* grass strokes, batched by shade */
   const SH = ['rgba(255,255,236,0.7)', 'rgba(250,255,225,0.55)', 'rgba(185,198,150,0.45)', 'rgba(160,176,128,0.4)'];
-  SH.forEach((c, si) => { d.strokeStyle = c; d.lineWidth = si < 2 ? 1.4 : 1.6; d.lineCap = 'round'; d.beginPath();
-    for (let i = 0; i < 11000 * GN; i++) { const x = hash(i, 21.3 + si) * DW, y = hash(i, 22.9 + si) * DH; if (kAt(x, y)) continue; const L = 3 + hash(i, 23.1 + si) * 6, a = -1.57 + (hash(i, 24.7 + si) - 0.5) * 1.1; d.moveTo(x, y); d.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + 1.5, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); }
-    d.stroke(); });
+  for (let si = 0; si < SH.length; si++) { const c = SH[si]; d.strokeStyle = c; d.lineWidth = si < 2 ? 1.4 : 1.6; d.lineCap = 'round'; d.beginPath();
+    for (let i = 0; i < 11000 * GN; i++) { if (part && i % 12000 === 11999) yield; const x = hash(i, 21.3 + si) * DW, y = hash(i, 22.9 + si) * DH; if (!inD(x, y, 12) || kAt(x, y)) continue; const L = 3 + hash(i, 23.1 + si) * 6, a = -1.57 + (hash(i, 24.7 + si) - 0.5) * 1.1; d.moveTo(x, y); d.quadraticCurveTo(x + Math.cos(a) * L * 0.5 + 1.5, y + Math.sin(a) * L * 0.5, x + Math.cos(a) * L, y + Math.sin(a) * L); }
+    d.stroke(); }
+  if (part) yield;
   /* the verge: a little darker where grass meets the path (reads like ambient shade) */
   d.fillStyle = 'rgba(120,130,90,0.16)';
-  for (let i = 0; i < 30000 * GN; i++) { const x = hash(i, 31.3) * DW, y = hash(i, 32.9) * DH; if (kAt(x, y)) continue; if (kAt(x + 7, y) || kAt(x - 7, y) || kAt(x, y + 7) || kAt(x, y - 7)) { d.beginPath(); d.arc(x, y, 3 + hash(i, 33.3) * 3, 0, 6.283); d.fill(); } }
+  for (let i = 0; i < 30000 * GN; i++) { if (part && i % 12000 === 11999) yield; const x = hash(i, 31.3) * DW, y = hash(i, 32.9) * DH; if (!inD(x, y, 8) || kAt(x, y)) continue; if (kAt(x + 7, y) || kAt(x - 7, y) || kAt(x, y + 7) || kAt(x, y - 7)) { d.beginPath(); d.arc(x, y, 3 + hash(i, 33.3) * 3, 0, 6.283); d.fill(); } }
   /* dirt: speckles and pebbles */
-  for (let i = 0; i < 40000 * GN; i++) { const x = hash(i, 41.3) * DW, y = hash(i, 42.9) * DH; if (kAt(x, y) !== 1) continue; const big = hash(i, 43.3) > 0.93, r = big ? 1.4 + hash(i, 44.1) * 1.6 : 0.8 + hash(i, 44.1) * 1.2;
+  for (let i = 0; i < 40000 * GN; i++) { if (part && i % 12000 === 11999) yield; const x = hash(i, 41.3) * DW, y = hash(i, 42.9) * DH; if (!inD(x, y, 6) || kAt(x, y) !== 1) continue; const big = hash(i, 43.3) > 0.93, r = big ? 1.4 + hash(i, 44.1) * 1.6 : 0.8 + hash(i, 44.1) * 1.2;
     if (big) { d.fillStyle = 'rgba(110,95,80,0.5)'; d.beginPath(); d.ellipse(x + 0.8, y + 1, r * 1.2, r, 0, 0, 6.283); d.fill(); d.fillStyle = hash(i, 45.1) > 0.5 ? '#f6f2ee' : '#d8d4d6'; d.beginPath(); d.ellipse(x, y, r * 1.2, r, hash(i, 46.2) * 3, 0, 6.283); d.fill(); }
     else { d.fillStyle = hash(i, 45.1) > 0.5 ? 'rgba(255,255,255,0.6)' : 'rgba(150,130,110,0.4)'; d.fillRect(x, y, r, r); } }
   /* cobbles: hand-laid stones of mixed sizes and shades, fanned in rings round the plaza and in staggered rows along the street,
      with dark joints, the odd sunken or missing stone (dirt or moss showing) and a light top edge on each */
   { const C = 0.21, gX = (x) => (x - GRX0) / GRW * DW, gZ = (z) => (z - GRZ0) / GRH * DH;
     /* joints first: dark, a little brown in places and green in others */
-    for (let py = 0; py < DH; py += 3) for (let px = 0; px < DW; px += 3) if (kAt(px, py) === 2) { const t = hash(Math.floor(px / 40), Math.floor(py / 40), 7);
-      d.fillStyle = t > 0.8 ? 'rgba(124,136,96,0.55)' : t > 0.55 ? 'rgba(140,120,104,0.55)' : 'rgba(146,134,126,0.52)'; d.beginPath(); d.moveTo(px + 2.8, py); d.arc(px, py, 2.8, 0, 6.283); d.fill(); }
+    if (part) yield;
+    const cy0 = part ? Math.max(0, Math.floor((D[1] - 6) / 3) * 3) : 0, cy1 = part ? Math.min(DH, D[3] + 6) : DH, cx0 = part ? Math.max(0, Math.floor((D[0] - 6) / 3) * 3) : 0, cx1 = part ? Math.min(DW, D[2] + 6) : DW;
+    for (let py = cy0; py < cy1; py += 3) { if (part && py % 60 === 0) yield; for (let px = cx0; px < cx1; px += 3) if (kAt(px, py) === 2) { const t = hash(Math.floor(px / 40), Math.floor(py / 40), 7);
+      d.fillStyle = t > 0.8 ? 'rgba(124,136,96,0.55)' : t > 0.55 ? 'rgba(140,120,104,0.55)' : 'rgba(146,134,126,0.52)'; d.beginPath(); d.moveTo(px + 2.8, py); d.arc(px, py, 2.8, 0, 6.283); d.fill(); } }
     const TONES = [[251, 246, 240], [240, 232, 224], [228, 220, 214], [246, 238, 226], [232, 234, 236], [214, 206, 198], [255, 250, 244]];
-    const stone = (x, z, lx, lz, rot, i) => { if (kAt(gX(x), gZ(z)) !== 2) return; const h = hash(i, 3.3);
+    const stone = (x, z, lx, lz, rot, i) => { if (!inD(gX(x), gZ(z), 30) || kAt(gX(x), gZ(z)) !== 2) return; const h = hash(i, 3.3);
       if (h < 0.035) { d.fillStyle = hash(i, 4.4) > 0.5 ? 'rgba(96,112,64,0.7)' : 'rgba(118,96,78,0.7)'; ell(x, z, lx * 0.8, lz * 0.8, rot, i); return; } /* missing: moss or bare dirt */
       const tn = TONES[Math.floor(hash(i, 5.5) * TONES.length)], k = h < 0.09 ? 0.86 : 1; /* a few sunken, darker stones */
       d.fillStyle = 'rgb(' + Math.round(tn[0] * k) + ',' + Math.round(tn[1] * k) + ',' + Math.round(tn[2] * k) + ')'; ell(x, z, lx, lz, rot, i);
@@ -1600,22 +1632,27 @@ function paintGroundTex() {
       let a = a0; for (let j = 0; j < n; j++) { id++; const da = ws[j] / tot * 6.2832, aa = a + da / 2, rr = r + (hash(id, 2.7) - 0.5) * 0.04; a += da;
         stone(Math.cos(aa) * rr, Math.sin(aa) * rr, da * r * 0.49, C * (0.43 + hash(id, 3.1) * 0.1), aa + 1.5708 + (hash(id, 3.7) - 0.5) * 0.25, id); } }
     /* the street and anywhere else: staggered rows of stones of mixed lengths, now and then a big flag across two rows */
-    for (let z = -20 + C / 2, row = 0; z < 20; z += C, row++) { let x = -29 + hash(row, 4.1) * C;
+    for (let z = -20 + C / 2, row = 0; z < 20; z += C, row++) { let x = -29 + hash(row, 4.1) * C; if (part && row % 40 === 39) yield;
       while (x < 29) { id++; const big = hash(id, 4.7) > 0.94, L = big ? C * (1.6 + hash(id, 4.9) * 0.5) : C * (0.6 + hash(id, 5.1) * 0.9), cx = x + L / 2, cz = z + (hash(id, 5.3) - 0.5) * C * 0.15;
         if (Math.hypot(cx, cz) > 3.45) stone(cx, cz, L * 0.48, (big ? C * 0.58 : C * 0.46) * (0.88 + hash(id, 5.7) * 0.22), (hash(id, 5.9) - 0.5) * 0.18, id);
         x += L + C * 0.05; } } }
   /* fallen leaves */
   const LV = ['#e8a050', '#d97a3a', '#e9c060', '#c8643a'];
-  for (let i = 0; i < 700 * GN; i++) { const x = hash(i, 51.3) * DW, y = hash(i, 52.9) * DH; if (hash(i, 50.1) > 0.35 && !kAt(x, y)) continue; d.fillStyle = LV[i % 4]; d.save(); d.translate(x, y); d.rotate(hash(i, 53.3) * 6.283); d.beginPath(); d.ellipse(0, 0, 3.2, 1.6, 0, 0, 6.283); d.fill(); d.restore(); }
+  for (let i = 0; i < 700 * GN; i++) { const x = hash(i, 51.3) * DW, y = hash(i, 52.9) * DH; if (!inD(x, y, 6) || (hash(i, 50.1) > 0.35 && !kAt(x, y))) continue; d.fillStyle = LV[i % 4]; d.save(); d.translate(x, y); d.rotate(hash(i, 53.3) * 6.283); d.beginPath(); d.ellipse(0, 0, 3.2, 1.6, 0, 0, 6.283); d.fill(); d.restore(); }
+  if (part) { d.restore(); texSub(GU.det.value, dc, D[0], D[1], D[2] - D[0], D[3] - D[1]); return [D[0] / DW * GRW + GRX0, D[1] / DH * GRH + GRZ0, D[2] / DW * GRW + GRX0, D[3] / DH * GRH + GRZ0]; }
   freeTex(GU.det.value);
   const dt = new T.CanvasTexture(dc); dt.flipY = false; dt.anisotropy = 4; GU.det.value = dt; GU.detC = dc;
 }
 /* contact shade: soft dark pools painted under trees, houses and props once the world is built (a cheap stand-in for ambient occlusion) */
-function groundShade(list) {
-  if (!GU.detC) return; const d = GU.detC.getContext('2d'), W = GU.detC.width, H = GU.detC.height; d.save(); d.globalCompositeOperation = 'multiply';
+/* shade pools on the detail texture. clip ([x0, z0, x1, z1] in metres): draw only inside it (painting a box again).
+   Only the part that changed is sent to the graphics card (texSub). */
+function groundShade(list, clip) {
+  if (!GU.detC || !list.length) return; const d = GU.detC.getContext('2d'), W = GU.detC.width, H = GU.detC.height; let x0 = W, y0 = H, x1 = 0, y1 = 0;
+  d.save(); if (clip) { const cx0 = GX(clip[0], W), cy0 = GZ(clip[1], H); d.beginPath(); d.rect(cx0, cy0, GX(clip[2], W) - cx0, GZ(clip[3], H) - cy0); d.clip(); } d.globalCompositeOperation = 'multiply';
   list.forEach(([x, z, rx, rz, k]) => { const px = GX(x, W), py = GZ(z, H), sx = rx / GRW * W, sz = rz / GRH * H, r = Math.max(sx, sz); if (r < 1) return;
+    x0 = Math.min(x0, px - r - 2); y0 = Math.min(y0, py - r - 2); x1 = Math.max(x1, px + r + 2); y1 = Math.max(y1, py + r + 2);
     d.save(); d.translate(px, py); d.scale(sx / r, sz / r); const g = d.createRadialGradient(0, 0, r * 0.15, 0, 0, r); const a = k == null ? 0.42 : k; g.addColorStop(0, 'rgba(70,80,60,' + a + ')'); g.addColorStop(0.6, 'rgba(120,130,100,' + a * 0.45 + ')'); g.addColorStop(1, 'rgba(255,255,255,0)'); d.fillStyle = g; d.beginPath(); d.arc(0, 0, r, 0, 6.283); d.fill(); d.restore(); });
-  d.restore(); GU.det.value.needsUpdate = true;
+  d.restore(); if (x1 > x0) texSub(GU.det.value, GU.detC, x0, y0, x1 - x0, y1 - y0);
 }
 const SEAW = ISL.sea || 160; /* how wide the sea is (a game with a bigger world asks for more) */
 let wg = new T.PlaneGeometry(SEAW, SEAW, Math.round(SEAW * 0.35), Math.round(SEAW * 0.35)); wg.rotateX(-Math.PI / 2);
@@ -2683,12 +2720,15 @@ let skyT = 0, timeHold = false;
    follows whatever coast the game has), and paints it again when the land changes (seaShoreDirty, the island's squares). */
 const SEA = { t: { value: 0 }, amp: { value: 1 }, chop: { value: 0 }, shore: { value: null }, foam: { value: 1 }, hole: { value: new T.Vector4(1e6, 1e6, 0, 0) }, /* hole: x, z, half width, half depth of a box where the sea is not drawn (a pit cut into the land: the sea lies under all land) */ N: SEAW > 160 ? 512 : 384, far: 8, lo: wg, hi: null, low: null, dirty: 1, wait: 0 };
 function seaShoreDirty() { try { SEA.dirty = 1; } catch (e) {} } /* may be called while the page is still loading: the first paint comes anyway */
-function seaShore() {
-  const N = SEA.N, K = 6, /* the island game's coast: isleD is 1 + metres / 6; an oval coast is measured by its slope */ c = SEA.cv || (SEA.cv = document.createElement('canvas')); c.width = c.height = N;
-  const x = c.getContext('2d'), im = x.createImageData(N, N), D = im.data;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const wx = ((i + 0.5) / N - 0.5) * SEAW, wz = ((j + 0.5) / N - 0.5) * SEAW, d0 = isleD(wx, wz), m = ISL.d ? (d0 - 1.0375) * K : (d0 - 1.0375) / Math.max(0.02, Math.hypot(isleD(wx + 0.5, wz) - d0, isleD(wx, wz + 0.5) - d0) * 2), o = (j * N + i) * 4; /* metres out from the water's edge */
-    D[o] = D[o + 1] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 3] = 255; }
-  x.putImageData(im, 0, 0);
+/* rows: paint this many rows now and go on next time (the land rising: the whole map took ~40 ms in one frame); none = all */
+function seaShore(rows) {
+  const N = SEA.N, K = 6, /* the island game's coast: isleD is 1 + metres / 6; an oval coast is measured by its slope */ c = SEA.cv || (SEA.cv = document.createElement('canvas'));
+  if (!SEA.job) { if (c.width !== N) { c.width = c.height = N; } SEA.job = { j: 0, im: c.getContext('2d').createImageData(N, N) }; }
+  const J = SEA.job, D = J.im.data, end = rows ? Math.min(N, J.j + rows) : N;
+  for (; J.j < end; J.j++) { const j = J.j; for (let i = 0; i < N; i++) { const wx = ((i + 0.5) / N - 0.5) * SEAW, wz = ((j + 0.5) / N - 0.5) * SEAW, d0 = isleD(wx, wz), m = ISL.d ? (d0 - 1.0375) * K : (d0 - 1.0375) / Math.max(0.02, Math.hypot(isleD(wx + 0.5, wz) - d0, isleD(wx, wz + 0.5) - d0) * 2), o = (j * N + i) * 4; /* metres out from the water's edge */
+    D[o] = D[o + 1] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 3] = 255; } }
+  if (J.j < N) return; SEA.job = null;
+  c.getContext('2d').putImageData(J.im, 0, 0);
   if (SEA.shore.value) SEA.shore.value.needsUpdate = true; else { const t = new T.CanvasTexture(c); t.flipY = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; SEA.shore.value = t; }
 }
 if (typeof water !== 'undefined' && water.material && water.material.isMeshStandardMaterial) {
@@ -2722,7 +2762,8 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;
-  if (SEA.dirty) { SEA.wait -= dt; if (SEA.wait <= 0) { SEA.dirty = 0; SEA.wait = 1.2; seaShore(); } } /* at most one repaint in a while: the land rises over a second or two */
+  if (SEA.job) seaShore(SEA.N >> 3); /* a repaint under way: an eighth a frame */
+  else if (SEA.dirty) { SEA.wait -= dt; if (SEA.wait <= 0) { SEA.dirty = 0; SEA.wait = 1.2; seaShore(SEA.shore.value ? SEA.N >> 3 : 0); } } /* at most one repaint in a while: the land rises over a second or two; the first one all at once */
   if (SEA.low !== gfxLow || SEA.lv !== gfxLv) { SEA.low = gfxLow; SEA.lv = gfxLv;
     if (!gfxLow && !SEA.hi) { let g = new T.PlaneGeometry(SEAW, SEAW, Math.round(SEAW * 0.8), Math.round(SEAW * 0.8)); g.rotateX(-Math.PI / 2);
       SEA.hi = fac(g, (cx, cy, cz, i) => { const d = ISL.d ? 16 * clamp((ISL.d(cx, cz) - 1) / 1.3, 0, 2) : Math.hypot(cx / 1.6, cz) * 0.8; return tone(d < 16 ? PAL.seaShallow : d < 28 ? PAL.sea : PAL.seaDeep, i, 0.9); }); }
