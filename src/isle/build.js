@@ -17,7 +17,7 @@ const bldKeys = () => ['tent', 'fire', 'dog'].concat(forgeUp() ? toolKeys() : []
 const bldLv = (k) => (state.isle && state.isle.bld && state.isle.bld[k]) || 1;
 const enMax = () => [0, 100, 130, 160][bldLv('tent')] + xpEn() + (state.isle.folk && state.isle.folk.knitter >= 3 ? 25 : 0); /* the knitter's quilt */
 const enRegen = () => [0, 0.2, 0.33, 0.5][bldLv('fire')];
-const bldCan = (k) => { const c = BLD[k].cost[bldLv(k) + 1]; return !!c && Object.keys(c).every((t) => haveN(t) >= c[t]); };
+const bldCan = (k) => { const c = BLD[k].cost[bldLv(k) + 1]; return !!c && Object.keys(c).every((t) => haveN(t) + bldPaidN(k, t) >= c[t]); }; /* what was already paid in by holding the hammer counts (upbub.js) */
 let bldPop = null;
 
 /* ---- how the tent and the campfire look at each level ---- */
@@ -87,6 +87,7 @@ function bldStep(dt) {
   /* Pip walks round the tent, not through it */
   if (!enSleep) { const r = [0, 0.7, 0.92, 1.05][bldLv('tent')], dx = pip.position.x - TENT.x, dz = pip.position.z - TENT.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { pip.position.x = TENT.x + dx / d * r; pip.position.z = TENT.z + dz / d * r; } }
   bldT -= dt; if (bldT <= 0) { bldT = 0.5; bldBadge(); }
+  if (typeof ubStep === 'function') ubStep(dt);
   /* cards opened at a spot (anvil, oven, bench, rings) close by themselves when Pip walks away from it (Leon, 2026-11-28) */
   if (BM.at && BM.menu && !BM.menu.hidden && Math.hypot(pip.position.x - BM.at.x, pip.position.z - BM.at.z) > BM.at.r) { BM.menu.hidden = true; BM.at = null; Snd.play('tock', { gain: 0.25, f: 380 }); }
 }
@@ -96,7 +97,7 @@ let bldT = 0;
 const BM = {};
 /* open the cards; at = [x, z] of the spot that opened them, or nothing for the hammer button. Spot cards let taps through
    to the world, so a child can simply walk Pip away, and they close once Pip is out of reach of the spot. */
-function bldOpen(keys, at) { BM.keys = keys; BM.at = at ? { x: at[0], z: at[1], r: 1.2 } : null; BM.menu.classList.toggle('walk', !!at); bldFill(); BM.menu.hidden = false; Snd.play('pop', { gain: 0.3, f: 520 }); }
+function bldOpen(keys, at) { BM.keys = keys; UB.sel = null; BM.at = at ? { x: at[0], z: at[1], r: 1.2 } : null; BM.menu.classList.toggle('walk', !!at); bldFill(); BM.menu.hidden = false; Snd.play('pop', { gain: 0.3, f: 520 }); }
 function bldPic(t, sz) { const c = document.createElement('canvas'); c.width = c.height = sz; isleIcon(c.getContext('2d'), t, sz / 2, sz / 2, sz / 64 * 1.25); return c; }
 function bldBuild() {
   if (BM.btn) return bldFill();
@@ -179,7 +180,7 @@ function bldHow(k, lv, next) {
   return c;
 }
 function bldFill() {
-  const row = BM.row; if (!row) return; row.textContent = '';
+  const row = BM.row; if (!row) return; if (typeof ubFill === 'function') return ubFill(); /* the bubble at a spot, or the list, drawn by upbub.js */ row.textContent = '';
   (BM.keys || bldKeys()).forEach((k) => {
     const B = BLD[k], lv = bldLv(k), next = Math.min(B.max, lv + 1), c = B.cost[lv + 1];
     const card = document.createElement('div'); card.className = 'bldCard'; BM[k] = card;
@@ -202,7 +203,8 @@ function bldUp(k) {
   if (!bldCan(k)) { const card = BM[k]; card.classList.remove('shake'); void card.offsetWidth; card.classList.add('shake'); Snd.play('blip', { gain: 0.2, f: 260 });
     const miss = Object.keys(c).filter((t) => haveN(t) < c[t] && mapHintSpots(t).length); miss.sort((a, b) => (FINDS.indexOf(b) >= 0) - (FINDS.indexOf(a) >= 0)); /* the grey hammer shows the way to what is missing, the special find first */
     if (miss.length) setTimeout(() => mapOpen(miss[0]), 420); return; }
-  Object.keys(c).forEach((t) => { spendN(t, c[t]).forEach((m) => { fly(m, () => pip.localToWorld(tmpV.set(0, 2.2, 0)), () => sc.remove(m), 0.3); }); });
+  Object.keys(c).forEach((t) => { const n = c[t] - bldPaidN(k, t); if (n > 0) spendN(t, n).forEach((m) => { fly(m, () => pip.localToWorld(tmpV.set(0, 2.2, 0)), () => sc.remove(m), 0.3); }); });
+  if (state.isle.bpaid) delete state.isle.bpaid[k];
   state.isle.bld[k] = bldLv(k) + 1; save();
   if (GEAR[k] && BLD[k].pic[bldLv(k)] !== BLD[k].pic[bldLv(k) - 1]) foundIt(BLD[k].pic[bldLv(k)]); /* a new tool or piece of gear is held up */
   if (k === 'tent') { tentShape(bldLv('tent')); bldPop = { g: campFlame.t, t: 0 }; burst(TENT.x, 1.2, TENT.z, 10); state.isle.en = Math.min(enMax(), state.isle.en + 30); }
@@ -219,4 +221,4 @@ function bldUp(k) {
 }
 /* the energy bar grows with the tent */
 function enBarW() { const b = ENB.el && ENB.el.querySelector('.bar'); if (b) b.style.width = Math.min(220, 120 * enMax() / 100) + 'px'; }
-function bldBadge() { if (BM.btn) BM.btn.classList.toggle('can', bldKeys().some(bldCan)); if (BM.menu && !BM.menu.hidden) { const key = (BM.keys || bldKeys()).map((k) => bldLv(k) + (bldCan(k) ? 'y' : 'n')).join(); if (key !== BM.key) { BM.key = key; bldFill(); } } }
+function bldBadge() { if (BM.btn) BM.btn.classList.toggle('can', bldKeys().some(bldCan)); if (BM.menu && !BM.menu.hidden) { const key = (BM.keys || bldKeys()).map((k) => bldLv(k) + (bldCan(k) ? 'y' : 'n')).join(); if (key !== BM.key && !(typeof ubBusy === 'function' && ubBusy())) { BM.key = key; bldFill(); } } }
