@@ -332,13 +332,12 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     + '<path d="M50 62 L58 48 L66 62 Z" fill="#e9684a"/><path d="M56 62 L58 56 L60 62 Z" fill="#7a3a2a"/><path d="M98 44 L102 34 L106 44 Z" fill="#fffaf0"/><path d="M18 50 L22 40 L26 50 Z" fill="#74a857"/></g>'
     + '<g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M60 4 l4 9 l9 4 l-9 4 l-4 9 l-4 -9 l-9 -4 l9 -4 z"/><path d="M28 18 l2.5 5 l5 2.5 l-5 2.5 l-2.5 5 l-2.5 -5 l-5 -2.5 l5 -2.5 z"/><path d="M92 16 l2.5 5 l5 2.5 l-5 2.5 l-2.5 5 l-2.5 -5 l-5 -2.5 l5 -2.5 z"/></g></svg>';
   var RING = '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#e9684a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 50 50)"/></svg>';
-  /* "Fortsätt" goes back to the game and mode the child last played (the island, the sandbox, the open island...), which
-     every game page writes to pips-last as it loads (engine/core.js). With no farm save it is still shown for those. */
+  /* "Fortsätt" goes back to where the main game was last played: the farm or the island (engine/core.js writes pips-last).
+     Sandlåda and Hela ön keep their own saves and buttons, so the real game is always one tap away. */
   var last = ''; try { last = localStorage.getItem('pips-last') || ''; } catch (e) {}
-  if (!/^(bondgard|isle|zoo)\.html(\?(sandbox|open|quest)=1)?$/.test(last)) last = 'bondgard.html';
-  if (last !== 'bondgard.html') has = true;
-  var lastQ = last + (v ? (last.indexOf('?') >= 0 ? '&' : '?') + 'v=' + encodeURIComponent(v) : '');
-  var lastPic = /^(isle|zoo)/.test(last) ? ISLES : /sandbox/.test(last) ? RAINBOW : FARM;
+  if (last !== 'isle.html') last = 'bondgard.html';
+  if (last === 'isle.html') has = true;
+  var lastQ = last + q, lastPic = last === 'isle.html' ? ISLES : FARM;
   var picks = has
     ? '<a class="pick main" data-go="go" href="' + lastQ + '" aria-label="Fortsätt spela"><span class="disc">' + lastPic + PLAY + '</span>Fortsätt</a>'
       + '<a class="pick hold" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel: håll inne"><span class="disc">' + SPROUT + RING + '</span>Nytt spel</a>'
