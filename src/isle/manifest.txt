@@ -92,6 +92,7 @@ cargo.js
 show.js
 snowfx.js
 hud2.js
+menu2.js
 ../engine/input.js
 ../engine/loop.js
 step.js

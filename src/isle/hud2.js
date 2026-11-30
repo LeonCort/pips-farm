@@ -18,6 +18,10 @@ function h2Build() {
   const st = document.createElement('style'), SAFE_T = 'max(10px,env(safe-area-inset-top,0px))', SAFE_L = 'max(10px,env(safe-area-inset-left,0px))', R0 = 'max(14px,env(safe-area-inset-right,0px))', B0 = 'max(16px,env(safe-area-inset-bottom,0px))';
   const fan = (dx, dy) => 'right:calc(' + R0 + ' + var(--h2d)/2 - 32px + ' + dx + 'px)!important;bottom:calc(' + B0 + ' + var(--h2d)/2 - 32px + ' + dy + 'px)!important;top:auto!important';
   st.textContent = ':root{--h2d:100px}.enb,.clock{display:none!important}'
+    /* page colour = grass, so any sliver the canvas can't reach is never a cream band */
+    + 'html,body{background:#5f8f45}'
+    /* the settings cog: small, grey and quiet, so it stops shouting over the game */
+    + 'body .menuBtn{width:58px;height:58px;padding:7px;background:#9aa3ad!important;border:3px solid #22303c!important;box-shadow:0 4px 0 rgba(34,48,60,.35)!important}body .menuBtn>svg g{fill:#eef3f5}body .menuBtn>svg circle{fill:#9aa3ad}body .menuBtn .badge{top:-8px;right:-8px;width:26px;height:26px;font-size:19px;line-height:20px}'
     + '.h2v{position:fixed;left:' + SAFE_L + ';top:calc(' + SAFE_T + ' + 54px);pointer-events:none;z-index:5;transform-origin:left top;filter:drop-shadow(0 4px 0 rgba(34,48,60,.3))}'
     + '.h2v svg{display:block;overflow:visible}.h2v .lf{transition:transform .7s ease-out,fill .7s}.h2v .pies{position:absolute;left:2px;top:84px;display:flex;gap:2px}.h2v .pies img{width:30px;height:30px}.h2v .pies img.no{opacity:.45;filter:grayscale(1)}'
     + '.h2v.h2low{animation:h2Low 1s ease-in-out infinite}.h2v.wig{animation:invWig .32s ease-out}.h2v.h2up .pl{animation:h2Up .9s ease-out}.h2v.h2grow{animation:h2Grow .8s ease-out}'
@@ -31,9 +35,17 @@ function h2Build() {
     + 'body .bldBtn{' + fan(0, 112) + ';transition:transform .18s ease-out,opacity .18s}body .bldBtn.mapBtn{' + fan(0, 112) + '}body .bldBtn:not(.mapBtn):not(.packBtn){' + fan(79, 79) + '}body .bldBtn.packBtn{' + fan(112, 0) + '}'
     + 'body:not(.dockOpen) .bldBtn{opacity:0!important;pointer-events:none!important;transform:scale(.3)!important;animation:none!important}'
     + '.inv.invf{top:calc(' + SAFE_T + ' + 62px)!important;left:calc(' + SAFE_L + ' + var(--h2w,300px) + 14px)!important;right:110px;flex-wrap:wrap}'
+    /* big screens: an eye button after the pills hides them; hidden, they behave as on a phone (pop up on a gain, and with the backpack) */
+    + '.h2tog{order:99;align-self:center;pointer-events:auto;width:40px;height:40px;padding:0;border-radius:50%;border:3px solid #22303c;background:#9aa3ad;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}.h2tog svg{width:26px;height:26px}.h2tog:active{transform:translateY(3px)}.h2tog .sl{display:none}body.h2hide .h2tog .sl{display:inline}'
+    + 'body.h2hide .inv .it{display:none}body.h2hide.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}'
+    /* while the pills are hidden, what Pip gathers flies into the backpack and its pill pops up just above it (Leon, 2026-11-29) */
+    + '.h2pop{position:fixed;right:' + R0 + ';bottom:calc(' + B0 + ' + var(--h2d) + 14px);width:var(--h2d);display:flex;flex-direction:column-reverse;align-items:center;gap:6px;pointer-events:none;z-index:6}body.dockOpen .h2pop{display:none}'
+    + '.h2pop>div{display:flex;align-items:center;gap:4px;padding:3px 12px 3px 4px;border-radius:999px;background:var(--paper);border:3px solid var(--ink);box-shadow:0 4px 0 rgba(34,48,60,.25);animation:h2Pop .28s cubic-bezier(.3,1.5,.5,1);transition:opacity .35s,transform .35s;white-space:nowrap}'
+    + '.h2pop>div.out{opacity:0;transform:translateY(10px) scale(.8)}.h2pop img{width:32px;height:32px}.h2pop b{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}.h2pop b.bump{animation:h2Bump .3s ease-out}'
+    + '@keyframes h2Pop{from{transform:translateY(30px) scale(.4);opacity:0}}@keyframes h2Bump{40%{transform:scale(1.35)}}@keyframes h2Gulp{35%{transform:scale(1.12)}70%{transform:scale(.96)}}.h2dock.gulp .in{animation:h2Gulp .3s ease-out}'
     + '@media (max-width:700px),(max-height:520px){:root{--h2d:92px}.h2v{top:' + SAFE_T + ';transform:scale(.9)}.h2v.h2low{animation:none}'
     + '.inv{top:calc(' + SAFE_T + ' + 112px)!important;left:' + SAFE_L + '!important;right:10px;flex-wrap:wrap;gap:4px!important}.inv.invf{top:calc(' + SAFE_T + ' + 154px)!important;left:' + SAFE_L + '!important}'
-    + '.inv .it{display:none}.inv .it.h2on,body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
+    + '.h2tog{display:none}.inv .it{display:none}body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
     + '@media (prefers-reduced-motion: reduce){.h2v,.h2v.h2low,.h2v.wig,.h2v.h2grow,.h2v.h2up .pl,.inv .it{animation:none!important}.h2v .lf,body .bldBtn{transition:none}}';
   document.head.appendChild(st);
   /* the plaque and the vine */
@@ -50,6 +62,14 @@ function h2Build() {
   H2.num = h2El('text', { x: 37, y: 57, 'text-anchor': 'middle', 'font-family': 'Fredoka, sans-serif', 'font-weight': 700, fill: '#3a2a22' }, svg);
   const pies = document.createElement('div'); pies.className = 'pies'; el.appendChild(pies); H2.pies = pies; H2.pieSrc = bldPic('pie', 64).toDataURL();
   document.body.appendChild(el); H2.el = el; H2.svg = svg;
+  /* the eye after the pills (big screens only); the choice is remembered on this device */
+  { const inv = document.querySelector('.inv:not(.invf)'), t = document.createElement('button'); t.type = 'button'; t.className = 'h2tog';
+    t.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24 C12 11 36 11 44 24 C36 37 12 37 4 24 Z" fill="#eef3f5" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6.5" fill="#22303c"/><path class="sl" d="M9 40 L39 8" stroke="#22303c" stroke-width="8" stroke-linecap="round"/><path class="sl" d="M9 40 L39 8" stroke="#eef3f5" stroke-width="3" stroke-linecap="round"/></svg>';
+    let hide = false; try { hide = localStorage.getItem('pip-isle-pills') === '0'; } catch (e) {}
+    const set = (h) => { hide = h; document.body.classList.toggle('h2hide', h); t.setAttribute('aria-pressed', String(!h)); t.setAttribute('aria-label', h ? 'Visa vad Pip har' : 'Göm vad Pip har'); };
+    set(hide); if (inv) inv.appendChild(t);
+    t.addEventListener('click', (e) => { e.stopPropagation(); set(!hide); try { localStorage.setItem('pip-isle-pills', hide ? '0' : '1'); } catch (er) {} Snd.init(); Snd.play('pop', { gain: 0.3, f: hide ? 420 : 620 }); });
+    ['pointerdown', 'pointerup', 'touchstart'].forEach((ev) => t.addEventListener(ev, (e) => e.stopPropagation())); }
   /* the backpack button with the day ring */
   const b = document.createElement('button'); b.type = 'button'; b.className = 'h2dock'; b.setAttribute('aria-label', 'Ryggsäck'); b.setAttribute('aria-expanded', 'false');
   const inn = document.createElement('span'); inn.className = 'in'; inn.appendChild(bldPic('packBtn', 96)); b.appendChild(inn);
@@ -99,6 +119,22 @@ function hud2Step(dt) {
   /* a counter that changes shows for a moment (this only matters on a phone, where they are hidden otherwise) */
   for (const t in INV) { const b = INV[t]; if (!b || b.tagName !== 'B') continue; const v = b.textContent;
     if (H2.seen[t] !== undefined && H2.seen[t] !== v) H2.show[t] = 2.6; H2.seen[t] = v; }
-  invFlies.forEach((q) => { H2.show[q.t] = Math.max(H2.show[q.t] || 0, 1.6); });
-  for (const t in H2.show) { const it = INV['p' + t]; if (!it) continue; const was = H2.show[t]; H2.show[t] = was - dt; if (was > 0 !== it.classList.contains('h2on')) it.classList.toggle('h2on', was > 0); if (was <= 0) delete H2.show[t]; }
+  for (const t in H2.show) { const was = H2.show[t]; H2.show[t] = was - dt; h2PopOne(t, was > 0 && h2Hid()); if (was <= 0) delete H2.show[t]; }
+}
+
+/* are the pills at the top hidden right now? (phone size, or the eye on a big screen) */
+const H2_PHONE = window.matchMedia ? window.matchMedia('(max-width:700px),(max-height:520px)') : { matches: false };
+const h2Hid = () => (H2_PHONE.matches || document.body.classList.contains('h2hide')) && !H2.open;
+/* where a flying find goes: the backpack while the pills are hidden, else its own pill */
+const h2FlyTo = () => (H2.dock && h2Hid() ? H2.dock.querySelector('.in') || H2.dock : null);
+function h2Land() { if (!H2.dock || !h2Hid()) return; H2.dock.classList.remove('gulp'); void H2.dock.offsetWidth; H2.dock.classList.add('gulp'); }
+/* one pill above the backpack: shown while its counter has just changed, then it sinks back into the bag */
+function h2PopOne(t, on) {
+  if (!H2.pop) { H2.pop = document.createElement('div'); H2.pop.className = 'h2pop'; H2.pop.setAttribute('aria-hidden', 'true'); document.body.appendChild(H2.pop); H2.pops = {}; }
+  let d = H2.pops[t];
+  if (on) {
+    if (!INV['i' + t] || !INV[t]) return;
+    if (!d || d.classList.contains('out')) { if (d) d.remove(); d = document.createElement('div'); d.innerHTML = '<img alt=""><b></b>'; d.firstChild.src = INV['i' + t]; H2.pop.insertBefore(d, H2.pop.firstChild); H2.pops[t] = d; }
+    const b = d.lastChild, v = INV[t].textContent; if (b.textContent !== v) { if (b.textContent) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } b.textContent = v; }
+  } else if (d && !d.classList.contains('out')) { d.classList.add('out'); setTimeout(() => { if (H2.pops[t] === d) delete H2.pops[t]; d.remove(); }, 380); }
 }
