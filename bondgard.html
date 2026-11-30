@@ -19,6 +19,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f8dcc0; col
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 .scene { position: fixed; inset: 0; touch-action: none; }
+/* iPhone: a fixed inset:0 box can stop short of the screen edge (home-screen app, or under Safari's floating bar) and the page colour shows as a strip; the large viewport reaches the physical edge */
+@supports (height: 100lvh) { .scene { bottom: auto; height: max(100%, 100lvh); } }
 .scene canvas { width: 100%; height: 100%; display: block; }
 .vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 50%, rgba(34,48,60,0) 60%, rgba(34,48,60,0.2) 100%); }
 .coins { position: fixed; top: max(12px, env(safe-area-inset-top, 0px)); left: max(16px, env(safe-area-inset-left, 0px)); display: flex; align-items: center; gap: 8px; padding: 6px 18px 6px 8px; border-radius: 999px; background: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(34,48,60,0.25); pointer-events: none; }
@@ -824,7 +826,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261129192426">
+<meta name="app-ver" content="20261130075825">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -12864,6 +12866,7 @@ const LOG = window.PipsLog;
 function frame(now) {
   requestAnimationFrame(frame);
   if (now - lastT < 1000 / fpsCap - 3) return;
+  if (typeof gamePaused === 'function' && gamePaused()) { lastT = now; return; } /* a game may hold the world still behind a pause card (isle menu2.js); the last picture stays on screen */
   let dt = (now - lastT) / 1000; lastT = now; if (dt > 0.1) dt = 0.1;
   if (LOG) LOG.tick();
   if (dt > 0) { try { step(dt); } catch (e) { if (LOG) LOG.caught(e); else console.error(e); } if (typeof warmStep === 'function') warmStep(); else if (window.PipsBoot) PipsBoot.frame(); }
