@@ -44,7 +44,7 @@ const PK_GOLD = { comb: 'gold_comb', hammer: 'gold_hammer', lily: 'gold_lily', s
 function packRows() {
   const I = state.isle, T0 = toolTierNow(), pick = !!(I.tools && I.tools.pick), F1 = I.first || {}, K = lkeys(), G = golds();
   const tool = (fam, ok) => [1, 2, 3, 4].map((t) => { const has = ok && T0 >= t; return { t: fam + (t > 1 ? t : ''), has, next: ok ? t === T0 + 1 : t === 1, hand: has && t === T0 ? bldLv(fam) : 0 }; });
-  const gear = [{ t: 'bag', has: !!(I.tools && I.tools.bag) }].concat(['torch', 'coat', 'boots', 'lantern', 'scooter'].map((k) => ({ t: k, has: gearHas(k) })), ['rope', 'map', 'icepick'].map((k) => ({ t: k, has: (K[k] || 0) >= 1 })));
+  const gear = [{ t: 'bag', has: !!(I.tools && I.tools.bag) }].concat(['torch', 'coat', 'boots', 'lantern', 'scooter'].map((k) => ({ t: k, has: gearHas(k) })), ['rope', 'map', 'icepick'].map((k) => ({ t: k, has: (K[k] || 0) >= 1 })), HAS.l0 && typeof wgS === 'function' ? ['ring', 'flippers', 'mask'].map((k) => ({ t: k, has: gearHas(k) })).concat([{ t: 'tidebell', has: !!wgS().tb }, { t: 'conch', has: !!wgS().conch }]) : []); /* Sun Lagoon's gear, the tide bell and the whale's conch */
   return [
     tool('axe', true),
     tool('pick', pick),

@@ -10,8 +10,8 @@
      after:  every crystal in the mine sparkles, gives one more and is back in a moment; the great crystal in the entry
              hall wakes and lights the whole room (cave.js: mineLook2, caveStep).
    state.isle.cathedral = { n: how many crystals are lit, lit: 1 the heart has come down, done: 1 it is found, seen: 1 } */
-const CATH = { x: 0, z: 56, in: { x: 0, z: 58.9 }, out: { x: 0, z: 47.05 }, pool: [0, 55.4, 2.15], order: [2, 1, 0, 3],
-  cr: [[-3.35, 53.7, 'C5', '#ff5f9a', ['#ffb8d6', '#ff86b4', '#ffe4ef']], [3.35, 53.7, 'E5', '#ffa81e', ['#ffe08a', '#ffc447', '#fff3cf']], [-3.0, 58.2, 'G5', '#2fc4ff', ['#a8eaff', '#5fd0f4', '#e2f8ff']], [3.0, 58.2, 'C6', '#8f5fff', ['#d2c2ff', '#a98af4', '#efe8ff']]] };
+const CATH = { x: 0, z: 128, in: { x: 0, z: 130.9 }, out: { x: 0, z: 119.05 }, pool: [0, 127.4, 2.15], order: [2, 1, 0, 3],
+  cr: [[-3.35, 125.7, 'C5', '#ff5f9a', ['#ffb8d6', '#ff86b4', '#ffe4ef']], [3.35, 125.7, 'E5', '#ffa81e', ['#ffe08a', '#ffc447', '#fff3cf']], [-3.0, 130.2, 'G5', '#2fc4ff', ['#a8eaff', '#5fd0f4', '#e2f8ff']], [3.0, 130.2, 'C6', '#8f5fff', ['#d2c2ff', '#a98af4', '#efe8ff']]] };
 const CA = { g: null, cr: [], wisp: null, wx: null, heart: null, fin: 0, beams: [], rip: [], ripT: 0, hum: 2, motes: null, pillar: null, in: false };
 const cathS = () => state.isle.cathedral || (state.isle.cathedral = {});
 function cathGlowTex(a, b) { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 31); g.addColorStop(0, a); g.addColorStop(0.35, b); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new T.CanvasTexture(c); }
@@ -26,9 +26,9 @@ SECRET_FILL.cave7 = (A) => {
   /* dark rock all round, so that no sea shows at the edges of the picture */
   { q = new T.PlaneGeometry(60, 34, 6, 4); q.rotateX(-Math.PI / 2); q.translate(X, 0.046, Z + 3.5); const dk = new T.Color('#0d0b1c'); g.add(new T.Mesh(cvPaint(q, () => dk), MAT)); }
   /* the rim: dark rock, and out of it the giant crystals: as tall as houses at the back, lower to the sides, small in front where we look in */
-  mineRocks(L, F, -6.2, 6.3, 51.0, 61.9, (x, z) => Math.abs(x - X) < 1.3 && z > 60.4);
+  mineRocks(L, F, -6.2, 6.3, 123.0, 133.9, (x, z) => Math.abs(x - X) < 1.3 && z > 132.4);
   const RA = [], RB = [], PA = ['#b9c8ff', '#7f96f0', '#9fb4ff', '#e6ecff'], PB = ['#ffc4e0', '#e88cc0', '#d8b0f4', '#fff0f8'];
-  [[-5.2, 54.6, 4.4, 0], [-4.6, 52.3, 5.6, 1], [-3.0, 51.2, 6.4, 0], [-1.0, 50.9, 5.2, 1], [1.2, 50.8, 6.8, 0], [3.2, 51.3, 5.4, 1], [4.8, 52.5, 6.0, 0], [5.3, 54.9, 4.2, 1], [-5.4, 57.2, 3.0, 1], [5.4, 57.4, 3.2, 0], [-4.9, 59.6, 1.7, 0], [4.9, 59.7, 1.8, 1], [-3.2, 60.9, 0.9, 1], [3.3, 60.9, 1.0, 0]].forEach(([x, z, h, m], k) => {
+  [[-5.2, 126.6, 4.4, 0], [-4.6, 124.3, 5.6, 1], [-3.0, 123.2, 6.4, 0], [-1.0, 122.9, 5.2, 1], [1.2, 122.8, 6.8, 0], [3.2, 123.3, 5.4, 1], [4.8, 124.5, 6.0, 0], [5.3, 126.9, 4.2, 1], [-5.4, 129.2, 3.0, 1], [5.4, 129.4, 3.2, 0], [-4.9, 131.6, 1.7, 0], [4.9, 131.7, 1.8, 1], [-3.2, 132.9, 0.9, 1], [3.3, 132.9, 1.0, 0]].forEach(([x, z, h, m], k) => {
     cvCluster(m ? RB : RA, x, z, h, m ? PB : PA, 5000 + k * 10, h > 4 ? 5 : 4); CV.lights.push({ x, y: Math.min(2.4, h * 0.5), z, r: 2.2 + h * 0.55 }); if (mineSdf(x, z, true) < 0.1) CV.solid.push([x, z, 0.35 + h * 0.13]); });
   CA.matA = crystalMat.clone(); CA.matA.emissive = new T.Color('#4a66e0'); CA.matA.emissiveIntensity = 0.3; CA.matB = crystalMat.clone(); CA.matB.emissive = new T.Color('#c35f9e'); CA.matB.emissiveIntensity = 0.26;
   merged(RA, CA.matA, g).castShadow = false; merged(RB, CA.matB, g).castShadow = false;
@@ -43,7 +43,7 @@ SECRET_FILL.cave7 = (A) => {
     q = new T.CircleGeometry(pr, 40); q.rotateX(-Math.PI / 2); CA.pool = new T.Mesh(q, new T.MeshStandardMaterial({ map: new T.CanvasTexture(c), roughness: 0.1, metalness: 0.25, emissive: new T.Color('#2a3c7a'), emissiveIntensity: 0.5 })); CA.pool.position.set(px, 0.09, pz); g.add(CA.pool);
     q = new T.TorusGeometry(pr + 0.08, 0.13, 5, 36); q.rotateX(Math.PI / 2); q.scale(1, 0.45, 1); q.translate(px, 0.09, pz); L.push(fac(cvQ(q), (cx, cy, cz, i) => tone(i % 5 ? '#c9c9ee' : '#e6e6ff', i, 0.4), 5310));
     for (let k = 0; k < 3; k++) { q = new T.RingGeometry(0.2, 0.26, 24); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#dff0ff', transparent: true, opacity: 0, depthWrite: false })); m.position.y = 0.12; g.add(m); CA.rip.push({ m, t: 9 }); }
-    CA.pillar = cathShaft(px, pz, 1.5, 7.5, '#dfe9ff', 0.07); g.add(CA.pillar); g.add(cathShaft(-2.2, 51.9, 0.8, 7, '#cfd8ff', 0.06)); g.add(cathShaft(2.6, 52.1, 0.7, 7, '#ffe0f0', 0.05));
+    CA.pillar = cathShaft(px, pz, 1.5, 7.5, '#dfe9ff', 0.07); g.add(CA.pillar); g.add(cathShaft(-2.2, 123.9, 0.8, 7, '#cfd8ff', 0.06)); g.add(cathShaft(2.6, 124.1, 0.7, 7, '#ffe0f0', 0.05));
     CV.lights.push({ x: px, y: 0.3, z: pz, r: 6.5 }, { x: X, y: 0.5, z: Z + 4.6, r: 3.6 }); CV.spots.push({ x: px, y: 3.2, z: pz, c: '#c8d6ff', i: 1.7 }); }
   /* the four light crystals: one tall spire each on a foot of pale stone; dim until it is touched in its turn */
   CATH.cr.forEach(([x, z, note, col, pal], k) => { const P = [], mat = crystalMat.clone(); mat.emissive = new T.Color(col);
@@ -58,14 +58,14 @@ SECRET_FILL.cave7 = (A) => {
   CA.heart = new T.Mesh(goldGeo('starheart'), goldMat); CA.heart.scale.setScalar(1.5); CA.heart.visible = false; g.add(CA.heart);
   CA.halo = new T.Sprite(new T.SpriteMaterial({ map: cathGlowTex('rgba(255,250,210,0.95)', 'rgba(255,214,110,0.4)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending })); CA.halo.visible = false; CA.halo.renderOrder = 5; g.add(CA.halo);
   /* what grows here: the mine's best crystals, two star crystals, and a chest between the back crystals */
-  [['crystal', -4.3, 56.0, 3], ['crystal', 4.4, 56.2, 3], ['crystal', 1.9, 52.3, 3], ['crystal', -2.0, 52.2, 3], ['glow', -4.1, 58.9], ['glow', 4.0, 59.2]].forEach(([k, x, z, t], n) => mineNode(k, x, z, 5500 + n, t));
-  if (!state.isle.chests.cath) mineChest(0, 51.9, { coin: 60, glow: 2, crystal: 10 }, 'cath');
+  [['crystal', -4.3, 128.0, 3], ['crystal', 4.4, 128.2, 3], ['crystal', 1.9, 124.3, 3], ['crystal', -2.0, 124.2, 3], ['glow', -4.1, 130.9], ['glow', 4.0, 131.2]].forEach(([k, x, z, t], n) => mineNode(k, x, z, 5500 + n, t));
+  if (!state.isle.chests.cath) mineChest(0, 123.9, { coin: 132, glow: 2, crystal: 10 }, 'cath');
   const m = merged(L.map(cvQ), MAT, g); m.castShadow = true; m.receiveShadow = true; if (F.length) merged(F, MAT, g).castShadow = false;
   CA.n = S.lit ? 4 : Math.min(4, S.n || 0);
 };
 function cathStep(dt) {
-  if (CA.g) CA.g.visible = inCave && pip.position.z > 50.4; /* from the lake room its tall crystals would stand in front of Pip */
-  if (!CA.g || !inCave) { CA.in = false; return; } const pp = pip.position, S = cathS(), here = pp.z > 50.6 && !caveT, [px, pz, pr] = CATH.pool;
+  if (CA.g) CA.g.visible = inCave && pip.position.z > 122.4; /* from the lake room its tall crystals would stand in front of Pip */
+  if (!CA.g || !inCave) { CA.in = false; return; } const pp = pip.position, S = cathS(), here = pp.z > 122.6 && !caveT, [px, pz, pr] = CATH.pool;
   if (!here) { CA.in = false; return; }
   if (!CA.in) { CA.in = true; CA.hum = 1.5; if (!S.seen) { S.seen = 1; ['C5', 'G5', 'E6'].forEach((f, k) => Snd.play('bell', { gain: 0.3, f }, 0.5 + k * 0.45)); Snd.play('sparkle', { gain: 0.3 }, 1.9); save(); } }
   /* the hall's own soft hum */
