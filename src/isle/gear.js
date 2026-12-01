@@ -14,6 +14,10 @@ const GEAR = {
   lantern: { cost: { ember: 2, honey: 2, coin: 20 }, eff: ['dark'], found: 'e1' }, /* the dark night (night.js) */
   /* the bigger islands (Leon, 2026-11-27: "a scooter or thing to move around the islands at a quicker pace"): after a few
      steps of walking Pip hops on and rolls, faster still along a trail (wear.js). Its card comes after the first long walk. */
+  /* Sun Lagoon (sunlagoon.js): the swim ring lies in the Landing Beach's chest; with it Pip swims in the lagoon */
+  ring: { cost: { shell: 4, log: 10, coin: 10 }, eff: ['swim'], found: 'l0' },
+  mask: { cost: { shell: 10, coin: 20 }, eff: ['deep'], found: 'slMask' }, /* in the giant clam on the Kelp Bank once the three sunken bells have rung: dark swirls can be dived */
+  flippers: { cost: { shell: 6, coin: 14 }, eff: ['swimFast'], found: 'slG3' }, /* in the golden bubbles in Coconut Isle's bay: faster swimming, and Pip swims against a current */
   scooter: { cost: { copper: 3, log: 20, coin: 20 }, eff: ['trail'] }
 };
 Object.keys(GEAR).forEach((k) => { BLD[k] = { max: 2, cost: [null, null, GEAR[k].cost], pic: [null, k, k] }; });

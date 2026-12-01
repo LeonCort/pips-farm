@@ -68,7 +68,7 @@ function digSpot(A) {
 }
 /* sleeping fills the holes and buries new treasure */
 function dogWake() { state.isle.dug = {}; Object.keys(DIG).forEach((k) => { delete DIG[k]; }); DG.holes.forEach((h) => sc.remove(h)); DG.holes.length = 0; }
-const DIG_FIND = { meadow: 'honey', orchard: 'honey', stone: 'iron', clay: 'iron', cave: 'copper', marsh: 'reed', coral: 'pearl', ember: 'ember', ash: 'ember' };
+const DIG_FIND = { mangrove: 'shell', lagoon: 'shell', pools: 'shell', meadow: 'honey', orchard: 'honey', stone: 'iron', clay: 'iron', cave: 'copper', marsh: 'reed', coral: 'pearl', ember: 'ember', ash: 'ember' };
 function digLoot(A) {
   const t = BIOME_TIER[A.biome] || 1, out = [];
   for (let k = 0; k < (1 + t * 2) * (dogLv() >= 4 ? 2 : 1); k++) out.push('coin'); /* trick 4: twice the coins */
@@ -296,7 +296,7 @@ function landRoute(d, tx, tz) {
 }
 /* never out at sea: slide back to the shore (the cave has its own walls) */
 function landKeep(p) {
-  if (inCave) return; if (walkSdf(p.x, p.z, PET_M) > -0.15) wClamp(p, PET_M);
+  if (inCave) return; if (walkSdf(p.x, p.z, PET_M) > -0.15) wClamp(p, PET_M, SL.swim > 0.3); /* while Pip swims, the pets paddle after him in the lagoon (sunlagoon.js) */
   /* nor through the rock tables and the garden walls (pets stay on the ground level) */
   MS.list.forEach((m) => { if (!m.par && !m.pop) mesaOut(m, p, 0.25); });
   if (typeof GD !== 'undefined' && GD.walls) GD.walls.forEach((m) => { mesaOut(m, p, 0.25); });

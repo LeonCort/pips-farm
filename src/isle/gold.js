@@ -68,7 +68,7 @@ const goldShown = (id) => !!golds()[id] && !GO.wait[id];
    (Leon 2026-11-28: waiting until Pip left the mine felt like a bug): behind the cream the game steps out of the mine for
    the visit (inCave off, mine dark gone) and back in after, with Pip and the dog put back exactly where they stood. One
    found before the village green is bought waits until the pedestals stand. */
-const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : typeof LB !== 'undefined' && LB.pan ? LB.panV : typeof CB !== 'undefined' && CB.pan ? CB.panV : riseCut()); /* lab bell pan (lab.js); riseCut: the small pull-back while new land rises (risefx.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
+const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : typeof LB !== 'undefined' && LB.pan ? LB.panV : typeof CB !== 'undefined' && CB.pan ? CB.panV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null)); /* lab bell pan (lab.js); riseCut: the small pull-back while new land rises (risefx.js); slLookCut: Lookout Rock (sunlagoon.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
 const goldCutFree = () => !GO.hold && !!GO.g && !caveT && !(typeof ferryBusy === 'function' && ferryBusy()) && !riding2() && !enSleep && !(typeof ED !== 'undefined' && ED.on);
 function goldCutStep(dt) {
   if (!GO.cut) { if (!GO.cuts.length || !goldCutFree()) return; const id = GO.cuts.shift(); if (!GO.wait[id]) return;
