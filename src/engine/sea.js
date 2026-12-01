@@ -8,7 +8,7 @@
    4. Ripples: thin bright lines that drift over the open water, in patches.
    2 and 3 need to know how far each point is from a shore: seaShore() paints that into a small texture from isleD (so it
    follows whatever coast the game has), and paints it again when the land changes (seaShoreDirty, the island's squares). */
-const SEA = { t: { value: 0 }, amp: { value: 1 }, chop: { value: 0 }, shore: { value: null }, foam: { value: 1 }, hole: { value: new T.Vector4(1e6, 1e6, 0, 0) }, /* hole: x, z, half width, half depth of a box where the sea is not drawn (a pit cut into the land: the sea lies under all land) */ N: SEAW > 160 ? 512 : 384, far: 8, lo: wg, hi: null, low: null, dirty: 1, wait: 0 };
+const SEA = { t: { value: 0 }, amp: { value: 1 }, chop: { value: 0 }, shore: { value: null }, foam: { value: 1 }, hole: { value: new T.Vector4(1e6, 1e6, 0, 0) }, lag: { value: 0 }, /* lag: 1 where a game paints a calm lagoon into the shore map's green (Pips Island's Sun Lagoon: seaLagoon) */ /* hole: x, z, half width, half depth of a box where the sea is not drawn (a pit cut into the land: the sea lies under all land) */ N: SEAW > 160 ? 512 : 384, far: 8, lo: wg, hi: null, low: null, dirty: 1, wait: 0 };
 function seaShoreDirty() { try { SEA.dirty = 1; } catch (e) {} } /* may be called while the page is still loading: the first paint comes anyway */
 /* rows: paint this many rows now and go on next time (the land rising: the whole map took ~40 ms in one frame); none = all */
 function seaShore(rows) {
@@ -16,7 +16,7 @@ function seaShore(rows) {
   if (!SEA.job) { if (c.width !== N) { c.width = c.height = N; } SEA.job = { j: 0, im: c.getContext('2d').createImageData(N, N) }; }
   const J = SEA.job, D = J.im.data, end = rows ? Math.min(N, J.j + rows) : N;
   for (; J.j < end; J.j++) { const j = J.j; for (let i = 0; i < N; i++) { const wx = ((i + 0.5) / N - 0.5) * SEAW, wz = ((j + 0.5) / N - 0.5) * SEAW, d0 = isleD(wx, wz), m = ISL.d ? (d0 - 1.0375) * K : (d0 - 1.0375) / Math.max(0.02, Math.hypot(isleD(wx + 0.5, wz) - d0, isleD(wx, wz + 0.5) - d0) * 2), o = (j * N + i) * 4; /* metres out from the water's edge */
-    D[o] = D[o + 1] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 3] = 255; } }
+    D[o] = D[o + 2] = Math.round(clamp(m / SEA.far, 0, 1) * 255); D[o + 1] = typeof seaLagoon === 'function' ? Math.round(seaLagoon(wx, wz) * 255) : D[o]; D[o + 3] = 255; } }
   if (J.j < N) return; SEA.job = null;
   c.getContext('2d').putImageData(J.im, 0, 0);
   if (SEA.shore.value) SEA.shore.value.needsUpdate = true; else { const t = new T.CanvasTexture(c); t.flipY = false; t.minFilter = t.magFilter = T.LinearFilter; t.generateMipmaps = false; SEA.shore.value = t; }
@@ -24,19 +24,22 @@ function seaShore(rows) {
 if (typeof water !== 'undefined' && water.material && water.material.isMeshStandardMaterial) {
   const prev = water.material.onBeforeCompile;
   water.material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
-    sh.uniforms.uSeaT = SEA.t; sh.uniforms.uSeaAmp = SEA.amp; sh.uniforms.uSeaChop = SEA.chop; sh.uniforms.uShore = SEA.shore; sh.uniforms.uSeaFoam = SEA.foam; sh.uniforms.uSeaHole = SEA.hole;
+    sh.uniforms.uSeaT = SEA.t; sh.uniforms.uSeaAmp = SEA.amp; sh.uniforms.uSeaChop = SEA.chop; sh.uniforms.uShore = SEA.shore; sh.uniforms.uSeaFoam = SEA.foam; sh.uniforms.uSeaHole = SEA.hole; sh.uniforms.uSeaLag = SEA.lag;
     sh.vertexShader = `uniform float uSeaT; uniform float uSeaAmp; uniform float uSeaChop; varying vec2 vSeaW;
       float seaH(vec2 p) { return (sin(p.x * 0.5 + uSeaT * 0.9) + sin(p.y * 0.42 - uSeaT * 0.7)) * 0.06 * uSeaAmp
         + (sin(p.x * 1.25 + p.y * 0.8 + uSeaT * 1.6) * 0.03 + sin(p.y * 1.6 - p.x * 0.55 - uSeaT * 1.3) * 0.024) * uSeaChop; }
       ` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       { vec2 sp = position.xz; objectNormal = normalize(vec3(seaH(sp - vec2(0.3, 0.0)) - seaH(sp + vec2(0.3, 0.0)), 0.6, seaH(sp - vec2(0.0, 0.3)) - seaH(sp + vec2(0.0, 0.3)))); }`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed.y += seaH(position.xz); vSeaW = position.xz;');
-    sh.fragmentShader = `uniform float uSeaT; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; varying vec2 vSeaW;
+    sh.fragmentShader = `uniform float uSeaT; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; uniform float uSeaLag; varying vec2 vSeaW;
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; float d = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5).r * ${SEA.far.toFixed(1)};
+      { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; vec4 sht = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5); float d = sht.r * ${SEA.far.toFixed(1)}, lag = sht.g * uSeaLag;
         float w1 = sin(p.x * 1.9 + uSeaT * 0.8 + sin(p.y * 1.3 - uSeaT * 0.5)), w2 = sin(p.y * 2.3 - uSeaT * 0.7 + sin(p.x * 1.1 + uSeaT * 0.4) * 1.3);
         /* shallows */
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.86, 0.80), smoothstep(3.2, 0.0, d) * 0.38);
+        /* a calm lagoon: clear turquoise over pale sand, with the sun's net of light drifting on its floor */
+        if (lag > 0.0) { float cn = abs(sin(p.x * 2.1 + sin(p.y * 1.7 + uSeaT * 0.6) * 1.4 + uSeaT * 0.5) * sin(p.y * 2.4 - sin(p.x * 1.3 - uSeaT * 0.5) * 1.3 - uSeaT * 0.4));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.84, 0.84) + vec3(0.30, 0.22, 0.10) * smoothstep(2.6, 0.2, d) * 0.6, lag * 0.62) + vec3(0.16, 0.2, 0.18) * smoothstep(0.82, 1.0, 1.0 - cn) * lag * 0.5; }
         /* ripples: thin bright lines where two slow wave fields cross, in drifting patches */
         float ptc = smoothstep(0.1, 0.9, sin(p.x * 0.21 + uSeaT * 0.11) * sin(p.y * 0.17 - uSeaT * 0.09) * 0.5 + 0.5);
         float q1 = sin(p.x * 1.15 + uSeaT * 0.55 + sin(p.y * 0.8 + uSeaT * 0.3) * 1.5), q2 = sin(p.y * 1.4 - uSeaT * 0.45 + sin(p.x * 0.9 - uSeaT * 0.25) * 1.6);
@@ -48,7 +51,7 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
         float band = smoothstep(0.84, 0.97, roll) * brk * smoothstep(3.0, 1.2, d) * smoothstep(0.35, 0.8, d);
         float foam = clamp(max(edge, band * 0.6), 0.0, 1.0) * uSeaFoam * step(0.001, d + 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.96), foam * 0.9); }`); };
-  water.material.customProgramCacheKey = () => 'pipsSeaLook3'; water.material.needsUpdate = true;
+  water.material.customProgramCacheKey = () => 'pipsSeaLook4'; water.material.needsUpdate = true;
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;

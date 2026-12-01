@@ -25,7 +25,7 @@ function mesaModel(m, fresh) {
     [-0.26, 0.26].forEach((s, k) => { q = new T.BoxGeometry(0.075, 0.7, 0.075); q.translate(m.lx + s, top - 0.3, lz - 0.3); L.push(fac(q, (cx, cy, cz, i) => tone('#8a6a4c', i, 0.3), sd + 20 + k)); });
     [top - 0.5, top - 0.2].forEach((y, k) => { q = new T.BoxGeometry(0.6, 0.06, 0.07); q.rotateZ(k ? 0 : 0.25); q.translate(m.lx, y, lz - 0.3); L.push(fac(q, (cx, cy, cz, i) => tone('#a88660', i, 0.3), sd + 24 + k)); });
     [[0.5, 0.5, 0.4], [-0.45, 0.75, -0.9], [0.1, 1.0, 1.9]].forEach(([dx, dz, r], k) => { q = new T.BoxGeometry(0.075, 0.075, 0.9 - k * 0.2); q.rotateY(r); q.translate(m.lx + dx, 0.05, lz + dz); L.push(fac(q, (cx, cy, cz, i) => tone('#8a6a4c', i, 0.3), sd + 27 + k)); });
-  } else {
+  } else if (!m.blow) { /* a sea cliff (sunlagoon.js) has no ladder: a blowhole throws Pip up, and he jumps down into the lagoon */
   [-0.26, 0.26].forEach((s, k) => { q = new T.BoxGeometry(0.075, len, 0.075); q.rotateX(Math.atan2(0.32, top)); q.translate(m.lx + s, top / 2, lz - 0.16); L.push(fac(q, (cx, cy, cz, i) => tone(m.seal ? '#e0bf86' : '#a8774f', i, 0.3), sd + 20 + k)); });
   for (let y = 0.28; y < m.h + 0.1; y += 0.3) { q = new T.BoxGeometry(0.6, 0.06, 0.07); q.translate(m.lx, y, lz - 0.32 * (y / top)); L.push(fac(q, (cx, cy, cz, i) => tone('#c0935f', i, 0.3), sd + 24)); } }
   const mesh = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (mesh && mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
@@ -34,7 +34,7 @@ function mesaModel(m, fresh) {
 }
 function mesaFill(A, fresh) {
   (A.mesas || []).forEach((D) => { const par = D.par ? MS.list.find((q) => q.id === D.par) : null;
-    const m = { id: D.id, A, x: A.cx + D.dx, z: A.cz + D.dz, w: D.w, d: D.d, h: D.h, y0: par ? mesaTop(par) : 0, par, lx: D.lx || 0, pop: 0, seal: D.seal || null, locked: !!D.seal && !sealS()[D.id] }; mesaModel(m, fresh); MS.list.push(m);
+    const m = { id: D.id, A, x: A.cx + D.dx, z: A.cz + D.dz, w: D.w, d: D.d, h: D.h, y0: par ? mesaTop(par) : 0, par, lx: D.lx || 0, pop: 0, blow: !!D.blow, seal: D.seal || null, locked: !!D.seal && !sealS()[D.id] }; mesaModel(m, fresh); MS.list.push(m);
     if (D.chest && !state.isle.chests[D.id]) { const c = makeChest(m.x + D.chest[1], m.z + D.chest[2], D.chest[0], D.id); c.mesa = m; c.g.position.y = mesaTop(m); c.ring.position.y = mesaTop(m) + 0.035; }
     (D.finds || []).forEach(([k, ox, oz], q) => { const n = makeNode(k, m.x + ox, m.z + oz, AREAS.indexOf(A) * 997 + 1500 + MS.list.length * 10 + q); n.mesa = m; n.g.position.y = mesaTop(m); if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } }); });
 }
@@ -67,11 +67,12 @@ function mesaStep(dt) {
   if (MS.on && !mesaIn(MS.on, pp.x, pp.z, 1.2)) { MS.on = null; pp.y = 0; }
   const on = MS.on, tx = target.x - pp.x, tz = target.z - pp.z, going = Math.hypot(tx, tz) > 0.12, ok = !MS.cool && !enSleep && !rising && going;
   /* the ladders of this level: walk into the foot to go up, walk off the top at the ladder to go down */
-  for (const m of MS.list) { if (m.pop || m.locked) continue; const fx = m.x + m.lx, fz = m.z + m.d / 2;
+  for (const m of MS.list) { if (m.pop || m.locked || m.blow) continue; const fx = m.x + m.lx, fz = m.z + m.d / 2;
     if (m.par === on && ok && tz < -0.05 && Math.abs(pp.x - fx) < 0.42 && pp.z - fz > 0 && pp.z - fz < 0.62) { MS.climb = { m, t: 0, up: true, k: -1 }; work = null; return; }
     if (m === on && ok && tz > 0.05 && Math.abs(pp.x - fx) < 0.42 && fz - pp.z < 0.5) { MS.climb = { m, t: 0, up: false, k: -1 }; work = null; return; } }
   /* a tap on a table from below walks to its ladder first, then on to the spot; a tap off the table from on top, to the ladder down */
-  if (state.ctrl === 'tap' && going) { const up = MS.list.find((m) => m.par === on && mesaIn(m, target.x, target.z, 0));
+  if (on && on.blow && going && !MS.cool && !mesaIn(on, target.x, target.z, 0)) { slCliffJump(on); return; } /* off a sea cliff: a jump into the lagoon (sunlagoon.js) */
+  if (state.ctrl === 'tap' && going) { const up = MS.list.find((m) => m.par === on && !m.blow && mesaIn(m, target.x, target.z, 0));
     if (up) { MS.want = [clamp(target.x, up.x - up.w / 2 + 0.5, up.x + up.w / 2 - 0.5), clamp(target.z, up.z - up.d / 2 + 0.5, up.z + up.d / 2 - 0.5)]; target.set(up.x + up.lx, 0, up.z + up.d / 2 + 0.3); }
     else if (on && !mesaIn(on, target.x, target.z, 0)) { MS.want = [target.x, target.z]; target.set(on.x + on.lx, 0, on.z + on.d / 2 - 0.2); } }
   /* walls: the tables standing on this level; and the rim of the one Pip is on */

@@ -22,6 +22,10 @@ function findIcon(x, t) {
     x.fillStyle = c[1]; x.beginPath(); x.moveTo(-8, -7); x.lineTo(0, -11); x.lineTo(4, -8); x.lineTo(-3, -4); x.closePath(); x.fill(); }
   else if (t === 'reed') { [[-10, 0.12], [0, -0.05], [10, -0.2]].forEach(([a, r]) => { x.save(); x.translate(a, 0); x.rotate(r); x.beginPath(); x.moveTo(0, 22); x.lineTo(0, -6); x.lineWidth = 6; x.strokeStyle = PAL.ink; x.stroke(); x.lineWidth = 3; x.strokeStyle = '#7fae4f'; x.stroke(); x.strokeStyle = PAL.ink;
       x.beginPath(); x.roundRect(-4.5, -22, 9, 18, 4.5); x.fillStyle = '#8a5a34'; x.fill(); x.stroke(); x.restore(); }); }
+  else if (t === 'shell') { /* a scallop shell: a fan of ribs over a little hinge (Sun Lagoon's find, sunlagoon.js) */
+    x.beginPath(); x.moveTo(-6, 18); x.lineTo(-22, -2); x.arc(0, -2, 22, Math.PI, 0); x.lineTo(6, 18); x.closePath(); blob('#ffb48f');
+    x.beginPath(); x.rect(-8, 14, 16, 8); blob('#f2906a'); x.lineWidth = 2.2; x.strokeStyle = '#d9714f';
+    [-1.0, -0.6, -0.2, 0.2, 0.6, 1.0].forEach((a) => { x.beginPath(); x.moveTo(0, 14); x.lineTo(Math.sin(a) * 19, -2 - Math.cos(a) * 17); x.stroke(); }); x.strokeStyle = PAL.ink; x.lineWidth = 3; }
   else if (t === 'pearl') { x.beginPath(); x.moveTo(-22, 0); x.quadraticCurveTo(-18, 20, 0, 20); x.quadraticCurveTo(18, 20, 22, 0); x.closePath(); blob('#f3b8c8'); x.beginPath(); x.moveTo(-22, -2); x.quadraticCurveTo(-16, -22, 0, -20); x.quadraticCurveTo(16, -22, 22, -2); x.closePath(); blob('#f9d3dd');
     x.beginPath(); x.arc(0, 1, 9, 0, 7); blob('#ffffff'); x.fillStyle = '#dfe9f5'; x.beginPath(); x.arc(2, 3, 4, 0, 7); x.fill(); }
   else if (t === 'ember') { x.beginPath(); x.moveTo(-18, 10); x.lineTo(-15, -8); x.lineTo(-2, -16); x.lineTo(15, -9); x.lineTo(19, 9); x.lineTo(3, 16); x.closePath(); blob('#4a4038');
