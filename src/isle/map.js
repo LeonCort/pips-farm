@@ -45,7 +45,7 @@ function mapLand() {
    gift) that fill one by one, gold once all four are done. The moment it turns gold Pip holds the star up. */
 const STAR_HIDE = { smith: 'h', baker: 'm', mason: 's', knitter: 'w', fisher: 'r', diver: 'c', glass: 'e' }, STAR_ISLES = ['h', 'm', 's', 'w', 'r', 'c', 'e'], STARS = { t: 6 };
 function starParts(L) {
-  const land = AREAS.every((A) => A.cave || A.secret || A.id[0] !== L || HAS[A.id]);
+  const land = AREAS.every((A) => A.cave || A.secret || A.wing || A.id[0] !== L || HAS[A.id]);
   const wonder = Object.keys(LOOP_SITES).every((id) => { const A = areaAt(LOOP_SITES[id].x, LOOP_SITES[id].z); return !A || A.cave || A.id[0] !== L || !!mons()[id]; });
   const friend = VILLAGERS.every((v) => (STAR_HIDE[v.id] || 'h') !== L || (folk()[v.id] || 0) >= (LOOP_FOLK[v.id] ? 3 : 2));
   const gift = GOLD.every((G) => (G.isle === 'cave' ? 'h' : G.isle) !== L || !!golds()[G.id]);
@@ -82,7 +82,7 @@ function mapGiftAt(id) {
 /* everything still missing on island L, each with where it is: { k: land|wonder|friend|gift, t: picture, x, z, need } */
 function isleTodo(L) {
   const out = [], K = lkeys();
-  AREAS.forEach((A) => { if (A.cave || A.secret || A.id[0] !== L || HAS[A.id]) return; const k = LOOP_KEY[A.id]; out.push({ k: 'land', t: 'lock', x: A.cx, z: A.cz, need: k && !K[k] ? k : null }); });
+  AREAS.forEach((A) => { if (A.cave || A.secret || A.wing || A.id[0] !== L || HAS[A.id]) return; const k = LOOP_KEY[A.id]; out.push({ k: 'land', t: 'lock', x: A.cx, z: A.cz, need: k && !K[k] ? k : null }); });
   Object.keys(LOOP_SITES).forEach((id) => { const st = LOOP_SITES[id], A = areaAt(st.x, st.z); if (!A || A.cave || A.id[0] !== L || mons()[id]) return; out.push({ k: 'wonder', t: id, x: st.x, z: st.z, need: null }); });
   VILLAGERS.forEach((v) => { if ((STAR_HIDE[v.id] || 'h') !== L) return; const F = folk()[v.id] || 0; if (F >= (LOOP_FOLK[v.id] ? 3 : 2)) return;
     const at = v.id === 'miner' && F <= 1 ? mapMineAt() : mapFriendAt(v); out.push({ k: 'friend', t: 'face_' + (F ? v.id : 'x'), x: at[0], z: at[1], need: F === 2 && LOOP_FOLK[v.id] ? 'hammer' : null }); });
@@ -101,7 +101,7 @@ function mapImg(t, dark) {
 }
 /* the island's tag: where the old star stood, the top left of its northernmost row */
 function mapTagAt(L) {
-  const As = AREAS.filter((A) => !A.cave && !A.secret && A.id[0] === L && HAS[A.id]); if (!As.length) return null;
+  const As = AREAS.filter((A) => !A.cave && !A.secret && !A.wing && A.id[0] === L && HAS[A.id]); if (!As.length) return null;
   const top = Math.min(...As.map((A) => A.cz)), row = As.filter((A) => A.cz === top), A0 = row.reduce((a, b) => (b.cx < a.cx ? b : a)), q0 = mapXY(A0.cx - 6.2, top - 6.2);
   return [Math.max(24, q0[0]), Math.max(16, q0[1])];
 }
@@ -125,7 +125,7 @@ function mapDraw() {
   const sea = x.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#7fcbe8'); sea.addColorStop(1, '#5fb4dc'); x.fillStyle = sea; x.fillRect(0, 0, W, H);
   x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; for (let k = 0; k < 46; k++) { const wx = hash(k, 301) * W, wz = hash(k, 302) * H; x.beginPath(); x.moveTo(wx - 14, wz); x.quadraticCurveTo(wx - 7, wz - 7, wx, wz); x.quadraticCurveTo(wx + 7, wz + 7, wx + 14, wz); x.stroke(); }
   const buy = {}; signs.forEach((s) => { if (s.A) buy[s.A.id] = 1; });
-  const sq = (A, grow, r) => { const [px, pz] = mapXY(A.cx - 6 - grow, A.cz - 6 - grow); x.beginPath(); x.roundRect(px, pz, (12 + grow * 2) * S, (12 + grow * 2) * S, r * S); };
+  const sq = (A, grow, r) => { const h = areaHalf(A); const [px, pz] = mapXY(A.cx - h - grow, A.cz - h - grow); x.beginPath(); x.roundRect(px, pz, (2 * h + grow * 2) * S, (2 * h + grow * 2) * S, r * S); };
   /* owned land with its real, wandering coast: a dark edge, a sand rim, then the island's own colour; ponds stay sea */
   x.drawImage(mapLand(), 0, 0);
   /* land Pip does not own yet */
@@ -160,6 +160,7 @@ function mapDraw() {
   /* something to pay for here */
   signs.forEach((s) => { if (s.A || s.x == null) return; const [px, pz] = mapXY(s.x, s.z); x.beginPath(); x.arc(px, pz, 11, 0, 7); x.fillStyle = '#f4b23a'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#6e4426'; x.stroke(); x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); });
   mapTags();
+  if (typeof questClouds === 'function') questClouds(x); /* the puzzle island: clouds over the squares Pip has not set foot on (lab.js) */
   /* where Pip is */
   const P = inCave ? mapMineAt() : [pip.position.x, pip.position.z], [qx, qz] = mapXY(P[0], P[1]);
   MP.pip.style.left = (qx / W * 100) + '%'; MP.pip.style.top = (qz / H * 100) + '%';
@@ -195,14 +196,16 @@ function mapHintSpots(t) {
   else if (KINDS.indexOf(t) >= 0) AREAS.forEach((A) => { if (!A.cave && HAS[A.id] && MAP_RES[A.biome] === t) out.push({ t, x: A.cx, z: A.cz, need: null }); });
   return out;
 }
+/* the map grows north once the ice lab wing is on offer (Winter's tower stands), so the far north is not empty paper before */
+function mapFit() { if (MP.big || ISLE_QUEST || !AREA_BY.wa || !AREA_BY.wa.wing || !(HAS.wa || labWinterDone())) return; MP.big = 1; MP.z0 = -96; MP.h = 145; MP.w = 124; MP.cv.width = MP.w * MP.S; MP.cv.height = MP.h * MP.S; MP.cv.style.aspectRatio = MP.w + " / " + MP.h; }
 /* the island Pip stands on, lit up when the map opens (only while something is left there) */
 function mapHere() { const A = inCave ? AREA_BY.h3 : areaAt(pip.position.x, pip.position.z), L = A && !A.cave ? A.id[0] : inCave ? 'h' : null; return L && STAR_ISLES.indexOf(L) >= 0 && isleTodo(L).length ? L : null; }
 /* the boats' picker is the map: opened from a dock's ring with the docks Pip can sail to (loop.js travelOpen) */
 function mapTravel(fromId, list) {
   if (!MP.el || !MP.el.hidden || enSleep || rising) return false; if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true;
-  MP.hint = null; MP.focus = null; MP.trv = { from: fromId, list }; mapDraw(); MP.el.hidden = false; Snd.play('pop', { gain: 0.3, f: 560 }); return true;
+  mapFit(); MP.hint = null; MP.focus = null; MP.trv = { from: fromId, list }; mapDraw(); MP.el.hidden = false; Snd.play('pop', { gain: 0.3, f: 560 }); return true;
 }
-function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.trv = null; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
+function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; mapFit(); MP.trv = null; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
 function mapShut() { if (MP.el.hidden) return; MP.el.hidden = true; MP.trv = null; Snd.play('pop', { gain: 0.25, f: 380 }); }
 function mapInit() {
   if (MP.btn || SHOW) return;

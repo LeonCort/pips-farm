@@ -149,7 +149,7 @@ function riseArea(cx, cz, hx, hz, done) {
 /* raise a whole area (3 by 3 squares) out of the sea, then fill it with what grows there */
 function areaRise(A) {
   areaMark(A); state.isle.areas[A.id] = 1; xpGain(10);
-  riseArea(A.cx, A.cz, GS * 1.5 + 1.4, GS * 1.5 + 1.4, () => jobAdd(areaFillJob(A, true)));
+  riseArea(A.cx, A.cz, areaHalf(A) + 1.4, areaHalf(A) + 1.4, () => jobAdd(areaFillJob(A, true)));
   rising.area = A.id;
 }
 function isleRiseStep(dt) {
@@ -243,9 +243,9 @@ const START_NODES = [['tree', -4.9, -4.9], ['tree', 4.9, -4.9], ['tree', -3.7, 5
 const BASICS = [['tree', 2, ['tree']], ['rock', 2, ['rock', 'boulder']], ['bush', 1, ['bush']]];
 function basicsFill(A, fresh) { jobRun(basicsFillJob(A, fresh)); }
 function* basicsFillJob(A, fresh) {
-  if (A.cave || A.start) return; const inA = nodes.filter((n) => Math.abs(n.x - A.cx) < 6.6 && Math.abs(n.z - A.cz) < 6.6), base = 90000 + AREAS.indexOf(A) * 400; let c = 0;
-  for (const [k, min, like] of BASICS) { let have = inA.filter((n) => like.includes(n.kind) && Math.abs(n.x - A.cx) < 6 && Math.abs(n.z - A.cz) < 6).length;
-    for (let t = 0; t < 90 && have < min; t++) { const sd = base + c++, x = A.cx + (hash(sd, 1) - 0.5) * 9.8, z = A.cz + (hash(sd, 2) - 0.5) * 9.8;
+  if (A.cave || A.start) return; const H = areaHalf(A), inA = nodes.filter((n) => Math.abs(n.x - A.cx) < H + 0.6 && Math.abs(n.z - A.cz) < H + 0.6), base = 90000 + AREAS.indexOf(A) * 400; let c = 0;
+  for (const [k, min, like] of BASICS) { let have = inA.filter((n) => like.includes(n.kind) && Math.abs(n.x - A.cx) < H && Math.abs(n.z - A.cz) < H).length;
+    for (let t = 0; t < 90 && have < min; t++) { const sd = base + c++, x = A.cx + (hash(sd, 1) - 0.5) * (2 * H - 2.2), z = A.cz + (hash(sd, 2) - 0.5) * (2 * H - 2.2);
       if (t % 15 === 14) yield;
       if (!areaClear(x, z) || drawSdf(x, z) > -0.9 || inA.some((n) => Math.hypot(n.x - x, n.z - z) < 1.8)) continue;
       const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } inA.push(nd); have++; yield; } }
@@ -256,10 +256,10 @@ function* areaFillJob(A, fresh) {
   if (SHOW && SHOW_YARD[A.id]) return; /* the asset yard keeps these two areas as an empty lawn */
   if (A.secret) { if (SECRET_FILL[A.id]) SECRET_FILL[A.id](A, fresh); return; } /* a hidden world is laid by hand, piece by piece (secret.js) */
   if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); yield* areaDecorJob(A); return; }
-  const SP = 2.05, base = AREAS.indexOf(A) * 997; let c = 0, made = 0;
-  for (let gx = A.cx - 5.2; gx <= A.cx + 5.3; gx += SP) for (let gz = A.cz - 5.2; gz <= A.cz + 5.3; gz += SP) {
+  const SP = 2.05, base = AREAS.indexOf(A) * 997, H = areaHalf(A) - 0.8; let c = 0, made = 0;
+  for (let gx = A.cx - H; gx <= A.cx + H + 0.1; gx += SP) for (let gz = A.cz - H; gz <= A.cz + H + 0.1; gz += SP) {
     const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
-    if (Math.abs(x - A.cx) > 5.0 || Math.abs(z - A.cz) > 5.0 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
+    if (Math.abs(x - A.cx) > H - 0.2 || Math.abs(z - A.cz) > H - 0.2 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
     const n = Math.sin(x * 0.45 + base * 0.13) + Math.cos(z * 0.41 - base * 0.07), k = LAYOUT[A.biome](x, z, hash(sd, 3), n); if (!k) continue;
     const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); }
     if (++made % 3 === 0) yield;
@@ -316,7 +316,7 @@ function* areaDecorJob(A) {
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
 const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile].some((o) => Math.hypot(o.x - x, o.z - z) < r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
-const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > 5.55 || Math.abs(z - A.cz) > 5.55; /* keep the dressing off the cliff edge */
+const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > areaHalf(A) - 0.45 || Math.abs(z - A.cz) > areaHalf(A) - 0.45; /* keep the dressing off the cliff edge */
 /* the camp in the start area: a campfire and a little tent */
 const campFlame = (() => {
   const g = new T.Group(); g.position.set(FIRE.x, 0, FIRE.z); sc.add(g); const L = [];
@@ -443,7 +443,8 @@ function signSpot([ni, nj, a, b]) {
 function signWants() {
   const want = new Map(), used = new Set();
   AREAS.forEach((A) => {
-    if (A.secret || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return;
+    if (A.secret || A.solve || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return; /* solve: raised by a puzzle, never bought (lab.js) */
+    if (A.after && !A.after()) return; /* an extra that waits for something (the ice lab wing waits for the Winter tower) */
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }
     if (A.lift) { if (mineS().g2) want.set('l:' + A.id, { kind: 'lift', A }); return; } /* the lift at the end of the mine (cave.js) */
     /* the owned square touching this area that is nearest its middle: the sign stands there, by the shared edge */
@@ -461,14 +462,14 @@ function signWants() {
   peopleWants(want); sealWants(want); ISLE_KEYS.forEach((K) => { if (K.ok()) want.set('q:' + K.id, { kind: 'key', K }); });
   return want;
 }
-const areaGhostGeo = (() => { const g = new T.PlaneGeometry(GS * 3 - 0.6, GS * 3 - 0.6, 12, 12); g.rotateX(-Math.PI / 2); return g; })();
+const AGG = {}; const areaGhostGeo = (n) => AGG[n] || (AGG[n] = (() => { const g = new T.PlaneGeometry(GS * n - 0.6, GS * n - 0.6, 4 * n, 4 * n); g.rotateX(-Math.PI / 2); return g; })());
 function isleSigns() {
   const want = signWants();
   for (let k = signs.length - 1; k >= 0; k--) { const s = signs[k]; if (!want.has(s.key)) { [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); signs.splice(k, 1); } else want.delete(s.key); }
   want.forEach((w, key) => {
     const A = w.A;
     if (w.kind === 'area') { const [ni, nj, a, b] = w.at, x = w.at[4] != null ? w.at[4] : ni * GS + a * (GS / 2 - 0.85) + (b ? 0.9 : 0), z = w.at[4] != null ? w.at[5] : nj * GS + b * (GS / 2 - 0.85) + (a ? 0.9 : 0);
-      signMake({ key, kind: 'area', at: w.at, A, cost: A.cost, x, z, ghostGeo: areaGhostGeo, ghostTex, gx: A.cx, gz: A.cz }); }
+      signMake({ key, kind: 'area', at: w.at, A, cost: A.cost, x, z, ghostGeo: areaGhostGeo(A.n || 3), ghostTex, gx: A.cx, gz: A.cz }); }
     else if (w.kind === 'lift') { const q = new T.PlaneGeometry(1.5, 1.5, 2, 2); q.rotateX(-Math.PI / 2);
       signMake({ key, kind: 'lift', A, cost: A.cost, x: LIFT.low.x + 1.45, z: LIFT.low.z - 1.0, ghostGeo: q, ghostTex: ghostRound, gx: LIFT.low.x, gz: LIFT.low.z, gy: 0.05 }); }
     else if (w.kind === 'key') { const K = w.K; signMake({ key, kind: 'key', K, A: null, cost: K.cost, x: K.x, z: K.z, ghostGeo: tinyGeo, ghostTex, gx: K.x, gz: K.z, gy: -5 }); }
@@ -698,7 +699,7 @@ function isleInit() {
   chests.forEach((c) => { c.pop = 1; c.g.scale.setScalar(1); });
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); packInit(); spotInit(); giftSync(false);
   isleSigns();
-  pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
+  pip.position.set(0, 0, 0.4); if (ISLE_QUEST) pip.position.set(0, 0, -3.6); /* the ice lab starts at Home's north shore, by Winter's bridge */ target.copy(pip.position); camFocus.copy(pip.position);
   dog.g.position.set(-1.2, 0, -0.6); petsInit();
 }
 function isleTest() {

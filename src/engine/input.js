@@ -7,12 +7,14 @@ resize();
 const camFocus = new T.Vector3().copy(pip.position);
 const ray = new T.Raycaster(), ndc = new T.Vector2(), groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 let holding = false, keys = {}, joy = null;
+/* where the player is steering, before the target is kept on walkable ground (a game that pushes things needs the way Pip leans, even into a wall) */
+const PAIM = { on: 0, x: 0, z: 0, tap: 0, tx: 0, tz: 0 };
 /* two ways to steer: drag like a joystick (Pip walks while the finger is down, stops when it lifts), or tap where Pip should go */
 const dragMode = () => state.ctrl !== 'tap';
 const joyEl = $('joy'), JOY_R = 56;
 function joyShow() { if (!joyEl) return; joyEl.hidden = false; joyEl.style.left = joy.x0 + 'px'; joyEl.style.top = joy.y0 + 'px'; joyKnob(); }
 function joyKnob() { if (!joyEl) return; const l = Math.hypot(joy.dx, joy.dy), k = l > JOY_R ? JOY_R / l : 1; joyEl.firstElementChild.style.transform = 'translate(' + joy.dx * k + 'px,' + joy.dy * k + 'px)'; }
-function aim(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); if (curveHit(ray.ray, tmpV)) { target.set(tmpV.x, 0, tmpV.z); onIsle(target); if (typeof routeStop === 'function') routeStop(); } }
+function aim(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); if (curveHit(ray.ray, tmpV)) { PAIM.tap = 1; PAIM.tx = tmpV.x; PAIM.tz = tmpV.z; target.set(tmpV.x, 0, tmpV.z); onIsle(target); if (typeof routeStop === 'function') routeStop(); } }
 wrap.addEventListener('pointerdown', (e) => { if (e.button && e.button !== 0) return; closeMenu(); Snd.init(); holding = true; try { wrap.setPointerCapture(e.pointerId); } catch (er) {} if (dragMode()) { joy = { x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; joyShow(); } else aim(e); if (!state.moved) { state.moved = true; $('hint').hidden = true; } });
 wrap.addEventListener('pointermove', (e) => { if (!holding) return; if (joy) { joy.dx = e.clientX - joy.x0; joy.dy = e.clientY - joy.y0; /* the stick stays where the finger first touched; lift and touch again to move it */ joyKnob(); } else aim(e); });
 ['pointerup', 'pointercancel'].forEach((ev) => wrap.addEventListener(ev, () => { holding = false; if (joy) { joy = null; if (joyEl) joyEl.hidden = true; target.copy(pip.position); } }));

@@ -819,7 +819,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261202162441">
+<meta name="app-ver" content="20261202192539">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1169,11 +1169,14 @@ const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given
 /* the whole island from the start (Leon, 2026-11-28: "option to unlock the full island from the get go"): isle.html?open=1,
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
 const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+/* the Winter ice lab (Leon, 2026-11-28: movement and height are the core): isle.html?quest=1, picked on the start page as
+   "Pusselön". Its own save, and its own small world: Home and five Winter areas of 5 x 5 squares (lab.js, labmaps.js). */
+const ISLE_QUEST = !SHOW && !ISLE_OPEN && /[?&]quest=1\b/.test(location.search);
+const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_QUEST ? 'pip-isle-quest' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-2'; /* the map's version: a save made for another map starts over */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
-const GI0 = -15, GWN = 49; /* squares from -15 to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
+const GI0 = -26, GWN = 60; /* squares from -26 to 33 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-29: room in the far north for the ice lab wing; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
 const gIn = (i, j) => i >= GI0 && i < GI0 + GWN && j >= GI0 && j < GI0 + GWN;
 const gCell = (x) => Math.round(x / GS);
@@ -1181,6 +1184,7 @@ const gCell = (x) => Math.round(x / GS);
    bridge from another area (x0, z0 to x1, z1), and drawn from the start so it can be seen across the water. chest: a tool inside. */
 /* the hidden worlds plug in here (secret.js says how) */
 const ISLE_STEPS = [], ISLE_KEEPS = [], ISLE_KEYS = [], ISLE_GATE = {}, SECRET_FILL = {}, ISLE_ICON = {};
+const ISLE_WALL = []; /* (x, z) => a value above 0 where Pip may not walk (open water in the puzzle island's crack, lab.js); walkSdf takes the largest */
 const NO_BASKET = true; /* nothing is carried on the island: Pip has no carrying frame on the back (engine/pip2.js) */
 const AREAS = [
   { id: 'h0', i: -1, j: -1, biome: 'home', start: 1 },
@@ -1273,6 +1277,23 @@ const AREAS = [
      sunken bells have rung. A great whale sleeps in its pool (holes); five giant shells on its beach are an organ */
   { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] }
 ];
+/* the ice lab's Winter (?quest=1): four big areas of 5 by 5 squares and a small last one, north of Home over a bridge.
+   They rise when the area before them is solved (lab.js); only the bridge is paid. */
+const LAB_AREAS = [ /* the Winter ice lab (lab.js, labmaps.js): areas of 5 x 5 squares; only the first is bought, a bell raises each next one */
+  { id: 'wa', i: -2, j: -8, n: 5, biome: 'snow', cost: { log: 20, stone: 10 }, bridge: { from: 'h0', x0: 0, z0: -6.4, x1: 0, z1: -13.6 } },
+  { id: 'wb', i: 3, j: -8, n: 5, biome: 'snow', solve: 'lab' },
+  { id: 'wc', i: 3, j: -13, n: 5, biome: 'snow', solve: 'lab' },
+  { id: 'wd', i: -2, j: -13, n: 5, biome: 'snow', solve: 'lab' },
+  { id: 'we', i: -7, j: -13, n: 5, biome: 'snow', solve: 'lab' }
+];
+/* in the real game the lab is an extra (Leon, 2026-11-29: "a puzzle section that extends the island ... voluntary, after you
+   clear the island"): the same five areas lie north of Winter's top area across a bridge that only offers itself once the
+   Winter tower stands. Laid out as in the start pick: b east of a, c north of b, d west of c, e west of d. */
+const LAB_WING = { wa: [8, -18], wb: [13, -18], wc: [13, -23], wd: [8, -23], we: [3, -23] };
+const labWinterDone = () => typeof mons === 'function' && !!mons().tower && !!HAS.w4;
+if (!ISLE_QUEST && !ISLE_OPEN && !SHOW) LAB_AREAS.forEach((a) => { const b = Object.assign({}, a, { i: LAB_WING[a.id][0], j: LAB_WING[a.id][1], wing: 1 });
+  if (b.bridge) { b.bridge = { from: 'w4', x0: 40, z0: -50.4, x1: 40, z1: -53.6 }; b.cost = { log: 60, stone: 40, crystal: 10 }; b.after = labWinterDone; }
+  AREAS.push(b); });
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
    The stone island: the mine and its lift are the first way there; after that a bridge runs to the west meadow. */
@@ -1304,7 +1325,13 @@ const RAFT = { e: [-14.95, 7.6], w: [-17.05, 16.4], x: -14.95, z: 7.6, on: true 
 /* a square's chest: a tool (a word) or a treasure (what is inside). Every square holds something worth the price (Leon,
    2026-11-27): a friend, a wonder, a way on, or at least a treasure chest. It stands in the middle unless chestAt says where. */
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
-const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
+/* the ice lab (Leon, 2026-11-28: "3x3 is too small now, we need to go 5x5"): the start pick Pusselön (?quest=1) keeps only
+   Home and the mine, and lays out a Winter of big areas, five squares across (20 m), to try the ice lanes (lab.js) */
+const LAB_GONE = {}; /* the areas the lab leaves out still answer AREA_BY (their places, nothing more), so code that looks one up keeps working */
+if (ISLE_QUEST) { for (let k = AREAS.length - 1; k >= 0; k--) if (!/^(h\d|cave)/.test(AREAS[k].id)) { const a = AREAS.splice(k, 1)[0]; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; LAB_GONE[a.id] = a; } AREAS.push(...LAB_AREAS); }
+/* half the width of an area: 6 m for the usual 3 by 3 squares, 10 m for a lab area of 5 by 5 */
+const areaHalf = (a) => GS * (a.n || 3) / 2;
+const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + ((a.n || 3) - 1) / 2) * GS; a.cz = (a.j + ((a.n || 3) - 1) / 2) * GS; }); Object.keys(LAB_GONE).forEach((id) => { if (!AREA_BY[id]) AREA_BY[id] = LAB_GONE[id]; });
 /* what each biome looks like: a tint over the grass */
 const BIOME_BEACH = { mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
 const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
@@ -1314,7 +1341,7 @@ const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_A
 const HAS = {}; /* areas owned */
 /* ?new=1 starts a new island (for testing) */
 try { if (/[?&]new=1/.test(location.search)) localStorage.removeItem(SAVE_KEY); } catch (e) {}
-function areaSquares(a, f) { for (let i = a.i; i < a.i + 3; i++) for (let j = a.j; j < a.j + 3; j++) { if (a.holes && a.holes.some((h) => h[0] === i - a.i && h[1] === j - a.j)) continue; f(i, j); } }
+function areaSquares(a, f) { const n = a.n || 3; for (let i = a.i; i < a.i + n; i++) for (let j = a.j; j < a.j + n; j++) { if (a.holes && a.holes.some((h) => h[0] === i - a.i && h[1] === j - a.j)) continue; f(i, j); } }
 function areaMark(a) { HAS[a.id] = 1; areaSquares(a, (i, j) => { WALK[gIdx(i, j)] = 1; if (!a.cave) LAND[gIdx(i, j)] = 1; }); if (typeof seaShoreDirty === 'function') seaShoreDirty(); }
 AREAS.forEach((a, k) => { areaSquares(a, (i, j) => { AREA_AT[gIdx(i, j)] = k; if (a.bridge || a.lift) LAND[gIdx(i, j)] = 1; /* the mine is not land: from outside there is only sea there (Leon 2026-11-28: the mine must not be seen from the shores) */ }); });
 if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cave) I.areas[a.id] = 1; }); I.ruins = { h3: 1, s1: 1, w1: 1 }; I.folk = { smith: 3, baker: 3, mason: 3, knitter: 3, miner: 3 };
@@ -1338,6 +1365,13 @@ if (ISLE_OPEN) try {
   const GEAR_ALL = ['torch', 'coat', 'boots', 'lantern', 'scooter', 'ring', 'mask', 'flippers'];
   I.bld = I.bld || { tent: 1, fire: 1 }; GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
   I.seen = I.seen || {}; GEAR_ALL.forEach((k) => { I.seen[k] = 1; }); s.moved = true;
+  localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
+/* the ice lab: Home is open (all four parts), Winter waits past its bridge, and a new game starts with enough for it */
+if (ISLE_QUEST) try {
+  let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
+  if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) { s = fresh(); s.isle.store = { log: 40, stone: 30, berry: 20, crystal: 6 }; }
+  const I = s.isle; I.areas = I.areas || {}; ['h0', 'h1', 'h2', 'h3'].forEach((id) => { I.areas[id] = 1; });
+  I.tools = Object.assign(I.tools || {}, { pick: 1, bag: 1 }); I.seen = I.seen || {}; s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 (function () {
   let I = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.isle && s.isle.map === MAP_V) I = s.isle; } catch (e) {}
@@ -1432,6 +1466,7 @@ function walkSdf(x, z, m) {
   if (HAS.r5 && z > 30) for (const q of HERON.pads) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); /* the giant lily pads round Heron Isle */
   if (HAS.r5 && z > 35 && z < 42.6 && x > -32.6 && x < -22.8) d = Math.min(d, Math.max(Math.hypot(x - HERON.bay[0], z - HERON.bay[1]) - HERON.bay[2], z - 41.9)); /* the frogs' bay is shallow: Pip wades straight from frog to frog (Leon 2026-12-02: no bad pathing) */
   if (HAS.e0 && x > 21 && z > 21) d = Math.max(d, -emberLava(x, z) - 0.2, EMBER.cone[2] - Math.hypot(x - EMBER.cone[0], z - EMBER.cone[1]) - 0.2); /* lava and the volcano are no ground to walk on */
+  for (const f of ISLE_WALL) d = Math.max(d, f(x, z));
   return d;
 }
 /* keep a point where Pip may walk: slide it down the slope of walkSdf; if that finds nothing, pull it back toward Pip */
@@ -1450,7 +1485,7 @@ function wClamp(v, m, sw) {
   if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = f(v.x, v.z, m); } }
   return v;
 }
-const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, maskW: 2048, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
+const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, maskW: 2304, maskH: 2992, detW: 3200, detH: 4096, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
     /* the settlement fills the whole first island (Leon, 2026-11-25): an east street to the smithy (h1), a south street to the bakery (h2), two cross streets that meet at the village green (h3) */
     [1.9, 0, 6, 0, 0.5, 1], [6, 0, 8.4, 2.2, 0.5, 1], [8.4, 2.2, 16.2, 2.2, 0.5, 1], [0, 1.9, 0, 6, 0.5, 1], [0, 6, 1.2, 8, 0.5, 1], [1.2, 8, 1.2, 16.2, 0.5, 1],
     [7.5, 1.5, 7.5, 11, 0.45, 1], [1.0, 7.5, 16.2, 7.5, 0.45, 1], [7.5, 7.5, 7.51, 7.5, 1.7, 2], [15.3, 2.2, 15.3, -0.7, 0.36, 1], [1.2, 15.1, -1.2, 15.1, 0.36, 1]],
@@ -1459,7 +1494,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, walk: 1.5, mask
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
-  gw: 124, gh: 140, gx: 0, gz: 8, /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
+  gw: 140, gh: 182, gx: 5, gz: -13, /* the ground covers the whole world, the cave hill too, the ice lab wing in the far north (z to -104) and Sun Lagoon's southern islets (z to 78) */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };
@@ -2624,7 +2659,7 @@ function riseArea(cx, cz, hx, hz, done) {
 /* raise a whole area (3 by 3 squares) out of the sea, then fill it with what grows there */
 function areaRise(A) {
   areaMark(A); state.isle.areas[A.id] = 1; xpGain(10);
-  riseArea(A.cx, A.cz, GS * 1.5 + 1.4, GS * 1.5 + 1.4, () => jobAdd(areaFillJob(A, true)));
+  riseArea(A.cx, A.cz, areaHalf(A) + 1.4, areaHalf(A) + 1.4, () => jobAdd(areaFillJob(A, true)));
   rising.area = A.id;
 }
 function isleRiseStep(dt) {
@@ -2718,9 +2753,9 @@ const START_NODES = [['tree', -4.9, -4.9], ['tree', 4.9, -4.9], ['tree', -3.7, 5
 const BASICS = [['tree', 2, ['tree']], ['rock', 2, ['rock', 'boulder']], ['bush', 1, ['bush']]];
 function basicsFill(A, fresh) { jobRun(basicsFillJob(A, fresh)); }
 function* basicsFillJob(A, fresh) {
-  if (A.cave || A.start) return; const inA = nodes.filter((n) => Math.abs(n.x - A.cx) < 6.6 && Math.abs(n.z - A.cz) < 6.6), base = 90000 + AREAS.indexOf(A) * 400; let c = 0;
-  for (const [k, min, like] of BASICS) { let have = inA.filter((n) => like.includes(n.kind) && Math.abs(n.x - A.cx) < 6 && Math.abs(n.z - A.cz) < 6).length;
-    for (let t = 0; t < 90 && have < min; t++) { const sd = base + c++, x = A.cx + (hash(sd, 1) - 0.5) * 9.8, z = A.cz + (hash(sd, 2) - 0.5) * 9.8;
+  if (A.cave || A.start) return; const H = areaHalf(A), inA = nodes.filter((n) => Math.abs(n.x - A.cx) < H + 0.6 && Math.abs(n.z - A.cz) < H + 0.6), base = 90000 + AREAS.indexOf(A) * 400; let c = 0;
+  for (const [k, min, like] of BASICS) { let have = inA.filter((n) => like.includes(n.kind) && Math.abs(n.x - A.cx) < H && Math.abs(n.z - A.cz) < H).length;
+    for (let t = 0; t < 90 && have < min; t++) { const sd = base + c++, x = A.cx + (hash(sd, 1) - 0.5) * (2 * H - 2.2), z = A.cz + (hash(sd, 2) - 0.5) * (2 * H - 2.2);
       if (t % 15 === 14) yield;
       if (!areaClear(x, z) || drawSdf(x, z) > -0.9 || inA.some((n) => Math.hypot(n.x - x, n.z - z) < 1.8)) continue;
       const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } inA.push(nd); have++; yield; } }
@@ -2731,10 +2766,10 @@ function* areaFillJob(A, fresh) {
   if (SHOW && SHOW_YARD[A.id]) return; /* the asset yard keeps these two areas as an empty lawn */
   if (A.secret) { if (SECRET_FILL[A.id]) SECRET_FILL[A.id](A, fresh); return; } /* a hidden world is laid by hand, piece by piece (secret.js) */
   if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); yield* areaDecorJob(A); return; }
-  const SP = 2.05, base = AREAS.indexOf(A) * 997; let c = 0, made = 0;
-  for (let gx = A.cx - 5.2; gx <= A.cx + 5.3; gx += SP) for (let gz = A.cz - 5.2; gz <= A.cz + 5.3; gz += SP) {
+  const SP = 2.05, base = AREAS.indexOf(A) * 997, H = areaHalf(A) - 0.8; let c = 0, made = 0;
+  for (let gx = A.cx - H; gx <= A.cx + H + 0.1; gx += SP) for (let gz = A.cz - H; gz <= A.cz + H + 0.1; gz += SP) {
     const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
-    if (Math.abs(x - A.cx) > 5.0 || Math.abs(z - A.cz) > 5.0 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
+    if (Math.abs(x - A.cx) > H - 0.2 || Math.abs(z - A.cz) > H - 0.2 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
     const n = Math.sin(x * 0.45 + base * 0.13) + Math.cos(z * 0.41 - base * 0.07), k = LAYOUT[A.biome](x, z, hash(sd, 3), n); if (!k) continue;
     const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); }
     if (++made % 3 === 0) yield;
@@ -2791,7 +2826,7 @@ function* areaDecorJob(A) {
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
 const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile].some((o) => Math.hypot(o.x - x, o.z - z) < r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
-const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > 5.55 || Math.abs(z - A.cz) > 5.55; /* keep the dressing off the cliff edge */
+const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > areaHalf(A) - 0.45 || Math.abs(z - A.cz) > areaHalf(A) - 0.45; /* keep the dressing off the cliff edge */
 /* the camp in the start area: a campfire and a little tent */
 const campFlame = (() => {
   const g = new T.Group(); g.position.set(FIRE.x, 0, FIRE.z); sc.add(g); const L = [];
@@ -2918,7 +2953,8 @@ function signSpot([ni, nj, a, b]) {
 function signWants() {
   const want = new Map(), used = new Set();
   AREAS.forEach((A) => {
-    if (A.secret || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return;
+    if (A.secret || A.solve || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return; /* solve: raised by a puzzle, never bought (lab.js) */
+    if (A.after && !A.after()) return; /* an extra that waits for something (the ice lab wing waits for the Winter tower) */
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }
     if (A.lift) { if (mineS().g2) want.set('l:' + A.id, { kind: 'lift', A }); return; } /* the lift at the end of the mine (cave.js) */
     /* the owned square touching this area that is nearest its middle: the sign stands there, by the shared edge */
@@ -2936,14 +2972,14 @@ function signWants() {
   peopleWants(want); sealWants(want); ISLE_KEYS.forEach((K) => { if (K.ok()) want.set('q:' + K.id, { kind: 'key', K }); });
   return want;
 }
-const areaGhostGeo = (() => { const g = new T.PlaneGeometry(GS * 3 - 0.6, GS * 3 - 0.6, 12, 12); g.rotateX(-Math.PI / 2); return g; })();
+const AGG = {}; const areaGhostGeo = (n) => AGG[n] || (AGG[n] = (() => { const g = new T.PlaneGeometry(GS * n - 0.6, GS * n - 0.6, 4 * n, 4 * n); g.rotateX(-Math.PI / 2); return g; })());
 function isleSigns() {
   const want = signWants();
   for (let k = signs.length - 1; k >= 0; k--) { const s = signs[k]; if (!want.has(s.key)) { [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); signs.splice(k, 1); } else want.delete(s.key); }
   want.forEach((w, key) => {
     const A = w.A;
     if (w.kind === 'area') { const [ni, nj, a, b] = w.at, x = w.at[4] != null ? w.at[4] : ni * GS + a * (GS / 2 - 0.85) + (b ? 0.9 : 0), z = w.at[4] != null ? w.at[5] : nj * GS + b * (GS / 2 - 0.85) + (a ? 0.9 : 0);
-      signMake({ key, kind: 'area', at: w.at, A, cost: A.cost, x, z, ghostGeo: areaGhostGeo, ghostTex, gx: A.cx, gz: A.cz }); }
+      signMake({ key, kind: 'area', at: w.at, A, cost: A.cost, x, z, ghostGeo: areaGhostGeo(A.n || 3), ghostTex, gx: A.cx, gz: A.cz }); }
     else if (w.kind === 'lift') { const q = new T.PlaneGeometry(1.5, 1.5, 2, 2); q.rotateX(-Math.PI / 2);
       signMake({ key, kind: 'lift', A, cost: A.cost, x: LIFT.low.x + 1.45, z: LIFT.low.z - 1.0, ghostGeo: q, ghostTex: ghostRound, gx: LIFT.low.x, gz: LIFT.low.z, gy: 0.05 }); }
     else if (w.kind === 'key') { const K = w.K; signMake({ key, kind: 'key', K, A: null, cost: K.cost, x: K.x, z: K.z, ghostGeo: tinyGeo, ghostTex, gx: K.x, gz: K.z, gy: -5 }); }
@@ -3173,7 +3209,7 @@ function isleInit() {
   chests.forEach((c) => { c.pop = 1; c.g.scale.setScalar(1); });
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); packInit(); spotInit(); giftSync(false);
   isleSigns();
-  pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
+  pip.position.set(0, 0, 0.4); if (ISLE_QUEST) pip.position.set(0, 0, -3.6); /* the ice lab starts at Home's north shore, by Winter's bridge */ target.copy(pip.position); camFocus.copy(pip.position);
   dog.g.position.set(-1.2, 0, -0.6); petsInit();
 }
 function isleTest() {
@@ -4023,10 +4059,10 @@ function xpStep(dt) {
   const X = xpS();
   if (X.pend > 0 && xpFull()) { xpTreat(); return; }
   if (xpUpT > 0) { xpUpT -= dt; if (xpUpT <= 0 && X.pend > 0) xpShow(); }
-  else if (X.pend > 0 && XPB.menu.hidden && !enSleep && !rising && (!BM.menu || BM.menu.hidden)) xpShow();
+  else if (X.pend > 0 && XPB.menu.hidden && !enSleep && !rising && !(typeof camCut === 'function' && camCut()) && (!BM.menu || BM.menu.hidden)) xpShow();
 }
 function xpShow() {
-  if (enSleep || rising) { xpUpT = 1; return; }
+  if (enSleep || rising || (typeof camCut === 'function' && camCut())) { xpUpT = 1; return; } /* not while the camera shows something elsewhere (gold.js, lab.js) */
   XPB.el.classList.remove('up'); void XPB.el.offsetWidth; XPB.el.classList.add('up');
   xpPicks(); XPB.menu.hidden = false; XPB.big.style.animation = 'none'; void XPB.big.offsetWidth; XPB.big.style.animation = '';
   Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.45 }, 0.15); burst(pip.position.x, 1.4, pip.position.z, 12);
@@ -8383,7 +8419,7 @@ function torchLight() {
 const gearWet = () => raining() && !inCave && !gearHas('coat');
 const gearEnMul = () => (gearWet() ? 2 : 1); /* rain without a coat: every job costs twice (isle.js enUse) */
 const gearRain = () => gearHas('coat'); /* the yellow slicker only shows once Pip owns the coat (rain.js) */
-const gearSnow = () => !inCave && zoneSeason === 'winter' && !gearHas('boots') && !mons().tower && (() => { const A = areaAt(pip.position.x, pip.position.z); return !!A && A.biome === 'snow' && !(hollowWarm(pip.position.x, pip.position.z) > 0.5); })(); /* the Summer Hollow and the thawed trails are no deep snow (hollow.js) */
+const gearSnow = () => !inCave && !ISLE_QUEST && !(typeof labAt === 'function' && labAt(pip.position.x, pip.position.z)) && zoneSeason === 'winter' && !gearHas('boots') && !mons().tower && (() => { const A = areaAt(pip.position.x, pip.position.z); return !!A && A.biome === 'snow' && !(hollowWarm(pip.position.x, pip.position.z) > 0.5); })(); /* the Summer Hollow and the thawed trails are no deep snow (hollow.js); the ice lab has no boots to find, its snow is packed */
 const gearSlow = () => (state.isle && GE.ready && gearSnow() ? 0.5 : 1); /* deep snow: half speed without boots (rules.js speed) */
 function gearInit() { const I = state.isle; I.seen = I.seen || {}; I.webs = I.webs || {}; I.calm = I.calm || {}; GE.ready = 1; webSync(); torchLight(); }
 function gearStep(dt) {
@@ -9594,11 +9630,11 @@ ISLE_STEPS.push(shellStep);
    crystals tumble out (four). Too small, it just bumps off and the ice wobbles (never a fail: roll some more).
    Saved: state.isle.snow = { day, done: { area id: 1 } }. The ball's size and place are not saved. */
 const SR = { sq: {} };
-const SNOW_ISLE = (A) => A && !A.secret && A.id[0] === 'w';
+const SNOW_ISLE = (A) => A && !A.secret && !A.wing && A.id[0] === 'w';
 const snowS = () => state.isle.snow || (state.isle.snow = { day: -1, done: {} });
 const SNOW_R0 = 0.22, SNOW_BIG = 0.62, SNOW_GROW = 0.035; /* radius at start, radius that breaks the ice, growth per metre */
 function snowFree(A, x, z, r) {
-  if (areaAt(x, z) !== A || walkSdf(x, z) > -1.4 || campNear(x, z, 1.6)) return false;
+  if (areaAt(x, z) !== A || walkSdf(x, z) > -1.4 || campNear(x, z, 1.6) || ISLE_KEEPS.some((f) => f(A, x, z)) || iceKeep(A, x, z)) return false;
   return !nodes.some((n) => n.st !== 'gone' && Math.hypot(n.x - x, n.z - z) < r + (n.kind === 'tree' ? 0.8 : 0));
 }
 function snowPick(A, salt, far) {
@@ -9854,7 +9890,7 @@ function mesaStep(dt) {
   /* walls: the tables standing on this level; and the rim of the one Pip is on */
   MS.list.forEach((m) => { if (m.par !== on || m.pop) return; mesaOut(m, pp, 0.3); if (state.ctrl !== 'tap') mesaOut(m, target, 0.05); });
   if (on) { const hx = on.w / 2 - 0.32, hz = on.d / 2 - 0.32; pp.x = clamp(pp.x, on.x - hx, on.x + hx); pp.z = clamp(pp.z, on.z - hz, on.z + hz); target.x = clamp(target.x, on.x - hx - 0.4, on.x + hx + 0.4); target.z = clamp(target.z, on.z - hz - 0.4, on.z + hz + 0.4); pp.y = mesaTop(on); }
-  else if (pp.y !== 0 && !inCave) pp.y = 0;
+  else if (pp.y !== 0 && !inCave && !(typeof labAt === 'function' && labAt(pp.x, pp.z))) pp.y = 0; /* the ice lab's levels keep their own height (lab.js) */
 }
 /* ---------- the Bee Queen's garden (Leon, 2026-11-27: every island a mini adventure with a place that stays sealed
    until Pip returns with something from another island) ----------
@@ -10002,7 +10038,7 @@ const goldShown = (id) => !!golds()[id] && !GO.wait[id];
    (Leon 2026-11-28: waiting until Pip left the mine felt like a bug): behind the cream the game steps out of the mine for
    the visit (inCave off, mine dark gone) and back in after, with Pip and the dog put back exactly where they stood. One
    found before the village green is bought waits until the pedestals stand. */
-const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null)); /* riseCut: the small pull-back while new land rises (risefx.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
+const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : typeof LB !== 'undefined' && LB.pan ? LB.panV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null)); /* lab bell pan (lab.js); riseCut: the small pull-back while new land rises (risefx.js); slLookCut: Lookout Rock (sunlagoon.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
 const goldCutFree = () => !GO.hold && !!GO.g && !caveT && !(typeof ferryBusy === 'function' && ferryBusy()) && !riding2() && !enSleep && !(typeof ED !== 'undefined' && ED.on);
 function goldCutStep(dt) {
   if (!GO.cut) { if (!GO.cuts.length || !goldCutFree()) return; const id = GO.cuts.shift(); if (!GO.wait[id]) return;
@@ -12147,15 +12183,19 @@ ISLE_STEPS.push(cathStep);
    is frozen into the middle: the only way to stand beside it is to stop at the right rocks on the way.
    The lake is set per area (rules.js: ice, as { dx, dz, nx, nz, stop: [[col, row]], gem: [[col, row]] }; col 0 is west,
    row 0 is north). */
-const IC = { L: null, rest: null, s: null, seen: false };
+const IC = { lakes: [], L: null, rest: null, s: null, seen: false, bumpT: 0 };
+/* a lake may hold things that stop a slide and do something when bumped (lab.js): grid 2. A push block frozen into
+   the ice (pushblock.js) is grid 3. ICE_BUMP: (L, col, row) => ... runs when Pip's slide ends against one, or he pushes into it */
+const ICE_BUMP = [];
 const iceMat = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#2f6f8c', emissiveIntensity: 0.3, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.95 }); iceMat.userData = { noSnow: 1 };
 const iceCell = (L, x, z) => [Math.floor(x - L.x0), Math.floor(z - L.z0)];
 const iceIn = (L, c, r) => c >= 0 && r >= 0 && c < L.nx && r < L.nz;
-const iceBlock = (L, c, r) => iceIn(L, c, r) && L.grid[r * L.nx + c] === 1;
+const iceBlock = (L, c, r) => iceIn(L, c, r) && L.grid[r * L.nx + c] > 0; /* a rock, a brazier or a frozen block */
 const iceAt = (L, c, r) => [L.x0 + c + 0.5, L.z0 + r + 0.5];
 function iceFill(A, fresh) {
-  const D = A.ice; if (!D || IC.L) return;
-  const L = IC.L = { A, nx: D.nx, nz: D.nz, x0: A.cx + D.dx - D.nx / 2, z0: A.cz + D.dz - D.nz / 2, grid: new Uint8Array(D.nx * D.nz) }, g = new T.Group(); sc.add(g); L.g = g;
+  const D = A.ice; if (!D || IC.lakes.some((q) => q.A === A)) return;
+  const L = { A, nx: D.nx, nz: D.nz, x0: A.cx + D.dx - D.nx / 2, z0: A.cz + D.dz - D.nz / 2, grid: new Uint8Array(D.nx * D.nz) }, g = new T.Group(); sc.add(g); L.g = g; IC.lakes.push(L); if (!IC.L) IC.L = L;
+  (D.fire || []).forEach(([cc, r]) => { L.grid[r * D.nx + cc] = 2; });
   /* the sheet: pale ice with skate-like streaks and the squares scored faintly into it */
   const c = document.createElement('canvas'); c.width = D.nx * 96; c.height = D.nz * 96; const x = c.getContext('2d');
   const gr = x.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, '#d9f3fb'); gr.addColorStop(0.5, '#a9dcf0'); gr.addColorStop(1, '#c6ecf8'); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
@@ -12184,29 +12224,731 @@ function iceGot(n) {
 const iceKeep = (a, x, z) => !!a.ice && Math.abs(x - a.cx - a.ice.dx) < a.ice.nx / 2 + 1.0 && Math.abs(z - a.cz - a.ice.dz) < a.ice.nz / 2 + 1.0;
 /* from square (c, r) heading (dc, dr): the square the slide ends on, or null when it runs off the lake */
 function iceRun(L, c, r, dc, dr) { for (;;) { const nc = c + dc, nr = r + dr; if (!iceIn(L, nc, nr)) return { c, r, off: true }; if (iceBlock(L, nc, nr)) return { c, r, off: false }; c = nc; r = nr; } }
+const iceLakeOf = (id) => IC.lakes.find((L) => L.A.id === id) || null;
+/* the lake and the square a point is on, or null */
+function iceHere(x, z) { for (const L of IC.lakes) { const [c, r] = iceCell(L, x, z); if (iceIn(L, c, r)) return { L, c, r }; } return null; }
+function iceFreeze(L, c, r, on) { if (L && iceIn(L, c, r)) L.grid[r * L.nx + c] = on ? 3 : 0; }
+function iceBump(L, c, r) { if (!iceIn(L, c, r) || L.grid[r * L.nx + c] === 1 || IC.bumpT > 0) return; IC.bumpT = 0.4; ICE_BUMP.forEach((f) => f(L, c, r)); }
 function iceStep(dt) {
-  const L = IC.L; if (!L) return; const pp = pip.position;
-  if (L.pop) { L.pop = Math.min(1, L.pop + dt * 1.5); L.g.scale.y = L.pop; if (L.pop >= 1) L.pop = 0; return; }
-  if (!HAS[L.A.id] || inCave) return;
+  if (!IC.lakes.length) return; const pp = pip.position; IC.bumpT = Math.max(0, IC.bumpT - dt);
+  for (const L of IC.lakes) if (L.pop) { L.pop = Math.min(1, L.pop + dt * 1.5); L.g.scale.y = L.pop; if (L.pop >= 1) L.pop = 0; }
+  if (inCave) return;
   const S = IC.s;
   if (S) { /* sliding: straight on to where the run ends */
     const dx = S.to[0] - pp.x, dz = S.to[1] - pp.z, d = Math.hypot(dx, dz), st = 6.5 * dt; S.t -= dt;
     if (S.t <= 0 && S.off) { IC.s = null; return; } /* something on the shore is in the way (a signpost): the slide just ends there */
-    if (d <= st || S.t <= 0) { pp.x = S.to[0]; pp.z = S.to[1]; IC.s = null; IC.rest = S.off ? null : S.to; if (!S.off) { Snd.play('tock', { gain: 0.4, f: 320 }); splash(pp.x + S.dc * 0.4, 0.3, pp.z + S.dr * 0.4, 4); } }
+    if (d <= st || S.t <= 0) { pp.x = S.to[0]; pp.z = S.to[1]; IC.s = null; IC.rest = S.off ? null : { L: S.L, at: S.to }; if (!S.off) { Snd.play('tock', { gain: 0.4, f: 320 }); splash(pp.x + S.dc * 0.4, 0.3, pp.z + S.dr * 0.4, 4); if (S.hit) iceBump(S.L, S.hit[0], S.hit[1]); } }
     else { pp.x += dx / d * st; pp.z += dz / d * st; }
     pip.rotation.y = Math.atan2(S.dc, S.dr); target.set(pp.x, 0, pp.z); return;
   }
-  if (IC.rest && Math.hypot(pp.x - IC.rest[0], pp.z - IC.rest[1]) > 1.6) IC.rest = null; /* carried off (sleep, a travel mat) */
+  if (IC.rest && Math.hypot(pp.x - IC.rest.at[0], pp.z - IC.rest.at[1]) > 1.6) IC.rest = null; /* carried off (sleep, a travel mat) */
   const ix = target.x - pp.x, iz = target.z - pp.z, push = Math.hypot(ix, iz) > 0.15 && !enSleep;
-  let c, r;
-  if (IC.rest) { [c, r] = iceCell(L, IC.rest[0], IC.rest[1]); pp.x = IC.rest[0]; pp.z = IC.rest[1]; if (!push) { target.set(pp.x, 0, pp.z); return; } }
-  else { [c, r] = iceCell(L, pp.x, pp.z); if (!iceIn(L, c, r)) return; /* on the shore */
-    if (iceBlock(L, c, r)) { const [bx, bz] = iceAt(L, c, r), ox = pp.x - bx, oz = pp.z - bz; if (Math.abs(ox) > Math.abs(oz)) pp.x = bx + Math.sign(ox || 1) * 0.56; else pp.z = bz + Math.sign(oz || 1) * 0.56; return; } /* a rock right at the shore: no way in here */
+  let c, r, L;
+  if (IC.rest) { L = IC.rest.L; [c, r] = iceCell(L, IC.rest.at[0], IC.rest.at[1]); pp.x = IC.rest.at[0]; pp.z = IC.rest.at[1]; if (!push) { target.set(pp.x, 0, pp.z); return; } }
+  else { const H = iceHere(pp.x, pp.z); if (!H) return; /* on the shore */ L = H.L; c = H.c; r = H.r;
+    if (!HAS[L.A.id]) return;
+    if (iceBlock(L, c, r)) { const [bx, bz] = iceAt(L, c, r), ox = pp.x - bx, oz = pp.z - bz; if (Math.abs(ox) > Math.abs(oz)) pp.x = bx + Math.sign(ox || 1) * 0.56; else pp.z = bz + Math.sign(oz || 1) * 0.56; if (push) iceBump(L, c, r); return; } /* a rock right at the shore: no way in here */
     if (!push) return; }
+  if (!HAS[L.A.id]) return;
   const dc = Math.abs(ix) > Math.abs(iz) ? Math.sign(ix) : 0, dr = dc ? 0 : Math.sign(iz), E = iceRun(L, c, r, dc, dr);
-  if (!E.off && E.c === c && E.r === r) { if (IC.rest) target.set(pp.x, 0, pp.z); else { const [bx, bz] = iceAt(L, c, r); pp.x = bx - dc * 0.62; pp.z = bz - dr * 0.62; target.set(pp.x, 0, pp.z); } return; } /* a rock straight ahead: nothing happens */
-  const [tx, tz] = iceAt(L, E.c, E.r); const to = E.off ? [tx + dc * 0.9, tz + dr * 0.9] : [tx, tz]; IC.s = { to, off: E.off, dc, dr, t: Math.hypot(to[0] - pp.x, to[1] - pp.z) / 6.5 + 0.35 }; IC.rest = null; work = null;
+  if (!E.off && E.c === c && E.r === r) { iceBump(L, c + dc, r + dr); if (IC.rest) target.set(pp.x, 0, pp.z); else { const [bx, bz] = iceAt(L, c, r); pp.x = bx - dc * 0.62; pp.z = bz - dr * 0.62; target.set(pp.x, 0, pp.z); } return; } /* a rock straight ahead: nothing happens (a brazier lights) */
+  const [tx, tz] = iceAt(L, E.c, E.r); const to = E.off ? [tx + dc * 0.9, tz + dr * 0.9] : [tx, tz]; IC.s = { L, to, off: E.off, dc, dr, hit: E.off ? null : [E.c + dc, E.r + dr], t: Math.hypot(to[0] - pp.x, to[1] - pp.z) / 6.5 + 0.35 }; IC.rest = null; work = null;
   Snd.play('whoosh', { gain: 0.3, f: 520 }); if (!IC.seen) IC.seen = true;
+}
+/* ---------- push blocks (Leon, 2026-11-28: the puzzle island, "a block you push") ----------
+   One toy that the puzzle islands share. A board is a little grid of one-metre squares laid on the ground (x0, z0 = its
+   north-west corner; rows run south, columns run east). Each square is one letter:
+     s  snow: a push moves the block one square          P  a plate on snow: it is pressed while a block rests on it
+     .  ice: a pushed block slides until something stops it, and freezes there (it then stops Pip's slides too, ice.js)
+     w  open water: the block sinks level with the surface and fills it, and Pip can walk over it from then on
+     W  water Pip never sees (out past the coast): a wall      x  a wall (a rock, a bell): no block goes in
+     -  outside the board: no block goes in, Pip walks there
+   Pip pushes by walking into a block for a moment; it steps away from him. A block that can no longer be pushed anywhere
+   sinks into the snow after a while and a new one rises at its start, so nobody is ever stuck. When a block sinks into
+   water or freezes into ice, a new one rises at its start too.
+   pbBoard({ id, area, x0, z0, rows: ['ssw', ...], blocks: [[c, r]], look: 'ice' | 'snow' | 'stone', lake: area id,
+             melt: true (a new block melts the one frozen before it), quiet: true (the plates are hidden and silent), onFill(c, r), onFreeze(c, r), onPlates(n) })
+   Saved: state.isle.pb[board id] = { f: ['c,r', ...] filled squares, z: [[c, r]] frozen blocks, b: [[c, r]] where the blocks rest }. */
+const PB = { boards: [] };
+const pbS = () => state.isle.pb || (state.isle.pb = {});
+const pbAt = (B, c, r) => [B.x0 + c + 0.5, B.z0 + r + 0.5];
+const pbCh = (B, c, r) => (c < 0 || r < 0 || c >= B.nx || r >= B.nz ? '-' : B.rows[r][c]);
+const pbWaterMat = new T.MeshStandardMaterial({ color: '#2f78a8', roughness: 0.18, metalness: 0.1, emissive: '#123c5a', emissiveIntensity: 0.25 }); pbWaterMat.userData = { noSnow: 1 };
+const pbIceMat = new T.MeshStandardMaterial({ color: '#cfeeff', roughness: 0.12, metalness: 0.05, transparent: true, opacity: 0.78, emissive: '#2f6f8c', emissiveIntensity: 0.18 }); pbIceMat.userData = { noSnow: 1 };
+const pbPlateTex = {};
+function pbPlate(on) {
+  if (pbPlateTex[on]) return pbPlateTex[on]; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.translate(64, 64);
+  x.beginPath(); x.arc(0, 0, 60, 0, 7); x.fillStyle = on ? '#bfe9ff' : '#d8dee6'; x.fill(); x.lineWidth = 6; x.strokeStyle = on ? '#2f8fd0' : '#8b939c'; x.stroke();
+  x.strokeStyle = on ? '#1f6fb0' : '#7d8794'; x.lineWidth = 7; x.lineCap = 'round';
+  for (let k = 0; k < 6; k++) { x.save(); x.rotate(k * Math.PI / 3); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -40); x.moveTo(0, -24); x.lineTo(-11, -34); x.moveTo(0, -24); x.lineTo(11, -34); x.stroke(); x.restore(); }
+  return (pbPlateTex[on] = new T.CanvasTexture(c));
+}
+function pbMesh(look, seed) {
+  const g = new T.Group(); let q;
+  if (look === 'stone') { q = ico(0.46, 1, 8600 + seed); q.scale(1, 1.15, 0.95); q.translate(0, 0.46, 0); const m = new T.Mesh(fac(q, (cx, cy, cz, i) => shadeY(i % 5 ? '#9a9690' : '#8a857e', cy, 0, 1, i, 0.4), 8600 + seed), MAT); m.castShadow = true; m.receiveShadow = true; g.add(m);
+    q = ico(0.3, 1, 8620 + seed); q.scale(1.1, 0.35, 1.0); q.translate(0.04, 0.98, 0); g.add(new T.Mesh(fac(q, (cx, cy, cz, i) => tone('#f4f9ff', i, 0.2), 8620 + seed), MAT)); return g; }
+  if (look === 'snow') { q = new T.BoxGeometry(0.9, 0.86, 0.9, 3, 2, 3); jit(q, 0.035, 8640 + seed); q.translate(0, 0.43, 0); const m = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(i % 6 ? '#f6faff' : '#e2ecf6', i, 0.25), 8640 + seed), MAT); m.castShadow = true; m.receiveShadow = true; g.add(m); return g; }
+  q = new T.BoxGeometry(0.9, 0.9, 0.9); q.translate(0, 0.45, 0); const m = new T.Mesh(q, pbIceMat); m.castShadow = true; m.renderOrder = 2; g.add(m);
+  q = ico(0.34, 1, 8660 + seed); q.scale(1.25, 0.32, 1.25); q.translate(0, 0.92, 0); g.add(new T.Mesh(fac(q, (cx, cy, cz, i) => tone('#ffffff', i, 0.2), 8660 + seed), MAT));
+  const L = []; for (let k = 0; k < 3; k++) { q = new T.OctahedronGeometry(0.12 + hash(k, 8670 + seed) * 0.05, 0); q.scale(0.7, 1.6, 0.7); q.translate((hash(k, 8671) - 0.5) * 0.4, 0.4, (hash(k, 8672) - 0.5) * 0.4); L.push(fac(q, () => new T.Color('#8fd8ff'), 8673 + k)); }
+  merged(L, crystalMat, g); return g;
+}
+function pbBoard(o) {
+  const B = Object.assign({ look: 'ice', blocks: [], filled: {}, plates: [], pressed: -1, made: false, nz: o.rows.length, nx: o.rows[0].length, seed: PB.boards.length * 40 }, o);
+  B.start = o.blocks.map((b) => b.slice()); B.blocks = []; PB.boards.push(B); return B;
+}
+function pbMake(B) {
+  B.made = true; const S = pbS()[B.id] || (pbS()[B.id] = { f: [], z: [], b: null }), g = B.g = new T.Group(); sc.add(g);
+  S.f.forEach((k) => { B.filled[k] = 1; });
+  for (let r = 0; r < B.nz; r++) for (let c = 0; c < B.nx; c++) { const ch = pbCh(B, c, r), [x, z] = pbAt(B, c, r);
+    if (ch === 'w') { const q = new T.PlaneGeometry(1.0, 1.0); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, pbWaterMat); m.position.set(x, 0.04, z); m.receiveShadow = true; g.add(m); lookFoot(x, z, 0.55, 0.55, 0);
+      /* a crust of ice where the water meets the snow */
+      const L = []; DIRS.forEach(([a, b], k) => { const n = pbCh(B, c + a, r + b); if (n === 'w' || n === 'W') return; for (let j = 0; j < 3; j++) { const u = (j - 1) * 0.33, e = ico(0.12 + hash(c * 7 + r, 8700 + k * 3 + j) * 0.06, 0, 8700 + c * 31 + r * 7 + k * 3 + j); e.scale(1.3, 0.5, 1.3); e.translate(x + a * 0.5 + (b ? u : 0), 0.04, z + b * 0.5 + (a ? u : 0)); L.push(fac(e, (cx, cy, cz, i) => tone(i % 3 ? '#f1faff' : '#a9dcf2', i, 0.2), 8700 + k)); } });
+      if (L.length) merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); }
+    if (ch === 'P') { const q = new T.CircleGeometry(0.4, 22); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, new T.MeshBasicMaterial({ map: pbPlate(false), transparent: true })); m.position.set(x, 0.045, z); if (B.quiet) m.visible = false; g.add(m); B.plates.push({ c, r, m, on: false }); lookFoot(x, z, 0.5, 0.5, 0); } }
+  /* blocks already frozen into the ice, or sunk into water, stay where they were */
+  S.f.forEach((k) => { const [c, r] = k.split(',').map(Number), [x, z] = pbAt(B, c, r), m = pbMesh(B.look, B.seed + c * 3 + r); m.position.set(x, -0.8, z); g.add(m); });
+  S.z.forEach(([c, r]) => { const b = pbNew(B, c, r); b.st = 'frozen'; if (B.lake) iceFreeze(iceLakeOf(B.lake), c - 1, r - 1, true); });
+  (S.b || B.start).forEach(([c, r], k) => pbNew(B, c, r, k));
+}
+function pbNew(B, c, r, k) {
+  const m = pbMesh(B.look, B.seed + (k || 0) + B.blocks.length), [x, z] = pbAt(B, c, r); m.position.set(x, 0, z); B.g.add(m);
+  const b = { B, c, r, home: (B.start[k == null ? 0 : k] || B.start[0]).slice(), k: k || 0, m, st: 'idle', t: 0, push: 0, stuck: 0, wob: 0 }; B.blocks.push(b); return b;
+}
+function pbSave(B) { const S = pbS()[B.id]; S.f = Object.keys(B.filled); S.z = B.blocks.filter((b) => b.st === 'frozen').map((b) => [b.c, b.r]); S.b = B.blocks.filter((b) => b.st !== 'frozen' && b.st !== 'gone').map((b) => [b.c, b.r]); if (!S.b.length) S.b = null; save(); }
+/* who sits on a square: a block resting or moving there */
+const pbTaken = (B, c, r, not) => B.blocks.some((b) => b !== not && b.st !== 'gone' && ((b.c === c && b.r === r) || (b.to && b.to[0] === c && b.to[1] === r)));
+function pbCanEnter(B, c, r, not) { const ch = pbCh(B, c, r); if (ch === '-' || ch === 'x' || ch === 'W' || pbTaken(B, c, r, not)) return false; return true; }
+/* could Pip push block b anywhere at all? (from a square he can stand on, into a square it can enter) */
+function pbCanMove(b) {
+  const B = b.B; return DIRS.some(([a, d]) => { if (!pbCanEnter(B, b.c + a, b.r + d, b)) return false; const sc2 = pbCh(B, b.c - a, b.r - d), [sx, sz] = pbAt(B, b.c - a, b.r - d);
+    if (sc2 === 'x' || sc2 === 'W' || (sc2 === 'w' && !B.filled[(b.c - a) + ',' + (b.r - d)]) || sc2 === '.' || pbTaken(B, b.c - a, b.r - d, b)) return false; return walkSdf(sx, sz) < -0.3; });
+}
+function pbGo(b, a, d) {
+  const B = b.B; let c = b.c + a, r = b.r + d;
+  if (!pbCanEnter(B, c, r, b)) { b.wob = 1; Snd.play('thud', { gain: 0.25, f: 180 }); return; }
+  const ch = pbCh(B, c, r);
+  if (ch === '.') { while (pbCh(B, c + a, r + d) === '.' && !pbTaken(B, c + a, r + d, b)) { c += a; r += d; } b.st = 'slide'; b.end = 'frozen'; Snd.play('whoosh', { gain: 0.35, f: 380 }); }
+  else { b.st = 'move'; b.end = ch === 'w' && !B.filled[c + ',' + r] ? 'sink' : 'idle'; Snd.play('swish', { gain: 0.3, f: 160 }); }
+  b.from = pbAt(B, b.c, b.r); b.to = [c, r]; b.len = Math.hypot(c - b.c, r - b.r); b.t = 0; b.stuck = 0;
+  if (b.c === b.home[0] && b.r === b.home[1] && B.melt) B.blocks.forEach((q) => { if (q.st === 'frozen') { q.st = 'melt'; q.t = 0; } }); /* a new block is on its way: the old one melts */
+}
+function pbStep(dt) {
+  if (!state.isle || inCave) return; const pp = pip.position;
+  for (const B of PB.boards) {
+    if (!HAS[B.area]) continue; if (!B.made) pbMake(B);
+    if (Math.abs(pp.x - B.x0 - B.nx / 2) > B.nx / 2 + 14 || Math.abs(pp.z - B.z0 - B.nz / 2) > B.nz / 2 + 14) continue;
+    let dirty = false;
+    for (const b of B.blocks.slice()) {
+      const [bx, bz] = pbAt(B, b.c, b.r);
+      if (b.st === 'move' || b.st === 'slide') { b.t += dt; const T0 = b.st === 'slide' ? Math.max(0.2, b.len / 5.5) : 0.26, u = Math.min(1, b.t / T0), e = b.st === 'slide' ? u : u * u * (3 - 2 * u), [tx, tz] = pbAt(B, b.to[0], b.to[1]);
+        b.m.position.set(b.from[0] + (tx - b.from[0]) * e, 0, b.from[1] + (tz - b.from[1]) * e);
+        if (u >= 1) { b.c = b.to[0]; b.r = b.to[1]; b.to = null; dirty = true;
+          if (b.end === 'sink') { b.st = 'sink'; b.t = 0; splash(tx, 0.2, tz, 10); Snd.play('pop', { gain: 0.45, f: 260 }); }
+          else if (b.end === 'frozen') { b.st = 'frozen'; Snd.play('thud', { gain: 0.35, f: 240 }); Snd.play('sparkle', { gain: 0.2 }); for (let k = 0; k < 4; k++) smokePuff(tx + (Math.random() - 0.5) * 0.8, 0.5, tz + (Math.random() - 0.5) * 0.8, '#ffffff');
+            if (B.lake) iceFreeze(iceLakeOf(B.lake), b.c - 1, b.r - 1, true); if (B.onFreeze) B.onFreeze(b.c, b.r); Object.assign(pbNew(B, b.home[0], b.home[1], b.k), { st: 'rise', t: 0 }); }
+          else { b.st = 'idle'; Snd.play('tock', { gain: 0.2, f: 300 }); } }
+        continue; }
+      if (b.st === 'sink' || b.st === 'drop') { b.t += dt; const u = Math.min(1, b.t / 0.7); b.m.position.y = (b.st === "sink" ? -0.8 : -0.9) * u * u;
+        if (u >= 1) { if (b.st === 'sink') { B.filled[b.c + ',' + b.r] = 1; if (B.onFill) B.onFill(b.c, b.r); } else b.m.parent.remove(b.m); /* sunk into the snow: gone */
+          b.st = 'gone'; B.blocks.splice(B.blocks.indexOf(b), 1); Object.assign(pbNew(B, b.home[0], b.home[1], b.k), { st: 'rise', t: 0 }); dirty = true; }
+        continue; }
+      if (b.st === 'rise') { b.t += dt; const u = Math.min(1, b.t / 0.9); b.m.position.y = -0.9 * (1 - u * u * (3 - 2 * u)); if (b.t < dt * 1.5) { Snd.play('riser', { gain: 0.25 }); for (let k = 0; k < 3; k++) smokePuff(bx + (Math.random() - 0.5) * 0.7, 0.2, bz + (Math.random() - 0.5) * 0.7, '#ffffff'); } if (u >= 1) b.st = 'idle'; continue; }
+      if (b.st === 'melt') { b.t += dt; const u = Math.min(1, b.t / 1.2); b.m.scale.set(1 - u * 0.6, Math.max(0.02, 1 - u), 1 - u * 0.6); if (u >= 1) { b.m.parent.remove(b.m); if (B.lake) iceFreeze(iceLakeOf(B.lake), b.c - 1, b.r - 1, false); B.blocks.splice(B.blocks.indexOf(b), 1); dirty = true; } continue; }
+      if (b.st !== 'idle') continue;
+      b.wob = Math.max(0, b.wob - dt * 3); b.m.rotation.z = Math.sin(b.wob * 25) * 0.05 * b.wob;
+      /* Pip can't walk through a block; walking into it for a moment pushes it */
+      const dx = pp.x - bx, dz = pp.z - bz, ax = Math.abs(dx), az = Math.abs(dz);
+      if (ax < 0.8 && az < 0.8 && Math.abs(pp.y) < 0.3) { if (ax > az) pp.x = bx + Math.sign(dx || 1) * 0.8; else pp.z = bz + Math.sign(dz || 1) * 0.8; }
+      const along = ax > az, a = along ? -Math.sign(dx) : 0, d = along ? 0 : -Math.sign(dz), side = along ? az : ax, near = Math.max(ax, az) < 0.86 && side < 0.5;
+      const want = (target.x - pp.x) * a + (target.z - pp.z) * d;
+      if (near && want > 0.12 && !enSleep && !rising) { b.push += dt; if (b.push > 0.28) { b.push = -0.15; pbGo(b, a, d); } } else b.push = Math.max(0, b.push - dt * 2);
+      /* stuck where no push can free it: it sinks into the snow and a new one rises at the start */
+      if (b.c !== b.home[0] || b.r !== b.home[1]) { if (!pbCanMove(b)) { b.stuck += dt; if (b.stuck > 2.5) { b.st = 'drop'; b.t = 0; Snd.play('swish', { gain: 0.3, f: 120 }); } } else b.stuck = 0; }
+    }
+    /* the plates */
+    if (B.plates.length) { let n = 0; B.plates.forEach((P) => { const on = B.blocks.some((b) => b.st === 'idle' && b.c === P.c && b.r === P.r); if (on !== P.on) { P.on = on; P.m.material.map = pbPlate(on); if (!B.quiet) Snd.play(on ? 'ding' : 'tick', { gain: 0.35, f: on ? 660 : 300 }); } if (on) n++; });
+      if (n !== B.pressed) { B.pressed = n; if (B.onPlates) B.onPlates(n); } }
+    if (dirty) pbSave(B);
+  }
+}
+ISLE_STEPS.push(pbStep);
+/* open water on a board is no ground to walk on (until a block fills it) */
+ISLE_WALL.push((x, z) => {
+  let v = -9; for (const B of PB.boards) { if (!HAS[B.area] || x < B.x0 - 1 || z < B.z0 - 1 || x > B.x0 + B.nx + 1 || z > B.z0 + B.nz + 1) continue;
+    const c0 = Math.floor(x - B.x0), r0 = Math.floor(z - B.z0);
+    for (let r = r0 - 1; r <= r0 + 1; r++) for (let c = c0 - 1; c <= c0 + 1; c++) { const ch = pbCh(B, c, r); if ((ch !== 'w' && ch !== 'W') || B.filled[c + ',' + r]) continue; const [cx, cz] = pbAt(B, c, r); v = Math.max(v, 0.55 - Math.max(Math.abs(x - cx), Math.abs(z - cz))); } }
+  return v;
+});
+/* nothing random grows on a board */
+ISLE_KEEPS.push((a, x, z) => PB.boards.some((B) => a.id === B.area && x > B.x0 - 0.8 && z > B.z0 - 0.8 && x < B.x0 + B.nx + 0.8 && z < B.z0 + B.nz + 0.8));
+/* ---------- the Winter ice lab: maps and rules (Leon, 2026-11-28 22:45: movement and height are the core; one stacking
+   mechanic per island, taught, mixed, tested, mastered) ----------
+   Each lab area is a 20 x 20 grid of metre cells (5 x 5 squares). This file holds the maps and the pure rules of moving
+   on them, shared by the game (lab.js) and by the solver that checks every layout (tools: scratchpad pz/lab.js).
+   Cells, one letter each (row 0 is north, col 0 is west):
+     ' ' snow            '.' open ice        '-' ice lane, east-west only     '|' ice lane, north-south only
+     '+' crossing        '>' '<' '^' 'v' one-way slope: carries on that way, a wall from the far side
+     '#' rock (stops a slide)   'w' snowbank (a wall)   'O' open water: a pushed block sinks in it and it freezes over
+     'B' ice block on ice  'b' ice block on snow  'P' snowflake plate  'S' stairs (one level up, toward the higher side)
+     'F' frozen fall: a stair only with crampons   'G' the bell   'C' bonus chest   'R' reset stone (blocks go home)
+     'K' the crampons   'Z' the summit star   'T' tree   'Q' rock to mine   'y' berry bush   '*' crystal
+   Heights: a second grid of digits, 0 to 3 (one level = LAB_LH metres); a stair or frozen fall cell has the lower height.
+   Rules: on ice Pip slides straight on until something stops him; a lane cannot be entered or left from the side; a slope
+   turns the slide its way; sliding off a ledge drops to the level below (and slides on if that is ice); snow stops a
+   slide on it. On snow Pip walks; he cannot walk off or up a ledge except by stairs. With the ice pick (state 'cramp') frozen falls climb;
+   ice is still slid (Leon, 2026-11-29: the gear opens routes, it never skips the sliding). Blocks slide by the same rules (they wear no crampons); a block
+   pushed on snow moves one cell. */
+const LAB_LH = 1.1, LAB_N = 20;
+const LAB_D = [[0, -1], [1, 0], [0, 1], [-1, 0]]; /* N E S W as (dc, dr) */
+const labIce = (t) => '.-|+><^v'.indexOf(t) >= 0;
+const labWalk = (t) => ' SFPGRKZ'.indexOf(t) >= 0; /* snow-like ground Pip stands on */
+const labArrow = (t) => ({ '^': 0, '>': 1, v: 2, '<': 3 }[t]);
+const labLaneOk = (t, d) => (t === '-' ? d % 2 === 1 : t === '|' ? d % 2 === 0 : labArrow(t) === undefined ? true : labArrow(t) !== (d + 2) % 4);
+
+function labParse(id, D) {
+  const n = LAB_N, tile = [], lv = [], start = [], plates = [], holes = [], up = [];
+  const M = { id, D, tile, lv, start, plates, holes, up, goal: -1, goals: [], chests: [], reset: [], nodes: [], crampons: -1, summit: -1 };
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) {
+    let t = (D.rows[r] || '')[c] || ' '; const h = +((D.h && D.h[r] || '')[c] || 0) || 0, i = r * n + c;
+    if (t === 'B') { start.push(i); t = '.'; } else if (t === 'b') { start.push(i); t = ' '; }
+    else if (t === 'P') plates.push(i); else if (t === 'O') holes.push(i); else if (t === 'G') { M.goals.push(i); if (M.goal < 0) M.goal = i; } else if (t === 'C') M.chests.push(i);
+    else if (t === 'R') M.reset.push(i); else if (t === 'K') M.crampons = i; else if (t === 'Z') M.summit = i;
+    else if ('TQy*'.indexOf(t) >= 0) M.nodes.push([i, { T: 'tree', Q: 'rock', y: 'bush', '*': 'crystal' }[t]]);
+    tile.push(t); lv.push(h);
+  }
+  /* a stair or frozen fall climbs toward its higher neighbour */
+  M.top = [];
+  for (let i = 0; i < n * n; i++) { up.push(-1); M.top.push(lv[i] + 1);
+    if (tile[i] === 'S') for (let d = 0; d < 4; d++) { const j = labNext(i, d); if (j >= 0 && lv[j] === lv[i] + 1) { up[i] = d; break; } }
+    if (tile[i] === 'F') for (let d = 0; d < 4; d++) { const j = labNext(i, d); if (j >= 0 && lv[j] > lv[i] && (up[i] < 0 || lv[j] > M.top[i])) { up[i] = d; M.top[i] = lv[j]; } } } /* a frozen fall climbs the whole cliff */
+  return M;
+}
+function labNext(i, d) { const c = i % LAB_N + LAB_D[d][0], r = Math.floor(i / LAB_N) + LAB_D[d][1]; return c < 0 || r < 0 || c >= LAB_N || r >= LAB_N ? -1 : r * LAB_N + c; }
+/* the state of one area: where its blocks are and which holes froze over */
+function labState(M) { return { blocks: M.start.slice(), filled: [] }; }
+const labTile = (M, S, i) => (M.tile[i] === 'O' && S.filled.indexOf(i) >= 0 ? '.' : M.tile[i]);
+const labHasBlock = (S, i) => S.blocks.indexOf(i) >= 0;
+/* the levels a cell lets Pip stand at (a stair: both of its ends) */
+function labLevels(M, i, cramp) { const t = M.tile[i], h = M.lv[i]; return t === 'S' || (t === 'F' && cramp) ? [h, M.top[i]] : [h]; }
+const labMeet = (a, b) => a.some((x) => b.indexOf(x) >= 0);
+/* may Pip walk from cell a straight into its neighbour b (direction d)? */
+function labCanWalk(M, S, a, b, d, cramp) {
+  if (b < 0 || labHasBlock(S, b)) return false; const t = labTile(M, S, b);
+  if (!labWalk(t) && !labIce(t)) return false;
+  if (labIce(t)) { if (!labLaneOk(t, d)) return false; return labLevels(M, a, cramp).indexOf(M.lv[b]) >= 0; }
+  if (labIce(labTile(M, S, a))) return false; /* off the ice only by sliding */
+  return labMeet(labLevels(M, a, cramp), labLevels(M, b, cramp)) && labStairOk(M, a, b, d, cramp);
+}
+/* a stair is climbed and left only along its own way up */
+function labStairOk(M, a, b, d, cramp) {
+  const st = (i) => M.tile[i] === 'S' || (M.tile[i] === 'F' && cramp);
+  if (st(a) && M.lv[b] === M.top[a] && M.up[a] !== d) return false;
+  if (st(b) && M.lv[a] === M.top[b] && M.up[b] !== (d + 2) % 4) return false;
+  /* stairs are walked up and down along their length only, never stepped on or off from the side (Leon, 2026-11-29: it looked unclear) */
+  if (M.tile[a] === 'S' && M.up[a] >= 0 && d % 2 !== M.up[a] % 2) return false;
+  if (M.tile[b] === 'S' && M.up[b] >= 0 && d % 2 !== M.up[b] % 2) return false;
+  return true;
+}
+/* a slide from cell c heading d (Pip, or a block when blk): the cells passed, where it ends, what it bumped, a hole filled */
+function labRun(M, S, c, d, blk) {
+  const path = [c]; let bump = -1, fill = -1, drop = 0;
+  for (let k = 0; k < 400; k++) {
+    const n = labNext(c, d); if (n < 0) break;
+    if (labHasBlock(S, n)) { bump = n; break; }
+    const t = labTile(M, S, n);
+    if (t === 'O') { if (blk) { fill = n; path.push(n); } else bump = n; break; }
+    if (!labIce(t) && !labWalk(t)) { bump = n; break; }
+    if (M.lv[n] > M.lv[c]) { bump = n; break; }
+    const fell = M.lv[n] < M.lv[c];
+    if (labIce(t)) {
+      if (!labLaneOk(t, d)) { if (!fell) { bump = n; break; } c = n; path.push(n); drop++; break; } /* dropped onto a lane the wrong way: lands and stops */
+      c = n; path.push(n); if (fell) drop++; const a = labArrow(t); if (a !== undefined) d = a; continue;
+    }
+    c = n; path.push(n); if (fell) drop++; break; /* onto snow: stops there */
+  }
+  return { path, end: path[path.length - 1], bump, fill, drop, d };
+}
+/* push the block at b heading d: the result, or null when it will not move */
+function labPushBlock(M, S, b, d) {
+  const tb = labTile(M, S, b);
+  if (labIce(tb)) { if (!labLaneOk(tb, d)) return null; const R = labRun(M, S, b, d, true); return R.end === b ? null : R; }
+  const m = labNext(b, d); if (m < 0 || labHasBlock(S, m)) return null; const tm = labTile(M, S, m);
+  if (tm === 'O') return { path: [b, m], end: m, bump: -1, fill: m, drop: 0, d };
+  if (!labIce(tm) && !labWalk(tm)) return null;
+  if (M.lv[m] > M.lv[b] || (M.lv[m] === M.lv[b] && (tm === 'S' || tm === 'F') && false)) return null;
+  if (labIce(tm)) { if (!labLaneOk(tm, d) && M.lv[m] === M.lv[b]) return null; const R = labRun(M, S, m, d, true); R.path.unshift(b); return R; }
+  return { path: [b, m], end: m, bump: -1, fill: -1, drop: M.lv[m] < M.lv[b] ? 1 : 0, d };
+}
+function labApplyPush(S, b, R) { const k = S.blocks.indexOf(b); S.blocks.splice(k, 1); if (R.fill >= 0) S.filled.push(R.fill); else S.blocks.push(R.end); }
+/* one move of Pip from cell a heading d. Returns null (nothing happens), { push: b, R } (a block moves, Pip stays),
+   or { to, path, slide } */
+function labMove(M, S, a, d, cramp) {
+  const ta = labTile(M, S, a), n = labNext(a, d);
+  if (labIce(ta)) {
+    if (!labLaneOk(ta, d) && labArrow(ta) === undefined) return null;
+    if (n >= 0 && labHasBlock(S, n)) { const R = labPushBlock(M, S, n, d); return R ? { push: n, R } : null; }
+    const R = labRun(M, S, a, d, false); return R.end === a ? null : { to: R.end, path: R.path, slide: true, bump: R.bump, drop: R.drop };
+  }
+  if (n < 0) return null;
+  if (labHasBlock(S, n)) { if (!labMeet(labLevels(M, a, cramp), [M.lv[n]])) return null; const R = labPushBlock(M, S, n, d); return R ? { push: n, R } : null; }
+  if (!labCanWalk(M, S, a, n, d, cramp)) return null;
+  const tn = labTile(M, S, n);
+  if (labIce(tn)) { const a2 = labArrow(tn), R = labRun(M, S, n, a2 === undefined ? d : a2, false); R.path.unshift(a); return { to: R.end, path: R.path, slide: true, bump: R.bump, drop: R.drop }; }
+  return { to: n, path: [a, n], slide: false };
+}
+
+/* ---- the maps ---- */
+const LAB_MAPS = {};
+/* Area 1: learn. A pond (stop on a rock to turn), a yard of lanes and crossings, stairs up to the bell on the ledge. */
+LAB_MAPS.wa = { loot: [{ coin: 20, crystal: 2 }], entry: [10, 19], rows: [
+  'TT  T   y    T   TTT',
+  'T      G            ',
+  'y                   ',
+  '  Q       T         ',
+  '   T wwwwwwwwSwww T ',
+  '  wwwwwwwwwww|www   ',
+  '  w+--+---#--+--w   ',
+  '  w|ww|wwwwww|www   ',
+  '  w|ww|wwwwww|www  y',
+  '  w+--+------+#ww   ',
+  '  wwww|wwwwww|www   ',
+  '  wwww|wwwwwwwwww   ',
+  '  wwww wwwwwwwwwww T',
+  ' w ..#......#.... w ',
+  ' w ........C..... w ',
+  ' w .......#  #... w ',
+  ' w ..........#... w ',
+  ' w ........##.... w ',
+  ' Q wwwwww  wwwwww Q ',
+  'TT                TT'],
+  h: ['11111111111111111111', '11111111111111111111', '11111111111111111111', '11111111111111111111'] };
+/* Area 2: mix. Blocks: one fills the hole in the long lane, the next rides it to the far crossing and becomes the stop
+   Pip needs, then fills the hole below the bell. */
+LAB_MAPS.wb = { loot: [{ coin: 40, crystal: 4 }], entry: [0, 2], rows: [
+  'T  T wwwwwwTTwwww Tw',
+  '  y  wwwwwwwwwwww G ',
+  '     wwwwwwwwwwww|ww',
+  ' T   wwwwwwwwwwww|ww',
+  '   T wwwwwwwwwwwwOww',
+  ' wSwwwwwwwwwwwwww|ww',
+  '     b----O------+# ',
+  '   b   wwwwwwwwww|w ',
+  ' R    |wwwwwwwwww|w ',
+  '     w|wwwwwwwwww|w ',
+  ' Q   w|wwwwwwwwww|wT',
+  '     w|wwwwwwwwww|w ',
+  '  T   +----------+w ',
+  '     wwwwwwwwwwww w ',
+  ' y   w.C...#.....  Q',
+  '   T w...........   ',
+  'T    w.#.........   ',
+  '  Q  w.......#...   ',
+  'T            Q   T T',
+  'TT  T   TT  T    TTT'],
+  h: ['11111', '11111', '11111', '11111', '11111'] };
+/* Area 3: test. A raised rink with three ways off it: off its west edge at the right row to the first bell, up the stairs
+   on its far side to the tower bell, off its east edge across the slopes to the third. (Rocks laid by a search that
+   kept the layout with the longest shortest ways and no dead ends.) */
+LAB_MAPS.wc = { loot: [{ coin: 40, crystal: 6 }], entry: [17, 19], rows: [
+  'wwwwwwwwwwwwwwwwwwww',
+  'wwwwwwww     wwwwwww',
+  'wwwwwwww T   wwwwwww',
+  'wwwwwwww  G  wwwwwww',
+  'wwwwwwww   y wwwwwww',
+  'wwwwwwww     wwwwwww',
+  'ww.......#S....v..ww',
+  'wG...#.........v..ww',
+  '  ..........##.v..ww',
+  'ww......#......v..ww',
+  'ww......C...#..v..ww',
+  'ww...#.#.......+.. G',
+  'ww.........#...v..ww',
+  '         S          ',
+  'T  y              Q ',
+  '  Q    T     y      ',
+  'T    y     T     T  ',
+  '   T      Q     y  T',
+  'T     T  y          ',
+  'TTQ T    TT TT     T'],
+  h: ['', '00000000222220000000', '00000000222220000000', '00000000222220000000', '00000000222220000000', '00000000222220000000', '00000111111111000000', '00000111111111000000', '00000111111111000000', '00000111111111000000', '00000111111111000000', '00000111111111000000', '00000111111111000000'] };
+/* Area 4: master. The frozen falls: two ice terraces climbing west, each to be crossed to the stairs up to the next, and
+   the crampons waiting on the summit. Frozen falls stand on the cliffs all the way: with crampons they are a quick way
+   up (rocks laid by a search: 12 slides at the least, no dead ends). */
+LAB_MAPS.wd = { loot: [{ coin: 60, crystal: 8 }], entry: [19, 8], rows: [
+  'wwwwwwwwwwwwwwwwwwww',
+  ' T    wwwwwwwwwwwwww',
+  '      ..........   T',
+  '  K   C.........    ',
+  ' y    ..#.......F  Q',
+  '      ..........    ',
+  '      S..#......    ',
+  'T     ..........   T',
+  '      .#...S....    ',
+  '  F   .....#....  y ',
+  '      .......#..    ',
+  'T  y  ..........   T',
+  '      ..#.......    ',
+  ' Q    ..........  Q ',
+  '      ...#......    ',
+  'y     ......#...S   ',
+  '   T  ..........  T ',
+  ' T    ..........    ',
+  'T                   ',
+  'TT T  TT  TTT  T  TT'],
+  h: ['33333300000000000000', '33333300000000000000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000', '33333322222111110000',
+    '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000', '00000022222111110000'],
+  goals: [[2, 3]] };
+/* Area 5: the climb (Leon, 2026-11-29: the ice pick climbs frozen falls, nothing else). Ice terraces one to four: slide to
+   the foot of a frozen fall, climb it, and land sliding on the terrace above (falls and rocks laid by a search, no dead ends). */
+LAB_MAPS.we = { loot: [{ coin: 80, crystal: 10 }], entry: [19, 14], cramp: 1, goals: ['summit'], extra: [188], rows: [
+  ' wwwwwwwwwwwwwwwwww ',
+  '                    ',
+  ' T....C.......     ',
+  '  .............  T  ',
+  '  .............     ',
+  '  ............. *   ',
+  '  ..#..#.......     ',
+  '  .........F...   Q ',
+  '  ....F   .....     ',
+  '  ...F. Z #....     ',
+  '  .....   ..... y   ',
+  '  .....   .....   T ',
+  '  ...........F.     ',
+  '  .F...........F    ',
+  '  #............     ',
+  '  ...#..#......     ',
+  ' Q.....##..#...     ',
+  '  .............  T  ',
+  '    y     T         ',
+  'T                   '],
+  h: ['00000000000000000000', '00000000000000000000', '00111111111111100000', '00111111111111100000', '00112222222221100000', '00112222222221100000', '00112233333221100000', '00112233333221100000', '00112234443221100000', '00112234443221100000', '00112234443221100000', '00112234443221100000', '00112233333221100000', '00112233333221100000', '00112222222221100000', '00112222222221100000', '00111111111111100000', '00111111111111100000', '00000000000000000000', '00000000000000000000'] };
+/* ---------- the Winter ice lab (Leon, 2026-11-28: the start-page pick "Pusselön", isle.html?quest=1) ----------
+   A small world of Home and five Winter areas of 5 x 5 squares, built on one moving mechanic that grows area by area
+   (labmaps.js has the maps and the rules): wa teaches the slide and the lanes, wb mixes in blocks, wc tests everything
+   with three bells, wd is the frozen falls whose top holds the ice pick, and we is the climb to the summit star: slide to the foot of a fall, then climb it.
+   No sign sells a lab square: ringing an area's bell raises the next one. Bonus chests sit where a harder route ends.
+   Saved: state.isle.lab = { a: { id: { b: blocks, f: filled holes, g: { cell: 1 } } }, seen: { id: 1 }, cramp, top }. */
+const LB = { by: {}, list: [], made: {}, q: [], pan: null, panV: new T.Vector3(), init: false, s: null, rest: null, prev: null, last: [0, 0], pushT: 0, bumpT: 0, moves: [], onR: false, star: null };
+const LAB_NEXT = { wa: 'wb', wb: 'wc', wc: 'wd' };
+const labS = () => state.isle.lab || (state.isle.lab = { a: {}, seen: {}, cramp: 0, top: 0 });
+const labAS = (id) => { const L = labS(); return L.a[id] || (L.a[id] = { b: null, f: [], g: {} }); };
+const labCramp = () => !!(state.isle && labS().cramp);
+const labC = (M, i) => [M.x0 + (i % LAB_N) + 0.5, M.z0 + Math.floor(i / LAB_N) + 0.5];
+const labY = (M, i) => M.lv[i] * LAB_LH;
+function labAt(x, z) {
+  for (const M of LB.list) { const c = Math.floor(x - M.x0), r = Math.floor(z - M.z0); if (c >= 0 && r >= 0 && c < LAB_N && r < LAB_N) return { M, i: r * LAB_N + c, c, r }; }
+  return null;
+}
+
+/* the ice pick (Leon, 2026-11-29): it climbs frozen falls and nothing else; on flat ice Pip still slides (state name stays 'cramp') */
+ISLE_ICON.crampons = (x) => { x.lineWidth = 3; x.strokeStyle = PAL.ink; x.save(); x.rotate(-0.35);
+  x.beginPath(); x.moveTo(-3, -16); x.quadraticCurveTo(-7, 4, -2, 24); x.lineTo(4, 24); x.quadraticCurveTo(0, 4, 4, -16); x.closePath(); x.fillStyle = '#a8774f'; x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(-6, 14); x.lineTo(6, 14); x.lineTo(6, 22); x.lineTo(-6, 22); x.closePath(); x.fillStyle = '#e4664a'; x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(-24, -10); x.quadraticCurveTo(-8, -24, 10, -20); x.lineTo(16, -22); x.lineTo(14, -14); x.lineTo(6, -13); x.quadraticCurveTo(-8, -16, -20, -6); x.closePath(); x.fillStyle = '#9fd8ef'; x.fill(); x.stroke();
+  x.fillStyle = '#9fd8ef'; [-18, -12].forEach((px) => { x.beginPath(); x.moveTo(px, -8 - (px + 18) * 0.4); x.lineTo(px + 1, -1 - (px + 18) * 0.3); x.lineTo(px + 4, -10 - (px + 18) * 0.4); x.closePath(); x.fill(); x.stroke(); });
+  x.restore(); };
+ISLE_ICON.labreset = (x) => { x.lineWidth = 5; x.strokeStyle = '#2f78a8'; x.beginPath(); x.arc(0, 0, 14, -2.6, 2.2); x.stroke(); x.fillStyle = '#2f78a8'; x.beginPath(); x.moveTo(-15, -15); x.lineTo(-3, -11); x.lineTo(-14, -1); x.closePath(); x.fill(); };
+
+if (ISLE_QUEST || (AREA_BY.wa && AREA_BY.wa.wing)) { /* Pusselön, or the wing north of Winter in the real game */
+  Object.keys(LAB_MAPS).forEach((id) => { const A = AREA_BY[id]; if (!A) return; const M = labParse(id, LAB_MAPS[id]); M.A = A; M.x0 = A.cx - LAB_N / 2; M.z0 = A.cz - LAB_N / 2; LB.by[id] = M; });
+  /* nothing grows by chance in a lab area: its trees and rocks are drawn on its map */
+  ISLE_KEEPS.push((a) => !!LB.by[a.id]);
+  ISLE_WALL.push(labWall);
+  ISLE_STEPS.push(labStep);
+}
+
+/* ---- where Pip may walk ---- */
+function labPass(P, Q, cr) {
+  const M = Q.M, S = M.S, t = labTile(M, S, Q.i);
+  if (labHasBlock(S, Q.i) || (!labWalk(t) && !labIce(t))) return false;
+  if (P && P.M === Q.M && P.i === Q.i) return true;
+  const lp = P ? labLevels(P.M, P.i, cr) : [0];
+  const dx = P ? Q.M.x0 + Q.c - (P.M.x0 + P.c) : 0, dz = P ? Q.M.z0 + Q.r - (P.M.z0 + P.r) : 0, orth = Math.abs(dx) + Math.abs(dz) === 1;
+  const d = orth ? (dz < 0 ? 0 : dx > 0 ? 1 : dz > 0 ? 2 : 3) : -1;
+  if (labIce(t)) { if (!P) return M.lv[Q.i] === 0; if (Math.abs(dx) > 1 || Math.abs(dz) > 1) return lp.indexOf(M.lv[Q.i]) >= 0; return orth && labLaneOk(t, d) && lp.indexOf(M.lv[Q.i]) >= 0; }
+  if (!labMeet(lp, labLevels(M, Q.i, cr))) return false;
+  if (P && orth && P.M === Q.M) return labStairOk(M, P.i, Q.i, d, cr);
+  return true;
+}
+function labWall(x, z) {
+  if (!LB.list.length || LB.s || LB.rest) return -9;
+  const Q = labAt(x, z); if (!Q) return -9;
+  const pp = pip.position, P = labAt(pp.x, pp.z), cr = labCramp(); let u = 9;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const N = labAt(x + dc, z + dr); if (!N || labPass(P, N, cr)) continue;
+    const cx = N.M.x0 + N.c + 0.5, cz = N.M.z0 + N.r + 0.5, ox = Math.abs(x - cx) - 0.5, oz = Math.abs(z - cz) - 0.5;
+    u = Math.min(u, Math.hypot(Math.max(ox, 0), Math.max(oz, 0)) + Math.min(Math.max(ox, oz), 0)); }
+  return Math.max(-1, -u);
+}
+
+/* ---- building an area ---- */
+const labRockMat = MAT;
+const labGlass = new T.MeshStandardMaterial({ color: '#bfe8ff', roughness: 0.1, metalness: 0.05, transparent: true, opacity: 0.72, emissive: '#3a86b0', emissiveIntensity: 0.25 }); labGlass.userData = { noSnow: 1 };
+/* a snow cell a block could reach: within two cells of a block's start or of ice */
+function labGrid(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N);
+  for (let dr = -2; dr <= 2; dr++) for (let dc = -2; dc <= 2; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= LAB_N || rr >= LAB_N) continue; const j = rr * LAB_N + cc; if (M.start.indexOf(j) >= 0) return true; }
+  return false; }
+/* the level a snow wall must top: its own, or the highest open ground round it */
+function labWallTop(M, i) { const c = i % LAB_N, r = Math.floor(i / LAB_N); let t = M.lv[i];
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const cc = c + dc, rr = r + dr; if (cc < 0 || rr < 0 || cc >= LAB_N || rr >= LAB_N) continue; const j = rr * LAB_N + cc; if (M.tile[j] !== 'w' && M.tile[j] !== '#') t = Math.max(t, M.tile[j] === 'S' && M.top[j] != null ? M.top[j] : M.lv[j]); }
+  return t; }
+/* a raised cell (Leon, 2026-11-29: less like solid boxes): an even snow top, and on each side that drops a cliff of
+   layered rock bent by a noise of the world position (so neighbouring faces meet without gaps), a rounded snow lip along
+   its top, icicles under the lip where the top is ice, a few stones at its foot */
+const labRockN = (x, y, z, k) => Math.sin(x * 3.1 + y * 1.7 + k) * 0.5 + Math.sin(z * 2.7 - y * 2.3 + k * 2.1) * 0.35 + Math.sin((x + z) * 5.3 + y * 4.1 + k * 0.7) * 0.15;
+function labCliff(M, i, x, z, y, B, I, sd) {
+  const t = M.tile[i], h = M.lv[i]; let q = new T.PlaneGeometry(1.0, 1.0, 2, 2); q.rotateX(-Math.PI / 2); q.translate(x, y, z);
+  B.push(fac(q, (cx, cy, cz) => tone('#f3f7fb', Math.round(cx * 1.3) * 7.1 + Math.round(cz * 1.3) * 13.7, 0.12), sd));
+  for (let d = 0; d < 4; d++) { const j = labNext(i, d), nh = j < 0 ? 0 : M.lv[j]; if (nh >= h && j >= 0) continue; const y0 = (j < 0 ? 0 : nh) * LAB_LH - 0.02, hh = y - y0, ox = LAB_D[d][0] * 0.5, oz = LAB_D[d][1] * 0.5;
+    q = new T.PlaneGeometry(1.0, hh, 4, Math.max(3, Math.round(hh * 4))); q.rotateY(Math.atan2(LAB_D[d][0], LAB_D[d][1])); q.translate(x + ox, y0 + hh / 2, z + oz);
+    const p = q.attributes.position; for (let v = 0; v < p.count; v++) { const vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v); if (vy > y - 0.03 || vy < y0 + 0.03) continue;
+      const n = labRockN(vx, vy, vz, sd * 0.01), out = 0.09 + n * 0.12; p.setXYZ(v, vx + LAB_D[d][0] * out + labRockN(vz, vy, vx, 3) * 0.03, vy + labRockN(vx, vz, vy, 5) * 0.05, vz + LAB_D[d][1] * out + labRockN(vz, vy, vx, 7) * 0.03); }
+    B.push(fac(q, (cx, cy, cz, k) => { const band = Math.floor((cy + labRockN(cx, 0, cz, 9) * 0.12) / 0.27); const base = ['#7d8ea2', '#9aaabb', '#6c7d92', '#8a9bb0'][((band % 4) + 4) % 4];
+      return hash(k, sd + i) > 0.9 ? tone('#dfe8f0', k, 0.2) : shadeY(base, cy, y0, y, k, 0.35); }, sd + i * 4 + d));
+    /* the snow lip along the top edge */
+    q = new T.BoxGeometry(d % 2 ? 0.22 : 1.06, 0.16, d % 2 ? 1.06 : 0.22, d % 2 ? 1 : 5, 1, d % 2 ? 5 : 1); jit(q, 0.035, sd + i * 4 + d); q.translate(x + ox * 0.96, y - 0.03, z + oz * 0.96);
+    B.push(fac(q, (cx, cy, cz, k) => tone(cy > y - 0.02 ? '#fbfdff' : '#e6eef5', k, 0.12), sd + i));
+    if (labIce(t) || t === 'F') { const nI = 1 + Math.floor(hash(i * 4 + d, sd + 11) * 3); for (let k = 0; k < nI; k++) { const s = hash(i * 4 + d + k, sd + 12) - 0.5, ln = 0.14 + hash(i + k, sd + 13) * Math.min(0.42, hh * 0.4);
+      q = new T.ConeGeometry(0.035 + hash(k, i) * 0.025, ln, 5); q.rotateX(Math.PI); q.translate(x + ox * 1.08 + (d % 2 ? 0 : s * 0.85), y - 0.1 - ln / 2, z + oz * 1.08 + (d % 2 ? s * 0.85 : 0)); I.push(q); } }
+    if (j >= 0 && M.tile[j] === ' ' && hash(i * 4 + d, sd + 21) > 0.6) { q = ico(0.09 + hash(i, sd + 22) * 0.08, 0, sd + i * 4 + d); q.scale(1.3, 0.7, 1.1); q.translate(x + ox * 1.25 + (hash(i, sd + 23) - 0.5) * 0.6 * (d % 2 ? 0 : 1), y0 + 0.05, z + oz * 1.25 + (hash(i, sd + 24) - 0.5) * 0.6 * (d % 2 ? 1 : 0)); B.push(fac(q, (cx, cy, cz, k) => tone(cy > y0 + 0.08 ? '#f2f6fa' : '#8796a8', k, 0.3), sd + i)); } }
+}
+/* a rock or chest standing out in the ice: the ice runs on under it, so it does not sit on a square of snow */
+function labOnIce(M, i) { const t = M.tile[i]; if (t !== '#' && t !== 'C') return false; let n = 0; for (let d = 0; d < 4; d++) { const j = labNext(i, d); if (j >= 0 && labIce(M.tile[j]) && M.lv[j] === M.lv[i]) n++; } return n >= 2; }
+function labIceTex(M, L) {
+  const P = 48, c = document.createElement('canvas'); c.width = c.height = LAB_N * P; const x = c.getContext('2d'), S = M.S;
+  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+    if (!labIce(t) && !labOnIce(M, i)) continue;
+    x.fillStyle = labIce(t) && t !== '.' ? '#a8d8ee' : '#bfe5f5'; x.fillRect(px, pz, P, P); }
+  /* one sheet of ice, not tiles: soft light and dark patches, long hairline cracks, frost where it meets snow (painted only over the ice) */
+  x.globalCompositeOperation = 'source-atop';
+  for (let k = 0; k < 90; k++) { const cx = hash(k, 3710 + L) * c.width, cz = hash(k, 3711 + L) * c.height, r = 30 + hash(k, 3712) * 110, lt = hash(k, 3713) > 0.45;
+    const g = x.createRadialGradient(cx, cz, 0, cx, cz, r); g.addColorStop(0, lt ? 'rgba(240,252,255,.45)' : 'rgba(90,160,200,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(cx - r, cz - r, 2 * r, 2 * r); }
+  x.lineCap = 'round';
+  for (let k = 0; k < 46; k++) { let cx = hash(k, 3720 + L) * c.width, cz = hash(k, 3721 + L) * c.height, a = hash(k, 3722) * 6.28; x.strokeStyle = k % 3 ? 'rgba(255,255,255,.75)' : 'rgba(70,140,180,.35)'; x.lineWidth = k % 3 ? 1.4 : 1.1; x.beginPath(); x.moveTo(cx, cz);
+    for (let s = 0; s < 6; s++) { a += (hash(k * 7 + s, 3723) - 0.5) * 1.1; cx += Math.cos(a) * (10 + hash(k + s, 3724) * 22); cz += Math.sin(a) * (10 + hash(k + s, 3725) * 22); x.lineTo(cx, cz);
+      if (hash(k + s, 3726) > 0.7) { const b = a + (hash(k + s, 3727) > 0.5 ? 0.9 : -0.9); x.moveTo(cx, cz); x.lineTo(cx + Math.cos(b) * 12, cz + Math.sin(b) * 12); x.moveTo(cx, cz); } }
+    x.stroke(); }
+  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L || !labIce(t)) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+    [0, 1, 2, 3].forEach((d) => { const j = labNext(i, d); if (j >= 0 && (labIce(M.tile[j]) || labOnIce(M, j)) && M.lv[j] === L) return;
+      const fx = d === 1 ? px + P : px, fz = d === 2 ? pz + P : pz, gx = d === 1 ? -1 : d === 3 ? 1 : 0, gz = d === 2 ? -1 : d === 0 ? 1 : 0, w = 13;
+      const g = x.createLinearGradient(fx + (d === 1 ? 0 : 0), fz, fx + gx * w, fz + gz * w); if (d % 2) { const g2 = x.createLinearGradient(fx, 0, fx + gx * w, 0); g2.addColorStop(0, 'rgba(250,253,255,.95)'); g2.addColorStop(1, 'rgba(250,253,255,0)'); x.fillStyle = g2; x.fillRect(Math.min(fx, fx + gx * w), pz, w, P); }
+      else { const g2 = x.createLinearGradient(0, fz, 0, fz + gz * w); g2.addColorStop(0, 'rgba(250,253,255,.95)'); g2.addColorStop(1, 'rgba(250,253,255,0)'); x.fillStyle = g2; x.fillRect(px, Math.min(fz, fz + gz * w), P, w); } }); }
+  x.globalCompositeOperation = 'source-over';
+  for (let i = 0; i < LAB_N * LAB_N; i++) { const t = M.tile[i]; if (M.lv[i] !== L) continue; const px = (i % LAB_N) * P, pz = Math.floor(i / LAB_N) * P;
+    if (!labIce(t)) { /* where blocks are pushed about, faint squares on the snow show the rows and columns they move along */
+      if (M.start.length && (t === ' ' || t === 'b' || t === 'R') && labGrid(M, i)) { x.strokeStyle = 'rgba(60,100,140,.55)'; x.lineWidth = 3; x.setLineDash([10, 6]); x.strokeRect(px + 3, pz + 3, P - 6, P - 6); x.setLineDash([]); } continue; }
+    /* lanes: two deep grooves along the way they go */
+    x.strokeStyle = 'rgba(40,110,150,.55)'; x.lineWidth = 4;
+    if (t === '-' || t === '+') [0.32, 0.68].forEach((f) => { x.beginPath(); x.moveTo(px, pz + P * f); x.lineTo(px + P, pz + P * f); x.stroke(); });
+    if (t === '|' || t === '+') [0.32, 0.68].forEach((f) => { x.beginPath(); x.moveTo(px + P * f, pz); x.lineTo(px + P * f, pz + P); x.stroke(); });
+    const a = labArrow(t); if (a !== undefined) { x.save(); x.translate(px + P / 2, pz + P / 2); x.rotate(a * Math.PI / 2); x.fillStyle = 'rgba(255,255,255,.92)'; x.strokeStyle = 'rgba(40,110,150,.8)'; x.lineWidth = 3;
+      [-9, 7].forEach((oy) => { x.beginPath(); x.moveTo(-14, oy + 10); x.lineTo(0, oy - 4); x.lineTo(14, oy + 10); x.lineTo(14, oy + 16); x.lineTo(0, oy + 3); x.lineTo(-14, oy + 16); x.closePath(); x.fill(); x.stroke(); }); x.restore(); } }
+  const m = new T.MeshStandardMaterial({ map: new T.CanvasTexture(c), transparent: true, alphaTest: 0.05, roughness: 0.12, metalness: 0.12, emissive: '#2f6f8c', emissiveIntensity: 0.22 }); m.userData = { noSnow: 1 };
+  const q = new T.PlaneGeometry(LAB_N, LAB_N, LAB_N * 2, LAB_N * 2); q.rotateX(-Math.PI / 2); const sheet = new T.Mesh(q, m); sheet.position.set(M.x0 + LAB_N / 2, L * LAB_LH + (L ? 0.025 : 0.08), M.z0 + LAB_N / 2); sheet.receiveShadow = true; return sheet;
+}
+function labBlockMesh(M, k) { const g = pbMesh('ice', k + 7); sc.add(g); return g; }
+function labBuild(M, fresh) {
+  const g = new T.Group(); sc.add(g); M.g = g; const B = [], I = [], N = LAB_N, sd = 7000 + Object.keys(LAB_MAPS).indexOf(M.id) * 300;
+  for (let i = 0; i < N * N; i++) { const t = M.tile[i], h = M.lv[i], [x, z] = labC(M, i), y = h * LAB_LH; let q;
+    if (t !== ' ' || h || (M.start.length && labGrid(M, i))) lookFoot(x, z, 0.55, 0.55);
+    /* a raised cell: a block of snow-capped rock */
+    if (h) labCliff(M, i, x, z, y, B, I, sd);
+    if (t === 'S') { const d = M.up[i]; for (let s = 0; s < 3; s++) { const hh = (s + 1) / 3 * LAB_LH; q = new T.BoxGeometry(d % 2 ? 1 / 3 : 0.98, hh, d % 2 ? 0.98 : 1 / 3); const o = -0.5 + (s + 0.5) / 3, ox = d === 1 ? o : d === 3 ? -o : 0, oz = d === 2 ? o : d === 0 ? -o : 0; q.translate(x + ox, y + hh / 2, z + oz);
+      B.push(fac(q, (cx, cy, cz, k) => (cy > y + hh - 0.02 ? tone('#f0f5fa', k, 0.15) : tone('#c3d0dc', k, 0.3)), sd + i * 3 + s)); } }
+    if (t === 'F') { const d = M.up[i], ex = d === 1 ? 0.42 : d === 3 ? -0.42 : 0, ez = d === 2 ? 0.42 : d === 0 ? -0.42 : 0; const fh = (M.top[i] - h) * LAB_LH; q = new T.BoxGeometry(d % 2 ? 0.2 : 0.96, fh + 0.06, d % 2 ? 0.96 : 0.2, 1, M.top[i] - h, 1); q.translate(x + ex, y + fh / 2, z + ez); I.push(q);
+      for (let k = 0; k < 4; k++) { q = new T.ConeGeometry(0.06, 0.32 + hash(k, i) * 0.2, 5); q.rotateX(Math.PI); const s = (k + 0.5) / 4 - 0.5; q.translate(x + ex * 0.8 + (d % 2 ? 0 : s * 0.8), y + fh - 0.2, z + ez * 0.8 + (d % 2 ? s * 0.8 : 0)); I.push(q); } }
+    if (t === 'w') { /* a wall of packed snow: joined to its neighbours, with a soft rounded top */
+      /* it stands up above any higher ground next to it, so from up there it still reads as a wall that stops you, not a drop */
+      /* one long drift, not a row of boxes: joined cells share edges, the top rolls with a noise of the world position, open sides are rounded off */
+      const wt = labWallTop(M, i), nb = (d) => { const j = labNext(i, d); return j >= 0 && M.tile[j] === 'w' && labWallTop(M, j) === wt; }, x0 = nb(3) ? -0.5 : -0.44, x1 = nb(1) ? 0.5 : 0.44, z0 = nb(0) ? -0.5 : -0.44, z1 = nb(2) ? 0.5 : 0.44, wh = (wt - h) * LAB_LH + 0.52;
+      q = new T.BoxGeometry(x1 - x0, wh, z1 - z0, 4, 3, 4); q.translate(x + (x0 + x1) / 2, y + wh / 2, z + (z0 + z1) / 2);
+      const p = q.attributes.position, top = y + wh;
+      for (let v = 0; v < p.count; v++) { let vx = p.getX(v), vy = p.getY(v), vz = p.getZ(v); const ex = (vx < x + x0 + 0.01 && !nb(3)) || (vx > x + x1 - 0.01 && !nb(1)), ez = (vz < z + z0 + 0.01 && !nb(0)) || (vz > z + z1 - 0.01 && !nb(2));
+        if (vy > top - 0.01) { vy += labRockN(vx * 1.3, 0, vz * 1.3, 11) * 0.09 + 0.04; if (ex || ez) { vy -= 0.16; vx += ex ? (vx < x ? 0.07 : -0.07) : 0; vz += ez ? (vz < z ? 0.07 : -0.07) : 0; } }
+        else if (vy > y + 0.01 && (ex || ez)) { const o = labRockN(vx, vy * 2, vz, 13) * 0.05; vx += ex ? (vx < x ? -o : o) : 0; vz += ez ? (vz < z ? -o : o) : 0; }
+        p.setXYZ(v, vx, vy, vz); }
+      B.push(fac(q, (cx, cy, cz, k) => (cy > top - 0.2 ? tone('#fbfdff', Math.round(cx * 3) + Math.round(cz * 3) * 7, 0.1) : shadeY('#e3ecf5', cy, y, top, k, 0.2)), sd + i));
+      if (hash(i, sd + 4) > 0.72) { q = ico(0.22, 1, sd + i * 2); q.scale(1.4, 0.45, 1.2); q.translate(x + (hash(i, sd + 5) - 0.5) * 0.4, top + 0.02, z + (hash(i, sd + 6) - 0.5) * 0.4); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.12), sd + i * 2)); } }
+    if (t === '#') { q = ROCK_GEOS[i % 3].clone(); q.scale(0.82, 0.95, 0.82); q.rotateY(hash(i, 3640) * 6.28); q.translate(x, y, z); B.push(q); q = ico(0.24, 1, 3650 + i); q.scale(1.1, 0.35, 1.0); q.translate(x, y + 0.66, z); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.2), 3650 + i)); }
+    /* a lane keeps to its way: low ridges of packed snow along both sides */
+    if (t === '-' || t === '|') for (const s of [-1, 1]) { const ox = t === '|' ? s * 0.47 : 0, oz = t === '-' ? s * 0.47 : 0; q = new T.BoxGeometry(t === '-' ? 1.0 : 0.14, 0.17, t === '-' ? 0.14 : 1.0, 3, 1, 3); jit(q, 0.02, sd + i); q.translate(x + ox, y + 0.1, z + oz); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.15), sd + i)); }
+    if (t === '+') for (const [ox, oz] of [[-0.43, -0.43], [0.43, -0.43], [0.43, 0.43], [-0.43, 0.43]]) { q = new T.CylinderGeometry(0.08, 0.1, 0.24, 6); q.translate(x + ox, y + 0.12, z + oz); B.push(fac(q, (cx, cy, cz, k) => tone('#ffffff', k, 0.15), sd + i)); }
+  }
+  const bm = merged(B.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
+  if (I.length) { const im = merged(I.map((p) => (p.index ? p.toNonIndexed() : p)), labGlass, g); if (im && im.isMesh) im.renderOrder = 2; }
+  /* the ice, one sheet for each level that has some */
+  [0, 1, 2, 3].forEach((L) => { if (M.tile.some((t, i) => (labIce(t) || M.start.length) && M.lv[i] === L)) g.add(labIceTex(M, L)); });
+  /* open water in the ice, and the patch that freezes over it */
+  M.water = {}; M.holes.forEach((i) => { const [x, z] = labC(M, i), w = new T.Mesh(new T.BoxGeometry(0.96, 0.05, 0.96), pbWaterMat); w.position.set(x, labY(M, i) + 0.02, z); g.add(w); const p = new T.Mesh(new T.BoxGeometry(0.98, 0.06, 0.98), pbIceMat); p.position.set(x, labY(M, i) + 0.05, z); p.visible = false; g.add(p); M.water[i] = { w, p }; });
+  labHolesShow(M);
+  /* the things on the map */
+  M.nodes.forEach(([i, k], q) => { const [x, z] = labC(M, i), n = makeNode(k, x, z, sd + 100 + q); n.g.position.y = labY(M, i); n.lab = 1; if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } });
+  M.bells = M.goals.map((i) => labBell(M, i));
+  M.chests.forEach((i, k) => { const idx = 'lab-' + M.id + '-' + k; if (state.isle.chests[idx]) { M.tile[i] = ' '; return; } const [x, z] = labC(M, i), loot = (M.D.loot && M.D.loot[k]) || { coin: 30, crystal: 4 }, c = makeChest(x, z, loot, idx); c.g.position.y = labY(M, i); c.ring.position.y = labY(M, i + LAB_N) + 0.035; });
+  M.reset.forEach((i) => { const [x, z] = labC(M, i), y = labY(M, i); const q = new T.CylinderGeometry(0.42, 0.46, 0.12, 14); q.translate(x, y + 0.06, z); const m = new T.Mesh(fac(q, (cx, cy, cz, k) => tone('#9fb7cc', k, 0.25), sd + 90), MAT); g.add(m); const sp = isleSprite(isleBubbleFree('labreset'), 0.8); sp.position.set(x, y + 1.0, z); g.add(sp); });
+  if (M.crampons >= 0 && !labCramp()) M.kit = labCrampKit(M);
+  if (M.summit >= 0) M.peak = labSummit(M);
+  labBlocksShow(M);
+  if (fresh) { g.scale.y = 0.01; M.pop = 0.001; }
+}
+function labHolesShow(M) { Object.keys(M.water).forEach((k) => { const W = M.water[k], f = M.S.filled.indexOf(+k) >= 0; W.w.visible = !f; W.p.visible = f; }); }
+function labBlocksShow(M) { (M.bm || []).forEach((m) => sc.remove(m)); M.bm = M.S.blocks.map((i, k) => { const m = labBlockMesh(M, k); const [x, z] = labC(M, i); m.position.set(x, labY(M, i), z); m.userData.cell = i; return m; }); }
+function labBell(M, i) {
+  const [x, z] = labC(M, i), g = new T.Group(); g.position.set(x, labY(M, i), z); sc.add(g); const L = [];
+  [-0.42, 0.42].forEach((dx, k) => { const q = new T.CylinderGeometry(0.07, 0.09, 1.7, 6); q.translate(dx, 0.85, 0); L.push(fac(q, (cx, cy, cz, kk) => tone('#7a5638', kk, 0.3), 9200 + k)); });
+  { const q = new T.BoxGeometry(1.1, 0.12, 0.14); q.translate(0, 1.7, 0); L.push(fac(q, (cx, cy, cz, kk) => tone('#6a4a30', kk, 0.3), 9203)); }
+  { const q = ico(0.3, 1, 9204); q.scale(2.0, 0.5, 1.2); q.translate(0, 1.8, 0); L.push(fac(q, (cx, cy, cz, kk) => tone('#f6faff', kk, 0.3), 9204)); }
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  const bell = new T.Group(); bell.position.y = 1.64; g.add(bell);
+  const pts = [[0.04, 0], [0.16, -0.05], [0.2, -0.22], [0.24, -0.42], [0.31, -0.52], [0.3, -0.56], [0, -0.56]].map(([a, b]) => new T.Vector2(a, b));
+  const bmesh = new T.Mesh(new T.LatheGeometry(pts, 14), new T.MeshStandardMaterial({ color: '#c9933a', roughness: 0.35, metalness: 0.6, side: T.DoubleSide })); bmesh.castShadow = true; bell.add(bmesh);
+  const cl = new T.Mesh(new T.SphereGeometry(0.06, 8, 6), new T.MeshStandardMaterial({ color: '#5a4a3a' })); cl.position.y = -0.5; bell.add(cl);
+  return { i, g, bell, swing: 0, t: 0 };
+}
+function labCrampKit(M) {
+  const i = M.crampons, [x, z] = labC(M, i), g = new T.Group(); g.position.set(x, labY(M, i), z); sc.add(g);
+  const q = new T.CylinderGeometry(0.34, 0.42, 0.7, 8); q.translate(0, 0.35, 0); g.add(new T.Mesh(fac(q, (cx, cy, cz, k) => tone('#b9c7d4', k, 0.3), 9400), MAT));
+  const sp = isleSprite(isleBubbleFree('crampons'), 1.0); sp.position.y = 1.45; g.add(sp);
+  const glow = hollowGlow(hollowGlowTex('#bfe8ff', 'rgba(120,200,255,.25)'), 2.2, 0.6); glow.position.y = 1.2; g.add(glow);
+  return { g, sp };
+}
+function labSummit(M) {
+  const i = M.summit, [x, z] = labC(M, i), g = new T.Group(); g.position.set(x, labY(M, i), z); sc.add(g);
+  const q = new T.CylinderGeometry(0.5, 0.62, 0.5, 10); q.translate(0, 0.25, 0); g.add(new T.Mesh(fac(q, (cx, cy, cz, k) => tone('#d9e3ec', k, 0.25), 9500), MAT));
+  const st = isleSprite(isleBubbleFree('star'), 1.4); st.position.y = 1.7; g.add(st);
+  const glow = hollowGlow(hollowGlowTex('#fff1a8', 'rgba(255,220,120,.3)'), 3.2, labS().top ? 0.9 : 0.4); glow.position.y = 1.6; g.add(glow);
+  return { g, st, glow };
+}
+
+/* ---- moving ---- */
+function labRaise(id) { if (id && AREA_BY[id] && !HAS[id] && !LB.q.includes(id)) LB.q.push(id); }
+function labSaveArea(M) { const A = labAS(M.id); A.b = M.S.blocks.slice(); A.f = M.S.filled.slice(); save(); }
+function labPts(M, path) { return path.map((i) => [...labC(M, i), labY(M, i)]); }
+function labGo(M, R, d) { /* Pip sets off along a slide */
+  LB.s = { M, pts: labPts(M, R.path), k: 1, d, end: R.end, bump: R.bump, y0: pip.position.y }; LB.rest = null; work = null;
+  Snd.play('whoosh', { gain: 0.3, f: 520 });
+}
+function labPush(M, b, R) {
+  const k = M.bm.findIndex((m) => m.userData.cell === b), m = M.bm[k]; labApplyPush(M.S, b, R); labSaveArea(M);
+  if (m) { m.userData.cell = R.fill >= 0 ? -1 : R.end; LB.moves.push({ M, m, pts: labPts(M, R.path), k: 1, fill: R.fill, bump: R.bump }); }
+  Snd.play('scrape', { gain: 0.35 }); Snd.play('whoosh', { gain: 0.22, f: 380 });
+}
+function labReset(M) {
+  const st = labState(M); if (st.blocks.join() === M.S.blocks.slice().sort((a, b) => a - b).join() && !M.S.filled.length) return;
+  M.S.blocks.forEach((i) => { const [x, z] = labC(M, i); smokePuff(x, labY(M, i) + 0.5, z, '#eef6ff'); });
+  M.S.blocks = st.blocks; M.S.filled = []; labHolesShow(M); labBlocksShow(M); labSaveArea(M); Snd.play('pop', { gain: 0.4, f: 420 });
+  M.S.blocks.forEach((i) => { const [x, z] = labC(M, i); smokePuff(x, labY(M, i) + 0.5, z, '#eef6ff'); });
+}
+const labDir = (ix, iz) => (Math.abs(ix) > Math.abs(iz) ? (ix > 0 ? 1 : 3) : iz > 0 ? 2 : 0);
+function labRing(M, B) {
+  B.t = 2.4; B.swing = 1; Snd.play('bell', { gain: 0.6, f: 'G4' }); const [x, z] = labC(M, B.i); burst(x, labY(M, B.i) + 1.9, z, 6);
+  const G = labAS(M.id).g; if (G[B.i]) return; G[B.i] = 1; LB.xp = (LB.xp || 0) + 15; save(); /* the star comes after the look at the new area */
+  if (M.goals.every((i) => G[i])) { Snd.play('secret', { gain: 0.6 }, 0.5); labRaise(LAB_NEXT[M.id]); }
+  else { Snd.play('sparkle', { gain: 0.45 }); xpGain(LB.xp); LB.xp = 0; }
+}
+function labStep(dt) {
+  if (!state.isle || inCave) return; const pp = pip.position, L = labS();
+  if (!LB.init) { LB.init = true; Object.keys(LAB_NEXT).forEach((id) => { const M = LB.by[id]; if (M && HAS[id] && M.goals.every((i) => labAS(id).g[i])) labRaise(LAB_NEXT[id]); }); if (L.cramp) labRaise('we'); }
+  /* an area that has risen gets its map laid on it */
+  for (const id in LB.by) { const M = LB.by[id]; if (HAS[id] && !LB.made[id] && !rising) { LB.made[id] = 1; const A = labAS(id);
+    M.S = { blocks: A.b ? A.b.slice() : M.start.slice(), filled: A.f ? A.f.slice() : [] }; labBuild(M, !!LB.fresh); LB.list.push(M); } }
+  LB.fresh = true;
+  LB.list.forEach((M) => { if (M.pop) { M.pop = Math.min(1, M.pop + dt * 1.5); M.g.scale.y = M.pop; if (M.pop >= 1) M.pop = 0; } });
+  /* the rise queue (Leon 2026-11-29: show where the new area rises): the camera pulls back, flies to the area, comes in close,
+     the area rises in view, then the camera goes back the same way. Pip waits meanwhile. */
+  if (LB.q.length && !rising && !building && !LB.pan) { const id = LB.q.shift(), A = AREA_BY[id]; if (A && !HAS[id]) { LB.pan = { id, A, t: 0, ph: 0, x0: pp.x, z0: pp.z, hold: 0 }; Snd.play('whoosh', { gain: 0.35, f: 300 }); } }
+  if (LB.pan) { const P = LB.pan, A = P.A, sm = (u) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }; P.t += dt; let f = 0, zm = 1;
+    if (P.ph === 0) { /* out, across, in */ const t = P.t; zm = 1 + 0.9 * sm(t / 1.0) - 0.5 * sm((t - 2.4) / 0.9); f = sm((t - 0.9) / 1.5);
+      if (t >= 3.3) { P.ph = 1; P.t = 0; Snd.play('secret', { gain: 0.6 }); areaRise(A); } }
+    else if (P.ph === 1) { /* watch it rise and fill */ f = 1; zm = 1.4; if (!rising && LB.made[P.id]) { P.hold += dt; if (P.hold > 1.4) { P.ph = 2; P.t = 0; } } }
+    else { /* and back to Pip */ const t = P.t; zm = 1.4 + 0.5 * sm(t / 0.8) - 0.9 * sm((t - 2.0) / 0.9); f = 1 - sm((t - 0.6) / 1.4); if (t >= 2.9) { LB.pan = null; } }
+    if (!LB.pan && LB.xp) { xpGain(LB.xp); LB.xp = 0; }
+    LB.panV.set(P.x0 + (A.cx - P.x0) * f, 0, P.z0 + (A.cz - P.z0) * f); LB.panV.zoom = zm;
+    if (LB.pan) { target.set(pp.x, 0, pp.z); return; } }
+  /* blocks on the move */
+  for (let q = LB.moves.length - 1; q >= 0; q--) { const V = LB.moves[q], m = V.m, to = V.pts[V.k], dx = to[0] - m.position.x, dz = to[1] - m.position.z, d = Math.hypot(dx, dz), st = 7 * dt;
+    m.position.y += (to[2] - m.position.y) * Math.min(1, dt * 14);
+    if (d <= st) { m.position.x = to[0]; m.position.z = to[1]; V.k++; if (V.k >= V.pts.length) { m.position.y = to[2]; LB.moves.splice(q, 1);
+      if (V.fill >= 0) { V.sink = 1; Snd.play('splash', { gain: 0.5 }); splash(to[0], to[2] + 0.2, to[1], 10); sc.remove(m); const M = V.M; M.bm = M.bm.filter((x) => x !== m); labHolesShow(M); burst(to[0], to[2] + 0.4, to[1], 8); }
+      else { Snd.play('tock', { gain: 0.35, f: 260 }); splash(to[0], to[2] + 0.2, to[1], 4); } } }
+    else { m.position.x += dx / d * st; m.position.z += dz / d * st; } }
+  /* the bells: Pip can't walk into one; touching it rings it */
+  LB.list.forEach((M) => (M.bells || []).forEach((B) => { const [x, z] = labC(M, B.i); if (Math.abs(pp.y - labY(M, B.i)) < 0.4) { hollowPush(pp, x, z, 0.42); if (Math.hypot(pp.x - x, pp.z - z) < 1.15 && B.t <= 0) labRing(M, B); }
+    B.t -= dt; B.swing = Math.max(0, B.swing - dt * 0.5); B.bell.rotation.x = Math.sin(time * 9) * 0.45 * B.swing; }));
+  /* the crampons and the summit */
+  LB.list.forEach((M) => {
+    if (M.kit) { M.kit.sp.position.y = 1.45 + (reduced ? 0 : Math.sin(time * 2) * 0.08); const [x, z] = labC(M, M.crampons);
+      if (Math.hypot(pp.x - x, pp.z - z) < 0.9 && Math.abs(pp.y - labY(M, M.crampons)) < 0.5) { L.cramp = 1; save(); sc.remove(M.kit.g); M.kit = null; foundIt('crampons'); xpGain(40); labRaise('we'); } }
+    if (M.peak) { const [x, z] = labC(M, M.summit); M.peak.st.position.y = 1.7 + (reduced ? 0 : Math.sin(time * 1.6) * 0.1); hollowPush(pp, x, z, 0.5);
+      if (!L.top && Math.hypot(pp.x - x, pp.z - z) < 1.0 && Math.abs(pp.y - labY(M, M.summit)) < 0.5) { L.top = 1; M.peak.glow.material.opacity = 0.9; Snd.play('fanfare', { gain: 0.7 }); burst(x, labY(M, M.summit) + 2, z, 26);
+        state.isle.store.coin = (state.isle.store.coin || 0) + 100; xpGain(60); invDirty = true; const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex('coin', 100), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, labY(M, M.summit) + 2.4, z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 }); save(); } }
+  });
+  /* an opened chest leaves plain snow where it stood (Leon 2026-11-29: it was an invisible wall) */
+  LB.list.forEach((M) => M.chests.forEach((i, k) => { if (M.tile[i] === 'C' && state.isle.chests['lab-' + M.id + '-' + k]) M.tile[i] = ' '; }));
+  /* the map lifts its cloud once Pip has set foot on an area */
+  if (LB.list.length) { const H = labAt(pp.x, pp.z); if (H && !L.seen[H.M.id]) { L.seen[H.M.id] = 1; save(); } }
+  LB.bumpT -= dt;
+  if (LB.s) { labSlideStep(dt); return; }
+  if (LB.moves.length) { target.set(pp.x, 0, pp.z); return; } /* Pip waits while a block slides */
+  const P = labAt(pp.x, pp.z), cr = labCramp();
+  if (!P) { LB.rest = null; LB.prev = null; if (pp.y && !MS.list.length) pp.y = Math.max(0, pp.y - dt * 4); LB.last = [pp.x, pp.z]; return; }
+  const M = P.M, S = M.S, t = labTile(M, S, P.i); let ix = target.x - pp.x, iz = target.z - pp.z;
+  /* the way the stick (or a tap) leans, not the target: that is kept off a block's cell, so leaning on a block would read as standing still */
+  if (PAIM.on) { ix = PAIM.x; iz = PAIM.z; } else if (PAIM.tap && Math.hypot(PAIM.tx - target.x, PAIM.tz - target.z) > 0.1 && Math.hypot(PAIM.tx - pp.x, PAIM.tz - pp.z) < 2.2) { ix = PAIM.tx - pp.x; iz = PAIM.tz - pp.z; }
+  const push = Math.hypot(ix, iz) > 0.15 && !enSleep;
+  if (LB.rest && (LB.rest.M !== M || LB.rest.i !== P.i)) LB.rest = null; /* carried off (sleep, a travel mat) */
+  if (labIce(t)) {
+    if (!LB.rest) { /* just stepped on: the slide goes on the way Pip came */
+      let d; const Pv = LB.prev;
+      if (Pv && Pv.M === M && Math.abs(Pv.c - P.c) + Math.abs(Pv.r - P.r) === 1) d = Pv.r > P.r ? 0 : Pv.c < P.c ? 1 : Pv.r < P.r ? 2 : 3;
+      else d = labDir(pp.x - LB.last[0], pp.z - LB.last[1]);
+      if (!labLaneOk(t, d)) { if (Pv) { const [bx, bz] = labC(Pv.M, Pv.i); pp.x = bx; pp.z = bz; target.set(bx, 0, bz); } return; }
+      const a = labArrow(t), R = labRun(M, S, P.i, a === undefined ? d : a, false);
+      if (R.end === P.i) { const [cx, cz] = labC(M, P.i); pp.x = cx; pp.z = cz; pp.y = labY(M, P.i); LB.rest = { M, i: P.i }; target.set(cx, 0, cz); if (R.bump >= 0) Snd.play('tock', { gain: 0.35, f: 320 }); return; }
+      labGo(M, R, R.d); labSlideStep(dt); return;
+    }
+    const [cx, cz] = labC(M, P.i); pp.x = cx; pp.z = cz; pp.y = labY(M, P.i);
+    if (!push) { target.set(cx, 0, cz); return; }
+    const d = labDir(ix, iz), R = labMove(M, S, P.i, d, cr); target.set(cx, 0, cz); pip.rotation.y = Math.atan2(LAB_D[d][0], LAB_D[d][1]);
+    if (!R) { if (LB.bumpT <= 0) { LB.bumpT = 0.5; Snd.play('tock', { gain: 0.25, f: 220 }); } return; }
+    if (R.push !== undefined) { labPush(M, R.push, R.R); return; }
+    labGo(M, { path: R.path, end: R.to, bump: R.bump }, d); return;
+  }
+  LB.rest = null;
+  /* on snow: the height of the ground (a stair climbs across its cell) */
+  let ty = labY(M, P.i); if ((t === 'S' || (t === 'F' && cr)) && M.up[P.i] >= 0) { const d = M.up[P.i], fx = pp.x - (M.x0 + P.c), fz = pp.z - (M.z0 + P.r), f = d === 0 ? 1 - fz : d === 1 ? fx : d === 2 ? fz : 1 - fx; ty += clamp(f, 0, 1) * (M.top[P.i] - M.lv[P.i]) * LAB_LH; }
+  pp.y += (ty - pp.y) * Math.min(1, dt * 14); if (Math.abs(ty - pp.y) < 0.01) pp.y = ty;
+  /* pushing a block: lean on it a moment */
+  if (push) { const d = labDir(ix, iz), n = labNext(P.i, d);
+    if (n >= 0 && labHasBlock(S, n)) { const [bx, bz] = labC(M, n), along = Math.abs((bx - pp.x) * LAB_D[d][0] + (bz - pp.z) * LAB_D[d][1]), side = Math.abs((bx - pp.x) * LAB_D[d][1] - (bz - pp.z) * LAB_D[d][0]);
+      if (along < 1.2 && side < 0.8) { /* lined up enough: draw Pip onto the block's row (or column) so a joystick held a little off does not slip round it */
+        const k = Math.min(1, dt * 10); if (LAB_D[d][0]) { pp.z += (bz - pp.z) * k; target.z = bz; } else { pp.x += (bx - pp.x) * k; target.x = bx; } }
+      if (along < 1.2 && side < 0.8) { LB.pushT += dt; if (LB.pushT > 0.22) { LB.pushT = -0.25; const R = labMove(M, S, P.i, d, cr); if (R && R.push !== undefined) { PAIM.tap = 0; labPush(M, R.push, R.R); } else Snd.play('tock', { gain: 0.25, f: 220 }); } } else LB.pushT = 0; }
+    else LB.pushT = 0; } else LB.pushT = 0;
+  /* the reset stone */
+  const onR = t === 'R'; if (onR && !LB.onR) labReset(M); LB.onR = onR;
+  LB.prev = P; LB.last = [pp.x, pp.z];
+}
+function labSlideStep(dt) {
+  const S = LB.s, pp = pip.position, M = S.M, to = S.pts[S.k], fr = S.pts[S.k - 1], dx = to[0] - pp.x, dz = to[1] - pp.z, d = Math.hypot(dx, dz), st = 7 * dt;
+  if (to[2] < fr[2]) { const f = 1 - clamp(d, 0, 1); pp.y = fr[2] + (to[2] - fr[2]) * f * f + Math.sin(f * Math.PI) * 0.35; } else pp.y = to[2];
+  if (d <= st) { pp.x = to[0]; pp.z = to[1]; pp.y = to[2]; if (to[2] < fr[2]) { Snd.play('pop', { gain: 0.35, f: 300 }); splash(pp.x, pp.y + 0.2, pp.z, 5); } S.k++;
+    if (S.k >= S.pts.length) { LB.s = null; const t = labTile(M, M.S, S.end); LB.rest = labIce(t) ? { M, i: S.end } : null; LB.prev = { M, i: S.end, c: S.end % LAB_N, r: Math.floor(S.end / LAB_N) };
+      if (S.bump >= 0) { Snd.play('tock', { gain: 0.4, f: 320 }); splash(pp.x + LAB_D[S.d][0] * 0.4, pp.y + 0.3, pp.z + LAB_D[S.d][1] * 0.4, 4); } } }
+  else { pp.x += dx / d * st; pp.z += dz / d * st; pip.rotation.y = Math.atan2(dx, dz); }
+  target.set(pp.x, 0, pp.z); LB.last = [pp.x, pp.z];
+}
+
+/* ---- the clouds on the map: every lab area Pip has not set foot on ---- */
+function questClouds(x) {
+  if (!LB.list.length && !Object.keys(LB.by).length || !state.isle) return; const S = labS().seen;
+  AREAS.forEach((A) => { if (!LB.by[A.id] || S[A.id]) return;
+    const [px, pz] = mapXY(A.cx, A.cz), r = areaHalf(A) * MP.S;
+    x.save(); x.beginPath(); x.rect(px - r - 6, pz - r - 6, 2 * r + 12, 2 * r + 12); x.clip();
+    x.fillStyle = '#eef3f9'; x.beginPath(); x.roundRect(px - r + 4, pz - r + 4, 2 * r - 8, 2 * r - 8, 18); x.fill();
+    x.fillStyle = 'rgba(80,100,130,.25)'; for (let k = 0; k < 11; k++) { const cx = px + (hash(k, 9800 + A.i) - 0.5) * r * 1.5, cz = pz + (hash(k, 9801 + A.j) - 0.5) * r * 1.5 + 6; x.beginPath(); x.arc(cx, cz, r * 0.45, 0, 7); x.fill(); }
+    x.fillStyle = '#f4f7fb'; for (let k = 0; k < 11; k++) { const cx = px + (hash(k, 9800 + A.i) - 0.5) * r * 1.5, cz = pz + (hash(k, 9801 + A.j) - 0.5) * r * 1.5; x.beginPath(); x.arc(cx, cz, r * 0.45, 0, 7); x.fill(); }
+    x.restore(); });
 }
 /* ---------- the marsh island and its pole raft (Leon, 2026-11-25: each island should differ in how Pip gets about) ----------
    The marsh is low, wet land west of the bakery. Its way of moving is the raft: a channel of water cuts the first square
@@ -13892,7 +14634,7 @@ function mapLand() {
    gift) that fill one by one, gold once all four are done. The moment it turns gold Pip holds the star up. */
 const STAR_HIDE = { smith: 'h', baker: 'm', mason: 's', knitter: 'w', fisher: 'r', diver: 'c', glass: 'e' }, STAR_ISLES = ['h', 'm', 's', 'w', 'r', 'c', 'e'], STARS = { t: 6 };
 function starParts(L) {
-  const land = AREAS.every((A) => A.cave || A.secret || A.id[0] !== L || HAS[A.id]);
+  const land = AREAS.every((A) => A.cave || A.secret || A.wing || A.id[0] !== L || HAS[A.id]);
   const wonder = Object.keys(LOOP_SITES).every((id) => { const A = areaAt(LOOP_SITES[id].x, LOOP_SITES[id].z); return !A || A.cave || A.id[0] !== L || !!mons()[id]; });
   const friend = VILLAGERS.every((v) => (STAR_HIDE[v.id] || 'h') !== L || (folk()[v.id] || 0) >= (LOOP_FOLK[v.id] ? 3 : 2));
   const gift = GOLD.every((G) => (G.isle === 'cave' ? 'h' : G.isle) !== L || !!golds()[G.id]);
@@ -13929,7 +14671,7 @@ function mapGiftAt(id) {
 /* everything still missing on island L, each with where it is: { k: land|wonder|friend|gift, t: picture, x, z, need } */
 function isleTodo(L) {
   const out = [], K = lkeys();
-  AREAS.forEach((A) => { if (A.cave || A.secret || A.id[0] !== L || HAS[A.id]) return; const k = LOOP_KEY[A.id]; out.push({ k: 'land', t: 'lock', x: A.cx, z: A.cz, need: k && !K[k] ? k : null }); });
+  AREAS.forEach((A) => { if (A.cave || A.secret || A.wing || A.id[0] !== L || HAS[A.id]) return; const k = LOOP_KEY[A.id]; out.push({ k: 'land', t: 'lock', x: A.cx, z: A.cz, need: k && !K[k] ? k : null }); });
   Object.keys(LOOP_SITES).forEach((id) => { const st = LOOP_SITES[id], A = areaAt(st.x, st.z); if (!A || A.cave || A.id[0] !== L || mons()[id]) return; out.push({ k: 'wonder', t: id, x: st.x, z: st.z, need: null }); });
   VILLAGERS.forEach((v) => { if ((STAR_HIDE[v.id] || 'h') !== L) return; const F = folk()[v.id] || 0; if (F >= (LOOP_FOLK[v.id] ? 3 : 2)) return;
     const at = v.id === 'miner' && F <= 1 ? mapMineAt() : mapFriendAt(v); out.push({ k: 'friend', t: 'face_' + (F ? v.id : 'x'), x: at[0], z: at[1], need: F === 2 && LOOP_FOLK[v.id] ? 'hammer' : null }); });
@@ -13948,7 +14690,7 @@ function mapImg(t, dark) {
 }
 /* the island's tag: where the old star stood, the top left of its northernmost row */
 function mapTagAt(L) {
-  const As = AREAS.filter((A) => !A.cave && !A.secret && A.id[0] === L && HAS[A.id]); if (!As.length) return null;
+  const As = AREAS.filter((A) => !A.cave && !A.secret && !A.wing && A.id[0] === L && HAS[A.id]); if (!As.length) return null;
   const top = Math.min(...As.map((A) => A.cz)), row = As.filter((A) => A.cz === top), A0 = row.reduce((a, b) => (b.cx < a.cx ? b : a)), q0 = mapXY(A0.cx - 6.2, top - 6.2);
   return [Math.max(24, q0[0]), Math.max(16, q0[1])];
 }
@@ -13972,7 +14714,7 @@ function mapDraw() {
   const sea = x.createLinearGradient(0, 0, 0, H); sea.addColorStop(0, '#7fcbe8'); sea.addColorStop(1, '#5fb4dc'); x.fillStyle = sea; x.fillRect(0, 0, W, H);
   x.strokeStyle = 'rgba(255,255,255,.4)'; x.lineWidth = 3; for (let k = 0; k < 46; k++) { const wx = hash(k, 301) * W, wz = hash(k, 302) * H; x.beginPath(); x.moveTo(wx - 14, wz); x.quadraticCurveTo(wx - 7, wz - 7, wx, wz); x.quadraticCurveTo(wx + 7, wz + 7, wx + 14, wz); x.stroke(); }
   const buy = {}; signs.forEach((s) => { if (s.A) buy[s.A.id] = 1; });
-  const sq = (A, grow, r) => { const [px, pz] = mapXY(A.cx - 6 - grow, A.cz - 6 - grow); x.beginPath(); x.roundRect(px, pz, (12 + grow * 2) * S, (12 + grow * 2) * S, r * S); };
+  const sq = (A, grow, r) => { const h = areaHalf(A); const [px, pz] = mapXY(A.cx - h - grow, A.cz - h - grow); x.beginPath(); x.roundRect(px, pz, (2 * h + grow * 2) * S, (2 * h + grow * 2) * S, r * S); };
   /* owned land with its real, wandering coast: a dark edge, a sand rim, then the island's own colour; ponds stay sea */
   x.drawImage(mapLand(), 0, 0);
   /* land Pip does not own yet */
@@ -14007,6 +14749,7 @@ function mapDraw() {
   /* something to pay for here */
   signs.forEach((s) => { if (s.A || s.x == null) return; const [px, pz] = mapXY(s.x, s.z); x.beginPath(); x.arc(px, pz, 11, 0, 7); x.fillStyle = '#f4b23a'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#6e4426'; x.stroke(); x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); });
   mapTags();
+  if (typeof questClouds === 'function') questClouds(x); /* the puzzle island: clouds over the squares Pip has not set foot on (lab.js) */
   /* where Pip is */
   const P = inCave ? mapMineAt() : [pip.position.x, pip.position.z], [qx, qz] = mapXY(P[0], P[1]);
   MP.pip.style.left = (qx / W * 100) + '%'; MP.pip.style.top = (qz / H * 100) + '%';
@@ -14042,14 +14785,16 @@ function mapHintSpots(t) {
   else if (KINDS.indexOf(t) >= 0) AREAS.forEach((A) => { if (!A.cave && HAS[A.id] && MAP_RES[A.biome] === t) out.push({ t, x: A.cx, z: A.cz, need: null }); });
   return out;
 }
+/* the map grows north once the ice lab wing is on offer (Winter's tower stands), so the far north is not empty paper before */
+function mapFit() { if (MP.big || ISLE_QUEST || !AREA_BY.wa || !AREA_BY.wa.wing || !(HAS.wa || labWinterDone())) return; MP.big = 1; MP.z0 = -96; MP.h = 145; MP.w = 124; MP.cv.width = MP.w * MP.S; MP.cv.height = MP.h * MP.S; MP.cv.style.aspectRatio = MP.w + " / " + MP.h; }
 /* the island Pip stands on, lit up when the map opens (only while something is left there) */
 function mapHere() { const A = inCave ? AREA_BY.h3 : areaAt(pip.position.x, pip.position.z), L = A && !A.cave ? A.id[0] : inCave ? 'h' : null; return L && STAR_ISLES.indexOf(L) >= 0 && isleTodo(L).length ? L : null; }
 /* the boats' picker is the map: opened from a dock's ring with the docks Pip can sail to (loop.js travelOpen) */
 function mapTravel(fromId, list) {
   if (!MP.el || !MP.el.hidden || enSleep || rising) return false; if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true;
-  MP.hint = null; MP.focus = null; MP.trv = { from: fromId, list }; mapDraw(); MP.el.hidden = false; Snd.play('pop', { gain: 0.3, f: 560 }); return true;
+  mapFit(); MP.hint = null; MP.focus = null; MP.trv = { from: fromId, list }; mapDraw(); MP.el.hidden = false; Snd.play('pop', { gain: 0.3, f: 560 }); return true;
 }
-function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.trv = null; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
+function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; mapFit(); MP.trv = null; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
 function mapShut() { if (MP.el.hidden) return; MP.el.hidden = true; MP.trv = null; Snd.play('pop', { gain: 0.25, f: 380 }); }
 function mapInit() {
   if (MP.btn || SHOW) return;
@@ -14291,7 +15036,7 @@ const ferryFade = (() => { const d = document.createElement('div'); d.setAttribu
 const ferrySeat = () => tmpV.set(ferryBoat.position.x - 0.25, ferryBoat.position.y - 0.12, ferryBoat.position.z);
 /* is the farm page there to sail to? (a single test page has no farm: then the boat comes straight back) */
 let ferryOk = null;
-try { fetch(FB.page, { method: 'HEAD' }).then((r) => (r.ok || r.status !== 405 ? r : fetch(FB.page))).then((r) => { ferryOk = r.ok && !ISLE_OPEN; /* the open island stays home: the boat sails a round trip, so it never lands on the real farm */ }).catch(() => { ferryOk = false; }); } catch (e) { ferryOk = false; }
+try { fetch(FB.page, { method: 'HEAD' }).then((r) => (r.ok || r.status !== 405 ? r : fetch(FB.page))).then((r) => { ferryOk = r.ok && !ISLE_OPEN && !ISLE_QUEST; /* the open island stays home: the boat sails a round trip, so it never lands on the real farm */ }).catch(() => { ferryOk = false; }); } catch (e) { ferryOk = false; }
 function ferryArrive() {
   if (!/[?&]from=farm\b/.test(location.search)) return;
   try { history.replaceState(null, '', location.pathname); } catch (e) {}
@@ -15300,7 +16045,7 @@ function rfxTex() {
   RFX.tex = new T.CanvasTexture(c); return RFX.tex;
 }
 function rfxBank(s) {
-  const A = s.A, n = gfxLow ? 6 : 11, half = GS * 1.5, mat = new T.SpriteMaterial({ map: rfxTex(), color: '#eef3f8', transparent: true, depthWrite: false, opacity: 0 }), P = [];
+  const A = s.A, n = gfxLow ? 6 : 11, half = areaHalf(A), mat = new T.SpriteMaterial({ map: rfxTex(), color: '#eef3f8', transparent: true, depthWrite: false, opacity: 0 }), P = [];
   for (let k = 0; k < n; k++) { const sd = AREAS.indexOf(A) * 31 + k, x = A.cx + (hash(sd, 1) - 0.5) * half * 1.7, z = A.cz + (hash(sd, 2) - 0.5) * half * 1.7, sc0 = 4.2 + hash(sd, 3) * 2.6;
     const sp = new T.Sprite(mat); sp.scale.set(sc0 * 1.5, sc0 * 0.8, 1); sp.renderOrder = 3; sc.add(sp);
     const dx = x - A.cx, dz = z - A.cz, l = Math.hypot(dx, dz) || 1; P.push({ sp, x, z, y: 0.5 + hash(sd, 4) * 0.9, ux: dx / l, uz: dz / l, ph: hash(sd, 5) * 6.28, sc0 }); }
@@ -15339,12 +16084,14 @@ resize();
 const camFocus = new T.Vector3().copy(pip.position);
 const ray = new T.Raycaster(), ndc = new T.Vector2(), groundPlane = new T.Plane(new T.Vector3(0, 1, 0), 0);
 let holding = false, keys = {}, joy = null;
+/* where the player is steering, before the target is kept on walkable ground (a game that pushes things needs the way Pip leans, even into a wall) */
+const PAIM = { on: 0, x: 0, z: 0, tap: 0, tx: 0, tz: 0 };
 /* two ways to steer: drag like a joystick (Pip walks while the finger is down, stops when it lifts), or tap where Pip should go */
 const dragMode = () => state.ctrl !== 'tap';
 const joyEl = $('joy'), JOY_R = 56;
 function joyShow() { if (!joyEl) return; joyEl.hidden = false; joyEl.style.left = joy.x0 + 'px'; joyEl.style.top = joy.y0 + 'px'; joyKnob(); }
 function joyKnob() { if (!joyEl) return; const l = Math.hypot(joy.dx, joy.dy), k = l > JOY_R ? JOY_R / l : 1; joyEl.firstElementChild.style.transform = 'translate(' + joy.dx * k + 'px,' + joy.dy * k + 'px)'; }
-function aim(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); if (curveHit(ray.ray, tmpV)) { target.set(tmpV.x, 0, tmpV.z); onIsle(target); if (typeof routeStop === 'function') routeStop(); } }
+function aim(e) { const r = canvas.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam); if (curveHit(ray.ray, tmpV)) { PAIM.tap = 1; PAIM.tx = tmpV.x; PAIM.tz = tmpV.z; target.set(tmpV.x, 0, tmpV.z); onIsle(target); if (typeof routeStop === 'function') routeStop(); } }
 wrap.addEventListener('pointerdown', (e) => { if (e.button && e.button !== 0) return; closeMenu(); Snd.init(); holding = true; try { wrap.setPointerCapture(e.pointerId); } catch (er) {} if (dragMode()) { joy = { x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 }; joyShow(); } else aim(e); if (!state.moved) { state.moved = true; $('hint').hidden = true; } });
 wrap.addEventListener('pointermove', (e) => { if (!holding) return; if (joy) { joy.dx = e.clientX - joy.x0; joy.dy = e.clientY - joy.y0; /* the stick stays where the finger first touched; lift and touch again to move it */ joyKnob(); } else aim(e); });
 ['pointerup', 'pointercancel'].forEach((ev) => wrap.addEventListener(ev, () => { holding = false; if (joy) { joy = null; if (joyEl) joyEl.hidden = true; target.copy(pip.position); } }));
@@ -15428,7 +16175,7 @@ function step(dt) {
   /* Pip moves toward the touch point, or by keys */
   let kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), kz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (joy) { if (Math.hypot(joy.dx, joy.dy) > 10) { kx = joy.dx; kz = joy.dy; } else target.copy(pip.position); }
-  if (kx || kz) { const l = Math.hypot(kx, kz); target.set(pip.position.x + kx / l * 0.6, 0, pip.position.z + kz / l * 0.6); onIsle(target); if (typeof routeStop === 'function') routeStop(); }
+  PAIM.on = 0; if (kx || kz) { const l = Math.hypot(kx, kz); PAIM.on = 1; PAIM.tap = 0; PAIM.x = kx / l; PAIM.z = kz / l; target.set(pip.position.x + kx / l * 0.6, 0, pip.position.z + kz / l * 0.6); onIsle(target); if (typeof routeStop === 'function') routeStop(); }
   const moving = !walkTo(pip, target.x, target.z, dt, speed());
   pipWalk = moving ? pipWalk + dt : 0;
   pb.position.y = reduced ? 0 : moving ? Math.abs(Math.sin(pipWalk * 11)) * 0.07 : Math.sin(time * 2.1) * 0.03;

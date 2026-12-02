@@ -15,7 +15,7 @@ function rfxTex() {
   RFX.tex = new T.CanvasTexture(c); return RFX.tex;
 }
 function rfxBank(s) {
-  const A = s.A, n = gfxLow ? 6 : 11, half = GS * 1.5, mat = new T.SpriteMaterial({ map: rfxTex(), color: '#eef3f8', transparent: true, depthWrite: false, opacity: 0 }), P = [];
+  const A = s.A, n = gfxLow ? 6 : 11, half = areaHalf(A), mat = new T.SpriteMaterial({ map: rfxTex(), color: '#eef3f8', transparent: true, depthWrite: false, opacity: 0 }), P = [];
   for (let k = 0; k < n; k++) { const sd = AREAS.indexOf(A) * 31 + k, x = A.cx + (hash(sd, 1) - 0.5) * half * 1.7, z = A.cz + (hash(sd, 2) - 0.5) * half * 1.7, sc0 = 4.2 + hash(sd, 3) * 2.6;
     const sp = new T.Sprite(mat); sp.scale.set(sc0 * 1.5, sc0 * 0.8, 1); sp.renderOrder = 3; sc.add(sp);
     const dx = x - A.cx, dz = z - A.cz, l = Math.hypot(dx, dz) || 1; P.push({ sp, x, z, y: 0.5 + hash(sd, 4) * 0.9, ux: dx / l, uz: dz / l, ph: hash(sd, 5) * 6.28, sc0 }); }

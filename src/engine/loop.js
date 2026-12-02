@@ -23,7 +23,7 @@ function step(dt) {
   /* Pip moves toward the touch point, or by keys */
   let kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), kz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
   if (joy) { if (Math.hypot(joy.dx, joy.dy) > 10) { kx = joy.dx; kz = joy.dy; } else target.copy(pip.position); }
-  if (kx || kz) { const l = Math.hypot(kx, kz); target.set(pip.position.x + kx / l * 0.6, 0, pip.position.z + kz / l * 0.6); onIsle(target); if (typeof routeStop === 'function') routeStop(); }
+  PAIM.on = 0; if (kx || kz) { const l = Math.hypot(kx, kz); PAIM.on = 1; PAIM.tap = 0; PAIM.x = kx / l; PAIM.z = kz / l; target.set(pip.position.x + kx / l * 0.6, 0, pip.position.z + kz / l * 0.6); onIsle(target); if (typeof routeStop === 'function') routeStop(); }
   const moving = !walkTo(pip, target.x, target.z, dt, speed());
   pipWalk = moving ? pipWalk + dt : 0;
   pb.position.y = reduced ? 0 : moving ? Math.abs(Math.sin(pipWalk * 11)) * 0.07 : Math.sin(time * 2.1) * 0.03;

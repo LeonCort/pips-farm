@@ -71,6 +71,9 @@ seagarden.js
 glass.js
 cathedral.js
 ice.js
+pushblock.js
+labmaps.js
+lab.js
 marsh.js
 coral.js
 sunlagoon.js
