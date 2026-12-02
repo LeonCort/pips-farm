@@ -90,7 +90,7 @@ cargo.js
 show.js
 snowfx.js
 hud2.js
-menu2.js
+../engine/menu2.js
 upbub.js
 risefx.js
 ../engine/input.js

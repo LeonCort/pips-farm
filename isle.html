@@ -462,13 +462,13 @@ button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 #boot.out { opacity: 0; pointer-events: none; }
 body.dressing > #boot { display: block !important; }
 #boot svg { display: block; width: 100%; height: 100%; }
-#boot .bg { position: absolute; inset: 0; transition: opacity 0.9s ease; }
-#boot .bg.night { background: radial-gradient(120% 70% at 30% 100%, rgba(38,72,60,0.95), rgba(38,72,60,0) 70%), radial-gradient(90% 60% at 85% 95%, rgba(58,74,58,0.9), rgba(58,74,58,0) 70%), linear-gradient(#333b78 0%, #2a3168 45%, #1d2547 78%, #18213a 100%); }
-#boot .bg.dusk { background: radial-gradient(120% 60% at 25% 100%, rgba(74,62,30,0.95), rgba(74,62,30,0) 70%), radial-gradient(90% 55% at 85% 100%, rgba(120,62,36,0.9), rgba(120,62,36,0) 70%), linear-gradient(#cfa3a4 0%, #e2ad98 34%, #b99a7c 52%, #5d5a3c 72%, #3d3a26 100%); }
-#boot.toNight .bg.dusk { opacity: 0; }
+#boot .bBg { position: absolute; inset: 0; transition: opacity 0.9s ease; }
+#boot .bBg.bNight { background: radial-gradient(120% 70% at 30% 100%, rgba(38,72,60,0.95), rgba(38,72,60,0) 70%), radial-gradient(90% 60% at 85% 95%, rgba(58,74,58,0.9), rgba(58,74,58,0) 70%), linear-gradient(#333b78 0%, #2a3168 45%, #1d2547 78%, #18213a 100%); }
+#boot .bBg.bDusk { background: radial-gradient(120% 60% at 25% 100%, rgba(74,62,30,0.95), rgba(74,62,30,0) 70%), radial-gradient(90% 55% at 85% 100%, rgba(120,62,36,0.9), rgba(120,62,36,0) 70%), linear-gradient(#cfa3a4 0%, #e2ad98 34%, #b99a7c 52%, #5d5a3c 72%, #3d3a26 100%); }
+#boot.toNight .bBg.bDusk { opacity: 0; }
 
 #boot .stage { position: absolute; left: 50%; top: 0; bottom: 0; width: 11.8em; margin-left: -5.9em; font-size: min(100vw / 11.8, 100vh / 8.2); }
-#boot .wood { box-sizing: border-box; border: 0.06em solid #22303c; background: #a8815e repeating-linear-gradient(0deg, rgba(34,48,60,0) 0 0.24em, rgba(34,48,60,0.13) 0.24em 0.27em); box-shadow: 0 0.09em 0 #22303c; }
+#boot .bWood { box-sizing: border-box; border: 0.06em solid #22303c; background: #a8815e repeating-linear-gradient(0deg, rgba(34,48,60,0) 0 0.24em, rgba(34,48,60,0.13) 0.24em 0.27em); box-shadow: 0 0.09em 0 #22303c; }
 #boot .rope { position: absolute; bottom: 100%; width: 0.08em; height: 100vh; margin-bottom: -0.06em; box-sizing: border-box; background: #e8d3a2; border: 0.03em solid #22303c; border-top: 0; }
 
 /* the title hangs on a carved board and sways a little */
@@ -532,19 +532,19 @@ body.dressing > #boot { display: block !important; }
 @media (max-height: 520px) { #boot .m2pgIn { gap: 6px; } #boot .m2hd { min-height: 46px; } #boot .m2r > svg { width: 40px; height: 40px; padding: 5px; } #boot .m2seg button { padding: 8px 0; } }
 
 /* ---------- loading: a sign pops out of the ground for each step ---------- */
-#boot .signs { position: absolute; inset: 0; font-size: min(100vw / 11.8, 100vh / 8.2); }
-#boot .sg { position: absolute; bottom: 0; left: var(--x); width: 1.64em; margin-left: -0.82em; height: var(--h); }
-#boot .sg .up { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transform: translateY(calc(100% + 0.4em)); transform-origin: 50% 100%; animation: bootRise 0.75s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d) both, bootSway 3.4s ease-in-out calc(var(--d) + 0.75s) infinite; }
-#boot .sg .face { flex: none; width: 1.64em; height: 1.28em; border-radius: 0.2em; background-color: var(--c, #b98d62); box-shadow: 0 0.08em 0 #22303c, 0 0 0.7em 0.1em rgba(255,210,120,0.4); display: grid; place-items: center; }
-#boot .sg .face svg { width: 0.88em; height: 0.88em; }
-#boot .sg .stick { flex: 1; width: 0.24em; margin-top: 0.08em; margin-bottom: -3em; box-sizing: border-box; background: #5e4838; border: 0.05em solid #22303c; border-bottom: 0; }
-#boot .sg .puff { position: absolute; bottom: 0.06em; left: 50%; width: 0.6em; height: 0.6em; margin-left: -0.75em; border-radius: 50%; background: #e8d3a2; opacity: 0; animation: bootPuff 0.8s ease-out var(--d) both; }
-#boot .sg .puff + .puff { margin-left: 0.2em; width: 0.5em; height: 0.5em; animation-delay: calc(var(--d) + 0.12s); }
-#boot .sg.wait .up, #boot .sg.wait .puff { animation: none; }
-#boot .sg.now .up { animation: bootRise2 0.6s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d2, 0s) both; }
-#boot .sg.now .puff { animation: bootPuff2 0.7s ease-out var(--d2, 0s) both; }
-#boot .sg.sun .face { transition: box-shadow 0.4s ease, background-color 0.4s ease; }
-#boot .sg.sun.lit .face { background-color: #d9a86e; box-shadow: 0 0.08em 0 #22303c, 0 0 1.2em 0.4em rgba(255,226,140,0.85); }
+#boot .bSigns { position: absolute; inset: 0; font-size: min(100vw / 11.8, 100vh / 8.2); }
+#boot .bSg { position: absolute; bottom: 0; left: var(--x); width: 1.64em; margin-left: -0.82em; height: var(--h); }
+#boot .bSg .bUp { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transform: translateY(calc(100% + 0.4em)); transform-origin: 50% 100%; animation: bootRise 0.75s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d) both, bootSway 3.4s ease-in-out calc(var(--d) + 0.75s) infinite; }
+#boot .bSg .bFace { flex: none; width: 1.64em; height: 1.28em; border-radius: 0.2em; background-color: var(--c, #b98d62); box-shadow: 0 0.08em 0 #22303c, 0 0 0.7em 0.1em rgba(255,210,120,0.4); display: grid; place-items: center; }
+#boot .bSg .bFace svg { width: 0.88em; height: 0.88em; }
+#boot .bSg .bStick { flex: 1; width: 0.24em; margin-top: 0.08em; margin-bottom: -3em; box-sizing: border-box; background: #5e4838; border: 0.05em solid #22303c; border-bottom: 0; }
+#boot .bSg .bPuff { position: absolute; bottom: 0.06em; left: 50%; width: 0.6em; height: 0.6em; margin-left: -0.75em; border-radius: 50%; background: #e8d3a2; opacity: 0; animation: bootPuff 0.8s ease-out var(--d) both; }
+#boot .bSg .bPuff + .bPuff { margin-left: 0.2em; width: 0.5em; height: 0.5em; animation-delay: calc(var(--d) + 0.12s); }
+#boot .bSg.bWait .bUp, #boot .bSg.bWait .bPuff { animation: none; }
+#boot .bSg.bNow .bUp { animation: bootRise2 0.6s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d2, 0s) both; }
+#boot .bSg.bNow .bPuff { animation: bootPuff2 0.7s ease-out var(--d2, 0s) both; }
+#boot .bSg.bSun .bFace { transition: box-shadow 0.4s ease, background-color 0.4s ease; }
+#boot .bSg.bSun.bLit .bFace { background-color: #d9a86e; box-shadow: 0 0.08em 0 #22303c, 0 0 1.2em 0.4em rgba(255,226,140,0.85); }
 @keyframes bootRise { 0% { transform: translateY(calc(100% + 0.4em)) rotate(-6deg); } 60% { transform: translateY(-0.14em) rotate(3deg); } 80% { transform: translateY(0.03em) rotate(-1deg); } 100% { transform: translateY(0) rotate(0deg); } }
 @keyframes bootRise2 { 0% { transform: translateY(calc(100% + 0.4em)) rotate(-6deg); } 60% { transform: translateY(-0.14em) rotate(3deg); } 80% { transform: translateY(0.03em) rotate(-1deg); } 100% { transform: translateY(0) rotate(0deg); } }
 @keyframes bootSway { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(1.4deg); } 70% { transform: rotate(-1.4deg); } }
@@ -572,23 +572,23 @@ body.dressing > #boot { display: block !important; }
   #boot .plank.p1 { left: 0.14em; top: 1.86em; }
   #boot .plank.p2 { left: 1.2em; top: 2.86em; }
   #boot .plank.p3 { left: 0.14em; top: 3.86em; }
-  #boot .signs { font-size: min(100vw / 3.9, 100vh / 7.4); }
-  #boot .sg { width: 0.7em; margin-left: -0.35em; height: calc(var(--h) * 0.85); }
-  #boot .sg .face { width: 0.7em; height: 0.62em; border-radius: 0.12em; border-width: 0.04em; box-shadow: 0 0.05em 0 #22303c, 0 0 0.4em 0.06em rgba(255,210,120,0.4); }
-  #boot .sg .face svg { width: 0.44em; height: 0.44em; }
-  #boot .sg .stick { width: 0.14em; border-width: 0.035em; }
-  #boot .sg .puff { width: 0.3em; height: 0.3em; margin-left: -0.4em; } #boot .sg .puff + .puff { width: 0.26em; height: 0.26em; margin-left: 0.1em; }
+  #boot .bSigns { font-size: min(100vw / 3.9, 100vh / 7.4); }
+  #boot .bSg { width: 0.7em; margin-left: -0.35em; height: calc(var(--h) * 0.85); }
+  #boot .bSg .bFace { width: 0.7em; height: 0.62em; border-radius: 0.12em; border-width: 0.04em; box-shadow: 0 0.05em 0 #22303c, 0 0 0.4em 0.06em rgba(255,210,120,0.4); }
+  #boot .bSg .bFace svg { width: 0.44em; height: 0.44em; }
+  #boot .bSg .bStick { width: 0.14em; border-width: 0.035em; }
+  #boot .bSg .bPuff { width: 0.3em; height: 0.3em; margin-left: -0.4em; } #boot .bSg .bPuff + .bPuff { width: 0.26em; height: 0.26em; margin-left: 0.1em; }
 }
 @media (prefers-reduced-motion: reduce) {
   #boot .titleB .sw, #boot .plank.main .go { animation: none; }
 }
 </style>
-<div id="boot" role="img" aria-label="Loading"><div class="bg night"></div><div class="signs">
-<div class="sg" style="--x:10%;--h:4.2em;--d:0.15s"><i class="puff"></i><i class="puff"></i><div class="up"><span class="face wood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M32 6 A19 19 0 1 0 42 32 A15 15 0 0 1 32 6 Z" fill="#fff1b8"/></svg></span><i class="stick"></i></div></div>
-<div class="sg" style="--x:30%;--h:5em;--d:1.4s;--c:#a8815e"><i class="puff"></i><i class="puff"></i><div class="up"><span class="face wood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M21 44 V30 H27 V44 Z" fill="#7d5e4e"/><circle cx="24" cy="19" r="14" fill="#8fc46a"/></svg></span><i class="stick"></i></div></div>
-<div class="sg" style="--x:50%;--h:3.9em;--d:3s"><i class="puff"></i><i class="puff"></i><div class="up"><span class="face wood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M4 42 L24 8 L44 42 Z" fill="#e9684a"/><path d="M17 42 L24 26 L31 42 Z" fill="#7a3a2a"/></svg></span><i class="stick"></i></div></div>
-<div class="sg" style="--x:70%;--h:4.5em;--d:5.2s;--c:#a8815e"><i class="puff"></i><i class="puff"></i><div class="up"><span class="face wood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><ellipse cx="24" cy="31" rx="11" ry="9" fill="#fffaf0"/><circle cx="10" cy="20" r="5" fill="#fffaf0"/><circle cx="19" cy="11" r="5" fill="#fffaf0"/><circle cx="29" cy="11" r="5" fill="#fffaf0"/><circle cx="38" cy="20" r="5" fill="#fffaf0"/></svg></span><i class="stick"></i></div></div>
-<div class="sg sun wait" style="--x:90%;--h:5.2em"><i class="puff"></i><i class="puff"></i><div class="up"><span class="face wood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 3v7M24 38v7M3 24h7M38 24h7M9 9l5 5M34 34l5 5M9 39l5-5M34 14l5-5" fill="none" stroke-width="4"/><circle cx="24" cy="24" r="10" fill="#f2c14a"/></svg></span><i class="stick"></i></div></div>
+<div id="boot" role="img" aria-label="Loading"><div class="bBg bNight"></div><div class="bSigns">
+<div class="bSg" style="--x:10%;--h:4.2em;--d:0.15s"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M32 6 A19 19 0 1 0 42 32 A15 15 0 0 1 32 6 Z" fill="#fff1b8"/></svg></span><i class="bStick"></i></div></div>
+<div class="bSg" style="--x:30%;--h:5em;--d:1.4s;--c:#a8815e"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M21 44 V30 H27 V44 Z" fill="#7d5e4e"/><circle cx="24" cy="19" r="14" fill="#8fc46a"/></svg></span><i class="bStick"></i></div></div>
+<div class="bSg" style="--x:50%;--h:3.9em;--d:3s"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M4 42 L24 8 L44 42 Z" fill="#e9684a"/><path d="M17 42 L24 26 L31 42 Z" fill="#7a3a2a"/></svg></span><i class="bStick"></i></div></div>
+<div class="bSg" style="--x:70%;--h:4.5em;--d:5.2s;--c:#a8815e"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><ellipse cx="24" cy="31" rx="11" ry="9" fill="#fffaf0"/><circle cx="10" cy="20" r="5" fill="#fffaf0"/><circle cx="19" cy="11" r="5" fill="#fffaf0"/><circle cx="29" cy="11" r="5" fill="#fffaf0"/><circle cx="38" cy="20" r="5" fill="#fffaf0"/></svg></span><i class="bStick"></i></div></div>
+<div class="bSg bSun bWait" style="--x:90%;--h:5.2em"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 3v7M24 38v7M3 24h7M38 24h7M9 9l5 5M34 34l5 5M9 39l5-5M34 14l5-5" fill="none" stroke-width="4"/><circle cx="24" cy="24" r="10" fill="#f2c14a"/></svg></span><i class="bStick"></i></div></div>
 </div></div>
 <script>
 /* Loading screen: wooden signs pop out of the ground while the game loads. The first four rise on a CSS timetable,
@@ -598,19 +598,19 @@ body.dressing > #boot { display: block !important; }
 (function () {
   var el = document.getElementById('boot'); if (!el) return;
   var t0 = Date.now(), frames = 0, ending = false;
-  var signs = [].slice.call(el.querySelectorAll('.sg'));
+  var signs = [].slice.call(el.querySelectorAll('.bSg'));
   function done() {
     if (ending) return; ending = true; frames = -1;
     setTimeout(function () {
       var now = (Date.now() - t0) / 1000, k = 0;
       signs.forEach(function (s) {
         var d = parseFloat(s.style.getPropertyValue('--d'));
-        if (!s.classList.contains('wait') && d <= now) return; /* already up, or on its way */
-        s.style.setProperty('--d2', (k++ * 0.14).toFixed(2) + 's'); s.classList.remove('wait'); s.classList.add('now');
+        if (!s.classList.contains('bWait') && d <= now) return; /* already up, or on its way */
+        s.style.setProperty('--d2', (k++ * 0.14).toFixed(2) + 's'); s.classList.remove('bWait'); s.classList.add('bNow');
       });
-      var up = (k - 1) * 140 + 600, sun = el.querySelector('.sg.sun');
+      var up = (k - 1) * 140 + 600, sun = el.querySelector('.bSg.bSun');
       setTimeout(function () {
-        if (sun) sun.classList.add('lit');
+        if (sun) sun.classList.add('bLit');
         setTimeout(function () { el.classList.add('out'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 650); }, 450);
       }, up);
     }, Math.max(0, 1000 - (Date.now() - t0)));
@@ -671,7 +671,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261202195951">
+<meta name="app-ver" content="20261202203322">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -14704,7 +14704,7 @@ function h2PopOne(t, on) {
     const b = d.lastChild, v = INV[t].textContent; if (b.textContent !== v) { if (b.textContent) { b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } b.textContent = v; }
   } else if (d && !d.classList.contains('out')) { d.classList.add('out'); setTimeout(() => { if (H2.pops[t] === d) delete H2.pops[t]; d.remove(); }, 380); }
 }
-/* ---------- the island's pause sign (Leon, 2026-11-29: settings C) ----------
+/* ---------- the pause sign, the same on the farm and on the island (Leon, 2026-11-29: settings C; 2026-12-02: one menu for both games) ----------
    The cog no longer opens one long list for three audiences. It lowers a wooden sign with pictures only, for the child:
    keep playing, sound, steering, clothes, and the way back to the game picker. The world stands still behind it.
    A small grey cog on the sign opens the old side panel as the grown-up page (graphics, camera, update, log, start over).
@@ -14712,6 +14712,10 @@ function h2PopOne(t, on) {
    Going home and starting over both ask first, with a picture card: red cross = no, green tick = yes. */
 const M2 = { on: false, ask: null, taps: 0, tapT: 0 };
 const gamePaused = () => M2.on || !!M2.ask;
+/* the island has its own start-over; on the farm the hold button in the old panel does the wiping (farm/catalog.js) */
+const M2ISLE = typeof isleRestart === 'function';
+const m2Restart = () => { if (M2ISLE) return isleRestart(); const b = $('restartBtn'); if (b && b.restartNow) b.restartNow(); };
+const M2NAME = document.title || 'Pips gård';
 const M2I = {
   play: '<path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
   sound: '<path d="M10 19 h7 l9 -8 v26 l-9 -8 h-7 z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path class="m2w" d="M31 17 q5 7 0 14 M35 13 q9 11 0 22" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path class="m2m" d="M31 18 l10 12 M41 18 l-10 12" stroke="#b8401f" stroke-width="3.5" stroke-linecap="round"/>',
@@ -14744,7 +14748,7 @@ function m2Close() { if (!M2.on) return; M2.on = false; M2.el.hidden = true; $('
 /* the yes/no card: what = 'home' | 'again'. No is the easy answer: the cross, a tap beside the card and Escape all mean no. */
 function m2Ask(what, yes) {
   M2.ask = { yes }; M2.askPic.innerHTML = m2Svg(what); M2.askEl.dataset.k = what; M2.askEl.hidden = false;
-  M2.askEl.querySelector('.m2card').setAttribute('aria-label', what === 'home' ? 'Gå till spelvalet?' : 'Börja om från början? Allt på ön försvinner.');
+  M2.askEl.querySelector('.m2card').setAttribute('aria-label', what === 'home' ? 'Gå till spelvalet?' : (M2ISLE ? 'Börja om från början? Allt på ön försvinner.' : 'Börja om från början? Allt på gården försvinner.'));
   Snd.play('tock', { gain: 0.3, f: 420 });
 }
 function m2Answer(ok) { const a = M2.ask; if (!a) return; M2.ask = null; M2.askEl.hidden = true; if (ok) a.yes(); else Snd.play('pop', { gain: 0.3, f: 500 }); }
@@ -14815,8 +14819,8 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   if (top) {
     const back = m2Btn('round', 'back', 'Tillbaka'); back.id = 'm2Back'; top.appendChild(back); back.addEventListener('click', (e) => { e.stopPropagation(); m2Open(); });
     const again = m2Btn('round', 'again', 'Börja om från början'); again.id = 'm2Again'; top.appendChild(again);
-    again.addEventListener('click', (e) => { e.stopPropagation(); m2Ask('again', () => isleRestart()); });
-    const ver = document.createElement('div'), m = document.querySelector('meta[name="app-ver"]'); ver.id = 'm2Ver'; ver.textContent = 'Pips ö · version ' + (m ? m.content : '?'); top.appendChild(ver);
+    again.addEventListener('click', (e) => { e.stopPropagation(); m2Ask('again', m2Restart); });
+    const ver = document.createElement('div'), m = document.querySelector('meta[name="app-ver"]'); ver.id = 'm2Ver'; ver.textContent = M2NAME + ' · version ' + (m ? m.content : '?'); top.appendChild(ver);
     ver.addEventListener('click', () => { const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now; if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) closeMenu(); } });
   }
 
@@ -14853,6 +14857,7 @@ function m2PageDraw() {
   r.cam.v.innerHTML = m2Chip(camMode + 1);
   if (r.rfog) { r.rfog.v.innerHTML = m2Tog(RFX.opt.fog); r.rcam.v.innerHTML = m2Tog(RFX.opt.cam); }
   if (r.pay) { r.pay.v.innerHTML = m2Tog(UB.auto); r.pay.b.setAttribute('aria-pressed', String(UB.auto)); } /* off: signs and upgrades are paid by holding the hammer (upbub.js) */
+  if (r.tut) { r.tut.b.hidden = $('tutOffBtn').hidden; const on = $('tutOffBtn').classList.contains('on'); r.tut.v.innerHTML = m2Tog(on); r.tut.b.setAttribute('aria-pressed', String(on)); }
   const up = $('updBtn'); r.upd.b.hidden = !up || up.hidden; if (up) r.upd.t.textContent = up.classList.contains('busy') ? 'Söker…' : up.classList.contains('ok') ? 'Senaste versionen' : up.classList.contains('bad') ? 'Inget nät?' : up.classList.contains('new') ? 'Uppdaterar…' : 'Sök uppdatering';
   r.upd.b.classList.toggle('has', !!up && up.classList.contains('has'));
   const lg = $('logBtn'); r.log.b.hidden = !lg; r.log.t.textContent = lg && lg.classList.contains('ok') ? 'Kopierad!' : 'Kopiera loggen';
@@ -14893,6 +14898,7 @@ function m2Page(on) {
     grass: '<path d="M10 38 Q12 24 8 14 Q16 24 17 38 M19 38 Q22 20 24 8 Q26 20 29 38 M31 38 Q32 24 40 14 Q36 24 38 38" fill="#8fc163" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"/>',
     cam: '<rect x="6" y="15" width="30" height="22" rx="5" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M36 22 L44 17 V35 L36 30 Z" fill="#cfe3b0" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
     pay: '<circle cx="18" cy="28" r="12" fill="#f2c23c" stroke="#22303c" stroke-width="3"/><path d="M18 22 V34 M14 25 H21 M14 31 H21" stroke="#22303c" stroke-width="2.5" stroke-linecap="round"/><path d="M30 14 Q40 14 40 26 M35 22 L40 27 L45 22" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    tut: '<path d="M9 12 L24 24 L9 36 Z M24 12 L39 24 L24 36 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path d="M41 11 V37" stroke="#22303c" stroke-width="4" stroke-linecap="round"/>',
     upd: '<path d="M38 20 A15 15 0 0 0 11 15 M8 8 L10 17 L19 15 M10 28 A15 15 0 0 0 37 33 M40 40 L38 31 L29 33" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
   };
   const svgOf = (k) => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (ic[k] || M2I[k]) + '</svg>';
@@ -14908,13 +14914,13 @@ function m2Page(on) {
   M2P.seg = ['Lätt', 'Full', 'Ultra'].map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; seg.appendChild(b);
     b.addEventListener('click', (e) => { e.stopPropagation(); if (gfxLv === i) return; gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
   const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
-  const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
+  const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = M2NAME + ' · version ' + (mv ? mv.content : '?');
   ver.addEventListener('click', (e) => { e.stopPropagation(); const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
     if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
   inn.append(hd, h('Grafik'), seg,
     row('fps', 'Bilder per sekund', tap('fpsBtn')), row('draw', 'Hur långt man ser', tap('drawBtn')), row('fx', 'Ljuseffekter', tap('fxQBtn')), row('grass', 'Gräs runt Pip', tap('grassBtn')),
-    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
-    sep, row('again', 'Börja om från början', () => m2Ask('again', () => isleRestart()), 'red'), fill, ver);
+    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), ...(M2ISLE ? [row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam'))] : []), ...($('tutOffBtn') ? [row('tut', 'Hoppa över första dagen', tap('tutOffBtn'))] : []), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
+    sep, row('again', 'Börja om från början', () => m2Ask('again', m2Restart), 'red'), fill, ver);
   pg.appendChild(inn); document.body.appendChild(pg); M2.pg = pg;
   pg.addEventListener('pointerdown', (e) => { if (e.target === pg) m2Page(false); });
   ['pointerdown', 'touchstart'].forEach((ev) => inn.addEventListener(ev, (e) => e.stopPropagation()));

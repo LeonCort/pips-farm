@@ -14,7 +14,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
 </style>
 </head>
 <body>
-<div id="boot" class="isStart"><div class="bg night"></div><div class="bg dusk"></div></div>
+<div id="boot" class="isStart"><div class="bBg bNight"></div><div class="bBg bDusk"></div></div>
 <script>
 (function () {
   var FARM = \'''' + FARMJS + '''\';
@@ -59,7 +59,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   if (last === 'isle.html') has = true;
   var lastQ = last + q, lastPic = last === 'isle.html' ? ISLES : FARM;
   var sub = v ? '&v=' + encodeURIComponent(v) : '';
-  function plank(cls, go, href, label, pic, text, extra) { return '<a class="plank wood ' + cls + '" data-go="' + go + '" href="' + href + '" aria-label="' + label + '"><span class="disc">' + pic + (extra || '') + '</span><span class="t">' + text + '</span>' + (cls.indexOf('main') >= 0 ? PLAY : '') + '</a>'; }
+  function plank(cls, go, href, label, pic, text, extra) { return '<a class="plank bWood ' + cls + '" data-go="' + go + '" href="' + href + '" aria-label="' + label + '"><span class="disc">' + pic + (extra || '') + '</span><span class="t">' + text + '</span>' + (cls.indexOf('main') >= 0 ? PLAY : '') + '</a>'; }
   var list = has
     ? [plank('main', 'go', lastQ, 'Fortsätt spela', lastPic, 'Fortsätt'), ['hold', 'new', 'bondgard.html' + q, 'Nytt spel: håll inne', SPROUT, 'Nytt spel', RING]]
     : [plank('main', 'new', 'bondgard.html' + q, 'Nytt spel', SPROUT, 'Nytt spel')];
@@ -85,8 +85,8 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     + '<div class="m2h">Spelet</div>' + row('cam', I_CAM, 'Kamera') + row('full', I_FULL, 'Helskärm') + row('upd', I_UPD, 'Sök uppdatering')
     + '<div class="m2fill"></div><div class="m2ver">Pips gård' + (v ? ' · version ' + v : '') + '</div></div></div>';
 
-  el.insertAdjacentHTML('beforeend', '<div class="stage"><div class="titleB"><div class="sw"><i class="rope l"></i><i class="rope r"></i><div class="board wood">' + TITLE + '</div></div></div>'
-    + '<button type="button" class="cog wood" aria-label="Inställningar"><i class="rope"></i>' + COG + '</button>'
+  el.insertAdjacentHTML('beforeend', '<div class="stage"><div class="titleB"><div class="sw"><i class="rope l"></i><i class="rope r"></i><div class="board bWood">' + TITLE + '</div></div></div>'
+    + '<button type="button" class="cog bWood" aria-label="Inställningar"><i class="rope"></i>' + COG + '</button>'
     + '<nav class="postW"><i class="post"></i>' + picks + '</nav></div>' + panel);
 
   var going = false;
