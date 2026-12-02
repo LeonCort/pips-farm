@@ -7,7 +7,7 @@
                    Standing on it does nothing. A hop only starts if it can land. Down is always free: walk off a bank's
                    edge and Pip hops down.
      a spring flower a big yellow flower on a coiled stem: a fixed jump point. Step on it and it throws Pip along the same arc
-                   every time, onto its pad (a ring of pale flowers). A trail of dots shows the arc when he comes close.
+                   every time, onto its pad (a ring of pale flowers). The ring and a trail of dots along the arc show when he comes close.
      hanging things a honeycomb or apples hang from a tree branch over a spring's arc, with a dark spot of shadow on the grass.
                    Fly through it and it falls: honey or berries, back the next day.
      puffballs     walk into one and a puff of spores sits on Pip's hat (one at a time). Walk onto a patch of moss with it
@@ -197,7 +197,8 @@ function bnStep(dt) {
   BN.caps.forEach((c) => { if (c.pop) { c.pop = Math.min(1, c.pop + dt * 2.2); const s = c.pop < 0.7 ? c.pop / 0.7 * 1.2 : 1.2 - (c.pop - 0.7) / 0.3 * 0.2; c.g.scale.setScalar(s); if (c.pop >= 1) { c.pop = 0; c.g.scale.setScalar(1); } }
     c.sqv += (-c.sq * 110 - c.sqv * 8) * dt; c.sq += c.sqv * dt; c.cap.scale.set(1 + c.sq * 0.5, Math.max(0.3, 1 - c.sq), 1 + c.sq * 0.5);
     const close = near && c.g.visible && !c.pop && c.L === MS.on && Math.hypot(pp.x - c.x, pp.z - c.z) < 2.2; c.see = clamp((c.see || 0) + (close ? dt * 3 : -dt * 3), 0, 1); /* the arc shows only when Pip comes close (Leon: always on took too much attention) */
-    const show = c.see > 0.01; c.dots.forEach((d, k) => { d.visible = show; if (!show) return; const u = ((k + (reduced ? 0.5 : (time * 1.1) % 1)) / BN_DOTS) * 0.92 + 0.04, P = bnArc(c, u); d.position.set(P[0], P[1] + 0.15, P[2]); d.scale.setScalar((0.7 + Math.sin(u * Math.PI) * 0.5) * c.see); });
+    const show = c.see > 0.01; if (c.pad) { c.pad.visible = show; c.pad.scale.setScalar(0.4 + c.see * 0.6); } /* the landing ring comes with the arc (Leon: on its own it drew the eye too much) */
+    c.dots.forEach((d, k) => { d.visible = show; if (!show) return; const u = ((k + (reduced ? 0.5 : (time * 1.1) % 1)) / BN_DOTS) * 0.92 + 0.04, P = bnArc(c, u); d.position.set(P[0], P[1] + 0.15, P[2]); d.scale.setScalar((0.7 + Math.sin(u * Math.PI) * 0.5) * c.see); });
     if (!c.armed && Math.hypot(pp.x - c.x, pp.z - c.z) > 0.7) c.armed = true; });
   /* hanging things falling */
   BN.hangs.forEach((H) => { if (H.fall > 0) { H.fall += dt; const u = Math.min(1, H.fall / 0.5); H.it.position.y = 3.0 - 3.0 * u * u; H.it.rotation.z = u * 1.2;
