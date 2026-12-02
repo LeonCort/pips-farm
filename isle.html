@@ -819,7 +819,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261130224518">
+<meta name="app-ver" content="20261202165557">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1322,7 +1322,7 @@ if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cav
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 /* the open island: every square that can be bought is bought (the hidden worlds still wait behind their sealed places), the
    bridges' keys are used, the mine's rubble is gone and its cart runs, and Pip has the torch and the scooter, so every place
-   can be walked to. The friends, monuments, island crafts, chests and wonders are all still there to do. It runs on every
+   can be walked to, with every tool and piece of gear (below). The friends, monuments, island crafts, chests and wonders are all still there to do. It runs on every
    load, so squares added to the game later are bought here too; the rest of the save (stores, tools, friends) is kept. */
 if (ISLE_OPEN) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
@@ -1330,8 +1330,14 @@ if (ISLE_OPEN) try {
   const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret) I.areas[a.id] = 1; });
   I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
   I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
-  I.bld = I.bld || { tent: 1, fire: 1 }; ['torch', 'scooter'].forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
-  I.seen = I.seen || {}; I.seen.torch = 1; I.seen.scooter = 1; s.moved = true;
+  /* Leon 2026-12-02: "unlock all tools so the player can unlock all monuments". Every tool and piece of gear is in the
+     backpack from the start: the pickaxe and the big backpack (the camp chests), the copper, iron and star tool pairs (so
+     every tree, rock, find and sealed place can be worked), and all the gear (torch, raincoat, snow boots, lantern, scooter,
+     swim ring, diving mask, flippers). The axe and pick sharpening at the anvil is still there to buy. */
+  I.tools = I.tools || {}; I.tools.pick = 1; I.tools.bag = 1;
+  const GEAR_ALL = ['torch', 'coat', 'boots', 'lantern', 'scooter', 'ring', 'mask', 'flippers'];
+  I.bld = I.bld || { tent: 1, fire: 1 }; GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
+  I.seen = I.seen || {}; GEAR_ALL.forEach((k) => { I.seen[k] = 1; }); s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 (function () {
   let I = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.isle && s.isle.map === MAP_V) I = s.isle; } catch (e) {}
