@@ -19,8 +19,8 @@ const path = require('path');
   await run('try { xpGain = () => {}; } catch (e) {}');
   await run("state.ctrl = 'tap'");
   const banks = await run("MS.list.filter((m) => m.bank).map((m) => m.id)");
-  if (banks.join() !== 'm0a,m0b,m1a') bad.push('banks: ' + banks);
-  let t = await T(); if (t.caps.join() !== 'c0,c1,c2?') bad.push('caps: ' + t.caps);
+  if (banks.join() !== 'm0a,m0b,m1a,m2a,m2b') bad.push('banks: ' + banks);
+  let t = await T(); if (t.caps.join() !== 'c0,c1,c2?,c3,c4@m2a,c5') bad.push('caps: ' + t.caps);
   // the view of the first Meadow square from the bridge
   await go(0.5, -11.5); await wait(2500); await shot('m0');
   // walk over the red cap: a hop up onto the low bank
@@ -53,6 +53,12 @@ const path = require('path');
   await go(-11.4, -18.9); await run('target.set(-11.4, 0, -19.6)'); await wait(2500);
   await run('target.set(-12.4, 0, -15.2)'); await wait(6000); t = await T(); if (!t.plant.s1) bad.push('no cap on the m1 moss: ' + JSON.stringify(t));
   await run('target.set(-11.4, 0, -15.2)'); await wait(2000); await run('target.set(-15.0, 0, -15.2)'); await wait(5000); t = await T(); if (t.on !== 'm1a') bad.push('no hop onto the m1 bank: ' + JSON.stringify(t));
+  // the orchard (m2): a red cap up to the low terrace, another up to the high one; the spring throws to the top through the apples
+  await go(14.7, -19.0); await run('target.set(14.7, 0, -23.6)'); await wait(7000); t = await T(); if (t.on !== 'm2a') bad.push('no hop onto the low terrace: ' + JSON.stringify(t));
+  await run('target.set(14.0, 0, -24.3)'); await wait(3000); await run('target.set(16.2, 0, -24.3)'); await wait(6000); t = await T(); if (t.on !== 'm2b') bad.push('no hop onto the high terrace: ' + JSON.stringify(t));
+  const far = await run('BN.caps.filter((c) => c.spring).map((c) => c.dots[0].visible)'); if (far.some((v) => v)) bad.push('spring arcs show from far away: ' + far);
+  const b2 = (await T()).berry; await go(11.9, -21.2); await run('target.set(11.9, 0, -22.4)'); await wait(1500); await shot('orchard'); await wait(9000);
+  t = await T(); if (t.on !== 'm2b' || t.berry < b2 + 3) bad.push('the orchard spring did not reach the top through the apples: ' + JSON.stringify([b2, t]));
   // old save: reload keeps the planted caps
   const kept = await run('save(); JSON.stringify(JSON.parse(localStorage.getItem(SAVE_KEY)).isle.bnc)'); await wait(1000); await p.goto('file://' + path.resolve(path.join(__dirname, '..', 'build', 'test-isle.html')) + '?open=1'); await wait(7000); t = await T(); if (t.caps.indexOf('s0@m0a') < 0 || t.caps.indexOf('s1') < 0) bad.push('planted caps lost on reload: ' + t.caps + ' saved ' + kept + ' now ' + JSON.stringify(await run('state.isle.bnc')));
   console.log(errs.length ? 'ERRORS ' + errs.join(' | ') : 'no page errors'); console.log(bad.length ? 'FAIL\n' + bad.join('\n') : 'all bounce checks passed');

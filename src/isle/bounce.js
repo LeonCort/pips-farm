@@ -7,7 +7,7 @@
                    Standing on it does nothing. A hop only starts if it can land. Down is always free: walk off a bank's
                    edge and Pip hops down.
      a spring flower a big yellow flower on a coiled stem: a fixed jump point. Step on it and it throws Pip along the same arc
-                   every time, onto its pad (a ring of pale flowers). A trail of dots shows the arc before he uses it.
+                   every time, onto its pad (a ring of pale flowers). A trail of dots shows the arc when he comes close.
      hanging things a honeycomb or apples hang from a tree branch over a spring's arc, with a dark spot of shadow on the grass.
                    Fly through it and it falls: honey or berries, back the next day.
      puffballs     walk into one and a puff of spores sits on Pip's hat (one at a time). Walk onto a patch of moss with it
@@ -24,10 +24,13 @@ const BN_SPOTS = {
     moss: [{ id: 's0', dx: -1.9, dz: -4.5, on: 'm0a' }], puffs: [{ id: 'p0', dx: 1.2, dz: -3.4 }],
     hangs: [{ id: 'h0', dx: 3.0, dz: -0.8, k: 'comb', t: [4.3, -1.5] }] },
   m1: { caps: [{ id: 'c2', dx: 2.7, dz: -0.675, hide: 1, to: [0.6, -0.675], hy: 1.8 }], moss: [{ id: 's1', dx: -0.4, dz: 0.8 }],
-    puffs: [{ id: 'p1', dx: -4.4, dz: -2.6 }, { id: 'p2', dx: 0.6, dz: -3.6 }], hangs: [{ id: 'h1', dx: 1.65, dz: -0.675, k: 'apple', t: [1.9, -2.6] }] }
+    puffs: [{ id: 'p1', dx: -4.4, dz: -2.6 }, { id: 'p2', dx: 0.6, dz: -3.6 }], hangs: [{ id: 'h1', dx: 1.65, dz: -0.675, k: 'apple', t: [1.9, -2.6] }] },
+  m2: { caps: [{ id: 'c3', dx: 2.7, dz: -1.5 }, { id: 'c4', dx: 2.0, dz: -4.3, on: 'm2a' }, { id: 'c5', dx: -0.1, dz: -2.4, to: [3.9, -4.4, 'm2b'], hy: 0.6 }], moss: [], puffs: [],
+    hangs: [{ id: 'h2', dx: 1.9, dz: -3.4, k: 'apple', t: [0.6, -4.1] }] }
 };
 const BN_CAPY = 0.36, BN_DOTS = 9, BN_HOP = { rise: 1.25, far: 2.0 };
 ISLE_KEEPS.push((a, x, z) => { const S = BN_SPOTS[a.id]; if (!S) return false; const near = (L, r) => L.some((p) => Math.hypot(x - a.cx - p.dx, z - a.cz - p.dz) < r) || L.some((p) => p.to && Math.hypot(x - a.cx - p.to[0], z - a.cz - p.to[1]) < r);
+  if (S.caps.some((p) => Math.abs(x - a.cx - p.dx) < 1.3 && z - a.cz - p.dz > 0 && z - a.cz - p.dz < 3.2)) return true; /* nothing tall just south of a cap, where it would hide it from the camera */
   return near(S.caps, 1.0) || near(S.moss, 0.9) || near(S.puffs, 0.8) || S.hangs.some((h) => Math.hypot(x - a.cx - h.t[0], z - a.cz - h.t[1]) < 1.4); });
 
 /* ---- pictures ---- */
@@ -78,7 +81,7 @@ function bnTreeModel(H, A, seed) {
   if (H.k === 'comb') { q = new T.CylinderGeometry(0.26, 0.2, 0.46, 6); q.translate(0, -0.05, 0); I.push(fac(q, (cx, cy, cz, i) => tone(Math.floor((cy + 0.3) * 9) % 2 ? '#f2b53a' : '#e09a22', i, 0.2), seed + 10)); }
   else [[0, 0, 0], [0.16, 0.05, 0.08], [-0.12, 0.04, 0.12], [0.04, 0.1, -0.15]].forEach(([x, y, z], k) => { q = new T.SphereGeometry(0.13, 8, 6); q.translate(x, y, z); I.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#d8402e' : '#e85a3a', i, 0.2), seed + 11 + k)); });
   const im = new T.Mesh(merged0(I), MAT); im.castShadow = true; it.add(im);
-  const sh = new T.Mesh(new T.CircleGeometry(0.5, 18), bnMats().shade); sh.rotation.x = -Math.PI / 2; sh.position.set(hx, 0.03, hz); sh.renderOrder = 1; sc.add(sh);
+  const sh = new T.Mesh(new T.CircleGeometry(0.5, 18), bnMats().shade); sh.rotation.x = -Math.PI / 2; sh.position.set(hx, bnTop(bnLevel(hx, hz)) + 0.03, hz); sh.renderOrder = 1; sc.add(sh);
   return { g, it, sh };
 }
 
@@ -176,10 +179,12 @@ function bnGive(t, n, x, y, z) { state.isle.store[t] = (state.isle.store[t] || 0
   const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex(t, n), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, y + 1.2, z); sc.add(sp); FD.floats.push({ sp, t: 0, y }); }
 
 
+/* a square's spots are built once its banks stand (they come up in the area's fill job) */
+const bnReady = (id) => { const S = BN_SPOTS[id], need = []; S.caps.concat(S.moss).forEach((D) => { if (D.on) need.push(D.on); if (D.to && D.to[2]) need.push(D.to[2]); }); return need.every((m) => MS.list.some((q) => q.id === m)); };
 /* ---- every frame ---- */
 function bnStep(dt) {
   if (!state.isle) return; const I = bnS(), pp = pip.position;
-  for (const id in BN_SPOTS) if (!BN.built[id] && HAS[id] && MS.list.length) { const A = AREAS.find((a) => a.id === id); if (A) bnBuild(A); }
+  for (const id in BN_SPOTS) if (!BN.built[id] && HAS[id] && bnReady(id)) { const A = AREAS.find((a) => a.id === id); if (A) bnBuild(A); }
   if (!BN.caps.length) return;
   const day = bnDay(); if (day !== BN.day) { BN.day = day; BN.hangs.forEach((H) => { const on = I.hang[H.id] !== day; H.it.visible = H.sh.visible = on; H.it.position.y = 3.0; H.it.rotation.z = 0; H.fall = 0; }); }
   /* the spore on Pip's hat */
@@ -191,7 +196,8 @@ function bnStep(dt) {
   const near = Math.hypot(pp.x - 0, pp.z + 16) < 30 && !inCave;
   BN.caps.forEach((c) => { if (c.pop) { c.pop = Math.min(1, c.pop + dt * 2.2); const s = c.pop < 0.7 ? c.pop / 0.7 * 1.2 : 1.2 - (c.pop - 0.7) / 0.3 * 0.2; c.g.scale.setScalar(s); if (c.pop >= 1) { c.pop = 0; c.g.scale.setScalar(1); } }
     c.sqv += (-c.sq * 110 - c.sqv * 8) * dt; c.sq += c.sqv * dt; c.cap.scale.set(1 + c.sq * 0.5, Math.max(0.3, 1 - c.sq), 1 + c.sq * 0.5);
-    const show = near && c.g.visible && !c.pop; c.dots.forEach((d, k) => { d.visible = show; if (!show) return; const u = ((k + (reduced ? 0.5 : (time * 1.1) % 1)) / BN_DOTS) * 0.92 + 0.04, P = bnArc(c, u); d.position.set(P[0], P[1] + 0.15, P[2]); d.scale.setScalar(0.7 + Math.sin(u * Math.PI) * 0.5); });
+    const close = near && c.g.visible && !c.pop && c.L === MS.on && Math.hypot(pp.x - c.x, pp.z - c.z) < 2.2; c.see = clamp((c.see || 0) + (close ? dt * 3 : -dt * 3), 0, 1); /* the arc shows only when Pip comes close (Leon: always on took too much attention) */
+    const show = c.see > 0.01; c.dots.forEach((d, k) => { d.visible = show; if (!show) return; const u = ((k + (reduced ? 0.5 : (time * 1.1) % 1)) / BN_DOTS) * 0.92 + 0.04, P = bnArc(c, u); d.position.set(P[0], P[1] + 0.15, P[2]); d.scale.setScalar((0.7 + Math.sin(u * Math.PI) * 0.5) * c.see); });
     if (!c.armed && Math.hypot(pp.x - c.x, pp.z - c.z) > 0.7) c.armed = true; });
   /* hanging things falling */
   BN.hangs.forEach((H) => { if (H.fall > 0) { H.fall += dt; const u = Math.min(1, H.fall / 0.5); H.it.position.y = 3.0 - 3.0 * u * u; H.it.rotation.z = u * 1.2;

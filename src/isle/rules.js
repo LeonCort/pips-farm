@@ -33,7 +33,9 @@ const AREAS = [
     mesas: [{ id: 'm0a', dx: -2.6, dz: -4.0, w: 4.4, d: 3.0, h: 1.1, bank: 1, chest: [{ coin: 6, berry: 4 }, 1.6, -1.0] }, { id: 'm0b', par: 'm0a', dx: -3.7, dz: -4.5, w: 2.1, d: 1.8, h: 1.0, bank: 1, chest: [{ coin: 12, honey: 2 }, 0.4, -0.4] }] },
   { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.4, 3.4], i: -4, j: -5, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -2.0, -3.4], ['hive', -3.0, 2.6]], tall: [[1.5, -5.4, 3.9, 5.4]],
     mesas: [{ id: 'm1a', dx: -3.2, dz: 0.4, w: 3.6, d: 2.8, h: 1.1, bank: 1, chest: [{ coin: 8, berry: 4 }, 0, -0.2] }] },
-  { id: 'm2', i: 2, j: -6, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2] },
+  { id: 'm2', i: 2, j: -6, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2],
+    /* two orchard terraces in the north-east corner (bounce.js): a red cap hops up each, a spring flower throws to the top through the apples */
+    mesas: [{ id: 'm2a', dx: 2.9, dz: -3.7, w: 3.8, d: 2.6, h: 1.0, bank: 1, chest: [{ coin: 8, berry: 4 }, -1.0, -0.5] }, { id: 'm2b', par: 'm2a', dx: 3.9, dz: -4.3, w: 1.6, d: 1.3, h: 1.0, bank: 1, chest: [{ coin: 14, berry: 6 }, 0, -0.3] }] },
   { id: 'm3', i: -1, j: -8, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[-5.4, 1.5, 5.4, 3.9]] },
   { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [3.2, 2.6], i: -4, j: -8, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 3.4, -3.6], ['hive', -3.8, 3.2]], tall: [[3.4, -5.4, 5.4, -1.6]], ponds: [[-1.6, 0.6, 2.0]] },
   /* the stone island has no bridge: the only way there is the mine's tunnel under the sea, and the lift at its end (cave.js) */
