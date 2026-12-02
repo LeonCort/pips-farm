@@ -819,7 +819,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261130224518">
+<meta name="app-ver" content="20261202153833">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -13834,7 +13834,7 @@ function propKennel(g) {
      the stairs to the cave, the boat to the farm;
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
-const MP = { hint: null, hints: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
+const MP = { hint: null, hints: [], tags: [], focus: null, btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
 const MAP_COL = { mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
 const MAP_RES = { mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
@@ -13884,12 +13884,66 @@ function starStep(dt) {
   for (const L of STAR_ISLES) if (!I.stars[L] && starParts(L).every(Boolean)) { I.stars[L] = 1; save(); foundIt('star'); return; }
 }
 ISLE_STEPS.push(starStep);
-function mapStars(x) {
-  STAR_ISLES.forEach((L) => { const As = AREAS.filter((A) => !A.cave && !A.secret && A.id[0] === L && HAS[A.id]); if (!As.length) return;
-    const top = Math.min(...As.map((A) => A.cz)), row = As.filter((A) => A.cz === top), A0 = row.reduce((a, b) => (b.cx < a.cx ? b : a)), q0 = mapXY(A0.cx - 6.9, top - 6.9), px = Math.max(40, q0[0]), pz = Math.max(40, q0[1]), P = starParts(L), done = P.every(Boolean);
-    mapBadge(x, px, pz, 27, done ? '#fff1b8' : '#f4efe4'); if (done) { x.beginPath(); x.arc(px, pz, 33, 0, 7); x.lineWidth = 4; x.strokeStyle = '#f4b23a'; x.stroke(); }
-    x.save(); if (!done) { x.globalAlpha = 0.45; x.filter = 'grayscale(1)'; } isleIcon(x, 'star', px, pz, 0.95); x.restore();
-    if (!done) P.forEach((ok, k) => { x.beginPath(); x.arc(px - 24 + k * 16, pz + 38, 5.5, 0, 7); x.fillStyle = ok ? '#f4b23a' : '#fff6e4'; x.fill(); x.lineWidth = 2.5; x.strokeStyle = '#6e4426'; x.stroke(); }); });
+/* ---------- what is left on each island (Leon, 2026-12-02: "my daughter can't tell what she has left to do on each island") ----------
+   The four little dots by each star are now pictures: a small wooden tag by every island Pip has set foot on shows the star
+   and, beside it, only what is still missing there: a padlock (land to buy, with how many), the wonder still to build, the
+   face of the friend still to find or house, and the golden gift as a dark shape (as in the backpack). Done things drop off
+   the tag; when nothing is left the tag is just a big gold star. Tapping a tag lights that island up: big bouncing pictures
+   stand on the map right where each missing thing is, with what it still needs beside it (a key, a hammer for a house).
+   The map opens with the island Pip stands on already lit up, so a glance shows what is left right here. */
+const MAP_GIFT = { comb: 'm5', hammer: 's5', lily: 'r5', sun: 'w5', shipbell: 'c5', glass: 'e5' };
+/* where a friend is on the map now: at home once moved in, else where they hide */
+function mapFriendAt(v) {
+  const F = folk()[v.id] || 0, homeAt = { smith: SMITH_AT, baker: BAKER_AT }, hide = { smith: 'h3', baker: 'm2', mason: 's1', knitter: 'w1', fisher: 'r1', diver: 'c1', glass: 'e0' };
+  if (F >= 2) { const q = homeAt[v.id] || HOUSES[v.id]; return [q.x, q.z + (homeAt[v.id] ? 0 : 1.2)]; }
+  if (v.id === 'miner') return [CAVE_FRIEND.x, CAVE_FRIEND.z];
+  const A = AREA_BY[hide[v.id]]; return [A.cx + A.ruin[0], A.cz + A.ruin[1]];
+}
+/* the sealed place that leads to a golden gift: the hidden world itself once it has risen, else the door, sign or ring that opens it */
+function mapGiftAt(id) {
+  if (id === 'starheart') return mapMineAt();
+  const a = MAP_GIFT[id], A = AREA_BY[a]; if (A && HAS[a]) return [A.cx, A.cz];
+  try { if (id === 'comb') return [GARDEN.door, GARDEN.z0 + 0.6]; if (id === 'hammer' && SKG.T) return [SKG.T[0], SKG.T[2]]; if (id === 'lily') return HERON.ring0; if (id === 'sun') return HW.sign; if (id === 'shipbell') return SG_AT.sign; if (id === 'glass') return GLASS.sign; } catch (e) {}
+  return null;
+}
+/* everything still missing on island L, each with where it is: { k: land|wonder|friend|gift, t: picture, x, z, need } */
+function isleTodo(L) {
+  const out = [], K = lkeys();
+  AREAS.forEach((A) => { if (A.cave || A.secret || A.id[0] !== L || HAS[A.id]) return; const k = LOOP_KEY[A.id]; out.push({ k: 'land', t: 'lock', x: A.cx, z: A.cz, need: k && !K[k] ? k : null }); });
+  Object.keys(LOOP_SITES).forEach((id) => { const st = LOOP_SITES[id], A = areaAt(st.x, st.z); if (!A || A.cave || A.id[0] !== L || mons()[id]) return; out.push({ k: 'wonder', t: id, x: st.x, z: st.z, need: null }); });
+  VILLAGERS.forEach((v) => { if ((STAR_HIDE[v.id] || 'h') !== L) return; const F = folk()[v.id] || 0; if (F >= (LOOP_FOLK[v.id] ? 3 : 2)) return;
+    const at = v.id === 'miner' && F <= 1 ? mapMineAt() : mapFriendAt(v); out.push({ k: 'friend', t: 'face_' + (F ? v.id : 'x'), x: at[0], z: at[1], need: F === 2 && LOOP_FOLK[v.id] ? 'hammer' : null }); });
+  GOLD.forEach((G) => { if ((G.isle === 'cave' ? 'h' : G.isle) !== L || golds()[G.id]) return; const at = mapGiftAt(G.id); out.push({ k: 'gift', t: 'gold_' + G.id, dark: 1, x: at ? at[0] : null, z: at ? at[1] : null, need: null }); });
+  return out;
+}
+/* a picture for the tags and the bouncing marks, as an image url: map icons, friends' faces, dark shapes */
+const mapImgs = {};
+function mapImg(t, dark) {
+  const key = t + (dark ? '-d' : ''); if (mapImgs[key]) return mapImgs[key];
+  const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+  if (t.startsWith('face_')) { const v = VILLAGERS.find((q) => q.id === t.slice(5)); boardFace(x, v || VILLAGERS[0], 48, 52, 1.05, v ? 3 : 0); }
+  else isleIcon(x, t, 48, 50, 1.7);
+  if (dark) { x.globalCompositeOperation = 'source-in'; x.fillStyle = '#5b4636'; x.fillRect(0, 0, 96, 96); }
+  return (mapImgs[key] = c.toDataURL());
+}
+/* the island's tag: where the old star stood, the top left of its northernmost row */
+function mapTagAt(L) {
+  const As = AREAS.filter((A) => !A.cave && !A.secret && A.id[0] === L && HAS[A.id]); if (!As.length) return null;
+  const top = Math.min(...As.map((A) => A.cz)), row = As.filter((A) => A.cz === top), A0 = row.reduce((a, b) => (b.cx < a.cx ? b : a)), q0 = mapXY(A0.cx - 6.2, top - 6.2);
+  return [Math.max(24, q0[0]), Math.max(16, q0[1])];
+}
+function mapTags() {
+  const S = MP.S, W = MP.w * S, H = MP.h * S, wrap = MP.cv.parentNode;
+  MP.tags.forEach((el) => el.remove()); MP.tags = [];
+  STAR_ISLES.forEach((L) => { const at = mapTagAt(L); if (!at) return; const todo = isleTodo(L), done = !todo.length;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'mapTag' + (done ? ' done' : '') + (MP.focus === L ? ' on' : '') + (MP.focus && MP.focus !== L ? ' off' : '');
+    b.dataset.isle = L; b.setAttribute('aria-label', done ? 'Klar' : 'Kvar att göra'); b.style.left = 'max(3px, calc(' + (at[0] / W * 100) + '% - 18px))'; b.style.top = (at[1] / H * 100) + '%';
+    const st = document.createElement('img'); st.alt = ''; st.className = 'star'; st.src = mapImg('star', false); b.appendChild(st);
+    const seen = {}; todo.forEach((q) => { const key = q.k === 'wonder' || q.k === 'friend' ? q.t : q.k; if (seen[key]) { seen[key].n++; return; }
+      const s = document.createElement('span'); s.className = 'it ' + q.k; const im = document.createElement('img'); im.alt = ''; im.src = mapImg(q.t, q.dark); s.appendChild(im); b.appendChild(s); seen[key] = { n: 1, s }; });
+    Object.keys(seen).forEach((k) => { if (seen[k].n > 1) { const n = document.createElement('b'); n.textContent = seen[k].n; seen[k].s.appendChild(n); } });
+    b.addEventListener('click', (e) => { e.stopPropagation(); MP.focus = MP.focus === L || done ? null : L; Snd.play(done ? 'sparkle' : 'pop', { gain: 0.3, f: done ? 700 : 600 }); mapDraw(); });
+    wrap.appendChild(b); MP.tags.push(b); });
 }
 function mapBadge(x, px, pz, r, fill) { x.beginPath(); x.arc(px, pz, r, 0, 7); x.fillStyle = fill || '#fff6e4'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#6e4426'; x.stroke(); }
 function mapDraw() {
@@ -13928,22 +13982,26 @@ function mapDraw() {
   Object.keys(LOOP_SITES).forEach((id) => { const st = LOOP_SITES[id], [px, pz] = mapXY(st.x, st.z), up = !!mons()[id]; x.globalAlpha = up ? 1 : 0.4; mapBadge(x, px, pz, 34, up ? '#fff6e4' : '#e9e2d2'); isleIcon(x, id, px, pz, 1.2); x.globalAlpha = 1;
     if (up) isleIcon(x, 'star', px + 26, pz - 26, 0.6); });
   /* the friends: a face where each one is now, a "?" where one still hides */
-  const hide = { smith: 'h3', baker: 'm2', mason: 's1', knitter: 'w1', fisher: 'r1', diver: 'c1', glass: 'e0' }, homeAt = { smith: SMITH_AT, baker: BAKER_AT };
-  VILLAGERS.forEach((v) => { const F = folk()[v.id] || 0; let wx, wz;
-    if (F >= 2) { const q = homeAt[v.id] || HOUSES[v.id]; wx = q.x; wz = q.z + (homeAt[v.id] ? 0 : 1.2); }
-    else if (v.id === 'miner') { wx = CAVE_FRIEND.x; wz = CAVE_FRIEND.z; }
-    else { const A = AREA_BY[hide[v.id]]; wx = A.cx + A.ruin[0]; wz = A.cz + A.ruin[1]; }
+  VILLAGERS.forEach((v) => { const F = folk()[v.id] || 0, [wx, wz] = mapFriendAt(v);
     const [px, pz] = mapXY(wx, wz); if (F) mapBadge(x, px, pz, 27); boardFace(x, v, px, pz + (F ? 3 : 0), F ? 0.5 : 0.62, F ? 3 : 0); if (F === 2 && LOOP_FOLK[v.id]) { mapBadge(x, px + 24, pz - 22, 15, '#f4b23a'); isleIcon(x, 'hammer', px + 24, pz - 22, 0.5); } /* a house to build here */ });
   /* something to pay for here */
   signs.forEach((s) => { if (s.A || s.x == null) return; const [px, pz] = mapXY(s.x, s.z); x.beginPath(); x.arc(px, pz, 11, 0, 7); x.fillStyle = '#f4b23a'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#6e4426'; x.stroke(); x.beginPath(); x.arc(px, pz, 4, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); });
-  mapStars(x);
+  mapTags();
   /* where Pip is */
   const P = inCave ? mapMineAt() : [pip.position.x, pip.position.z], [qx, qz] = mapXY(P[0], P[1]);
   MP.pip.style.left = (qx / W * 100) + '%'; MP.pip.style.top = (qz / H * 100) + '%';
   /* the hint: big bouncing pictures where the missing thing is found, with the gear it takes beside it */
   MP.hints.forEach((el) => el.remove()); MP.hints = [];
-  if (MP.hint) mapHintSpots(MP.hint).forEach((q, k) => { const [px, pz] = mapXY(q.x, q.z), el = document.createElement('div'); el.className = 'mapHint'; el.style.left = (px / W * 100) + '%'; el.style.top = (pz / H * 100) + '%'; el.style.animationDelay = (k * 0.15) + 's';
-    const b = document.createElement('span'); b.appendChild(bldIco(q.t)); el.appendChild(b); if (q.need) { const n = document.createElement('span'); n.className = 'need'; n.appendChild(bldIco(q.need)); el.appendChild(n); }
+  const spots = MP.hint ? mapHintSpots(MP.hint) : MP.focus ? isleTodo(MP.focus).filter((q) => q.x != null) : [];
+  /* marks that would sit on each other are pushed apart a little, so each picture can be seen (they are 68 px whatever the map's size) */
+  const small = innerHeight <= 520 || innerWidth <= 700, hs = small ? 46 : 68, sc = Math.min(innerHeight - 40, (innerWidth - 120) * 0.927) / H, gap = (hs + 6) / Math.max(0.1, sc), Q = spots.map((q) => mapXY(q.x, q.z));
+  const fix = []; if (MP.focus && !MP.hint) { const at = mapTagAt(MP.focus), n = new Set(spots.map((q) => (q.k === 'land' || q.k === 'gift' ? q.k : q.t))).size, st = (small ? 18 : 34) / Math.max(0.1, sc); if (at) for (let k = 0; k <= n; k++) fix.push([at[0] + (k + 0.5) * st, at[1] + st * 0.4]); } /* the lit tag stays in sight */
+  for (let it = 0; it < 24; it++) { Q.forEach((q) => fix.forEach((f) => { let dx = q[0] - f[0], dz = q[1] - f[1], d = Math.hypot(dx, dz); const g = gap * 0.72; if (d >= g) return; if (d < 1) { dx = 0; dz = 1; d = 1; } q[0] += dx / d * (g - d); q[1] += dz / d * (g - d); }));
+    for (let a = 0; a < Q.length; a++) for (let c = a + 1; c < Q.length; c++) { let dx = Q[c][0] - Q[a][0], dz = Q[c][1] - Q[a][1], d = Math.hypot(dx, dz); if (d >= gap) continue; if (d < 1) { dx = 1; dz = 0.3; d = 1.04; } const m = (gap - d) / 2 / d; Q[a][0] -= dx * m; Q[a][1] -= dz * m; Q[c][0] += dx * m; Q[c][1] += dz * m; } }
+  const edge = (hs / 2 + 8) / Math.max(0.1, sc); Q.forEach((q) => { q[0] = clamp(q[0], edge, W - edge); q[1] = clamp(q[1], edge + 14 / Math.max(0.1, sc), H - edge); }); /* never cut off by the map's frame */
+  spots.forEach((q, k) => { const [px, pz] = Q[k], el = document.createElement('div'); el.className = 'mapHint' + (q.k ? ' todo ' + q.k : ''); el.style.left = (px / W * 100) + '%'; el.style.top = (pz / H * 100) + '%'; el.style.animationDelay = (k * 0.15) + 's';
+    const b = document.createElement('span'); if (q.k) { const im = document.createElement('img'); im.alt = ''; im.src = mapImg(q.t, q.dark); b.appendChild(im); } else b.appendChild(bldIco(q.t)); el.appendChild(b);
+    if (q.need) { const n = document.createElement('span'); n.className = 'need'; n.appendChild(bldIco(q.need)); el.appendChild(n); }
     MP.cv.parentNode.appendChild(el); MP.hints.push(el); });
 }
 /* where a thing is found: the areas with that find (and the gear Pip still lacks to get it), or the owned land that grows it */
@@ -13956,7 +14014,9 @@ function mapHintSpots(t) {
   else if (KINDS.indexOf(t) >= 0) AREAS.forEach((A) => { if (!A.cave && HAS[A.id] && MAP_RES[A.biome] === t) out.push({ t, x: A.cx, z: A.cz, need: null }); });
   return out;
 }
-function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
+/* the island Pip stands on, lit up when the map opens (only while something is left there) */
+function mapHere() { const A = inCave ? AREA_BY.h3 : areaAt(pip.position.x, pip.position.z), L = A && !A.cave ? A.id[0] : inCave ? 'h' : null; return L && STAR_ISLES.indexOf(L) >= 0 && isleTodo(L).length ? L : null; }
+function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
 function mapShut() { if (MP.el.hidden) return; MP.el.hidden = true; Snd.play('pop', { gain: 0.25, f: 380 }); }
 function mapInit() {
   if (MP.btn || SHOW) return;
@@ -13965,11 +14025,19 @@ function mapInit() {
     + '.mapMenu{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;gap:14px;background:rgba(58,36,20,.5);z-index:22;padding:12px}.mapMenu[hidden]{display:none}'
     + '.mapPaper{position:relative;border:7px solid #8a5a32;border-radius:26px;overflow:hidden;box-shadow:0 8px 0 rgba(70,40,18,.4);line-height:0;background:#6cc0e0}'
     + '.mapPaper canvas{display:block;height:min(calc(100vh - 40px),calc((100vw - 120px) * 0.927));width:auto;aspect-ratio:110/102}'
-    + '.mapPip{position:absolute;width:0;height:0;pointer-events:none}.mapPip::before{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:#e2483d;border:4px solid #fff6e4;box-sizing:border-box;box-shadow:0 0 0 3px #3a2414}'
+    + '.mapPip{position:absolute;width:0;height:0;pointer-events:none;z-index:4}.mapPip::before{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;background:#e2483d;border:4px solid #fff6e4;box-sizing:border-box;box-shadow:0 0 0 3px #3a2414}'
     + '.mapPip::after{content:"";position:absolute;left:-13px;top:-13px;width:26px;height:26px;border-radius:50%;border:4px solid #e2483d;box-sizing:border-box;animation:mapPulse 1.3s ease-out infinite}'
     + '@keyframes mapPulse{from{transform:scale(1);opacity:.9}to{transform:scale(3.4);opacity:0}}@media (prefers-reduced-motion: reduce){.mapPip::after{animation:none;transform:scale(1.8);opacity:.5}}'
-    + '.mapHint{position:absolute;width:0;height:0;pointer-events:none;animation:mapHop .9s ease-in-out infinite}.mapHint span{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:#fff6e4;border:5px solid #f4b23a;box-sizing:border-box;box-shadow:0 0 0 3px #6e4426,0 0 0 12px rgba(244,178,58,.4);display:flex;align-items:center;justify-content:center}'
+    + '.mapHint{position:absolute;width:0;height:0;pointer-events:none;z-index:3;animation:mapHop .9s ease-in-out infinite}.mapHint span{position:absolute;left:-34px;top:-34px;width:68px;height:68px;border-radius:50%;background:#fff6e4;border:5px solid #f4b23a;box-sizing:border-box;box-shadow:0 0 0 3px #6e4426,0 0 0 12px rgba(244,178,58,.4);display:flex;align-items:center;justify-content:center}'
     + '.mapHint span img{width:50px;height:50px}.mapHint span.need{left:22px;top:-50px;width:44px;height:44px;border-color:#e2483d;box-shadow:0 0 0 3px #6e4426}.mapHint span.need img{width:32px;height:32px}@keyframes mapHop{50%{transform:translateY(-9px)}}@media (prefers-reduced-motion: reduce){.mapHint{animation:none}}'
+    + '.mapTag{position:absolute;display:flex;align-items:center;gap:3px;padding:3px 7px 3px 3px;border-radius:999px;border:3px solid #6e4426;background:#f6e7c8;box-shadow:0 3px 0 rgba(70,40,18,.4);transform:translateY(-6px);cursor:pointer;line-height:0;--s:clamp(22px,4.2vmin,34px);transition:opacity .2s}'
+    + '.mapTag img{width:var(--s);height:var(--s);display:block;pointer-events:none}.mapTag img.star{filter:grayscale(1);opacity:.55;width:calc(var(--s) * 1.15);height:calc(var(--s) * 1.15)}'
+    + '.mapTag .it{position:relative;display:block;border-radius:50%;background:#fff6e4;box-shadow:0 0 0 2px #c9a878}.mapTag .it.gift{background:rgba(255,246,228,.5);box-shadow:0 0 0 2px #c9a878 inset}'
+    + '.mapTag .it b{position:absolute;right:-6px;bottom:-5px;min-width:17px;height:17px;padding:0 3px;box-sizing:border-box;border-radius:9px;background:#6e4426;color:#fff6e4;font:800 12px/17px Fredoka,sans-serif;text-align:center}'
+    + '.mapTag.on{background:#fff1b8;border-color:#e2483d;box-shadow:0 0 0 4px rgba(244,178,58,.7),0 3px 0 rgba(70,40,18,.4);z-index:2}.mapTag.off{opacity:.8}'
+    + '.mapTag.done{padding:4px;background:#fff1b8;border-color:#f4b23a;box-shadow:0 0 0 3px #6e4426,0 0 14px 4px rgba(244,178,58,.8)}.mapTag.done img.star{filter:none;opacity:1;width:calc(var(--s) * 1.4);height:calc(var(--s) * 1.4)}'
+    + '.mapHint.todo span:first-child{border-color:#e2483d}.mapHint.todo.gift span:first-child{background:#f3e6c8}.mapHint.todo span:first-child img{width:54px;height:54px}'
+    + '@media (max-height:520px),(max-width:700px){.mapTag{--s:16px;padding:2px 5px 2px 2px;border-width:2px;gap:2px}.mapTag .it b{min-width:13px;height:13px;font-size:9px;line-height:13px;right:-5px;bottom:-4px}.mapHint span{left:-23px;top:-23px;width:46px;height:46px;border-width:4px}.mapHint span img,.mapHint.todo span:first-child img{width:34px;height:34px}.mapHint span.need{left:14px;top:-36px;width:32px;height:32px}.mapHint span.need img{width:24px;height:24px}}'
     + '.mapMenu .x{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);font:700 34px Fredoka,sans-serif;align-self:flex-start}';
   document.head.appendChild(st);
   const b = document.createElement('button'); b.type = 'button'; b.className = 'bldBtn mapBtn'; b.setAttribute('aria-label', 'Karta'); b.appendChild(mapPic(96)); document.body.appendChild(b); MP.btn = b;
