@@ -15,304 +15,161 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
 html, body { margin: 0; height: 100%; background: #1a2045; }
-/* Pips boot scene: shared by the start page (dusk) and the loading screen (night). Only transform and opacity animate, so it keeps moving while the game script is busy. */
-#boot { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #1a2045; font-family: Fredoka, 'Trebuchet MS', system-ui, sans-serif; color: #fff6e4; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; touch-action: manipulation; --gh: clamp(150px, 27vh, 230px); --hz: calc(var(--gh) + clamp(60px, 13vh, 120px)); }
-#boot.out { opacity: 0; transition: opacity 0.7s ease; pointer-events: none; }
-#boot .sky { position: absolute; inset: 0; background: linear-gradient(#141a3c 0%, #1f2856 38%, #36396e 62%, #5a4a78 80%, #7a5a7e 100%); }
-#boot .dusk { position: absolute; inset: 0; background: linear-gradient(#26306a 0%, #4a4a8a 34%, #9a6c9a 58%, #f0a080 78%, #ffd59a 100%); opacity: 0; transition: opacity 0.9s ease; }
-#boot.isDusk .dusk { opacity: 1; }
-#boot.isDusk.toNight .dusk { opacity: 0; }
-#boot .stars { position: absolute; left: 0; right: 0; top: 0; height: 70%; }
-#boot .stars i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 6px #fff1b8; animation: bTw 3.2s ease-in-out infinite; will-change: opacity; }
-#boot .stars i.b { width: 5px; height: 5px; }
-#boot .stars i.s { width: 2px; height: 2px; box-shadow: none; }
-#boot.isDusk .stars { opacity: 0.45; transition: opacity 0.9s ease; }
-#boot.isDusk.toNight .stars { opacity: 1; }
-@keyframes bTw { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-#boot .moon { position: absolute; top: 9vh; right: 9vw; width: clamp(54px, 9vh, 84px); height: clamp(54px, 9vh, 84px); border-radius: 50%; background: radial-gradient(circle at 38% 36%, #fffbea, #fbe9b6 60%, #ecd08e); box-shadow: 0 0 40px 10px rgba(255, 236, 170, 0.28), 0 0 120px 40px rgba(255, 220, 150, 0.12); }
-#boot .moon::before, #boot .moon::after { content: ''; position: absolute; border-radius: 50%; background: rgba(214, 182, 120, 0.35); }
-#boot .moon::before { width: 22%; height: 22%; left: 52%; top: 26%; }
-#boot .moon::after { width: 14%; height: 14%; left: 30%; top: 58%; }
-#boot.isDusk .moon { transform: translateY(6vh); opacity: 0.75; transition: transform 1s ease, opacity 1s ease; }
-#boot.isDusk.toNight .moon { transform: none; opacity: 1; }
-#boot .sun { position: absolute; left: 50%; bottom: calc(var(--hz) - 50px); width: 160px; height: 160px; margin-left: -80px; border-radius: 50%; background: radial-gradient(circle, #fff3c4, #ffd27a 45%, rgba(255, 190, 110, 0) 70%); opacity: 0; transition: opacity 0.9s ease, transform 0.9s ease; }
-#boot.isDusk .sun { opacity: 0.9; }
-#boot.isDusk.toNight .sun { opacity: 0; transform: translateY(60px); }
-#boot .sea { position: absolute; left: 0; right: 0; bottom: 0; height: var(--hz); background: linear-gradient(#3b4a7a, #26375e 40%, #1c2b4c); }
-#boot.isDusk .sea { background: linear-gradient(#8a7aa6, #4a5a8e 40%, #2a3a64); }
-#boot .shim { position: absolute; height: 3px; border-radius: 3px; background: #ffe7a8; opacity: 0.5; animation: bSh 4s ease-in-out infinite; will-change: transform, opacity; }
-@keyframes bSh { 0%, 100% { transform: translateX(-10px) scaleX(0.7); opacity: 0.15; } 50% { transform: translateX(10px) scaleX(1); opacity: 0.6; } }
-#boot .isle { position: absolute; left: 50%; bottom: calc(var(--gh) - 34px); width: min(980px, 128vw); transform: translateX(-50%); }
-#boot .isle svg { display: block; width: 100%; height: auto; }
-#boot .isle .win { animation: bWin 5s ease-in-out infinite; }
-@keyframes bWin { 0%, 100% { opacity: 0.85; } 50% { opacity: 1; } }
-#boot .ground { position: absolute; left: 0; right: 0; bottom: 0; height: var(--gh); }
-#boot .ground > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#boot .flies { position: absolute; inset: 0; pointer-events: none; }
-#boot .flies i { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: #fff2a0; box-shadow: 0 0 10px 3px rgba(255, 230, 120, 0.7); animation: bFly 7s ease-in-out infinite; will-change: transform, opacity; }
-@keyframes bFly { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; } 50% { transform: translate(26px, -30px); opacity: 0.6; } 80% { opacity: 1; } 100% { transform: translate(-8px, -62px); opacity: 0; } }
-#boot .title { position: absolute; left: 50%; top: max(3vh, env(safe-area-inset-top, 0px)); width: min(760px, 94vw); transform: translateX(-50%); animation: bFloat 5s ease-in-out infinite; }
-#boot .title svg { display: block; width: 100%; height: auto; overflow: visible; }
-@keyframes bFloat { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 6px); } }
-/* the lantern path */
-#boot .track { position: absolute; left: 9%; right: 13%; bottom: calc(var(--gh) * 0.21); height: 0; }
-#boot .lamp { position: absolute; bottom: 0; width: 26px; height: 78px; margin-left: -13px; }
-#boot .lamp svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#boot .lamp .glow { position: absolute; left: 50%; top: 10px; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 226, 140, 0.75), rgba(255, 200, 110, 0.25) 40%, rgba(255, 190, 100, 0) 70%); opacity: 0; will-change: opacity; }
-#boot .lamp .flame { position: absolute; left: 7px; top: 12px; width: 12px; height: 14px; border-radius: 40%; background: #ffe28a; opacity: 0; will-change: opacity; }
-#boot .lamp.lit .glow, #boot .lamp.lit .flame { opacity: 1; transition: opacity 0.5s ease; transition-delay: inherit; }
-#boot .walker { position: absolute; left: 0; bottom: -4px; width: 100%; height: 0; will-change: transform; }
-#boot .walker .who { position: absolute; bottom: 0; }
-#boot .pip { width: clamp(46px, 8.6vh, 74px); left: calc(clamp(46px, 8.6vh, 74px) / -2); }
-#boot .pet { width: clamp(52px, 9.6vh, 84px); left: calc(clamp(52px, 9.6vh, 84px) * -1 - 30px); }
-#boot .who svg { display: block; width: 100%; height: auto; overflow: visible; }
-#boot .walk .bob { animation: bBob 0.42s ease-in-out infinite alternate; will-change: transform; }
-#boot .walk .pet .bob { animation-duration: 0.3s; }
-@keyframes bBob { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-7%) rotate(3deg); } }
-#boot .shadow { position: absolute; left: 15%; right: 15%; bottom: -5px; height: 10px; border-radius: 50%; background: rgba(10, 18, 30, 0.35); }
-#boot .walk.go { animation: bWalk 11s linear forwards; }
-#boot .walk.go.petw { animation-delay: 0.25s; }
-@keyframes bWalk { 0% { transform: translateX(0); } 30% { transform: translateX(40%); } 60% { transform: translateX(64%); } 100% { transform: translateX(84%); } }
-#boot .end { position: absolute; right: -7%; bottom: -2px; width: clamp(56px, 10vh, 86px); }
-#boot .end svg { display: block; width: 100%; height: auto; }
-#boot .heart { position: absolute; left: 50%; bottom: 100%; width: 46px; margin-left: -23px; opacity: 0; transform: scale(0.3); }
-#boot .heart.pop { opacity: 1; transform: translateY(-20px) scale(1); transition: transform 0.45s cubic-bezier(.3, 1.8, .5, 1), opacity 0.2s ease; }
-#boot .walker.hop .bob { animation: bHop 0.5s ease-out 1; }
-@keyframes bHop { 40% { transform: translateY(-30%); } }
-/* start page */
-#boot .picks { position: absolute; left: 0; right: 0; bottom: calc(var(--gh) * 0.1); display: flex; justify-content: center; align-items: flex-end; gap: clamp(18px, 6vw, 70px); padding: 0 16px; }
-#boot .pick { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: #fff6e4; font-size: clamp(20px, 3.4vw, 30px); font-weight: 700; text-shadow: 0 3px 0 #22303c, 0 0 12px rgba(20, 20, 50, 0.6); animation: bFloat2 3.6s ease-in-out infinite; }
-#boot .pick + .pick { animation-delay: -1.8s; }
-#boot .pick .disc { width: clamp(118px, 21vh, 190px); height: clamp(118px, 21vh, 190px); border-radius: 50%; background: radial-gradient(circle at 50% 35%, #fffaf0, #fff0d6 70%, #f0d9b0); border: 5px solid #22303c; box-shadow: 0 9px 0 rgba(20, 24, 50, 0.55), 0 0 0 7px rgba(255, 236, 180, 0.35), 0 0 40px rgba(255, 220, 140, 0.45); display: grid; place-items: center; transition: transform 0.12s ease, box-shadow 0.12s ease; }
-#boot .pick.main .disc { width: clamp(140px, 25vh, 230px); height: clamp(140px, 25vh, 230px); }
-#boot .pick .disc svg { width: 78%; height: auto; }
-#boot .pick:active .disc, #boot .pick.press .disc { transform: translateY(6px) scale(0.97); box-shadow: 0 3px 0 rgba(20, 24, 50, 0.55), 0 0 0 7px rgba(255, 236, 180, 0.5), 0 0 50px rgba(255, 220, 140, 0.6); }
-#boot .pick:focus-visible { outline: none; }
-#boot .pick:focus-visible .disc { outline: 5px solid #fff1b8; outline-offset: 5px; }
-#boot .pick .play { position: absolute; }
-@keyframes bFloat2 { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
-#boot.isStart .stand { position: absolute; left: 6%; bottom: calc(var(--gh) * 0.32); display: flex; align-items: flex-end; gap: 0; }
-#boot.isStart .stand .who { position: relative; left: 0; } #boot.isStart .stand .pet { margin-right: -6px; }
-#boot .wave { transform-box: fill-box; transform-origin: 20% 90%; animation: bWave 1.2s ease-in-out infinite alternate; }
-@keyframes bWave { from { transform: rotate(-12deg); } to { transform: rotate(18deg); } }
-#boot .tail { transform-box: fill-box; transform-origin: 0% 100%; animation: bWave 0.5s ease-in-out infinite alternate; }
-#boot.toNight .picks, #boot.toNight .stand { opacity: 0; transition: opacity 0.5s ease; }
+/* Pips boot: the wooden signs. Shared by the start page (dusk) and the loading screen (night).
+   Only transform and opacity animate, so it keeps moving while the big game script is busy.
+   Sizes are in em: 1em is 100 px of the drawing (1180 x 820 lying down, 390 x 844 upright), so one layout fits every screen.
+   The backdrop is a soft colour field until there is a picture: art/start.jpg and art/night.jpg are used when they exist (the build adds them). */
+#boot { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #1a2045; font-family: Fredoka, 'Trebuchet MS', system-ui, sans-serif; color: #fffaf0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: opacity 0.6s ease; }
+#boot.out { opacity: 0; pointer-events: none; }
+body.dressing > #boot { display: block !important; }
+#boot svg { display: block; width: 100%; height: 100%; }
+#boot .bg { position: absolute; inset: 0; transition: opacity 0.9s ease; }
+#boot .bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#boot .bg.night { background: radial-gradient(120% 70% at 30% 100%, rgba(38,72,60,0.95), rgba(38,72,60,0) 70%), radial-gradient(90% 60% at 85% 95%, rgba(58,74,58,0.9), rgba(58,74,58,0) 70%), linear-gradient(#333b78 0%, #2a3168 45%, #1d2547 78%, #18213a 100%); }
+#boot .bg.dusk { background: radial-gradient(120% 60% at 25% 100%, rgba(74,62,30,0.95), rgba(74,62,30,0) 70%), radial-gradient(90% 55% at 85% 100%, rgba(120,62,36,0.9), rgba(120,62,36,0) 70%), linear-gradient(#cfa3a4 0%, #e2ad98 34%, #b99a7c 52%, #5d5a3c 72%, #3d3a26 100%); }
+#boot.toNight .bg.dusk { opacity: 0; }
+
+#boot .stage { position: absolute; left: 50%; top: 0; bottom: 0; width: 11.8em; margin-left: -5.9em; font-size: min(100vw / 11.8, 100vh / 8.2); }
+#boot .wood { box-sizing: border-box; border: 0.06em solid #22303c; background: #a8815e repeating-linear-gradient(0deg, rgba(34,48,60,0) 0 0.24em, rgba(34,48,60,0.13) 0.24em 0.27em); box-shadow: 0 0.09em 0 #22303c; }
+#boot .rope { position: absolute; bottom: 100%; width: 0.08em; height: 100vh; margin-bottom: -0.06em; box-sizing: border-box; background: #e8d3a2; border: 0.03em solid #22303c; border-top: 0; }
+
+/* the title hangs on a carved board and sways a little */
+#boot .titleB { position: absolute; left: 50%; top: 0.4em; width: 5.6em; margin-left: -2.8em; transition: transform 0.7s cubic-bezier(0.5, -0.5, 0.7, 0.3); }
+#boot .titleB .sw { transform-origin: 50% -0.4em; animation: bootSwing 6s ease-in-out infinite; }
+#boot .titleB .rope.l { left: 0.9em; } #boot .titleB .rope.r { right: 0.9em; }
+#boot .titleB .board { height: 1.68em; border-radius: 0.22em; box-shadow: 0 0.1em 0 #22303c, inset 0 0.06em 0 rgba(255,236,200,0.25); display: grid; place-items: center; }
+#boot .titleB .board svg { width: 4.5em; height: auto; margin-top: -0.12em; }
+@keyframes bootSwing { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+
+/* settings: a small wooden token on its own rope */
+#boot .cog { position: absolute; right: 0.4em; top: 0.52em; width: 0.84em; height: 0.84em; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 50%; border-width: 0.05em; box-shadow: 0 0.07em 0 #22303c; display: grid; place-items: center; transition: transform 0.7s cubic-bezier(0.5, -0.5, 0.7, 0.3); }
+#boot .cog svg { width: 0.5em; height: 0.5em; }
+#boot .cog .rope { left: 50%; margin-left: -0.04em; }
+#boot .cog:active { transform: translateY(0.04em); box-shadow: 0 0.03em 0 #22303c; }
+
+/* the signpost with one plank per pick */
+#boot .postW { position: absolute; left: 0; right: 0; top: 2.62em; bottom: 0; transition: transform 0.75s cubic-bezier(0.55, -0.35, 0.8, 0.45); }
+#boot .post { position: absolute; left: 50%; top: 0; bottom: -0.2em; width: 0.38em; margin-left: -0.19em; box-sizing: border-box; background: #7d5e4e; border: 0.06em solid #22303c; border-radius: 0.12em 0.12em 0 0; }
+#boot .plank { position: absolute; display: flex; align-items: center; gap: 0.18em; height: 0.92em; width: 3.5em; padding: 0 0.24em 0 0.1em; border-radius: 0.18em; border-width: 0.05em; box-shadow: 0 0.08em 0 #22303c; color: #fffaf0; text-decoration: none; font-weight: 700; cursor: pointer; touch-action: manipulation; transform: rotate(var(--r, 0deg)); transition: transform 0.12s ease, box-shadow 0.12s ease; }
+#boot .plank .t { font-size: 0.32em; white-space: nowrap; text-shadow: 0 0.09em 0 #22303c, 0.07em 0 0 #22303c, -0.07em 0 0 #22303c, 0 -0.07em 0 #22303c, 0.05em 0.05em 0 #22303c, -0.05em 0.05em 0 #22303c; }
+#boot .plank .disc { position: relative; flex: none; width: 0.68em; height: 0.68em; box-sizing: border-box; border-radius: 50%; background: #fffaf0; border: 0.04em solid #22303c; display: grid; place-items: center; }
+#boot .plank .disc > svg:first-child { width: 82%; height: 82%; }
+#boot .plank .ring { position: absolute; inset: -0.09em; width: auto; height: auto; pointer-events: none; }
+#boot .plank .ring { width: calc(100% + 0.18em); height: calc(100% + 0.18em); }
+#boot .plank.press { transform: rotate(var(--r, 0deg)) translateY(0.05em); box-shadow: 0 0.03em 0 #22303c; }
+#boot .plank.main { left: 50%; top: 0.24em; width: 6em; height: 1.56em; margin-left: -3em; padding: 0 0.2em 0 0.16em; justify-content: space-between; border-radius: 0.26em; border-width: 0.06em; background-color: #c79a6c; box-shadow: 0 0.12em 0 #22303c, inset 0 0.06em 0 rgba(255,236,200,0.3); --r: -1.5deg; }
+#boot .plank.main .disc { width: 1.16em; height: 1.16em; border-width: 0.05em; }
+#boot .plank.main .t { font-size: 0.58em; }
+#boot .plank.main .go { flex: none; width: 1.16em; height: 1.16em; box-sizing: border-box; border-radius: 50%; background: #74a857; border: 0.06em solid #22303c; display: grid; place-items: center; animation: bootBeat 1.8s ease-in-out infinite; }
+#boot .plank.main .go svg { width: 0.62em; height: 0.62em; }
+@keyframes bootBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
+#boot .plank.p1 { left: 2.5em; top: 2.24em; --r: 2deg; }
+#boot .plank.p2 { left: 5.8em; top: 3.28em; background-color: #b98d62; --r: -2deg; }
+#boot .plank.p3 { left: 2.5em; top: 4.32em; --r: 1.5deg; }
+
+/* a pick was pressed: the signpost sinks, the title is pulled up, and it turns to night */
+#boot.leave .postW { transform: translateY(105vh); }
+#boot.leave .titleB, #boot.leave .cog { transform: translateY(-4em); }
+#boot.leave .cog { transition-delay: 0.06s; }
+
+/* the settings board comes down on its ropes */
+#boot .scrim { position: absolute; inset: 0; background: rgba(26,32,69,0.55); opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+#boot .panel { position: absolute; left: 50%; top: 1.1em; width: 6.4em; margin-left: -3.2em; padding: 0.3em 0.3em 0.36em; border-radius: 0.26em; box-shadow: 0 0.12em 0 #22303c; transform: translateY(-9em); transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1); }
+#boot .panel .rope.l { left: 1em; } #boot .panel .rope.r { right: 1em; }
+#boot.setOpen .scrim { opacity: 1; pointer-events: auto; }
+#boot.setOpen .panel { transform: none; }
+#boot .panel h2 { margin: 0 0 0.5em; font-size: 0.26em; font-weight: 600; text-align: center; color: #fff1d6; text-shadow: 0 0.08em 0 #22303c; }
+#boot .panel .row { display: flex; justify-content: center; gap: 0.22em; margin-bottom: 0.28em; }
+#boot .panel button { position: relative; width: 1.4em; height: 1.4em; padding: 0; font: inherit; color: #22303c; cursor: pointer; box-sizing: border-box; border-radius: 0.24em; background: #fffaf0; border: 0.05em solid #22303c; box-shadow: 0 0.07em 0 #22303c; display: grid; place-items: center; }
+#boot .panel button svg { width: 0.96em; height: 0.96em; }
+#boot .panel button:active { transform: translateY(0.04em); box-shadow: 0 0.03em 0 #22303c; }
+#boot .panel button.on { background: #ffe28a; box-shadow: 0 0.07em 0 #22303c, 0 0 0 0.06em #f2c14a; }
+#boot .panel button.small { width: 1.1em; height: 1.1em; } #boot .panel button.small svg { width: 0.7em; height: 0.7em; }
+#boot .panel button.ok { background: #74a857; }
+#boot .panel button.busy svg { animation: bootSpin 0.9s linear infinite; }
+#boot .panel button.fine { background: #cfe8b4; }
+#boot .panel button[hidden] { display: none; }
+@keyframes bootSpin { to { transform: rotate(360deg); } }
+
+/* ---------- loading: a sign pops out of the ground for each step ---------- */
+#boot .signs { position: absolute; inset: 0; font-size: min(100vw / 11.8, 100vh / 8.2); }
+#boot .sg { position: absolute; bottom: 0; left: var(--x); width: 1.64em; margin-left: -0.82em; height: var(--h); }
+#boot .sg .up { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transform: translateY(calc(100% + 0.4em)); transform-origin: 50% 100%; animation: bootRise 0.75s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d) both, bootSway 3.4s ease-in-out calc(var(--d) + 0.75s) infinite; }
+#boot .sg .face { flex: none; width: 1.64em; height: 1.28em; border-radius: 0.2em; background-color: var(--c, #b98d62); box-shadow: 0 0.08em 0 #22303c, 0 0 0.7em 0.1em rgba(255,210,120,0.4); display: grid; place-items: center; }
+#boot .sg .face svg { width: 0.88em; height: 0.88em; }
+#boot .sg .stick { flex: 1; width: 0.24em; margin-top: 0.08em; box-sizing: border-box; background: #5e4838; border: 0.05em solid #22303c; border-bottom: 0; }
+#boot .sg .puff { position: absolute; bottom: 0.06em; left: 50%; width: 0.6em; height: 0.6em; margin-left: -0.75em; border-radius: 50%; background: #e8d3a2; opacity: 0; animation: bootPuff 0.8s ease-out var(--d) both; }
+#boot .sg .puff + .puff { margin-left: 0.2em; width: 0.5em; height: 0.5em; animation-delay: calc(var(--d) + 0.12s); }
+#boot .sg.wait .up, #boot .sg.wait .puff { animation: none; }
+#boot .sg.now .up { animation: bootRise2 0.6s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d2, 0s) both; }
+#boot .sg.now .puff { animation: bootPuff2 0.7s ease-out var(--d2, 0s) both; }
+#boot .sg.sun .face { transition: box-shadow 0.4s ease, background-color 0.4s ease; }
+#boot .sg.sun.lit .face { background-color: #d9a86e; box-shadow: 0 0.08em 0 #22303c, 0 0 1.2em 0.4em rgba(255,226,140,0.85); }
+@keyframes bootRise { 0% { transform: translateY(calc(100% + 0.4em)) rotate(-6deg); } 60% { transform: translateY(-0.14em) rotate(3deg); } 80% { transform: translateY(0.03em) rotate(-1deg); } 100% { transform: translateY(0) rotate(0deg); } }
+@keyframes bootRise2 { 0% { transform: translateY(calc(100% + 0.4em)) rotate(-6deg); } 60% { transform: translateY(-0.14em) rotate(3deg); } 80% { transform: translateY(0.03em) rotate(-1deg); } 100% { transform: translateY(0) rotate(0deg); } }
+@keyframes bootSway { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(1.4deg); } 70% { transform: rotate(-1.4deg); } }
+@keyframes bootPuff { 0% { transform: scale(0.4); opacity: 0; } 8% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(1.7) translateY(-0.25em); opacity: 0; } }
+@keyframes bootPuff2 { 0% { transform: scale(0.4); opacity: 0; } 8% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(1.7) translateY(-0.25em); opacity: 0; } }
+
+/* held upright (a phone): the same pieces, stacked for a narrow screen */
 @media (orientation: portrait) {
-  #boot .picks { bottom: auto; top: 33vh; align-items: center; gap: clamp(14px, 5vw, 50px); }
-  #boot .pick.main .disc { width: min(40vw, 25vh, 240px); height: min(40vw, 25vh, 240px); }
-  #boot .pick .disc { width: min(30vw, 19vh, 180px); height: min(30vw, 19vh, 180px); }
-  #boot .moon { top: 23vh; right: 7vw; }
-}
-@media (max-width: 640px) and (orientation: portrait) {
-  #boot { --gh: clamp(170px, 30vh, 260px); }
-  #boot .picks { top: 31vh; }
-  #boot .pick { font-size: 20px; }
-  #boot .pick .disc { border-width: 4px; }
-  #boot.isStart .stand { left: 5%; bottom: calc(var(--gh) * 0.22); }
-  #boot .isle { width: 170vw; }
-  #boot .moon { top: 19vh; right: auto; left: 6vw; width: 42px; height: 42px; }
-  #boot.isStart .picks { top: 34vh; }
-}
-@media (max-height: 520px) and (orientation: landscape) {
-  #boot .title { width: min(520px, 60vw); }
-  #boot .picks { bottom: 10px; }
+  #boot .stage { width: 3.9em; margin-left: -1.95em; font-size: min(100vw / 3.9, 100vh / 7.4); }
+  #boot .titleB { top: 0.36em; width: 3em; margin-left: -1.83em; }
+  #boot .titleB .rope.l { left: 0.55em; } #boot .titleB .rope.r { right: 0.55em; }
+  #boot .titleB .board { height: 1.2em; border-radius: 0.18em; }
+  #boot .titleB .board svg { width: 2.65em; }
+  #boot .cog { right: 0.12em; top: 0.7em; width: 0.6em; height: 0.6em; }
+  #boot .cog svg { width: 0.36em; height: 0.36em; }
+  #boot .postW { top: 2.1em; }
+  #boot .post { width: 0.3em; margin-left: -0.15em; }
+  #boot .plank { width: 2.56em; height: 0.8em; gap: 0.12em; padding: 0 0.12em 0 0.08em; }
+  #boot .plank .t { font-size: 0.27em; }
+  #boot .plank .disc { width: 0.6em; height: 0.6em; }
+  #boot .plank.main { width: 3.6em; height: 1.2em; margin-left: -1.8em; padding: 0 0.12em 0 0.1em; }
+  #boot .plank.main .disc, #boot .plank.main .go { width: 0.92em; height: 0.92em; }
+  #boot .plank.main .go svg { width: 0.5em; height: 0.5em; }
+  #boot .plank.main .t { font-size: 0.34em; }
+  #boot .plank.p1 { left: 0.14em; top: 1.86em; }
+  #boot .plank.p2 { left: 1.2em; top: 2.86em; }
+  #boot .plank.p3 { left: 0.14em; top: 3.86em; }
+  #boot .panel { width: 3.6em; margin-left: -1.8em; top: 1em; padding: 0.22em 0.16em 0.26em; }
+  #boot .panel .rope.l { left: 0.6em; } #boot .panel .rope.r { right: 0.6em; }
+  #boot .panel button { width: 0.98em; height: 0.98em; border-radius: 0.18em; } #boot .panel button svg { width: 0.68em; height: 0.68em; }
+  #boot .panel button.small { width: 0.86em; height: 0.86em; } #boot .panel button.small svg { width: 0.54em; height: 0.54em; }
+  #boot .panel .row { gap: 0.14em; }
+  #boot .signs { font-size: min(100vw / 3.9, 100vh / 7.4); }
+  #boot .sg { width: 0.7em; margin-left: -0.35em; height: calc(var(--h) * 0.85); }
+  #boot .sg .face { width: 0.7em; height: 0.62em; border-radius: 0.12em; border-width: 0.04em; box-shadow: 0 0.05em 0 #22303c, 0 0 0.4em 0.06em rgba(255,210,120,0.4); }
+  #boot .sg .face svg { width: 0.44em; height: 0.44em; }
+  #boot .sg .stick { width: 0.14em; border-width: 0.035em; }
+  #boot .sg .puff { width: 0.3em; height: 0.3em; margin-left: -0.4em; } #boot .sg .puff + .puff { width: 0.26em; height: 0.26em; margin-left: 0.1em; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #boot .stars i, #boot .shim, #boot .flies i, #boot .title, #boot .pick, #boot .bob, #boot .wave, #boot .tail, #boot .isle .win { animation: none !important; }
+  #boot .titleB .sw, #boot .plank.main .go { animation: none; }
 }
-/* the wardrobe hides everything else on the page; the loading screen must stay on top until it fades */
-html body.dressing > div#boot#boot { visibility: visible !important; }
-/* start page: continue / new game */
-#boot .pick .disc { position: relative; }
-#boot .pick .badgeP { position: absolute; right: -4%; bottom: -2%; width: 34%; }
-#boot .pick .badgeP svg, #boot .pick .ring { display: block; width: 100%; height: auto; }
-#boot .pick .ring { position: absolute; inset: -9px; width: calc(100% + 18px); height: calc(100% + 18px); pointer-events: none; }
-#boot .pick.hold { touch-action: none; -webkit-touch-callout: none; }
-#boot .pick .ring { opacity: 0; } #boot .pick.press .ring { opacity: 1; }
 
-/* the sandbox pick: a bit smaller, so three fit side by side on a phone */
-#boot .pick.sbx .disc { width: clamp(100px, 17vh, 160px); height: clamp(100px, 17vh, 160px); background: radial-gradient(circle at 50% 35%, #fffaf0, #eaf4ff 70%, #c9def0); }
-#boot .picks.three .pick + .pick + .pick { animation-delay: -0.9s; }
-#boot .picks.four .pick + .pick + .pick + .pick { animation-delay: -1.5s; }
-@media (orientation: portrait) {
-  #boot .picks.three { gap: clamp(8px, 3vw, 40px); }
-  #boot .picks.three .pick.main .disc { width: min(34vw, 24vh, 230px); height: min(34vw, 24vh, 230px); }
-  #boot .picks.three .pick .disc { width: min(26vw, 18vh, 170px); height: min(26vw, 18vh, 170px); }
-  /* four picks: two rows of two on a phone held upright */
-  #boot .picks.four { flex-wrap: wrap; justify-content: center; margin: 0 auto; max-width: 96vw; }
-  #boot .picks.four .pick.main .disc, #boot .picks.four .pick .disc { width: min(34vw, 17vh, 180px); height: min(34vw, 17vh, 180px); }
-}
 </style>
 </head>
 <body>
-<div id="boot" class="isDusk isStart"></div>
+<div id="boot" class="isStart"><div class="bg night"></div><div class="bg dusk"></div></div>
 <script>
-/* Pips boot scene: draws the island, sky, Pip and the pet into #boot. Used by the start page and the loading screen. */
-(function () {
-  var INK = '#22303c';
-  var AVO = {
-    skin: ['#f6d3b8', '#e8b48f', '#c98b62', '#9a6440', '#6b4430'],
-    hc: ['#3a2a22', '#7a4a2a', '#e0b45a', '#c4562e', '#22232a', '#d9d4cc', '#e889b5', '#6aa0e0'],
-    sh: ['#e9684a', '#1f6a80', '#e0a646', '#3f7d62', '#f0907a', '#7b5ea7', '#fff6e4', '#22303c'],
-    bc: ['#2e4a7a', '#7d5e4e', '#22303c', '#3f7d62', '#e889b5', '#e0a646', '#d9443a'],
-    sc: ['#3a3433', '#e9684a', '#1f6a80', '#f2c14a', '#3f7d62', '#e889b5', '#fff6e4']
-  };
-  function readAv() {
-    var a = null; try { a = JSON.parse(localStorage.getItem('pips-avatar') || 'null'); } catch (e) {}
-    if (!a || typeof a !== 'object') a = {};
-    var d = { skin: 1, hs: 6, hc: 1, ts: 0, sh: 0, bs: 0, bc: 0, ss: 0, sc: 0 };
-    for (var k in d) if (!(a[k] >= 0)) a[k] = d[k];
-    return a;
-  }
-  function readPet() {
-    try { var s = JSON.parse(localStorage.getItem('pip-farm-care-v1') || 'null'); if (s && ['dog', 'cat', 'wolf', 'bear', 'none'].indexOf(s.pet) >= 0) return s.pet; /* 'none': no pet walks along */ } catch (e) {}
-    return 'dog';
-  }
-  function pick(arr, i) { return arr[i] || arr[0]; }
-
-  /* Pip, seen slightly from the side, walking to the right */
-  function pipSVG(av, waving) {
-    var skin = pick(AVO.skin, av.skin), hc = pick(AVO.hc, av.hc), sh = pick(AVO.sh, av.sh), bc = pick(AVO.bc, av.bc), sc = pick(AVO.sc, av.sc), hs = av.hs | 0;
-    var s = '<svg viewBox="0 0 64 96" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">';
-    /* hair that hangs behind the head */
-    if (hs === 1) s += '<path d="M14 26 C12 40 14 48 19 52 H45 C50 48 52 40 50 26 Z" fill="' + hc + '"/>';
-    if (hs === 2) s += '<circle cx="12" cy="30" r="6" fill="' + hc + '"/><circle cx="52" cy="30" r="6" fill="' + hc + '"/>';
-    if (hs === 3) s += '<circle cx="32" cy="7" r="7" fill="' + hc + '"/>';
-    if (av.ts === 2) s += '<path d="M18 40 C14 34 16 26 22 24 H42 C48 26 50 34 46 40 Z" fill="' + sh + '"/>';
-    /* legs and shoes */
-    if (av.bs === 1) s += '<rect x="22" y="70" width="8" height="15" rx="3" fill="' + skin + '"/><rect x="34" y="70" width="8" height="15" rx="3" fill="' + skin + '"/><path d="M19 64 H45 V75 H19 Z" fill="' + bc + '"/>';
-    else if (av.bs === 2) s += '<rect x="22" y="72" width="8" height="13" rx="3" fill="' + skin + '"/><rect x="34" y="72" width="8" height="13" rx="3" fill="' + skin + '"/><path d="M20 62 H44 L48 78 H16 Z" fill="' + bc + '"/>';
-    else s += '<rect x="22" y="64" width="8" height="21" rx="3" fill="' + bc + '"/><rect x="34" y="64" width="8" height="21" rx="3" fill="' + bc + '"/>';
-    var boot = av.ss === 1 ? 7 : 4;
-    s += '<path d="M20 ' + (87 - boot) + ' H30 V85 C33 85 35 87 35 90 H20 Z" fill="' + sc + '"/><path d="M33 ' + (87 - boot) + ' H43 V85 C46 85 48 87 48 90 H33 Z" fill="' + sc + '"/>';
-    /* jacket */
-    s += '<path d="M17 50 C17 44 21 41 26 41 H38 C43 41 47 44 47 50 V69 C47 71 46 72 44 72 H20 C18 72 17 71 17 69 Z" fill="' + sh + '"/>';
-    if (av.ts === 1) s += '<path d="M18 52 H46 M18 59 H46 M18 66 H46" stroke="#fff6e4" stroke-width="3" opacity="0.7"/><path d="M17 50 C17 44 21 41 26 41 H38 C43 41 47 44 47 50 V69 C47 71 46 72 44 72 H20 C18 72 17 71 17 69 Z" fill="none"/>';
-    else s += '<path d="M32 43 V71" stroke-width="2"/>';
-    /* arms */
-    s += '<path d="M18 47 C13 52 12 58 14 63" fill="none" stroke="' + INK + '" stroke-width="8"/><path d="M18 47 C13 52 12 58 14 63" fill="none" stroke="' + sh + '" stroke-width="4"/><circle cx="14" cy="65" r="3.6" fill="' + skin + '"/>';
-    if (waving) s += '<g class="wave"><path d="M46 47 C52 42 54 36 54 30" fill="none" stroke="' + INK + '" stroke-width="8"/><path d="M46 47 C52 42 54 36 54 30" fill="none" stroke="' + sh + '" stroke-width="4"/><circle cx="54" cy="27" r="3.8" fill="' + skin + '"/></g>';
-    else s += '<path d="M46 47 C51 52 52 58 50 63" fill="none" stroke="' + INK + '" stroke-width="8"/><path d="M46 47 C51 52 52 58 50 63" fill="none" stroke="' + sh + '" stroke-width="4"/><circle cx="50" cy="65" r="3.6" fill="' + skin + '"/>';
-    /* head */
-    s += '<circle cx="32" cy="25" r="17" fill="' + skin + '"/>';
-    s += '<ellipse cx="25" cy="31" rx="3.4" ry="2.2" fill="#f2a08e" stroke="none" opacity="0.8"/><ellipse cx="41" cy="31" rx="3.4" ry="2.2" fill="#f2a08e" stroke="none" opacity="0.8"/>';
-    s += '<circle cx="27" cy="26" r="2.2" fill="' + INK + '" stroke="none"/><circle cx="38" cy="26" r="2.2" fill="' + INK + '" stroke="none"/><path d="M29 33 Q32.5 36 36 33" fill="none" stroke-width="2.2"/>';
-    /* hair or hat on top */
-    if (hs === 6) s += '<path d="M16 24 C15 15 22 12 32 12 C42 12 49 15 48 24 C44 19 38 18 32 18 C26 18 20 19 16 24 Z" fill="' + hc + '"/><path d="M15 18 C15 2 49 2 49 18 Z" fill="#e0a646"/><rect x="14" y="14" width="36" height="7" rx="3.5" fill="#f2c14a"/><circle cx="32" cy="2" r="4.5" fill="#fff6e4"/>';
-    else if (hs === 5) s += '<path d="M15 22 C15 7 49 7 49 22 Z" fill="' + sh + '"/><path d="M45 20 H59 C59 23 56 24 52 24 H45 Z" fill="' + sh + '"/><path d="M15 22 H49" />';
-    else if (hs === 4) s += '<g fill="' + hc + '"><circle cx="18" cy="19" r="6"/><circle cx="25" cy="12" r="6.5"/><circle cx="33" cy="10" r="6.5"/><circle cx="41" cy="13" r="6.5"/><circle cx="47" cy="20" r="5.5"/></g>';
-    else s += '<path d="M15 26 C12 6 52 6 49 26 C46 16 39 14 32 14 C25 14 18 17 15 26 Z" fill="' + hc + '"/>';
-    return s + '</g></svg>';
-  }
-
-  /* the pet, walking to the right (or sitting on the start page) */
-  var PETS = {
-    dog: { c: '#e0a24a', d: '#b8772e', ear: 'flop', tail: 'up', collar: '#d9443a', muz: '#f2cf94' },
-    cat: { c: '#f0a25a', d: '#c47a36', ear: 'point', tail: 'curl', collar: '#1f6a80', muz: '#fbe3c4' },
-    wolf: { c: '#9aa2ae', d: '#6e7684', ear: 'point', tail: 'bush', collar: '#3f7d62', muz: '#eef0f2' },
-    bear: { c: '#9a6440', d: '#6e4428', ear: 'round', tail: 'stub', collar: '#e0a646', muz: '#d8b088' }
-  };
-  function petSVG(kind) {
-    var p = PETS[kind] || PETS.dog;
-    var s = '<svg viewBox="0 0 80 58" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">';
-    if (p.tail === 'up') s += '<path class="tail" d="M16 30 C8 26 6 18 9 12" fill="none" stroke="' + INK + '" stroke-width="8"/><path class="tail" d="M16 30 C8 26 6 18 9 12" fill="none" stroke="' + p.c + '" stroke-width="4"/>';
-    if (p.tail === 'curl') s += '<path class="tail" d="M16 30 C4 28 4 12 12 10" fill="none" stroke="' + INK + '" stroke-width="7"/><path class="tail" d="M16 30 C4 28 4 12 12 10" fill="none" stroke="' + p.c + '" stroke-width="3.4"/>';
-    if (p.tail === 'bush') s += '<path class="tail" d="M18 30 C6 32 2 24 4 18 C10 22 14 22 18 24 Z" fill="' + p.c + '"/>';
-    if (p.tail === 'stub') s += '<circle cx="15" cy="30" r="4" fill="' + p.c + '"/>';
-    s += '<rect x="20" y="38" width="7" height="15" rx="3" fill="' + p.d + '"/><rect x="46" y="38" width="7" height="15" rx="3" fill="' + p.d + '"/>';
-    s += '<ellipse cx="36" cy="34" rx="22" ry="12" fill="' + p.c + '"/>';
-    s += '<rect x="26" y="38" width="7" height="15" rx="3" fill="' + p.c + '"/><rect x="52" y="38" width="7" height="15" rx="3" fill="' + p.c + '"/>';
-    /* head */
-    var hx = 60, hy = 20;
-    if (p.ear === 'point') s += '<path d="M' + (hx - 10) + ' ' + (hy - 6) + ' L' + (hx - 8) + ' ' + (hy - 20) + ' L' + (hx - 1) + ' ' + (hy - 10) + ' Z" fill="' + p.c + '"/><path d="M' + (hx + 3) + ' ' + (hy - 10) + ' L' + (hx + 9) + ' ' + (hy - 20) + ' L' + (hx + 12) + ' ' + (hy - 5) + ' Z" fill="' + p.c + '"/>';
-    if (p.ear === 'round') s += '<circle cx="' + (hx - 8) + '" cy="' + (hy - 10) + '" r="5.5" fill="' + p.c + '"/><circle cx="' + (hx + 9) + '" cy="' + (hy - 10) + '" r="5.5" fill="' + p.c + '"/>';
-    s += '<circle cx="' + hx + '" cy="' + hy + '" r="13" fill="' + p.c + '"/>';
-    s += '<ellipse cx="' + (hx + 9) + '" cy="' + (hy + 5) + '" rx="8" ry="6" fill="' + p.muz + '"/><circle cx="' + (hx + 15) + '" cy="' + (hy + 3) + '" r="2.6" fill="' + INK + '"/>';
-    if (p.ear === 'flop') s += '<path d="M' + (hx - 9) + ' ' + (hy - 9) + ' C' + (hx - 17) + ' ' + (hy - 4) + ' ' + (hx - 15) + ' ' + (hy + 8) + ' ' + (hx - 9) + ' ' + (hy + 10) + ' C' + (hx - 5) + ' ' + (hy + 4) + ' ' + (hx - 4) + ' ' + (hy - 4) + ' ' + (hx - 9) + ' ' + (hy - 9) + ' Z" fill="' + p.d + '"/>';
-    s += '<circle cx="' + (hx + 4) + '" cy="' + (hy - 2) + '" r="2" fill="' + INK + '" stroke="none"/>';
-    s += '<path d="M' + (hx - 9) + ' ' + (hy + 9) + ' Q' + (hx - 1) + ' ' + (hy + 15) + ' ' + (hx + 6) + ' ' + (hy + 11) + '" fill="none" stroke="' + p.collar + '" stroke-width="4"/>';
-    return s + '</g></svg>';
-  }
-
-  var ISLE = '<svg viewBox="0 0 1000 250" aria-hidden="true"><defs><filter id="bGl" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="6"/></filter></defs>'
-    + '<g stroke="#121a30" stroke-width="3" stroke-linejoin="round">'
-    /* island */
-    + '<path d="M30 250 C80 196 220 168 360 160 C520 150 700 152 830 170 C900 182 950 214 980 250 Z" fill="#9a8a78"/>'
-    + '<path d="M60 236 C120 186 250 160 380 154 C530 146 700 146 820 162 C880 172 920 196 950 228 C820 214 560 210 300 216 C200 220 110 228 60 236 Z" fill="#2f5c48"/>'
-    /* far trees */
-    + '<path d="M120 196 v-24 M150 186 v-30 M880 196 v-26" stroke="#3a2a22" stroke-width="5"/>'
-    + '<circle cx="120" cy="166" r="20" fill="#24493d"/><circle cx="150" cy="150" r="26" fill="#2a5444"/><circle cx="880" cy="166" r="24" fill="#24493d"/>'
-    /* barn */
-    + '<path d="M230 196 V146 L265 120 L300 146 V196 Z" fill="#8c3c36"/><path d="M222 150 L265 114 L308 150" fill="none" stroke="#e8dccb" stroke-width="5"/>'
-    + '<rect x="252" y="164" width="26" height="32" fill="#3a2230"/><path d="M252 164 L278 196 M278 164 L252 196" stroke="#e8dccb" stroke-width="3"/>'
-    /* cottage */
-    + '<rect x="560" y="76" width="16" height="34" fill="#6e5a50"/>'
-    + '<path d="M500 190 V128 H640 V190 Z" fill="#c9b494"/><path d="M486 134 L570 82 L654 134 Z" fill="#a8483e"/>'
-    + '<rect x="555" y="152" width="26" height="38" rx="4" fill="#5a3a2e"/>'
-    + '<g class="win"><rect x="515" y="144" width="26" height="22" rx="3" fill="#ffd27a" filter="url(#bGl)" stroke="none" opacity="0.9"/><rect x="598" y="144" width="26" height="22" rx="3" fill="#ffd27a" filter="url(#bGl)" stroke="none" opacity="0.9"/></g>'
-    + '<rect x="515" y="144" width="26" height="22" rx="3" fill="#ffd98c"/><rect x="598" y="144" width="26" height="22" rx="3" fill="#ffd98c"/>'
-    + '<path d="M528 144 V166 M515 155 H541 M611 144 V166 M598 155 H624" stroke-width="2.5"/>'
-    + '<circle cx="577" cy="171" r="2" fill="#ffd27a" stroke="none"/>'
-    /* apple tree */
-    + '<path d="M700 192 v-34" stroke="#3a2a22" stroke-width="7"/><circle cx="700" cy="140" r="30" fill="#2f6a4a"/>'
-    + '<g stroke-width="2"><circle cx="688" cy="134" r="4.5" fill="#d9443a"/><circle cx="710" cy="146" r="4.5" fill="#d9443a"/><circle cx="702" cy="124" r="4.5" fill="#d9443a"/></g>'
-    /* tent */
-    + '<path d="M760 200 L795 152 L830 200 Z" fill="#d9c8a4"/><path d="M795 152 V200" stroke-width="2.5"/><path d="M795 152 V136 L812 142 L795 148" fill="#e9684a"/>'
-    /* fence */
-    + '<path d="M330 198 H470 M330 186 H470" stroke="#b9a48a" stroke-width="4"/><path d="M340 180 v22 M370 180 v22 M400 180 v22 M430 180 v22 M460 180 v22" stroke="#b9a48a" stroke-width="5"/>'
-    + '</g></svg>';
-
-  var GROUND = '<svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="bGr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f5a40"/><stop offset="1" stop-color="#162a22"/></linearGradient></defs>'
-    + '<path d="M0 34 C120 14 240 22 360 30 C500 40 640 18 780 22 C880 25 950 32 1000 28 V200 H0 Z" fill="url(#bGr)"/>'
-    + '<path d="M0 34 C120 14 240 22 360 30 C500 40 640 18 780 22 C880 25 950 32 1000 28" fill="none" stroke="#5a8a5a" stroke-width="5"/>'
-    + '<path d="M-10 154 C200 128 420 150 600 138 C760 128 900 140 1010 132 V156 C900 164 760 154 600 162 C420 174 200 152 -10 178 Z" fill="#7a644e" opacity="0.9"/>'
-    + '</g></svg>';
-  GROUND = GROUND.replace('</g></svg>', '</svg>');
-
-  var LAMP = '<svg viewBox="0 0 26 78" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"><rect x="11" y="28" width="4" height="50" fill="#5a4030"/><path d="M5 10 H21 V28 H5 Z" fill="#3a3550"/><path d="M3 10 L13 2 L23 10 Z" fill="#2a2a3a"/><path d="M4 28 H22" stroke-width="3.4"/></g></svg>';
-  var GATE = '<svg viewBox="0 0 80 90" aria-hidden="true"><g stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"><rect x="6" y="20" width="10" height="70" fill="#8a6a4e"/><rect x="64" y="20" width="10" height="70" fill="#8a6a4e"/><path d="M4 24 Q40 0 76 24 V30 Q40 8 4 30 Z" fill="#a8483e"/><path d="M16 50 H64 M16 70 H64 M28 50 V86 M40 50 V86 M52 50 V86" stroke="#c9a77a" stroke-width="5"/><path d="M16 50 H64 M16 70 H64" fill="none"/></g></svg>';
-  var HEART = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40 C6 28 6 12 16 10 C20 9 23 12 24 15 C25 12 28 9 32 10 C42 12 42 28 24 40 Z" fill="#e9684a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/></svg>';
-
-  function title() {
-    return '<svg viewBox="0 0 760 240" role="img" aria-label="Pips gård"><defs><linearGradient id="bTi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#ffe9b0"/><stop offset="1" stop-color="#f6c76a"/></linearGradient>'
-      + '<path id="bArc" d="M70 200 Q380 40 690 200"/></defs>'
-      + '<g font-family="Fredoka, \'Trebuchet MS\', system-ui, sans-serif" font-weight="700" font-size="124" text-anchor="middle" letter-spacing="2">'
-      + '<text fill="#22303c" stroke="#22303c" stroke-width="22" stroke-linejoin="round" transform="translate(0 10)"><textPath href="#bArc" startOffset="50%">Pips gård</textPath></text>'
-      + '<text fill="url(#bTi)" stroke="#22303c" stroke-width="14" stroke-linejoin="round" paint-order="stroke"><textPath href="#bArc" startOffset="50%">Pips gård</textPath></text></g>'
-      /* a sprout and a little heart */
-      + '<g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M380 92 V62" fill="none"/><path d="M380 72 C364 70 356 56 360 46 C372 48 380 58 380 72 Z" fill="#74a857"/><path d="M380 66 C392 60 404 46 400 36 C388 38 380 50 380 66 Z" fill="#8fc46a"/></g>'
-      + '<path d="M694 70 C676 58 676 44 686 42 C690 41 693 44 694 47 C695 44 698 41 702 42 C712 44 712 58 694 70 Z" fill="#e9684a" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/>'
-      + '<g fill="#fff1b8"><path d="M78 70 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M640 18 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/></g></svg>';
-  }
-
-  /* repeatable random so the start page and the loading screen show the same stars */
-  function rnd(seed) { return function () { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }; }
-
-  function build(el, mode) {
-    var r = rnd(7), h = '';
-    h += '<div class="sky"></div><div class="dusk"></div><div class="stars">';
-    for (var i = 0; i < 70; i++) { var c = r() < 0.12 ? ' class="b"' : r() < 0.5 ? ' class="s"' : ''; h += '<i' + c + ' style="left:' + (r() * 100).toFixed(1) + '%;top:' + (Math.pow(r(), 1.3) * 100).toFixed(1) + '%;animation-delay:-' + (r() * 3.2).toFixed(2) + 's"></i>'; }
-    h += '</div><div class="moon"></div><div class="sun"></div><div class="sea">';
-    for (i = 0; i < 9; i++) h += '<i class="shim" style="left:' + (5 + r() * 88).toFixed(1) + '%;top:' + (10 + r() * 55).toFixed(1) + '%;width:' + (24 + r() * 50 | 0) + 'px;animation-delay:-' + (r() * 4).toFixed(2) + 's"></i>';
-    h += '</div><div class="isle">' + ISLE + '</div><div class="title">' + title() + '</div><div class="ground">' + GROUND;
-    h += '<div class="flies">';
-    for (i = 0; i < 9; i++) h += '<i style="left:' + (4 + r() * 92).toFixed(1) + '%;top:' + (r() * 70).toFixed(1) + '%;animation-delay:-' + (r() * 7).toFixed(2) + 's;animation-duration:' + (6 + r() * 4).toFixed(1) + 's"></i>';
-    h += '</div></div>';
-    el.innerHTML = h;
-    return { av: readAv(), pet: readPet() };
-  }
-
-  window.PipsScene = { build: build, pipSVG: pipSVG, petSVG: petSVG, LAMP: LAMP, GATE: GATE, HEART: HEART };
-})();
-
 (function () {
   var FARM = '<svg viewBox="0 0 120 100" aria-hidden="true"><path d="M14 86 V44 L40 26 L66 44 V86 Z" fill="#e9684a" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/><path d="M8 48 L40 22 L72 48" fill="none" stroke="#fff6e4" stroke-width="5" stroke-linecap="round"/><rect x="30" y="58" width="20" height="28" fill="#22303c"/><path d="M30 58 L50 86 M50 58 L30 86" stroke="#fff6e4" stroke-width="3"/><ellipse cx="92" cy="70" rx="20" ry="15" fill="#f4b0a2" stroke="#22303c" stroke-width="3.5"/><ellipse cx="104" cy="72" rx="7" ry="5" fill="#e88f80" stroke="#22303c" stroke-width="3"/><circle cx="96" cy="64" r="2.5" fill="#22303c"/><path d="M84 56 l4 -9 l6 7" fill="#f4b0a2" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path d="M80 84 v6 M100 84 v6" stroke="#22303c" stroke-width="4" stroke-linecap="round"/><path d="M88 22 C76 12 82 2 88 8 C94 2 100 12 88 22 Z" fill="#e9684a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/></svg>';
-  var el = document.getElementById('boot'), me = PipsScene.build(el, 'start');
+  var el = document.getElementById('boot');
   var v = ''; try { v = localStorage.getItem('pipsVer') || ''; } catch (e) {}
   var q = v ? '?v=' + encodeURIComponent(v) : '';
   var KEY = 'pip-farm-care-v1', has = false;
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); has = !!(sv && sv.v === 1); } catch (e) {}
-  var PLAY = '<span class="badgeP"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#74a857" stroke="#22303c" stroke-width="4"/><path d="M19 14 L35 24 L19 34 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3.5" stroke-linejoin="round"/></svg></span>';
+  var PLAY = '<span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/></svg></span>';
+  var TITLE = '<svg viewBox="0 0 760 240" role="img" aria-label="Pips gård"><defs><linearGradient id="bTi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#ffe9b0"/><stop offset="1" stop-color="#f6c76a"/></linearGradient>'
+    + '<path id="bArc" d="M70 200 Q380 40 690 200"/></defs>'
+    + '<g font-family="Fredoka, \'Trebuchet MS\', system-ui, sans-serif" font-weight="700" font-size="124" text-anchor="middle" letter-spacing="2">'
+    + '<text fill="#22303c" stroke="#22303c" stroke-width="22" stroke-linejoin="round" transform="translate(0 10)"><textPath href="#bArc" startOffset="50%">Pips gård</textPath></text>'
+    + '<text fill="url(#bTi)" stroke="#22303c" stroke-width="14" stroke-linejoin="round" paint-order="stroke"><textPath href="#bArc" startOffset="50%">Pips gård</textPath></text></g>'
+    + '<g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M380 92 V62" fill="none"/><path d="M380 72 C364 70 356 56 360 46 C372 48 380 58 380 72 Z" fill="#74a857"/><path d="M380 66 C392 60 404 46 400 36 C388 38 380 50 380 66 Z" fill="#8fc46a"/></g>'
+    + '<path d="M694 70 C676 58 676 44 686 42 C690 41 693 44 694 47 C695 44 698 41 702 42 C712 44 712 58 694 70 Z" fill="#e9684a" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/>'
+    + '<g fill="#fff1b8"><path d="M78 70 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M640 18 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/></g></svg>';
+  var COG = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#fffaf0" stroke-width="4.5" stroke-linecap="round"><circle cx="24" cy="24" r="7"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></svg>';
   var SPROUT = '<svg viewBox="0 0 120 100" aria-hidden="true"><g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M22 84 C30 66 90 66 98 84 Z" fill="#8a6a4e"/><path d="M60 72 V40" fill="none"/><path d="M60 52 C42 50 32 34 36 22 C50 24 60 36 60 52 Z" fill="#74a857"/><path d="M60 44 C74 38 88 22 84 10 C70 12 60 26 60 44 Z" fill="#8fc46a"/></g><g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M96 34 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/><path d="M24 30 l2.5 5.5 l5.5 2.5 l-5.5 2.5 l-2.5 5.5 l-2.5 -5.5 l-5.5 -2.5 l5.5 -2.5 z"/></g></svg>';
   /* the sandbox: a rainbow over a pig, a cow and a hen, the whole farm there to play with */
   var RAINBOW = '<svg viewBox="0 0 120 100" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M14 66 A46 46 0 0 1 106 66" stroke="#e9684a"/><path d="M21 66 A39 39 0 0 1 99 66" stroke="#f2c14a"/><path d="M28 66 A32 32 0 0 1 92 66" stroke="#74a857"/><path d="M35 66 A25 25 0 0 1 85 66" stroke="#5a9fc4"/></g>'
@@ -338,23 +195,42 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
   if (last !== 'isle.html') last = 'bondgard.html';
   if (last === 'isle.html') has = true;
   var lastQ = last + q, lastPic = last === 'isle.html' ? ISLES : FARM;
-  var picks = has
-    ? '<a class="pick main" data-go="go" href="' + lastQ + '" aria-label="Fortsätt spela"><span class="disc">' + lastPic + PLAY + '</span>Fortsätt</a>'
-      + '<a class="pick hold" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel: håll inne"><span class="disc">' + SPROUT + RING + '</span>Nytt spel</a>'
-    : '<a class="pick main" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel"><span class="disc">' + SPROUT + PLAY + '</span>Nytt spel</a>';
-  /* the sandbox has its own save, so it never touches the farm above */
-  picks += '<a class="pick sbx" data-go="go" href="bondgard.html?sandbox=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Sandlåda: allt är redan köpt"><span class="disc">' + RAINBOW + '</span>Sandlåda</a>';
-  /* the whole island from the start: its own save too (isle.html?open=1, rules.js) */
-  picks += '<a class="pick sbx" data-go="go" href="isle.html?open=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Hela ön: alla öar är redan öppna"><span class="disc">' + ISLES + '</span>Hela ön</a>';
-  el.insertAdjacentHTML('beforeend', '<div class="stand">' + (me.pet === 'none' ? '' : '<div class="who pet" style="width:clamp(60px,11vh,96px)">' + PipsScene.petSVG(me.pet) + '</div>') + '<div class="who pip" style="width:clamp(54px,10vh,86px)">' + PipsScene.pipSVG(me.av, true) + '</div></div><nav class="picks three' + (has ? ' four' : '') + '">' + picks + '</nav>');
+  var sub = v ? '&v=' + encodeURIComponent(v) : '';
+  function plank(cls, go, href, label, pic, text, extra) { return '<a class="plank wood ' + cls + '" data-go="' + go + '" href="' + href + '" aria-label="' + label + '"><span class="disc">' + pic + (extra || '') + '</span><span class="t">' + text + '</span>' + (cls.indexOf('main') >= 0 ? PLAY : '') + '</a>'; }
+  var list = has
+    ? [plank('main', 'go', lastQ, 'Fortsätt spela', lastPic, 'Fortsätt'), ['hold', 'new', 'bondgard.html' + q, 'Nytt spel: håll inne', SPROUT, 'Nytt spel', RING]]
+    : [plank('main', 'new', 'bondgard.html' + q, 'Nytt spel', SPROUT, 'Nytt spel')];
+  /* the sandbox and the whole island have their own saves, so they never touch the main game above */
+  list.push(['', 'go', 'bondgard.html?sandbox=1' + sub, 'Sandlåda: allt är redan köpt', RAINBOW, 'Sandlåda']);
+  list.push(['', 'go', 'isle.html?open=1' + sub, 'Hela ön: alla öar är redan öppna', ISLES, 'Hela ön']);
+  var picks = list[0], n = 0;
+  list.slice(1).forEach(function (p) { n++; picks += plank('p' + n + (p[0] ? ' ' + p[0] : ''), p[1], p[2], p[3], p[4], p[5], p[6]); });
+
+  /* settings: pictures only. Graphics light / full / ultra (the game reads pips-gfx), full screen, look for a new version. */
+  var G1 = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 42 V26" fill="none"/><path d="M24 32 C14 31 9 22 11 15 C19 16 24 23 24 32 Z" fill="#74a857"/><path d="M24 27 C32 24 39 15 37 8 C29 9 24 17 24 27 Z" fill="#8fc46a"/></svg>';
+  var G2 = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M21 44 V30 H27 V44 Z" fill="#7d5e4e"/><circle cx="24" cy="19" r="14" fill="#8fc46a"/></svg>';
+  var G3 = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M19 44 V32 H25 V44 Z" fill="#7d5e4e"/><circle cx="22" cy="22" r="13" fill="#8fc46a"/><g fill="#f2c14a" stroke-width="2"><path d="M39 4 l2.5 5.5 l5.5 2.5 l-5.500 2.500 l-2.500 5.500 l-2.500 -5.500 l-5.500 -2.500 l5.500 -2.500 z"/><path d="M40 28 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2 z"/><path d="M8 3 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2 z"/></g></svg>';
+  var FULL = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#22303c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18 V8 H18 M30 8 H40 V18 M40 30 V40 H30 M18 40 H8 V30"/></svg>';
+  var UPD = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#22303c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M40 24 A16 16 0 1 1 34 11.500"/><path d="M36 3 V13 H26"/></svg>';
+  var OK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var panel = '<div class="scrim"></div><div class="panel wood" role="dialog" aria-label="Inställningar" aria-hidden="true"><i class="rope l"></i><i class="rope r"></i><h2>Grafik</h2>'
+    + '<div class="row"><button type="button" data-gfx="low" aria-label="Grafik: lätt">' + G1 + '</button><button type="button" data-gfx="full" aria-label="Grafik: vanlig">' + G2 + '</button><button type="button" data-gfx="ultra" aria-label="Grafik: finast">' + G3 + '</button></div>'
+    + '<div class="row"><button type="button" class="small" data-do="full" aria-label="Helskärm" hidden>' + FULL + '</button><button type="button" class="small" data-do="upd" aria-label="Sök uppdatering" hidden>' + UPD + '</button><button type="button" class="small ok" data-do="close" aria-label="Klar">' + OK + '</button></div></div>';
+
+  el.insertAdjacentHTML('beforeend', '<div class="stage"><div class="titleB"><div class="sw"><i class="rope l"></i><i class="rope r"></i><div class="board wood">' + TITLE + '</div></div></div>'
+    + '<button type="button" class="cog wood" aria-label="Inställningar"><i class="rope"></i>' + COG + '</button>'
+    + '<nav class="postW"><i class="post"></i>' + picks + '</nav>' + panel + '</div>');
+
   var going = false;
+  /* a pick was pressed: the signpost sinks into the ground, the title is pulled up and the evening turns to night; then the game opens and its signs pop up */
   function go(a) {
     if (going) return; going = true;
     if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); localStorage.removeItem('pips-last'); } catch (e) {} }
-    a.classList.add('press'); el.classList.add('toNight');
-    setTimeout(function () { location.href = a.href; }, 750);
+    a.classList.add('press');
+    setTimeout(function () { el.classList.add('leave', 'toNight'); }, 140);
+    setTimeout(function () { location.href = a.href; }, 1050);
   }
-  el.querySelectorAll('.pick').forEach(function (a) {
+  el.querySelectorAll('.plank').forEach(function (a) {
     if (!a.classList.contains('hold')) { a.addEventListener('click', function (e) { e.preventDefault(); go(a); }); return; }
     /* starting over wipes the farm, so it needs a 2 second hold while a ring fills */
     var arc = a.querySelector('.ring circle'), L = 2 * Math.PI * 46, t0 = 0, raf = 0;
@@ -362,12 +238,42 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     var tick = function () { if (!t0) return; var f = Math.min(1, (performance.now() - t0) / 2000); draw(f); if (f >= 1) { t0 = 0; go(a); return; } raf = requestAnimationFrame(tick); };
     var stop = function () { if (going) return; cancelAnimationFrame(raf); t0 = 0; draw(0); a.classList.remove('press'); };
     a.addEventListener('click', function (e) { e.preventDefault(); });
+    a.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     a.addEventListener('pointerdown', function (e) { e.preventDefault(); if (going) return; a.classList.add('press'); t0 = performance.now(); raf = requestAnimationFrame(tick); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { a.addEventListener(ev, stop); });
     a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(a); } });
   });
+
+  /* the settings board */
+  var pn = el.querySelector('.panel'), gb = [].slice.call(pn.querySelectorAll('[data-gfx]'));
+  function setOpen(on) { if (going) return; el.classList.toggle('setOpen', on); pn.setAttribute('aria-hidden', on ? 'false' : 'true'); }
+  function gfxShow() { var g = ''; try { g = localStorage.getItem('pips-gfx') || ''; } catch (e) {} gb.forEach(function (b) { b.classList.toggle('on', b.dataset.gfx === g); }); }
+  gfxShow();
+  el.querySelector('.cog').addEventListener('click', function () { setOpen(!el.classList.contains('setOpen')); });
+  el.querySelector('.scrim').addEventListener('click', function () { setOpen(false); });
+  gb.forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem('pips-gfx', b.dataset.gfx); localStorage.setItem('pips-gfx-by', 'hand'); } catch (e) {} gfxShow(); }); });
+  var fs = pn.querySelector('[data-do="full"]'), de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (req && !(navigator.standalone)) {
+    fs.hidden = false;
+    fs.addEventListener('click', function () { try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else req.call(de); } catch (e) {} });
+  }
+  var up = pn.querySelector('[data-do="upd"]'), host = location.hostname;
+  if (/github[.]io$/.test(host) || host === 'localhost' || host === '127.0.0.1') {
+    up.hidden = false;
+    up.addEventListener('click', function () {
+      if (up.classList.contains('busy')) return; up.classList.remove('fine'); up.classList.add('busy');
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var nv = String(j.v); try { localStorage.setItem('pipsVer', nv); } catch (e) {}
+        if (nv !== v) { setTimeout(function () { location.replace(location.pathname + '?v=' + encodeURIComponent(nv)); }, 500); return; }
+        up.classList.remove('busy'); up.classList.add('fine');
+      }).catch(function () { up.classList.remove('busy'); });
+    });
+  }
+  pn.querySelector('[data-do="close"]').addEventListener('click', function () { setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+
   /* coming back with the browser's back button shows the page as it was left */
-  window.addEventListener('pageshow', function (e) { if (e.persisted) { going = false; el.classList.remove('toNight'); el.querySelectorAll('.press').forEach(function (a) { a.classList.remove('press'); }); } });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { going = false; el.classList.remove('toNight', 'leave'); el.querySelectorAll('.press').forEach(function (a) { a.classList.remove('press'); }); } });
 })();
 </script>
 </body>
