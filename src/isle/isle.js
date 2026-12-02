@@ -340,7 +340,7 @@ function makeChest(x, z, tool, idx) {
 }
 function chestStep(c, dt) {
   if (c.pop > 0 && c.pop < 1) { c.pop = Math.min(1, c.pop + dt * 2.2); const s = c.pop < 0.7 ? c.pop / 0.7 * 1.15 : 1.15 - (c.pop - 0.7) / 0.3 * 0.15; c.g.scale.setScalar(s); }
-  if (!c.open && (c.mesa || null) === MS.on && Math.hypot(pip.position.x - c.x, pip.position.z - (c.z + 0.85)) < 0.9) {
+  if (!c.open && (c.mesa || null) === MS.on && (c.yAt === undefined || Math.abs(pip.position.y - c.yAt) < 0.4) && Math.hypot(pip.position.x - c.x, pip.position.z - (c.z + 0.85)) < 0.9) {
     c.open = 0.001; state.isle.chests[c.idx] = 1;
     if (typeof c.tool === 'string') { state.isle.tools[c.tool] = 1; c.sp.visible = true; foundIt(c.tool); }
     else { /* a treasure: what is inside floats up as counted pictures and goes straight to the counter */
@@ -642,7 +642,7 @@ function isleStep(dt) {
     if (n.box && n.st === 'ready') { tallPush(n); return; } /* tall grass is a wall, not a round thing (tall.js) */
     const dx = pip.position.x - n.x, dz = pip.position.z - n.z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { pip.position.x = n.x + dx / d * r; pip.position.z = n.z + dz / d * r; }
     const tx = target.x - n.x, tz = target.z - n.z, td = Math.hypot(tx, tz); if (td < r) { const k = td > 1e-4 ? (r + 0.05) / td : 0; target.x = n.x + (k ? tx * k : r + 0.05); target.z = n.z + (k ? tz * k : 0); } });
-  chests.forEach((c) => { if (c.gone) return; const dx = pip.position.x - c.x, dz = pip.position.z - c.z, d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-4) { pip.position.x = c.x + dx / d * 0.5; pip.position.z = c.z + dz / d * 0.5; } });
+  chests.forEach((c) => { if (c.gone || (c.yAt !== undefined && Math.abs(pip.position.y - c.g.position.y) > 0.4)) return; const dx = pip.position.x - c.x, dz = pip.position.z - c.z, d = Math.hypot(dx, dz); if (d < 0.5 && d > 1e-4) { pip.position.x = c.x + dx / d * 0.5; pip.position.z = c.z + dz / d * 0.5; } });
   /* work the nearest ready thing within reach */
   hitT -= dt; giveT -= dt; pickHintT -= dt;
   let best = null, bd = 9;

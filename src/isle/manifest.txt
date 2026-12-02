@@ -74,6 +74,8 @@ ice.js
 pushblock.js
 labmaps.js
 lab.js
+climbmaps.js
+climb.js
 marsh.js
 coral.js
 sunlagoon.js
