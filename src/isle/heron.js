@@ -5,15 +5,16 @@
    with hundreds of firefly lights. The lake cannot be walked: the heron carries Pip over and back, the long way round
    the tree. In the bay sit five frogs, big to small, each on its own pad and each with its own note. The fireflies show
    an order; stepping on the pads in that order makes the whole choir sing, the fireflies swirl up the willow and the
-   golden moon lily at its roots opens (the marsh's golden gift). A wrong frog only shakes its head and the
-   fireflies show the right next one; the tune so far is kept. From then on moon lilies bloom on every water of the marsh, and fireflies dance over
+   golden moon lily at its roots opens (the marsh's golden gift). A wrong frog shakes its head, the frogs hop,
+   and the fireflies show the order again. From then on moon lilies bloom on every water of the marsh, and fireflies dance over
    them at night.
    state.isle.heron: { open: 1 once the bud is paid, choir: 1 once the tune is sung }. HERON (rules.js) holds the places. */
 const HR = { shore: null, g: null, bird: null, at: 0, fly: 0, rot: 0, bow: 0, busy: null, openT: 0, pan: 0, frogs: [], prog: 0, demo: null, idle: 0, sing: null, on: -1, flies: null, sect: [], rip: [], lil: {}, lilNew: false, lilT: 0, lamps: 0, padT: 0 };
 const heronS = () => state.isle.heron || (state.isle.heron = {});
 const HERON_NOTE = [261.6, 329.6, 392, 440, 523.3], HERON_ORDER = [0, 2, 1, 3, 4], HERON_TUNE = [0, 2, 4, 2, 3, 4, 3, 1, 0, 2, 4];
-const HERON_FROG = [[2.0, '#4f9a3c'], [1.7, '#86c44a'], [1.45, '#3fae8c'], [1.2, '#c9d44a'], [1.0, '#e9903c']];
-const HERON_BAY = [-27.7, 39.9], HERON_Y = -0.33; /* the middle of the frogs' bay; how high a giant pad's top lies */
+const HERON_FROG = [[1.6, '#4f9a3c'], [1.45, '#86c44a'], [1.3, '#3fae8c'], [1.15, '#c9d44a'], [1.0, '#e9903c']];
+const HERON_IN = 0.5; /* how near a pad's middle Pip must come for its frog to count */
+const HERON_BAY = [-27.7, 39.9], HERON_Y = -0.22; /* the middle of the frogs' bay; how high a giant pad's top lies (2026-12-02: up from -0.33, so the sea's swell on full and ultra no longer washes over the pads) */
 const heronSide = (x, z) => (z > 30.4 && z < 44 && x > -35 && x < -21 ? 1 : 0); /* 1: on the isle's side of the lake */
 ISLE_ICON.heron = (x) => { const blob = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
   x.beginPath(); x.moveTo(-5, 8); x.lineTo(-5, 22); x.moveTo(1, 8); x.lineTo(2, 22); x.lineWidth = 2.6; x.stroke(); x.lineWidth = 3;
@@ -196,7 +197,7 @@ function heronFrog(k) {
 SECRET_FILL.r5 = function heronFill(A, fresh) {
   if (HR.g) return; const g = HR.g = new T.Group(); sc.add(g); const L = [], W = [], [tx, tz] = HERON.tree, R = (k, n) => hash(k, n + 8100); let q;
   /* the walking pads: the frogs' five and the causeway over the mouth of the bay */
-  HERON.pads.forEach((p, k) => { heronPad(W, p[0], p[1], k < 5 ? 0.74 + HERON_FROG[k][0] * 0.07 : 0.74 + R(k, 1) * 0.1, 8110 + k * 3, -0.345); });
+  HERON.pads.forEach((p, k) => { heronPad(W, p[0], p[1], k < 5 ? p[2] - 0.04 : 0.74 + R(k, 1) * 0.1, 8110 + k * 3, HERON_Y - 0.015); });
   /* small pads and lilies on the lake and the bay, clear of the big ones */
   let n = 0; for (let k = 0; k < 500 && n < 74; k++) { const x = -35.6 + R(k, 2) * 15.2, z = 30.4 + R(k, 3) * 13.4, d = gSdf(x, z); if (d < 0.4 || d > 3.4) continue; if (HERON.pads.some((p) => Math.hypot(x - p[0], z - p[1]) < p[2] + 0.2) || Math.hypot(x - HERON.bud[0], z - HERON.bud[1]) < 3.4) continue; n++;
     const r = 0.17 + R(k, 4) * 0.17; heronSmallPad(W, x, z, r, 8200 + k); if (R(k, 5) > 0.52) heronBloom(W, R(k, 6) > 0.5 ? 'pink' : 'white', 0.75 + R(k, 7) * 0.25, 0.2 + R(k, 8) * 0.1, x + 0.03, -0.4, z, 8300 + k * 60); }
@@ -216,7 +217,7 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
   { const P = []; [[-0.35, 0.25], [0.4, 0.2], [0.05, 0.5]].forEach(([dx, dz], k) => { q = new T.CylinderGeometry(0.3, 0.3, 0.025, 9, 1, false, k * 2, 5.6); q.translate(HERON_LILY[0] + dx, 0.03 + k * 0.012, HERON_LILY[1] + dz); P.push(fac(q, (cx, cy, cz, i) => tone('#5fae5a', i + k, 0.4), 9300 + k)); }); heronMesh(P, g, false); }
   HR.lilyGlow = new T.Sprite(new T.SpriteMaterial({ map: heronGlow(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })); HR.lilyGlow.position.set(HERON_LILY[0], 0.5, HERON_LILY[1]); HR.lilyGlow.scale.setScalar(2.4); g.add(HR.lilyGlow);
   /* the frogs, biggest in the west: each sits on the far side of its pad and looks out at us */
-  HR.frogs = HERON_FROG.map((F, k) => { const f = heronFrog(k), p = HERON.pads[k], dx = HERON_BAY[0] - p[0], dz = HERON_BAY[1] - p[1], l = Math.hypot(dx, dz), o = 0.36 + F[0] * 0.07; f.x = p[0] + dx / l * o; f.z = p[1] + dz / l * o; f.g.position.set(f.x, HERON_Y, f.z); f.g.rotation.y = clamp((HERON_BAY[0] - f.x) * 0.22, -0.5, 0.5); f.r = 0.13 * F[0] + 0.1; g.add(f.g); return f; });
+  HR.frogs = HERON_FROG.map((F, k) => { const f = heronFrog(k), p = HERON.pads[k], dx = HERON_BAY[0] - p[0], dz = HERON_BAY[1] - p[1], l = Math.hypot(dx, dz), o = 0.42; f.x = p[0] + dx / l * o; f.z = p[1] + dz / l * o; f.g.position.set(f.x, HERON_Y, f.z); f.g.rotation.y = clamp((HERON_BAY[0] - f.x) * 0.22, -0.5, 0.5); f.r = 0.13 * F[0] + 0.1; g.add(f.g); return f; });
   /* loose fireflies: they wander round the tree, show the order over the frogs, and swirl up the willow when the choir sings */
   { const P = [], n = 54; HR.fl = []; for (let k = 0; k < n; k++) { HR.fl.push({ a: R(k, 51) * 6.28, r: 1.4 + R(k, 52) * 4.4, h: 0.5 + R(k, 53) * 3.2, w: (0.12 + R(k, 54) * 0.25) * (k % 2 ? 1 : -1), ph: R(k, 55) * 6.28 }); P.push(tx, 2, tz); } HR.flies = heronPoints(P, 0.26); sc.add(HR.flies); }
   for (let k = 0; k < 5; k++) { q = new T.RingGeometry(0.86, 1, 28); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#f2fff6', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; sc.add(m); HR.rip.push({ m, t: 9 }); }
@@ -234,22 +235,24 @@ function heronCroak(k, soft) { const f = HR.frogs[k]; if (!f) return; f.croak = 
 function heronChoirStep(dt, near) {
   const S = heronS(), p = pip.position, F = HR.frogs;
   /* which pad Pip stands on: he has to be out on the pad itself, off the bank */
-  /* (Leon 2026-12-02: kids kept losing the tune.) Pip stays "on" a pad until he is clearly off it, so wobbling at the
-     edge or being nudged by the frog is not a new step; stepping again on a frog that already sang does nothing; a wrong
-     frog (often just one on the way, the pads touch) only shakes its head and the fireflies show the right one: the
-     tune so far is never lost. */
+  /* (Leon 2026-12-02) The five pads stand apart in a shallow bay Pip can wade straight across. A pad counts once Pip
+     is near its middle (HERON_IN) and it is the frog he is heading for (or he stops there), and he stays "on" it until he is clearly
+     off, so wobbling or a nudge from the frog is not a new step and stepping back on the frog that just sang is never
+     wrong. A truly wrong frog shakes its head and the tune starts over. */
   let on = -1; if (near && !HR.busy && !SC.ride) {
-    const q0 = HR.on >= 0 && HERON.pads[HR.on]; if (q0 && p.y < -0.02 && Math.hypot(p.x - q0[0], p.z - q0[1]) < q0[2] + 0.3) on = HR.on;
-    else if (p.y < -0.12) F.forEach((f, k) => { const q = HERON.pads[k]; if (Math.hypot(p.x - q[0], p.z - q[1]) < q[2]) on = k; }); }
+    const q0 = HR.on >= 0 && HERON.pads[HR.on]; if (q0 && Math.hypot(p.x - q0[0], p.z - q0[1]) < q0[2] + 0.25) on = HR.on;
+    else F.forEach((f, k) => { const q = HERON.pads[k]; if (Math.hypot(p.x - q[0], p.z - q[1]) > HERON_IN) return;
+      /* only the frog Pip is heading for, or one he stops at: wading past another frog on the way does not count */
+      const aim = Math.hypot(target.x - q[0], target.z - q[1]) < q[2] + 0.35, still = Math.hypot(target.x - p.x, target.z - p.z) < 0.3; if (aim || still) on = k; }); }
   if (on !== HR.on) { HR.on = on; if (on >= 0 && !HR.sing) { HR.idle = 0;
     if (S.choir) heronCroak(on);
-    else if (on === HERON_ORDER[HR.prog]) { heronCroak(on); HR.demo = null; F[on].lit = 1; HR.prog++; if (HR.prog >= HERON_ORDER.length) { HR.sing = { t: -0.7, k: -1 }; HR.prog = 0; } }
-    else if (HERON_ORDER.slice(0, HR.prog).includes(on)) F[on].hop = 0.001; /* it already sang: a happy little hop */
-    else { F[on].no = 1; Snd.play('pop', { gain: 0.3, f: 420 }); Snd.play('pop', { gain: 0.3, f: 340 }, 0.14); if (HR.prog) HR.demo = { k: HR.prog, t: 0, one: 1 }; else HR.idle = 2.6; } } }
+    else if (on === HERON_ORDER[HR.prog]) { heronCroak(on); HR.demo = null; HR.last = on; F[on].lit = 1; HR.prog++; if (HR.prog >= HERON_ORDER.length) { HR.sing = { t: -0.7, k: -1 }; HR.prog = 0; HR.last = -1; } }
+    else if (on === HR.last) F[on].hop = 0.001; /* back on the frog that just sang: a happy little hop, nothing lost */
+    else { heronCroak(on); HR.demo = null; HR.prog = 0; HR.last = -1; F.forEach((f, k) => { f.lit = 0; f.hop = 0.001 - k * 0.07; }); F[on].no = 1; Snd.play('pop', { gain: 0.3, f: 420 }, 0.2); Snd.play('pop', { gain: 0.3, f: 360 }, 0.32); HR.idle = 2.2; } } }
   /* the fireflies show the order: one frog after the other, then a rest, for as long as Pip has not begun */
   if (!S.choir && !HR.sing && near) { HR.idle += dt;
-    if (!HR.demo && HR.idle > (HR.prog ? 5 : 3.4)) { if (HR.prog) HR.demo = { k: HR.prog, t: 0, one: 1 }; else { HR.demo = { k: 0, t: 0 }; F.forEach((f) => { f.lit = 0; }); } } /* halfway: only the next frog is shown, the tune so far stays */
-    const D = HR.demo; if (D) { D.t += dt; if (D.t > 0.45 && !D.sung) { D.sung = 1; heronCroak(HERON_ORDER[D.k], true); } if (D.t > (D.one ? 1.6 : 1.15)) { D.k++; D.t = 0; D.sung = 0; if (D.one || D.k >= HERON_ORDER.length) { HR.demo = null; HR.idle = 0; } } } }
+    if (!HR.demo && !HR.prog && HR.idle > 3.4) { HR.demo = { k: 0, t: 0 }; F.forEach((f) => { f.lit = 0; }); } /* halfway through, the tune so far is never taken away */
+    const D = HR.demo; if (D) { D.t += dt; if (D.t > 0.45 && !D.sung) { D.sung = 1; heronCroak(HERON_ORDER[D.k], true); } if (D.t > 1.15) { D.k++; D.t = 0; D.sung = 0; if (D.k >= HERON_ORDER.length) { HR.demo = null; HR.idle = 0; } } } }
   else if (!near) { HR.demo = null; HR.idle = 2; }
   /* the whole choir sings: the tune, a last chord, the fireflies go up the willow, the golden lily opens */
   const G = HR.sing; if (G) { G.t += dt; const k = Math.floor(G.t / 0.27);
@@ -262,7 +265,7 @@ function heronChoirStep(dt, near) {
     if (f.hop) { f.hop += dt; const u = f.hop / 0.5; f.g.position.y = HERON_Y + (u > 0 && u < 1 ? Math.sin(u * Math.PI) * 0.34 : 0); if (u >= 1) { f.hop = 0; heronRipple(f.x, f.z, 0.7); } }
     const D = HR.demo, want = (D && HERON_ORDER[D.k] === k && D.t > 0.3) || f.lit ? 1 : 0; f.glow.material.opacity += (want * (0.85 + (reduced ? 0 : Math.sin(time * 9 + k) * 0.12)) - f.glow.material.opacity) * Math.min(1, dt * 8); f.glow.visible = f.glow.material.opacity > 0.02;
     /* a frog is in the way like a stone */
-    const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz), rr = f.r + 0.2; if (d < rr && d > 1e-4 && !HR.busy && !SC.ride) { p.x = f.x + dx / d * rr; p.z = f.z + dz / d * rr; } });
+    const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz), rr = f.r + 0.1; if (d < rr && d > 1e-4 && !HR.busy && !SC.ride) { p.x = f.x + dx / d * rr; p.z = f.z + dz / d * rr; } });
 }
 function heronFliesStep(dt, near) {
   const [tx, tz] = HERON.tree, dusk = heronDusk(), day = 0.42 + 0.58 * dusk, P = HR.flies.geometry.attributes.position, C = HR.flies.geometry.attributes.color, D = HR.demo, sw = HR.swirl || 0;
@@ -333,7 +336,7 @@ function heronStep(dt) {
   if (!HR.g) return;
   const near = side === 1 || Math.hypot(p.x + 28, p.z - 36) < 16;
   /* out on a pad Pip stands lower, at the water */
-  if (side && !SC.ride && !HR.busy) { const d = gSdf(p.x, p.z), y = HERON_Y * sstep(-0.12, 0.26, d); p.y = y; if (d > 0.2) { if (!HR.wet) { HR.wet = 1; heronRipple(p.x, p.z, 0.9); Snd.play('pop', { gain: 0.16, f: 300 }, 0, 250); } } else HR.wet = 0; }
+  if (side && !SC.ride && !HR.busy) { const d = gSdf(p.x, p.z), pd = HERON.pads.reduce((m, q) => Math.min(m, Math.hypot(p.x - q[0], p.z - q[1]) - q[2]), 9), w = sstep(-0.2, 0.1, pd), y = HERON_Y * sstep(-0.12, 0.26, d) - 0.33 * w * sstep(-0.12, 0.26, d); p.y = y; /* off the pads, in the bay's shallows, Pip wades a little deeper */ if (d > 0.2) { if (!HR.wet) { HR.wet = 1; heronRipple(p.x, p.z, 0.9); Snd.play('pop', { gain: 0.16, f: 300 }, 0, 250); } } else HR.wet = 0; }
   HR.rip.forEach((r) => { if (r.t > 1) { r.m.visible = false; return; } r.t += dt * 1.1; r.m.scale.setScalar(r.s * (0.5 + r.t * 1.1)); r.m.material.opacity = 0.5 * (1 - r.t); });
   if (near) { heronChoirStep(dt, side === 1); heronFliesStep(dt, near); }
 }
