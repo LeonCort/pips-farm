@@ -76,6 +76,7 @@ sandbox.js
 ../engine/rays.js
 ../engine/batch.js
 ../engine/warm.js
+../engine/menu2.js
 ../engine/input.js
 ../engine/loop.js
 step.js

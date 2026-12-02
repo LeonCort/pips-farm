@@ -1,4 +1,4 @@
-/* ---------- the island's pause sign (Leon, 2026-11-29: settings C) ----------
+/* ---------- the pause sign, the same on the farm and on the island (Leon, 2026-11-29: settings C; 2026-12-02: one menu for both games) ----------
    The cog no longer opens one long list for three audiences. It lowers a wooden sign with pictures only, for the child:
    keep playing, sound, steering, clothes, and the way back to the game picker. The world stands still behind it.
    A small grey cog on the sign opens the old side panel as the grown-up page (graphics, camera, update, log, start over).
@@ -6,6 +6,10 @@
    Going home and starting over both ask first, with a picture card: red cross = no, green tick = yes. */
 const M2 = { on: false, ask: null, taps: 0, tapT: 0 };
 const gamePaused = () => M2.on || !!M2.ask;
+/* the island has its own start-over; on the farm the hold button in the old panel does the wiping (farm/catalog.js) */
+const M2ISLE = typeof isleRestart === 'function';
+const m2Restart = () => { if (M2ISLE) return isleRestart(); const b = $('restartBtn'); if (b && b.restartNow) b.restartNow(); };
+const M2NAME = document.title || 'Pips gård';
 const M2I = {
   play: '<path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
   sound: '<path d="M10 19 h7 l9 -8 v26 l-9 -8 h-7 z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path class="m2w" d="M31 17 q5 7 0 14 M35 13 q9 11 0 22" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path class="m2m" d="M31 18 l10 12 M41 18 l-10 12" stroke="#b8401f" stroke-width="3.5" stroke-linecap="round"/>',
@@ -38,7 +42,7 @@ function m2Close() { if (!M2.on) return; M2.on = false; M2.el.hidden = true; $('
 /* the yes/no card: what = 'home' | 'again'. No is the easy answer: the cross, a tap beside the card and Escape all mean no. */
 function m2Ask(what, yes) {
   M2.ask = { yes }; M2.askPic.innerHTML = m2Svg(what); M2.askEl.dataset.k = what; M2.askEl.hidden = false;
-  M2.askEl.querySelector('.m2card').setAttribute('aria-label', what === 'home' ? 'Gå till spelvalet?' : 'Börja om från början? Allt på ön försvinner.');
+  M2.askEl.querySelector('.m2card').setAttribute('aria-label', what === 'home' ? 'Gå till spelvalet?' : (M2ISLE ? 'Börja om från början? Allt på ön försvinner.' : 'Börja om från början? Allt på gården försvinner.'));
   Snd.play('tock', { gain: 0.3, f: 420 });
 }
 function m2Answer(ok) { const a = M2.ask; if (!a) return; M2.ask = null; M2.askEl.hidden = true; if (ok) a.yes(); else Snd.play('pop', { gain: 0.3, f: 500 }); }
@@ -109,8 +113,8 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   if (top) {
     const back = m2Btn('round', 'back', 'Tillbaka'); back.id = 'm2Back'; top.appendChild(back); back.addEventListener('click', (e) => { e.stopPropagation(); m2Open(); });
     const again = m2Btn('round', 'again', 'Börja om från början'); again.id = 'm2Again'; top.appendChild(again);
-    again.addEventListener('click', (e) => { e.stopPropagation(); m2Ask('again', () => isleRestart()); });
-    const ver = document.createElement('div'), m = document.querySelector('meta[name="app-ver"]'); ver.id = 'm2Ver'; ver.textContent = 'Pips ö · version ' + (m ? m.content : '?'); top.appendChild(ver);
+    again.addEventListener('click', (e) => { e.stopPropagation(); m2Ask('again', m2Restart); });
+    const ver = document.createElement('div'), m = document.querySelector('meta[name="app-ver"]'); ver.id = 'm2Ver'; ver.textContent = M2NAME + ' · version ' + (m ? m.content : '?'); top.appendChild(ver);
     ver.addEventListener('click', () => { const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now; if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) closeMenu(); } });
   }
 
@@ -147,6 +151,7 @@ function m2PageDraw() {
   r.cam.v.innerHTML = m2Chip(camMode + 1);
   if (r.rfog) { r.rfog.v.innerHTML = m2Tog(RFX.opt.fog); r.rcam.v.innerHTML = m2Tog(RFX.opt.cam); }
   if (r.pay) { r.pay.v.innerHTML = m2Tog(UB.auto); r.pay.b.setAttribute('aria-pressed', String(UB.auto)); } /* off: signs and upgrades are paid by holding the hammer (upbub.js) */
+  if (r.tut) { r.tut.b.hidden = $('tutOffBtn').hidden; const on = $('tutOffBtn').classList.contains('on'); r.tut.v.innerHTML = m2Tog(on); r.tut.b.setAttribute('aria-pressed', String(on)); }
   const up = $('updBtn'); r.upd.b.hidden = !up || up.hidden; if (up) r.upd.t.textContent = up.classList.contains('busy') ? 'Söker…' : up.classList.contains('ok') ? 'Senaste versionen' : up.classList.contains('bad') ? 'Inget nät?' : up.classList.contains('new') ? 'Uppdaterar…' : 'Sök uppdatering';
   r.upd.b.classList.toggle('has', !!up && up.classList.contains('has'));
   const lg = $('logBtn'); r.log.b.hidden = !lg; r.log.t.textContent = lg && lg.classList.contains('ok') ? 'Kopierad!' : 'Kopiera loggen';
@@ -187,6 +192,7 @@ function m2Page(on) {
     grass: '<path d="M10 38 Q12 24 8 14 Q16 24 17 38 M19 38 Q22 20 24 8 Q26 20 29 38 M31 38 Q32 24 40 14 Q36 24 38 38" fill="#8fc163" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"/>',
     cam: '<rect x="6" y="15" width="30" height="22" rx="5" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M36 22 L44 17 V35 L36 30 Z" fill="#cfe3b0" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
     pay: '<circle cx="18" cy="28" r="12" fill="#f2c23c" stroke="#22303c" stroke-width="3"/><path d="M18 22 V34 M14 25 H21 M14 31 H21" stroke="#22303c" stroke-width="2.5" stroke-linecap="round"/><path d="M30 14 Q40 14 40 26 M35 22 L40 27 L45 22" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+    tut: '<path d="M9 12 L24 24 L9 36 Z M24 12 L39 24 L24 36 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path d="M41 11 V37" stroke="#22303c" stroke-width="4" stroke-linecap="round"/>',
     upd: '<path d="M38 20 A15 15 0 0 0 11 15 M8 8 L10 17 L19 15 M10 28 A15 15 0 0 0 37 33 M40 40 L38 31 L29 33" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
   };
   const svgOf = (k) => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (ic[k] || M2I[k]) + '</svg>';
@@ -202,13 +208,13 @@ function m2Page(on) {
   M2P.seg = ['Lätt', 'Full', 'Ultra'].map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; seg.appendChild(b);
     b.addEventListener('click', (e) => { e.stopPropagation(); if (gfxLv === i) return; gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
   const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
-  const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
+  const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = M2NAME + ' · version ' + (mv ? mv.content : '?');
   ver.addEventListener('click', (e) => { e.stopPropagation(); const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
     if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
   inn.append(hd, h('Grafik'), seg,
     row('fps', 'Bilder per sekund', tap('fpsBtn')), row('draw', 'Hur långt man ser', tap('drawBtn')), row('fx', 'Ljuseffekter', tap('fxQBtn')), row('grass', 'Gräs runt Pip', tap('grassBtn')),
-    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
-    sep, row('again', 'Börja om från början', () => m2Ask('again', () => isleRestart()), 'red'), fill, ver);
+    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), ...(M2ISLE ? [row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam'))] : []), ...($('tutOffBtn') ? [row('tut', 'Hoppa över första dagen', tap('tutOffBtn'))] : []), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
+    sep, row('again', 'Börja om från början', () => m2Ask('again', m2Restart), 'red'), fill, ver);
   pg.appendChild(inn); document.body.appendChild(pg); M2.pg = pg;
   pg.addEventListener('pointerdown', (e) => { if (e.target === pg) m2Page(false); });
   ['pointerdown', 'touchstart'].forEach((ev) => inn.addEventListener(ev, (e) => e.stopPropagation()));

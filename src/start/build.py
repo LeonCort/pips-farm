@@ -1,9 +1,9 @@
-"""Builds the start page (repo index.html): the island at dusk, Pip waving, two big picture buttons.
+"""Builds the start page (repo index.html): wooden signs over a dusk backdrop. A title board, a signpost with one plank per pick, a settings token.
 python3 build.py <out.html>"""
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 r = lambda f: open(os.path.join(here, f)).read()
-shop, farm = r('icons.txt').split('\n')
+shop, farm = r('icons.txt').split('\n')[:2]
 FARMJS = farm.replace("'", "\\'")
 head = r('../engine/head.part')
 page = head + '''<title>Pips gård</title>
@@ -11,32 +11,28 @@ page = head + '''<title>Pips gård</title>
 <style>
 html, body { margin: 0; height: 100%; background: #1a2045; }
 ''' + r('../engine/boot/boot.css') + '''
-/* the sandbox pick: a bit smaller, so three fit side by side on a phone */
-#boot .pick.sbx .disc { width: clamp(100px, 17vh, 160px); height: clamp(100px, 17vh, 160px); background: radial-gradient(circle at 50% 35%, #fffaf0, #eaf4ff 70%, #c9def0); }
-#boot .picks.three .pick + .pick + .pick { animation-delay: -0.9s; }
-#boot .picks.four .pick + .pick + .pick + .pick { animation-delay: -1.5s; }
-@media (orientation: portrait) {
-  #boot .picks.three { gap: clamp(8px, 3vw, 40px); }
-  #boot .picks.three .pick.main .disc { width: min(34vw, 24vh, 230px); height: min(34vw, 24vh, 230px); }
-  #boot .picks.three .pick .disc { width: min(26vw, 18vh, 170px); height: min(26vw, 18vh, 170px); }
-  /* four picks: two rows of two on a phone held upright */
-  #boot .picks.four { flex-wrap: wrap; justify-content: center; margin: 0 auto; max-width: 96vw; }
-  #boot .picks.four .pick.main .disc, #boot .picks.four .pick .disc { width: min(34vw, 17vh, 180px); height: min(34vw, 17vh, 180px); }
-}
 </style>
 </head>
 <body>
-<div id="boot" class="isDusk isStart"></div>
+<div id="boot" class="isStart"><div class="bBg bNight"></div><div class="bBg bDusk"></div></div>
 <script>
-''' + r('../engine/boot/boot.js') + '''
 (function () {
   var FARM = \'''' + FARMJS + '''\';
-  var el = document.getElementById('boot'), me = PipsScene.build(el, 'start');
+  var el = document.getElementById('boot');
   var v = ''; try { v = localStorage.getItem('pipsVer') || ''; } catch (e) {}
   var q = v ? '?v=' + encodeURIComponent(v) : '';
   var KEY = 'pip-farm-care-v1', has = false;
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); has = !!(sv && sv.v === 1); } catch (e) {}
-  var PLAY = '<span class="badgeP"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="#74a857" stroke="#22303c" stroke-width="4"/><path d="M19 14 L35 24 L19 34 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3.5" stroke-linejoin="round"/></svg></span>';
+  var PLAY = '<span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/></svg></span>';
+  var TITLE = '<svg viewBox="0 0 760 240" role="img" aria-label="Pips g\u00e5rd"><defs><linearGradient id="bTi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#ffe9b0"/><stop offset="1" stop-color="#f6c76a"/></linearGradient>'
+    + '<path id="bArc" d="M70 200 Q380 40 690 200"/></defs>'
+    + '<g font-family="Fredoka, \\'Trebuchet MS\\', system-ui, sans-serif" font-weight="700" font-size="124" text-anchor="middle" letter-spacing="2">'
+    + '<text fill="#22303c" stroke="#22303c" stroke-width="22" stroke-linejoin="round" transform="translate(0 10)"><textPath href="#bArc" startOffset="50%">Pips g\u00e5rd</textPath></text>'
+    + '<text fill="url(#bTi)" stroke="#22303c" stroke-width="14" stroke-linejoin="round" paint-order="stroke"><textPath href="#bArc" startOffset="50%">Pips g\u00e5rd</textPath></text></g>'
+    + '<g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M380 92 V62" fill="none"/><path d="M380 72 C364 70 356 56 360 46 C372 48 380 58 380 72 Z" fill="#74a857"/><path d="M380 66 C392 60 404 46 400 36 C388 38 380 50 380 66 Z" fill="#8fc46a"/></g>'
+    + '<path d="M694 70 C676 58 676 44 686 42 C690 41 693 44 694 47 C695 44 698 41 702 42 C712 44 712 58 694 70 Z" fill="#e9684a" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/>'
+    + '<g fill="#fff1b8"><path d="M78 70 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M640 18 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/></g></svg>';
+  var COG = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#fffaf0" stroke-width="4.5" stroke-linecap="round"><circle cx="24" cy="24" r="7"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></svg>';
   var SPROUT = '<svg viewBox="0 0 120 100" aria-hidden="true"><g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M22 84 C30 66 90 66 98 84 Z" fill="#8a6a4e"/><path d="M60 72 V40" fill="none"/><path d="M60 52 C42 50 32 34 36 22 C50 24 60 36 60 52 Z" fill="#74a857"/><path d="M60 44 C74 38 88 22 84 10 C70 12 60 26 60 44 Z" fill="#8fc46a"/></g><g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M96 34 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/><path d="M24 30 l2.5 5.5 l5.5 2.5 l-5.5 2.5 l-2.5 5.5 l-2.5 -5.5 l-5.5 -2.5 l5.5 -2.5 z"/></g></svg>';
   /* the sandbox: a rainbow over a pig, a cow and a hen, the whole farm there to play with */
   var RAINBOW = '<svg viewBox="0 0 120 100" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M14 66 A46 46 0 0 1 106 66" stroke="#e9684a"/><path d="M21 66 A39 39 0 0 1 99 66" stroke="#f2c14a"/><path d="M28 66 A32 32 0 0 1 92 66" stroke="#74a857"/><path d="M35 66 A25 25 0 0 1 85 66" stroke="#5a9fc4"/></g>'
@@ -62,23 +58,47 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   if (last !== 'isle.html') last = 'bondgard.html';
   if (last === 'isle.html') has = true;
   var lastQ = last + q, lastPic = last === 'isle.html' ? ISLES : FARM;
-  var picks = has
-    ? '<a class="pick main" data-go="go" href="' + lastQ + '" aria-label="Forts\u00e4tt spela"><span class="disc">' + lastPic + PLAY + '</span>Forts\u00e4tt</a>'
-      + '<a class="pick hold" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel: h\u00e5ll inne"><span class="disc">' + SPROUT + RING + '</span>Nytt spel</a>'
-    : '<a class="pick main" data-go="new" href="bondgard.html' + q + '" aria-label="Nytt spel"><span class="disc">' + SPROUT + PLAY + '</span>Nytt spel</a>';
-  /* the sandbox has its own save, so it never touches the farm above */
-  picks += '<a class="pick sbx" data-go="go" href="bondgard.html?sandbox=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Sandl\u00e5da: allt \u00e4r redan k\u00f6pt"><span class="disc">' + RAINBOW + '</span>Sandl\u00e5da</a>';
-  /* the whole island from the start: its own save too (isle.html?open=1, rules.js) */
-  picks += '<a class="pick sbx" data-go="go" href="isle.html?open=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Hela \u00f6n: alla \u00f6ar \u00e4r redan \u00f6ppna"><span class="disc">' + ISLES + '</span>Hela \u00f6n</a>';
-  el.insertAdjacentHTML('beforeend', '<div class="stand">' + (me.pet === 'none' ? '' : '<div class="who pet" style="width:clamp(60px,11vh,96px)">' + PipsScene.petSVG(me.pet) + '</div>') + '<div class="who pip" style="width:clamp(54px,10vh,86px)">' + PipsScene.pipSVG(me.av, true) + '</div></div><nav class="picks three' + (has ? ' four' : '') + '">' + picks + '</nav>');
+  var sub = v ? '&v=' + encodeURIComponent(v) : '';
+  function plank(cls, go, href, label, pic, text, extra) { return '<a class="plank bWood ' + cls + '" data-go="' + go + '" href="' + href + '" aria-label="' + label + '"><span class="disc">' + pic + (extra || '') + '</span><span class="t">' + text + '</span>' + (cls.indexOf('main') >= 0 ? PLAY : '') + '</a>'; }
+  var list = has
+    ? [plank('main', 'go', lastQ, 'Fortsätt spela', lastPic, 'Fortsätt'), ['hold', 'new', 'bondgard.html' + q, 'Nytt spel: håll inne', SPROUT, 'Nytt spel', RING]]
+    : [plank('main', 'new', 'bondgard.html' + q, 'Nytt spel', SPROUT, 'Nytt spel')];
+  /* the sandbox and the whole island have their own saves, so they never touch the main game above */
+  list.push(['', 'go', 'bondgard.html?sandbox=1' + sub, 'Sandlåda: allt är redan köpt', RAINBOW, 'Sandlåda']);
+  list.push(['', 'go', 'isle.html?open=1' + sub, 'Hela ön: alla öar är redan öppna', ISLES, 'Hela ön']);
+  var picks = list[0], n = 0;
+  list.slice(1).forEach(function (p) { n++; picks += plank('p' + n + (p[0] ? ' ' + p[0] : ''), p[1], p[2], p[3], p[4], p[5], p[6]); });
+
+  /* settings: the same cream page as in the game (isle/menu2.js). Everything here is read by the game when it starts:
+     pips-gfx, pips-fps, pips-draw, pips-cam. */
+  var IC = function (d) { return '<svg viewBox="0 0 48 48" aria-hidden="true">' + d + '</svg>'; };
+  var I_BACK = IC('<path d="M30 10 L16 24 L30 38" fill="none" stroke="#22303c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
+  var I_FPS = IC('<circle cx="24" cy="26" r="16" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M24 26 L33 17" stroke="#e9684a" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="26" r="3" fill="#22303c"/>');
+  var I_DRAW = IC('<path d="M4 30 Q14 14 24 24 Q33 13 44 26" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path d="M4 41 Q16 29 26 37 Q36 29 44 39 V44 H4 Z" fill="#8fbf6a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>');
+  var I_CAM = IC('<rect x="6" y="15" width="30" height="22" rx="5" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M36 22 L44 17 V35 L36 30 Z" fill="#cfe3b0" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>');
+  var I_FULL = IC('<path d="M9 19 V9 H19 M29 9 H39 V19 M39 29 V39 H29 M19 39 H9 V29" fill="none" stroke="#22303c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>');
+  var I_UPD = IC('<path d="M38 20 A15 15 0 0 0 11 15 M8 8 L10 17 L19 15 M10 28 A15 15 0 0 0 37 33 M40 40 L38 31 L29 33" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>');
+  var row = function (k, ic, label) { return '<button type="button" class="m2r" data-k="' + k + '" hidden>' + ic + '<span>' + label + '</span><em></em></button>'; };
+  var panel = '<div class="m2pg" hidden><div class="m2pgIn" role="dialog" aria-label="Inställningar"><div class="m2hd"><button type="button" class="m2rnd" data-k="back" aria-label="Tillbaka">' + I_BACK + '</button><h2>Inställningar</h2></div>'
+    + '<div class="m2h">Grafik</div><div class="m2seg" role="group" aria-label="Grafik"><button type="button" data-gfx="low">Lätt</button><button type="button" data-gfx="full">Full</button><button type="button" data-gfx="ultra">Ultra</button></div>'
+    + row('fps', I_FPS, 'Bilder per sekund') + row('draw', I_DRAW, 'Hur långt man ser')
+    + '<div class="m2h">Spelet</div>' + row('cam', I_CAM, 'Kamera') + row('full', I_FULL, 'Helskärm') + row('upd', I_UPD, 'Sök uppdatering')
+    + '<div class="m2fill"></div><div class="m2ver">Pips gård' + (v ? ' · version ' + v : '') + '</div></div></div>';
+
+  el.insertAdjacentHTML('beforeend', '<div class="stage"><div class="titleB"><div class="sw"><i class="rope l"></i><i class="rope r"></i><div class="board bWood">' + TITLE + '</div></div></div>'
+    + '<button type="button" class="cog bWood" aria-label="Inställningar"><i class="rope"></i>' + COG + '</button>'
+    + '<nav class="postW"><i class="post"></i>' + picks + '</nav></div>' + panel);
+
   var going = false;
+  /* a pick was pressed: the signpost sinks into the ground, the title is pulled up and the evening turns to night; then the game opens and its signs pop up */
   function go(a) {
     if (going) return; going = true;
     if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); localStorage.removeItem('pips-last'); } catch (e) {} }
-    a.classList.add('press'); el.classList.add('toNight');
-    setTimeout(function () { location.href = a.href; }, 750);
+    a.classList.add('press');
+    setTimeout(function () { el.classList.add('leave', 'toNight'); }, 140);
+    setTimeout(function () { location.href = a.href; }, 1050);
   }
-  el.querySelectorAll('.pick').forEach(function (a) {
+  el.querySelectorAll('.plank').forEach(function (a) {
     if (!a.classList.contains('hold')) { a.addEventListener('click', function (e) { e.preventDefault(); go(a); }); return; }
     /* starting over wipes the farm, so it needs a 2 second hold while a ring fills */
     var arc = a.querySelector('.ring circle'), L = 2 * Math.PI * 46, t0 = 0, raf = 0;
@@ -86,12 +106,57 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     var tick = function () { if (!t0) return; var f = Math.min(1, (performance.now() - t0) / 2000); draw(f); if (f >= 1) { t0 = 0; go(a); return; } raf = requestAnimationFrame(tick); };
     var stop = function () { if (going) return; cancelAnimationFrame(raf); t0 = 0; draw(0); a.classList.remove('press'); };
     a.addEventListener('click', function (e) { e.preventDefault(); });
+    a.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     a.addEventListener('pointerdown', function (e) { e.preventDefault(); if (going) return; a.classList.add('press'); t0 = performance.now(); raf = requestAnimationFrame(tick); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { a.addEventListener(ev, stop); });
     a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(a); } });
   });
+
+  /* the settings page */
+  var pg = el.querySelector('.m2pg'), R = {};
+  [].forEach.call(pg.querySelectorAll('.m2r'), function (b) { R[b.dataset.k] = { b: b, v: b.querySelector('em'), t: b.querySelector('span') }; });
+  var gb = [].slice.call(pg.querySelectorAll('[data-gfx]'));
+  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = function (k, x) { try { localStorage.setItem(k, x); } catch (e) {} };
+  var chip = function (x) { return '<i class="m2chip">' + x + '</i>'; }, tog = function (on) { return '<i class="m2tog' + (on ? ' on' : '') + '"><i></i></i>'; };
+  var FPS = [30, 60, 20], isFull = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+  function draw() {
+    var g = get('pips-gfx') || 'full'; gb.forEach(function (b) { b.classList.toggle('on', b.dataset.gfx === g); b.setAttribute('aria-pressed', String(b.dataset.gfx === g)); });
+    var f = +get('pips-fps'); R.fps.v.innerHTML = chip(FPS.indexOf(f) >= 0 ? f : 30);
+    var d = get('pips-draw'); R.draw.v.innerHTML = chip(d === '0' || d === '1' ? +d + 1 : 3);
+    R.cam.v.innerHTML = chip(get('pips-cam') === '1' ? 2 : 1);
+    R.full.v.innerHTML = tog(isFull());
+  }
+  function setOpen(on) { if (going) return; pg.hidden = !on; if (on) draw(); }
+  el.querySelector('.cog').addEventListener('click', function () { setOpen(true); });
+  pg.addEventListener('pointerdown', function (e) { if (e.target === pg) setOpen(false); });
+  pg.querySelector('[data-k="back"]').addEventListener('click', function () { setOpen(false); });
+  gb.forEach(function (b) { b.addEventListener('click', function () { put('pips-gfx', b.dataset.gfx); put('pips-gfx-by', 'hand'); draw(); }); });
+  ['fps', 'draw', 'cam'].forEach(function (k) { R[k].b.hidden = false; });
+  R.fps.b.addEventListener('click', function () { var f = +get('pips-fps'), i = FPS.indexOf(f); put('pips-fps', FPS[((i < 0 ? 0 : i) + 1) % 3]); draw(); });
+  R.draw.b.addEventListener('click', function () { var d = get('pips-draw'), n = d === '0' || d === '1' ? +d : 2; put('pips-draw', (n + 1) % 3); draw(); });
+  R.cam.b.addEventListener('click', function () { put('pips-cam', get('pips-cam') === '1' ? '0' : '1'); draw(); });
+  var de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (req && !navigator.standalone) {
+    R.full.b.hidden = false;
+    R.full.b.addEventListener('click', function () { try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else req.call(de); } catch (e) {} });
+    document.addEventListener('fullscreenchange', draw); document.addEventListener('webkitfullscreenchange', draw);
+  }
+  var host = location.hostname;
+  if (/github[.]io$/.test(host) || host === 'localhost' || host === '127.0.0.1') {
+    var up = R.upd; up.b.hidden = false;
+    up.b.addEventListener('click', function () {
+      if (up.b.classList.contains('busy')) return; up.b.classList.add('busy'); up.t.textContent = 'Söker…';
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+        var nv = String(j.v); put('pipsVer', nv);
+        if (nv !== v) { up.t.textContent = 'Uppdaterar…'; setTimeout(function () { location.replace(location.pathname + '?v=' + encodeURIComponent(nv)); }, 600); return; }
+        up.b.classList.remove('busy'); up.t.textContent = 'Senaste versionen';
+      }).catch(function () { up.b.classList.remove('busy'); up.t.textContent = 'Inget nät?'; });
+    });
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+
   /* coming back with the browser's back button shows the page as it was left */
-  window.addEventListener('pageshow', function (e) { if (e.persisted) { going = false; el.classList.remove('toNight'); el.querySelectorAll('.press').forEach(function (a) { a.classList.remove('press'); }); } });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) { going = false; el.classList.remove('toNight', 'leave'); el.querySelectorAll('.press').forEach(function (a) { a.classList.remove('press'); }); } });
 })();
 </script>
 </body>

@@ -352,6 +352,7 @@ if (window.__farmTest) window.__cat = catTest;
       try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
       fadeEl.style.opacity = '1'; setTimeout(() => location.reload(), 450);
     };
+    b.restartNow = restart; /* the pause sign's settings page asks first, then starts over (engine/menu2.js) */
     b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Snd.init(); if (done) return; t0 = performance.now(); raf = requestAnimationFrame(tick); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => b.addEventListener(ev, stop));
     b.addEventListener('click', (e) => { e.stopPropagation(); if (!done && !t0) { Snd.play('tock', { gain: 0.3, f: 420 }); b.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-12deg)' }, { transform: 'rotate(10deg)' }, { transform: 'rotate(0)' }], { duration: 300 }); } });
