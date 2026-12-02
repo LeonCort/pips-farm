@@ -1,13 +1,12 @@
 /* Pips boot: the wooden signs. Shared by the start page (dusk) and the loading screen (night).
    Only transform and opacity animate, so it keeps moving while the big game script is busy.
    Sizes are in em: 1em is 100 px of the drawing (1180 x 820 lying down, 390 x 844 upright), so one layout fits every screen.
-   The backdrop is a soft colour field until there is a picture: art/start.jpg and art/night.jpg are used when they exist (the build adds them). */
+   The backdrop is a soft colour field that fades from dusk to night (Leon, 2026-12-02: no picture). */
 #boot { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #1a2045; font-family: Fredoka, 'Trebuchet MS', system-ui, sans-serif; color: #fffaf0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: opacity 0.6s ease; }
 #boot.out { opacity: 0; pointer-events: none; }
 body.dressing > #boot { display: block !important; }
 #boot svg { display: block; width: 100%; height: 100%; }
 #boot .bg { position: absolute; inset: 0; transition: opacity 0.9s ease; }
-#boot .bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 #boot .bg.night { background: radial-gradient(120% 70% at 30% 100%, rgba(38,72,60,0.95), rgba(38,72,60,0) 70%), radial-gradient(90% 60% at 85% 95%, rgba(58,74,58,0.9), rgba(58,74,58,0) 70%), linear-gradient(#333b78 0%, #2a3168 45%, #1d2547 78%, #18213a 100%); }
 #boot .bg.dusk { background: radial-gradient(120% 60% at 25% 100%, rgba(74,62,30,0.95), rgba(74,62,30,0) 70%), radial-gradient(90% 55% at 85% 100%, rgba(120,62,36,0.9), rgba(120,62,36,0) 70%), linear-gradient(#cfa3a4 0%, #e2ad98 34%, #b99a7c 52%, #5d5a3c 72%, #3d3a26 100%); }
 #boot.toNight .bg.dusk { opacity: 0; }
@@ -17,7 +16,7 @@ body.dressing > #boot { display: block !important; }
 #boot .rope { position: absolute; bottom: 100%; width: 0.08em; height: 100vh; margin-bottom: -0.06em; box-sizing: border-box; background: #e8d3a2; border: 0.03em solid #22303c; border-top: 0; }
 
 /* the title hangs on a carved board and sways a little */
-#boot .titleB { position: absolute; left: 50%; top: 0.4em; width: 5.6em; margin-left: -2.8em; transition: transform 0.7s cubic-bezier(0.5, -0.5, 0.7, 0.3); }
+#boot .titleB { position: absolute; left: 50%; top: 0.4em; width: 5.6em; margin-left: -2.8em; transition: transform 0.7s cubic-bezier(0.5, 0, 0.8, 0.4); }
 #boot .titleB .sw { transform-origin: 50% -0.4em; animation: bootSwing 6s ease-in-out infinite; }
 #boot .titleB .rope.l { left: 0.9em; } #boot .titleB .rope.r { right: 0.9em; }
 #boot .titleB .board { height: 1.68em; border-radius: 0.22em; box-shadow: 0 0.1em 0 #22303c, inset 0 0.06em 0 rgba(255,236,200,0.25); display: grid; place-items: center; }
@@ -25,14 +24,14 @@ body.dressing > #boot { display: block !important; }
 @keyframes bootSwing { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
 
 /* settings: a small wooden token on its own rope */
-#boot .cog { position: absolute; right: 0.4em; top: 0.52em; width: 0.84em; height: 0.84em; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 50%; border-width: 0.05em; box-shadow: 0 0.07em 0 #22303c; display: grid; place-items: center; transition: transform 0.7s cubic-bezier(0.5, -0.5, 0.7, 0.3); }
+#boot .cog { position: absolute; right: 0.4em; top: 0.52em; width: 0.84em; height: 0.84em; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 50%; border-width: 0.05em; box-shadow: 0 0.07em 0 #22303c; display: grid; place-items: center; transition: transform 0.7s cubic-bezier(0.5, 0, 0.8, 0.4); }
 #boot .cog svg { width: 0.5em; height: 0.5em; }
 #boot .cog .rope { left: 50%; margin-left: -0.04em; }
 #boot .cog:active { transform: translateY(0.04em); box-shadow: 0 0.03em 0 #22303c; }
 
 /* the signpost with one plank per pick */
-#boot .postW { position: absolute; left: 0; right: 0; top: 2.62em; bottom: 0; transition: transform 0.75s cubic-bezier(0.55, -0.35, 0.8, 0.45); }
-#boot .post { position: absolute; left: 50%; top: 0; bottom: -0.2em; width: 0.38em; margin-left: -0.19em; box-sizing: border-box; background: #7d5e4e; border: 0.06em solid #22303c; border-radius: 0.12em 0.12em 0 0; }
+#boot .postW { position: absolute; left: 0; right: 0; top: 2.62em; bottom: 0; transition: transform 0.75s cubic-bezier(0.5, 0, 0.8, 0.4); }
+#boot .post { position: absolute; left: 50%; top: 0; bottom: -4em; width: 0.38em; margin-left: -0.19em; box-sizing: border-box; background: #7d5e4e; border: 0.06em solid #22303c; border-radius: 0.12em 0.12em 0 0; }
 #boot .plank { position: absolute; display: flex; align-items: center; gap: 0.18em; height: 0.92em; width: 3.5em; padding: 0 0.24em 0 0.1em; border-radius: 0.18em; border-width: 0.05em; box-shadow: 0 0.08em 0 #22303c; color: #fffaf0; text-decoration: none; font-weight: 700; cursor: pointer; touch-action: manipulation; transform: rotate(var(--r, 0deg)); transition: transform 0.12s ease, box-shadow 0.12s ease; }
 #boot .plank .t { font-size: 0.32em; white-space: nowrap; text-shadow: 0 0.09em 0 #22303c, 0.07em 0 0 #22303c, -0.07em 0 0 #22303c, 0 -0.07em 0 #22303c, 0.05em 0.05em 0 #22303c, -0.05em 0.05em 0 #22303c; }
 #boot .plank .disc { position: relative; flex: none; width: 0.68em; height: 0.68em; box-sizing: border-box; border-radius: 50%; background: #fffaf0; border: 0.04em solid #22303c; display: grid; place-items: center; }
@@ -55,24 +54,26 @@ body.dressing > #boot { display: block !important; }
 #boot.leave .titleB, #boot.leave .cog { transform: translateY(-4em); }
 #boot.leave .cog { transition-delay: 0.06s; }
 
-/* the settings board comes down on its ropes */
-#boot .scrim { position: absolute; inset: 0; background: rgba(26,32,69,0.55); opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
-#boot .panel { position: absolute; left: 50%; top: 1.1em; width: 6.4em; margin-left: -3.2em; padding: 0.3em 0.3em 0.36em; border-radius: 0.26em; box-shadow: 0 0.12em 0 #22303c; transform: translateY(-9em); transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1); }
-#boot .panel .rope.l { left: 1em; } #boot .panel .rope.r { right: 1em; }
-#boot.setOpen .scrim { opacity: 1; pointer-events: auto; }
-#boot.setOpen .panel { transform: none; }
-#boot .panel h2 { margin: 0 0 0.5em; font-size: 0.26em; font-weight: 600; text-align: center; color: #fff1d6; text-shadow: 0 0.08em 0 #22303c; }
-#boot .panel .row { display: flex; justify-content: center; gap: 0.22em; margin-bottom: 0.28em; }
-#boot .panel button { position: relative; width: 1.4em; height: 1.4em; padding: 0; font: inherit; color: #22303c; cursor: pointer; box-sizing: border-box; border-radius: 0.24em; background: #fffaf0; border: 0.05em solid #22303c; box-shadow: 0 0.07em 0 #22303c; display: grid; place-items: center; }
-#boot .panel button svg { width: 0.96em; height: 0.96em; }
-#boot .panel button:active { transform: translateY(0.04em); box-shadow: 0 0.03em 0 #22303c; }
-#boot .panel button.on { background: #ffe28a; box-shadow: 0 0.07em 0 #22303c, 0 0 0 0.06em #f2c14a; }
-#boot .panel button.small { width: 1.1em; height: 1.1em; } #boot .panel button.small svg { width: 0.7em; height: 0.7em; }
-#boot .panel button.ok { background: #74a857; }
-#boot .panel button.busy svg { animation: bootSpin 0.9s linear infinite; }
-#boot .panel button.fine { background: #cfe8b4; }
-#boot .panel button[hidden] { display: none; }
-@keyframes bootSpin { to { transform: rotate(360deg); } }
+/* the settings page: the same cream page as in the game (isle/menu2.js) */
+#boot .m2pg { position: absolute; inset: 0; z-index: 5; background: rgba(34,48,60,.42); display: flex; align-items: center; justify-content: center; color: #22303c; }
+#boot .m2pg[hidden] { display: none; }
+#boot .m2pgIn { position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: #fbefd9; padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 10px; animation: bootIn .2s ease-out; }
+@keyframes bootIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (min-width: 701px) and (min-height: 521px) { #boot .m2pgIn { width: 440px; height: auto; max-height: calc(100% - 48px); border: 5px solid #8a5a36; border-radius: 30px; box-shadow: 0 8px 0 rgba(34,48,60,.35); padding: 18px 22px 20px; } }
+#boot .m2pg button { font: inherit; color: inherit; cursor: pointer; }
+#boot .m2pg svg { width: auto; height: auto; }
+#boot .m2hd { display: flex; align-items: center; gap: 12px; min-height: 56px; } #boot .m2hd h2 { margin: 0; font-size: 26px; font-weight: 700; }
+#boot .m2rnd { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid #22303c; background: #fff6e4; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 rgba(34,48,60,.25); } #boot .m2rnd svg { width: 30px; height: 30px; } #boot .m2rnd:active { transform: translateY(2px); }
+#boot .m2h { margin: 8px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a36; }
+#boot .m2seg { display: flex; border: 3px solid #22303c; border-radius: 16px; overflow: hidden; background: #fff6e4; flex: none; } #boot .m2seg button { flex: 1; border: 0; background: none; padding: 12px 0; font-size: 18px; font-weight: 600; } #boot .m2seg button + button { border-left: 3px solid #22303c; } #boot .m2seg button.on { background: #8fbf6a; }
+#boot .m2r { display: flex; align-items: center; gap: 12px; width: 100%; padding: 3px 0; border: 0; background: none; text-align: left; flex: none; } #boot .m2r[hidden] { display: none; }
+#boot .m2r > svg { flex: none; width: 48px; height: 48px; box-sizing: border-box; padding: 7px; border-radius: 50%; border: 3px solid #22303c; background: #fff6e4; } #boot .m2r:active > svg { transform: translateY(2px); }
+#boot .m2r > span { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; } #boot .m2r > em { flex: none; font-style: normal; }
+#boot .m2chip { display: inline-block; min-width: 24px; text-align: center; font-style: normal; font-size: 16px; font-weight: 700; padding: 3px 10px; border: 2px solid #22303c; border-radius: 12px; background: #fff6e4; }
+#boot .m2tog { display: inline-block; position: relative; width: 50px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 3px solid #22303c; background: #d9cdb8; vertical-align: middle; } #boot .m2tog > i { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid #22303c; background: #fff6e4; transition: left .15s; } #boot .m2tog.on { background: #8fbf6a; } #boot .m2tog.on > i { left: 22px; }
+#boot .m2fill { flex: 1; min-height: 8px; }
+#boot .m2ver { flex: none; align-self: center; padding: 10px 24px; font-size: 13px; color: #8a7a68; }
+@media (max-height: 520px) { #boot .m2pgIn { gap: 6px; } #boot .m2hd { min-height: 46px; } #boot .m2r > svg { width: 40px; height: 40px; padding: 5px; } #boot .m2seg button { padding: 8px 0; } }
 
 /* ---------- loading: a sign pops out of the ground for each step ---------- */
 #boot .signs { position: absolute; inset: 0; font-size: min(100vw / 11.8, 100vh / 8.2); }
@@ -80,7 +81,7 @@ body.dressing > #boot { display: block !important; }
 #boot .sg .up { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transform: translateY(calc(100% + 0.4em)); transform-origin: 50% 100%; animation: bootRise 0.75s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d) both, bootSway 3.4s ease-in-out calc(var(--d) + 0.75s) infinite; }
 #boot .sg .face { flex: none; width: 1.64em; height: 1.28em; border-radius: 0.2em; background-color: var(--c, #b98d62); box-shadow: 0 0.08em 0 #22303c, 0 0 0.7em 0.1em rgba(255,210,120,0.4); display: grid; place-items: center; }
 #boot .sg .face svg { width: 0.88em; height: 0.88em; }
-#boot .sg .stick { flex: 1; width: 0.24em; margin-top: 0.08em; box-sizing: border-box; background: #5e4838; border: 0.05em solid #22303c; border-bottom: 0; }
+#boot .sg .stick { flex: 1; width: 0.24em; margin-top: 0.08em; margin-bottom: -3em; box-sizing: border-box; background: #5e4838; border: 0.05em solid #22303c; border-bottom: 0; }
 #boot .sg .puff { position: absolute; bottom: 0.06em; left: 50%; width: 0.6em; height: 0.6em; margin-left: -0.75em; border-radius: 50%; background: #e8d3a2; opacity: 0; animation: bootPuff 0.8s ease-out var(--d) both; }
 #boot .sg .puff + .puff { margin-left: 0.2em; width: 0.5em; height: 0.5em; animation-delay: calc(var(--d) + 0.12s); }
 #boot .sg.wait .up, #boot .sg.wait .puff { animation: none; }
@@ -115,11 +116,6 @@ body.dressing > #boot { display: block !important; }
   #boot .plank.p1 { left: 0.14em; top: 1.86em; }
   #boot .plank.p2 { left: 1.2em; top: 2.86em; }
   #boot .plank.p3 { left: 0.14em; top: 3.86em; }
-  #boot .panel { width: 3.6em; margin-left: -1.8em; top: 1em; padding: 0.22em 0.16em 0.26em; }
-  #boot .panel .rope.l { left: 0.6em; } #boot .panel .rope.r { right: 0.6em; }
-  #boot .panel button { width: 0.98em; height: 0.98em; border-radius: 0.18em; } #boot .panel button svg { width: 0.68em; height: 0.68em; }
-  #boot .panel button.small { width: 0.86em; height: 0.86em; } #boot .panel button.small svg { width: 0.54em; height: 0.54em; }
-  #boot .panel .row { gap: 0.14em; }
   #boot .signs { font-size: min(100vw / 3.9, 100vh / 7.4); }
   #boot .sg { width: 0.7em; margin-left: -0.35em; height: calc(var(--h) * 0.85); }
   #boot .sg .face { width: 0.7em; height: 0.62em; border-radius: 0.12em; border-width: 0.04em; box-shadow: 0 0.05em 0 #22303c, 0 0 0.4em 0.06em rgba(255,210,120,0.4); }

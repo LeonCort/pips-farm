@@ -58,15 +58,10 @@ def script(manifest):
     return ''.join(r(os.path.join(base, n)) for n in names)
 
 
-def art(name):
-    """a backdrop picture for the start page or the loading screen, when art/<name> is in the repo"""
-    return '<img src="art/' + name + '" alt="">' if os.path.exists(os.path.join(ROOT, 'art', name)) else ''
-
-
 def loading_screen():
     """goes first in <body> so it paints before the big scripts"""
     css, html, load = (r(p) for p in BOOT)
-    return '<style>\n' + css + '</style>\n' + html.replace('<!--art-night-->', art('night.jpg')) + '<script>\n' + load + '\n</script>\n'
+    return '<style>\n' + css + '</style>\n' + html + '<script>\n' + load + '\n</script>\n'
 
 
 def body(g, three):

@@ -6,8 +6,6 @@ r = lambda f: open(os.path.join(here, f)).read()
 shop, farm = r('icons.txt').split('\n')[:2]
 FARMJS = farm.replace("'", "\\'")
 head = r('../engine/head.part')
-ART = os.path.join(here, '..', '..', 'art')
-art = lambda n: '<img src="art/' + n + '" alt="">' if os.path.exists(os.path.join(ART, n)) else ''
 page = head + '''<title>Pips gård</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
@@ -16,7 +14,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
 </style>
 </head>
 <body>
-<div id="boot" class="isStart"><div class="bg night">''' + art('night.jpg') + '''</div><div class="bg dusk">''' + art('start.jpg') + '''</div></div>
+<div id="boot" class="isStart"><div class="bg night"></div><div class="bg dusk"></div></div>
 <script>
 (function () {
   var FARM = \'''' + FARMJS + '''\';
@@ -71,20 +69,25 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   var picks = list[0], n = 0;
   list.slice(1).forEach(function (p) { n++; picks += plank('p' + n + (p[0] ? ' ' + p[0] : ''), p[1], p[2], p[3], p[4], p[5], p[6]); });
 
-  /* settings: pictures only. Graphics light / full / ultra (the game reads pips-gfx), full screen, look for a new version. */
-  var G1 = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 42 V26" fill="none"/><path d="M24 32 C14 31 9 22 11 15 C19 16 24 23 24 32 Z" fill="#74a857"/><path d="M24 27 C32 24 39 15 37 8 C29 9 24 17 24 27 Z" fill="#8fc46a"/></svg>';
-  var G2 = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M21 44 V30 H27 V44 Z" fill="#7d5e4e"/><circle cx="24" cy="19" r="14" fill="#8fc46a"/></svg>';
-  var G3 = '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M19 44 V32 H25 V44 Z" fill="#7d5e4e"/><circle cx="22" cy="22" r="13" fill="#8fc46a"/><g fill="#f2c14a" stroke-width="2"><path d="M39 4 l2.5 5.5 l5.5 2.5 l-5.500 2.500 l-2.500 5.500 l-2.500 -5.500 l-5.500 -2.500 l5.500 -2.500 z"/><path d="M40 28 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2 z"/><path d="M8 3 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2 z"/></g></svg>';
-  var FULL = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#22303c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 18 V8 H18 M30 8 H40 V18 M40 30 V40 H30 M18 40 H8 V30"/></svg>';
-  var UPD = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#22303c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M40 24 A16 16 0 1 1 34 11.500"/><path d="M36 3 V13 H26"/></svg>';
-  var OK = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var panel = '<div class="scrim"></div><div class="panel wood" role="dialog" aria-label="Inställningar" aria-hidden="true"><i class="rope l"></i><i class="rope r"></i><h2>Grafik</h2>'
-    + '<div class="row"><button type="button" data-gfx="low" aria-label="Grafik: lätt">' + G1 + '</button><button type="button" data-gfx="full" aria-label="Grafik: vanlig">' + G2 + '</button><button type="button" data-gfx="ultra" aria-label="Grafik: finast">' + G3 + '</button></div>'
-    + '<div class="row"><button type="button" class="small" data-do="full" aria-label="Helskärm" hidden>' + FULL + '</button><button type="button" class="small" data-do="upd" aria-label="Sök uppdatering" hidden>' + UPD + '</button><button type="button" class="small ok" data-do="close" aria-label="Klar">' + OK + '</button></div></div>';
+  /* settings: the same cream page as in the game (isle/menu2.js). Everything here is read by the game when it starts:
+     pips-gfx, pips-fps, pips-draw, pips-cam. */
+  var IC = function (d) { return '<svg viewBox="0 0 48 48" aria-hidden="true">' + d + '</svg>'; };
+  var I_BACK = IC('<path d="M30 10 L16 24 L30 38" fill="none" stroke="#22303c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>');
+  var I_FPS = IC('<circle cx="24" cy="26" r="16" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M24 26 L33 17" stroke="#e9684a" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="26" r="3" fill="#22303c"/>');
+  var I_DRAW = IC('<path d="M4 30 Q14 14 24 24 Q33 13 44 26" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path d="M4 41 Q16 29 26 37 Q36 29 44 39 V44 H4 Z" fill="#8fbf6a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>');
+  var I_CAM = IC('<rect x="6" y="15" width="30" height="22" rx="5" fill="#fff6e4" stroke="#22303c" stroke-width="3"/><path d="M36 22 L44 17 V35 L36 30 Z" fill="#cfe3b0" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>');
+  var I_FULL = IC('<path d="M9 19 V9 H19 M29 9 H39 V19 M39 29 V39 H29 M19 39 H9 V29" fill="none" stroke="#22303c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>');
+  var I_UPD = IC('<path d="M38 20 A15 15 0 0 0 11 15 M8 8 L10 17 L19 15 M10 28 A15 15 0 0 0 37 33 M40 40 L38 31 L29 33" fill="none" stroke="#22303c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>');
+  var row = function (k, ic, label) { return '<button type="button" class="m2r" data-k="' + k + '" hidden>' + ic + '<span>' + label + '</span><em></em></button>'; };
+  var panel = '<div class="m2pg" hidden><div class="m2pgIn" role="dialog" aria-label="Inställningar"><div class="m2hd"><button type="button" class="m2rnd" data-k="back" aria-label="Tillbaka">' + I_BACK + '</button><h2>Inställningar</h2></div>'
+    + '<div class="m2h">Grafik</div><div class="m2seg" role="group" aria-label="Grafik"><button type="button" data-gfx="low">Lätt</button><button type="button" data-gfx="full">Full</button><button type="button" data-gfx="ultra">Ultra</button></div>'
+    + row('fps', I_FPS, 'Bilder per sekund') + row('draw', I_DRAW, 'Hur långt man ser')
+    + '<div class="m2h">Spelet</div>' + row('cam', I_CAM, 'Kamera') + row('full', I_FULL, 'Helskärm') + row('upd', I_UPD, 'Sök uppdatering')
+    + '<div class="m2fill"></div><div class="m2ver">Pips gård' + (v ? ' · version ' + v : '') + '</div></div></div>';
 
   el.insertAdjacentHTML('beforeend', '<div class="stage"><div class="titleB"><div class="sw"><i class="rope l"></i><i class="rope r"></i><div class="board wood">' + TITLE + '</div></div></div>'
     + '<button type="button" class="cog wood" aria-label="Inställningar"><i class="rope"></i>' + COG + '</button>'
-    + '<nav class="postW"><i class="post"></i>' + picks + '</nav>' + panel + '</div>');
+    + '<nav class="postW"><i class="post"></i>' + picks + '</nav></div>' + panel);
 
   var going = false;
   /* a pick was pressed: the signpost sinks into the ground, the title is pulled up and the evening turns to night; then the game opens and its signs pop up */
@@ -109,32 +112,47 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     a.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(a); } });
   });
 
-  /* the settings board */
-  var pn = el.querySelector('.panel'), gb = [].slice.call(pn.querySelectorAll('[data-gfx]'));
-  function setOpen(on) { if (going) return; el.classList.toggle('setOpen', on); pn.setAttribute('aria-hidden', on ? 'false' : 'true'); }
-  function gfxShow() { var g = ''; try { g = localStorage.getItem('pips-gfx') || ''; } catch (e) {} gb.forEach(function (b) { b.classList.toggle('on', b.dataset.gfx === g); }); }
-  gfxShow();
-  el.querySelector('.cog').addEventListener('click', function () { setOpen(!el.classList.contains('setOpen')); });
-  el.querySelector('.scrim').addEventListener('click', function () { setOpen(false); });
-  gb.forEach(function (b) { b.addEventListener('click', function () { try { localStorage.setItem('pips-gfx', b.dataset.gfx); localStorage.setItem('pips-gfx-by', 'hand'); } catch (e) {} gfxShow(); }); });
-  var fs = pn.querySelector('[data-do="full"]'), de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
-  if (req && !(navigator.standalone)) {
-    fs.hidden = false;
-    fs.addEventListener('click', function () { try { if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else req.call(de); } catch (e) {} });
+  /* the settings page */
+  var pg = el.querySelector('.m2pg'), R = {};
+  [].forEach.call(pg.querySelectorAll('.m2r'), function (b) { R[b.dataset.k] = { b: b, v: b.querySelector('em'), t: b.querySelector('span') }; });
+  var gb = [].slice.call(pg.querySelectorAll('[data-gfx]'));
+  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = function (k, x) { try { localStorage.setItem(k, x); } catch (e) {} };
+  var chip = function (x) { return '<i class="m2chip">' + x + '</i>'; }, tog = function (on) { return '<i class="m2tog' + (on ? ' on' : '') + '"><i></i></i>'; };
+  var FPS = [30, 60, 20], isFull = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+  function draw() {
+    var g = get('pips-gfx') || 'full'; gb.forEach(function (b) { b.classList.toggle('on', b.dataset.gfx === g); b.setAttribute('aria-pressed', String(b.dataset.gfx === g)); });
+    var f = +get('pips-fps'); R.fps.v.innerHTML = chip(FPS.indexOf(f) >= 0 ? f : 30);
+    var d = get('pips-draw'); R.draw.v.innerHTML = chip(d === '0' || d === '1' ? +d + 1 : 3);
+    R.cam.v.innerHTML = chip(get('pips-cam') === '1' ? 2 : 1);
+    R.full.v.innerHTML = tog(isFull());
   }
-  var up = pn.querySelector('[data-do="upd"]'), host = location.hostname;
+  function setOpen(on) { if (going) return; pg.hidden = !on; if (on) draw(); }
+  el.querySelector('.cog').addEventListener('click', function () { setOpen(true); });
+  pg.addEventListener('pointerdown', function (e) { if (e.target === pg) setOpen(false); });
+  pg.querySelector('[data-k="back"]').addEventListener('click', function () { setOpen(false); });
+  gb.forEach(function (b) { b.addEventListener('click', function () { put('pips-gfx', b.dataset.gfx); put('pips-gfx-by', 'hand'); draw(); }); });
+  ['fps', 'draw', 'cam'].forEach(function (k) { R[k].b.hidden = false; });
+  R.fps.b.addEventListener('click', function () { var f = +get('pips-fps'), i = FPS.indexOf(f); put('pips-fps', FPS[((i < 0 ? 0 : i) + 1) % 3]); draw(); });
+  R.draw.b.addEventListener('click', function () { var d = get('pips-draw'), n = d === '0' || d === '1' ? +d : 2; put('pips-draw', (n + 1) % 3); draw(); });
+  R.cam.b.addEventListener('click', function () { put('pips-cam', get('pips-cam') === '1' ? '0' : '1'); draw(); });
+  var de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (req && !navigator.standalone) {
+    R.full.b.hidden = false;
+    R.full.b.addEventListener('click', function () { try { if (isFull()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else req.call(de); } catch (e) {} });
+    document.addEventListener('fullscreenchange', draw); document.addEventListener('webkitfullscreenchange', draw);
+  }
+  var host = location.hostname;
   if (/github[.]io$/.test(host) || host === 'localhost' || host === '127.0.0.1') {
-    up.hidden = false;
-    up.addEventListener('click', function () {
-      if (up.classList.contains('busy')) return; up.classList.remove('fine'); up.classList.add('busy');
+    var up = R.upd; up.b.hidden = false;
+    up.b.addEventListener('click', function () {
+      if (up.b.classList.contains('busy')) return; up.b.classList.add('busy'); up.t.textContent = 'Söker…';
       fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
-        var nv = String(j.v); try { localStorage.setItem('pipsVer', nv); } catch (e) {}
-        if (nv !== v) { setTimeout(function () { location.replace(location.pathname + '?v=' + encodeURIComponent(nv)); }, 500); return; }
-        up.classList.remove('busy'); up.classList.add('fine');
-      }).catch(function () { up.classList.remove('busy'); });
+        var nv = String(j.v); put('pipsVer', nv);
+        if (nv !== v) { up.t.textContent = 'Uppdaterar…'; setTimeout(function () { location.replace(location.pathname + '?v=' + encodeURIComponent(nv)); }, 600); return; }
+        up.b.classList.remove('busy'); up.t.textContent = 'Senaste versionen';
+      }).catch(function () { up.b.classList.remove('busy'); up.t.textContent = 'Inget nät?'; });
     });
   }
-  pn.querySelector('[data-do="close"]').addEventListener('click', function () { setOpen(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
 
   /* coming back with the browser's back button shows the page as it was left */
