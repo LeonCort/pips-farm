@@ -6,7 +6,7 @@
    crystals tumble out (four). Too small, it just bumps off and the ice wobbles (never a fail: roll some more).
    Saved: state.isle.snow = { day, done: { area id: 1 } }. The ball's size and place are not saved. */
 const SR = { sq: {} };
-const SNOW_ISLE = (A) => A && !A.secret && A.id[0] === 'w';
+const SNOW_ISLE = (A) => A && !A.secret && !A.wing && A.id[0] === 'w';
 const snowS = () => state.isle.snow || (state.isle.snow = { day: -1, done: {} });
 const SNOW_R0 = 0.22, SNOW_BIG = 0.62, SNOW_GROW = 0.035; /* radius at start, radius that breaks the ice, growth per metre */
 function snowFree(A, x, z, r) {
