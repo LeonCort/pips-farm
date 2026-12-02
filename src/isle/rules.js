@@ -163,7 +163,7 @@ if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cav
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 /* the open island: every square that can be bought is bought (the hidden worlds still wait behind their sealed places), the
    bridges' keys are used, the mine's rubble is gone and its cart runs, and Pip has the torch and the scooter, so every place
-   can be walked to. The friends, monuments, island crafts, chests and wonders are all still there to do. It runs on every
+   can be walked to, with every tool and piece of gear (below). The friends, monuments, island crafts, chests and wonders are all still there to do. It runs on every
    load, so squares added to the game later are bought here too; the rest of the save (stores, tools, friends) is kept. */
 if (ISLE_OPEN) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
@@ -171,8 +171,14 @@ if (ISLE_OPEN) try {
   const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret) I.areas[a.id] = 1; });
   I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
   I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
-  I.bld = I.bld || { tent: 1, fire: 1 }; ['torch', 'scooter'].forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
-  I.seen = I.seen || {}; I.seen.torch = 1; I.seen.scooter = 1; s.moved = true;
+  /* Leon 2026-12-02: "unlock all tools so the player can unlock all monuments". Every tool and piece of gear is in the
+     backpack from the start: the pickaxe and the big backpack (the camp chests), the copper, iron and star tool pairs (so
+     every tree, rock, find and sealed place can be worked), and all the gear (torch, raincoat, snow boots, lantern, scooter,
+     swim ring, diving mask, flippers). The axe and pick sharpening at the anvil is still there to buy. */
+  I.tools = I.tools || {}; I.tools.pick = 1; I.tools.bag = 1;
+  const GEAR_ALL = ['torch', 'coat', 'boots', 'lantern', 'scooter', 'ring', 'mask', 'flippers'];
+  I.bld = I.bld || { tent: 1, fire: 1 }; GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
+  I.seen = I.seen || {}; GEAR_ALL.forEach((k) => { I.seen[k] = 1; }); s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 (function () {
   let I = null; try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.isle && s.isle.map === MAP_V) I = s.isle; } catch (e) {}
@@ -378,12 +384,12 @@ Object.keys(HAMLET_AT).forEach((id) => { const A = HAMLET_AT[id]; A.more.forEach
 const FERRY = { x: -5.15, z: 3.05, pad: -2.45 }; /* the dock where the boat to the farm leaves (ferry.js) */
 /* the docks the island boat sails between (docks.js): where the planks leave the shore, the way they run (out), and the
    way the boat sails off (go: along the shore, the channels between the islands are narrow) */
-const DOCKS = { camp: { x: -6, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-8.3, -6.6], [-11.5, -7.7], [-16.5, -6.8]] }, /* lane: the way out to open water (docks.js; default: straight along go) */ windmill: { x: 0.4, z: -34, out: [0, -1], go: [1, 0] }, lighthouse: { x: -34, z: 0.5, out: [-1, 0], go: [0, -1] }, tower: { x: 29.4, z: -38, out: [0, -1], go: [-1, 0] },
-  sluice: { x: -21.6, z: 27.2, out: [1, 0], go: [0, 1] }, bell: { x: 40.0, z: 6.3, out: [0, -1], go: [1, 0], lane: [[46, 4.0], [58, 4.0], [64, 4.5]] }, hearth: { x: 36.5, z: 22.0, out: [0, -1], go: [1, 0], lane: [[37.5, 19.6], [50, 20], [62, 20]] } }, DOCK_ON = {};
+const DOCKS = { camp: { x: -6, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-8.3, -6.6], [-11.5, -7.7], [-16.5, -6.8]] }, /* lane: the way out to open water (docks.js; default: straight along go) */ windmill: { x: 0.4, z: -34, out: [0, -1], go: [1, 0] }, lighthouse: { x: -34, z: 0.5, out: [-1, 0], go: [0, -1], lane: [[-38.5, -0.6], [-44, -2.6], [-54, -3.6]] } /* Leon 2026-12-02: no boat course into a dead-end cove; straight out west to open sea */, tower: { x: 29.4, z: -38, out: [0, -1], go: [-1, 0] },
+  sluice: { x: -21.6, z: 27.2, out: [1, 0], go: [0, 1], lane: [[-20.2, 29.6], [-20.2, 39.5], [-18.8, 44], [-18.6, 48]] } /* down the middle of the strait, not along the lagoon's shore */, bell: { x: 40.0, z: 6.3, out: [0, -1], go: [1, 0], lane: [[46, 4.0], [58, 4.0], [64, 4.5]] }, hearth: { x: 36.5, z: 22.0, out: [0, -1], go: [1, 0], lane: [[37.5, 19.6], [50, 20], [62, 20]] } }, DOCK_ON = {};
 /* the shipping lane (cargo.js, Leon 2026-11-28): the villages' cargo boats sail in from the west channel between Stone and
    the Marsh, across the bay, and nose in at the end of the quay on the camp's west shore, between the camp's dock and the
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
-const CARGO = { on: 0, z: -1.0, x0: -5.7, x1: -8.5, berth: [-9.45, -1.0], pile: { x: -6.55, z: -1.0 }, lane: [[-11.4, -1.0], [-14.5, 0.3], [-20, 3.3], [-29, 4.0]] };
+const CARGO = { on: 0, z: -1.0, x0: -5.7, x1: -8.5, berth: [-9.45, -1.0], pile: { x: -6.55, z: -1.0 }, lane: [[-11.4, -1.0], [-14.5, 0.3], [-20, 3.9], [-29, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
 const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-0.75, -2.7], gear: [-2.9, 2.9] }; /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });

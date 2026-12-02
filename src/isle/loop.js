@@ -270,6 +270,7 @@ const travelTo = () => { const L = [{ id: 'camp', isle: 'home', pic: 'camp' }]; 
 function travelOpen(fromId) {
   if (LP.trv && !LP.trv.hidden) return false; const xu = document.querySelector('.xpUp'); if ((xu && !xu.hidden) || document.querySelector('.party')) return false; /* a new star's card first */
   const here = fromId === 'camp' ? 'home' : (LOOP_MON[fromId] || {}).isle, list = travelTo().filter((d) => d.isle !== here && d.id !== fromId && DK.d[d.id]); /* Pip stands out on the planks, so the dock says which island this is */ if (!list.length) return false;
+  if (typeof mapTravel === 'function' && mapTravel(fromId, list)) return true; /* Leon, 2026-12-02: pick where to sail on the map (map.js) */
   if (!LP.trv) { const m = document.createElement('div'); m.className = 'trvMenu'; m.hidden = true; document.body.appendChild(m); LP.trv = m; m.addEventListener('click', (e) => { if (e.target === m) { m.hidden = true; } }); }
   const m = LP.trv; m.innerHTML = ''; const row = document.createElement('div'); row.className = 'row'; m.appendChild(row);
   list.forEach((d) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'trvBtn'; const cv = document.createElement('canvas'); cv.width = cv.height = 220; const x = cv.getContext('2d');
