@@ -35,7 +35,18 @@ const path = require('path');
   r = await run('({ left: isleTodo("m").length, done: document.querySelectorAll(".mapTag.done").length })');
   if (r.left || r.done !== 1) bad.push('finished meadow: ' + JSON.stringify(r));
   await shot(p, 'meadow-done'); await p.close();
+  // sailing: the boats' picker is the map, with a button on every dock Pip can sail to
+  p = await open('?open=1&new=1', 1000, 700); run = (s) => p.evaluate((src) => window.__farmTest.isle().run(src), s);
+  await run('["windmill", "lighthouse", "sluice", "hearth"].forEach((m) => { mons()[m] = 1; }); ["camp", "windmill", "lighthouse", "sluice", "hearth"].forEach((m) => dockMake(m)); DK.at = "camp"; travelOpen("camp")');
+  await p.waitForTimeout(600); await shot(p, 'sail');
+  r = await run('({ open: !MP.el.hidden, go: MP.trvEls.length, tags: MP.tags.filter((t) => !t.hidden).length })');
+  if (!r.open || r.go !== 4 || r.tags) bad.push('sail map: ' + JSON.stringify(r));
+  await p.click('.mapGo[data-go="lighthouse"] img', { force: true }); await p.waitForTimeout(300);
+  r = await run('({ open: !MP.el.hidden, trip: !!DK.trip, to: DK.trip && DK.trip.b === DK.d.lighthouse })');
+  if (r.open || !r.trip || !r.to) bad.push('sail tap: ' + JSON.stringify(r));
+  await p.close();
   // a phone on its side
+
   p = await open('?open=1&new=1', 844, 390); run = (s) => p.evaluate((src) => window.__farmTest.isle().run(src), s);
   await run('mapOpen()'); await p.waitForTimeout(600); await shot(p, 'phone'); await p.close();
   await b.close();

@@ -7,7 +7,7 @@
      the stairs to the cave, the boat to the farm;
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
-const MP = { hint: null, hints: [], tags: [], focus: null, btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
+const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
 const MAP_COL = { mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
 const MAP_RES = { mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
@@ -163,9 +163,17 @@ function mapDraw() {
   /* where Pip is */
   const P = inCave ? mapMineAt() : [pip.position.x, pip.position.z], [qx, qz] = mapXY(P[0], P[1]);
   MP.pip.style.left = (qx / W * 100) + '%'; MP.pip.style.top = (qz / H * 100) + '%';
+  /* sailing (Leon, 2026-12-02: "select it from a map instead"): every dock Pip can sail to is a big bouncing button with its wonder on it */
+  MP.trvEls.forEach((el) => el.remove()); MP.trvEls = [];
+  if (MP.trv) { MP.tags.forEach((el) => { el.hidden = true; });
+    MP.trv.list.forEach((d, k) => { const D = DK.d[d.id]; if (!D) return; const [px, pz] = mapXY(D.mx, D.mz), el = document.createElement('button'); el.type = 'button'; el.className = 'mapGo'; el.dataset.go = d.id;
+      el.style.left = (px / W * 100) + '%'; el.style.top = (pz / H * 100) + '%'; el.style.animationDelay = (k * 0.18) + 's'; el.setAttribute('aria-label', 'Segla');
+      const im = document.createElement('img'); im.alt = ''; im.src = mapImg(d.pic, false); el.appendChild(im); const s = document.createElement('i'); s.appendChild(bldIco('travel')); el.appendChild(s);
+      el.addEventListener('click', (e) => { e.stopPropagation(); MP.trv = null; MP.el.hidden = true; Snd.play('pop', { gain: 0.3, f: 640 }); travelGo(d.id); });
+      MP.cv.parentNode.appendChild(el); MP.trvEls.push(el); }); }
   /* the hint: big bouncing pictures where the missing thing is found, with the gear it takes beside it */
   MP.hints.forEach((el) => el.remove()); MP.hints = [];
-  const spots = MP.hint ? mapHintSpots(MP.hint) : MP.focus ? isleTodo(MP.focus).filter((q) => q.x != null) : [];
+  const spots = MP.trv ? [] : MP.hint ? mapHintSpots(MP.hint) : MP.focus ? isleTodo(MP.focus).filter((q) => q.x != null) : [];
   /* marks that would sit on each other are pushed apart a little, so each picture can be seen (they are 68 px whatever the map's size) */
   const small = innerHeight <= 520 || innerWidth <= 700, hs = small ? 46 : 68, sc = Math.min(innerHeight - 40, (innerWidth - 120) * 0.927) / H, gap = (hs + 6) / Math.max(0.1, sc), Q = spots.map((q) => mapXY(q.x, q.z));
   const fix = []; if (MP.focus && !MP.hint) { const at = mapTagAt(MP.focus), n = new Set(spots.map((q) => (q.k === 'land' || q.k === 'gift' ? q.k : q.t))).size, st = (small ? 18 : 34) / Math.max(0.1, sc); if (at) for (let k = 0; k <= n; k++) fix.push([at[0] + (k + 0.5) * st, at[1] + st * 0.4]); } /* the lit tag stays in sight */
@@ -189,8 +197,13 @@ function mapHintSpots(t) {
 }
 /* the island Pip stands on, lit up when the map opens (only while something is left there) */
 function mapHere() { const A = inCave ? AREA_BY.h3 : areaAt(pip.position.x, pip.position.z), L = A && !A.cave ? A.id[0] : inCave ? 'h' : null; return L && STAR_ISLES.indexOf(L) >= 0 && isleTodo(L).length ? L : null; }
-function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
-function mapShut() { if (MP.el.hidden) return; MP.el.hidden = true; Snd.play('pop', { gain: 0.25, f: 380 }); }
+/* the boats' picker is the map: opened from a dock's ring with the docks Pip can sail to (loop.js travelOpen) */
+function mapTravel(fromId, list) {
+  if (!MP.el || !MP.el.hidden || enSleep || rising) return false; if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true;
+  MP.hint = null; MP.focus = null; MP.trv = { from: fromId, list }; mapDraw(); MP.el.hidden = false; Snd.play('pop', { gain: 0.3, f: 560 }); return true;
+}
+function mapOpen(hint) { if (!MP.el || !MP.el.hidden) return; MP.trv = null; MP.hint = typeof hint === 'string' ? hint : null; if (enSleep || rising || dockBusy()) return; MP.focus = MP.hint ? null : mapHere(); if (BM.menu && !BM.menu.hidden) BM.menu.hidden = true; mapDraw(); MP.el.hidden = false; work = null; target.copy(pip.position); Snd.play('pop', { gain: 0.3, f: 520 }); }
+function mapShut() { if (MP.el.hidden) return; MP.el.hidden = true; MP.trv = null; Snd.play('pop', { gain: 0.25, f: 380 }); }
 function mapInit() {
   if (MP.btn || SHOW) return;
   const st = document.createElement('style');
@@ -211,6 +224,11 @@ function mapInit() {
     + '.mapTag.done{padding:4px;background:#fff1b8;border-color:#f4b23a;box-shadow:0 0 0 3px #6e4426,0 0 14px 4px rgba(244,178,58,.8)}.mapTag.done img.star{filter:none;opacity:1;width:calc(var(--s) * 1.4);height:calc(var(--s) * 1.4)}'
     + '.mapHint.todo span:first-child{border-color:#e2483d}.mapHint.todo.gift span:first-child{background:#f3e6c8}.mapHint.todo span:first-child img{width:54px;height:54px}'
     + '@media (max-height:520px),(max-width:700px){.mapTag{--s:16px;padding:2px 5px 2px 2px;border-width:2px;gap:2px}.mapTag .it b{min-width:13px;height:13px;font-size:9px;line-height:13px;right:-5px;bottom:-4px}.mapHint span{left:-23px;top:-23px;width:46px;height:46px;border-width:4px}.mapHint span img,.mapHint.todo span:first-child img{width:34px;height:34px}.mapHint span.need{left:14px;top:-36px;width:32px;height:32px}.mapHint span.need img{width:24px;height:24px}}'
+    + '.mapGo{position:absolute;width:0;height:0;padding:0;border:0;background:none;z-index:5;animation:mapHop 1s ease-in-out infinite;cursor:pointer}'
+    + '.mapGo img{position:absolute;left:-40px;top:-40px;width:80px;height:80px;box-sizing:border-box;padding:6px;border-radius:50%;background:#fff6e4;border:5px solid #2e8f9c;box-shadow:0 0 0 3px #6e4426,0 0 0 13px rgba(127,203,232,.55),0 6px 0 8px rgba(70,40,18,.25)}'
+    + '.mapGo i{position:absolute;left:18px;top:-50px;width:40px;height:40px;border-radius:50%;background:#e8f4fb;border:3px solid #6e4426;box-sizing:border-box;display:flex;align-items:center;justify-content:center}.mapGo i img{position:static;width:30px;height:30px;padding:0;border:0;box-shadow:none;background:none}'
+    + '.mapGo:active img{transform:scale(.92)}@media (prefers-reduced-motion: reduce){.mapGo{animation:none}}'
+    + '@media (max-height:520px),(max-width:700px){.mapGo img{left:-27px;top:-27px;width:54px;height:54px;border-width:4px;padding:4px}.mapGo i{left:12px;top:-36px;width:30px;height:30px}.mapGo i img{width:22px;height:22px}}'
     + '.mapMenu .x{flex:none;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);background:var(--paper);font:700 34px Fredoka,sans-serif;align-self:flex-start}';
   document.head.appendChild(st);
   const b = document.createElement('button'); b.type = 'button'; b.className = 'bldBtn mapBtn'; b.setAttribute('aria-label', 'Karta'); b.appendChild(mapPic(96)); document.body.appendChild(b); MP.btn = b;
