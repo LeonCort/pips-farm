@@ -17,7 +17,7 @@ const walkPass = (i, j, H) => gIn(i, j) && ((owned(i, j) && !walkCaveCell(i, j))
 /* a point a friend may stand on: land Pip may walk on, a wading square, or out on a built bridge (under the tide too) */
 function walkOk(x, z, H, BR) {
   const i = gCell(x), j = gCell(z); if (walkCaveCell(i, j)) return false;
-  if (typeof MS !== 'undefined' && MS.list.some((m) => !m.par && !m.pop && Math.abs(x - m.x) < m.w / 2 + 0.2 && Math.abs(z - m.z) < m.d / 2 + 0.2)) return false; /* round the rock tables */
+  if (typeof MS !== 'undefined' && MS.list.some((m) => !m.par && !m.pop && !m.hill && Math.abs(x - m.x) < m.w / 2 + 0.2 && Math.abs(z - m.z) < m.d / 2 + 0.2)) return false; /* round the rock tables */
   if (walkSdf(x, z) < -0.1 || H.has(gIdx(i, j))) return true;
   return BR.some((B) => segD(x, z, B.b.x0, B.b.z0, B.b.x1, B.b.z1) < 0.7);
 }
@@ -74,7 +74,7 @@ function walkStep(W, g, dt) {
   if (d < (last ? 0.12 : 0.5)) { if (!last) { W.k++; W.best = 1e9; return false; } W.L++; W.k = 0; W.best = 1e9; return W.L >= W.legs.length; }
   const st = Math.min(d, WALK_V * dt); p.x += dx / d * st; p.z += dz / d * st;
   if (Lg.cave) { if (typeof mineSdf === 'function') { const s = mineSdf(p.x, p.z); if (s > -0.3) { const e = 0.05, gx = mineSdf(p.x + e, p.z) - mineSdf(p.x - e, p.z), gz = mineSdf(p.x, p.z + e) - mineSdf(p.x, p.z - e), l = Math.hypot(gx, gz); if (l > 1e-5) { p.x -= gx / l * (s + 0.3); p.z -= gz / l * (s + 0.3); } } } }
-  else if (typeof MS !== 'undefined') MS.list.forEach((m) => { if (!m.par && !m.pop) mesaOut(m, p, 0.25); });
+  else if (typeof MS !== 'undefined') MS.list.forEach((m) => { if (!m.par && !m.pop && !m.hill) mesaOut(m, p, 0.25); });
   /* a little waddle, turned the way they go; knee-deep where there is water */
   W.ph += dt * 9; let yaw = Math.atan2(dx, dz) - g.rotation.y; yaw = Math.atan2(Math.sin(yaw), Math.cos(yaw)); g.rotation.y += yaw * Math.min(1, dt * 8);
   const wet = !Lg.cave && walkSdf(p.x, p.z) > -0.05;

@@ -197,6 +197,7 @@ function makeNode(kind, x, z, seed) {
     n.full = kind === 'grass' ? 0.9 + hash(seed, 4) * 0.3 : 0.9 + hash(seed, 4) * 0.25; n.main.scale.setScalar(n.full); g.add(n.main); }
   else { n.main = new T.Mesh(BUSH_GEO, MAT); n.main.castShadow = true; n.main.receiveShadow = true; n.full = 1; g.add(n.main); n.berries = new T.Group(); g.add(n.berries);
     for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28 + hash(seed, k), r = 0.32 + hash(k, seed) * 0.1, b = new T.Mesh(BERRY_GEO, berryMat); b.position.set(Math.cos(a) * r, 0.3 + hash(seed, k + 5) * 0.32, Math.sin(a) * r); n.berries.add(b); } }
+  const hy = hlY(x, z); if (hy) { g.position.y = hy; n.mesa = hlLvAt(x, z, 0); } /* on Meadow Hill (hill.js) */
   tierInit(n); nodes.push(n); return n;
 }
 /* ---- what grows in each area: things are placed on a loose grid, and a wavy pattern picks what grows where, so a biome
@@ -222,6 +223,7 @@ const LAYOUT = {
 /* spots that must stay clear: the camp, each chest, both ends of each bridge, and where signs stand */
 function areaClear(x, z) {
   if (landSdf(x, z) > -0.75) return false; /* a cove or a pond (rules.js COAST) */
+  if (hlKeep(x, z)) return false; /* the edge of a level of Meadow Hill, or a ramp (hill.js) */
   if (Math.hypot(x, z - 0.2) < 3.3) return false; /* the camp */
   if (roadKind(x, z) || roadKind(x + 0.9, z) || roadKind(x - 0.9, z) || roadKind(x, z + 0.9) || roadKind(x, z - 0.9) || campNear(x, z, 1.5) || Math.hypot(x - FORGE.x + 0.4, z - FORGE.z) < 2.6 || Math.hypot(x - OVEN.x + 0.3, z - OVEN.z) < 2.5 || Math.hypot(x - WELL.x, z - WELL.z) < 2.4) return false; /* the settlement's streets and plots */
   for (const a of AREAS) { if (a.chest) { const c = chestAt(a); if (Math.hypot(x - c[0], z - c[1] - 0.4) < 1.5) return false; }
@@ -256,6 +258,7 @@ function* areaFillJob(A, fresh) {
   if (SHOW && SHOW_YARD[A.id]) return; /* the asset yard keeps these two areas as an empty lawn */
   if (A.secret) { if (SECRET_FILL[A.id]) SECRET_FILL[A.id](A, fresh); return; } /* a hidden world is laid by hand, piece by piece (secret.js) */
   if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); yield* areaDecorJob(A); return; }
+  hillFill(A, fresh); yield; /* Meadow Hill's levels and ramps (hill.js), before anything grows on them */
   const SP = 2.05, base = AREAS.indexOf(A) * 997; let c = 0, made = 0;
   for (let gx = A.cx - 5.2; gx <= A.cx + 5.3; gx += SP) for (let gz = A.cz - 5.2; gz <= A.cz + 5.3; gz += SP) {
     const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
@@ -279,7 +282,7 @@ function* areaFillJob(A, fresh) {
 function areaDecor(A) { jobRun(areaDecorJob(A)); }
 function* areaDecorJob(A) {
   const L = [], b = A.biome, base = AREAS.indexOf(A) * 131;
-  const spot = (k, n, w) => { const x = A.cx + (hash(k, n + base) - 0.5) * w, z = A.cz + (hash(k, n + 1 + base) - 0.5) * w; if (walkSdfArea(A, x, z)) return null; if (landSdf(x, z) > -0.5) return null; if (nodes.some((q) => Math.abs(q.x - x) < 0.55 && Math.abs(q.z - z) < 0.55)) return null; if (roadKind(x, z) || campNear(x, z, 1.5)) return null; return [x, z]; };
+  const spot = (k, n, w) => { const x = A.cx + (hash(k, n + base) - 0.5) * w, z = A.cz + (hash(k, n + 1 + base) - 0.5) * w; if (walkSdfArea(A, x, z)) return null; if (landSdf(x, z) > -0.5 || hlKeep(x, z, 0.4)) return null; if (nodes.some((q) => Math.abs(q.x - x) < 0.55 && Math.abs(q.z - z) < 0.55)) return null; if (roadKind(x, z) || campNear(x, z, 1.5)) return null; return [x, z]; };
   const green = b === 'home' || b === 'meadow' || b === 'orchard' || b === 'berry';
   if (green) {
     /* flowers with petals, in little groups */
@@ -313,6 +316,7 @@ function* areaDecorJob(A) {
   if (b === 'marsh' || b === 'mangrove') marshDecor(A, L, base);
   if (b === 'coral' || b === 'lagoon' || b === 'pools') coralDecor(A, L, base);
   if (b === 'ember') emberDecor(A, L, base);
+  L.forEach((g) => { g.computeBoundingBox(); const bb = g.boundingBox, y = hlY((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2); if (y) g.translate(0, y, 0); }); /* on Meadow Hill (hill.js) */
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
 const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile].some((o) => Math.hypot(o.x - x, o.z - z) < r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
@@ -336,7 +340,7 @@ function makeChest(x, z, tool, idx) {
   const lid = new T.Group(); lid.position.set(0, 0.42, -0.24); g.add(lid); propChest(g, lid);
   const sp = isleSprite(typeof tool === 'string' ? isleBubble(tool) : null, 0.9); sp.position.y = 1.5; sp.visible = false; g.add(sp);
   const ring = ropeRing(0.62, 0.76); ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.035, z + 0.85); sc.add(ring);
-  const c = { x, z, g, lid, sp, ring, tool, idx, open: 0, gone: 0, pop: 0.001 }; g.scale.setScalar(0.01); chests.push(c); return c;
+  const c = { x, z, g, lid, sp, ring, tool, idx, open: 0, gone: 0, pop: 0.001, mesa: hlLvAt(x, z, 0) }; g.scale.setScalar(0.01); chests.push(c); return c; /* mesa: its level on Meadow Hill (hill.js), lifted there by the sweep */
 }
 function chestStep(c, dt) {
   if (c.pop > 0 && c.pop < 1) { c.pop = Math.min(1, c.pop + dt * 2.2); const s = c.pop < 0.7 ? c.pop / 0.7 * 1.15 : 1.15 - (c.pop - 0.7) / 0.3 * 0.15; c.g.scale.setScalar(s); }
@@ -424,7 +428,7 @@ function signMake(o) {
    the sea), and an area across the water gets a bridge sign once the area its bridge starts from is owned */
 /* can Pip walk here, and on from here? Rock tables are walls from the ground, and the wandering coast can cut a strip
    of shore off behind one. A flood over a 0.4 m grid: a place counts as reachable when it opens onto 48 m2 of ground. */
-const walkFree = (x, z, pad) => walkSdf(x, z) < -0.3 - pad && !MS.list.some((m) => !m.par && mesaIn(m, x, z, 0.35 + pad));
+const walkFree = (x, z, pad) => walkSdf(x, z) < -0.3 - pad && !MS.list.some((m) => !m.par && !m.hill && mesaIn(m, x, z, 0.35 + pad)) && !hlWall(x, z, 0.35 + pad); /* Meadow Hill's banks are walls too, its ramps the ways through (hill.js) */
 function reachOk(x, z) {
   if (!walkFree(x, z, 0)) return false; const seen = new Set(['0,0']), Q = [[0, 0]];
   for (let k = 0; k < Q.length; k++) { if (Q.length >= 300) return true; const [i, j] = Q[k];
@@ -434,7 +438,7 @@ function reachOk(x, z) {
 /* where on an owned square a sign for the next area can stand: by the shared edge, a step to the side or further in if need be */
 function signSpot([ni, nj, a, b]) {
   for (const inn of [0.85, 1.4, 2.0]) for (const lat of [0.9, -0.9, 0, 1.6, -1.6]) { const x = ni * GS + a * (GS / 2 - inn) + (b ? lat : 0), z = nj * GS + b * (GS / 2 - inn) + (a ? lat : 0);
-    if (!walkFree(x, z, 0.25) || MS.list.some((m) => !m.par && mesaIn(m, x, z, 0.9))) continue;
+    if (!walkFree(x, z, 0.25) || MS.list.some((m) => !m.par && !m.hill && mesaIn(m, x, z, 0.9))) continue;
     if (ruins.some((R) => Math.hypot(R.x - x, R.z - z) < 2.6)) continue; /* an old cottage's walls (ruins.js): Pip walks round them, and a sign tucked behind one is hard to get to */
     if (nodes.some((n) => !n.mesa && Math.hypot(n.x - x, n.z - z) < 0.8) || chests.some((c) => Math.hypot(c.x - x, c.z - z) < 1.3) || signs.some((s) => Math.hypot(s.x - x, s.z - z) < 1.6)) continue;
     if (reachOk(x, z)) return [x, z]; }
@@ -587,7 +591,7 @@ const TREASURE = { crystal: ['coin', 0.35], planks: ['coin', 0], tree: ['coin', 
 const VALUABLE = {}; /* nothing rides on Pip's back any more (Leon, 2026-11-27): coins fly into the counter like the rest */
 function dropStep(d, dt) {
   if (d.land === 0) { d.vy -= 14 * dt; d.m.position.x += d.vx * dt; d.m.position.z += d.vz * dt; d.m.position.y += d.vy * dt; d.m.rotation.y += dt * 6;
-    if (d.m.position.y <= 0.06) { d.m.position.y = 0.06; d.land = 1; const v = tmpV.set(d.m.position.x, 0, d.m.position.z); wClamp(v); d.m.position.x = v.x; d.m.position.z = v.z; } return false; }
+    const gy = hlY(d.m.position.x, d.m.position.z) + 0.06; if (d.m.position.y <= gy) { d.m.position.y = gy; d.land = 1; const v = tmpV.set(d.m.position.x, 0, d.m.position.z); wClamp(v); d.m.position.x = v.x; d.m.position.z = v.z; } return false; }
   d.wait -= dt; d.m.position.y = 0.06 + (reduced ? 0 : Math.abs(Math.sin(time * 3 + d.vx)) * 0.06);
   if (d.wait > 0 || Math.hypot(pip.position.x - d.m.position.x, pip.position.z - d.m.position.z) > dropReach()) return false; /* better tools pull drops in from further */
   const m = d.m;

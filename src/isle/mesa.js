@@ -5,7 +5,7 @@
    Pip in. Tables are set per area (rules.js: mesas, as { id, dx, dz, w, d, h, par, finds }; par = the table it stands on). */
 const MS = { list: [], on: null, climb: null, cool: 0, want: null };
 const mesaTop = (m) => m.y0 + m.h;
-const mesaIn = (m, x, z, pad) => Math.abs(x - m.x) < m.w / 2 + pad && Math.abs(z - m.z) < m.d / 2 + pad;
+const mesaIn = (m, x, z, pad) => (m.sdf ? m.sdf(x, z) < pad : Math.abs(x - m.x) < m.w / 2 + pad && Math.abs(z - m.z) < m.d / 2 + pad); /* a level of Meadow Hill (hill.js) has a shape instead of a box */
 function mesaModel(m, fresh) {
   const g = new T.Group(); g.position.set(m.x, m.y0, m.z); sc.add(g); const L = [], sd = m.sd || (m.sd = 3400 + MS.list.length * 40); let q;
   /* the table: a block with a rough rim, banded sides and a pale flat top */
@@ -48,6 +48,7 @@ const mesaKeep = (a, x, z) => !!a.mesas && a.mesas.some((D) => !D.par && Math.ab
 const mesaLevel = (n) => (n.mesa || null) === MS.on; /* only things on Pip's own level can be worked or bumped into */
 /* push a point out of a box the short way */
 function mesaOut(m, p, pad) {
+  if (m.sdf) { const d = m.sdf(p.x, p.z); if (d >= pad) return false; const [gx, gz] = hlGrad(m, p.x, p.z); p.x += gx * (pad - d); p.z += gz * (pad - d); return true; }
   const dx = p.x - m.x, dz = p.z - m.z, ox = m.w / 2 + pad - Math.abs(dx), oz = m.d / 2 + pad - Math.abs(dz); if (ox <= 0 || oz <= 0) return false;
   if (ox < oz) p.x = m.x + (dx < 0 ? -1 : 1) * (m.w / 2 + pad); else p.z = m.z + (dz < 0 ? -1 : 1) * (m.d / 2 + pad); return true;
 }
@@ -60,6 +61,7 @@ function sealOpen(m) {
 }
 function mesaStep(dt) {
   if (!MS.list.length) return; const pp = pip.position;
+  if (BN.fly || BN.load) return; /* in the air off a cap or a bank (bounce.js) */
   MS.list.forEach((m) => { if (m.pop) { m.pop = Math.min(1, m.pop + dt * 1.5); m.g.scale.setScalar(m.pop); if (m.pop >= 1) m.pop = 0; } });
   MS.cool = Math.max(0, MS.cool - dt);
   if (MS.climb) { /* on the ladder: up or down in a little under a second */
@@ -70,20 +72,23 @@ function mesaStep(dt) {
     return;
   }
   /* carried off (sleep, a travel mat, the lift): back on the ground */
-  if (MS.on && !mesaIn(MS.on, pp.x, pp.z, 1.2)) { MS.on = null; pp.y = 0; }
+  if (MS.on && !MS.on.hill && !mesaIn(MS.on, pp.x, pp.z, 1.2)) { MS.on = null; pp.y = 0; }
+  hlSnap(); /* on Meadow Hill: the level he is standing in (hill.js) */
+  if (hlRampStep()) return; /* walking a ramp up or down */
   const on = MS.on, tx = target.x - pp.x, tz = target.z - pp.z, going = Math.hypot(tx, tz) > 0.12, ok = !MS.cool && !enSleep && !rising && going;
   /* the ladders of this level: walk into the foot to go up, walk off the top at the ladder to go down */
   for (const m of MS.list) { if (m.pop || m.locked || m.blow || m.bank) continue; const fx = m.x + m.lx, fz = m.z + m.d / 2;
     if (m.par === on && ok && tz < -0.05 && Math.abs(pp.x - fx) < 0.42 && pp.z - fz > 0 && pp.z - fz < 0.62) { MS.climb = { m, t: 0, up: true, k: -1 }; work = null; return; }
     if (m === on && ok && tz > 0.05 && Math.abs(pp.x - fx) < 0.42 && fz - pp.z < 0.5) { MS.climb = { m, t: 0, up: false, k: -1 }; work = null; return; } }
   /* a tap on a table from below walks to its ladder first, then on to the spot; a tap off the table from on top, to the ladder down */
-  if (on && on.bank && going && !MS.cool && !mesaIn(on, target.x, target.z, 0) && bnDrop(on)) return; /* off a grassy bank: a hop down (bounce.js) */
+  if (on && on.bank && going && !MS.cool && !mesaIn(on, target.x, target.z, 0) && (!on.sdf || on.sdf(pp.x, pp.z) > -0.55) && bnDrop(on)) return; /* off a grassy bank: a hop down (bounce.js) */
   if (on && on.blow && going && !MS.cool && !mesaIn(on, target.x, target.z, 0)) { slCliffJump(on); return; } /* off a sea cliff: a jump into the lagoon (sunlagoon.js) */
   if (state.ctrl === 'tap' && going) { const up = MS.list.find((m) => m.par === on && !m.blow && !m.bank && mesaIn(m, target.x, target.z, 0));
     if (up) { MS.want = [clamp(target.x, up.x - up.w / 2 + 0.5, up.x + up.w / 2 - 0.5), clamp(target.z, up.z - up.d / 2 + 0.5, up.z + up.d / 2 - 0.5)]; target.set(up.x + up.lx, 0, up.z + up.d / 2 + 0.3); }
     else if (on && !on.bank && !mesaIn(on, target.x, target.z, 0)) { MS.want = [target.x, target.z]; target.set(on.x + on.lx, 0, on.z + on.d / 2 - 0.2); } }
   /* walls: the tables standing on this level; and the rim of the one Pip is on */
-  MS.list.forEach((m) => { if (m.par !== on || m.pop) return; mesaOut(m, pp, 0.3); if (state.ctrl !== 'tap') mesaOut(m, target, 0.05); });
-  if (on) { const hx = on.w / 2 - 0.32, hz = on.d / 2 - 0.32; pp.x = clamp(pp.x, on.x - hx, on.x + hx); pp.z = clamp(pp.z, on.z - hz, on.z + hz); target.x = clamp(target.x, on.x - hx - 0.4, on.x + hx + 0.4); target.z = clamp(target.z, on.z - hz - 0.4, on.z + hz + 0.4); pp.y = mesaTop(on); }
+  MS.list.forEach((m) => { if (m.par !== on || m.pop) return; mesaOut(m, pp, m.hill ? 0.38 : 0.3); if (state.ctrl !== 'tap') mesaOut(m, target, 0.05); });
+  if (on && on.sdf) { const d = on.sdf(pp.x, pp.z); if (d > -0.32) { const [gx, gz] = hlGrad(on, pp.x, pp.z); pp.x -= gx * (d + 0.32); pp.z -= gz * (d + 0.32); } pp.y = mesaTop(on); }
+  else if (on) { const hx = on.w / 2 - 0.32, hz = on.d / 2 - 0.32; pp.x = clamp(pp.x, on.x - hx, on.x + hx); pp.z = clamp(pp.z, on.z - hz, on.z + hz); target.x = clamp(target.x, on.x - hx - 0.4, on.x + hx + 0.4); target.z = clamp(target.z, on.z - hz - 0.4, on.z + hz + 0.4); pp.y = mesaTop(on); }
   else if (pp.y !== 0 && !inCave) pp.y = 0;
 }
