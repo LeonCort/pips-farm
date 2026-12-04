@@ -276,7 +276,7 @@ function skgTableGarden(m) {
 }
 function skgAfter(dt) {
   if (!golds().hammer || inCave) return; const pp = pip.position;
-  MS.list.forEach((m) => { if (!m.skg && !m.pop && !m.locked) skgTableGarden(m); });
+  MS.list.forEach((m) => { if (!m.skg && !m.pop && !m.locked && !m.hill) skgTableGarden(m); });
   SKG.tabs.forEach((Q) => { Q.g.visible = !Q.m.pop;
     if (Q.t > 0) { Q.t -= dt; Q.s = Q.t <= 0 ? 0.01 : 0; } Q.s = Math.min(1, Q.s + dt * 1.5); Q.fl.visible = Q.t <= 0; Q.fl.scale.setScalar(Math.max(0.01, Q.s)); Q.fl.rotation.y = time * 0.8;
     if (Q.t <= 0 && Q.s >= 1 && MS.on === Q.m && !MS.climb && Math.hypot(pp.x - Q.x, pp.z - Q.z) < 0.6) { /* picked: a piece of iron, and it blooms again in a while */

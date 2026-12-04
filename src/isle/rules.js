@@ -28,11 +28,11 @@ const AREAS = [
   { id: 'h1', i: 2, j: -1, biome: 'rocks', cost: { log: 8, berry: 3 }, chest: 'pick' },
   { id: 'h2', i: -1, j: 2, biome: 'berry', cost: { log: 10, stone: 4, berry: 4 } },
   { id: 'h3', i: 2, j: 2, biome: 'rocks', cost: { log: 14, stone: 8, berry: 5 }, chest: 'bag', ruin: [2.3, 1.0, -0.25], stairs: [-0.8, 2.2] }, /* stairs: the way down to the mine (entr.js); the point is the middle of the stair cut */
-  { id: 'm0', chest: { coin: 8, berry: 6 }, i: -1, j: -5, biome: 'meadow', cost: { log: 18, stone: 10, berry: 6 }, finds: [['hive', -3.6, -2.0], ['hive', 3.7, -3.5], ['hive', 4.3, 4.9]], tall: [[-5.4, 1.5, 5.4, 3.9]], bridge: { from: 'h0', x0: 0, z0: -5.4, x1: 0, z1: -10.6 } },
-  { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.4, 3.4], i: -4, j: -5, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -2.0, -3.4], ['hive', -3.0, 2.6]], tall: [[1.5, -5.4, 3.9, 5.4]] },
+  { id: 'm0', chest: { coin: 8, berry: 6 }, i: -1, j: -5, biome: 'meadow', cost: { log: 18, stone: 10, berry: 6 }, finds: [['hive', -3.6, -2.0], ['hive', 3.7, -3.5], ['hive', 4.3, 4.9]], chestAt: [-1.0, -0.6], tall: [[-5.8, 2.4, -3.0, 5.0], [2.4, 2.8, 3.6, 5.0]], bridge: { from: 'h0', x0: 0, z0: -5.4, x1: 0, z1: -10.6 } }, /* the tall grass at the foot of Meadow Hill (hill.js), either side of the main street */
+  { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.9, -3.9], i: -4, j: -5, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -3.0, -3.6], ['hive', -3.0, 3.4]], tall: [[1.0, 2.4, 4.6, 4.4]] }, /* the coat chest on Coat Knoll (hill.js) */
   { id: 'm2', i: 2, j: -6, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2] },
-  { id: 'm3', i: -1, j: -8, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[-5.4, 1.5, 5.4, 3.9]] },
-  { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [3.2, 2.6], i: -4, j: -8, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 3.4, -3.6], ['hive', -3.8, 3.2]], tall: [[3.4, -5.4, 5.4, -1.6]], ponds: [[-1.6, 0.6, 2.0]] },
+  { id: 'm3', i: -1, j: -8, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[2.4, 4.0, 4.4, 5.6]] },
+  { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [4.8, 3.0], i: -4, j: -8, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 5.0, -4.0], ['hive', -3.8, 3.2]], tall: [[3.0, -5.6, 4.2, -4.6]], ponds: [[-1.6, 0.6, 2.0]] },
   /* the stone island has no bridge: the only way there is the mine's tunnel under the sea, and the lift at its end (cave.js) */
   { id: 's0', i: -8, j: -5, biome: 'stone', cost: { log: 28, berry: 14, stone: 16 }, lift: [3.1, -0.3], mesas: [{ id: 's0a', dx: -2.8, dz: -2.6, w: 4.6, d: 4.0, h: 1.3, finds: [['iron', -0.8, -0.3], ['iron', 0.9, 0.1]] }] },
   { id: 's1', i: -8, j: -8, biome: 'stone', cost: { stone: 30, log: 20, crystal: 4 }, ruin: [0.8, -0.8, 0.3], mesas: [{ id: 's1a', dx: -2.7, dz: 2.6, w: 5.0, d: 4.6, h: 1.3, lx: 1.4, finds: [['iron', 1.2, 0.5]] }, { id: 's1b', par: 's1a', dx: -3.7, dz: 1.9, w: 2.8, d: 2.9, h: 1.2, finds: [['iron', 0, -0.1]] }] },
@@ -333,7 +333,7 @@ const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2
 /* the island villages (hamlets.js): once an island's monument stands, a few houses and neighbours move in beside it.
    Each house is [x, z, turn]; the crate is where the village stacks what it gathers. Nothing grows on these plots. */
 const HAMLET_AT = {
-  windmill: { h: [[-3.8, -31.0], [2.8, -24.4], [3.6, -21.8]], crate: [-1.7, -29.7], more: [[-5.6, -24.6], [10.2, -16.2], [-13.6, -22.6], [-8.8, -32.4]] },
+  windmill: { h: [[-6.0, -31.4], [3.2, -21.4], [-4.0, -22.0]], crate: [0.2, -29.6], more: [[-5.6, -24.6], [8.2, -17.0], [-7.0, -22.0], [-8.8, -32.4]] }, /* placed round Meadow Hill's banks and ramps (hill.js, 2026-12-04) */
   lighthouse: { h: [[-24.4, -8.8], [-30.6, -8.6], [-23.8, -6.2]], crate: [-26.6, -5.5], more: [[-29.4, -14.8], [-23.6, -24.2], [-36.6, -21], [-43.6, -22.8]] },
   tower: { h: [[31.6, -26.6], [25.4, -34.4], [28.6, -26.4]], crate: [29.4, -30.9], more: [[41.6, -17], [40.4, -28.6], [36, -36.4], [41.6, -41]] }
 };
@@ -344,12 +344,13 @@ const HAMLET_AT = {
    that has risen (ISLAND.roadShow), so a trail that runs off into the sea says: there is more land that way. */
 const TRAILS = [
   /* meadow: the main street from the bridge to the windmill, west to the stone shortcut, east to the winter bridge, a loop through the pond square */
-  [[0, -10.8], [1.4, -13.5], [1.6, -18], [0.4, -22.5], [-1, -26], [-0.5, -27.6]],
-  [[1.2, -19.6], [-3, -20.6], [-7, -19.4], [-11.5, -17.6], [-15, -16], [-16.8, -13]],
+  /* (2026-12-04) each climbs Meadow Hill by a ramp (hill.js): the main street up from the bridge and up Windmill Hill, down to the dock round the hill's west side */
+  [[0, -10.8], [1.4, -13.5], [1.6, -18], [0.4, -22.5], [-0.6, -24.2], [-0.45, -27.1], [0.6, -28.6]],
+  [[1.2, -19.6], [-3, -21.2], [-7, -19.4], [-11.2, -17.6], [-15, -16], [-16.8, -13]],
   [[1.6, -18.4], [5.6, -17.4], [9, -18.6], [13, -17.4], [17.2, -16]],
-  [[-1, -26], [-5.5, -26.9], [-8.2, -28.2], [-9.8, -30.4], [-10.9, -31.2]],
-  [[-11.5, -17.6], [-11.6, -21], [-10.9, -24], [-10.7, -26.6], [-8.2, -28.2]],
-  [[-0.5, -27.6], [0.2, -31], [0.4, -33.6]],
+  [[-3.0, -25.4], [-5.5, -26.9], [-8.2, -28.2], [-9.4, -30.4], [-10.9, -31.2]],
+  [[-11.2, -17.6], [-10.6, -21.2], [-9.0, -23.8], [-8.4, -26.4], [-8.2, -28.2]],
+  [[-0.6, -24.2], [-3.0, -25.4], [-4.0, -28.0], [-4.0, -30.8], [-3.4, -32.5], [-1.0, -33.3], [0.4, -33.9]],
   /* stone: from the lift south to the lighthouse, north to the ruin, west round the mesas to the far squares */
   [[-24.9, -14.9], [-26.2, -13.6], [-26, -11.8], [-27.4, -7.6], [-29.4, -4.6]], /* from the mine mouth */
   [[-26.2, -13.6], [-27.4, -15.2], [-27.4, -17.8], [-26.2, -21], [-25.4, -25.6], [-25.6, -30.6]], /* round the boulder's west side */

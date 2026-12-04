@@ -60,6 +60,8 @@ snowroll.js
 urnfire.js
 tall.js
 mesa.js
+hill.js
+bounce.js
 garden.js
 gold.js
 secret.js

@@ -298,7 +298,7 @@ function landRoute(d, tx, tz) {
 function landKeep(p) {
   if (inCave) return; if (walkSdf(p.x, p.z, PET_M) > -0.15) wClamp(p, PET_M, SL.swim > 0.3); /* while Pip swims, the pets paddle after him in the lagoon (sunlagoon.js) */
   /* nor through the rock tables and the garden walls (pets stay on the ground level) */
-  MS.list.forEach((m) => { if (!m.par && !m.pop) mesaOut(m, p, 0.25); });
+  MS.list.forEach((m) => { if (!m.par && !m.pop && !m.hill) mesaOut(m, p, 0.25); });
   if (typeof GD !== 'undefined' && GD.walls) GD.walls.forEach((m) => { mesaOut(m, p, 0.25); });
 }
 ISLAND.petRoute = landRoute; ISLAND.petLand = landKeep; ISLAND.petLine = landLine;
