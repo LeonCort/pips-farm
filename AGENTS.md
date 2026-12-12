@@ -1,0 +1,101 @@
+# AGENTS.md: working on Pips
+
+Read this first. The longer tour of the code and the design history is in [docs/HANDOVER.md](docs/HANDOVER.md).
+
+## What this repo is
+
+Three cozy 3D browser games for children on touch screens (iPad first, phones too), built on one shared
+engine with plain JavaScript and three.js r128. No bundler, no npm packages in the game, no framework.
+
+| Page | Game | Sources | Players |
+|---|---|---|---|
+| `bondgard.html` | Pips bondgård (the farm): feed animals, earn hearts, buy upgrades | `src/farm/` | 4–5 years |
+| `isle.html` | Pips ö (Pips Island): gather, buy land that rises from the sea, rescue friends, raise wonders, find hidden worlds | `src/isle/` | 8+ |
+| `zoo.html` | Pips zoo: an early skeleton (one penguin enclosure) | `src/zoo/` | 4–5 |
+| `index.html` | Start page: picture buttons for the modes | `src/start/` | |
+| `butik.html` | The old farm shop. Frozen, sources only in git history | none | |
+
+Shared engine: `src/engine/`. Live site: GitHub Pages from `main` (https://leoncort.github.io/pips-farm/).
+
+## The one rule that bites first
+
+**The `.html` pages at the repo root are build output. Never edit them by hand.** Edit `src/`, then build.
+
+Each game is a `manifest.txt` listing script files that `tools/build.py` glues together **in order into one
+shared scope** (one `'use strict'` IIFE: `src/engine/core.js` opens it, the game's `start.js`, last in the manifest, closes it).
+Consequences:
+- To add a file, add one line to the game's `manifest.txt` in the right place. A file can only use, at load time,
+  names declared in files above it. Functions are hoisted; `const`/`let` are not.
+- Every top-level name is global to the game. Name clashes between files (or with engine names) break the page.
+  Use a short prefix per file (`BN_`, `HIL`, `SC`, `WG`...) and `grep` before introducing a name.
+- Engine files must not start using new game names: `src/engine/contract.txt` lists the allowed ones and
+  `python3 tools/refs.py farm --strict` enforces it.
+
+## Commands
+
+```bash
+python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
+python3 tools/check.py                      # rebuild + compare with committed pages (bondgard, zoo, index; NOT isle)
+python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
+export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
+node tests/smoke.js                         # farm: loads build/test-bondgard.html headless, fails on any page error
+node tests/smoke.js isle.html               # same for the island (zoo.html for the zoo)
+node tests/signs.js                         # island: every buy sign is walkable (slow; pass area ids to limit: c4 m1)
+node tests/lanes.js                         # island: boat courses keep clear of land
+node tests/mine.js | lagoon.js | frogs.js | maptodo.js   # island feature checks; screenshots go to build/
+node tests/radio.js | logsend.js | compare.js            # farm checks
+python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
+```
+
+Tests run Chromium with SwiftShader (`--use-gl=swiftshader`), take 10–90 s each, and drive the game through a test
+hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the island
+`window.__farmTest.isle().run("<js>")` evaluates code **inside the game scope** (see `isleTest()` in `src/isle/isle.js`).
+`smoke.js` does not catch GLSL compile errors: after shader edits, also read the browser console.
+`tests/old/` holds stale scratch checks that point at old paths; ignore them.
+
+Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
+`?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
+
+## How a change ships
+
+1. Branch from fresh `main` (Leon merges often; fetch before you push).
+2. Edit `src/`, run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
+   your change (`signs.js` whenever land, signs or coasts move).
+3. `python3 stamp.py`, then commit **sources and built pages together**.
+4. Open **one PR per ready change, right away**, so Leon can play it. He reviews by playing, on the **ULTRA**
+   graphics level, often on an iPad or iPhone. Never ask him to merge something that has no PR.
+5. Merging to `main` is going live (GitHub Pages). Only Leon merges.
+
+Old saves may be migrated or reset when a design change needs it (bump `MAP_V` in `src/isle/rules.js` to reset the
+island); say so in the PR.
+
+## Design rules (Leon's, standing)
+
+- **The players cannot read.** Every action, price and choice is a picture with numbers. No text in the game UI
+  (Swedish `aria-label`s are fine). Farm players are 4–5, island players 8+.
+- **No combat, no fail states, no punishing timers.** Obstacles are passed with gear, never fought.
+- No complex queues, factories, menus or inventory management. Things to buy stand in the world (a sign, a rope ring,
+  a person, a bubble over a spot).
+- **Island core = movement with height.** Each island has one traversal mechanic that stacks on the others:
+  first area teaches it, second mixes it with another, third tests everything, last needs near-mastery.
+- **Build the environment around the mechanic and Pip's abilities from the start.** Reshape the land, paths and
+  placement for it; never scatter new pieces on an old layout. Show a top-down plan before building big changes.
+- **Weave rule** (Sun Lagoon on): the island's verb is how you gather; signs sit where the verb reaches; no separate
+  "challenge zone" after the gathering part.
+- Every island needs trees and basics so no price forces a trip elsewhere. Arriving somewhere far opens a short way back.
+- Every upgrade is visible in the world (on Pip, the pet, the camp).
+- Sealed places open a **bespoke wonder section** (hidden world) with the discovery sound (`Snd.play('secret')`) and a
+  "found it!" moment (`foundIt` / `goldGive` in `src/isle/gold.js`). See `src/isle/secret.js` for how they plug in.
+- Heavy tools (picks on stone) swing slow and heavy (`HEAVY` in `src/isle/isle.js`); no quick jabs.
+- New upgrade spots on the island open their card with `bldOpen(keys, [x, z])` (`src/isle/build.js`) so it closes when
+  Pip walks away.
+- Keep the start square (`h0`) sparse; decor goes on the streets and the village green.
+- It must run smoothly on an iPad: watch draw calls and triangles, merge meshes, spread heavy work over frames
+  (`jobAdd` in `src/isle/jobs.js`).
+
+## Code style in this repo
+
+- Plain ES2017+ in browser globals; `T` is `window.THREE` (`src/engine/setup.js`); short names; dense one-line functions are normal.
+- Comments are in English and explain **why**, often quoting Leon with a date. Keep that habit: a new file starts
+  with a header comment saying what it is and which request it answers.
+- Never touch `butik.html` or `three.min.js`.
