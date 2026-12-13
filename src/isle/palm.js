@@ -49,10 +49,10 @@ function palmBuild(s, tier, W, C, SH) {
   for (let f = 0; f < nF; f++) {
     const age = f < 3 ? 0 : f < nF - 2 ? 1 : 2; /* 0 young, 1 middle, 2 old */
     const a = (age === 0 ? f * 2.1 : f * 2.39996) + hash(s, f + 51) * 0.5 + ph, ux = Math.cos(a), uz = Math.sin(a);
-    const L = (age === 0 ? 0.62 : age === 1 ? 1.02 : 0.92) * (0.88 + hash(s, f + 52) * 0.26), e0 = age === 0 ? 1.05 : age === 1 ? 0.62 + hash(s, f + 53) * 0.3 : 0.05 + hash(s, f + 53) * 0.15;
-    const droop = age === 0 ? 0.25 : age === 1 ? 0.95 : 1.25, twist = (hash(s, f + 54) - 0.5) * 0.5;
+    const L = (age === 0 ? 0.62 : age === 1 ? 1.14 : 0.95) * (0.88 + hash(s, f + 52) * 0.26), e0 = age === 0 ? 1.05 : age === 1 ? 0.62 + hash(s, f + 53) * 0.3 : 0.05 + hash(s, f + 53) * 0.15;
+    const droop = age === 0 ? 0.25 : age === 1 ? 1.15 : 1.28, twist = (hash(s, f + 54) - 0.5) * 0.5;
     const rach = (t) => { const r = L * t * Math.cos(e0), y = L * (Math.sin(e0) * t - droop * t * t * 0.62); return [top[0] + ux * r, top[1] + 0.02 + y, top[2] + uz * r]; };
-    const nL = low ? 6 : 12, wid = (age === 0 ? 0.18 : 0.29) * L;
+    const nL = low ? 6 : 12, wid = (age === 0 ? 0.18 : 0.32) * L;
     const baseCol = age === 0 ? youngC : age === 2 ? oldC : green, tipCol = age === 2 ? oldTip : tipC;
     for (let k = 0; k < nL; k++) {
       const t0 = 0.14 + 0.86 * k / nL, t1 = 0.14 + 0.86 * (k + 0.92) / nL, tm = (t0 + t1) / 2;
@@ -64,11 +64,14 @@ function palmBuild(s, tier, W, C, SH) {
         const fold = (age === 0 ? 0.55 : 0.4) * len, sag = (0.35 + 0.3 * tm) * len;
         /* the tip of the leaflet: out to the side, forward along the frond, down past the fold (the ridge stays up) */
         const fw = 0.5 * len * Math.cos(twist), Tp = [M[0] + sx * len + ux * fw, M[1] - sag, M[2] + sz * len + uz * fw];
-        const Md = [(A[0] + Tp[0]) / 2 + sx * 0.012, (A[1] + Tp[1]) / 2 + fold * 0.18, (A[2] + Tp[2]) / 2 + sz * 0.012]; /* the crease along the leaflet */
+        // A broad shoulder and a tapered tip. Match winding on both sides of the stem.
+        const Md = [B[0]+(Tp[0]-A[0])*.58, B[1]+(Tp[1]-A[1])*.58+fold*.36, B[2]+(Tp[2]-A[2])*.58];
         const q = clamp(tm * 1.1 + (hash(f, k + 7) - 0.5) * 0.2, 0, 1);
         c1.copy(baseCol).lerp(tipCol, q * q * (age === 0 ? 0.45 : 0.62)); c1.multiplyScalar(0.9 + 0.18 * hash(s + f, k + side)); const top1 = c1.clone();
         c2.copy(under).lerp(baseCol, 0.18 + 0.2 * q); const bot = c2.clone();
-        tri(A, Md, Tp, top1, bot); tri(Md, B, Tp, top1.clone().multiplyScalar(0.9), bot);
+        const ridge = top1.clone().multiplyScalar(.87);
+        if (side > 0) { tri(A, Tp, Md, top1, bot); tri(A, Md, B, ridge, bot); }
+        else { tri(A, Md, Tp, top1, bot); tri(A, B, Md, ridge, bot); }
       }
       /* the rachis itself: a thin folded ridge */
       const Rw = 0.012 * (1 - tm * 0.7); tri([A[0] - uz * Rw, A[1], A[2] + ux * Rw], [B[0], B[1] + 0.008, B[2]], [A[0] + uz * Rw, A[1], A[2] - ux * Rw], c1.copy(baseCol).multiplyScalar(0.85).clone(), under.clone());
