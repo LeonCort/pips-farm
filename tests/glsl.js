@@ -1,0 +1,33 @@
+// Fails when any WebGL shader does not compile. smoke.js can miss this: a broken shader often just draws nothing.
+//   python3 tools/build.py && node tests/glsl.js [bondgard.html|isle.html|zoo.html] [low|full|ultra]
+// Wraps compileShader before the page loads and prints the failing line with its neighbours.
+const { chromium } = require('playwright');
+const path = require('path');
+(async () => {
+  const page = process.argv[2] || 'bondgard.html', lv = process.argv[3] || 'ultra';
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 1000, height: 700 } });
+  const bad = [];
+  p.on('console', (m) => { if (m.text().startsWith('GLSL-FAIL')) bad.push(m.text()); });
+  await p.addInitScript((lv) => {
+    window.__farmTest = 1;
+    try { localStorage.setItem('pips-gfx', lv); localStorage.setItem('pips-gfx-by', 'hand'); localStorage.setItem('pips-q', lv === 'low' ? 'norm' : 'hi'); } catch (e) {}
+    for (const C of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+      if (!C) continue; const orig = C.prototype.compileShader;
+      C.prototype.compileShader = function (s) {
+        orig.call(this, s);
+        if (this.getShaderParameter(s, this.COMPILE_STATUS)) return;
+        const log = this.getShaderInfoLog(s) || '', m = /ERROR: \d+:(\d+)/.exec(log), ln = m ? +m[1] : 0;
+        console.log('GLSL-FAIL ' + log.trim() + '\n  near: ' + this.getShaderSource(s).split('\n').slice(Math.max(0, ln - 3), ln + 1).join('\n        '));
+      };
+    }
+  }, lv);
+  await p.goto('file://' + path.resolve(process.env.PAGE || path.join(__dirname, '..', 'build', 'test-' + page)) + (page === 'bondgard.html' ? '?sandbox=1' : ''));
+  await p.waitForTimeout(15000);
+  try { await p.getByText('OK', { exact: true }).first().click({ timeout: 2000 }); } catch (e) {} /* close the wardrobe so the whole world draws */
+  await p.waitForTimeout(8000);
+  await b.close();
+  bad.forEach((t) => console.log(t));
+  console.log(page, lv, bad.length ? bad.length + ' shader(s) failed' : 'all shaders compiled');
+  process.exit(bad.length ? 1 : 0);
+})();

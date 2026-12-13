@@ -40,6 +40,7 @@ python3 tools/refs.py farm --strict         # engine must not use game names out
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
 node tests/smoke.js                         # farm: loads build/test-bondgard.html headless, fails on any page error
 node tests/smoke.js isle.html               # same for the island (zoo.html for the zoo)
+node tests/glsl.js [page] [low|full|ultra]  # fails when any shader does not compile (a broken shader often just draws nothing)
 node tests/signs.js                         # island: every buy sign is walkable (slow; pass area ids to limit: c4 m1)
 node tests/lanes.js                         # island: boat courses keep clear of land
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
@@ -50,7 +51,7 @@ python3 stamp.py                            # new app-ver in every page + versio
 Tests run Chromium with SwiftShader (`--use-gl=swiftshader`), take 10–90 s each, and drive the game through a test
 hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the island
 `window.__farmTest.isle().run("<js>")` evaluates code **inside the game scope** (see `isleTest()` in `src/isle/isle.js`).
-`smoke.js` does not catch GLSL compile errors: after shader edits, also read the browser console.
+`smoke.js` does not catch GLSL compile errors: after shader edits, run `tests/glsl.js` on every page you touched.
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
 
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
@@ -111,6 +112,8 @@ loading until PR #89 fixed it.
 - **Judge performance on real devices.** Desktop Chrome at the 60 fps cap shows every build as 16.7 ms. Leon's own
   game logs (fps, draw calls, triangles, load stalls per device; see docs/HANDOVER.md section 7) are the real numbers.
   Check them after a big visual change, and avoid new allocations in per-frame or per-scatter loops.
+- **Reuse the shared look.** `src/engine/remaster.js` holds the island remaster's ground, light, grass and plants with no
+  game names; a game opts in with `rmInstall(cfg)` from its own file (the farm: `src/farm/remaster-farm.js`).
 - **Keep comparisons.** A big visual change keeps the old path behind a URL switch (as `?render=classic` and
   `?art=previous` do on the island) until Leon has played both.
 

@@ -239,6 +239,10 @@ Known limits from the 2026-12-13 review: the fire and lantern positions are writ
 assume flat ground (y = 0); the extra light terms also run on Low; only the home camp has the new detail, so other
 islands and the wonder places still use the older look. The fixes are rules now in AGENTS.md ("Shared engine").
 
+The farm got the same ground, light, 3D grass and plants on 2026-12-13 through `src/engine/remaster.js` (a game-neutral
+copy of those ideas, fed by `src/farm/remaster-farm.js`; `bondgard.html?render=classic` shows the older farm). The island
+still uses its own files; moving it onto `remaster.js` is a possible later clean-up.
+
 ## 9. Working with Leon
 
 - He writes in English or Swedish; game UI text is Swedish when any exists, but players can't read, so pictures carry it.

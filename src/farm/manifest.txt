@@ -74,6 +74,8 @@ sandbox.js
 ../engine/gfx.js
 ../engine/clouds.js
 ../engine/rays.js
+../engine/remaster.js
+remaster-farm.js
 ../engine/batch.js
 ../engine/warm.js
 ../engine/input.js
