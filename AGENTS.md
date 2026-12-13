@@ -60,7 +60,8 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 1. Branch from fresh `main` (Leon merges often; fetch before you push).
 2. Edit `src/`, run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
-   your change (`signs.js` whenever land, signs or coasts move).
+   your change (`signs.js` whenever land, signs or coasts move). **Any change under `src/engine/` touches all three
+   games: run `smoke.js` for `bondgard.html`, `isle.html` and `zoo.html`**, every time (see "Shared engine" below).
 3. `python3 stamp.py`, then commit **sources and built pages together**.
 4. Open **one PR per ready change, right away**, so Leon can play it. He reviews by playing, on the **ULTRA**
    graphics level, often on an iPad or iPhone. Never ask him to merge something that has no PR.
@@ -68,6 +69,50 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 Old saves may be migrated or reset when a design change needs it (bump `MAP_V` in `src/isle/rules.js` to reset the
 island); say so in the PR.
+
+## Several agents, one repo
+
+Leon works with more than one coding agent (Claude, Codex, Gemini) on this repo, often on the same day. This file is
+the shared rulebook for all of them; `CLAUDE.md` and `GEMINI.md` only point here. Keep it current: when a command,
+file layout or standing rule changes, update this file in the same PR.
+
+- Work on your own branch (`claude/...`, `codex/...`, `gemini/...`), branched from a fresh `main`. Fetch `main` and
+  read its recent commits before you start and again before you push: another agent may have changed the same files.
+- Conflicts in the built pages (`*.html` at the root, `version.json`) are expected: merge `main`, then rebuild and
+  re-stamp instead of hand-merging them.
+- Say in the PR which graphics levels and which games you checked, and what you did not test (for example "no iPad").
+
+## Shared engine: rules learned the hard way
+
+These come from a review on 2026-12-13 of the island remaster (PRs #86-#88), whose PR #86 stopped the farm from
+loading until PR #89 fixed it.
+
+- **Load order is a trap, and `typeof` does not help.** Engine files run *before* the game files on the farm
+  (`src/farm/manifest.txt`): `HERE`, for example, is declared in `src/farm/boat-house.js`, after `scene.js`. Reading a
+  `const`/`let` before its line throws "Cannot access X before initialization" even inside `typeof`. Engine code that
+  runs at load must only use names declared above it in **every** manifest; for a per-game switch, use a field of a
+  rules object that exists earlier (e.g. `ISL.pavedRadius`, set only by the island's `ISLAND`), or defer the check
+  to the first frame.
+- **Engine looks change every game.** Colours, sky keys, palette (`PAL`), leaf/grass shading and sea in
+  `src/engine/` reach the farm and zoo too. If you tune them for one game, either gate them per game or screenshot
+  the other games on ULTRA and say so in the PR.
+- **Read world positions from the game, never write them into shaders.** A light, glow or effect tied to a place
+  (the campfire, lantern strings, a yard) gets its position from the game's layout data (or a uniform set from it),
+  so moving the camp moves the light. Numbers like `vec3(0., .61, 0.)` in GLSL break silently when the layout changes.
+- **Put things on the real ground.** Anything scattered on the terrain (plants, cobbles, decals) takes its height
+  from the ground (`hAt(x, z)` and the curve), not `y = 0`: islands have hills and terraces (Meadow Hill, Stone).
+- **Shader text patches must fail loudly.** Patching three.js chunks or engine shaders with `.replace()` silently
+  does nothing when the text changes. Check that the search string was found (throw or `LOG` a warning if not).
+- **Global patches stay inside their game.** Changing `T.ShaderChunk` or `T.Material.prototype` affects every
+  material on the page. Only do it from a game's own files (never from `src/engine/`), with a comment at the top of
+  the file saying what it patches.
+- **Low graphics stays cheap.** Low is for slow tablets and phones: new per-pixel work (extra lights, reflections,
+  noise) is skipped on Low (`gfxLow`), not just the extra meshes.
+- **Judge performance on real devices.** Desktop Chrome at the 60 fps cap shows every build as 16.7 ms. Leon's own
+  game logs (fps, draw calls, triangles, load stalls per device; see docs/HANDOVER.md section 7) are the real numbers.
+  Check them after a big visual change, and avoid new allocations in per-frame or per-scatter loops.
+- **Keep comparisons.** A big visual change keeps the old path behind a URL switch (as `?render=classic` and
+  `?art=previous` do on the island) until Leon has played both.
 
 ## Design rules (Leon's, standing)
 

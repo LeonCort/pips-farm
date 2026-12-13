@@ -219,6 +219,26 @@ light effect on (`rays.js`). **Leon judges looks on ultra**; check performance o
 (`LOG.probe()` in `loop-end.js` reports draw calls and triangles). Other dev toggles live in localStorage
 (`pips-dev`, `pips-cam`, `pips-fx`, `pips-fps`...).
 
+### 8.1 The island render pass ("cinema", PRs #86-#88, December 2026)
+
+The island has its own render layer on top of the engine, loaded only from `src/isle/manifest.txt`:
+- `src/isle/foundation.js`: picks the look from `?render=` (`classic`, `baseline`, `light`, `materials`, `combined`;
+  default = everything) and holds the shared light model (warm key, cool fill, sky reflection, lantern light, grade).
+- `src/isle/cinema.js`: terrain and sea split into tiles culled to the camera, ground drawn last, a generated pigment
+  texture and grass-brush texture on the ground, ground bounce and campfire light added to **every** standard
+  material (it patches `T.ShaderChunk` and `T.Material.prototype.onBuild` for the whole page), reef-coloured sea,
+  lantern strings at camp, Ultra pixel ratio capped at 1.5 (`FX.retinaLimit`).
+- `src/isle/surfaces.js`: small generated normal/roughness textures per material family (`islandMaterial('wood' |
+  'cloth' | 'stone' | 'metal')`) and planar UVs (`islandUV`); new shrub and leaf shapes.
+- `src/isle/woodland.js`: ferns, moss, clover, flowers and (Ultra) stone cobbles scattered near Pip as instanced
+  meshes; grove mist.
+- `src/isle/camp-art.js`, `src/isle/craft.js`: compass plaza, tent, kennel and noticeboard detail; `?art=previous`
+  shows the older camp.
+
+Known limits from the 2026-12-13 review: the fire and lantern positions are written into the shader; woodland plants
+assume flat ground (y = 0); the extra light terms also run on Low; only the home camp has the new detail, so other
+islands and the wonder places still use the older look. The fixes are rules now in AGENTS.md ("Shared engine").
+
 ## 9. Working with Leon
 
 - He writes in English or Swedish; game UI text is Swedish when any exists, but players can't read, so pictures carry it.
