@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213204850">
+<meta name="app-ver" content="20261213211323">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -3487,7 +3487,7 @@ function* areaDecorJob(A) {
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
-const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
+const campNear = (x, z, r, noHomes) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r, noHomes) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
 const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > 5.55 || Math.abs(z - A.cz) > 5.55; /* keep the dressing off the cliff edge */
 /* the camp in the start area: a campfire and a little tent */
 const campFlame = (() => {
@@ -10922,7 +10922,7 @@ function loopGoal() {
 }
 function loopRuinOpen(R) { Object.keys(LOOP_FOLK).forEach((id) => { if (LOOP_FOLK[id].ruin === R.A.id && !loopF(id)) { folk()[id] = 1; LP.folk[id].wait = 2.2; } }); }
 /* the friends' houses and the monuments keep Pip outside */
-function loopNear(x, z, r) { return Object.keys(HOUSES).some((k) => Math.hypot(HOUSES[k].x - x, HOUSES[k].z - z) < r + 0.6) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 0.9) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 0.9) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].mx - x, LOOP_SITES[k].z + LOOP_SITES[k].mz - z) < r * 0.5 + 0.7 || Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].sx - x, LOOP_SITES[k].z + LOOP_SITES[k].sz - z) < r * 0.5 + 0.6) || Math.hypot(TRAVEL_HOME.x - x, TRAVEL_HOME.z - z) < r; }
+function loopNear(x, z, r, noHomes) { return (!noHomes && Object.keys(HOUSES).some((k) => Math.hypot(HOUSES[k].x - x, HOUSES[k].z - z) < r + 0.6)) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 0.9) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 0.9) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].mx - x, LOOP_SITES[k].z + LOOP_SITES[k].mz - z) < r * 0.5 + 0.7 || Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].sx - x, LOOP_SITES[k].z + LOOP_SITES[k].sz - z) < r * 0.5 + 0.6) || Math.hypot(TRAVEL_HOME.x - x, TRAVEL_HOME.z - z) < r; }
 
 function loopInit() {
   const I = state.isle; I.mon = I.mon || {}; I.keys = I.keys || {}; const F = folk();
@@ -11032,28 +11032,74 @@ const LOTS = { rings: [], key: '', t: 0, who: null };
 const lotsS = () => state.isle.lots || (state.isle.lots = {});
 const lotHome = (x, z) => { const A = areaAt(x, z); return !!A && A.id[0] === 'h' && !A.cave; };
 /* the home streets a path may join: hand-laid streets and the paths of earlier homes (not the islands' trails, not the stairs) */
-const lotStreets = () => ISLAND.roads.filter((r) => r[5] === 1 && !r[6] && r[4] < 1 && lotHome(r[0], r[1]) && lotHome(r[2], r[3]));
-/* where a house's door path starts (the door is at the house's front left: loop.js loopHouse), and where it meets a street */
-function lotPath(x, z) {
-  const d = [x - 0.4, z + 1.05]; let best = null;
-  lotStreets().forEach((r) => { const dx = r[2] - r[0], dz = r[3] - r[1], L2 = dx * dx + dz * dz || 1, t = clamp(((d[0] - r[0]) * dx + (d[1] - r[1]) * dz) / L2, 0, 1), px = r[0] + dx * t, pz = r[1] + dz * t, l = Math.hypot(px - d[0], pz - d[1]);
-    if (!best || l < best[2]) best = [px, pz, l]; });
-  return best ? [d, [best[0], best[1]], best[2]] : null;
-}
+const lotStreets = () => ISLAND.roads.filter((r) => (r[5] === 1 || r[5] === 2) && !r[6] && r[4] < 1 && lotHome(r[0], r[1]) && lotHome(r[2], r[3]));
 /* a house on a plot sits a little back from the plot's middle, so its sign and door step stay on the plot */
 const lotAt = (i, j) => [i * GS + 0.4, j * GS - 0.3];
-function lotPut(id, x, z, built) {
+function lotPut(id, x, z, pts) {
   const H = HOUSES[id]; if (!H) return; H.x = x; H.z = z; const A = areaAt(x, z); if (A) H.area = A.id;
   if (id === 'mason') SPOT_AT.tool3 = [x + 1.35, z + 1.3]; if (id === 'diver') SPOT_AT.tool4 = [x + 1.5, z];
-  if (built) lotRoad(id);
+  if (pts) lotRoad(id, pts);
 }
-function lotRoad(id) {
-  const H = HOUSES[id]; if (H.road) return; const P = lotPath(H.x, H.z); if (!P || P[2] < 0.3) return;
-  const [d, p] = P; H.road = [d[0], d[1], p[0], p[1], 0.36, 1]; ISLAND.roads.push(H.road); return H.road;
+function lotRoad(id, pts) {
+  const H = HOUSES[id]; if (H.roads) return H.roads; if (!pts) { const R = lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 30); if (!R) return null; pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); if (lotsS()[id]) lotsS()[id][2] = pts; }
+  const R = { pts }; H.roads = []; for (let k = 1; k < R.pts.length; k++) { const a = R.pts[k - 1], b = R.pts[k]; H.roads.push([a[0], a[1], b[0], b[1], 0.36, 1]); }
+  H.roads.forEach((r) => ISLAND.roads.push(r)); return H.roads;
+}
+/* ---------- paths that find their own way (step 3) ----------
+   A door path is routed on a 0.5 m grid round homes (and their roofs' overhang), the camp's things and the water, to
+   the nearest street. Running along an older path is cheap, so homes in a row share one lane. The route is then pulled
+   tight (straight wherever it can be) and its corners rounded once, and laid as a chain of short streets. */
+const LR = { key: '', g: null };
+function lotGrid(taken, streets) {
+  const key = taken.join(';') + '|' + streets.length + '|' + AREAS.filter((A) => A.id[0] === 'h' && HAS[A.id]).length + '|' + Object.keys(HOUSES).map((id) => HOUSES[id].x + ',' + HOUSES[id].z).join(';') + '|' + JSON.stringify((state.isle && state.isle.camp) || 0); if (LR.key === key) return LR.g;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave) return; x0 = Math.min(x0, A.cx - 7); x1 = Math.max(x1, A.cx + 7); z0 = Math.min(z0, A.cz - 7); z1 = Math.max(z1, A.cz + 7); });
+  const S = 0.5, nx = Math.ceil((x1 - x0) / S) + 1, nz = Math.ceil((z1 - z0) / S) + 1, block = new Uint8Array(nx * nz), cost = new Float32Array(nx * nz), goal = new Uint8Array(nx * nz);
+  const homes = Object.keys(HOUSES).map((id) => HOUSES[id]);
+  for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) { const x = x0 + a * S, z = z0 + b * S, k = b * nx + a;
+    if (walkSdf(x, z, 0) > -0.3 || campNear(x, z, 0.9, true) || homes.some((H) => Math.abs(x - H.x) < 1.4 && z - H.z > -1.1 && z - H.z < 0.85)
+      || taken.some(([i, j]) => Math.abs(x - (i * GS + 0.4)) < 1.4 && z - (j * GS - 0.3) > -1.1 && z - (j * GS - 0.3) < 0.85)) { block[k] = 1; continue; }
+    let on = 0, near = 0; for (const r of streets) { const d = segD(x, z, r[0], r[1], r[2], r[3]); if (d < Math.max(r[4] / 2, 0.3) + 0.06) on = 1; else if (d < 0.7) near = 1; }
+    goal[k] = on; cost[k] = near ? 0.6 : 1; }
+  const G = { x0, z0, S, nx, nz, block, cost, goal }; G.field = lotSearch(G, null, null); LR.key = key; LR.g = G; return G;
+}
+const lotLineOk = (G, a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2);
+  for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, i = Math.round((x - G.x0) / G.S), j = Math.round((z - G.z0) / G.S);
+    if (i < 0 || j < 0 || i >= G.nx || j >= G.nz || G.block[j * G.nx + i]) return false; } return true; };
+/* a search over the grid. With no start: from every street cell outwards, once per grid, so each plot only looks up how
+   far its door is from a street and walks down the field. With a start (and a house to keep off): door to street. */
+function lotSearch(G, s0, own) {
+  const N = G.nx * G.nz, dist = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hk = [], hv = [];
+  const push = (v, k) => { hv.push(v); hk.push(k); let c = hv.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (hv[p] <= hv[c]) break; [hv[p], hv[c]] = [hv[c], hv[p]]; [hk[p], hk[c]] = [hk[c], hk[p]]; c = p; } };
+  const pop = () => { const v = hv[0], k = hk[0], lv = hv.pop(), lk = hk.pop(); if (hv.length) { hv[0] = lv; hk[0] = lk; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c;
+      if (l < hv.length && hv[l] < hv[m]) m = l; if (r < hv.length && hv[r] < hv[m]) m = r; if (m === c) break; [hv[m], hv[c]] = [hv[c], hv[m]]; [hk[m], hk[c]] = [hk[c], hk[m]]; c = m; } } return [v, k]; };
+  const bad = (q) => G.block[q] || (own && own(q));
+  if (s0 == null) { for (let k = 0; k < N; k++) if (G.goal[k] && !G.block[k]) { dist[k] = 0; push(0, k); } } else { dist[s0] = 0; push(0, s0); }
+  let end = -1;
+  while (hv.length) { const [g, k] = pop(); if (g > dist[k]) continue; if (s0 != null && G.goal[k]) { end = k; break; } if (g > 80) break;
+    const a = k % G.nx, b = (k / G.nx) | 0;
+    for (let db = -1; db <= 1; db++) for (let da = -1; da <= 1; da++) { if (!da && !db) continue; const A = a + da, B = b + db; if (A < 0 || B < 0 || A >= G.nx || B >= G.nz) continue;
+      const q = B * G.nx + A; if (bad(q) || (da && db && (bad(b * G.nx + A) || bad(B * G.nx + a)))) continue;
+      const ng = g + (da && db ? 1.414 : 1) * G.cost[s0 == null ? k : q]; if (ng < dist[q]) { dist[q] = ng; from[q] = k; push(ng, q); } } }
+  return { dist, from, end };
+}
+function lotRoute(hx, hz, taken, streets, maxLen) {
+  const G = lotGrid(taken, streets), d = [hx - 0.4, hz + 1.25], si = Math.round((d[0] - G.x0) / G.S); let sj = Math.round((d[1] - G.z0) / G.S);
+  if (si < 0 || sj < 0 || si >= G.nx || sj >= G.nz) return null; if (G.block[sj * G.nx + si] && sj + 1 < G.nz) sj++; const s0 = sj * G.nx + si; if (G.block[s0]) return null;
+  const lim = (maxLen || 18) / G.S, F = G.field; if (F.dist[s0] > lim) return null;
+  const mine = (k) => { const x = G.x0 + (k % G.nx) * G.S, z = G.z0 + ((k / G.nx) | 0) * G.S; return Math.abs(x - hx) < 1.4 && z - hz > -1.1 && z - hz < 0.85; };
+  let P = []; for (let k = s0; k >= 0; k = F.from[k]) { if (mine(k)) { P = null; break; } P.push(k); if (G.goal[k]) break; }
+  if (!P) { const L = lotSearch(G, s0, mine); if (L.end < 0 || L.dist[L.end] > lim) return null; P = []; for (let k = L.end; k >= 0; k = L.from[k]) P.push(k); P.reverse(); }
+  P = P.map((k) => [G.x0 + (k % G.nx) * G.S, G.z0 + ((k / G.nx) | 0) * G.S]); P[0] = d;
+  const T2 = [P[0]]; let i = 0; while (i < P.length - 1) { let j = P.length - 1; while (j > i + 1 && !lotLineOk(G, P[i], P[j])) j--; T2.push(P[j]); i = j; }
+  let pts = T2; if (pts.length > 2) { const C = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1];
+      if (k > 0) C.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (k < pts.length - 2) C.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
+    C.push(pts[pts.length - 1]); if (C.every((p, k) => !k || lotLineOk(G, C[k - 1], p))) pts = C; }
+  let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+  return { pts, len };
 }
 /* a save's picks are read before the ground is first painted, so the paths of built homes are in the first paint */
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s.isle, L = I && I.lots, F = (I && I.folk) || {};
-  if (L && I.map === MAP_V) Object.keys(L).forEach((id) => { if (HOUSES[id] && L[id]) lotPut(id, L[id][0], L[id][1], (F[id] || 0) >= 3); }); } catch (e) {}
+  if (L && I.map === MAP_V) Object.keys(L).forEach((id) => { if (HOUSES[id] && L[id]) lotPut(id, L[id][0], L[id][1], (F[id] || 0) >= 3 && L[id][2]); }); } catch (e) {}
 
 /* the homes that stand or are placed, as plots [i, j] (one may be left out: the friend who is choosing) */
 function lotTaken(except) {
@@ -11070,10 +11116,7 @@ function lotFree(i, j, taken) {
   if (lotStreets().some((r) => segD(x, z, r[0], r[1], r[2], r[3]) < 2.0 + r[4])) return false; /* a street runs over it */
   if (Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < 3.4) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < 3.4)) return false;
   if (Math.hypot(ENTR.pit.x - x, (ENTR.pit.z0 + ENTR.pit.z1) / 2 - z) < 3.6) return false;
-  const P = lotPath(x, z); if (!P || P[2] > 14) return false; /* the door must reach a street... */
-  const [d, p] = P, n = Math.ceil(P[2] / 0.5);
-  for (let k = 0; k <= n; k++) { const px = d[0] + (p[0] - d[0]) * k / n, pz = d[1] + (p[1] - d[1]) * k / n;
-    if (walkSdf(px, pz, 0) > -0.2 || taken.some(([a, b]) => Math.abs(px - a * GS) < 2.0 && Math.abs(pz - b * GS) < 2.0)) return false; } /* ...over land, not through another home */
+  if (!lotRoute(x, z, taken, lotStreets(), 18)) return false; /* the door must find a way to a street, round other homes */
   return true;
 }
 function lotFreeAll(who) {
@@ -11082,16 +11125,17 @@ function lotFreeAll(who) {
   return out;
 }
 /* trees and stones on a picked plot (and on its door path) make way */
-function lotClear(x, z) {
-  const P = lotPath(x, z);
+function lotClear(x, z, id) {
+  const R = lotRoute(x, z, lotTaken(id), lotStreets(), 30), P = R ? R.pts : [];
+  const onPath = (px, pz) => P.some((p, k) => k && segD(px, pz, P[k - 1][0], P[k - 1][1], p[0], p[1]) < 1.0);
   for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k];
-    if ((Math.abs(n.x - x) < 2.1 && Math.abs(n.z - z) < 2.1) || (P && segD(n.x, n.z, P[0][0], P[0][1], P[1][0], P[1][1]) < 1.0)) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
+    if ((Math.abs(n.x - x) < 2.1 && Math.abs(n.z - z) < 2.1) || onPath(n.x, n.z)) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
 }
 /* what grows back stays off homes, yards' middles and door paths */
 ISLE_KEEPS.push((a, x, z) => { if (a.id[0] !== 'h' || !state.isle || !state.isle.lots) return false; const L = state.isle.lots;
-  return Object.keys(L).some((id) => { const H = HOUSES[id]; if (!H || Math.abs(x - H.x) > 3 || Math.abs(z - H.z) > 3) return !!(H && H.road && segD(x, z, H.road[0], H.road[1], H.road[2], H.road[3]) < 0.9); return true; }); });
+  return Object.keys(L).some((id) => { const H = HOUSES[id]; if (!H || Math.abs(x - H.x) > 3 || Math.abs(z - H.z) > 3) return !!(H && H.roads && H.roads.some((r) => segD(x, z, r[0], r[1], r[2], r[3]) < 0.9)); return true; }); });
 function lotPick(id, i, j) {
-  const [x, z] = lotAt(i, j); lotsS()[id] = [x, z]; lotPut(id, x, z, false); lotClear(x, z);
+  const [x, z] = lotAt(i, j); lotsS()[id] = [x, z]; lotPut(id, x, z, null); lotClear(x, z, id);
   const k = signs.findIndex((s) => s.key === 'f:' + id); if (k >= 0) { const s = signs[k]; [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); signs.splice(k, 1); }
   const P = LP.folk[id]; if (P && P.g.visible) { P.move = null; loopPlace(id); P.hop = 1; }
   Snd.play('pop', { gain: 0.45, f: 620 }); burst(x, 0.8, z, 12); isleSigns(); save(); LOTS.key = '';
@@ -11113,9 +11157,9 @@ function lotsStep(dt) {
 ISLE_STEPS.push(lotsStep);
 /* once the house is built, its door path is laid and the ground painted again round it */
 function lotsBuilt(id) {
-  if (!lotsS()[id]) return; const R = lotRoad(id); if (!R) return;
-  const x0 = Math.min(R[0], R[2]) - 2, x1 = Math.max(R[0], R[2]) + 2, z0 = Math.min(R[1], R[3]) - 2, z1 = Math.max(R[1], R[3]) + 2;
-  jobAdd(lookRepaintJob([x0, z0, x1, z1]));
+  if (!lotsS()[id]) return; const R = lotRoad(id); if (!R || !R.length) return;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; R.forEach((r) => { x0 = Math.min(x0, r[0], r[2]); x1 = Math.max(x1, r[0], r[2]); z0 = Math.min(z0, r[1], r[3]); z1 = Math.max(z1, r[1], r[3]); });
+  jobAdd(lookRepaintJob([x0 - 2, z0 - 2, x1 + 2, z1 + 2]));
 }
 /* ---------- island villages (Leon, 2026-11-25: "the unlocked villages produce the material") ----------
    A finished monument does more than open the travel mat: a small village moves in beside it. Three cottages, two

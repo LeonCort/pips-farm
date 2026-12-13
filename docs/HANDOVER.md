@@ -146,10 +146,12 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
    A new "way" for the home is one more `PLOT_KIND` entry.
    **Plot grid** (`lots.js`): friends' houses go on 4 m plots (the map squares). While a friend waits for a house
-   (folk 2) the free plots show rope rings; picking one saves `state.isle.lots[id] = [x, z]` and moves `HOUSES[id]`
-   in place, so everything reading HOUSES follows. The four plots beside a home are its yard. Building lays a door
-   path (a kind-1 road in `ISLAND.roads`) to the nearest street, at most 14 m; saves' picks are read before the first
-   ground paint. Stations (forge, oven) are not on the grid yet.
+   (folk 2) the free plots show rope rings; picking one saves `state.isle.lots[id] = [x, z, path]` and moves
+   `HOUSES[id]` in place, so everything reading HOUSES follows. The four plots beside a home are its yard. Door paths
+   are routed (`lotGrid` + `lotSearch`: a 0.5 m grid, one search outwards from every street per grid, older paths
+   cheaper so homes share lanes), pulled tight, corners rounded, and laid as kind-1 roads when the house is built; a
+   plot only glows if its door is within 18 m of a street. The path is saved, so it is in the first ground paint.
+   Stations (forge, oven) are not on the grid yet.
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):

@@ -22,6 +22,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   r = await J(`(() => { const sq = LOTS.rings.map((g) => [Math.round((g.o.x + 0.4) / GS), Math.round((g.o.z - 1.6) / GS)]), K = HOUSES.knitter, k = [Math.round(K.x / GS), Math.round(K.z / GS)];
     return { n: sq.length, near: sq.filter(([i, j]) => Math.abs(i - k[0]) + Math.abs(j - k[1]) <= 1).length,
       bad: sq.filter(([i, j]) => { const A = areaAt(i * GS, j * GS); return !A || A.id === 'h0' || FARM_AREAS.includes(A.id); }).length, sq }; })()`);
+  console.log('lotFreeAll ms:', await J(`(() => { LR.key = ''; const t = performance.now(); lotFreeAll('mason'); return Math.round(performance.now() - t); })()`));
   console.log('rings:', r.n, 'next to the knitter:', r.near, 'on camp/farm:', r.bad);
   if (r.n < 8) bad.push('too few free plots: ' + r.n); if (r.near) bad.push('a ring in the knitter\'s yard'); if (r.bad) bad.push('a ring on the camp square or the farm');
   /* pick the plot furthest from the old lane */
@@ -36,13 +37,14 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   if (r.onIt) bad.push('a ring is still on the picked plot');
   /* build it: the path is laid */
   await run(`(() => { const s = signs.find((q) => q.key === 'f:mason'); loopBuy(s); })()`); await p.waitForTimeout(2500);
-  r = await J(`({ road: HOUSES.mason.road, has: ISLAND.roads.includes(HOUSES.mason.road), house: !!LP.folk.mason.house, rings: LOTS.rings.length })`);
-  console.log('built:', JSON.stringify(r)); if (!r.house || !r.road || !r.has) bad.push('no house or no path'); if (r.rings) bad.push('rings left after building');
+  r = await J(`({ road: HOUSES.mason.roads, has: !!HOUSES.mason.roads && HOUSES.mason.roads.every((q) => ISLAND.roads.includes(q)), saved: (state.isle.lots.mason[2] || []).length, house: !!LP.folk.mason.house, rings: LOTS.rings.length,
+    clear: (() => { const R = HOUSES.mason.roads || []; return R.every((q) => [0, 0.5, 1].every((t) => walkSdf(q[0] + (q[2] - q[0]) * t, q[1] + (q[3] - q[1]) * t, 0) < 0 && !Object.keys(HOUSES).some((id) => id !== 'mason' && Math.abs(q[0] + (q[2] - q[0]) * t - HOUSES[id].x) < 1 && Math.abs(q[1] + (q[3] - q[1]) * t - HOUSES[id].z) < 0.7))); })() })`);
+  console.log('built:', JSON.stringify(r)); if (!r.house || !r.road || !r.has || r.saved < 2) bad.push('no house or no path'); if (!r.clear) bad.push('the path crosses water or a house'); if (r.rings) bad.push('rings left after building');
   const shot = await run(`(() => { const H = HOUSES.mason, c = new T.PerspectiveCamera(45, 1.5, 0.1, 200); c.position.set(H.x, 16, H.z + 9); c.lookAt(H.x, 0, H.z); renderer.render(sc, c); return renderer.domElement.toDataURL('image/png'); })()`);
   fs.writeFileSync(path.join(__dirname, '..', 'build', 'lots.png'), Buffer.from(shot.split(',')[1], 'base64'));
   /* reload: the house stays on its plot, its path is there from the start */
   await run(`save()`); await boot('?nolog');
-  r = await J(`({ H: [HOUSES.mason.x, HOUSES.mason.z], road: !!HOUSES.mason.road && ISLAND.roads.includes(HOUSES.mason.road), house: !!(LP.folk.mason && LP.folk.mason.house) })`);
+  r = await J(`({ H: [HOUSES.mason.x, HOUSES.mason.z], road: !!HOUSES.mason.roads && HOUSES.mason.roads.every((q) => ISLAND.roads.includes(q)), house: !!(LP.folk.mason && LP.folk.mason.house) })`);
   console.log('reloaded:', JSON.stringify(r));
   if (Math.abs(r.H[0] - want[0]) > 0.01 || Math.abs(r.H[1] - want[1]) > 0.01 || !r.road || !r.house) bad.push('reload lost the plot: ' + JSON.stringify(r));
   await b.close();
