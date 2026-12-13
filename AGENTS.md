@@ -48,6 +48,7 @@ node tests/camp.js                          # island: a new game's camp built on
 node tests/plot.js                          # island: the home plot in h4 (lots, berry bed, gather, morning)
 node tests/lots.js                          # island: plot grid for friends' houses (free plots, pick, door path, reload)
 node tests/homes.js                         # island: home upgrades (ring, 4 levels, hearts, ring follows a moved house)
+node tests/town.js                          # island: town upgrades by the board (lanterns, braziers, benches, fountain)
 node tests/market.js                        # island: market day on the village green every 7th morning
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks

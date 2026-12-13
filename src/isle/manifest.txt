@@ -59,6 +59,7 @@ woodland.js
 loop.js
 lots.js
 homes.js
+town.js
 hamlets.js
 gifts.js
 orders.js
