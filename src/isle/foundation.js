@@ -1,0 +1,120 @@
+// Select a complete look at startup. No settings or saves are changed.
+// Baseline retains the hybrid meadow. Classic bypasses the cinema pass too.
+function islandLook(mode) {
+  const full=!['classic','baseline','light','materials','combined'].includes(mode);
+  return {lighting:full || mode==='light' || mode==='combined',
+    surfaces:full || mode==='materials' || mode==='combined', grade:full};
+}
+const islandFinish=islandLook(new URLSearchParams(location.search).get('render'));
+const islandStudio={
+  uKeyDir:{value:new T.Vector3()}, uHorizon:{value:new T.Color()},
+  uZenith:{value:new T.Color()}, uKeyTint:{value:new T.Color()},
+  uEvening:{value:new T.Vector4()}
+};
+function islandLightStep(day,outside) {
+  if(!islandFinish.lighting && !islandFinish.surfaces) return;
+  const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
+  islandStudio.uKeyDir.value.copy(SUN_OFF).normalize();
+  islandStudio.uKeyTint.value.copy(sun.color);
+  islandStudio.uZenith.value.copy(sky.material.uniforms.top.value);
+  islandStudio.uHorizon.value.copy(sky.material.uniforms.hor.value);
+  islandStudio.uEvening.value.set(dusk,nightAmt,gfxLv,+outside);
+  if(!islandFinish.lighting || !outside) return;
+  // A warm key with cooler fill. Weather already attenuates day.
+  sun.color.lerp(islandWarm,.16*day);
+  sun.intensity*=1+.09*day;
+  hemi.color.lerp(islandBlue,.48*day);
+  hemi.intensity*=1-.19*day;
+
+}
+const islandWarm=new T.Color('#ffcd8b');
+const islandBlue=new T.Color('#8aaff4');
+const islandSkyGLSL=`
+  uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint;
+  uniform vec4 uEvening;
+`;
+// Analytic sky reflection. Broader lobes on rough surfaces, a narrow sun
+// glint on polished trim. No screen grab or per-frame environment capture.
+const islandBounceGLSL=`
+  vec3 eyeDir=normalize(cameraPosition-wp);
+  vec3 ray=reflect(-eyeDir,wn);
+  float polish=1.-clamp(roughnessFactor,0.,1.);
+  float rim=1.-clamp(dot(eyeDir,wn),0.,1.);
+  vec3 skyFill=mix(uHorizon,uZenith,smoothstep(.0,.82,ray.y));
+  vec3 env=mix(bounce*.43,skyFill,smoothstep(-.32,.19,ray.y));
+  float glint=max(0.,dot(ray,uKeyDir));
+  glint*=glint; glint*=glint; glint*=glint;
+  vec3 specTint=mix(vec3(1.),diffuseColor.rgb,metalnessFactor);
+  float exposure=.26+.74*uIslandLight.x;
+  reflectedLight.indirectSpecular+=specTint*polish*exposure*(
+    env*(.13+.48*metalnessFactor+.23*rim*rim)+uKeyTint*glint*glint*polish*.47);
+  // Cool open shade under overhangs, with earth light near the ground.
+  float shade=1.-smoothstep(-.3,.65,dot(wn,uKeyDir));
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*uIslandLight.x*shade*
+    mix(bounce*.13,vec3(.042,.089,.16),smoothstep(.0,1.6,wp.y));
+  // Approximate the two lantern strings as warm line sources near camp.
+  if(uEvening.x>.001 && uEvening.z>.5 && abs(wp.x)<7. && abs(wp.z)<7.) {
+    vec2 nearest=vec2(clamp(wp.x,-4.55,4.42),-4.58);
+    nearest.y+=max(0.,-.81-wp.x)*.565+max(0.,wp.x+.81)*.142;
+    vec3 lamp=vec3(nearest.x,2.03,nearest.y)-wp;
+    float ld=dot(lamp,lamp);
+    float facing=max(0.,dot(wn,lamp)*inversesqrt(ld+.03));
+    float glow=(.25+.75*facing)*(1.-smoothstep(1.,13.,ld))/(1.+.55*ld);
+    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.51,.17)*glow*uEvening.x*1.35;
+  }
+`;
+// Layer the grade into the existing composite so the HUD keeps its colours.
+function islandGrade() {
+  fxComp.uniforms.uEvening=islandStudio.uEvening;
+  fxComp.fragmentShader='uniform vec4 uEvening;\n'+fxComp.fragmentShader.replace(
+    'if (uDbg > 0.5)',`
+    if (uGrade>0. && uEvening.w>.5) {
+      float y=clamp(lum(c),0.,1.);
+      float mid=4.*y*(1.-y);
+      vec3 cool=vec3(-.021,.009,.041)*(1.-smoothstep(.10,.56,y));
+      vec3 honey=vec3(.046,.015,-.028)*smoothstep(.31,.85,y);
+      c=mix(vec3(y),c,.95)+mid*(cool+honey+vec3(.008,.006,.003));
+      c+=mid*(y-.42)*.135*(1.-uEvening.y);
+      c+=mid*uEvening.y*vec3(.01,.014,.04);
+      c=mix(c,vec3(1.),smoothstep(.82,1.,y)*.055);
+    }
+    if (uDbg > 0.5)`);
+}
+
+// Roughness, metalness, normal strength and pigment contrast. Shared UVs
+// and packed relief keep each family to a single reusable texture.
+const islandFinishes={
+  cloth:{rough:.91,metal:0,depth:.39,contrast:.68},
+  wood:{rough:.63,metal:0,depth:.57,contrast:1.75},
+  metal:{rough:.28,metal:.67,depth:.32,contrast:.64},
+  stone:{rough:.8,metal:0,depth:.61,contrast:1.32}
+};
+function islandSurfaceFinish(m,kind) {
+  const profile=islandFinishes[kind], base=m.onBeforeCompile;
+  m.roughness=profile.rough; m.metalness=profile.metal;
+  m.normalScale.setScalar(profile.depth);
+  m.customProgramCacheKey=()=> 'island-finish-'+kind;
+  m.onBeforeCompile=sh=>{
+    base(sh);
+    sh.fragmentShader=sh.fragmentShader.replace(
+      'diffuseColor.rgb *= 1.0 + (roughness - tooth)*.82;',`
+      float relief=(roughness-tooth)*${profile.contrast.toFixed(2)};
+      diffuseColor.rgb*=1.+relief;
+      ${kind==='wood' ? 'diffuseColor.rgb*=vec3(1.05,.94,.82)+relief*vec3(.0,.21,.38);' : ''}
+      ${kind==='stone' ? 'diffuseColor.rgb*=mix(vec3(.86,.92,1.02),vec3(1.09,1.03,.94),smoothstep(-.12,.14,relief));' : ''}
+      `).replace('#include <aomap_fragment>',`
+        #include <aomap_fragment>
+        float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+        ${kind==='cloth' ? 'reflectedLight.indirectDiffuse+=sqrt(max(diffuseColor.rgb,vec3(0.)))*edge*edge*(.045+.21*uIslandLight.x);' : ''}
+        ${kind==='metal' ? 'reflectedLight.indirectSpecular+=diffuseColor.rgb*(.07+.24*edge*edge)*(.28+.72*uIslandLight.x);' : ''}
+      `);
+  };
+}
+const islandLeafFinish=`
+  vec3 worldN=(vec4(normal,0.)*viewMatrix).xyz;
+  float throughLeaf=max(0.,dot(-worldN,uKeyDir));
+  float thinEdge=leafHeight*(.14+.86*wrap);
+  vec3 sap=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.37);
+  reflectedLight.indirectDiffuse+=sap*vec3(1.12,.83,.26)*uIslandLight.x*
+    thinEdge*(.24+.84*throughLeaf)*leafGreen;
+`;

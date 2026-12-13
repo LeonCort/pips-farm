@@ -87,6 +87,37 @@ function islandPigment() {
 }
 const cinema={light:{value:new T.Vector4()}, pigment:{value:null}, air:new T.Color('#83bcff'),
   bounce:new T.Color('#ffbb78'), haze:new T.Color('#76c5de')};
+// Calculate the same crest at each ground vertex and each blade root.
+// Interpolation keeps the Low tier free of per-pixel trigonometry.
+const meadowWind={value:new T.Vector4()};
+const meadowWave=`
+  uniform vec4 uMeadowWind;
+  float meadowCrest(vec2 p) {
+    vec2 d=uMeadowWind.xy;
+    float phase=dot(p,d)*1.32-uMeadowWind.z*2.15;
+    float ripple=dot(p,vec2(-d.y,d.x))*.12;
+    return uMeadowWind.w*smoothstep(.15,.98,sin(phase+.85*ripple));
+  }
+`;
+// The two passes sample the same world coordinates, even as the grass
+// instances wrap around Pip. One patch defines colour, growth and path wear.
+function meadowSurface() {
+  return `
+    uniform sampler2D uPigment;
+    vec2 meadowUV(vec2 uv,vec3 paint) {
+      return uv+(paint.gb-.5)*vec2(${.31/GRW},${.31/GRH});
+    }
+    float meadowGrowth(vec3 paint) {
+      return smoothstep(.29,.72,dot(paint,vec3(.39,.48,.13)));
+    }
+    vec3 meadowTint(float growth) {
+      return mix(vec3(1.09,.94,.68),vec3(.54,.84,.91),growth);
+    }
+    float meadowTrail(vec2 mask) {
+      return smoothstep(.025,.73,max(mask.x,mask.y));
+    }
+  `;
+}
 // Ground-level brushwork remains visible even when the 3D grass pass is off.
 // Wrap each stroke across the tile edges before filtering the mip chain.
 function islandTurf() {
@@ -111,6 +142,25 @@ function islandTurf() {
       c.restore();
     }
   }
+  // Small colonies share the existing mipmapped tile and never add draws.
+  for(let i=0;i<32;i++) for(let j=0;j<7;j++) {
+    const a=hash(i,j+340)*Math.PI*2, r=4+j*3.4;
+    const x=(n+n*hash(i,335)+Math.cos(a)*r)%n;
+    const y=(n+n*hash(i,336)+Math.sin(a)*r)%n;
+    const size=2.6+hash(i,j+350)*3.2;
+    for(const dx of x<16?[0,n]:x>n-16?[0,-n]:[0])
+      for(const dy of y<16?[0,n]:y>n-16?[0,-n]:[0]) {
+        c.save(); c.translate(x+dx,y+dy); c.rotate(a);
+        for(let l=0;l<3;l++) {
+          c.rotate(Math.PI*2/3);
+          c.fillStyle='#414141';
+          c.beginPath(); c.arc(0,size,size,0,Math.PI*2); c.fill();
+          c.fillStyle=['#bcbcbc','#989898','#d4d4d4'][l];
+          c.beginPath(); c.arc(0,size*1.25,size*.82,0,Math.PI*2); c.fill();
+        }
+        c.restore();
+      }
+  }
   const tex=new T.CanvasTexture(tile);
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   return tex;
@@ -125,9 +175,9 @@ function islandShaders() {
     'float n = texture2D(uCloudField,p*.25).r; return 1.0 - uCloudK');
 
   T.Material.prototype.onBuild=function(p,r) {
-    build.call(this,p,r); p.uniforms.uIslandLight=cinema.light; p.uniforms.uCloudField=cinema.pigment;
+    build.call(this,p,r); Object.assign(p.uniforms,islandStudio); p.uniforms.uIslandLight=cinema.light; p.uniforms.uCloudField=cinema.pigment;
   };
-  chunk.lights_pars_begin+='\nuniform vec4 uIslandLight;\n';
+  chunk.lights_pars_begin+=islandSkyGLSL+'\nuniform vec4 uIslandLight;\n';
   // Shared diffuse bounce and a local fire pool. World position is recovered
   // in view space, so instanced plants and walking characters receive it too.
   chunk.aomap_fragment+=`
@@ -143,7 +193,7 @@ function islandShaders() {
       float d2=dot(flame,flame);
       float fire=(.23+.77*max(dot(flame,wn)*inversesqrt(d2+.001),0.))*(1.-smoothstep(.15,14.,d2))/(.86+.44*d2);
       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.42,.105)*fire*uIslandLight.y;
-      reflectedLight.indirectSpecular+=vec3(.18,.31,.43)*(1.-roughnessFactor)*(.35+.65*wn.y*wn.y)*uIslandLight.x;
+      ${islandFinish.lighting ? islandBounceGLSL : 'reflectedLight.indirectSpecular+=vec3(.18,.31,.43)*(1.-roughnessFactor)*(.35+.65*wn.y*wn.y)*uIslandLight.x;'}
     }
     #endif
   `;
@@ -160,22 +210,32 @@ function islandShaders() {
   gm.onBeforeCompile=(sh,r)=>{
     old(sh,r); sh.uniforms.uPigment=cinema.pigment;
     sh.uniforms.uTurf=turf;
-    sh.fragmentShader='uniform sampler2D uTurf, uPigment;\n'+sh.fragmentShader
+    sh.uniforms.uMeadowWind=meadowWind;
+    sh.vertexShader=meadowWave+'varying float vCrest;\n'+sh.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvCrest=meadowCrest(position.xz);');
+    sh.fragmentShader=meadowSurface()+'varying float vCrest; uniform sampler2D uTurf;\n'+sh.fragmentShader
       .replace('vec4 gmk = texture2D(gMask, vGuv);',`
         vec4 paint=texture2D(uPigment,vGw*.076);
-        vec4 gmk=texture2D(gMask,vGuv+(paint.gb-.5)*vec2(${.31/GRW},${.31/GRH}));
+        vec4 gmk=texture2D(gMask,meadowUV(vGuv,paint.rgb));
       `)
       .replace('gvF(vGw * 0.32)','paint.r').replace('gvF(vGw * 1.15 + 11.0)','paint.g')
       .replace('gvN(vGw * 7.0)','paint.b')
       .replace('#include <roughnessmap_fragment>',`
-        float grassMask=(1.-max(gmk.r,gmk.g))*smoothstep(.025,.16,vColor.g-vColor.r);
-        float meadow=smoothstep(.22,.74,dot(paint.rgb,vec3(.6,.31,.09)));
-        vec3 tint=mix(vec3(.55,.84,.86),vec3(1.18,1.04,.72),meadow);
+        float grassMask=smoothstep(.025,.16,vColor.g-vColor.r);
+        float growth=meadowGrowth(paint.rgb);
+        float worn=meadowTrail(gmk.rg);
+        float turf=grassMask*(1.-worn);
         float tuft=texture2D(uTurf,vGw*.16+.027*(paint.rg-.5)).r-.502;
-        tint*=1.+tuft*vec3(.98,.64,.34)*(.6+.8*paint.g);
-        diffuseColor.rgb*=mix(vec3(1.),tint,grassMask);
-        float seam=4.*gmk.r*(1.-gmk.r);
-        diffuseColor.rgb*=1.-.24*seam-.15*(1.-paint.a)*gmk.r;
+        vec3 tint=meadowTint(growth);
+        tint*=1.+tuft*vec3(.86,.64,.34)*(1.12-.45*growth);
+        tint*=1.+vCrest*vec3(.32,.19,.055)*(.45+paint.g);
+        // Richer shade beneath long blades, ochre flecks on the worn verge.
+        tint*=1.-.11*growth;
+        diffuseColor.rgb*=mix(vec3(1.),tint,turf);
+        float verge=4.*worn*(1.-worn)*grassMask;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,.79,.53),verge*(.62+.38*paint.b));
+        float fleck=smoothstep(.62,.85,paint.a+.42*tuft);
+        diffuseColor.rgb*=1.+(.32*fleck-.13)*verge-.14*(1.-paint.a)*gmk.r;
         #include <roughnessmap_fragment>
       `);
   };
@@ -198,7 +258,9 @@ function cinemaStep() {
   const day=(1-nightAmt)*(1-.68*rainAmt-.5*snowAmt);
   const t=reduced?0:time;
   cinema.light.value.set(day,(.29+nightAmt*1.65)*(.96+.04*Math.sin(t*7)),t,+outside);
+  meadowWind.value.set(WIND.x,WIND.z,t,reduced || !outside || season==='winter' ? 0 : .3+.7*WIND.g);
   cinema.bank(outside); cinema.lamps(outside);
+  islandLightStep(day,outside);
   if(!outside) return;
   if(!cinema.check || time>=cinema.check) { cinema.contacts(); cinema.check=time+.25; }
   hemi.color.lerp(cinema.air,.58*day);
@@ -206,6 +268,7 @@ function cinemaStep() {
   hemi.intensity*=1-.19*day;
   sun.intensity*=1+.17*day;
   sc.fog.color.lerp(cinema.haze,.48*day);
+  if(islandFinish.lighting) sc.fog.color.lerp(islandStudio.uHorizon.value,.22);
   sc.fog.near=Math.min(sc.fog.near,aspect<1?18:12.5);
   sc.fog.far=Math.min(sc.fog.far,49);
 }
@@ -222,12 +285,47 @@ function islandGrassSetup() {
   grBuild=function(density) {
     build(density);
     const mat=GR.mesh.material, compile=mat.onBeforeCompile;
+    // Taper and arc the existing three blades, keeping their seeds and indices.
+    const pos=GR.mesh.geometry.attributes.position;
+    if(pos && pos.count===15) for(let blade=0;blade<3;blade++) {
+      const start=blade*5, tip=start+4;
+      for(let j=start;j<tip;j++) {
+        const width=j<start+2?1.02:.68;
+        pos.setX(j,pos.getX(tip)+(pos.getX(j)-pos.getX(tip))*width);
+        pos.setZ(j,pos.getZ(tip)+(pos.getZ(j)-pos.getZ(tip))*width);
+      }
+    }
     mat.onBeforeCompile=sh=>{
       compile(sh);
-      sh.vertexShader=sh.vertexShader.replace('float gh = uGH',`
+      sh.uniforms.uMeadowWind=meadowWind;
+      sh.uniforms.uPigment=cinema.pigment;
+      sh.vertexShader=meadowWave+meadowSurface()+sh.vertexShader
+        .replace('vec4 gmk = texture2D(gMask, guv);',`
+          vec3 patchPaint=texture2D(uPigment,groot*.076).rgb;
+          vec4 gmk=texture2D(gMask,meadowUV(guv,patchPaint));
+          float growth=meadowGrowth(patchPaint);
+        `)
+        .replace('smoothstep(0.15, 0.6, gmk.r + gmk.g)','meadowTrail(gmk.rg)')
+        .replace('float gh = uGH',`
         float endDist=min(uGFade.y,5.8+12.8*fract(aI.z*17.));
         float gh = uGH`).replace('smoothstep(uGFade.x, uGFade.y, length(groot - gc))',
-          'smoothstep(min(uGFade.x,endDist-2.2),endDist,length(groot-gc))');
+          'smoothstep(min(uGFade.x,endDist-2.2),endDist,length(groot-gc))')
+        .replace(/float patchHeight = [^;]+;[\s\S]*?\.5\+\.5\*patchHeight\);/,`
+          gh*=mix(.56,1.46,growth)*(.76+.48*fract(aI.z*7.));
+          vColor.rgb*=meadowTint(growth);
+        `)
+        .replace('float gt = position.y;',`
+          float gt=position.y;
+          gp+=gr*vec2(.074,-.056)*gt*gt*min(1.,gh*5.);
+          vColor.rgb*=mix(vec3(.97,.98,.93),vec3(1.29,1.16,.94),gt);
+        `)
+        .replace('vec2 gb = uGWind',`
+          float crest=meadowCrest(groot);
+          vec2 gb = uGWind`)
+        .replace('0.45 + 0.55 * sin(dot(groot, gw) * 0.75 - uGT * 2.3 + aI.z * 1.5)', '0.24 + 1.08*crest')
+        .replace('float gbl = length(gb);',`
+          vColor.rgb*=1.+vec3(.4,.25,.08)*crest*gt;
+          float gbl = length(gb);`);
     };
     mat.customProgramCacheKey=()=>'islandTurf';
   };
@@ -265,8 +363,8 @@ function islandGrassSetup() {
   };
 }
 
-// A single-channel contact field in camp coordinates. Bake the shelter of
-// each crown and the denser contact at its roots. Rebuild only on changes.
+// Pack root occlusion, soil, canopy and structural contact in RGBA.
+// The border stays empty for clamped lookups beyond the campsite.
 function islandContacts() {
   const size=192, data=new Uint8Array(size*size*4);
   const tex=new T.DataTexture(data,size,size,T.RGBAFormat);
@@ -276,13 +374,18 @@ function islandContacts() {
     base(sh,r); sh.uniforms.uShelter={value:tex};
     sh.fragmentShader='uniform sampler2D uShelter;\n'+sh.fragmentShader.replace('float grassMask=',`
       vec2 uvYard=vGw/16.+.5;
-      vec2 shelter=texture2D(uShelter,uvYard).rg;
+      vec4 shelter=texture2D(uShelter,uvYard);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.285,.15)*gdt,shelter.g*(.38+.52*paint.b));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.62,.75),shelter.r*(.7+.3*paint.g));
+      ${islandFinish.lighting ? `
+        float canopy=shelter.b*(.66+.34*smoothstep(.22,.73,paint.b))*uIslandLight.x;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.69,.91),canopy);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.45,.49,.59),shelter.a);
+      ` : ''}
       float grassMask=`);
   };
   let key='';
-  function stamp(x,z,rx,rz,k,soil) {
+  function stamp(x,z,rx,rz,k,soil,crown=0,baseShade=0) {
     const ix=96+12*x, iz=96+12*z;
     for(let j=Math.max(1,Math.floor(iz-rz*12));j<Math.min(191,iz+rz*12);j++)
     for(let i=Math.max(1,Math.floor(ix-rx*12));i<Math.min(191,ix+rx*12);i++) {
@@ -290,6 +393,8 @@ function islandContacts() {
       if(r>=1) continue;
       const o=4*(i+size*j);
       data[o]=Math.max(data[o],255*k*(1-r)**2);
+      data[o+2]=Math.max(data[o+2],255*crown*(1-smoothstep(.04,1,r)));
+      data[o+3]=Math.max(data[o+3],255*baseShade*(1-smoothstep(.16,1,r)));
       data[o+1]=Math.max(data[o+1],255*soil*(1-smoothstep(.04,.66,r)));
     }
   }
@@ -302,10 +407,17 @@ function islandContacts() {
       const r=LOOK_R[n.kind];
       stamp(n.x,n.z,1.66*r,1.56*r,.82,0);
       stamp(n.x,n.z,.83*r,.79*r,1,1);
+      if(islandFinish.lighting && n.kind==='tree') stamp(n.x,n.z,2.4*r,2.22*r,0,0,.96);
     }
     stamp(TENT.x,TENT.z,1.85,1.53,.81,.74);
     stamp(KENNEL.x,KENNEL.z,1,.93,.87,.7);
     stamp(3.3,-4.55,1.83,.87,.87,.58);
+    if(islandFinish.lighting) {
+      stamp(TENT.x,TENT.z,2.32,1.96,0,0,0,.94);
+      stamp(KENNEL.x,KENNEL.z,1.48,1.31,0,0,0,.91);
+      stamp(3.3,-4.55,2.28,1.43,0,0,0,.91);
+      for(const [x,z] of [[-4.74,-2.36],[-.81,-4.58],[4.62,-3.81]]) stamp(x,z,.43,.38,0,0,0,.95);
+    }
     tex.needsUpdate=true;
   };
 }
@@ -404,6 +516,7 @@ function campLanterns() {
   };
 }
 if(islandCinema) {
+  if(islandFinish.grade) islandGrade();
   islandRenderSetup(); islandShaders(); islandGrassSetup();
   cinema.contacts=islandContacts();
   cinema.bank=islandBank();

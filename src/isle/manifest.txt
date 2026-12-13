@@ -11,6 +11,7 @@ rules.js
 ../engine/curve2.js
 ../engine/scene.js
 ../engine/kit.js
+foundation.js
 surfaces.js
 ../engine/icons.js
 ../engine/fx.js

@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213055936">
+<meta name="app-ver" content="20261213062253">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2143,6 +2143,126 @@ const solid = (x, z, r) => { SOLIDS.push({ x, z, r }); DECO.push({ x, z, r: r + 
 const deco = (x, z, r) => DECO.push({ x, z, r });
 const faceTo = (x, z, tx, tz) => Math.atan2(tx - x, tz - z); /* a turn that points an object's front (+z) at a spot */
 const LAMP_AT = [];
+// Select a complete look at startup. No settings or saves are changed.
+// Baseline retains the hybrid meadow. Classic bypasses the cinema pass too.
+function islandLook(mode) {
+  const full=!['classic','baseline','light','materials','combined'].includes(mode);
+  return {lighting:full || mode==='light' || mode==='combined',
+    surfaces:full || mode==='materials' || mode==='combined', grade:full};
+}
+const islandFinish=islandLook(new URLSearchParams(location.search).get('render'));
+const islandStudio={
+  uKeyDir:{value:new T.Vector3()}, uHorizon:{value:new T.Color()},
+  uZenith:{value:new T.Color()}, uKeyTint:{value:new T.Color()},
+  uEvening:{value:new T.Vector4()}
+};
+function islandLightStep(day,outside) {
+  if(!islandFinish.lighting && !islandFinish.surfaces) return;
+  const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
+  islandStudio.uKeyDir.value.copy(SUN_OFF).normalize();
+  islandStudio.uKeyTint.value.copy(sun.color);
+  islandStudio.uZenith.value.copy(sky.material.uniforms.top.value);
+  islandStudio.uHorizon.value.copy(sky.material.uniforms.hor.value);
+  islandStudio.uEvening.value.set(dusk,nightAmt,gfxLv,+outside);
+  if(!islandFinish.lighting || !outside) return;
+  // A warm key with cooler fill. Weather already attenuates day.
+  sun.color.lerp(islandWarm,.16*day);
+  sun.intensity*=1+.09*day;
+  hemi.color.lerp(islandBlue,.48*day);
+  hemi.intensity*=1-.19*day;
+
+}
+const islandWarm=new T.Color('#ffcd8b');
+const islandBlue=new T.Color('#8aaff4');
+const islandSkyGLSL=`
+  uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint;
+  uniform vec4 uEvening;
+`;
+// Analytic sky reflection. Broader lobes on rough surfaces, a narrow sun
+// glint on polished trim. No screen grab or per-frame environment capture.
+const islandBounceGLSL=`
+  vec3 eyeDir=normalize(cameraPosition-wp);
+  vec3 ray=reflect(-eyeDir,wn);
+  float polish=1.-clamp(roughnessFactor,0.,1.);
+  float rim=1.-clamp(dot(eyeDir,wn),0.,1.);
+  vec3 skyFill=mix(uHorizon,uZenith,smoothstep(.0,.82,ray.y));
+  vec3 env=mix(bounce*.43,skyFill,smoothstep(-.32,.19,ray.y));
+  float glint=max(0.,dot(ray,uKeyDir));
+  glint*=glint; glint*=glint; glint*=glint;
+  vec3 specTint=mix(vec3(1.),diffuseColor.rgb,metalnessFactor);
+  float exposure=.26+.74*uIslandLight.x;
+  reflectedLight.indirectSpecular+=specTint*polish*exposure*(
+    env*(.13+.48*metalnessFactor+.23*rim*rim)+uKeyTint*glint*glint*polish*.47);
+  // Cool open shade under overhangs, with earth light near the ground.
+  float shade=1.-smoothstep(-.3,.65,dot(wn,uKeyDir));
+  reflectedLight.indirectDiffuse+=diffuseColor.rgb*uIslandLight.x*shade*
+    mix(bounce*.13,vec3(.042,.089,.16),smoothstep(.0,1.6,wp.y));
+  // Approximate the two lantern strings as warm line sources near camp.
+  if(uEvening.x>.001 && uEvening.z>.5 && abs(wp.x)<7. && abs(wp.z)<7.) {
+    vec2 nearest=vec2(clamp(wp.x,-4.55,4.42),-4.58);
+    nearest.y+=max(0.,-.81-wp.x)*.565+max(0.,wp.x+.81)*.142;
+    vec3 lamp=vec3(nearest.x,2.03,nearest.y)-wp;
+    float ld=dot(lamp,lamp);
+    float facing=max(0.,dot(wn,lamp)*inversesqrt(ld+.03));
+    float glow=(.25+.75*facing)*(1.-smoothstep(1.,13.,ld))/(1.+.55*ld);
+    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.51,.17)*glow*uEvening.x*1.35;
+  }
+`;
+// Layer the grade into the existing composite so the HUD keeps its colours.
+function islandGrade() {
+  fxComp.uniforms.uEvening=islandStudio.uEvening;
+  fxComp.fragmentShader='uniform vec4 uEvening;\n'+fxComp.fragmentShader.replace(
+    'if (uDbg > 0.5)',`
+    if (uGrade>0. && uEvening.w>.5) {
+      float y=clamp(lum(c),0.,1.);
+      float mid=4.*y*(1.-y);
+      vec3 cool=vec3(-.021,.009,.041)*(1.-smoothstep(.10,.56,y));
+      vec3 honey=vec3(.046,.015,-.028)*smoothstep(.31,.85,y);
+      c=mix(vec3(y),c,.95)+mid*(cool+honey+vec3(.008,.006,.003));
+      c+=mid*(y-.42)*.135*(1.-uEvening.y);
+      c+=mid*uEvening.y*vec3(.01,.014,.04);
+      c=mix(c,vec3(1.),smoothstep(.82,1.,y)*.055);
+    }
+    if (uDbg > 0.5)`);
+}
+
+// Roughness, metalness, normal strength and pigment contrast. Shared UVs
+// and packed relief keep each family to a single reusable texture.
+const islandFinishes={
+  cloth:{rough:.91,metal:0,depth:.39,contrast:.68},
+  wood:{rough:.63,metal:0,depth:.57,contrast:1.75},
+  metal:{rough:.28,metal:.67,depth:.32,contrast:.64},
+  stone:{rough:.8,metal:0,depth:.61,contrast:1.32}
+};
+function islandSurfaceFinish(m,kind) {
+  const profile=islandFinishes[kind], base=m.onBeforeCompile;
+  m.roughness=profile.rough; m.metalness=profile.metal;
+  m.normalScale.setScalar(profile.depth);
+  m.customProgramCacheKey=()=> 'island-finish-'+kind;
+  m.onBeforeCompile=sh=>{
+    base(sh);
+    sh.fragmentShader=sh.fragmentShader.replace(
+      'diffuseColor.rgb *= 1.0 + (roughness - tooth)*.82;',`
+      float relief=(roughness-tooth)*${profile.contrast.toFixed(2)};
+      diffuseColor.rgb*=1.+relief;
+      ${kind==='wood' ? 'diffuseColor.rgb*=vec3(1.05,.94,.82)+relief*vec3(.0,.21,.38);' : ''}
+      ${kind==='stone' ? 'diffuseColor.rgb*=mix(vec3(.86,.92,1.02),vec3(1.09,1.03,.94),smoothstep(-.12,.14,relief));' : ''}
+      `).replace('#include <aomap_fragment>',`
+        #include <aomap_fragment>
+        float edge=1.-abs(dot(normal,normalize(vViewPosition)));
+        ${kind==='cloth' ? 'reflectedLight.indirectDiffuse+=sqrt(max(diffuseColor.rgb,vec3(0.)))*edge*edge*(.045+.21*uIslandLight.x);' : ''}
+        ${kind==='metal' ? 'reflectedLight.indirectSpecular+=diffuseColor.rgb*(.07+.24*edge*edge)*(.28+.72*uIslandLight.x);' : ''}
+      `);
+  };
+}
+const islandLeafFinish=`
+  vec3 worldN=(vec4(normal,0.)*viewMatrix).xyz;
+  float throughLeaf=max(0.,dot(-worldN,uKeyDir));
+  float thinEdge=leafHeight*(.14+.86*wrap);
+  vec3 sap=mix(diffuseColor.rgb,sqrt(max(diffuseColor.rgb,vec3(0.))),.37);
+  reflectedLight.indirectDiffuse+=sap*vec3(1.12,.83,.26)*uIslandLight.x*
+    thinEdge*(.24+.84*throughLeaf)*leafGreen;
+`;
 // Reversible per load. The comparison never changes a player's saved preferences.
 const islandCinema = new URLSearchParams(location.search).get('render') !== 'classic';
 /* Island surfaces. Keep the painted vertex palettes and bake four small,
@@ -2162,7 +2282,7 @@ function islandMaterial(kind) {
       .27*wave(3*u+wave(2*v))+.21*wave(6*v+wave(5*u))+.2*grain+.13*wave(13*v+9*u);
   }
   const at = (i,j) => H[((j+N)%N)*N+(i+N)%N];
-  const rough = {cloth:.87, wood:.71, stone:.83, metal:.36}[kind];
+  const rough = islandFinish.surfaces ? islandFinishes[kind].rough : {cloth:.87, wood:.71, stone:.83, metal:.36}[kind];
   for (let j=0; j<N; j++) for (let i=0; i<N; i++) {
     const x = at(i-1,j)-at(i+1,j), y = at(i,j-1)-at(i,j+1);
     const k = 127/Math.hypot(x,y,1), p = 4*(j*N+i);
@@ -2184,6 +2304,7 @@ function islandMaterial(kind) {
         diffuseColor.rgb *= 1.0 + (roughness - tooth)*.82;
         roughnessFactor = tooth;`);
   };
+  if(islandFinish.surfaces) islandSurfaceFinish(m,kind);
   islandSurfaces.set(kind,m);
   return m;
 }
@@ -2284,6 +2405,7 @@ function crownMaterial() {
         #include <aomap_fragment>
         float wrap=1.-abs(dot(normal,normalize(vViewPosition)));
         reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.57,.53,.18)*wrap*wrap*uIslandLight.x*leafHeight;
+        ${islandFinish.surfaces ? islandLeafFinish : ''}
       `);
   };
   crownMaterial.shared=m;
@@ -16300,6 +16422,37 @@ function islandPigment() {
 }
 const cinema={light:{value:new T.Vector4()}, pigment:{value:null}, air:new T.Color('#83bcff'),
   bounce:new T.Color('#ffbb78'), haze:new T.Color('#76c5de')};
+// Calculate the same crest at each ground vertex and each blade root.
+// Interpolation keeps the Low tier free of per-pixel trigonometry.
+const meadowWind={value:new T.Vector4()};
+const meadowWave=`
+  uniform vec4 uMeadowWind;
+  float meadowCrest(vec2 p) {
+    vec2 d=uMeadowWind.xy;
+    float phase=dot(p,d)*1.32-uMeadowWind.z*2.15;
+    float ripple=dot(p,vec2(-d.y,d.x))*.12;
+    return uMeadowWind.w*smoothstep(.15,.98,sin(phase+.85*ripple));
+  }
+`;
+// The two passes sample the same world coordinates, even as the grass
+// instances wrap around Pip. One patch defines colour, growth and path wear.
+function meadowSurface() {
+  return `
+    uniform sampler2D uPigment;
+    vec2 meadowUV(vec2 uv,vec3 paint) {
+      return uv+(paint.gb-.5)*vec2(${.31/GRW},${.31/GRH});
+    }
+    float meadowGrowth(vec3 paint) {
+      return smoothstep(.29,.72,dot(paint,vec3(.39,.48,.13)));
+    }
+    vec3 meadowTint(float growth) {
+      return mix(vec3(1.09,.94,.68),vec3(.54,.84,.91),growth);
+    }
+    float meadowTrail(vec2 mask) {
+      return smoothstep(.025,.73,max(mask.x,mask.y));
+    }
+  `;
+}
 // Ground-level brushwork remains visible even when the 3D grass pass is off.
 // Wrap each stroke across the tile edges before filtering the mip chain.
 function islandTurf() {
@@ -16324,6 +16477,25 @@ function islandTurf() {
       c.restore();
     }
   }
+  // Small colonies share the existing mipmapped tile and never add draws.
+  for(let i=0;i<32;i++) for(let j=0;j<7;j++) {
+    const a=hash(i,j+340)*Math.PI*2, r=4+j*3.4;
+    const x=(n+n*hash(i,335)+Math.cos(a)*r)%n;
+    const y=(n+n*hash(i,336)+Math.sin(a)*r)%n;
+    const size=2.6+hash(i,j+350)*3.2;
+    for(const dx of x<16?[0,n]:x>n-16?[0,-n]:[0])
+      for(const dy of y<16?[0,n]:y>n-16?[0,-n]:[0]) {
+        c.save(); c.translate(x+dx,y+dy); c.rotate(a);
+        for(let l=0;l<3;l++) {
+          c.rotate(Math.PI*2/3);
+          c.fillStyle='#414141';
+          c.beginPath(); c.arc(0,size,size,0,Math.PI*2); c.fill();
+          c.fillStyle=['#bcbcbc','#989898','#d4d4d4'][l];
+          c.beginPath(); c.arc(0,size*1.25,size*.82,0,Math.PI*2); c.fill();
+        }
+        c.restore();
+      }
+  }
   const tex=new T.CanvasTexture(tile);
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   return tex;
@@ -16338,9 +16510,9 @@ function islandShaders() {
     'float n = texture2D(uCloudField,p*.25).r; return 1.0 - uCloudK');
 
   T.Material.prototype.onBuild=function(p,r) {
-    build.call(this,p,r); p.uniforms.uIslandLight=cinema.light; p.uniforms.uCloudField=cinema.pigment;
+    build.call(this,p,r); Object.assign(p.uniforms,islandStudio); p.uniforms.uIslandLight=cinema.light; p.uniforms.uCloudField=cinema.pigment;
   };
-  chunk.lights_pars_begin+='\nuniform vec4 uIslandLight;\n';
+  chunk.lights_pars_begin+=islandSkyGLSL+'\nuniform vec4 uIslandLight;\n';
   // Shared diffuse bounce and a local fire pool. World position is recovered
   // in view space, so instanced plants and walking characters receive it too.
   chunk.aomap_fragment+=`
@@ -16356,7 +16528,7 @@ function islandShaders() {
       float d2=dot(flame,flame);
       float fire=(.23+.77*max(dot(flame,wn)*inversesqrt(d2+.001),0.))*(1.-smoothstep(.15,14.,d2))/(.86+.44*d2);
       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.42,.105)*fire*uIslandLight.y;
-      reflectedLight.indirectSpecular+=vec3(.18,.31,.43)*(1.-roughnessFactor)*(.35+.65*wn.y*wn.y)*uIslandLight.x;
+      ${islandFinish.lighting ? islandBounceGLSL : 'reflectedLight.indirectSpecular+=vec3(.18,.31,.43)*(1.-roughnessFactor)*(.35+.65*wn.y*wn.y)*uIslandLight.x;'}
     }
     #endif
   `;
@@ -16373,22 +16545,32 @@ function islandShaders() {
   gm.onBeforeCompile=(sh,r)=>{
     old(sh,r); sh.uniforms.uPigment=cinema.pigment;
     sh.uniforms.uTurf=turf;
-    sh.fragmentShader='uniform sampler2D uTurf, uPigment;\n'+sh.fragmentShader
+    sh.uniforms.uMeadowWind=meadowWind;
+    sh.vertexShader=meadowWave+'varying float vCrest;\n'+sh.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvCrest=meadowCrest(position.xz);');
+    sh.fragmentShader=meadowSurface()+'varying float vCrest; uniform sampler2D uTurf;\n'+sh.fragmentShader
       .replace('vec4 gmk = texture2D(gMask, vGuv);',`
         vec4 paint=texture2D(uPigment,vGw*.076);
-        vec4 gmk=texture2D(gMask,vGuv+(paint.gb-.5)*vec2(${.31/GRW},${.31/GRH}));
+        vec4 gmk=texture2D(gMask,meadowUV(vGuv,paint.rgb));
       `)
       .replace('gvF(vGw * 0.32)','paint.r').replace('gvF(vGw * 1.15 + 11.0)','paint.g')
       .replace('gvN(vGw * 7.0)','paint.b')
       .replace('#include <roughnessmap_fragment>',`
-        float grassMask=(1.-max(gmk.r,gmk.g))*smoothstep(.025,.16,vColor.g-vColor.r);
-        float meadow=smoothstep(.22,.74,dot(paint.rgb,vec3(.6,.31,.09)));
-        vec3 tint=mix(vec3(.55,.84,.86),vec3(1.18,1.04,.72),meadow);
+        float grassMask=smoothstep(.025,.16,vColor.g-vColor.r);
+        float growth=meadowGrowth(paint.rgb);
+        float worn=meadowTrail(gmk.rg);
+        float turf=grassMask*(1.-worn);
         float tuft=texture2D(uTurf,vGw*.16+.027*(paint.rg-.5)).r-.502;
-        tint*=1.+tuft*vec3(.98,.64,.34)*(.6+.8*paint.g);
-        diffuseColor.rgb*=mix(vec3(1.),tint,grassMask);
-        float seam=4.*gmk.r*(1.-gmk.r);
-        diffuseColor.rgb*=1.-.24*seam-.15*(1.-paint.a)*gmk.r;
+        vec3 tint=meadowTint(growth);
+        tint*=1.+tuft*vec3(.86,.64,.34)*(1.12-.45*growth);
+        tint*=1.+vCrest*vec3(.32,.19,.055)*(.45+paint.g);
+        // Richer shade beneath long blades, ochre flecks on the worn verge.
+        tint*=1.-.11*growth;
+        diffuseColor.rgb*=mix(vec3(1.),tint,turf);
+        float verge=4.*worn*(1.-worn)*grassMask;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,.79,.53),verge*(.62+.38*paint.b));
+        float fleck=smoothstep(.62,.85,paint.a+.42*tuft);
+        diffuseColor.rgb*=1.+(.32*fleck-.13)*verge-.14*(1.-paint.a)*gmk.r;
         #include <roughnessmap_fragment>
       `);
   };
@@ -16411,7 +16593,9 @@ function cinemaStep() {
   const day=(1-nightAmt)*(1-.68*rainAmt-.5*snowAmt);
   const t=reduced?0:time;
   cinema.light.value.set(day,(.29+nightAmt*1.65)*(.96+.04*Math.sin(t*7)),t,+outside);
+  meadowWind.value.set(WIND.x,WIND.z,t,reduced || !outside || season==='winter' ? 0 : .3+.7*WIND.g);
   cinema.bank(outside); cinema.lamps(outside);
+  islandLightStep(day,outside);
   if(!outside) return;
   if(!cinema.check || time>=cinema.check) { cinema.contacts(); cinema.check=time+.25; }
   hemi.color.lerp(cinema.air,.58*day);
@@ -16419,6 +16603,7 @@ function cinemaStep() {
   hemi.intensity*=1-.19*day;
   sun.intensity*=1+.17*day;
   sc.fog.color.lerp(cinema.haze,.48*day);
+  if(islandFinish.lighting) sc.fog.color.lerp(islandStudio.uHorizon.value,.22);
   sc.fog.near=Math.min(sc.fog.near,aspect<1?18:12.5);
   sc.fog.far=Math.min(sc.fog.far,49);
 }
@@ -16435,12 +16620,47 @@ function islandGrassSetup() {
   grBuild=function(density) {
     build(density);
     const mat=GR.mesh.material, compile=mat.onBeforeCompile;
+    // Taper and arc the existing three blades, keeping their seeds and indices.
+    const pos=GR.mesh.geometry.attributes.position;
+    if(pos && pos.count===15) for(let blade=0;blade<3;blade++) {
+      const start=blade*5, tip=start+4;
+      for(let j=start;j<tip;j++) {
+        const width=j<start+2?1.02:.68;
+        pos.setX(j,pos.getX(tip)+(pos.getX(j)-pos.getX(tip))*width);
+        pos.setZ(j,pos.getZ(tip)+(pos.getZ(j)-pos.getZ(tip))*width);
+      }
+    }
     mat.onBeforeCompile=sh=>{
       compile(sh);
-      sh.vertexShader=sh.vertexShader.replace('float gh = uGH',`
+      sh.uniforms.uMeadowWind=meadowWind;
+      sh.uniforms.uPigment=cinema.pigment;
+      sh.vertexShader=meadowWave+meadowSurface()+sh.vertexShader
+        .replace('vec4 gmk = texture2D(gMask, guv);',`
+          vec3 patchPaint=texture2D(uPigment,groot*.076).rgb;
+          vec4 gmk=texture2D(gMask,meadowUV(guv,patchPaint));
+          float growth=meadowGrowth(patchPaint);
+        `)
+        .replace('smoothstep(0.15, 0.6, gmk.r + gmk.g)','meadowTrail(gmk.rg)')
+        .replace('float gh = uGH',`
         float endDist=min(uGFade.y,5.8+12.8*fract(aI.z*17.));
         float gh = uGH`).replace('smoothstep(uGFade.x, uGFade.y, length(groot - gc))',
-          'smoothstep(min(uGFade.x,endDist-2.2),endDist,length(groot-gc))');
+          'smoothstep(min(uGFade.x,endDist-2.2),endDist,length(groot-gc))')
+        .replace(/float patchHeight = [^;]+;[\s\S]*?\.5\+\.5\*patchHeight\);/,`
+          gh*=mix(.56,1.46,growth)*(.76+.48*fract(aI.z*7.));
+          vColor.rgb*=meadowTint(growth);
+        `)
+        .replace('float gt = position.y;',`
+          float gt=position.y;
+          gp+=gr*vec2(.074,-.056)*gt*gt*min(1.,gh*5.);
+          vColor.rgb*=mix(vec3(.97,.98,.93),vec3(1.29,1.16,.94),gt);
+        `)
+        .replace('vec2 gb = uGWind',`
+          float crest=meadowCrest(groot);
+          vec2 gb = uGWind`)
+        .replace('0.45 + 0.55 * sin(dot(groot, gw) * 0.75 - uGT * 2.3 + aI.z * 1.5)', '0.24 + 1.08*crest')
+        .replace('float gbl = length(gb);',`
+          vColor.rgb*=1.+vec3(.4,.25,.08)*crest*gt;
+          float gbl = length(gb);`);
     };
     mat.customProgramCacheKey=()=>'islandTurf';
   };
@@ -16478,8 +16698,8 @@ function islandGrassSetup() {
   };
 }
 
-// A single-channel contact field in camp coordinates. Bake the shelter of
-// each crown and the denser contact at its roots. Rebuild only on changes.
+// Pack root occlusion, soil, canopy and structural contact in RGBA.
+// The border stays empty for clamped lookups beyond the campsite.
 function islandContacts() {
   const size=192, data=new Uint8Array(size*size*4);
   const tex=new T.DataTexture(data,size,size,T.RGBAFormat);
@@ -16489,13 +16709,18 @@ function islandContacts() {
     base(sh,r); sh.uniforms.uShelter={value:tex};
     sh.fragmentShader='uniform sampler2D uShelter;\n'+sh.fragmentShader.replace('float grassMask=',`
       vec2 uvYard=vGw/16.+.5;
-      vec2 shelter=texture2D(uShelter,uvYard).rg;
+      vec4 shelter=texture2D(uShelter,uvYard);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.43,.285,.15)*gdt,shelter.g*(.38+.52*paint.b));
       diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.62,.75),shelter.r*(.7+.3*paint.g));
+      ${islandFinish.lighting ? `
+        float canopy=shelter.b*(.66+.34*smoothstep(.22,.73,paint.b))*uIslandLight.x;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.50,.69,.91),canopy);
+        diffuseColor.rgb*=mix(vec3(1.),vec3(.45,.49,.59),shelter.a);
+      ` : ''}
       float grassMask=`);
   };
   let key='';
-  function stamp(x,z,rx,rz,k,soil) {
+  function stamp(x,z,rx,rz,k,soil,crown=0,baseShade=0) {
     const ix=96+12*x, iz=96+12*z;
     for(let j=Math.max(1,Math.floor(iz-rz*12));j<Math.min(191,iz+rz*12);j++)
     for(let i=Math.max(1,Math.floor(ix-rx*12));i<Math.min(191,ix+rx*12);i++) {
@@ -16503,6 +16728,8 @@ function islandContacts() {
       if(r>=1) continue;
       const o=4*(i+size*j);
       data[o]=Math.max(data[o],255*k*(1-r)**2);
+      data[o+2]=Math.max(data[o+2],255*crown*(1-smoothstep(.04,1,r)));
+      data[o+3]=Math.max(data[o+3],255*baseShade*(1-smoothstep(.16,1,r)));
       data[o+1]=Math.max(data[o+1],255*soil*(1-smoothstep(.04,.66,r)));
     }
   }
@@ -16515,10 +16742,17 @@ function islandContacts() {
       const r=LOOK_R[n.kind];
       stamp(n.x,n.z,1.66*r,1.56*r,.82,0);
       stamp(n.x,n.z,.83*r,.79*r,1,1);
+      if(islandFinish.lighting && n.kind==='tree') stamp(n.x,n.z,2.4*r,2.22*r,0,0,.96);
     }
     stamp(TENT.x,TENT.z,1.85,1.53,.81,.74);
     stamp(KENNEL.x,KENNEL.z,1,.93,.87,.7);
     stamp(3.3,-4.55,1.83,.87,.87,.58);
+    if(islandFinish.lighting) {
+      stamp(TENT.x,TENT.z,2.32,1.96,0,0,0,.94);
+      stamp(KENNEL.x,KENNEL.z,1.48,1.31,0,0,0,.91);
+      stamp(3.3,-4.55,2.28,1.43,0,0,0,.91);
+      for(const [x,z] of [[-4.74,-2.36],[-.81,-4.58],[4.62,-3.81]]) stamp(x,z,.43,.38,0,0,0,.95);
+    }
     tex.needsUpdate=true;
   };
 }
@@ -16617,6 +16851,7 @@ function campLanterns() {
   };
 }
 if(islandCinema) {
+  if(islandFinish.grade) islandGrade();
   islandRenderSetup(); islandShaders(); islandGrassSetup();
   cinema.contacts=islandContacts();
   cinema.bank=islandBank();

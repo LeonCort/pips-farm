@@ -17,7 +17,7 @@ function islandMaterial(kind) {
       .27*wave(3*u+wave(2*v))+.21*wave(6*v+wave(5*u))+.2*grain+.13*wave(13*v+9*u);
   }
   const at = (i,j) => H[((j+N)%N)*N+(i+N)%N];
-  const rough = {cloth:.87, wood:.71, stone:.83, metal:.36}[kind];
+  const rough = islandFinish.surfaces ? islandFinishes[kind].rough : {cloth:.87, wood:.71, stone:.83, metal:.36}[kind];
   for (let j=0; j<N; j++) for (let i=0; i<N; i++) {
     const x = at(i-1,j)-at(i+1,j), y = at(i,j-1)-at(i,j+1);
     const k = 127/Math.hypot(x,y,1), p = 4*(j*N+i);
@@ -39,6 +39,7 @@ function islandMaterial(kind) {
         diffuseColor.rgb *= 1.0 + (roughness - tooth)*.82;
         roughnessFactor = tooth;`);
   };
+  if(islandFinish.surfaces) islandSurfaceFinish(m,kind);
   islandSurfaces.set(kind,m);
   return m;
 }
@@ -139,6 +140,7 @@ function crownMaterial() {
         #include <aomap_fragment>
         float wrap=1.-abs(dot(normal,normalize(vViewPosition)));
         reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.57,.53,.18)*wrap*wrap*uIslandLight.x*leafHeight;
+        ${islandFinish.surfaces ? islandLeafFinish : ''}
       `);
   };
   crownMaterial.shared=m;

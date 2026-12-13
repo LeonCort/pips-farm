@@ -49,3 +49,19 @@ assert.equal(grass.instanceCount,0);
 mask.fill(255); GR.tex.version++;env.fxWorld(0);
 assert.equal(grass.instanceCount,3);
 console.log('Grass distance, plaza exclusion and regrowth passed');
+
+// Compile the real engine clump hook so a renamed shader token cannot silently
+// disconnect the terrain palette, trail coordinates or wind from the blades.
+const rays=fs.readFileSync(__dirname+'/../src/engine/rays.js','utf8');
+const ctx={...env,sc:new T.Scene(),HERE:'isle',GU:{mask:{},det:{}},
+  hash:()=>.4,GR:{L:17,W:16,H:16,push:[]},GR_SIZES:{17:[5.2,7.8]}};
+vm.runInNewContext(rays.slice(rays.indexOf('function grClump('),rays.indexOf('function grMask(')),ctx);
+vm.runInNewContext(src,ctx);
+ctx.islandGrassSetup();ctx.grBuild(1);
+const shader={uniforms:{},vertexShader:T.ShaderLib.lambert.vertexShader,fragmentShader:T.ShaderLib.lambert.fragmentShader};
+ctx.GR.mesh.material.onBeforeCompile(shader);
+assert.equal(ctx.GR.mesh.geometry.index.count,27);
+for(const token of ['meadowUV(guv,patchPaint)','meadowTrail(gmk.rg)','meadowTint(growth)','meadowCrest(groot)','1.08*crest'])
+  assert(shader.vertexShader.includes(token),token);
+assert(!shader.vertexShader.includes('patchHeight'));
+console.log('Meadow palette, trail, wind and triangle budget passed');
