@@ -173,8 +173,8 @@ function* paintGroundJob(R) {
     for (let py = cy0; py < cy1; py += 3) { if (part && py % 60 === 0) yield; for (let px = cx0; px < cx1; px += 3) if (kAt(px, py) === 2) { const t = hash(Math.floor(px / 40), Math.floor(py / 40), 7);
       d.fillStyle = t > 0.8 ? 'rgba(124,136,96,0.55)' : t > 0.55 ? 'rgba(140,120,104,0.55)' : 'rgba(146,134,126,0.52)'; d.beginPath(); d.moveTo(px + 2.8, py); d.arc(px, py, 2.8, 0, 6.283); d.fill(); } }
     const TONES = [[251, 246, 240], [240, 232, 224], [228, 220, 214], [246, 238, 226], [232, 234, 236], [214, 206, 198], [255, 250, 244]];
-    // Reuse the painter's exact locations, including partial road repaints.
-    if (HERE === 'isle' && !part) GU.pavers = new Map();
+    // Reuse the painter's exact locations, including partial road repaints. Island only (ISL.pavedRadius): HERE is not declared yet on the farm when this runs.
+    if (ISL.pavedRadius && !part) GU.pavers = new Map();
     const stone = (x, z, lx, lz, rot, i) => {
       if (!inD(gX(x), gZ(z), 30)) return;
       if (GU.pavers && part) GU.pavers.delete(i);
