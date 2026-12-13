@@ -77,18 +77,47 @@ function islandCrown(r,seed,small=false) {
   }
   return g;
 }
-function islandShrub() {
-  const pieces=[islandCrown(.36,1210).scale(1,.92,1).translate(0,.37,0)];
-  for(let i=0;i<6;i++) {
-    const a=1.0472*i;
-    pieces.push(islandCrown(.18+.05*hash(i,10),i,true).translate(.29*Math.cos(a),.25+.17*hash(i,12),.29*Math.sin(a)));
+function islandShrub(seed = 1210) {
+  // Four triangles per folded leaf, shared shading along the central ridge.
+  const L = [islandCrown(0.31, seed).scale(1, 0.83, 1).translate(0, 0.34, 0)],
+    v = [];
+  for (let i = 0; i < 96; i++) {
+    const a = i * 2.39996 + seed,
+      h = (i + 0.5) / 96,
+      d = Math.sqrt(1 - h * h),
+      x = Math.sin(a),
+      z = Math.cos(a),
+      r = 0.305 + 0.035 * Math.sin(a * 3 + seed) + 0.035 * hash(seed, i),
+      y = 0.18 + 0.4 * h + 0.04 * hash(i, seed),
+      l = 0.15 + 0.085 * hash(i, 11),
+      w = l * 0.41;
+    function pt(t, s, j) {
+      let u = r * d + l * t * (1 - 0.18 * h);
+      return [x * u - z * w * s, y + l * (j + t * (0.28 + 0.57 * h) - 0.46 * t * t), z * u + x * w * s];
+    }
+    const b = pt(-0.35, 0, -0.32),
+      m = pt(0.42, 0, 0.24),
+      tip = pt(1, 0, 0.02),
+      p = pt(0.42, 1, 0),
+      q = pt(0.42, -1, 0);
+    v.push(...b, ...p, ...m, ...m, ...p, ...tip, ...b, ...m, ...q, ...q, ...m, ...tip);
   }
-  for(let i=0;i<5;i++) {
-    const a=1.2566*i;
-    islandSpray(pieces,.3*Math.sin(a),.47+.06*Math.sin(2*a),.3*Math.cos(a),a,.17);
-  }
-  islandSpray(pieces,0,.65,.02,.72,.16);
-  return fac(mergeGeos(pieces),(x,y,z,i)=>leafY('#4f9c48',y,0,.8,i),1210);
+  let g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(v, 3));
+  L.push(g);
+  return fac(
+    mergeGeos(L),
+    (x, y, z, i) =>
+      leafY(
+        i < 144 ? '#235639' : ['#467e36', '#4b9344', '#619e38', '#397946'][Math.floor(i / 4) % 4],
+        y,
+        0.06,
+        0.74,
+        i,
+        0.35,
+      ),
+    seed,
+  );
 }
 /* Small, cupped leaves with a broad shoulder and a narrower stem. */
 function islandSpray(list,x,y,z,az,size) {

@@ -30,6 +30,7 @@ cave.js
 springs.js
 zones.js
 timed.js
+stride.js
 ../engine/pip2.js
 ../engine/walkto.js
 ../engine/sky.js
