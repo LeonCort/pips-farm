@@ -18,7 +18,7 @@ function islandLightStep(day,outside) {
   islandStudio.uKeyTint.value.copy(sun.color);
   islandStudio.uZenith.value.copy(sky.material.uniforms.top.value);
   islandStudio.uHorizon.value.copy(sky.material.uniforms.hor.value);
-  islandStudio.uEvening.value.set(dusk,nightAmt,gfxLv,+outside);
+  islandStudio.uEvening.value.set(dusk,nightAmt,campLit()?gfxLv:0,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
   if(!islandFinish.lighting || !outside) return;
   // A warm key with cooler fill. Weather already attenuates day.
   sun.color.lerp(islandWarm,.16*day);

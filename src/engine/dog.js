@@ -61,6 +61,7 @@ function dogStep(dt) {
   if (d.away && !away && !isNight) { d.chase = true; bark(0.5); }
   d.away = away;
   if (home) { [tx, tz] = petTrailGoal(0.95); sp = Math.max(2.6, speed() * 1.05); }
+  else if (pl.nap) { [tx, tz] = pl.nap; sp = 2.2; } /* the game keeps the pet curled up asleep at a spot (the island's dog, before Pip finds it) */
   else if (isNight) { tx = KENNEL.x; tz = KENNEL.z + 0.75; sp = 2.2; }
   else if (pl.goal) { [tx, tz, sp] = pl.goal; }
   else {
@@ -80,7 +81,7 @@ function dogStep(dt) {
   if (ISL.petRoute && !home) { const q = ISL.petRoute(d, tx, tz); if (q) { tx = q[0]; tz = q[1]; } else if (d.chase && !isNight) { p.set(pp.x - 0.8, 0, pp.z + 0.4); tx = p.x; tz = p.z; } else { tx = p.x; tz = p.z; } }
   const moving = !walkTo(d.g, tx, tz, dt, sp);
   if (ISL.petLand && !home) ISL.petLand(p);
-  d.asleep = isNight && !moving && !home;
+  d.asleep = (isNight || !!pl.nap) && !moving && !home;
   if (d.kind !== 'dog') { petAnim(d, moving, sp, dt, away ? null : pp); zzz(d, d.asleep, dt); return; }
   const run = moving ? (sp > 2 ? 16 : 10) : 0;
   d.legs.forEach((l, i) => { l.rotation.x = run && !reduced ? Math.sin(time * run + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 : 0; });

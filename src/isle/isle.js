@@ -442,7 +442,7 @@ function signSpot([ni, nj, a, b]) {
   return null;
 }
 function signWants() {
-  const want = new Map(), used = new Set();
+  const want = new Map(), used = new Set(); if (campHold()) return want; /* a new island: no land to buy until the crate is built (camp.js) */
   AREAS.forEach((A) => {
     if (A.secret || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return;
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }
@@ -677,6 +677,7 @@ function isleGoal() {
   const c = by(chests, (o) => !o.open && o.pop >= 1 && HAS[o.idx]); if (c) return [c.x, c.z + 0.85]; /* only on land Pip can reach */
   const ru = by(ruins, (o) => !o.open && HAS[o.A.id] && Math.hypot(pp.x - o.x, pp.z - o.z) < 8); if (ru && !enLow()) return [ru.dx, ru.dz];
   if (enSleep) return null;
+  const cg = campGoal(); if (cg) return cg; /* a new island: the sleeping dog, then the next camp piece Pip can build (camp.js) */
   if (flutter && !flutter.caught && !inCave) return [flutter.g.position.x, flutter.g.position.z]; /* the golden butterfly */
   if (enLow()) return [TENT_RING.x, TENT_RING.z]; /* too tired to work: off to the tent */
   if (rising || hpBar.sp.visible) return null; /* no arrow over the thing Pip is busy with */
@@ -700,7 +701,7 @@ function isleInit() {
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); packInit(); spotInit(); giftSync(false);
   isleSigns();
   pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
-  dog.g.position.set(-1.2, 0, -0.6); petsInit();
+  dog.g.position.set(-1.2, 0, -0.6); petsInit(); campInit();
 }
 function isleTest() {
   return { work: work ? [work.kind, +work.t.toFixed(2)] : null, arms: limbs.filter((l) => l.arm).map((l) => [+l.g.position.x.toFixed(2), +l.g.rotation.x.toFixed(2)]), tool: [TOOL.axe.visible, !!TOOL.axe.parent], store: Object.assign({}, state.isle.store), inv: INV.el ? INV.el.textContent : '', areas: Object.keys(state.isle.areas).join(','), tools: state.isle.tools, signs: signs.length, nodes: nodes.map((n) => n.kind[0] + (n.st === 'ready' ? '' : '-')).join(''), drops: drops.length, rising: !!rising,
@@ -758,7 +759,7 @@ let storeT = 0;
 function storeStep2(dt) {
   /* Pip can't walk through the yard */
   const dx = pip.position.x - STORE.x, dz = pip.position.z - STORE.z;
-  if (Math.abs(dx) < 1.3 && Math.abs(dz) < 0.82) { if (1.3 - Math.abs(dx) < 0.82 - Math.abs(dz)) pip.position.x = STORE.x + Math.sign(dx || 1) * 1.3; else pip.position.z = STORE.z + Math.sign(dz || 1) * 0.82; }
+  if (campShow('crate') && Math.abs(dx) < 1.3 && Math.abs(dz) < 0.82) { if (1.3 - Math.abs(dx) < 0.82 - Math.abs(dz)) pip.position.x = STORE.x + Math.sign(dx || 1) * 1.3; else pip.position.z = STORE.z + Math.sign(dz || 1) * 0.82; }
   storeT -= dt; if (storeT > 0) return; storeT = 0.25;
   /* anything still on Pip's back from an old save goes into the counter */
   while (carry.count()) { const m = carry.take(), t = m.userData.type; if (m.parent) m.parent.remove(m); state.isle.store[t] = storeN(t) + 1; invDirty = true; }
@@ -1022,7 +1023,7 @@ function enStep(dt) {
   if (!enSleep) {
     if (!work) I.en = Math.min(enMax(), I.en + dt * enRegen() * (Math.hypot(pip.position.x - FIRE.x, pip.position.z - FIRE.z) < 2.6 ? 2 : 1) /* twice as fast by the fire */);
     const d = Math.hypot(pip.position.x - R.x, pip.position.z - R.z), still = Math.hypot(target.x - pip.position.x, target.z - pip.position.z) < 0.3;
-    const on = d < R.R && still && I.en < enMax() - 1 && !rising;
+    const on = d < R.R && still && I.en < enMax() - 1 && !rising && campShow('tent'); /* no mat before the lean-to is up */
     R.w = on ? Math.min(1, R.w + dt / 0.7) : Math.max(0, R.w - dt * 3); R.fg.setDrawRange(0, 6 * Math.round(40 * R.w));
     if (R.w >= 1) { R.w = 0; R.fg.setDrawRange(0, 0); enSleepStart(); }
     enDraw(); return;

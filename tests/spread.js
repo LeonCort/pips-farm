@@ -25,6 +25,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const url = await run(`(() => { const c = new T.OrthographicCamera(-30, 30, 30, -30, 0.1, 300); c.position.set(-6, 120, -6); c.up.set(0, 0, -1); c.lookAt(-6, 0, -6); const f = sc.fog; sc.fog = null; renderer.render(sc, c); sc.fog = f; return renderer.domElement.toDataURL('image/png'); })()`);
   fs.writeFileSync(path.join(__dirname, '..', 'build', 'home-top.png'), Buffer.from(url.split(',')[1], 'base64'));
   await load('?nolog&new=1');
+  await run(`(() => { state.isle.bld.crate = 1; isleSigns(); })()`); /* a new island shows its land signs once the storage yard is built (camp.js) */
   const f = JSON.parse(await run(`JSON.stringify({ areas: Object.keys(state.isle.areas), signs: signs.filter((s) => s.kind === 'area').map((s) => s.key).sort() })`));
   console.log('new game:', JSON.stringify(f));
   if (f.areas.join() !== 'h0') bad.push('a new game owns ' + f.areas.join());

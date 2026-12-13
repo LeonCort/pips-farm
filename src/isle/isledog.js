@@ -142,7 +142,7 @@ function leadStep(dt) {
 }
 
 /* ---- what the dog wants to do ---- */
-const dogFree = () => state.pet !== 'none' && !isNight && !enSleep;
+const dogFree = () => state.pet !== 'none' && !isNight && !enSleep && !campNap();
 function dogGoal() {
   if (!DG.mode || !dogFree()) return null;
   const pp = pip.position, sp = Math.max(3.2, speed() * 1.2);

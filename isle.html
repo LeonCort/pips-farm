@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213084437">
+<meta name="app-ver" content="20261213090439">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1359,7 +1359,7 @@ function areaSquares(a, f) { for (let i = a.i; i < a.i + 3; i++) for (let j = a.
 function areaMark(a) { HAS[a.id] = 1; areaSquares(a, (i, j) => { WALK[gIdx(i, j)] = 1; if (!a.cave) LAND[gIdx(i, j)] = 1; }); if (typeof seaShoreDirty === 'function') seaShoreDirty(); }
 AREAS.forEach((a, k) => { areaSquares(a, (i, j) => { AREA_AT[gIdx(i, j)] = k; if (a.bridge || a.lift) LAND[gIdx(i, j)] = 1; /* the mine is not land: from outside there is only sea there (Leon 2026-11-28: the mine must not be seen from the shores) */ }); });
 if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cave) I.areas[a.id] = 1; }); I.ruins = { h3: 1, s1: 1, w1: 1 }; I.folk = { smith: 3, baker: 3, mason: 3, knitter: 3, miner: 3 };
-  I.mon = { harbor: 1, windmill: 1, lighthouse: 1, tower: 1 }; I.keys = { rope: 2, map: 2, icepick: 2 }; I.done = 1; I.bld = { tent: 1, fire: 1, tool: 3, dog: 2, torch: 2, coat: 1, boots: 1 }; /* the torch is owned, so the ways down to the mine can be tried (entr.js) */ I.tools.pick = 1; I.seen = { torch: 1, coat: 1, boots: 1 };
+  I.mon = { harbor: 1, windmill: 1, lighthouse: 1, tower: 1 }; I.keys = { rope: 2, map: 2, icepick: 2 }; I.done = 1; delete I.camp; I.bld = { tent: 1, fire: 1, tool: 3, dog: 2, torch: 2, coat: 1, boots: 1 }; /* the torch is owned, so the ways down to the mine can be tried (entr.js) */ I.tools.pick = 1; I.seen = { torch: 1, coat: 1, boots: 1 };
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 /* the open island: every square that can be bought is bought (the hidden worlds still wait behind their sealed places), the
    bridges' keys are used, the mine's rubble is gone and its cart runs, and Pip has the torch and the scooter, so every place
@@ -1377,7 +1377,7 @@ if (ISLE_OPEN) try {
      swim ring, diving mask, flippers). The axe and pick sharpening at the anvil is still there to buy. */
   I.tools = I.tools || {}; I.tools.pick = 1; I.tools.bag = 1;
   const GEAR_ALL = ['torch', 'coat', 'boots', 'lantern', 'scooter', 'ring', 'mask', 'flippers'];
-  I.bld = I.bld || { tent: 1, fire: 1 }; GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
+  delete I.camp; I.bld = I.bld || {}; ['tent', 'fire', 'crate', 'kennel'].forEach((k) => { I.bld[k] = Math.max(1, I.bld[k] || 0); }); /* the open island has the whole camp */ GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
   I.seen = I.seen || {}; GEAR_ALL.forEach((k) => { I.seen[k] = 1; }); s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 (function () {
@@ -1592,12 +1592,13 @@ const DOCKS = { camp: { x: -18, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-20.
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
 const CARGO = { on: 0, z: -1.0, x0: -17.7, x1: -20.5, berth: [-21.45, -1.0], pile: { x: -18.55, z: -1.0 }, lane: [[-23.4, -1.0], [-26.5, 0.3], [-32, 3.9], [-41, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
-const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-0.75, -2.7], gear: [-2.9, 2.9] }; /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
+const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-0.75, -2.7], gear: [-2.9, 2.9], crate: [3.0, -1.25] }; /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
 const KENNEL = { x: -1.3, z: -3.7 }; /* the pet's kennel, by the camp in the start area */
 function fresh() { return { v: 1, coins: 0, total: 0, lv: { speed: 0, bag: 0 }, sound: true, moved: false, wx: { rain: 0, next: 150 },
-  isle: { map: MAP_V, areas: { h0: 1 }, paid: {}, tools: { pick: 0, bag: 0, sickle: 0, shovel: 0 }, chests: {}, ruins: {}, store: { log: 0, stone: 0, berry: 0 } } }; }
+  isle: { map: MAP_V, areas: { h0: 1 }, paid: {}, tools: { pick: 0, bag: 0, sickle: 0, shovel: 0 }, chests: {}, ruins: {}, store: { log: 0, stone: 0, berry: 0 },
+    camp: { v: 1 }, bld: { tent: 0, fire: 0, crate: 0, kennel: 0 } } }; } /* a new island starts with an empty beach: the camp is built piece by piece (camp.js) */
 const speed = () => (3.2 + 0.45 * state.lv.speed + 0.2 * xpRun()) * gearSlow() * scootFast() * slSlow(); /* deep snow without boots (gear.js) */
 const cap = () => (state.isle && state.isle.tools.bag ? 10 : 6) + (state.isle ? dogBags() + 2 * xpBag() : 0); /* + the dog's saddlebags (isledog.js) */
 const UPS = [{ id: 'speed', base: 10, g: 1.8, max: 8 }, { id: 'bag', base: 15, g: 1.8, max: 8 }];
@@ -2175,7 +2176,7 @@ function islandLightStep(day,outside) {
   islandStudio.uKeyTint.value.copy(sun.color);
   islandStudio.uZenith.value.copy(sky.material.uniforms.top.value);
   islandStudio.uHorizon.value.copy(sky.material.uniforms.hor.value);
-  islandStudio.uEvening.value.set(dusk,nightAmt,gfxLv,+outside);
+  islandStudio.uEvening.value.set(dusk,nightAmt,campLit()?gfxLv:0,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
   if(!islandFinish.lighting || !outside) return;
   // A warm key with cooler fill. Weather already attenuates day.
   sun.color.lerp(islandWarm,.16*day);
@@ -2885,7 +2886,7 @@ function storeStep() {} /* the engine hangs its own per-frame work on this one (
 function buyCam() { return false; }
 function routeStop() {}
 /* the pet is always outside with Pip on the island (engine/dog.js asks) */
-function petPlace() { return { home: false, away: false, goal: dogGoal(), door: () => [pip.position.x - 1, pip.position.z - 0.8] }; }
+function petPlace() { return { home: false, away: false, nap: campNap(), goal: dogGoal(), door: () => [pip.position.x - 1, pip.position.z - 0.8] }; }
 function guideGoal() { return isleGoal(); }
 function barnGoal() { return null; }
 const tutArrowIn = () => false;
@@ -3360,7 +3361,7 @@ function signSpot([ni, nj, a, b]) {
   return null;
 }
 function signWants() {
-  const want = new Map(), used = new Set();
+  const want = new Map(), used = new Set(); if (campHold()) return want; /* a new island: no land to buy until the crate is built (camp.js) */
   AREAS.forEach((A) => {
     if (A.secret || HAS[A.id] || (rising && rising.area === A.id) || (building && building.A === A)) return;
     if (A.bridge) { if (HAS[A.bridge.from]) want.set('b:' + A.id, { kind: 'bridge', A }); return; }
@@ -3595,6 +3596,7 @@ function isleGoal() {
   const c = by(chests, (o) => !o.open && o.pop >= 1 && HAS[o.idx]); if (c) return [c.x, c.z + 0.85]; /* only on land Pip can reach */
   const ru = by(ruins, (o) => !o.open && HAS[o.A.id] && Math.hypot(pp.x - o.x, pp.z - o.z) < 8); if (ru && !enLow()) return [ru.dx, ru.dz];
   if (enSleep) return null;
+  const cg = campGoal(); if (cg) return cg; /* a new island: the sleeping dog, then the next camp piece Pip can build (camp.js) */
   if (flutter && !flutter.caught && !inCave) return [flutter.g.position.x, flutter.g.position.z]; /* the golden butterfly */
   if (enLow()) return [TENT_RING.x, TENT_RING.z]; /* too tired to work: off to the tent */
   if (rising || hpBar.sp.visible) return null; /* no arrow over the thing Pip is busy with */
@@ -3618,7 +3620,7 @@ function isleInit() {
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); packInit(); spotInit(); giftSync(false);
   isleSigns();
   pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
-  dog.g.position.set(-1.2, 0, -0.6); petsInit();
+  dog.g.position.set(-1.2, 0, -0.6); petsInit(); campInit();
 }
 function isleTest() {
   return { work: work ? [work.kind, +work.t.toFixed(2)] : null, arms: limbs.filter((l) => l.arm).map((l) => [+l.g.position.x.toFixed(2), +l.g.rotation.x.toFixed(2)]), tool: [TOOL.axe.visible, !!TOOL.axe.parent], store: Object.assign({}, state.isle.store), inv: INV.el ? INV.el.textContent : '', areas: Object.keys(state.isle.areas).join(','), tools: state.isle.tools, signs: signs.length, nodes: nodes.map((n) => n.kind[0] + (n.st === 'ready' ? '' : '-')).join(''), drops: drops.length, rising: !!rising,
@@ -3676,7 +3678,7 @@ let storeT = 0;
 function storeStep2(dt) {
   /* Pip can't walk through the yard */
   const dx = pip.position.x - STORE.x, dz = pip.position.z - STORE.z;
-  if (Math.abs(dx) < 1.3 && Math.abs(dz) < 0.82) { if (1.3 - Math.abs(dx) < 0.82 - Math.abs(dz)) pip.position.x = STORE.x + Math.sign(dx || 1) * 1.3; else pip.position.z = STORE.z + Math.sign(dz || 1) * 0.82; }
+  if (campShow('crate') && Math.abs(dx) < 1.3 && Math.abs(dz) < 0.82) { if (1.3 - Math.abs(dx) < 0.82 - Math.abs(dz)) pip.position.x = STORE.x + Math.sign(dx || 1) * 1.3; else pip.position.z = STORE.z + Math.sign(dz || 1) * 0.82; }
   storeT -= dt; if (storeT > 0) return; storeT = 0.25;
   /* anything still on Pip's back from an old save goes into the counter */
   while (carry.count()) { const m = carry.take(), t = m.userData.type; if (m.parent) m.parent.remove(m); state.isle.store[t] = storeN(t) + 1; invDirty = true; }
@@ -3940,7 +3942,7 @@ function enStep(dt) {
   if (!enSleep) {
     if (!work) I.en = Math.min(enMax(), I.en + dt * enRegen() * (Math.hypot(pip.position.x - FIRE.x, pip.position.z - FIRE.z) < 2.6 ? 2 : 1) /* twice as fast by the fire */);
     const d = Math.hypot(pip.position.x - R.x, pip.position.z - R.z), still = Math.hypot(target.x - pip.position.x, target.z - pip.position.z) < 0.3;
-    const on = d < R.R && still && I.en < enMax() - 1 && !rising;
+    const on = d < R.R && still && I.en < enMax() - 1 && !rising && campShow('tent'); /* no mat before the lean-to is up */
     R.w = on ? Math.min(1, R.w + dt / 0.7) : Math.max(0, R.w - dt * 3); R.fg.setDrawRange(0, 6 * Math.round(40 * R.w));
     if (R.w >= 1) { R.w = 0; R.fg.setDrawRange(0, 0); enSleepStart(); }
     enDraw(); return;
@@ -4171,19 +4173,24 @@ const BLD = {
   pick: { max: 5, cost: [null, null, { stone: 5, coin: 2 }, { stone: 12, log: 4, coin: 5 }, { stone: 24, crystal: 3, coin: 12 }, { stone: 40, crystal: 8, coin: 24 }], pic: [null, 'pick', 'pick', 'pick', 'pick', 'pick'] },
   tool2: { max: 2, cost: [null, null, { copper: 3, log: 10, coin: 6 }], pic: [null, 'axe', 'forge2'] },
   tool3: { max: 2, cost: [null, null, { iron: 4, stone: 20, coin: 16 }], pic: [null, 'forge2', 'forge3'] },
-  tool4: { max: 2, cost: [null, null, { glow: 2, crystal: 8, coin: 30 }], pic: [null, 'forge3', 'forge4'] }
+  tool4: { max: 2, cost: [null, null, { glow: 2, crystal: 8, coin: 30 }], pic: [null, 'forge3', 'forge4'] },
+  /* a new island's camp pieces (camp.js): built once, from what Pip gathers on the beach */
+  crate: { max: 1, cost: [null, { log: 8, berry: 3 }], pic: [null, 'crate'] },
+  kennel: { max: 1, cost: [null, { log: 6, berry: 3 }], pic: [null, 'kennel'] }
 };
-const bldKeys = () => ['tent', 'fire', 'dog'].concat(forgeUp() ? toolKeys() : [], forgeKeys(), ovenUp() ? ['oven', 'sweet'] : [], gearKeys(), Object.keys(HAM_KEY).filter((k) => mons()[HAM_KEY[k]]));
-const bldLv = (k) => (state.isle && state.isle.bld && state.isle.bld[k]) || 1;
-const enMax = () => [0, 100, 130, 160][bldLv('tent')] + xpEn() + (state.isle.folk && state.isle.folk.knitter >= 3 ? 25 : 0); /* the knitter's quilt */
-const enRegen = () => [0, 0.2, 0.33, 0.5][bldLv('fire')];
+const bldKeys = () => campKeys().concat(forgeUp() ? toolKeys() : [], forgeKeys(), ovenUp() ? ['oven', 'sweet'] : [], gearKeys(), Object.keys(HAM_KEY).filter((k) => mons()[HAM_KEY[k]]));
+const bldLv = (k) => { const v = state.isle && state.isle.bld && state.isle.bld[k]; return v != null ? v : 1; }; /* 0 = not built yet (a new island's camp pieces, camp.js) */
+const enMax = () => [80, 100, 130, 160][bldLv('tent')] + xpEn() + (state.isle.folk && state.isle.folk.knitter >= 3 ? 25 : 0); /* the knitter's quilt */
+const enRegen = () => [0.2, 0.2, 0.33, 0.5][bldLv('fire')];
 const bldCan = (k) => { const c = BLD[k].cost[bldLv(k) + 1]; return !!c && Object.keys(c).every((t) => haveN(t) + bldPaidN(k, t) >= c[t]); }; /* what was already paid in by holding the hammer counts (upbub.js) */
 let bldPop = null;
 
 /* ---- how the tent and the campfire look at each level ---- */
 function tentShape(lv) {
   const t = campFlame.t; while (t.children.length) t.remove(t.children[0]);
-  let q;
+  let q; t.userData.flag = null;
+  if (lv <= 0) return; /* nothing here yet: a new island's first night is under the stars until the lean-to is up */
+  if (lv === 1 && campOn()) { campLeanTo(t); return; } /* a new island's first shelter: sticks and leaves (camp.js) */
   if (lv <= 2) {
     /* a ridge tent like the one on the farm: striped canvas, tied-back flaps, guy ropes and pegs; level 2 is bigger, with a flag and a lantern */
     const big = lv === 2, r = big ? 1.18 : 0.98, sy = 0.8, len = big ? 1.7 : 1.4, top = r * sy * 1.5, zf = len / 2;
@@ -4239,7 +4246,7 @@ function fireShape(lv) {
   campFlame.f.position.y = lv >= 3 ? 0.24 : 0.3; campFlame.f.userData.s = lv >= 2 ? 1.2 : 1;
 }
 function bldInit() {
-  const I = state.isle; I.bld = I.bld || { tent: 1, fire: 1 };
+  const I = state.isle; I.bld = I.bld || { tent: 1, fire: 1 }; campPrep();
   tentShape(bldLv('tent')); fireShape(bldLv('fire')); bldBuild(); bldBadge(); enBarW();
 }
 function bldStep(dt) {
@@ -4309,6 +4316,7 @@ function bldIco(t) { if (!bldImg[t]) bldImg[t] = bldPic(t, 64).toDataURL(); cons
 function bldEff(k, lv) {
   const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
   if (k === 'dog') { dogEff(x, lv); return c; }
+  if (k === 'crate' || k === 'kennel') { campEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
   if (TOOL_FORGE[k]) { forgeEff(x, k); return c; }
   if (k === 'oven' || k === 'sweet') { pieEff(x, k, lv); return c; }
@@ -4335,7 +4343,7 @@ function bldHow(k, lv, next) {
     x.beginPath(); if (glad) x.arc(cx, 78, 12, 0.15 * Math.PI, 0.85 * Math.PI); else x.arc(cx, 96, 10, 1.2 * Math.PI, 1.8 * Math.PI); x.lineWidth = 4.5; x.stroke();
     if (!glad) { x.beginPath(); x.moveTo(cx + 30, 52); x.quadraticCurveTo(cx + 42, 70, cx + 32, 74); x.quadraticCurveTo(cx + 22, 70, cx + 30, 52); x.fillStyle = '#7fd3ef'; x.fill(); x.lineWidth = 3; x.stroke(); } };
   arrow();
-  if (k === 'tent') { const E = [0, 100, 130, 160], w0 = E[lv] * 0.66, w1 = E[next] * 0.66; isleIcon(x, 'bolt', 30, 64, 1.5); bar(56, w0, w0); isleIcon(x, 'bolt', 254, 64, 1.5); bar(280, w1, w0); }
+  if (k === 'tent') { const E = [80, 100, 130, 160], w0 = E[lv] * 0.66, w1 = E[next] * 0.66; isleIcon(x, 'bolt', 30, 64, 1.5); bar(56, w0, w0); isleIcon(x, 'bolt', 254, 64, 1.5); bar(280, w1, w0); }
   else if (k === 'fire') { const ups = (x0, n) => { for (let q = 0; q < 3; q++) { x.beginPath(); x.moveTo(x0 + q * 26, 78); x.lineTo(x0 + 11 + q * 26, 50); x.lineTo(x0 + 22 + q * 26, 78); x.lineWidth = 8; x.strokeStyle = q < n ? '#4f9a3a' : '#e0d6c0'; x.stroke(); } };
     isleIcon(x, 'fire', 34, 62, 1.25); isleIcon(x, 'bolt', 76, 64, 1.1); ups(98, lv); isleIcon(x, 'fire', 256, 62, 1.25); isleIcon(x, 'bolt', 298, 64, 1.1); ups(320, next); }
   else { const e = GEAR[k].eff; isleIcon(x, e[e.length - 1], 44, 64, 1.5); face(124, false); isleIcon(x, k, 270, 64, 1.5); face(346, true); }
@@ -4374,10 +4382,11 @@ function bldUp(k) {
   else if (TOOL_FORGE[k]) toolForged(k);
   else if (k === 'oven' || k === 'sweet') ovenLevelUp();
   else if (k === 'dog') dogUp();
+  else if (k === 'crate' || k === 'kennel') {}
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);
   else { fireShape(bldLv('fire')); bldPop = { g: campFlame.g, t: 0 }; burst(FIRE.x, 0.8, FIRE.z, 10); }
-  enShow = -1; enBarW();
+  campBuilt(k); enShow = -1; enBarW();
   Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.4 }, 0.1);
   BM.menu.hidden = true; BM.at = null; bldBadge(); /* the camera stays on Pip: jumping it to the tent or fire and gliding back shook the screen (Leon, 2026-11-28) */
 }
@@ -5902,6 +5911,7 @@ function dogStep(dt) {
   if (d.away && !away && !isNight) { d.chase = true; bark(0.5); }
   d.away = away;
   if (home) { [tx, tz] = petTrailGoal(0.95); sp = Math.max(2.6, speed() * 1.05); }
+  else if (pl.nap) { [tx, tz] = pl.nap; sp = 2.2; } /* the game keeps the pet curled up asleep at a spot (the island's dog, before Pip finds it) */
   else if (isNight) { tx = KENNEL.x; tz = KENNEL.z + 0.75; sp = 2.2; }
   else if (pl.goal) { [tx, tz, sp] = pl.goal; }
   else {
@@ -5921,7 +5931,7 @@ function dogStep(dt) {
   if (ISL.petRoute && !home) { const q = ISL.petRoute(d, tx, tz); if (q) { tx = q[0]; tz = q[1]; } else if (d.chase && !isNight) { p.set(pp.x - 0.8, 0, pp.z + 0.4); tx = p.x; tz = p.z; } else { tx = p.x; tz = p.z; } }
   const moving = !walkTo(d.g, tx, tz, dt, sp);
   if (ISL.petLand && !home) ISL.petLand(p);
-  d.asleep = isNight && !moving && !home;
+  d.asleep = (isNight || !!pl.nap) && !moving && !home;
   if (d.kind !== 'dog') { petAnim(d, moving, sp, dt, away ? null : pp); zzz(d, d.asleep, dt); return; }
   const run = moving ? (sp > 2 ? 16 : 10) : 0;
   d.legs.forEach((l, i) => { l.rotation.x = run && !reduced ? Math.sin(time * run + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.7 : 0; });
@@ -8547,7 +8557,7 @@ function villageStep(dt) {
   VG.lamps.forEach((l, k) => { l.glow.material.opacity = nt * (reduced ? 0.8 : 0.72 + Math.sin(time * 3 + k) * 0.08); l.lamp.material.color.setRGB(1, 0.85 + 0.1 * nt, 0.55 + 0.1 * (1 - nt)); });
   if (VG.parts.green) { const dx = pip.position.x - WELL.x, dz = pip.position.z - WELL.z, d = Math.hypot(dx, dz); if (d < 0.82 && d > 1e-4) { pip.position.x = WELL.x + dx / d * 0.82; pip.position.z = WELL.z + dz / d * 0.82; } }
   /* Pip walks round the board's posts */
-  const dx = pip.position.x - BOARD.x, dz = pip.position.z - BOARD.z; if (Math.abs(dx) < 1.15 && Math.abs(dz) < 0.3) pip.position.z = BOARD.z + Math.sign(dz || 1) * 0.3;
+  const dx = pip.position.x - BOARD.x, dz = pip.position.z - BOARD.z; if (boardG.visible && Math.abs(dx) < 1.15 && Math.abs(dz) < 0.3) pip.position.z = BOARD.z + Math.sign(dz || 1) * 0.3;
 }
 /* ---------- the dog helps (Leon's vision for Pips Island, 2026-11-24) ----------
    The dog house card in the build menu teaches the dog new tricks, one per level, paid with materials and coins:
@@ -8693,7 +8703,7 @@ function leadStep(dt) {
 }
 
 /* ---- what the dog wants to do ---- */
-const dogFree = () => state.pet !== 'none' && !isNight && !enSleep;
+const dogFree = () => state.pet !== 'none' && !isNight && !enSleep && !campNap();
 function dogGoal() {
   if (!DG.mode || !dogFree()) return null;
   const pp = pip.position, sp = Math.max(3.2, speed() * 1.2);
@@ -9177,7 +9187,7 @@ const LOOK = { solid: [], flames: [], feet: [], all: [] };
     for (let j = 0; j < 9; j++) P(ico(0.06, 1, 2670 + j), ['#f6b8c8', '#fffbf4', '#e9684a', '#f2c14a'][j % 4], 2670 + j, (j % 3 - 1) * 0.16, 0.55 + hash(j, 3) * 0.05, (Math.floor(j / 3) - 1) * 0.12);
     P(fluff(0.14, 2699, 4).scale(1.6, 0.6, 1.2), '#6a9a4c', 2699, 0, 0.5, 0);
     LOOK.solid.push([x, z, 0.45]); }
-  const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = true; m.receiveShadow = true;
+  const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; LOOK.campN = LOOK.solid.length; /* a new island shows these with the storage yard (camp.js) */
   LOOK.solid.forEach(([x, z, r]) => lookFoot(x, z, r));
   lookFoot(TENT.x, TENT.z, 1.15); lookFoot(KENNEL.x, KENNEL.z, 0.6); lookFoot(STORE.x, STORE.z, 1.25, 0.8);
 }
@@ -9253,7 +9263,7 @@ function lookStep() {
   LOOK.t = (LOOK.t || 0) - 1; if (LOOK.t <= 0) { LOOK.t = 90; lookGround(); }
   if (!reduced) LOOK.flames.forEach((f, k) => { const a = 1 + Math.sin(time * 11 + k * 2) * 0.12 + Math.sin(time * 23 + k) * 0.08; f.scale.set(1 + Math.sin(time * 7 + k) * 0.08, a, 1); f.rotation.y = time * 2 + k; });
   if (enSleep) return; const p = pip.position;
-  LOOK.solid.forEach(([x, z, r]) => { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), R = r + 0.22; if (d < R && d > 1e-4) { p.x = x + dx / d * R; p.z = z + dz / d * R; } });
+  LOOK.solid.forEach(([x, z, r], k) => { if (k < LOOK.campN && !LOOK.camp.visible) return; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), R = r + 0.22; if (d < R && d > 1e-4) { p.x = x + dx / d * R; p.z = z + dz / d * R; } });
 }
 /* the season dial, the toast and the settings sheet in the same parchment and wood as the counters */
 {
@@ -10394,7 +10404,7 @@ ISLE_STEPS.push((dt) => {
   if (!state.isle) return;
   if (!state.isle.ord && VILLAGERS.some((v) => housed(v.id))) { ordWake(); boardDraw(); } /* the first friend home: no need to wait for a night */
   if (!ORD.starSp) { ORD.starSp = isleSprite(ordStarTex, 1); ORD.starSp.scale.set(1.5, 0.34, 1); ORD.starSp.position.set(BOARD.x, 2.55, BOARD.z); sc.add(ORD.starSp); }
-  ORD.starSp.visible = !!state.isle.ord; if (ORD.starSp.visible) ordStarDraw();
+  ORD.starSp.visible = !!state.isle.ord && boardG.visible; if (ORD.starSp.visible) ordStarDraw();
   ORD.pop = Math.max(0, (ORD.pop || 0) - dt * 1.2); const sp = 1 + 0.35 * Math.sin(ORD.pop * Math.PI); ORD.starSp.scale.set(1.5 * sp, 0.34 * sp, 1);
   ORD.t -= dt; if (ORD.t <= 0) { ORD.t = 2; const O = state.isle.ord; if (O && O.list.some((q, k) => !q.done && housed(q.id) && !signs.some((s) => s.key === 'q:ord-' + q.id + '-' + q.day) && ordSpot(q.id))) isleSigns(); } /* a friend who was still walking home gets their sign once they stand still */
   const live = signs.filter((s) => s.kind === 'key' && /^ord-/.test(s.K.id));
@@ -15479,7 +15489,7 @@ function packInit() {
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
-function spotKeys(id) { if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+function spotKeys(id) { const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
 function spotTex(pic, can) {
   const key = pic + (can ? '!' : ''); if (SPT.tex[key]) return SPT.tex[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -15491,7 +15501,7 @@ function spotTex(pic, can) {
 }
 /* the gear bench: a little workbench with a peg board, so the place is there to be seen before there is anything to make */
 function spotBench(x, z) {
-  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = 0.5; sc.add(g); const L = []; let q;
+  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = 0.5; sc.add(g); SPT.bench = g; const L = []; let q;
   q = new T.BoxGeometry(1.1, 0.08, 0.5); q.translate(0, 0.52, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#c0935f', i, 0.3), 3300));
   [[-0.48, -0.19], [0.48, -0.19], [-0.48, 0.19], [0.48, 0.19]].forEach(([px, pz], k) => { q = new T.BoxGeometry(0.08, 0.5, 0.08); q.translate(px, 0.25, pz); L.push(fac(q, () => new T.Color('#8a5f3c'), 3301 + k)); });
   [-0.5, 0.5].forEach((px, k) => { q = new T.BoxGeometry(0.08, 1.35, 0.08); q.translate(px, 0.68, -0.26); L.push(fac(q, () => new T.Color('#7a5230'), 3306 + k)); });
@@ -15541,7 +15551,7 @@ const ferryBoat = new T.Group();
   for (let k = 0; k < 3; k++) [-0.52, 0.52].forEach((dz, j) => { q = new T.CylinderGeometry(0.07, 0.08, 1.3, 7); q.translate(FERRY_DOCK.x0 - 0.5 - k * 1.1, -0.3, z + dz); L.push(fac(q, (cx, cy) => shadeY(PAL.trunk, cy, -1, 0.4, k + j, 0.4), 5010 + k * 2 + j)); });
   /* a post with a barn picture: this boat goes to the farm */
   q = new T.CylinderGeometry(0.05, 0.06, 1.25, 6); q.translate(FERRY.x + 0.6, 0.62, z - 0.75); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0, 1.3, 2, 0.4), 5020));
-  merged(L, MAT);
+  FB.dock = merged(L, MAT);
   const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d');
   x.fillStyle = '#fff6e4'; x.strokeStyle = PAL.ink; x.lineWidth = 6; x.beginPath(); x.arc(80, 72, 62, 0, 7); x.fill(); x.stroke();
   x.beginPath(); x.moveTo(64, 130); x.lineTo(80, 152); x.lineTo(96, 130); x.fill(); x.stroke(); x.lineWidth = 4; x.lineJoin = 'round';
@@ -15567,6 +15577,8 @@ function ferryArrive() {
 }
 function ferryStep(dt) {
   if (!FB.arrived) { FB.arrived = 1; ferryArrive(); }
+  /* the dock stands on the west shore (h7): out of sight until that land is Pip's (or a boat is mid-trip) */
+  const on7 = !!HAS.h7 || !!FB.trip; [FB.dock, FB.sign, ferryBoat, ferryRing, ferryFill].forEach((m) => { if (m) m.visible = on7; }); if (!on7) return;
   ferryBoat.position.y = -0.08 + (reduced ? 0 : Math.sin(time * 1.6) * 0.04); ferryBoat.rotation.x = reduced ? 0 : Math.sin(time * 1.2) * 0.03;
   ferryFill.scale.setScalar(Math.max(0.001, FB.wait)); if (FB.sign) FB.sign.position.y = 1.75 + (reduced ? 0 : Math.sin(time * 2) * 0.05);
   const pp = pip.position, T0 = FB.trip;
@@ -15749,7 +15761,7 @@ function cargoOpen() {
   C.pile = {}; C.n = 0; invDirty = true; Snd.play('success', { gain: 0.45 }); Snd.play('sparkle', { gain: 0.45 }); bldBadge(); save(); cargoPile();
 }
 function cargoStep(dt) {
-  if (!state.isle || !CG.quay && !Object.keys(HAM_DEF).some((id) => mons()[id])) return;
+  if (!state.isle || !HAS.h7 || !CG.quay && !Object.keys(HAM_DEF).some((id) => mons()[id])) return;
   cargoQuay(); const C = cargo(), day = Math.floor(state.clock / DAY), pp = pip.position; if (C.day !== day) { C.day = day; C.sent = {}; }
   cargoPile();
   CG.pics.forEach((s, k) => { s.position.y = s.userData.y + (reduced ? 0 : Math.sin(time * 2.2 + k) * 0.05); });
@@ -17091,9 +17103,9 @@ function campLanterns() {
       if(i%3===1) pools.push(p);
     }
   }
-  islandMerge(timber,'wood',sc,1);
+  const pole=islandMerge(timber,'wood',sc,1);
   const gold=new T.MeshBasicMaterial({vertexColors:true});
-  merged(bulbs,gold).castShadow=false;
+  const bulb=merged(bulbs,gold); bulb.castShadow=false;
   const lights=new T.Group(); sc.add(lights);
   const mat=haloMat.clone(); mat.color.set('#ffa841');
   for(const p of pools.concat([new T.Vector3(0,.69,0)])) {
@@ -17116,7 +17128,8 @@ function campLanterns() {
   }
   return open=>{
     const dusk=smoothstep(.42,.61,dayFrac())*(1-smoothstep(.9,1,dayFrac()));
-    lights.visible=open && gfxLv>0 && Math.abs(camFocus.x)<18 && Math.abs(camFocus.z)<18;
+    const hung=campLit(); pole.visible=bulb.visible=hung; /* a new island hangs the lantern strings with the campfire (camp.js) */
+    lights.visible=hung && open && gfxLv>0 && Math.abs(camFocus.x)<18 && Math.abs(camFocus.z)<18;
     mat.opacity=.09+.82*dusk;
     gold.color.setScalar(.85+.48*dusk);
   };
@@ -17128,6 +17141,161 @@ if(islandCinema) {
   cinema.bank=islandBank();
   cinema.lamps=campLanterns();
 }
+/* ---------- a new island's camp, one piece at a time (Leon, 2026-12-13) ----------
+   "The starting island is too crammed ... the animals, the doghouse, the storage could be introduced one by one, even the
+   first campsite being a wooden tent picked up from foraging." A new island starts on an empty beach with a sleeping dog
+   (the first find, Leon: "the dog is the first thing you find"). Pip wakes it, then builds the camp from what the beach
+   gives, each piece at its own rope ring: a lean-to of sticks and leaves (sleep), the campfire (with the paving and the
+   lantern strings), the storage yard (after it the first land signs show), then the kennel. The friends board goes up
+   when the first friend moves in. The farm boat's dock waits on the west shore (h7) until that land is bought.
+   The cat, the wolf and the bear no longer stroll round home from the start: each sleeps somewhere out in the world
+   (Meadow, Winter, Marsh) and comes home once Pip finds it.
+   Saves from before this (no state.isle.camp) keep everything they have: every piece counts as built. */
+const CAMP = { t: 0, kennel: null, art: [], nap: [3.3, 3.9], wild: { cat: 'm0', wolf: 'w0', bear: 'r0' }, spot: {}, home: {} };
+const campOn = () => typeof state !== 'undefined' && !!state && !SHOW && !ISLE_OPEN && !!(state.isle && state.isle.camp);
+const campShow = (k) => !campOn() || bldLv(k) >= 1; /* is this camp piece there? */
+const campLit = () => campShow('fire'); /* the lantern strings and their glow hang with the campfire (cinema.js, foundation.js) */
+const campHold = () => campOn() && bldLv('crate') < 1; /* no land signs before the storage yard */
+const campDog = () => !campOn() || !!state.isle.camp.dog;
+function campNap() { return campOn() && !state.isle.camp.dog && state.pet !== 'none' ? CAMP.nap : null; } /* the dog sleeps here until Pip finds it (engine/dog.js) */
+const campBoard = () => !campOn() || !!state.isle.ord || VILLAGERS.some((v) => housed(v.id));
+
+/* the first prices: sticks (logs) from the beach trees, the dog's treats (berries) for the yard and the kennel */
+function campPrep() {
+  if (campOn()) { BLD.tent.cost[1] = { log: 4 }; BLD.tent.pic[1] = 'leanto'; BLD.fire.cost[1] = { log: 5 }; }
+}
+/* the hammer menu's camp cards, in the order they come */
+function campKeys() {
+  if (!campOn()) return ['tent', 'fire', 'dog'];
+  const L = ['tent'];
+  if (bldLv('tent') >= 1) L.push('fire');
+  if (bldLv('fire') >= 1 && bldLv('crate') < 1) L.push('crate');
+  if (bldLv('crate') >= 1 && campDog()) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
+  return L;
+}
+/* the rope rings in the camp (spots.js): null = not a camp ring, the usual rule */
+function campSpotKeys(id) {
+  if (!campOn()) return null;
+  const lv = bldLv;
+  if (id === 'tent') return lv('tent') < BLD.tent.max ? ['tent'] : [];
+  if (id === 'fire') return lv('tent') >= 1 && lv('fire') < BLD.fire.max ? ['fire'] : [];
+  if (id === 'crate') return lv('fire') >= 1 && lv('crate') < 1 ? ['crate'] : [];
+  if (id === 'dog') return lv('crate') < 1 || !campDog() ? [] : lv('kennel') < 1 ? ['kennel'] : lv('dog') < BLD.dog.max ? ['dog'] : [];
+  if (id === 'gear' && lv('crate') < 1) return [];
+  return null;
+}
+/* the guide arrow on a new island: the sleeping dog, then the next camp piece the counters can pay for */
+function campGoal() {
+  if (!campOn()) return null;
+  if (campNap()) return [CAMP.nap[0], CAMP.nap[1] + 0.9];
+  if (bldLv('tent') < 1 && enLow()) return SPOT_AT.tent; /* tired with nowhere to sleep yet: the lean-to's ring */
+  for (const k of ['tent', 'fire', 'crate', 'kennel']) if (bldLv(k) < 1 && campKeys().indexOf(k) >= 0 && bldCan(k)) return SPOT_AT[k === 'kennel' ? 'dog' : k];
+  return null;
+}
+/* a camp piece was just built (build.js bldUp) */
+function campBuilt(k) {
+  if (!campOn()) return;
+  campSync();
+  if (k === 'crate') { bldPop = { g: storeG.g, t: 0 }; burst(STORE.x, 0.8, STORE.z, 14); isleSigns(); } /* the yard pops up and the first land signs with it */
+  if (k === 'kennel' && CAMP.kennel) { bldPop = { g: CAMP.kennel, t: 0 }; burst(KENNEL.x, 0.8, KENNEL.z, 12); dog.hop = 1; bark(0.7); }
+  if (k === 'fire' && bldLv('fire') === 1) { CAMP.art.forEach((m) => { m.visible = true; }); burst(FIRE.x, 0.4, FIRE.z, 16); }
+}
+/* show the pieces that are built, hide the rest */
+function campSync() {
+  const fire = campShow('fire'), tent = campShow('tent');
+  campFlame.g.visible = fire; CAMP.art.forEach((m) => { m.visible = fire; });
+  [TENT_RING.pad, TENT_RING.glow].forEach((m) => { m.visible = tent; });
+  storeG.g.visible = campShow('crate');
+  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel');
+  if (SPT.bench) SPT.bench.visible = campShow('crate');
+  LOOK.camp.visible = campShow('crate'); /* the chopping block, the barrels and the wheelbarrow of flowers */
+  boardG.visible = campBoard();
+}
+
+/* ---- the lean-to: two forked posts, a ridge pole, sticks leaning on it from the back, leaves on top, a bedroll inside ---- */
+function campLeanTo(t) {
+  const L = [], a = Math.atan2(0.9, 0.98); let q;
+  [-0.72, 0.72].forEach((x, k) => { q = new T.CylinderGeometry(0.045, 0.06, 1.1, 6); q.translate(x, 0.55, -0.05); L.push(fac(q, (cx, cy, cz, i) => shadeY('#7a5230', cy, 0, 1.1, i, 0.35), 3400 + k));
+    q = new T.CylinderGeometry(0.025, 0.03, 0.26, 5); q.rotateZ(k ? -0.5 : 0.5); q.translate(x + (k ? 0.05 : -0.05), 1.12, -0.05); L.push(fac(q, '#7a5230', 3402 + k)); }); /* the fork */
+  q = new T.CylinderGeometry(0.04, 0.04, 1.7, 6); q.rotateZ(Math.PI / 2); q.translate(0, 1.03, -0.05); L.push(fac(q, '#8a5f3c', 3404)); /* the ridge pole */
+  for (let k = 0; k < 8; k++) { const x = -0.66 + k * 0.19 + (hash(k, 3405) - 0.5) * 0.04; q = new T.CylinderGeometry(0.03, 0.04, 1.4, 5); q.rotateX(a); q.translate(x, 0.52, -0.5); L.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#8a6038' : '#9b6d41', k, 0.3), 3406 + k)); }
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const k = r * 4 + c, u = (r + 0.5) / 4; q = new T.BoxGeometry(0.46, 0.035, 0.42); q.rotateY((hash(k, 3420) - 0.5) * 0.35); q.rotateX(a); q.translate(-0.57 + c * 0.38 + (r % 2) * 0.08, 0.06 + u * 0.98 + 0.05, -0.92 + u * 0.9 - 0.04);
+    L.push(fac(q, (cx, cy, cz, i) => tone(['#5d8a3a', '#6f9a42', '#4f7d34', '#7da64a'][(k + r) % 4], i, 0.3), 3422 + k)); } /* the leaf thatch, in overlapping rows like shingles */
+  q = new T.BoxGeometry(1.2, 0.03, 0.7); q.translate(0, 0.015, -0.42); L.push(fac(q, (cx, cy, cz, i) => tone('#8fb35a', i, 0.3), 3440)); /* a bed of leaves */
+  q = new T.CylinderGeometry(0.09, 0.09, 0.46, 10); q.rotateZ(Math.PI / 2); q.translate(-0.25, 0.11, -0.45); L.push(fac(q, (cx, cy, cz, i) => shadeY(Math.floor((cx + 1) / 0.07) % 2 ? '#5b88b8' : '#f4f8fb', cy, 0, 0.2, i, 0.3), 3441)); /* the bedroll */
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, t);
+}
+
+/* ---- pictures: the lean-to, the storage yard, the kennel ---- */
+ISLE_ICON.leanto = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.moveTo(-20, 18); x.lineTo(14, -14); x.lineTo(20, 18); x.closePath(); f('#6f9a42');
+  x.beginPath(); x.moveTo(-14, 12); x.lineTo(8, -8); x.moveTo(-6, 16); x.lineTo(12, 0); x.strokeStyle = '#4f7d34'; x.stroke(); x.strokeStyle = '#3a2414';
+  x.beginPath(); x.moveTo(14, -14); x.lineTo(14, 18); x.lineWidth = 4; x.strokeStyle = '#7a5230'; x.stroke(); x.lineWidth = 3; x.strokeStyle = '#3a2414';
+  x.beginPath(); x.moveTo(8, -20); x.lineTo(14, -14); x.lineTo(20, -20); x.stroke();
+  x.beginPath(); x.moveTo(-22, 18); x.lineTo(22, 18); x.stroke();
+};
+ISLE_ICON.crate = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.rect(-20, 4, 40, 10); f('#c99f6c'); /* the deck */
+  [[-12, -4], [-4, -4], [4, -4], [-8, -12], [0, -12]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 5, 0, 7); f('#b07a46'); x.beginPath(); x.arc(a, b, 2, 0, 7); x.fillStyle = '#e3c08a'; x.fill(); }); /* logs */
+  x.beginPath(); x.arc(14, -2, 5, 0, 7); f('#9aa3a8'); x.beginPath(); x.arc(15, -9, 4, 0, 7); f('#e9684a'); /* a stone and a berry */
+  [-16, 16].forEach((a) => { x.beginPath(); x.moveTo(a, 14); x.lineTo(a, 20); x.stroke(); });
+};
+ISLE_ICON.kennel = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.rect(-16, -4, 32, 22); f('#c99f6c');
+  x.beginPath(); x.moveTo(-21, -2); x.lineTo(0, -20); x.lineTo(21, -2); x.closePath(); f('#2f7f8f');
+  x.beginPath(); x.moveTo(-7, 18); x.lineTo(-7, 6); x.arc(0, 6, 7, Math.PI, 0); x.lineTo(7, 18); x.closePath(); f('#3a2414');
+};
+/* what the yard and the kennel do, in pictures (build.js bldEff) */
+function campEff(x, k) {
+  if (k === 'crate') { isleIcon(x, 'crate', 30, 48, 0.9); x.lineWidth = 5; x.strokeStyle = PAL.ink; x.beginPath(); x.moveTo(54, 48); x.lineTo(70, 48); x.moveTo(64, 40); x.lineTo(72, 48); x.lineTo(64, 56); x.stroke(); isleIcon(x, 'map', 80, 48, 0.55); }
+  else { isleIcon(x, 'kennel', 30, 50, 0.9); isleIcon(x, 'dog', 72, 52, 0.75); }
+}
+
+/* ---- the animals out in the world: asleep at a quiet spot in their home area until Pip comes by ---- */
+function campWildSpot(k) {
+  if (CAMP.spot[k]) return CAMP.spot[k];
+  const A = AREA_BY[CAMP.wild[k]]; if (!A) return null;
+  for (let r = 1.5; r < 5.5; r += 0.5) for (let q = 0; q < 12; q++) { const a = q / 12 * 6.283 + r, x = A.cx + Math.cos(a) * r, z = A.cz + Math.sin(a) * r;
+    if (walkFree(x, z, 0) && walkFree(x + 0.6, z, 0) && walkFree(x - 0.6, z, 0) && !nodes.some((n) => Math.hypot(n.x - x, n.z - z) < 1.2) && !signs.some((s) => Math.hypot(s.x - x, s.z - z) < 1.6)) return (CAMP.spot[k] = [x, z]); }
+  return (CAMP.spot[k] = [A.cx, A.cz]);
+}
+function campWildFound(k, d) {
+  const C = state.isle.camp; C.pets = C.pets || {}; C.pets[k] = 1; save();
+  const p = d.g.position; d.hop = 1; petVoice(k, 0.8); burst(p.x, d.h + 0.2, p.z, 14); Snd.play('sparkle', { gain: 0.45 }, 0.1); Snd.play('success', { gain: 0.4, f: 'E6' }, 0.25);
+  CAMP.home[k] = 1.4; /* it hops about, then runs home ahead of Pip */
+}
+
+function campInit() {
+  CAMP.kennel = sc.children.find((o) => o.isGroup && Math.abs(o.position.x - KENNEL.x) < 1e-3 && Math.abs(o.position.z - KENNEL.z) < 1e-3) || null;
+  CAMP.art = ['Compass paving', 'Camp compass'].map((n) => sc.getObjectByName(n)).filter(Boolean);
+  if (!campOn()) return;
+  const C = state.isle.camp; C.pets = C.pets || {};
+  if (!C.dog && state.pet !== 'none') { dog.g.position.set(CAMP.nap[0], 0, CAMP.nap[1]); dog.g.rotation.y = -2.2; }
+  PET_KINDS.forEach((k) => { const d = PETS[k]; if (d === dog || !CAMP.wild[k] || C.pets[k]) return; wanderStop(d); d.g.visible = false; });
+  campSync();
+}
+function campStep(dt) {
+  if (!campOn() || !state.isle.camp) return;
+  const C = state.isle.camp, pp = pip.position;
+  CAMP.t -= dt; if (CAMP.t <= 0) { CAMP.t = 0.5; campSync(); }
+  /* the dog: wakes when Pip comes up to it */
+  if (campNap()) { dog.barkT = 30; if (!enSleep && !rising && Math.hypot(pp.x - CAMP.nap[0], pp.z - CAMP.nap[1]) < 1.6) {
+    C.dog = 1; save(); dog.hop = 1; bark(0.8); burst(CAMP.nap[0], 0.7, CAMP.nap[1], 14); foundIt('dog'); Snd.play('sparkle', { gain: 0.45 }, 0.15); } }
+  /* the others: asleep out in the world */
+  PET_KINDS.forEach((k) => { const d = PETS[k]; if (d === dog || !CAMP.wild[k]) return;
+    if (CAMP.home[k] != null) { CAMP.home[k] -= dt; petAnim(d, false, 0, dt, pp); zzz(d, false, dt);
+      if (CAMP.home[k] <= 0) { delete CAMP.home[k]; const a = 0.7 + PET_KINDS.indexOf(k) * 1.57; wanderStart(d, Math.cos(a) * RING.rx, Math.sin(a) * RING.rz); } return; }
+    if (C.pets[k]) return;
+    const A = AREA_BY[CAMP.wild[k]]; if (!A || !HAS[A.id]) { d.g.visible = false; return; }
+    const at = campWildSpot(k); if (!at) return;
+    d.g.visible = true; d.g.position.set(at[0], 0, at[1]); if (ISL.petLand) ISL.petLand(d.g.position); d.asleep = true; d.g.rotation.y = 0.8;
+    petAnim(d, false, 0, dt, null); zzz(d, true, dt);
+    if (!enSleep && Math.hypot(pp.x - at[0], pp.z - at[1]) < 1.6) { d.asleep = false; zzz(d, false, dt); campWildFound(k, d); } });
+}
+ISLE_STEPS.push(campStep);
 
 /* ---------- camera and input ---------- */
 let aspect = 1;

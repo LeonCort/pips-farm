@@ -132,6 +132,12 @@ answers those contract names (mostly "none"). Engine code often probes optional 
 4. **Grow the camp**: `build.js` (hammer menu + `bldOpen(keys, [x, z])` for cards at a spot, which close when Pip
    walks > 1.2 m away), `upbub.js` (the upgrade bubble in the world + hold-to-buy hammer), `spots.js` (rope rings
    for tent, fire, kennel, gear), `xp.js` (levels with three picture choices), `isledog.js` (dog tricks), `gear.js`.
+   A new island (since 2026-12-13, `camp.js`) starts on an empty beach: `state.isle.camp` is set and
+   `bld = { tent: 0, fire: 0, crate: 0, kennel: 0 }` (`bldLv` honours 0). Pip wakes the sleeping dog first (the
+   engine's `petPlace().nap`), then builds lean-to, campfire (with the paving and lantern strings), storage yard
+   (land signs only show after it: `campHold()` in `signWants`), kennel. The friends board waits for the first friend,
+   the farm boat's dock for h7. The cat, wolf and bear sleep in m0, w0, r0 until found. Saves without `camp` keep
+   everything. Hide a new camp piece with `campShow(k)`; test: `tests/camp.js`.
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
    eight friends in ruins/caves, each moves to the home island; each island's wonder (harbour, windmill,
    lighthouse, tower, sluice wheel, tide bell, great hearth) transforms its island (`wonders.js`), builds a dock
@@ -200,6 +206,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `smoke.js [page]` | page loads, `window.__pip` exists, no page errors; screenshot to `build/` |
 | `signs.js [ids]` | every island buy sign is reachable on foot from the camp (Leon's rule 21) |
 | `lanes.js` | boat courses keep clear of land, bridges and docks |
+| `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |
 

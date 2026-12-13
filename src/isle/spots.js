@@ -6,7 +6,7 @@
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
-function spotKeys(id) { if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+function spotKeys(id) { const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
 function spotTex(pic, can) {
   const key = pic + (can ? '!' : ''); if (SPT.tex[key]) return SPT.tex[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -18,7 +18,7 @@ function spotTex(pic, can) {
 }
 /* the gear bench: a little workbench with a peg board, so the place is there to be seen before there is anything to make */
 function spotBench(x, z) {
-  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = 0.5; sc.add(g); const L = []; let q;
+  const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = 0.5; sc.add(g); SPT.bench = g; const L = []; let q;
   q = new T.BoxGeometry(1.1, 0.08, 0.5); q.translate(0, 0.52, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#c0935f', i, 0.3), 3300));
   [[-0.48, -0.19], [0.48, -0.19], [-0.48, 0.19], [0.48, 0.19]].forEach(([px, pz], k) => { q = new T.BoxGeometry(0.08, 0.5, 0.08); q.translate(px, 0.25, pz); L.push(fac(q, () => new T.Color('#8a5f3c'), 3301 + k)); });
   [-0.5, 0.5].forEach((px, k) => { q = new T.BoxGeometry(0.08, 1.35, 0.08); q.translate(px, 0.68, -0.26); L.push(fac(q, () => new T.Color('#7a5230'), 3306 + k)); });
