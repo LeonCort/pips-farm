@@ -110,15 +110,17 @@ answers those contract names (mostly "none"). Engine code often probes optional 
   `owned(i, j)`, `drawn(i, j)`, `areaAt(x, z)`, `gSdf...` (signed distance to the coast) are the basic queries.
   Coasts wander (coves and capes) instead of following square edges.
 - Area id prefixes: `h` home (h0 start camp in the middle, h1 smithy, h2 bakery, h3 village green + mine stairs; since
-  2026-12-13 home is 3×3 areas: h4 north-west corner, h5 north wood with the Meadow bridge, h6 wild grove, h7 west shore
-  with the docks, farm boat and cargo quay, h8 reed edge with the Marsh bridge), `m` Meadow,
+  2026-12-13 evening home is 4×4 areas (map `areas-4`): the shore areas sit on the new edge (h5 north gate with the Meadow
+  bridge, h7 west shore with the docks, farm boat and cargo quay, h8 reed edge with the Marsh bridge), h9 north wood with
+  the kennel, h6 and h10 the north-east woods, h11 inner west, h12 inner south-west, and the farm quarter in the north-west:
+  `FARM_AREAS` = h4 (home plot) + fields hf1–hf3, biome `field` (open land); the Stone shortcut lands in hf3), `m` Meadow,
   `s` Stone isle, `w` Winter, `r` Marsh, `c` Coral, `e` Ember, `l` Sun Lagoon, `cave…` the mine (rooms under the sea).
   Hidden worlds: `m5 s5 w5 r5 c5 e5 l8 cave7` (plus mine rooms `cave`…`cave6` that open in sequence).
 - Saves: `SAVE_KEY` is `pip-isle-v2` (real game), `pip-isle-open` (`?open=1`, whole island, also every tool and
-  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-3'`: a save with another map version
-  starts over, so bump it only when the map really changes (areas-2 saves are moved over in `rules.js`, given h4–h8).
+  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-4'`: a save with another map version
+  starts over, so bump it only when the map really changes (areas-2 and areas-3 saves are moved over in `rules.js`: given h4–h8, then h9/h11/h12 for each of h5/h7/h8).
 - 2026-12-13 the islands north (Meadow, Winter) moved 12 m north and west (Stone, Marsh) 12 m west, to make room for the
-  bigger home. Anything placed by world position on those islands carries the shift; Coral, Ember, Sun Lagoon, the mine stayed. `?new=1` wipes the save. `fresh()` is the new-save shape.
+  bigger home, and the same evening again by 12 m each (areas-4). Anything placed by world position on those islands carries the shift; Coral, Ember, Sun Lagoon, the mine stayed. `?new=1` wipes the save. `fresh()` is the new-save shape.
 
 ### 5.2 The loop
 
@@ -139,7 +141,7 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    the farm boat's dock for h7. The cat, wolf and bear sleep in m0, w0, r0 until found. Saves without `camp` keep
    everything. Hide a new camp piece with `campShow(k)`; test: `tests/camp.js`.
    No axe until the stump bench (`campNoAxe`, `campShake` in `nodeHit`): trees give 3 sticks a day by hand.
-   The kennel stands in h5, the board in h3, the gear bench by the smithy (h1), the wheelbarrow in h2; each shows
+   The kennel stands in h9, the board in h3, the gear bench by the smithy (h1), the wheelbarrow in h2; each shows
    with its land. **Home plot** (`plot.js`, h4): six lots (`PLOT_LOTS`), each a `lot<n><kind>` BLD card (`zero: true`
    = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
    A new "way" for the home is one more `PLOT_KIND` entry.

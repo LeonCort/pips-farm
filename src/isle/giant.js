@@ -12,7 +12,7 @@
    state.isle.giant = { woke: 1 the sunflower is open, done: 1 the comb is found } */
 const GI = { g: null, bells: [], step: 0, hush: 0, sun: null, bud: null, pet: [], comb: null, wake: 0, snail: null, lady: null, bees: [], drops: [], rings: 0, out: null, outPop: 0, call: 0, door: null };
 const giantS = () => state.isle.giant || (state.isle.giant = {});
-const GIANT = { A: 'm5', door: GARDEN.door, sun: [0.4, -1.7], bells: [[-3.1, 1.2, 'C6'], [3.0, -0.3, 'E6'], [1.5, 2.9, 'G6']], chest: [3.7, -2.7], ring: [2.6, 4.6], mill: [1.1, -39.3] };
+const GIANT = { A: 'm5', door: GARDEN.door, sun: [0.4, -1.7], bells: [[-3.1, 1.2, 'C6'], [3.0, -0.3, 'E6'], [1.5, 2.9, 'G6']], chest: [3.7, -2.7], ring: [2.6, 4.6], mill: [1.1, -51.3] };
 const giQ = (q) => (q.index ? q.toNonIndexed() : q);
 ISLE_ICON.bee = (x) => { const b = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
   x.beginPath(); x.ellipse(-7, -12, 9, 6, -0.5, 0, 7); b('#e9f6ff'); x.beginPath(); x.ellipse(7, -12, 9, 6, 0.5, 0, 7); b('#e9f6ff');

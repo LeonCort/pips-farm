@@ -28,13 +28,13 @@ function campKeys() {
   if (bldLv('tent') >= 1 && bldLv('stump') < 1) L.push('stump');
   if (bldLv('stump') >= 1) L.push('fire');
   if (bldLv('fire') >= 1 && bldLv('crate') < 1) L.push('crate');
-  if (bldLv('crate') >= 1 && campDog() && HAS.h5) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
+  if (bldLv('crate') >= 1 && campDog() && HAS.h9) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
   return L;
 }
 /* the rope rings in the camp (spots.js): null = not a camp ring, the usual rule */
 function campSpotKeys(id) {
   if (id === 'gear' && !HAS.h1) return []; /* the gear bench stands by the smithy (h1) */
-  if (id === 'dog' && !HAS.h5) return []; /* the kennel is in the north wood (h5) */
+  if (id === 'dog' && !HAS.h9) return []; /* the kennel is in the north wood (h9; it was h5 before the home grew to 4 x 4) */
   if (!campOn()) return null;
   const lv = bldLv;
   if (id === 'tent') return lv('tent') < BLD.tent.max ? ['tent'] : [];
@@ -68,7 +68,7 @@ function campSync() {
   campFlame.g.visible = fire; CAMP.art.forEach((m) => { m.visible = fire; });
   [TENT_RING.pad, TENT_RING.glow].forEach((m) => { m.visible = tent; });
   storeG.g.visible = campShow('crate');
-  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel') && !!HAS.h5;
+  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel') && !!HAS.h9;
   if (SPT.bench) SPT.bench.visible = campShow('crate') && !!HAS.h1;
   if (LOOK.barrow) LOOK.barrow.visible = !!HAS.h2;
   LOOK.camp.visible = campShow('crate'); /* the chopping block, the barrels and the wheelbarrow of flowers */
