@@ -1,4 +1,5 @@
-/* Island exterior light and terrain. Keep the game simulation's non-indexed
+/* Patches the r128 point-light loop in lights_fragment_begin for Island only.
+   Island exterior light and terrain. Keep the game simulation's non-indexed
    geometry for sculpting, seasonal paints and expansion. Only the render view
    has an index. It shares the live attributes, even while a square rises. */
 function islandTiles(source) {
@@ -49,6 +50,13 @@ function islandRenderSetup() {
   fxFrame=function(dt) {
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    // Use this frame's camera, including look-ahead. Keep snowy roofs and the bent shore in bounds.
+    const a=snxBounds.min, b=snxBounds.max;
+    if(a.x<=b.x) {
+      a.y=-8-Math.max(curveDrop(a.x,a.z),curveDrop(a.x,b.z),curveDrop(b.x,a.z),curveDrop(b.x,b.z));
+      b.y=32;
+    }
+    SNX.u.uSnow.value=(!inCave && a.x<=b.x && frustum.intersectsBox(snxBounds)) ? 1 : 0;
     const land=ground.geometry, sea=water.geometry;
     try {
       ground.geometry=visible(land); water.geometry=visible(sea);
@@ -165,7 +173,19 @@ function islandTurf() {
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   return tex;
 }
+// Keep the number of lights stable so entering caves never recompiles every material.
+// Leave the shadow block inside the guard and other light types untouched.
+function islandPointLights(chunk) {
+  const src=chunk.lights_fragment_begin;
+  const start='getPointDirectLightIrradiance( pointLight, geometry, directLight );';
+  const end='RE_Direct( directLight, geometry, material, reflectedLight );';
+  const i=src.indexOf(start), j=src.indexOf(end,i), limit=src.indexOf('#pragma unroll_loop_end',i);
+  if(i<0 || j<i || j>=limit) throw Error('Island: r128 point light loop changed');
+  chunk.lights_fragment_begin=src.slice(0,i)+'if ( pointLight.color != vec3( 0.0 ) ) {\n'+
+    src.slice(i,j)+'if ( directLight.visible ) { '+end+' }\n}'+src.slice(j+end.length);
+}
 function islandShaders() {
+  islandPointLights(T.ShaderChunk);
   const turf={value:islandTurf()};
   cinema.pigment.value=islandPigment();
   const chunk=T.ShaderChunk, build=T.Material.prototype.onBuild;

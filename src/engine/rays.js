@@ -339,7 +339,10 @@ function grBuild(dens) {
 }
 /* where grass grows and its colour: the ground's own vertex colours averaged per texel; none on the sea, in pens, under props */
 function grMask() {
-  if (!ground) return; const W = GR.W, H = GR.H, d = GR.tex.image.data, acc = new Float32Array(W * H * 4);
+  if (!ground) return; const W = GR.W, H = GR.H, d = GR.tex.image.data, acc = GR.acc || (GR.acc = new Float32Array(W * H * 4));
+  acc.fill(0);
+  // Island schedules changes explicitly. Farm and Zoo still poll for props moved by the editor.
+  GR.t = GR.eventMask ? Infinity : 10;
   const p = ground.geometry.attributes.position, c = ground.geometry.attributes.color;
   for (let i = 0; i < p.count; i++) { const tx = Math.round((p.getX(i) - GRX0) / GRW * W - 0.5), tz = Math.round((p.getZ(i) - GRZ0) / GRH * H - 0.5); if (tx < 0 || tz < 0 || tx >= W || tz >= H) continue; const o = (tz * W + tx) * 4; acc[o] += c.getX(i); acc[o + 1] += c.getY(i); acc[o + 2] += c.getZ(i); acc[o + 3]++; }
   const pens = typeof PEN !== 'undefined' ? Object.values(PEN) : [], deco = typeof DECO !== 'undefined' ? DECO : [];
@@ -432,7 +435,9 @@ function fxWorld(dt) {
   GVU.uGV.value = fxUse('ground') ? 1 : 0;
   /* 3D grass */
   const grOn = fxUse('grass') && out && !top;
-  if (grOn) { if (!GR.mesh) { grBuild(32); grMask(); } GR.t -= dt; if (GR.t <= 0) { GR.t = 10; grMask(); }
+  if (grOn) {
+    if (!GR.mesh) { grBuild(32); GR.t = 0; }
+    GR.t -= dt; if (GR.t <= 0) grMask();
     const u = GR.u; u.uGFocus.value.set(camFocus.x, 0, camFocus.z - 1.2); u.uGT.value = reduced ? 0 : time;
     const wg = typeof WIND !== 'undefined' ? 0.25 + 0.75 * WIND.g : 0.3; u.uGWind.value.set(typeof WIND !== 'undefined' ? WIND.x : 0.7, typeof WIND !== 'undefined' ? WIND.z : -0.4).normalize().multiplyScalar(0.25 + 0.55 * wg);
     u.uGH.value = season === 'winter' ? 0.12 : 0.32; grPushers(); }
@@ -484,7 +489,7 @@ function fxRender(dt) {
   if (qb.parentNode) qb.parentNode.insertBefore(gb, qb.nextSibling);
   const gsync = () => { gb.querySelector('b').textContent = grSize; gb.setAttribute('aria-label', 'Grass size ' + grSize); gb.style.opacity = fxUse('grass') ? 1 : 0.5; };
   gb.addEventListener('click', (e) => { e.stopPropagation(); const k = [17, 24, 34]; grSize = k[(k.indexOf(grSize) + 1) % 3]; try { localStorage.setItem('pips-grass2', grSize); } catch (er) {}
-    if (GR.mesh) { sc.remove(GR.mesh); GR.mesh.geometry.dispose(); GR.mesh.material.dispose(); GR.mesh = null; } GR.L = grSize; gsync(); Snd.play('pop', { gain: 0.4, f: 400 + grSize * 12 }); });
+    if (GR.mesh) { sc.remove(GR.mesh); GR.mesh.geometry.dispose(); GR.mesh.material.dispose(); GR.tex.dispose(); GR.mesh = null; GR.tex = null; } GR.L = grSize; gsync(); Snd.play('pop', { gain: 0.4, f: 400 + grSize * 12 }); });
   FX.gsync = gsync;
   const btn = document.createElement('button'); btn.id = 'fxBtn'; btn.type = 'button'; btn.textContent = '✨'; btn.setAttribute('aria-label', 'Light effects'); btn.hidden = !FX_TEST && !devOn;
   const pan = document.createElement('div'); pan.id = 'fxPan'; pan.hidden = true;

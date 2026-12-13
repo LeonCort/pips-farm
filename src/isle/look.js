@@ -90,7 +90,7 @@ function lookGround() {
   if (!LOOK.feet.length) return;
   groundShade(LOOK.feet.filter((f) => f[4] !== 0).map(([x, z, rx, rz, k]) => [x, z, rx + 0.35, rz + 0.35, k == null ? 0.57 : k]));
   let grass = false; LOOK.feet.forEach((f) => { const [x, z, rx, rz, k, soft] = f; if (!soft && !f[6]) { f[6] = 1; deco(x, z, Math.min(rx, rz)); grass = true; } if (!soft) LOOK.all.push(f); });
-  LOOK.feet.length = 0; if (grass && typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
+  LOOK.feet.length = 0; if (grass) GR.t = 0;
 }
 /* a new corner of the first island: its streets are painted in, and the shade pools are put back on the fresh ground texture */
 function lookRepaint() { paintGroundTex(); nodes.forEach((n) => { n.shade = 0; }); LOOK.feet.push(...LOOK.all.splice(0)); LOOK.t = 0; }

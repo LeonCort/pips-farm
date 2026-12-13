@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213201749">
+<meta name="app-ver" content="20261213201845">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1742,7 +1742,7 @@ const CURVE_ALT = { strength: 0.012, side: 0.35, pitch: 36, dist: 13.5, ahead: 1
 let camMode = 0; try { camMode = localStorage.getItem('pips-cam') === '1' ? 1 : 0; } catch (e) {}
 function curveLoadDev() { Object.assign(CURVE, CURVE_DEF, camMode ? CURVE_ALT : {}); if (!devOn) return; try { const s = JSON.parse(localStorage.getItem('pips-curve2') || 'null'); if (s) Object.keys(CURVE_DEF).forEach((k) => { if (typeof s[k] === typeof CURVE_DEF[k]) CURVE[k] = s[k]; }); } catch (e) {} }
 curveLoadDev();
-const CURVE_GLSL = '\nuniform vec3 uCurveOrigin; uniform float uCurveStrength; uniform float uCurveSide;\nfloat worldCurveDrop(vec3 w) { float dz = w.z - uCurveOrigin.z; float dx = w.x - uCurveOrigin.x; return (dz * dz + dx * dx * uCurveSide) * uCurveStrength; }\n/* world up in view space without viewMatrix (three only sets that for some materials): V = MV * inverse(M) */\nvec3 curveUpView() { vec3 a0 = modelMatrix[0].xyz, a1 = modelMatrix[1].xyz, a2 = modelMatrix[2].xyz; vec3 c12 = cross(a1, a2); vec3 x = vec3(c12.y, cross(a2, a0).y, cross(a0, a1).y) / dot(a0, c12); return mat3(modelViewMatrix) * x; }\n';
+const CURVE_GLSL = '\nuniform vec3 uCurveOrigin; uniform float uCurveStrength; uniform float uCurveSide;\nfloat worldCurveDrop(vec3 w) { float dz = w.z - uCurveOrigin.z; float dx = w.x - uCurveOrigin.x; return (dz * dz + dx * dx * uCurveSide) * uCurveStrength; }\n/* World up in view space. Fallback: V = MV * inverse(M) */\nvec3 curveUpView() {\n#if defined(STANDARD) || defined(LAMBERT) || defined(PHONG)\n  /* r128 uploads the current camera view for these passes. Depth and sprite programs keep the fallback. */\n  return viewMatrix[1].xyz;\n#else\n  vec3 a0 = modelMatrix[0].xyz, a1 = modelMatrix[1].xyz, a2 = modelMatrix[2].xyz; vec3 c12 = cross(a1, a2); vec3 x = vec3(c12.y, cross(a2, a0).y, cross(a0, a1).y) / dot(a0, c12); return mat3(modelViewMatrix) * x;\n#endif\n}\n';
 {
   const SC = T.ShaderChunk, put = (name, from, to) => { if (SC[name].indexOf(from) < 0) { console.warn('curve: chunk changed', name); return; } SC[name] = SC[name].replace(from, to); };
   /* vertex-only chunk that every built-in vertex shader includes (basic, lambert, standard, depth, distance, sprite, points) */
@@ -2826,8 +2826,10 @@ function actIcon(name, sub) {
 /* ---------- effects every game uses: hearts, pops, splashes, the guide arrow and ring, icon toasts ---------- */
 const heartGeo = (() => { const s = new T.Shape(); s.moveTo(0, -0.1); s.bezierCurveTo(-0.16, 0.0, -0.08, 0.14, 0, 0.06); s.bezierCurveTo(0.08, 0.14, 0.16, 0.0, 0, -0.1); const g = new T.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: false }); g.translate(0, 0, -0.02); return g; })();
 const heartMat = new T.MeshBasicMaterial({ color: PAL.accent, side: T.DoubleSide });
-const pops = [];
-function pop(pos) { for (let k = 0; k < 10; k++) { const m = new T.Mesh(new T.OctahedronGeometry(0.09, 0), new T.MeshBasicMaterial({ color: [PAL.ochre, PAL.accent, PAL.seaShallow][k % 3] })); m.position.set(pos[0], 0.5, pos[1]); const a = k / 10 * 6.283; m.userData = { v: new T.Vector3(Math.cos(a) * 2.2, 4 + hash(k, 3) * 2, Math.sin(a) * 2.2), t: 0 }; sc.add(m); pops.push(m); } }
+// Each burst animates separate meshes, but reuses the same GPU resources across purchases.
+const pops = [], popGeo = new T.OctahedronGeometry(0.09, 0);
+const popMats = [PAL.ochre, PAL.accent, PAL.seaShallow].map(color => new T.MeshBasicMaterial({ color }));
+function pop(pos) { for (let k = 0; k < 10; k++) { const m = new T.Mesh(popGeo, popMats[k % 3]); m.position.set(pos[0], 0.5, pos[1]); const a = k / 10 * 6.283; m.userData = { v: new T.Vector3(Math.cos(a) * 2.2, 4 + hash(k, 3) * 2, Math.sin(a) * 2.2), t: 0 }; sc.add(m); pops.push(m); } }
 /* guide arrow for children who cannot read */
 const arrow = new T.Group(); sc.add(arrow);
 { const c = new T.ConeGeometry(0.3, 0.6, 8); c.rotateX(Math.PI); part(fac(c, PAL.accent, 3), arrow, 0, 0, 0, true); const b = new T.CylinderGeometry(0.13, 0.13, 0.4, 8); part(fac(b, PAL.accent, 4), arrow, 0, 0.45, 0, true); }
@@ -3295,6 +3297,7 @@ function isleRiseStep(dt) {
   R.sp -= dt; if (R.sp <= 0 && R.t < 0.95) { R.sp = 0.12; const a = Math.random() * 4, sx = (Math.random() - 0.5) * 2 * R.hx, sz = (Math.random() - 0.5) * 2 * R.hz; const ex = R.cx + (a < 1 ? sx : a < 2 ? R.hx : a < 3 ? sx : -R.hx), ez = R.cz + (a < 1 ? -R.hz : a < 2 ? sz : a < 3 ? R.hz : sz); splash(ex, -0.2, ez, 5); }
   if (R.t >= 1) {
     rising = null; const [lo, hi] = groundNormalsBox(R.cx, R.cz, R.bx, R.bz, R.tlo, R.thi), ga = ground.geometry.attributes; groundSend(ga.normal, lo, hi); groundSend(ga.color, lo, hi);
+    GR.t = 0; // Repaint once after the last terrain upload, never on every rise frame.
     pop([R.cx, R.cz]); Snd.play('success', { gain: 0.5 }); Snd.play('sparkle', { gain: 0.4 }); save();
     /* what grows there, the new streets (home squares) and the next signs come over the next frames, a few ms at a time (jobs.js) */
     const box = [R.cx - R.bx, R.cz - R.bz, R.cx + R.bx, R.cz + R.bz];
@@ -6485,6 +6488,7 @@ const FLOOR = { spring: null, summer: null, autumn: null, winter: '#e6ecee' };
 function paintSeason(s) {
   const grass = GRASS[s], path = s === 'winter' ? '#dfe5e8' : (s === 'autumn' ? '#bf9a64' : '#edbe82'), beach = s === 'winter' ? '#e9e4d6' : PAL.sand;
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
+  if (GR.eventMask) GR.t = 0;
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
   leafs.forEach((m) => {
     const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
@@ -6664,12 +6668,20 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
   const prev = water.material.onBeforeCompile;
   water.material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
     sh.uniforms.uSeaT = SEA.t; sh.uniforms.uSeaAmp = SEA.amp; sh.uniforms.uSeaChop = SEA.chop; sh.uniforms.uShore = SEA.shore; sh.uniforms.uSeaFoam = SEA.foam; sh.uniforms.uSeaHole = SEA.hole; sh.uniforms.uSeaLag = SEA.lag;
+    // Preserve the original +/-0.3 finite differences exactly via
+    // sin(p-d) - sin(p+d) = -2*cos(p)*sin(d). The offsets are constants.
+    const normal = '#include <beginnormal_vertex>', begin = '#include <begin_vertex>';
+    if (!sh.vertexShader.includes(normal) || !sh.vertexShader.includes(begin)) throw Error('Sea: wave shader anchors changed');
     sh.vertexShader = `uniform float uSeaT; uniform float uSeaAmp; uniform float uSeaChop; varying vec2 vSeaW;
-      float seaH(vec2 p) { return (sin(p.x * 0.5 + uSeaT * 0.9) + sin(p.y * 0.42 - uSeaT * 0.7)) * 0.06 * uSeaAmp
-        + (sin(p.x * 1.25 + p.y * 0.8 + uSeaT * 1.6) * 0.03 + sin(p.y * 1.6 - p.x * 0.55 - uSeaT * 1.3) * 0.024) * uSeaChop; }
-      ` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      { vec2 sp = position.xz; objectNormal = normalize(vec3(seaH(sp - vec2(0.3, 0.0)) - seaH(sp + vec2(0.3, 0.0)), 0.6, seaH(sp - vec2(0.0, 0.3)) - seaH(sp + vec2(0.0, 0.3)))); }`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed.y += seaH(position.xz); vSeaW = position.xz;');
+      ` + sh.vertexShader.replace(normal, `#include <beginnormal_vertex>
+      vec2 sp = position.xz;
+      vec4 seaPhase = vec4(sp.x*.5+uSeaT*.9, sp.y*.42-uSeaT*.7,
+        sp.x*1.25+sp.y*.8+uSeaT*1.6, sp.y*1.6-sp.x*.55-uSeaT*1.3);
+      vec4 seaAmp = vec4(.06*uSeaAmp, .06*uSeaAmp, .03*uSeaChop, .024*uSeaChop);
+      vec4 seaDelta = -2.0 * cos(seaPhase) * seaAmp;
+      objectNormal = normalize(vec3(dot(seaDelta, sin(vec4(.5,0.,1.25,-.55)*.3)), .6,
+        dot(seaDelta, sin(vec4(0.,.42,.8,1.6)*.3))));`)
+      .replace(begin, '#include <begin_vertex>\n\ttransformed.y += dot(sin(seaPhase),seaAmp); vSeaW = position.xz;');
     sh.fragmentShader = `uniform float uSeaT; uniform float uSeaChop; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; uniform float uSeaLag; varying vec2 vSeaW;
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; vec4 sht = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5); float d = sht.r * ${SEA.far.toFixed(1)}, lag = sht.g * uSeaLag;
@@ -6695,7 +6707,7 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
         float band = smoothstep(0.84, 0.97, roll) * brk * smoothstep(3.0, 1.2, d) * smoothstep(0.35, 0.8, d);
         float foam = clamp(max(edge, band * 0.74), 0.0, 1.0) * uSeaFoam * step(0.001, d + 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.96), foam * 0.9); }`); };
-  water.material.customProgramCacheKey = () => 'pipsSeaLook5'; water.material.needsUpdate = true;
+  water.material.customProgramCacheKey = () => 'pipsSeaLook6'; water.material.needsUpdate = true;
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;
@@ -8531,7 +8543,10 @@ function grBuild(dens) {
 }
 /* where grass grows and its colour: the ground's own vertex colours averaged per texel; none on the sea, in pens, under props */
 function grMask() {
-  if (!ground) return; const W = GR.W, H = GR.H, d = GR.tex.image.data, acc = new Float32Array(W * H * 4);
+  if (!ground) return; const W = GR.W, H = GR.H, d = GR.tex.image.data, acc = GR.acc || (GR.acc = new Float32Array(W * H * 4));
+  acc.fill(0);
+  // Island schedules changes explicitly. Farm and Zoo still poll for props moved by the editor.
+  GR.t = GR.eventMask ? Infinity : 10;
   const p = ground.geometry.attributes.position, c = ground.geometry.attributes.color;
   for (let i = 0; i < p.count; i++) { const tx = Math.round((p.getX(i) - GRX0) / GRW * W - 0.5), tz = Math.round((p.getZ(i) - GRZ0) / GRH * H - 0.5); if (tx < 0 || tz < 0 || tx >= W || tz >= H) continue; const o = (tz * W + tx) * 4; acc[o] += c.getX(i); acc[o + 1] += c.getY(i); acc[o + 2] += c.getZ(i); acc[o + 3]++; }
   const pens = typeof PEN !== 'undefined' ? Object.values(PEN) : [], deco = typeof DECO !== 'undefined' ? DECO : [];
@@ -8624,7 +8639,9 @@ function fxWorld(dt) {
   GVU.uGV.value = fxUse('ground') ? 1 : 0;
   /* 3D grass */
   const grOn = fxUse('grass') && out && !top;
-  if (grOn) { if (!GR.mesh) { grBuild(32); grMask(); } GR.t -= dt; if (GR.t <= 0) { GR.t = 10; grMask(); }
+  if (grOn) {
+    if (!GR.mesh) { grBuild(32); GR.t = 0; }
+    GR.t -= dt; if (GR.t <= 0) grMask();
     const u = GR.u; u.uGFocus.value.set(camFocus.x, 0, camFocus.z - 1.2); u.uGT.value = reduced ? 0 : time;
     const wg = typeof WIND !== 'undefined' ? 0.25 + 0.75 * WIND.g : 0.3; u.uGWind.value.set(typeof WIND !== 'undefined' ? WIND.x : 0.7, typeof WIND !== 'undefined' ? WIND.z : -0.4).normalize().multiplyScalar(0.25 + 0.55 * wg);
     u.uGH.value = season === 'winter' ? 0.12 : 0.32; grPushers(); }
@@ -8676,7 +8693,7 @@ function fxRender(dt) {
   if (qb.parentNode) qb.parentNode.insertBefore(gb, qb.nextSibling);
   const gsync = () => { gb.querySelector('b').textContent = grSize; gb.setAttribute('aria-label', 'Grass size ' + grSize); gb.style.opacity = fxUse('grass') ? 1 : 0.5; };
   gb.addEventListener('click', (e) => { e.stopPropagation(); const k = [17, 24, 34]; grSize = k[(k.indexOf(grSize) + 1) % 3]; try { localStorage.setItem('pips-grass2', grSize); } catch (er) {}
-    if (GR.mesh) { sc.remove(GR.mesh); GR.mesh.geometry.dispose(); GR.mesh.material.dispose(); GR.mesh = null; } GR.L = grSize; gsync(); Snd.play('pop', { gain: 0.4, f: 400 + grSize * 12 }); });
+    if (GR.mesh) { sc.remove(GR.mesh); GR.mesh.geometry.dispose(); GR.mesh.material.dispose(); GR.tex.dispose(); GR.mesh = null; GR.tex = null; } GR.L = grSize; gsync(); Snd.play('pop', { gain: 0.4, f: 400 + grSize * 12 }); });
   FX.gsync = gsync;
   const btn = document.createElement('button'); btn.id = 'fxBtn'; btn.type = 'button'; btn.textContent = '✨'; btn.setAttribute('aria-label', 'Light effects'); btn.hidden = !FX_TEST && !devOn;
   const pan = document.createElement('div'); pan.id = 'fxPan'; pan.hidden = true;
@@ -10107,7 +10124,7 @@ function lookGround() {
   if (!LOOK.feet.length) return;
   groundShade(LOOK.feet.filter((f) => f[4] !== 0).map(([x, z, rx, rz, k]) => [x, z, rx + 0.35, rz + 0.35, k == null ? 0.57 : k]));
   let grass = false; LOOK.feet.forEach((f) => { const [x, z, rx, rz, k, soft] = f; if (!soft && !f[6]) { f[6] = 1; deco(x, z, Math.min(rx, rz)); grass = true; } if (!soft) LOOK.all.push(f); });
-  LOOK.feet.length = 0; if (grass && typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
+  LOOK.feet.length = 0; if (grass) GR.t = 0;
 }
 /* a new corner of the first island: its streets are painted in, and the shade pools are put back on the fresh ground texture */
 function lookRepaint() { paintGroundTex(); nodes.forEach((n) => { n.shade = 0; }); LOOK.feet.push(...LOOK.all.splice(0)); LOOK.t = 0; }
@@ -13292,7 +13309,7 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
   /* reeds to gather, and a chest on the east arm */
   HERON_REEDS.forEach(([x, z], k) => { const nd = makeNode('reeds', x, z, 9400 + k); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } });
   if (!state.isle.chests.r5) makeChest(-35.3, 38.3, { coin: 45, reed: 4, pearl: 1 }, 'r5');
-  nightLamp(tx, tz + 1.5, 9.5); if (typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
+  nightLamp(tx, tz + 1.5, 9.5); GR.t = 0;
   if (fresh) { tree.scale.setScalar(0.01); HR.grow = 0.001; HR.pan = Math.max(HR.pan, 0.001); HR.frogs.forEach((f) => { f.hop = 0.6 + f.s * 0.2; }); }
 };
 const HERON_REEDS = [[-44.7, 38.5], [-44.4, 40.5], [-35.2, 34.9], [-35.5, 40.9]], HERON_LILY = [HERON.tree[0] + 0.05, HERON.tree[1] + 1.0];
@@ -16963,6 +16980,8 @@ function showStep() { if (!SHOW || SH.built) return; SH.built = 1; try { showBui
       The trails slowly fill in again. Tall grass does not grow where the snow lies. */
 const SNX = { W: 256, TW: 256, TS: 32, box: new T.Vector4(0, 0, 1, 1), map: null, tex: null, trail: null, ttex: null, dirty: false, live: false, lx: null, lz: null, fillT: 0, mapT: 0, key: '', mesh: null, H: 0.2,
   u: { uSnow: { value: 0 }, uSnowMap: { value: null }, uSnowBox: { value: null } }, u0: { uSnow: { value: 0 }, uSnowMap: { value: null }, uSnowBox: { value: null } } };
+// Coalesce snow, footprints, terrain and seasonal paint changes before the next grass pass.
+GR.eventMask = true;
 ISLAND.snowFx = true; ISLAND.paintSeason = (s) => (s === 'winter' ? 'summer' : s); /* the world is not repainted white any more: the shader does the snow */
 {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { x0 = Math.min(x0, A.cx - 7); x1 = Math.max(x1, A.cx + 7); z0 = Math.min(z0, A.cz - 7); z1 = Math.max(z1, A.cz + 7); });
@@ -17017,13 +17036,22 @@ if (uSnow > 0.003) {
   SNX.mesh = new T.Mesh(g, m); SNX.mesh.frustumCulled = false; SNX.mesh.receiveShadow = true; SNX.mesh.visible = false; sc.add(SNX.mesh);
 }
 /* where the snow lies (red: on everything; green: where the deep blanket may lie, kept off floors and doorsteps) */
+// Bound the actual nonzero map, including the bilinear filter footprint.
+const snxBounds = new T.Box3();
 function snxMap() {
+  snxBounds.makeEmpty();
   const W = SNX.W, d = SNX.map, b = SNX.box, feet = LOOK.all.concat(LOOK.feet).filter((f) => !f[5]);
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = b.x + (i + 0.5) / W * b.z, z = b.y + (j + 0.5) / W * b.w, A = areaAt(x, z), on = A && HAS[A.id] && A.biome === 'snow' && !A.cave, o = (j * W + i) * 4;
     let deep = on && !mons().tower; /* the star tower's warmth has melted the deep snow (wonders.js) */ if (deep) for (const f of feet) { const u = (x - f[0]) / (f[2] + 0.25), v = (z - f[1]) / (f[3] + 0.25); if (u * u + v * v < 1) { deep = false; break; } }
     const warm = on ? hollowWarm(x, z) : 0; /* the Summer Hollow, and what it thaws (hollow.js) */
-    d[o] = on ? Math.round(255 * (1 - warm)) : 0; d[o + 1] = deep && warm < 0.06 ? 255 : 0; d[o + 2] = 0; d[o + 3] = 255; }
-  SNX.tex.needsUpdate = true; if (typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
+    d[o] = on ? Math.round(255 * (1 - warm)) : 0; d[o + 1] = deep && warm < 0.06 ? 255 : 0; d[o + 2] = 0; d[o + 3] = 255;
+    if (d[o]) {
+      const a = snxBounds.min, c = snxBounds.max;
+      a.x = Math.min(a.x, x - b.z/W); c.x = Math.max(c.x, x + b.z/W);
+      a.z = Math.min(a.z, z - b.w/W); c.z = Math.max(c.z, z + b.w/W);
+    }
+  }
+  SNX.tex.needsUpdate = true; GR.t = 0;
 }
 function snxAt(x, z) { const b = SNX.box, W = SNX.W, i = Math.floor((x - b.x) / b.z * W), j = Math.floor((z - b.y) / b.w * W); return i >= 0 && j >= 0 && i < W && j < W && SNX.map[(j * W + i) * 4] > 127; }
 function snxGrass(x, z) {
@@ -17707,7 +17735,8 @@ function riseCut() {
   if (RFX.k <= 0) return null; const e = RFX.k * RFX.k * (3 - 2 * RFX.k), p = pip.position;
   RFX.cv.set(p.x + (RFX.ax - p.x) * 0.3 * e, 0, p.z + (RFX.az - p.z) * 0.3 * e); RFX.cv.zoom = 1 + 0.22 * e; return RFX.cv;
 }
-/* Island exterior light and terrain. Keep the game simulation's non-indexed
+/* Patches the r128 point-light loop in lights_fragment_begin for Island only.
+   Island exterior light and terrain. Keep the game simulation's non-indexed
    geometry for sculpting, seasonal paints and expansion. Only the render view
    has an index. It shares the live attributes, even while a square rises. */
 function islandTiles(source) {
@@ -17758,6 +17787,13 @@ function islandRenderSetup() {
   fxFrame=function(dt) {
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    // Use this frame's camera, including look-ahead. Keep snowy roofs and the bent shore in bounds.
+    const a=snxBounds.min, b=snxBounds.max;
+    if(a.x<=b.x) {
+      a.y=-8-Math.max(curveDrop(a.x,a.z),curveDrop(a.x,b.z),curveDrop(b.x,a.z),curveDrop(b.x,b.z));
+      b.y=32;
+    }
+    SNX.u.uSnow.value=(!inCave && a.x<=b.x && frustum.intersectsBox(snxBounds)) ? 1 : 0;
     const land=ground.geometry, sea=water.geometry;
     try {
       ground.geometry=visible(land); water.geometry=visible(sea);
@@ -17874,7 +17910,19 @@ function islandTurf() {
   tex.wrapS=tex.wrapT=T.RepeatWrapping;
   return tex;
 }
+// Keep the number of lights stable so entering caves never recompiles every material.
+// Leave the shadow block inside the guard and other light types untouched.
+function islandPointLights(chunk) {
+  const src=chunk.lights_fragment_begin;
+  const start='getPointDirectLightIrradiance( pointLight, geometry, directLight );';
+  const end='RE_Direct( directLight, geometry, material, reflectedLight );';
+  const i=src.indexOf(start), j=src.indexOf(end,i), limit=src.indexOf('#pragma unroll_loop_end',i);
+  if(i<0 || j<i || j>=limit) throw Error('Island: r128 point light loop changed');
+  chunk.lights_fragment_begin=src.slice(0,i)+'if ( pointLight.color != vec3( 0.0 ) ) {\n'+
+    src.slice(i,j)+'if ( directLight.visible ) { '+end+' }\n}'+src.slice(j+end.length);
+}
 function islandShaders() {
+  islandPointLights(T.ShaderChunk);
   const turf={value:islandTurf()};
   cinema.pigment.value=islandPigment();
   const chunk=T.ShaderChunk, build=T.Material.prototype.onBuild;

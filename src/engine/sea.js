@@ -25,12 +25,20 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
   const prev = water.material.onBeforeCompile;
   water.material.onBeforeCompile = (sh, r) => { if (prev) prev(sh, r);
     sh.uniforms.uSeaT = SEA.t; sh.uniforms.uSeaAmp = SEA.amp; sh.uniforms.uSeaChop = SEA.chop; sh.uniforms.uShore = SEA.shore; sh.uniforms.uSeaFoam = SEA.foam; sh.uniforms.uSeaHole = SEA.hole; sh.uniforms.uSeaLag = SEA.lag;
+    // Preserve the original +/-0.3 finite differences exactly via
+    // sin(p-d) - sin(p+d) = -2*cos(p)*sin(d). The offsets are constants.
+    const normal = '#include <beginnormal_vertex>', begin = '#include <begin_vertex>';
+    if (!sh.vertexShader.includes(normal) || !sh.vertexShader.includes(begin)) throw Error('Sea: wave shader anchors changed');
     sh.vertexShader = `uniform float uSeaT; uniform float uSeaAmp; uniform float uSeaChop; varying vec2 vSeaW;
-      float seaH(vec2 p) { return (sin(p.x * 0.5 + uSeaT * 0.9) + sin(p.y * 0.42 - uSeaT * 0.7)) * 0.06 * uSeaAmp
-        + (sin(p.x * 1.25 + p.y * 0.8 + uSeaT * 1.6) * 0.03 + sin(p.y * 1.6 - p.x * 0.55 - uSeaT * 1.3) * 0.024) * uSeaChop; }
-      ` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
-      { vec2 sp = position.xz; objectNormal = normalize(vec3(seaH(sp - vec2(0.3, 0.0)) - seaH(sp + vec2(0.3, 0.0)), 0.6, seaH(sp - vec2(0.0, 0.3)) - seaH(sp + vec2(0.0, 0.3)))); }`)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed.y += seaH(position.xz); vSeaW = position.xz;');
+      ` + sh.vertexShader.replace(normal, `#include <beginnormal_vertex>
+      vec2 sp = position.xz;
+      vec4 seaPhase = vec4(sp.x*.5+uSeaT*.9, sp.y*.42-uSeaT*.7,
+        sp.x*1.25+sp.y*.8+uSeaT*1.6, sp.y*1.6-sp.x*.55-uSeaT*1.3);
+      vec4 seaAmp = vec4(.06*uSeaAmp, .06*uSeaAmp, .03*uSeaChop, .024*uSeaChop);
+      vec4 seaDelta = -2.0 * cos(seaPhase) * seaAmp;
+      objectNormal = normalize(vec3(dot(seaDelta, sin(vec4(.5,0.,1.25,-.55)*.3)), .6,
+        dot(seaDelta, sin(vec4(0.,.42,.8,1.6)*.3))));`)
+      .replace(begin, '#include <begin_vertex>\n\ttransformed.y += dot(sin(seaPhase),seaAmp); vSeaW = position.xz;');
     sh.fragmentShader = `uniform float uSeaT; uniform float uSeaChop; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; uniform float uSeaLag; varying vec2 vSeaW;
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; vec4 sht = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5); float d = sht.r * ${SEA.far.toFixed(1)}, lag = sht.g * uSeaLag;
@@ -56,7 +64,7 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
         float band = smoothstep(0.84, 0.97, roll) * brk * smoothstep(3.0, 1.2, d) * smoothstep(0.35, 0.8, d);
         float foam = clamp(max(edge, band * 0.74), 0.0, 1.0) * uSeaFoam * step(0.001, d + 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.96), foam * 0.9); }`); };
-  water.material.customProgramCacheKey = () => 'pipsSeaLook5'; water.material.needsUpdate = true;
+  water.material.customProgramCacheKey = () => 'pipsSeaLook6'; water.material.needsUpdate = true;
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;
