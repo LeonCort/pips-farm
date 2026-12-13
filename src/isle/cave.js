@@ -144,18 +144,20 @@ function cvShroom(L, GL, x, z, h, r, col, sd) {
   q = new T.SphereGeometry(r, 10, 5, 0, 6.283, 0, 1.5); q.scale(1, 0.62, 1); q.translate(x, h - r * 0.08, z); const c0 = new T.Color(col);
   GL.push(cvPaint(q, (cx, cy, cz, i) => { const k = clamp((cy - h) / (r * 0.6), 0, 1), c = c0.clone().multiplyScalar(0.62 + 0.38 * k); if (hash(i, sd) > 0.82) c.lerp(new T.Color('#f4fff8'), 0.6); return c; }));
   q = new T.CylinderGeometry(r * 0.95, r * 0.25, r * 0.16, 10); q.translate(x, h - r * 0.1, z); GL.push(cvPaint(q, () => c0.clone().multiplyScalar(0.45)));
-  CV.lights.push({ x, y: h, z, r: 1.4 + r * 2.2 });
+  CV.lights.push({ x, y: h, z, r: 1.4 + r * 2.2, c: col });
 }
 /* the rock a room is cut out of: boulders along every wall (L), dark flat-topped slabs behind them (F). South of a floor
    they stay low, so we look over them into the room. skip(x, z): leave this spot free */
 function mineRocks(L, F, x0, x1, z0, z1, skip) {
   let k = Math.round(x0 * 7 + z0 * 13), q;
   for (let gx = x0; gx <= x1; gx += 0.95) for (let gz = z0; gz <= z1; gz += 0.95) { k++;
-    const x = gx + (hash(k, 11) - 0.5) * 0.5, z = gz + (hash(k, 12) - 0.5) * 0.5, s = mineSdf(x, z, true); if (s < 0.42 || skip(x, z)) continue;
+    const x = gx + (hash(k, 11) - 0.5) * 0.5, z = gz + (hash(k, 12) - 0.5) * 0.5, s = mineSdf(x, z, true);
+    if (CV.rockA && s < -0.15 && s > -1.5 && !skip(x, z)) mineScree(x, z, s, k, mineLook(x, z)[0]);
+    if (s < 0.42 || skip(x, z)) continue;
     let dn = 9; for (let t = 0.3; t < 4.6; t += 0.43) if (mineSdf(x, z - t, true) < 0) { dn = t; break; }
     const hmax = 0.42 + (dn - 0.3) * 0.95, col = mineLook(x, z)[0];
-    if (s < 1.5) { const h = Math.min(hmax, 1.8 + hash(k, 5) * 1.5), r = 0.74 + hash(k, 6) * 0.3; q = CV.rockA ? mineBoulder(r, 2200 + k) : ico(r, 1, 2200 + k); q.scale(1, Math.max(0.45, h / r * 0.62), 1); jit(q, 0.06, 2200 + k); q.translate(x, h * 0.42, z);
-      if (CV.rockA) { const c0 = new T.Color(col).multiplyScalar(1.05); CV.rockA.push(fac(q, () => c0, 2200 + k)); } else L.push(fac(q, (cx, cy, cz, i) => shadeY(hash(i, k) > 0.85 ? '#5f574f' : col, cy, 0, Math.max(1, h), i, 0.5), 2200 + k)); }
+    if (s < 1.5) { const big = CV.rockA && dn > 8 ? 1 + 0.55 * hash(k, 8) : 1, h = Math.min(hmax, (1.8 + hash(k, 5) * 1.5) * big), r = (0.74 + hash(k, 6) * 0.3) * (CV.rockA ? 0.9 + 0.45 * hash(k, 9) : 1); q = CV.rockA ? mineBoulder(r, 2200 + k) : ico(r, 1, 2200 + k); q.scale(1, Math.max(0.45, h / r * 0.62), 1); jit(q, 0.06, 2200 + k); q.translate(x, h * 0.42, z);
+      if (CV.rockA) { const c0 = mineWallCol(col, k); CV.rockA.push(fac(q, () => c0, 2200 + k)); if (dn > 8) mineRoof(x, z, s, k, c0); } else L.push(fac(q, (cx, cy, cz, i) => shadeY(hash(i, k) > 0.85 ? '#5f574f' : col, cy, 0, Math.max(1, h), i, 0.5), 2200 + k)); }
     else { const h = Math.min(hmax, 2.4 + hash(k, 5) * 0.8), top = tone('#3a3431', k, 0.6).lerp(new T.Color(col), 0.14); q = ico(0.98, 0, 2200 + k, 0.12); q.scale(1, Math.max(0.4, h * 0.6), 1); q.rotateY(hash(k, 7) * 3); q.translate(x, h * 0.42, z);
       F.push(cvPaint(q, (cx, cy, cz, i) => top.clone().multiplyScalar(0.62 + 0.38 * clamp(cy / Math.max(0.6, h), 0, 1) + (hash(i, k) - 0.5) * 0.1))); } }
 }
@@ -196,7 +198,7 @@ function mineBuild() {
   { q = new T.PlaneGeometry(37.6, 26.4, 75, 53); q.rotateX(-Math.PI / 2); q.translate(0, 0, 110); const P = q.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, 0.05 + hash(Math.round(P.getX(i) * 4), Math.round(P.getZ(i) * 4), 77) * 0.016); /* the ground under it rolls up to 0.04 */
     const gr = new T.Color('#4f4a46'), wet = new T.Color('#2f4658'), bed = new T.Color('#27394a'), lk = MINE_LAKE;
     const m = new T.Mesh(cvPaint(q, (x, y, z, i) => { const c = CV.rockA ? new T.Color(mineLook(x, z)[1]) : tone(mineLook(x, z)[1], i, 0.6), s = mineSdf(x, z, true), dl = Math.hypot(x - lk.x, z - lk.z);
-      if (s > -1.0) c.multiplyScalar(0.72 + 0.28 * clamp(-s, 0, 1)); if (mineRailD(x, z) < 0.6) c.lerp(gr, 0.6);
+      if (CV.rockA) { if (s > -1.5) c.multiplyScalar(0.42 + 0.58 * clamp(-s / 1.5, 0, 1)); } else if (s > -1.0) c.multiplyScalar(0.72 + 0.28 * clamp(-s, 0, 1)); if (mineRailD(x, z) < 0.6) c.lerp(gr, 0.6);
       if (dl < lk.r) c.lerp(bed, 0.85); else if (dl < lk.r + 1.4) c.lerp(wet, 0.55 * (lk.r + 1.4 - dl) / 1.4);
       if (CV.rockA) return c; /* art pass: the shader mottles it, per-triangle speckle would show as facets */
       if (hash(i, 31) > 0.92) c.multiplyScalar(1.13); else if (hash(i, 32) > 0.94) c.multiplyScalar(0.86); return c; }), mineFloorMat()); m.receiveShadow = true; g.add(m); }
@@ -214,7 +216,7 @@ function mineBuild() {
     cvRock(L, 11.2, 106.9, 0.3, 0.34, '#8a8074', 3035); q = new T.BoxGeometry(0.16, 0.42, 0.9); q.translate(10.55, 0.21, 106.9); L.push(fac(q, '#6e4a2c', 3036)); /* the buffer at the rail's end */
     /* the great crystal: dull and asleep until the star heart is found, then it lights the whole hall */
     const gc = [15.2, 101.1]; cvRock(L, gc[0], gc[1], 0.95, 0.5, '#7a7066', 3040); const G2 = []; cvCluster(G2, gc[0], gc[1] - 0.05, 2.7, ['#fff6d8', '#ffe39a', '#d9c4ff', '#ffffff'], 3041, 5);
-    CV.greatMat = mineCrystal(crystalMat.clone()); const gm = merged(G2, CV.greatMat, g); gm.position.y = 0.3; gm.castShadow = true; CV.solid.push([gc[0], gc[1], 0.95]);
+    CV.greatMat = mineCrystal(crystalMat.clone()); if (CV.rockA) { MART.great = gc; mineGeode(C, 16.75, 104.35, -1.2, 3060); } const gm = merged(G2, CV.greatMat, g); gm.position.y = 0.3; gm.castShadow = true; CV.solid.push([gc[0], gc[1], 0.95]);
     CV.lights.push({ x: gc[0], y: 1.6, z: gc[1], r: 12.5, on: () => !!golds().starheart }, { x: gc[0] - 2, y: 0.6, z: gc[1] + 4, r: 9, on: () => !!golds().starheart }); CV.spots.push({ x: gc[0], y: 2.6, z: gc[1] + 0.6, c: '#ffe6a8', i: 1.5, on: () => !!golds().starheart });
     [['crystal', 15.7, 105.2, 2], ['crystal', 16.1, 103.3, 2], ['crystal', 11.4, 100.0, 2], ['rock', 13.3, 99.9], ['rock', 16.0, 107.7], ['boulder', 14.1, 108.0]].forEach(([k, x, z, t], n) => mineNode(k, x, z, 3100 + n, t)); }
 
@@ -236,7 +238,7 @@ function mineBuild() {
       if (k % 2 === 0) { q = new T.BoxGeometry(0.13, 0.05, 0.86); q.rotateY(-ang); q.translate(a.x, 0.085, a.z); (CV.wood || R).push(cvPaint(q, (cx, cy, cz, i) => tone('#6e4a2c', k + i, 0.6))); } }
     if (R.length) { const rm = merged(R, MAT, g); rm.castShadow = false; }
     CV.planks = new T.Group(); g.add(CV.planks); const PL = [];
-    [[6.0, 106.85, 7.3], [-6.0, 101.4, -7.3]].forEach(([x, z, mx], k) => { q = new T.BoxGeometry(2.7, 0.5, 2.3); jit(q, 0.06, 3300 + k); q.translate(x, 1.85, z); L.push(fac(q, (cx, cy, cz, i) => tone('#3d3733', i, 0.6), 3300 + k));
+    [[6.0, 106.85, 7.3], [-6.0, 101.4, -7.3]].forEach(([x, z, mx], k) => { if (CV.wood) mineDeck(L, x, z, 3300 + k); else { q = new T.BoxGeometry(2.7, 0.5, 2.3); jit(q, 0.06, 3300 + k); q.translate(x, 1.85, z); L.push(fac(q, (cx, cy, cz, i) => tone('#3d3733', i, 0.6), 3300 + k)); }
       cvFrame(L, x + 1.25, z, Math.PI / 2, 1.5, 1.5, 3310 + k * 20); cvFrame(L, x - 1.25, z, Math.PI / 2, 1.5, 1.5, 3320 + k * 20);
       [-0.6, 0.6].forEach((rz, j) => { q = new T.BoxGeometry(0.07, 0.2, 1.9); q.rotateX(rz); q.translate(mx, 0.8, z); PL.push(fac(q, (cx, cy, cz, i) => tone(j ? '#c99f6c' : '#b08454', i, 0.3), 3350 + k * 2 + j)); }); });
     merged(PL.map(cvQ), MAT, CV.planks);
@@ -271,12 +273,12 @@ function mineBuild() {
     const sh = new T.Mesh(new T.CylinderGeometry(1.25, 0.8, 3.2, 16, 1, true), new T.MeshBasicMaterial({ color: '#9fe4ff', transparent: true, opacity: 0.13, depthWrite: false, side: T.DoubleSide, blending: T.AdditiveBlending })); sh.position.y = 1.6; pit.add(sh); CV.pitSh = sh;
     const M = CV.lakeMat = stairMat('down', K.mat[0], K.mat[1], MINE_Y); M.ok = () => inCave && !!mineS().lake && !CV.drain && !!CATH.in; M.to = () => CATH.in; M.cave = true; CV.mats.push(M);
     CV.solid.push([K.x, K.z, K.r + 0.3, () => !mineS().lake], [K.x, K.z, 1.2, () => !!mineS().lake]);
-    CV.lights.push({ x: K.x, y: 0.2, z: K.z, r: 3.4 }, { x: K.x, y: 0.4, z: K.z, r: 5.2, on: () => !!mineS().lake }); CV.spots.push({ x: K.x, y: 1.5, z: K.z, c: '#6fd0ff', i: 1.3 });
+    CV.lights.push({ x: K.x, y: 0.2, z: K.z, r: 3.4, c: '#3f8fd0' }, { x: K.x, y: 0.4, z: K.z, r: 5.2, on: () => !!mineS().lake }); CV.spots.push({ x: K.x, y: 1.5, z: K.z, c: '#6fd0ff', i: 1.3 });
     [['crystal', 3.7, 119.3, 2], ['crystal', -3.8, 119.2, 2], ['crystal', 3.3, 112.6, 2], ['rock', -2.6, 112.3]].forEach(([k, x, z, t], n) => mineNode(k, x, z, 3620 + n, t)); mineLake(); }
 
   /* ---- the crystal grotto, a dead end: crystal on every wall, and a chest ---- */
   { const V = ['#e7dbff', '#9f7ff0', '#7fd3ef', '#c9b4ff'];
-    [[12.0, 111.75, 2.3], [15.75, 113.3, 1.9], [16.5, 116.9, 2.5], [8.7, 112.9, 1.6], [9.0, 119.6, 1.0], [15.2, 119.8, 1.1], [13.6, 111.9, 1.2]].forEach(([x, z, h], k) => { cvCluster(C, x, z, h, V, 3700 + k * 10); CV.solid.push([x, z, 0.3 + h * 0.14]); CV.lights.push({ x, y: h * 0.6, z, r: 1.6 + h * 0.9 }); });
+    [[12.0, 111.75, 2.3], [15.75, 113.3, 1.9], [16.5, 116.9, 2.5], [8.7, 112.9, 1.6], [9.0, 119.6, 1.0], [15.2, 119.8, 1.1], [13.6, 111.9, 1.2]].forEach(([x, z, h], k) => { cvCluster(C, x, z, h, V, 3700 + k * 10); CV.solid.push([x, z, 0.3 + h * 0.14]); CV.lights.push({ x, y: h * 0.6, z, r: 1.6 + h * 0.9, c: '#9a5cff' }); });
     CV.spots.push({ x: 12.4, y: 2.2, z: 115.6, c: '#b48cff', i: 1.4 });
     [[9.7, 113.9], [11.5, 113.0], [14.1, 113.5], [15.4, 118.4], [13.5, 119.4], [11.3, 119.6], [9.3, 117.9], [12.2, 116.4]].forEach(([x, z], n) => mineNode('crystal', x, z, 3780 + n, 2));
     if (!state.isle.chests.mine1) mineChest(15.1, 115.3, { coin: 102, crystal: 8 }, 'mine1'); }
@@ -307,6 +309,7 @@ function mineBuild() {
 
   mineArtMerge(g);
   const m = merged(L.map(cvQ), MAT, g); m.castShadow = true; m.receiveShadow = true; const gm = merged(GL, CV.glowMat, g); gm.castShadow = false; const cm = merged(C, crystalMat, g); cm.castShadow = false;
+  if (MART.floor) { MART.torch = new T.PointLight('#ffae5c', 0, 6.5, 1.6); MART.torch.position.set(0, -20, 0); sc.add(MART.torch); }
   CV.lamp = new T.PointLight('#ffb85a', 0, 9, 1.7); CV.lamp.position.set(0, -20, 0); sc.add(CV.lamp); CV.lv = new T.Vector3(); CV.lc = new T.Color();
   /* the sparkles over the mine's crystals, once the star heart is found */
   { const W = new T.BufferGeometry(); W.setAttribute('position', new T.BufferAttribute(new Float32Array(30 * 3), 3)); CV.twk = new T.Points(W, new T.PointsMaterial({ color: '#fff6c8', size: 0.14, transparent: true, opacity: 0.9, depthWrite: false, blending: T.AdditiveBlending })); CV.twk.frustumCulled = false; g.add(CV.twk); }
@@ -331,7 +334,8 @@ function mineLake() {
 /* the great crystal and the cart's planks as they are */
 function mineLook2() {
   const lit = !!golds().starheart, M = CV.greatMat; if (!M) return;
-  M.color.set(lit ? '#ffffff' : '#7d7888'); M.emissive.set(lit ? '#e2b65a' : '#3a3350'); M.emissiveIntensity = lit ? 0.85 : 0.18; CV.planks.visible = !mineS().cart; CV.lit = lit;
+  const art = !!M.userData.mineArt; /* art pass: asleep it is a deep violet with a faint light inside, awake it is gold */
+  M.color.set(lit ? '#ffffff' : art ? '#a48ae8' : '#7d7888'); M.emissive.set(lit ? '#e2b65a' : art ? '#5a34b8' : '#3a3350'); M.emissiveIntensity = lit ? 0.85 : art ? 0.4 : 0.18; CV.planks.visible = !mineS().cart; CV.lit = lit;
 }
 /* the cart ride: the parked cart rolls off along the rail, clattering, leaning into the bends, its lantern lit */
 function mineRide(back) {
@@ -369,7 +373,7 @@ function mineDarkStep(dt) {
   if (CV.da < 0.02) { if (CV.cv && CV.cv.style.display !== 'none') CV.cv.style.display = 'none'; return; }
   if (!CV.cv) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;height:max(100%,100lvh);pointer-events:none;z-index:2'; c.setAttribute('aria-hidden', 'true'); document.body.appendChild(c); CV.cv = c; CV.x = c.getContext('2d'); CV.v = new T.Vector3(); }
   const c = CV.cv, x = CV.x, W = Math.max(64, Math.round(innerWidth / 4)), H = Math.max(64, Math.round(innerHeight / 4)); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } c.style.display = '';
-  x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(10,7,22,' + (0.84 * CV.da * CV.dim).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.fillStyle = 'rgba(10,7,22,' + ((MART.floor ? 0.56 : 0.84) * CV.da * CV.dim).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
   x.globalCompositeOperation = 'destination-out'; const tf = Math.tan(cam.fov * Math.PI / 360), v = CV.v, fx = camFocus.x, fz = camFocus.z;
   const hole = (px, py, pz, r, a) => { if (Math.abs(px - fx) > 16 + r || Math.abs(pz - fz) > 14 + r) return; v.set(px, py, pz); const d = cam.position.distanceTo(v); v.project(cam); if (v.z > 1) return;
     const R = r / (d * tf) * (H / 2), sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H; x.save(); x.translate(sx, sy); x.scale(1, 0.74);
