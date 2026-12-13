@@ -204,17 +204,27 @@ T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb 
     fogFactor += (1.-fogFactor)*bank;
   #endif
   gl_FragColor.rgb = mix(`);
-const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{value:new T.Color()}};
+const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{value:new T.Color()},fill:{value:0}};
 {
   const m=p2Felt(), prev=m.onBeforeCompile;
   m.onBeforeCompile=sh=>{
-    prev(sh); sh.uniforms.islandRim=islandLight.rim;
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 islandRim;')
+    prev(sh);
+    sh.uniforms.islandRim=islandLight.rim;
+    sh.uniforms.actorFill=islandLight.fill;
+    for(const token of ['#include <common>','#include <roughnessmap_fragment>','gl_FragColor = vec4( outgoingLight, diffuseColor.a );']) {
+      if(!sh.fragmentShader.includes(token)) throw Error('Island felt shader missing '+token);
+    }
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 islandRim; uniform float actorFill;')
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=mix(.48,.94,smoothstep(.04,.9,vFeltA));`)
       .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-        outgoingLight+=islandRim*edge*edge*edge*smoothstep(-.4,.65,normal.y-normal.x*.5);
+        // Lift the shadow side in the garment's own colour. Keep sunlit fabric and dark eyes intact.
+        float value=dot(outgoingLight,vec3(.2126,.7152,.0722));
+        float shade=actorFill*(1.-smoothstep(.06,.48,value));
+        outgoingLight+=diffuseColor.rgb*vec3(.17,.20,.245)*shade*(1.-.52*edge);
+        float wrap=smoothstep(-.46,.60,normal.y-normal.x*.44);
+        outgoingLight+=(islandRim+vec3(.12,.15,.19)*shade)*edge*edge*edge*wrap;
         gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   };
   m.needsUpdate=true;
@@ -226,6 +236,7 @@ function woodlandStep() {
   sun.color.lerp(islandLight.sun,.48*day);
   sun.intensity*=1+.19*day;
   hemi.intensity*=1-.15*day;
+  islandLight.fill.value=open && islandFinish.lighting ? .92-.36*nightAmt : 0;
   islandLight.rim.value.copy(sun.color).multiplyScalar(open?.36*sun.intensity:0);
   if(open) {
     sky.material.uniforms.hor.value.lerp(islandLight.air,.48*day);

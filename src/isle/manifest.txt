@@ -20,6 +20,7 @@ craft.js
 ../engine/base.js
 world.js
 jobs.js
+plot-sign.js
 isle.js
 tiers.js
 build.js
