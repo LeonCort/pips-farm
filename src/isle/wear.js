@@ -25,8 +25,12 @@ function wearPip() {
       q = new T.TorusGeometry(0.11, 0.04, 6, 12); q.rotateX(Math.PI / 2); q.translate(0, -0.41, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#fff6e4', i, 0.3), 9134 + k)); }));
   }
   const legs = limbs.filter((l) => !l.arm), hang = (g, on, par) => { if (on && par && g.parent !== par) par.add(g); g.visible = !!on; };
-  hang(W.bag, state.isle.tools && state.isle.tools.bag, pb); hang(W.lamp, gearHas('lantern'), pb); hang(W.torch, gearHas('torch') && inCave, pb);
-  W.boots.forEach((g, k) => hang(g, gearHas('boots') && legs[k], legs[k] && legs[k].g));
+  hang(W.bag, !(PIP2.refs && PIP2.refs.p2Style) && state.isle.tools && state.isle.tools.bag, pb); hang(W.lamp, gearHas('lantern'), pb); hang(W.torch, gearHas('torch') && inCave, pb);
+  W.boots.forEach((g, k) => {
+    // The boots are reused when the wardrobe replaces the leg meshes.
+    if (!PIP2.refs?.active) { g.position.set(0,0,0); g.rotation.x = 0; }
+    hang(g, gearHas('boots') && legs[k], legs[k] && legs[k].g);
+  });
   if (WEAR.glow) { const n = typeof nightAmt === 'number' ? nightAmt : 0; WEAR.glow.material.color.set(n > 0.3 || inCave ? '#ffd98a' : '#b8ae96'); WEAR.glow.scale.setScalar(n > 0.3 && !reduced ? 1 + Math.sin(time * 9) * 0.06 : 1); }
   if (WEAR.flame && W.torch.visible) { WEAR.flame.scale.set(1 + Math.sin(time * 17) * 0.12, 1 + Math.sin(time * 13) * 0.18, 1 + Math.cos(time * 15) * 0.12); WEAR.flame.rotation.y = time * 3; }
 }

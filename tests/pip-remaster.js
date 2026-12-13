@@ -68,3 +68,35 @@ for (let i = 0; i < 189; i++) {
   });
 }
 console.log('189 outfits passed, including rain gear and alternating carrying frames');
+
+// Exercise the island hooks on the same real mesh builders. Use separate gear
+// and wardrobe states so the walking pose can never leak into a tool action.
+Object.assign(env, {ISL:{}, WEAR:{pip:{}}, state:{isle:{tools:{}}}, pip:new T.Group(),
+  GO:{}, HR:{}, SL:{}, SCO:{}, pipWalk:0, riding2:()=>false, ferryBusy:()=>false, enSleep:false});
+vm.runInNewContext(fs.readFileSync(__dirname+'/../src/isle/stride.js','utf8'),env);
+for (let i=0;i<21;i++) {
+  Object.assign(av,{ts:i%3,hs:i%7,ss:i%3,bs:Math.floor(i/3)%3});
+  const costs=build(2),r=PIP2.refs;
+  r.torso.visible=true;
+  const hat=r.top?.geometry.attributes.position;
+  const fixed=hat?.array.slice();
+  const arm=r.arms[0].geometry.attributes.position,rest=arm.array.slice();
+  env.state.isle.tools.bag=false;
+  env.strideStep(1/60,true);
+  assert(!r.pack.group.visible);
+  env.state.isle.tools.bag=true;
+  for(let k=1;k<=12;k++) {
+    env.pipWalk=k/24;
+    env.strideStep(1/24,true);
+    assert(arm.array.every(Number.isFinite));
+  }
+  assert(r.pack.group.visible && r.pack.bag.position.length()>0);
+  assert(!rest.every((x,k)=>x===arm.array[k]));
+  if(hat) assert.deepEqual(hat.array,fixed);
+  env.work=true;
+  env.strideStep(.016,false);
+  assert.deepEqual(arm.array,rest);
+  env.work=false;
+  if(!i)console.log('Island outfit',costs);
+}
+console.log('Island stride, pack unlock, fixed hats and work transitions passed');

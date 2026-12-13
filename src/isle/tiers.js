@@ -62,7 +62,7 @@ const sleepRegrow = (n) => (HAND[n.kind] && n.kind !== 'bush' ? REGROW[n.kind][0
 function nodeGrown(n) {
   n.st = 'ready'; n.grow = 1; n.t = 0; n.sleepG = 0; n.hp = nodeHits(n); n.main.visible = true; n.main.rotation.set(0, 0, 0); n.main.position.y = 0;
   if (n.kind === 'tree' && n.stump) n.stump.visible = false;
-  if (n.kind === 'bush') { n.main.scale.setScalar(1); if (n.berries) { n.berries.visible = true; n.berries.children.forEach((b) => b.scale.setScalar(1)); } } else n.main.scale.setScalar(n.full);
+  if (n.kind === 'bush') { n.main.scale.setScalar(1); if (n.berries) { n.berries.visible = true; berrySize(n, 1); } } else n.main.scale.setScalar(n.full);
 }
 /* Leon 2026-11-25 (later): but it should be SEEN growing, not pop in: as Pip falls asleep every felled tree, mined rock and
    picked bush starts growing, one after the other, and is full size before Pip crawls out (tierWake then only tidies up) */
@@ -71,7 +71,7 @@ function sleepGrow() {
     n.st = 'grow'; n.grow = 0.02; n.sleepG = 0.02 + hash(k, 77) * 0.8; n.main.visible = true; n.main.rotation.set(0, 0, 0); n.main.position.y = 0;
     const lo = LOW[n.kind]; n.main.scale.setScalar(n.kind === 'bush' ? 1 : n.full * (lo || 0.02));
     if (n.kind === 'tree' && n.stump) n.stump.visible = false;
-    if (n.kind === 'bush' && n.berries) { n.berries.visible = true; n.berries.children.forEach((b) => b.scale.setScalar(0.02)); } });
+    if (n.kind === 'bush' && n.berries) { n.berries.visible = true; berrySize(n, 0.02); } });
 }
 function tierWake() { bakeWake(); dogWake(); villageWake(); hamWake(); giftWake(); ordWake(); plotWake(); nodes.forEach((n) => { if (n.kind !== 'planks' && (n.st === 'gone' || n.st === 'grow' || n.st === 'fall')) nodeGrown(n); }); }
 /* old saves: gems are crystals now; hay, clay, ore and pies are gone */
