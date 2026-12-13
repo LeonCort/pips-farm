@@ -408,7 +408,10 @@ const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], g
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
 const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h5) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
-const BARROW = { x: -4.6, z: 11.5 }; /* the wheelbarrow of flowers, in the bakery's garden (h2), look.js */
+const BARROW = { x: -4.6, z: 11.5 };
+/* the home plot in h4 (plot.js): six lots inside a fence with a gate to the east; each lot's rope ring stands in front of it */
+const PLOT_LOTS = [[-15, -14], [-12, -14], [-9, -14], [-15, -10], [-12, -10], [-9, -10]], PLOT_BOX = [-16.8, -16.2, -7.2, -7.6];
+PLOT_LOTS.forEach(([x, z], n) => { SPOT_AT['lot' + n] = [x, z + 1.35]; }); /* the wheelbarrow of flowers, in the bakery's garden (h2), look.js */
 function fresh() { return { v: 1, coins: 0, total: 0, lv: { speed: 0, bag: 0 }, sound: true, moved: false, wx: { rain: 0, next: 150 },
   isle: { map: MAP_V, areas: { h0: 1 }, paid: {}, tools: { pick: 0, bag: 0, sickle: 0, shovel: 0 }, chests: {}, ruins: {}, store: { log: 0, stone: 0, berry: 0 },
     camp: { v: 1 }, bld: { tent: 0, fire: 0, crate: 0, kennel: 0, stump: 0 } } }; } /* a new island starts with an empty beach: the camp is built piece by piece (camp.js) */

@@ -138,6 +138,11 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    (land signs only show after it: `campHold()` in `signWants`), kennel. The friends board waits for the first friend,
    the farm boat's dock for h7. The cat, wolf and bear sleep in m0, w0, r0 until found. Saves without `camp` keep
    everything. Hide a new camp piece with `campShow(k)`; test: `tests/camp.js`.
+   No axe until the stump bench (`campNoAxe`, `campShake` in `nodeHit`): trees give 3 sticks a day by hand.
+   The kennel stands in h5, the board in h3, the gear bench by the smithy (h1), the wheelbarrow in h2; each shows
+   with its land. **Home plot** (`plot.js`, h4): six lots (`PLOT_LOTS`), each a `lot<n><kind>` BLD card (`zero: true`
+   = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
+   A new "way" for the home is one more `PLOT_KIND` entry.
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
    eight friends in ruins/caves, each moves to the home island; each island's wonder (harbour, windmill,
    lighthouse, tower, sluice wheel, tide bell, great hearth) transforms its island (`wonders.js`), builds a dock
@@ -206,6 +211,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `smoke.js [page]` | page loads, `window.__pip` exists, no page errors; screenshot to `build/` |
 | `signs.js [ids]` | every island buy sign is reachable on foot from the camp (Leon's rule 21) |
 | `lanes.js` | boat courses keep clear of land, bridges and docks |
+| `plot.js` | the home plot in h4: lot cards, a berry bed, gathering, ready again after a sleep |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |

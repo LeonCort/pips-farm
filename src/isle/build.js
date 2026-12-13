@@ -18,7 +18,7 @@ const BLD = {
   stump: { max: 1, cost: [null, { log: 4 }], pic: [null, 'axe'] } /* the stump bench: Pip's first axe, made from sticks */
 };
 const bldKeys = () => campKeys().concat(forgeUp() ? toolKeys() : [], forgeKeys(), ovenUp() ? ['oven', 'sweet'] : [], gearKeys(), Object.keys(HAM_KEY).filter((k) => mons()[HAM_KEY[k]]));
-const bldLv = (k) => { const v = state.isle && state.isle.bld && state.isle.bld[k]; return v != null ? v : 1; }; /* 0 = not built yet (a new island's camp pieces, camp.js) */
+const bldLv = (k) => { const v = state.isle && state.isle.bld && state.isle.bld[k]; return v != null ? v : BLD[k] && BLD[k].zero ? 0 : 1; }; /* 0 = not built yet (a new island's camp pieces, camp.js) */
 const enMax = () => [80, 100, 130, 160][bldLv('tent')] + xpEn() + (state.isle.folk && state.isle.folk.knitter >= 3 ? 25 : 0); /* the knitter's quilt */
 const enRegen = () => [0.2, 0.2, 0.33, 0.5][bldLv('fire')];
 const bldCan = (k) => { const c = BLD[k].cost[bldLv(k) + 1]; return !!c && Object.keys(c).every((t) => haveN(t) + bldPaidN(k, t) >= c[t]); }; /* what was already paid in by holding the hammer counts (upbub.js) */
@@ -156,6 +156,7 @@ function bldEff(k, lv) {
   const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
   if (k === 'dog') { dogEff(x, lv); return c; }
   if (k === 'crate' || k === 'kennel' || k === 'stump') { campEff(x, k); return c; }
+  if (BLD[k] && BLD[k].plot) { plotEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
   if (TOOL_FORGE[k]) { forgeEff(x, k); return c; }
   if (k === 'oven' || k === 'sweet') { pieEff(x, k, lv); return c; }
@@ -222,6 +223,7 @@ function bldUp(k) {
   else if (k === 'oven' || k === 'sweet') ovenLevelUp();
   else if (k === 'dog') dogUp();
   else if (k === 'crate' || k === 'kennel' || k === 'stump') {}
+  else if (BLD[k].plot) plotBuilt(k);
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);
   else { fireShape(bldLv('fire')); bldPop = { g: campFlame.g, t: 0 }; burst(FIRE.x, 0.8, FIRE.z, 10); }

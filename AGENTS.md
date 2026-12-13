@@ -45,6 +45,7 @@ node tests/signs.js                         # island: every buy sign is walkable
 node tests/lanes.js                         # island: boat courses keep clear of land
 node tests/spread.js                        # island: the 3 x 3 home, old saves moved over, first signs
 node tests/camp.js                          # island: a new game's camp built one piece at a time (dog first)
+node tests/plot.js                          # island: the home plot in h4 (lots, berry bed, gather, morning)
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks
 python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
