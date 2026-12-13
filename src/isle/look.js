@@ -66,7 +66,7 @@ function kitRoof(L, len, span, y0, rise, seed, o) { /* rows of overlapping shing
   sides.forEach((s) => { for (let r = 0; r < n; r++) { const u = (r + 0.5) / n, odd = r % 2;
     for (let k = 0; k < m + odd; k++) { let c = -len / 2 + sw * (k + 0.5) - odd * sw / 2, ww = sw; if (odd) { if (k === 0) { ww = sw / 2; c = -len / 2 + sw / 4; } else if (k === m) { ww = sw / 2; c = len / 2 - sw / 4; } }
       const sd = seed + r * 31 + k * 7 + (s > 0 ? 500 : 0), col = tone(cols[Math.floor(hash(sd, 5) * cols.length)], sd, 0.6).multiplyScalar(0.84 + 0.22 * u);
-      const q = new T.BoxGeometry(ww - 0.014, 0.036, sl / n * 1.32); q.rotateX(s * (a + 0.07)); q.translate(c, y0 + rise * u + 0.04 + hash(sd, 2) * 0.012, zr + s * half * (1 - u));
+      const q = new T.BoxGeometry(ww - 0.011, 0.048, sl / n * 1.35); q.rotateX(s * (a + 0.135)); q.translate(c, y0 + rise * u + 0.04 + hash(sd, 2) * 0.012, zr + s * half * (1 - u));
       G.push(fac(q, () => col, sd)); } } });
   const sh = new T.Shape(); if (o.one) { sh.moveTo(-span / 2, y0); sh.lineTo(span / 2, y0); sh.lineTo(-span / 2, y0 + rise); } else { sh.moveTo(-half, y0); sh.lineTo(half, y0); sh.lineTo(0, y0 + rise); } sh.closePath();
   const D = len - 0.16, core = new T.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false }); core.rotateY(-Math.PI / 2); core.translate(D / 2, -0.02, 0); /* shape x is now z */
@@ -85,9 +85,9 @@ function lookFoot(x, z, rx, rz, k) { LOOK.feet.push([x, z, rx, rz == null ? rx :
 function lookGround() {
   if (typeof GU === 'undefined' || !GU.detC) return;
   if (!LOOK.rings) { LOOK.rings = 1; [[TENT_RING.x, TENT_RING.z, 0.72], [ANVIL_RING.x, ANVIL_RING.z, 0.68], [OVEN_RING.x, OVEN_RING.z, 0.68]].forEach(([x, z, r]) => lookFoot(x, z, r, r, 0)); } /* no tall grass through the mats and rings */
-  nodes.forEach((n) => { if (n.shade || n.kind === 'shroom') return; n.shade = 1; const r = { tree: 0.95, rock: 0.6, boulder: 0.9, bush: 0.6, crystal: 0.6 }[n.kind]; if (r) LOOK.feet.push([n.x, n.z, r, r, 0.3, 1]); });
+  nodes.forEach((n) => { if (n.shade || n.kind === 'shroom') return; n.shade = 1; const r = { tree: 0.95, rock: 0.6, boulder: 0.9, bush: 0.6, crystal: 0.6 }[n.kind]; if (r) LOOK.feet.push([n.x, n.z, r, r, 0.44, 1]); });
   if (!LOOK.feet.length) return;
-  groundShade(LOOK.feet.filter((f) => f[4] !== 0).map(([x, z, rx, rz, k]) => [x, z, rx + 0.35, rz + 0.35, k == null ? 0.42 : k]));
+  groundShade(LOOK.feet.filter((f) => f[4] !== 0).map(([x, z, rx, rz, k]) => [x, z, rx + 0.35, rz + 0.35, k == null ? 0.57 : k]));
   let grass = false; LOOK.feet.forEach((f) => { const [x, z, rx, rz, k, soft] = f; if (!soft && !f[6]) { f[6] = 1; deco(x, z, Math.min(rx, rz)); grass = true; } if (!soft) LOOK.all.push(f); });
   LOOK.feet.length = 0; if (grass && typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
 }
@@ -99,8 +99,8 @@ const LOOK_R = { tree: 0.95, rock: 0.6, boulder: 0.9, bush: 0.6, crystal: 0.6 };
 function* lookRepaintJob(R) {
   const P = yield* paintGroundJob(R); if (!P) { nodes.forEach((n) => { n.shade = 0; }); LOOK.feet.push(...LOOK.all.splice(0)); LOOK.t = 0; return; }
   const inP = (x, z, r) => x + r > P[0] && x - r < P[2] && z + r > P[1] && z - r < P[3], L = [];
-  LOOK.all.forEach(([x, z, rx, rz, k]) => { if (k !== 0 && inP(x, z, Math.max(rx, rz) + 0.4)) L.push([x, z, rx + 0.35, rz + 0.35, k == null ? 0.42 : k]); });
-  nodes.forEach((n) => { const r = LOOK_R[n.kind]; if (n.shade && r && inP(n.x, n.z, r + 0.4)) L.push([n.x, n.z, r + 0.35, r + 0.35, 0.3]); });
+  LOOK.all.forEach(([x, z, rx, rz, k]) => { if (k !== 0 && inP(x, z, Math.max(rx, rz) + 0.4)) L.push([x, z, rx + 0.35, rz + 0.35, k == null ? 0.57 : k]); });
+  nodes.forEach((n) => { const r = LOOK_R[n.kind]; if (n.shade && r && inP(n.x, n.z, r + 0.4)) L.push([n.x, n.z, r + 0.35, r + 0.35, 0.44]); });
   groundShade(L, P);
 }
 function lookStep() {

@@ -24,7 +24,9 @@ const FX_LOW = new Set(['shafts', 'motes', 'halos', 'glints', 'evening', 'ao', '
 const FX = { hi: FX_TEST, on: {}, k: {}, bench: null };
 FX_KEYS.forEach(([k]) => { FX.on[k] = true; });
 try { const q = localStorage.getItem('pips-q'); if (q) FX.hi = q === 'hi'; const s = JSON.parse(localStorage.getItem('pips-fx') || 'null'); if (s) FX_KEYS.forEach(([k]) => { if (typeof s[k] === 'boolean') FX.on[k] = s[k]; }); } catch (e) {}
-const fxUse = (k) => FX.on[k] && (FX.hi || FX_LOW.has(k));
+// Ultra overrides individual Full preferences without overwriting them.
+const fxEnabled = (k) => (gfxLv === 2 && !FX.bench) || FX.on[k];
+const fxUse = (k) => fxEnabled(k) && (FX.hi || FX_LOW.has(k));
 function fxSave() { try { localStorage.setItem('pips-q', FX.hi ? 'hi' : 'norm'); localStorage.setItem('pips-fx', JSON.stringify(FX.on)); } catch (e) {} }
 
 /* ----- post processing: targets, a full-screen triangle pair, and the passes ----- */
@@ -184,7 +186,7 @@ function dynStep(dt) {
   else if (avg < want * 1.03 && DYN.k < 1) { DYN.k += 0.125; DYN.hold = DYN.upWait; DYN.lastUp = true; }
 }
 function fxSharp(on) {
-  const top = Math.min(window.devicePixelRatio || 1, on ? 2 : fpsCap === 20 ? 1 : 1.5), pr = Math.max(Math.min(1, top), Math.round(top * DYN.k * 8) / 8); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
+  const top = Math.min(window.devicePixelRatio || 1, on ? (FX.retinaLimit || 2) : fpsCap === 20 ? 1 : 1.5), pr = Math.max(Math.min(1, top), Math.round(top * DYN.k * 8) / 8); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
   const sm = on ? Math.max(fxBaseShadow, 1280) : fxBaseShadow; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
 }
 
@@ -320,6 +322,11 @@ function grBuild(dens) {
         vec4 gtx = texture2D(uGTex, guv); vec4 gmk = texture2D(gMask, guv);
         float gd = gtx.a * (1.0 - smoothstep(0.15, 0.6, gmk.r + gmk.g));
         float gh = uGH * aI.w * smoothstep(0.2, 0.7, gd) * (1.0 - smoothstep(uGFade.x, uGFade.y, length(groot - gc)));
+        ${HERE === 'isle' ? `
+        float patchHeight = sin(groot.x*1.72 + sin(groot.y*2.7))*cos(groot.y*1.23);
+        gh *= .89 + .30*patchHeight + .34*(aI.z-.5);
+        vColor.rgb *= mix(vec3(.86,.95,.93),vec3(1.12,1.06,.87),.5+.5*patchHeight);
+        ` : ''}
         vColor.rgb *= gtx.rgb * texture2D(gDet, guv).rgb * 1.02;`)
       .replace('#include <begin_vertex>', `float ga = aI.z * 6.2832; mat2 gr = mat2(cos(ga), -sin(ga), sin(ga), cos(ga)); vec2 gp = gr * position.xz * (0.8 + 0.5 * aI.w); float gt = position.y;
         vec2 gw = normalize(uGWind + vec2(1e-4)); vec2 gb = uGWind * (0.45 + 0.55 * sin(dot(groot, gw) * 0.75 - uGT * 2.3 + aI.z * 1.5)) + vec2(sin(uGT * 1.4 + aI.z * 20.0), cos(uGT * 1.1 + aI.z * 13.0)) * 0.06;
@@ -475,7 +482,7 @@ function fxRender(dt) {
   const gb = document.createElement('button'); gb.type = 'button'; gb.className = 'round grassBtn'; gb.id = 'grassBtn';
   gb.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 38 Q12 24 8 14 Q16 24 17 38 M19 38 Q22 20 24 8 Q26 20 29 38 M31 38 Q32 24 40 14 Q36 24 38 38" fill="#8fc163" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"/></svg><b></b>';
   if (qb.parentNode) qb.parentNode.insertBefore(gb, qb.nextSibling);
-  const gsync = () => { gb.querySelector('b').textContent = grSize; gb.setAttribute('aria-label', 'Grass size ' + grSize); gb.style.opacity = FX.hi && FX.on.grass ? 1 : 0.5; };
+  const gsync = () => { gb.querySelector('b').textContent = grSize; gb.setAttribute('aria-label', 'Grass size ' + grSize); gb.style.opacity = fxUse('grass') ? 1 : 0.5; };
   gb.addEventListener('click', (e) => { e.stopPropagation(); const k = [17, 24, 34]; grSize = k[(k.indexOf(grSize) + 1) % 3]; try { localStorage.setItem('pips-grass2', grSize); } catch (er) {}
     if (GR.mesh) { sc.remove(GR.mesh); GR.mesh.geometry.dispose(); GR.mesh.material.dispose(); GR.mesh = null; } GR.L = grSize; gsync(); Snd.play('pop', { gain: 0.4, f: 400 + grSize * 12 }); });
   FX.gsync = gsync;
@@ -485,10 +492,21 @@ function fxRender(dt) {
     + FX_KEYS.map(([k, n, d]) => '<label><input type="checkbox" data-k="' + k + '"><span>' + n + '<small>' + d + '</small></span><em data-ms="' + k + '"></em></label>').join('')
     + '<div class="row"><button type="button" data-bench>Measure cost</button><button type="button" data-close>Close</button></div><div class="note" data-note>Measure switches each effect on alone for a moment and times the frame (about 15 s). Stand still while it runs.</div>';
   const sync = () => { if (FX.gsync) FX.gsync(); qb.classList.toggle('on', FX.hi); qb.querySelector('b').textContent = FX.hi ? 'HIGH' : ''; qb.setAttribute('aria-label', 'Graphics quality: ' + (FX.hi ? 'high' : 'normal')); qb.setAttribute('aria-pressed', String(FX.hi)); btn.classList.toggle('on', FX.hi);
-    pan.querySelector('[data-hi]').checked = FX.hi; FX_KEYS.forEach(([k]) => { const c = pan.querySelector('[data-k="' + k + '"]'); c.checked = FX.on[k]; c.disabled = !FX.hi && !FX_LOW.has(k); }); };
+    pan.querySelector('[data-hi]').checked = FX.hi; FX_KEYS.forEach(([k]) => { const c = pan.querySelector('[data-k="' + k + '"]'); c.checked = fxEnabled(k); c.disabled = !FX.hi && !FX_LOW.has(k); }); };
   FX.sync = sync;
   qb.addEventListener('click', () => { FX.hi = !FX.hi; fxSave(); sync(); Snd.play('sparkle', { gain: 0.35 }); });
-  pan.addEventListener('change', (e) => { const k = e.target.dataset.k; if (k) FX.on[k] = e.target.checked; else if (e.target.hasAttribute('data-hi')) FX.hi = e.target.checked; fxSave(); sync(); });
+  pan.addEventListener('change', (e) => {
+    const k = e.target.dataset.k, checked = e.target.checked;
+    if (gfxLv === 2 || (gfxLow && !k && checked)) {
+      // An explicit edit starts a custom Full profile from the visible settings.
+      if (gfxLv === 2) FX_KEYS.forEach(([key]) => { FX.on[key] = true; });
+      gfxSet(1, true);
+      FX.hi = true;
+    }
+    if (k) FX.on[k] = checked;
+    else if (e.target.hasAttribute('data-hi')) FX.hi = checked;
+    fxSave(); sync();
+  });
   pan.addEventListener('click', (e) => { if (e.target.hasAttribute('data-close')) pan.hidden = true; if (e.target.hasAttribute('data-bench')) fxBenchStart(); });
   btn.addEventListener('click', () => { pan.hidden = !pan.hidden; if (!pan.hidden) sync(); });
   ['pointerdown', 'keydown', 'click'].forEach((ev) => pan.addEventListener(ev, (e) => e.stopPropagation()));

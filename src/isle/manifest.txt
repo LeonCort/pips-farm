@@ -11,6 +11,7 @@ rules.js
 ../engine/curve2.js
 ../engine/scene.js
 ../engine/kit.js
+surfaces.js
 ../engine/icons.js
 ../engine/fx.js
 ../engine/base.js
@@ -48,6 +49,8 @@ isledog.js
 walkhome.js
 gear.js
 look.js
+camp-art.js
+woodland.js
 loop.js
 hamlets.js
 gifts.js
@@ -93,6 +96,7 @@ hud2.js
 menu2.js
 upbub.js
 risefx.js
+cinema.js
 ../engine/input.js
 ../engine/loop.js
 step.js

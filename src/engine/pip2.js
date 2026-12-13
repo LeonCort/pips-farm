@@ -5,13 +5,15 @@
    - the pieces of one rig part are merged into ONE mesh, so Pip is about 14 draw calls instead of 40 to 60
    - shading is painted into vertex colours (soft top-to-bottom gradients, darker hems and cuffs, a hair highlight)
    - optional ink outline: an inverted hull per merged mesh (one extra draw each, no shadow pass, no post-processing)
-   Looks: 0 = the old figure, 1 = smooth, 2 = smooth with outline, 3 = storybook (big head, brows, big blush, outline). */
+   Looks: 0 = the old figure, 1 = smooth, 2 = remaster, 3 = storybook, 4 = original outlined baseline. */
 const PIP2 = { v: 2, refs: null, felt: 1, fd: 1, skin: null };
-/* the game always uses look 3 (smooth, outline, soft felt). Dev mode (the wrench in settings) shows chips to compare the looks. */
+/* The default is index 2 (chip 3). Dev mode (the wrench in settings) shows chips to compare the looks. */
 const P2_DEV = typeof devOn !== 'undefined' && !!devOn;
 if (P2_DEV) try { const f = localStorage.getItem('pips-felt'); if (f !== null && f !== '') PIP2.felt = Math.max(0, Math.min(2, +f | 0)); } catch (e) {}
-if (P2_DEV) try { const s = localStorage.getItem('pips-look'); if (s !== null && s !== '') PIP2.v = Math.max(0, Math.min(3, +s | 0)); } catch (e) {}
-const P2_LOOKS = [null, { head: 1.1, line: 0, face: 0 }, { head: 1.1, line: 0.017, face: 0 }, { head: 1.3, line: 0.02, face: 1 }];
+if (P2_DEV) try { const s = localStorage.getItem('pips-look'); if (s !== null && s !== '') PIP2.v = Math.max(0, Math.min(4, +s | 0)); } catch (e) {}
+const P2_LOOKS = [null, { head: 1.1, line: 0, face: 0 }, { head: 1.1, line: 0.017, face: 0 }, { head: 1.3, line: 0.02, face: 1 }, { head: 1.1, line: 0.017, face: 0 }];
+// Animals and guests read P2_LOOKS directly. Keep their outlines unchanged.
+const P2_FILM = { head: 1.17, line: .014, film: true };
 const p2LineMat = new T.MeshBasicMaterial({ color: '#3a2823', side: T.BackSide });
 const p2White = new T.MeshBasicMaterial({ color: '#ffffff' });
 let p2BlushMat = null;
@@ -103,17 +105,73 @@ function p2Cap(R, line, col) {
 /* knitted ribs: every other column of a lathe shape is a touch wider and lighter */
 function p2Rib(g, n, amt, colAmt) { const p = g.attributes.position, c = g.attributes.color; for (let i = 0; i < p.count; i++) { const k = Math.cos(Math.atan2(p.getX(i), p.getZ(i)) * n), f = 1 + amt * k; p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f); if (c) { const q = 1 + colAmt * k; c.setXYZ(i, c.getX(i) * q, c.getY(i) * q, c.getZ(i) * q); } } return g; }
 
+/* The flared welt and rounded shoulder are part of the garment surface, so
+   the pockets and placket follow it even on the striped jumper. */
+const P2_JACKET = [[0, .63], [.19, .63], [.26, .64], [.273, .668], [.267, .702], [.251, .716], [.26, .756], [.244, .88], [.245, 1], [.218, 1.09], [.147, 1.14], [.06, 1.17], [0, 1.18]];
+function p2Shade(g, light) {
+  const { position: p, color: c } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    const k = light(p.getX(i), p.getY(i), p.getZ(i));
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+  }
+  return g;
+}
+/* Knitted crown leans away from the face. The folds gather at the pom. */
+function p2Beanie(top, col) {
+  const crown = p2Lathe([[.27,.018],[.305,.086],[.293,.174],[.255,.237],[.177,.29],[.074,.322],[0,.325]], 40, 12);
+  const p = crown.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p2S(.07,.33,p.getY(i));
+    p.setX(i,p.getX(i) - .056*t);
+    p.setZ(i,p.getZ(i) - .106*t);
+  }
+  crown.computeVertexNormals();
+  p2Paint(crown,p2G(col,.04,.32,.72,1.14));
+  p2Shade(crown,(x,y,z) => 1 + .065 * Math.cos(10*Math.atan2(x+.056*p2S(.07,.33,y),z+.106*p2S(.07,.33,y))) - .22*p2S(.26,.32,y));
+  const fold = p2Lathe([[.26,-.055],[.301,-.059],[.332,-.036],[.333,.027],[.322,.066],[.293,.079],[.271,.062]],48,10);
+  p2Paint(fold,p2G(col,-.055,.075,.69,1.15));
+  p2Rib(fold,24,.009,.105);
+  const pom = p2Ball(.093,1.04,.94,1,14,9);
+  pom.translate(-.063,.355,-.115);
+  p2Paint(pom,p2G(p2Mix(col,'#fff4d6',.55),.26,.43,.65,1.12));
+  for (const q of [crown,fold,pom]) { q.rotateX(-.2); q.translate(0,.222,-.015); top.push(q); }
+}
+/* A four-point compass in two thread colours, curved onto the jacket back. */
+function p2Compass(S) {
+  const pos = [], colors = [];
+  for (let i = 0; i < 8; i++) {
+    const tint = new T.Color(i%2 ? '#f5ae45' : '#fff3ce');
+    for (const j of [null,i,i+1]) {
+      const r = j == null ? 0 : j%2 ? .043 : .112, a = j*Math.PI/4;
+      const x = Math.sin(a)*r, y = .844 + r*Math.cos(a);
+      pos.push(x,y,-S.z(x,y,.012)); colors.push(tint.r,tint.g,tint.b);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  g.computeVertexNormals(); return g;
+}
 const P2_TORSO = [[0, 0.655], [0.16, 0.657], [0.226, 0.668], [0.246, 0.7], [0.241, 0.738], [0.233, 0.752], [0.237, 0.79], [0.232, 0.9], [0.212, 1.02], [0.176, 1.1], [0.12, 1.155], [0.05, 1.18], [0, 1.186]];
 const P2_COAT = [[0, 0.585], [0.2, 0.587], [0.27, 0.6], [0.284, 0.635], [0.272, 0.75], [0.252, 0.9], [0.224, 1.03], [0.182, 1.11], [0.12, 1.165], [0.05, 1.188], [0, 1.192]];
 function p2Arm(L, sleeve, cuff, skin, wide, bands, side, X) {
-  const r = wide || 0, AP = new T.SplineCurve([[0, 0.086], [0.05, 0.076], [0.082 + r, 0.03], [0.085 + r, -0.05], [0.079 + r, -0.2], [0.073 + r, -0.3], [0.073 + r, -0.306]].map((q) => new T.Vector2(q[0], q[1]))).getPoints(10).map((q) => [q.x, q.y]); let g = p2Lathe(bands ? p2Rows(AP, p2Edges([-0.1, -0.22], 0.024)) : AP, 12, 0);
-  const base = p2G(sleeve, -0.35, 0.08, 0.8, 1.05); p2Paint(g, bands ? (x, y, z, c) => { base(x, y, z, c); if (Math.abs(y + 0.1) < 0.024 || Math.abs(y + 0.22) < 0.024) c.lerp(bands, 1).multiplyScalar(0.86 + 0.18 * p2S(-0.35, 0.08, y)); } : base); L.push(g);
+  const film = PIP2.refs.look.film, r = (wide || 0) + (film ? .013 : 0), AP = new T.SplineCurve([[0, 0.086], [0.05, 0.076], [0.082 + r, 0.03], [0.085 + r, -0.05], [0.079 + r, -0.2], [0.073 + r, -0.3], [0.073 + r, -0.306]].map((q) => new T.Vector2(q[0], q[1]))).getPoints(10).map((q) => [q.x, q.y]); let g = p2Lathe(bands ? p2Rows(AP, p2Edges([-0.1, -0.22], 0.024)) : AP, 12, 0);
+  const base = p2G(sleeve, -0.35, 0.08, 0.8, 1.05); p2Paint(g, bands ? (x, y, z, c) => { base(x, y, z, c); if (Math.abs(y + 0.1) < 0.024 || Math.abs(y + 0.22) < 0.024) c.lerp(bands, 1).multiplyScalar(0.86 + 0.18 * p2S(-0.35, 0.08, y)); } : base);
+  if (film) {
+    const p = g.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const k = 1 + .15*p2S(-.2,-.04,p.getY(i));
+      p.setX(i,p.getX(i)*k); p.setZ(i,p.getZ(i)*k);
+    }
+    p2Shade(g,(x,y,z) => 1 - .23*p2S(-.2,-.3,y) - .2*p2S(.01,-.08,x*side));
+  }
+  L.push(g);
   g = p2Lathe([[0.06, -0.298], [0.08 + r, -0.302], [0.083 + r, -0.33], [0.08 + r, -0.357], [0.06, -0.361]], 12, 6); p2Paint(g, p2G(cuff, -0.36, -0.3, 0.92, 1)); L.push(g);
-  g = p2Ball(0.066, 1, 1.1, 0.86, 12, 10); g.translate(0, -0.412, 0); p2Paint(g, p2G(skin, -0.49, -0.34, 0.86, 1.02)); L.push(g);
+  g = p2Ball(0.066, 1, 1.1, 0.86, 12, 10); g.translate(0, -0.412, 0); p2Paint(g, p2G(skin, -0.49, -0.34, 0.86, film ? 1.12 : 1.02)); if (film) p2Shade(g,(x,y) => 1-.34*p2S(-.41,-.35,y)); L.push(g);
   g = p2Ball(0.03, 1, 1.15, 1, 8, 6); g.translate(-(side || 0) * 0.026, -0.4, 0.046); p2Paint(g, p2G(skin, -0.44, -0.37, 0.9, 1.02)); (X || L).push(g);
 }
 function buildPip2() {
-  const look = P2_LOOKS[PIP2.v] || P2_LOOKS[1], ln = look.line;
+  const look = PIP2.v === 2 ? P2_FILM : P2_LOOKS[PIP2.v] || P2_LOOKS[1], ln = look.line, film = look.film;
   pb.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); });
   while (pb.children.length) pb.remove(pb.children[0]); eyes.length = 0; limbs.length = 0;
   const ts = AVO.ts[av.ts], shoe = AVO.sc[av.sc], ss = AVO.ss[av.ss], skin = AVO.skin[av.skin], hc = AVO.hc[av.hc], sh = AVO.sh[av.sh], bc = AVO.bc[av.bc], bs = AVO.bs[av.bs], hs = AVO.hs[av.hs];
@@ -121,7 +179,11 @@ function buildPip2() {
   /* ----- legs: trousers with a rolled cuff, or bare legs with a sock; rounded shoes with a sole ----- */
   [-0.1, 0.1].forEach((x, k) => {
     const leg = new T.Group(); leg.position.set(x, 0.64, 0); pb.add(leg); limbs.push({ g: leg, s: k ? 1 : -1 }); L = [];
-    if (bs === 'byxor') {
+    if (film && ss === 'stovlar' && bs === 'byxor') {
+      // The trouser cuff tucks inside the boot shaft.
+      g = p2Lathe([[0,.03],[.09,0],[.094,-.16],[.084,-.36],[.076,-.46],[0,-.47]],12,10);
+      p2Paint(g,p2G(bc,-.46,0,.62,1)); L.push(g);
+    } else if (bs === 'byxor') {
       g = p2Lathe([[0, 0.03], [0.06, 0.026], [0.092, 0], [0.094, -0.12], [0.088, -0.3], [0.085, -0.43], [0.085, -0.446]], 12, 10); p2Paint(g, p2G(bc, -0.5, 0.05, 0.76, 1.04)); L.push(g);
       g = p2Lathe([[0.07, -0.434], [0.099, -0.44], [0.104, -0.47], [0.099, -0.5], [0.07, -0.506], [0, -0.506]], 12, 8); p2Paint(g, p2G(p2Mix(bc, '#e6edf5', 0.34), -0.51, -0.43, 0.86, 1.02)); L.push(g);
     } else {
@@ -129,13 +191,19 @@ function buildPip2() {
       if (bs === 'shorts') { g = p2Lathe([[0, 0.03], [0.06, 0.026], [0.094, 0], [0.099, -0.14], [0.101, -0.2], [0.096, -0.214], [0.07, -0.214]], 14, 12); p2Paint(g, p2G(bc, -0.22, 0.05, 0.8, 1.04)); L.push(g); }
       if (ss !== 'sandaler') { g = p2Lathe([[0.06, -0.455], [0.074, -0.46], [0.075, -0.5], [0.074, -0.545], [0.06, -0.55]], 12, 8); p2Paint(g, p2G('#fff6e4', -0.55, -0.45, 0.88, 1)); L.push(g); }
     }
-    const sole = (col, th) => { const s = p2Lathe([[0, -0.642], [0.084, -0.642], [0.095, -0.634], [0.096, -0.642 + th - 0.006], [0.086, -0.642 + th], [0, -0.642 + th]], 16, 0); s.scale(1, 1, 1.5); s.translate(0, 0, 0.04); p2Paint(s, p2G(col, -0.65, -0.6, 0.86, 1)); L.push(s); };
+    const sole = (col, th) => { const s = p2Lathe([[0, -0.642], [0.084, -0.642], [0.095, -0.634], [0.096, -0.642 + th - 0.006], [0.086, -0.642 + th], [0, -0.642 + th]], 16, 0); s.scale(film ? 1.03 : 1, 1, film ? 1.78 : 1.5); s.translate(0, 0, 0.04); p2Paint(s, p2G(col, -0.65, -0.6, 0.86, 1)); L.push(s); };
     if (ss === 'sandaler') {
       g = p2Ball(1, 0.072, 0.04, 0.125, 12, 8); g.translate(0, -0.595, 0.04); p2Paint(g, p2G(skin, -0.64, -0.55, 0.86, 1.02)); L.push(g); sole(shoe, 0.03);
       [0.085, -0.005].forEach((z) => { g = new T.TorusGeometry(0.074, 0.014, 6, 12, Math.PI); g.scale(1, 0.62, 1); g.translate(0, -0.612, z); p2Paint(g, p2G(shoe, -0.62, -0.55, 0.9, 1.05)); L.push(g); });
     } else {
-      g = p2Ball(1, 0.089, 0.078, 0.137, 14, 10); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.05) p.setY(i, -0.05); } g.translate(0, -0.575, 0.04); p2Paint(g, p2G(shoe, -0.63, -0.49, 0.78, 1.08)); L.push(g);
-      if (ss === 'stovlar') { g = p2Lathe([[0.084, -0.6], [0.09, -0.52], [0.093, -0.44], [0.096, -0.422], [0.088, -0.412], [0.07, -0.414]], 14, 10); p2Paint(g, p2G(shoe, -0.6, -0.41, 0.84, 1.06)); L.push(g); sole('#3a2c28', 0.04); }
+      g = film ? p2Ball(1,.098,.094,.164,14,10) : p2Ball(1, 0.089, 0.078, 0.137, 14, 10); { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) < -0.05) p.setY(i, -0.05); } g.translate(0, -0.575, 0.04); p2Paint(g, p2G(shoe, -0.63, -0.49, 0.78, 1.08)); L.push(g);
+      if (film && ss === 'stovlar') {
+        g = p2Lathe([[.088,-.59],[.092,-.54],[.088,-.49],[.099,-.412],[.106,-.402],[.105,-.37],[.095,-.36],[.07,-.371]],16);
+        p2Paint(g,p2G(shoe,-.59,-.36,.74,1.22));
+        p2Shade(g,(x,y,z) => 1 + .42*Math.exp(-Math.pow((x+.05)/.025,2)));
+        p2Shade(g,(x,y) => y < -.405 && y > -.43 ? .65 : 1);
+        L.push(g); sole(p2Mix(shoe,'#a16a38',.46),.052);
+      } else if (ss === 'stovlar') { g = p2Lathe([[0.084, -0.6], [0.09, -0.52], [0.093, -0.44], [0.096, -0.422], [0.088, -0.412], [0.07, -0.414]], 14, 10); p2Paint(g, p2G(shoe, -0.6, -0.41, 0.84, 1.06)); L.push(g); sole('#3a2c28', 0.04); }
       else sole('#fff6e4', 0.034);
     }
     p2Mesh(leg, L, ln);
@@ -152,16 +220,18 @@ function buildPip2() {
     [-0.17, 0.17].forEach((x) => { g = new T.BoxGeometry(0.045, 0.4, 0.045); g.translate(x, 0.98, -0.17); p2Paint(g, p2G(PAL.trunk, 0.78, 1.18, 0.82, 1.04)); L.push(g); }); }
   p2Mesh(pb, L, ln);
   /* ----- the top: jacket (hood roll, zip, slanted pockets), striped jumper, or hoodie (hood, pouch pocket, strings) ----- */
-  const S = p2Surf(P2_TORSO, 0.74), dark = new T.Color(sh).multiplyScalar(0.66), band = p2Mix(sh, '#fff6e4', 0.72); L = [];
+  const S = p2Surf(film ? P2_JACKET : P2_TORSO, film ? .83 : .74), dark = new T.Color(sh).multiplyScalar(0.66), band = p2Mix(sh, '#fff6e4', 0.72); L = [];
   g = S.geo(22, ts === 'randig' ? p2Edges([0.8, 0.92, 1.04], 0.0275) : null);
   { const base = p2G(sh, 0.66, 1.18, 0.8, 1.06); p2Paint(g, (x, y, z, c) => { base(x, y, z, c); if (y < 0.748) c.multiplyScalar(0.86); if (Math.abs(x) > 0.17 && y < 1.02) c.multiplyScalar(0.93);
     if (ts === 'randig') { if (Math.abs(y - 0.8) < 0.0275 || Math.abs(y - 0.92) < 0.0275 || Math.abs(y - 1.04) < 0.0275) c.lerp(band, 1).multiplyScalar(0.84 + 0.2 * p2S(0.66, 1.18, y)); } }); }
+  if (film) p2Shade(g,(x,y,z) => 1 - .28*p2S(.155,.245,Math.abs(x)) - .25*p2S(.96,1.13,y) - .18*p2S(.715,.64,y));
   L.push(g);
   /* the neck: a soft roll that sits higher at the back */
   { const big = ts !== 'randig'; g = new T.TorusGeometry(big ? 0.128 : 0.118, big ? 0.052 : 0.03, 10, 22); g.rotateX(Math.PI / 2); g.scale(1.06, 1, 0.9); g.rotateX(big ? 0.24 : 0.1); g.translate(0, big ? 1.15 : 1.165, -0.012); p2Paint(g, p2G(sh, 1.08, 1.22, 0.74, 0.98)); L.push(g); }
   let X = [];
   if (ts !== 'randig') { g = p2Ball(1, 0.075, 0.05, 0.04, 10, 6); g.translate(0, 1.128, 0.088); p2Paint(g, p2G('#fff6e4', 1.08, 1.17, 0.9, 1)); X.push(g); }
   if (ts === 'jacka') {
+    if (film && typeof NO_BASKET !== 'undefined') X.push(p2Compass(S));
     g = S.strip(0.69, 1.105, 0.004, -0.052, 0.052, 2); p2Paint(g, p2G(dark, 0.69, 1.1, 0.95, 1.05)); X.push(g);
     g = p2Ball(1, 0.016, 0.022, 0.012, 8, 6); g.translate(0, 1.098, S.z(0, 1.098, 0.008)); p2Paint(g, p2G('#e8e2d8', 1.07, 1.12, 0.9, 1)); X.push(g);
     [-1, 1].forEach((s) => { g = p2Ball(1, 0.013, 0.058, 0.008, 8, 6); g.rotateZ(-s * 0.5); g.translate(s * 0.125, 0.835, S.z(s * 0.125, 0.835, 0.003)); p2Paint(g, p2G(dark, 0.78, 0.89, 0.95, 1.05)); X.push(g); });
@@ -182,37 +252,94 @@ function buildPip2() {
   /* ----- head: one smooth ball with soft cheeks, ears and a nose; eyes stay separate so they can blink ----- */
   const hsz = look.head, hg = new T.Group(); hg.position.set(0, 1.3 + Math.max(0, hsz - 1.16) * 0.25, 0); hg.scale.setScalar(hsz); pb.add(hg); pb.userData.head = hg; refs.hg = hg; const lh = ln / hsz;
   L = []; g = new T.SphereGeometry(0.27, 24, 16);
-  { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const yy = p.getY(i) / 0.27; if (yy < 0.2) p.setX(i, p.getX(i) * (1 + 0.07 * p2S(0.2, -0.5, yy) * (1 - yy * yy))); } }
-  g.scale(1, 0.97, 0.96); g.translate(0, 0.08, 0); p2Paint(g, p2G(skin, -0.2, 0.36, 0.85, 1.04)); L.push(g);
+  { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const yy = p.getY(i) / 0.27; if (yy < 0.2) p.setX(i, p.getX(i) * (1 + (film ? .17 : .07) * p2S(0.2, -0.5, yy) * (1 - yy * yy))); } }
+  if (film) {
+    const p = g.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const y = p.getY(i);
+      p.setY(i,y + .022*p2S(-.11,-.27,y));
+      p.setZ(i,p.getZ(i)*(1+.058*p2S(.03,-.12,y)));
+    }
+    g.computeVertexNormals();
+  }
+  g.scale(1, 0.97, 0.96); g.translate(0, 0.08, 0); p2Paint(g, p2G(skin, -0.2, 0.36, 0.85, 1.04));
+  if (film) p2Shade(g,(x,y,z) => 1 - .27*p2S(.13,.21,y) - .16*p2S(-.07,-.15,y));
+  L.push(g);
   [-1, 1].forEach((s) => { g = p2Ball(0.056, 0.5, 1, 0.8, 8, 8); g.translate(s * 0.264, 0.055, -0.01); p2Paint(g, p2G(p2Mix(skin, '#c9603e', 0.14), 0, 0.11, 0.9, 1.02)); L.push(g); });
   g = look.face ? p2Ball(1, 0.04, 0.042, 0.05, 10, 8) : p2Ball(1, 0.027, 0.033, 0.046, 10, 8); g.translate(0, 0.056, 0.258); p2Paint(g, p2G(p2Mix(skin, '#d2683a', look.face ? 0.36 : 0.22), 0.01, 0.1, 0.94, 1.05));
   p2Mesh(hg, L, lh, null, [g]);
-  const er = look.face ? 0.041 : 0.034;
+  const er = film ? .039 : look.face ? 0.041 : 0.034;
   [-0.096, 0.096].forEach((x) => {
-    const e = new T.Mesh(new T.SphereGeometry(er, 12, 10), ink); e.scale.set(0.86, 1.15, 0.5); e.position.set(x, 0.116, 0.236); e.rotation.y = x * 3.4; hg.add(e); eyes.push(e);
-    const hl = new T.Mesh(new T.SphereGeometry(er * 0.3, 6, 5), p2White); hl.position.set(er * 0.3, er * 0.36, er * 0.86); e.add(hl);
-    const c = new T.Mesh(new T.CircleGeometry(look.face ? 0.062 : 0.05, 14), p2Blush()); if (!look.face) { if (!PIP2.blushLo) { PIP2.blushLo = p2BlushMat.clone(); PIP2.blushLo.opacity = 0.62; } c.material = PIP2.blushLo; } c.scale.set(1, 0.68, 1); c.position.set(x * 1.76, 0.002, 0.198); c.rotation.set(0.26, x * 7.6, 0, 'YXZ'); c.renderOrder = 2; hg.add(c);
+    const e = new T.Mesh(new T.SphereGeometry(er, 12, 10), ink); e.scale.set(0.86, 1.15, 0.5); e.position.set(x, film ? .098 : .116, film ? .24 : .236); e.rotation.y = x * 3.4; hg.add(e); eyes.push(e);
+    const hl = new T.Mesh(new T.SphereGeometry(er * (film ? .25 : .3), 6, 5), p2White); hl.position.set(er * (film ? -.27 : .3), er * .36, er * (film ? .96 : .86)); e.add(hl);
+    const c = new T.Mesh(new T.CircleGeometry(look.face ? 0.062 : 0.05, 14), p2Blush()); if (!look.face) { if (!PIP2.blushLo) { PIP2.blushLo = p2BlushMat.clone(); PIP2.blushLo.opacity = 0.62; } c.material = PIP2.blushLo; } c.scale.set(1, 0.68, 1); c.position.set(x * 1.76, 0.002, film ? .213 : .198); c.rotation.set(0.26, x * 7.6, 0, 'YXZ'); c.renderOrder = 2; hg.add(c);
   });
   /* mouth (and brows in the storybook look): one small ink mesh */
   const MY = 0.004; L = []; g = new T.TorusGeometry(0.05, look.face ? 0.012 : 0.0105, 6, 14, Math.PI * 0.72); g.rotateZ(-Math.PI / 2 - Math.PI * 0.36); g.rotateX(0.22); g.translate(0, MY, 0.239); L.push(g);
   [-1, 1].forEach((s) => { g = p2Ball(look.face ? 0.012 : 0.0105, 1, 1, 1, 6, 5); g.translate(s * 0.05 * Math.sin(Math.PI * 0.36), -0.05 * Math.cos(Math.PI * 0.36), 0); g.rotateX(0.22); g.translate(0, MY, 0.239); L.push(g); });
   if (look.face) [-1, 1].forEach((s) => { g = p2Ball(1, 0.036, 0.0095, 0.008, 8, 5); g.rotateZ(s * 0.22); g.rotateY(s * 0.4); g.translate(s * 0.1, 0.192, 0.214); L.push(g); });
+  if (film) {
+    L.forEach(q => { q.scale(1.1,.79,1); q.rotateZ(.13); q.translate(.006,-.013,.018); });
+    for (const side of [-1,1]) {
+      g = p2Ball(1,.031,.007,.006,10,5);
+      g.rotateZ(-side*.16); g.rotateY(side*.41);
+      g.translate(side*.102,.16+side*.004,.231);
+      L.push(g);
+    }
+  }
   p2Mesh(hg, L, 0, ink);
   /* ----- hair: a cap with a real hairline, plus the style's pieces; hats and buns come off under the rain hat ----- */
   const hat = hs === 'mossa' || hs === 'keps', top = []; L = [];
-  const line = (az) => { const c = Math.cos(az); return 92 + (hs === 'lang' ? 34 : 26) * p2S(0.1, 0.9, -c) - (hat ? 23 : 32) * p2S(0.3, 0.8, c) + (hat ? 3.2 * Math.sin(az * 9) * p2S(0.2, 0.7, c) : 1.6 * Math.sin(az * 5) * p2S(0.3, 0.8, c)); };
-  g = p2Cap(0.284, line, hc); g.scale(1, 0.97, 0.96); g.translate(0, 0.08, 0); L.push(g);
+  const line = (az) => { const c = Math.cos(az); return 92 + (hs === 'lang' ? 34 : 26) * p2S(0.1, 0.9, -c) - (hat ? (film ? 29 : 23) : 32) * p2S(0.3, 0.8, c) + (hat ? 3.2 * Math.sin(az * 9) * p2S(0.2, 0.7, c) : 1.6 * Math.sin(az * 5) * p2S(0.3, 0.8, c)); };
+  g = p2Cap(0.284, line, hc); g.scale(1, 0.97, 0.96); g.translate(0, 0.08, 0);
+  if (film && hat) p2Shade(g,(x,y,z) => 1-.46*p2S(.08,.174,y-.2*z));
+  L.push(g);
   const hp = (y0, y1) => p2G(hc, y0, y1, 0.74, 1.06);
+  if (film) {
+    // Layer the nape in overlapping, tapered locks. Leave the ears clear.
+    for (let j=-2;j<=2;j++) {
+      const a = j*.49, long = hs === 'lang', len = (long ? .225 : .124) + .015*Math.cos(j*2.7);
+      g = p2Ball(1,.116,len,.063,10,7);
+      const p = g.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        const t = p.getY(i)/len;
+        p.setX(i,p.getX(i)*(1+.29*t)+.042*t*t);
+        p.setZ(i,p.getZ(i)+.026*t*t);
+      }
+      g.computeVertexNormals(); g.translate(0,long ? -.067 : .043,-.232);
+      g.rotateY(a); p2Paint(g,hp(long ? -.3 : -.09,.16)); L.push(g);
+    }
+    if (hs === 'kort' || hs === 'lang') {
+      g=p2Ball(1,.166,.074,.147,14,9);
+      g.rotateZ(-.32); g.translate(-.065,.333,-.011);
+      p2Paint(g,hp(.25,.414)); top.push(g);
+    }
+    if (!hat && hs !== 'lockar') {
+      for (const [x,y,z,tilt] of [[-.092,.279,.17,.48],[.108,.289,.144,-.65]]) {
+        g=p2Ball(1,.159,.084,.093,14,9); g.rotateZ(tilt); g.translate(x,y,z);
+        p2Paint(g,hp(.16,.38)); top.push(g);
+      }
+    }
+  }
   if (hs === 'lang') { g = p2Ball(1, 0.292, 0.25, 0.13, 18, 12); g.translate(0, -0.05, -0.125); p2Paint(g, hp(-0.3, 0.2)); L.push(g); }
   if (hs === 'tofsar') [-1, 1].forEach((s) => { g = p2Ball(0.1, 0.85, 1.3, 0.85, 12, 10); g.rotateZ(s * 0.25); g.translate(s * 0.325, -0.03, -0.05); p2Paint(g, hp(-0.16, 0.1)); L.push(g); g = p2Ball(0.04, 1, 1, 1, 8, 6); g.translate(s * 0.285, 0.085, -0.045); p2Paint(g, p2G(PAL.accent, 0.04, 0.13, 0.86, 1.06)); L.push(g); });
   if (hs === 'knut') { g = p2Ball(0.128, 1, 0.9, 1, 16, 12); g.translate(0, 0.385, -0.075); p2Paint(g, hp(0.27, 0.5)); top.push(g); }
   if (hs === 'lockar') { for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; g = p2Ball(0.1, 1, 1, 1, 10, 8); g.translate(Math.cos(a) * 0.235, 0.275 + Math.sin(k * 1.7) * 0.03, Math.sin(a) * 0.2 - 0.045); p2Paint(g, hp(0.16, 0.4)); top.push(g); }
     [[0, 0.385, -0.03], [-0.11, 0.37, -0.1], [0.11, 0.37, -0.1]].forEach((q) => { g = p2Ball(0.1, 1, 0.9, 1, 10, 8); g.translate(q[0], q[1], q[2]); p2Paint(g, hp(0.26, 0.48)); top.push(g); }); }
   if (hs === 'keps') { const cc = sh === '#e9684a' ? PAL.sea : PAL.accent;
-    g = new T.SphereGeometry(0.297, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.44); p2Paint(g, p2G(cc, 0.05, 0.3, 0.78, 1.06)); g.rotateX(-0.14); g.translate(0, 0.1, -0.005); top.push(g);
+    g = new T.SphereGeometry(0.297, 24, 8, 0, Math.PI * 2, 0, Math.PI * 0.44); if (film) g.scale(1.055,1.12,1.055);
+    p2Paint(g, p2G(cc, 0.05, 0.3, 0.78, 1.06));
+    if (film) {
+      p2Shade(g,(x,y,z) => 1 - .18*Math.pow(Math.cos(3*Math.atan2(x,z)),8));
+      const rim = new T.TorusGeometry(.298,.018,6,24);
+      rim.rotateX(Math.PI/2-.14); rim.translate(0,.162,-.013);
+      top.push(p2Paint(rim,p2G(cc,.11,.21,.56,.89)));
+    }
+    g.rotateX(-0.14); g.translate(0, 0.1, -0.005); top.push(g);
     g = p2Lathe([[0, 0], [0.17, 0], [0.19, 0.008], [0.19, 0.02], [0.17, 0.03], [0, 0.03]], 20, 0); g.scale(1, 1, 1.05); p2Paint(g, p2G(cc, 0, 0.03, 0.8, 1)); g.rotateX(0.16); g.translate(0, 0.205, 0.2); top.push(g);
-    g = p2Ball(0.03, 1, 0.6, 1, 8, 5); g.translate(0, 0.392, -0.045); p2Paint(g, p2G(cc, 0.37, 0.41, 0.8, 0.95)); top.push(g); }
-  if (hs === 'mossa') { const bc0 = sh === '#e9684a' ? '#e0a646' : '#e9763a', B = [];
+    g = p2Ball(0.03, 1, 0.6, 1, 8, 5); g.translate(0, film ? .43 : .392, -0.045); p2Paint(g, p2G(cc, 0.37, 0.41, 0.8, 0.95)); top.push(g); }
+  if (film && hs === 'mossa') p2Beanie(top,sh === '#e9684a' ? '#e0a646' : '#e9763a');
+  else if (hs === 'mossa') { const bc0 = sh === '#e9684a' ? '#e0a646' : '#e9763a', B = [];
     g = p2Lathe([[0.283, 0.04], [0.288, 0.1], [0.272, 0.17], [0.222, 0.235], [0.13, 0.275], [0.045, 0.288], [0, 0.29]], 36, 10); p2Paint(g, p2G(bc0, 0.04, 0.29, 0.86, 1.1)); p2Rib(g, 18, 0.006, 0.045); B.push(g);
     g = p2Lathe([[0.268, -0.05], [0.299, -0.053], [0.314, -0.03], [0.316, 0.03], [0.305, 0.062], [0.28, 0.067]], 36, 8); p2Paint(g, p2G(bc0, -0.05, 0.07, 0.78, 0.96)); p2Rib(g, 18, 0.012, 0.08); B.push(g);
     B.forEach((q) => { q.rotateX(-0.2); q.translate(0, 0.222, -0.015); top.push(q); }); }
@@ -224,7 +351,9 @@ function buildPip2() {
 function pip2Rain(R) {
   if (!PIP2.v || !PIP2.refs) return false; const refs = PIP2.refs, look = refs.look, ln = look.line, Y = '#f5c22e', YD = '#d99a16', S = p2Surf(P2_COAT, 0.76); let g, L = []; PIP2.fd = 0.12;
   const add = (m) => { R.parts.push(m); return m; }, hide = (m) => { if (m) R.hair.push(m); };
-  g = S.geo(22); p2Paint(g, p2G(Y, 0.59, 1.18, 0.8, 1.06)); L.push(g);
+  g = S.geo(22); p2Paint(g, p2G(Y, 0.59, 1.18, 0.8, 1.06));
+  if (look.film) p2Shade(g,(x,y,z) => 1 + .23*Math.exp(-Math.pow((x+.126)/.044,2)) - .3*p2S(.94,1.1,y) - .21*p2S(.68,.6,y));
+  L.push(g);
   g = new T.TorusGeometry(0.135, 0.05, 10, 22); g.rotateX(Math.PI / 2); g.scale(1.06, 1, 0.9); g.rotateX(0.2); g.translate(0, 1.155, -0.012); p2Paint(g, p2G(YD, 1.08, 1.22, 0.86, 1.04)); L.push(g);
   const X = []; g = S.strip(0.6, 1.11, 0.004, -0.07, 0.07, 2); p2Paint(g, p2G(YD, 0.6, 1.1, 0.9, 1.05)); X.push(g);
   [1.05, 0.9, 0.75].forEach((y) => { g = p2Ball(0.021, 1, 1, 0.6, 8, 6); g.translate(0, y, S.z(0, y, 0.008)); p2Paint(g, p2G('#3a2a1e', y - 0.02, y + 0.02, 0.9, 1.3)); X.push(g); });
@@ -233,17 +362,34 @@ function pip2Rain(R) {
   L = []; g = p2Lathe([[0.3, -0.012], [0.4, -0.04], [0.416, -0.03], [0.34, 0.012], [0.306, 0.04], [0.302, 0.1], [0.272, 0.2], [0.2, 0.28], [0.1, 0.325], [0, 0.336]], 24, 18);
   { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) < 0 && Math.hypot(p.getX(i), p.getZ(i)) > 0.31) p.setZ(i, p.getZ(i) * 1.22); }
   { const a = p2G(Y, 0, 0.33, 0.84, 1.08), b = p2G(YD, 0, 0.1, 0.92, 1.02); p2Paint(g, (x, y, z, c) => { if (y > 0.036 && y < 0.078) b(x, y, z, c); else { a(x, y, z, c); if (y < 0.03) c.multiplyScalar(0.9 + 0.1 * p2S(-0.3, 0.3, z)); } }); }
+  if (look.film) p2Shade(g,(x,y,z) => 1 + .27*Math.exp(-Math.pow((x+.122)/.055,2))*p2S(.06,.18,y) - .25*p2S(.025,-.03,y));
   g.rotateX(-0.2); g.translate(0, 0.165, -0.012); L.push(g); add(p2Mesh(refs.hg, L, ln / look.head)); hide(refs.top);
   PIP2.fd = 1; return true;
 }
-/* ----- the test switcher: four numbered chips (1 old, 2 smooth, 3 smooth + outline, 4 storybook) and a small cost read-out ----- */
+/* Use only roll here. Riding, tools, beds and crawling own the pitch.
+   Carry the last stride through the stop, then let the head catch up. */
+function p2Balance(dt, moving) {
+  const r = PIP2.refs;
+  if (!PIP2.v || !r || !r.look.film) return;
+  if (reduced || dressing || riding() || (typeof riding2 === 'function' && riding2()) ||
+      (typeof sleep !== 'undefined' && sleep) || (typeof work !== 'undefined' && work) ||
+      Math.abs(pb.rotation.x) > .05) {
+    r.roll = r.hg.rotation.z = 0;
+    return;
+  }
+  const goal = moving ? pb.rotation.z : .012 * Math.sin(time*2.1);
+  r.roll = moving ? goal : goal + ((r.roll || 0)-goal)*Math.exp(-dt*15);
+  pb.rotation.z = r.roll;
+  r.hg.rotation.z += (-.67*r.roll - r.hg.rotation.z)*(1-Math.exp(-dt*9));
+}
+/* ----- the test switcher: five numbered chips (old, smooth, remaster, storybook, baseline) and a small cost read-out ----- */
 const p2Bar = document.createElement('div');
-p2Bar.id = 'lookBar'; p2Bar.style.cssText = 'visibility:visible !important;position:fixed;top:max(10px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:8px;align-items:center;padding:6px 10px;border-radius:26px;background:rgba(255,246,228,0.92);border:3px solid #22303c;box-shadow:0 4px 0 rgba(34,48,60,0.25);font:700 18px Fredoka,system-ui,sans-serif;color:#22303c;touch-action:manipulation';
-p2Bar.innerHTML = [1, 2, 3, 4].map((n, i) => '<button type="button" data-v="' + i + '" style="width:44px;height:44px;border-radius:50%;border:3px solid #22303c;background:#fffaf0;font:inherit;color:inherit;padding:0">' + n + '</button>').join('') + '<button type="button" data-f="1" aria-label="filt" style="width:44px;height:44px;border-radius:14px;border:3px solid #22303c;background:#fffaf0;font:inherit;color:inherit;padding:0;margin-left:6px">\u25a6</button><span id="lookCost" style="font-size:13px;font-weight:600;min-width:86px;line-height:1.15;white-space:pre"></span>';
+p2Bar.id = 'lookBar'; p2Bar.style.cssText = 'visibility:visible !important;position:fixed;top:max(10px,env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:9999;display:flex;gap:4px;max-width:98vw;box-sizing:border-box;align-items:center;padding:6px 10px;border-radius:26px;background:rgba(255,246,228,0.92);border:3px solid #22303c;box-shadow:0 4px 0 rgba(34,48,60,0.25);font:700 18px Fredoka,system-ui,sans-serif;color:#22303c;touch-action:manipulation';
+p2Bar.innerHTML = [1, 2, 3, 4, 5].map((n, i) => '<button type="button" data-v="' + i + '" style="width:44px;height:44px;border-radius:50%;border:3px solid #22303c;background:#fffaf0;font:inherit;color:inherit;padding:0">' + n + '</button>').join('') + '<button type="button" data-f="1" aria-label="filt" style="width:44px;height:44px;border-radius:14px;border:3px solid #22303c;background:#fffaf0;font:inherit;color:inherit;padding:0;margin-left:6px">\u25a6</button><span id="lookCost" style="font-size:13px;font-weight:600;min-width:86px;line-height:1.15;white-space:pre"></span>';
 if (P2_DEV) document.body.appendChild(p2Bar);
 function p2Chips() { p2Bar.querySelectorAll('button').forEach((b) => { if (b.dataset.f) { b.style.background = ['#fffaf0', '#f0b48a', '#c4562e'][PIP2.felt]; b.style.color = PIP2.felt === 2 ? '#fff' : '#22303c'; b.style.opacity = PIP2.v ? 1 : 0.4; return; } const on = +b.dataset.v === PIP2.v; b.style.background = on ? '#e9684a' : '#fffaf0'; b.style.color = on ? '#fff' : '#22303c'; }); }
 function p2Count() { let m = 0, t = 0; pb.traverse((o) => { if (!o.isMesh) return; let v = true; for (let q = o; q && q !== pb; q = q.parent) if (!q.visible) v = false; if (!v) return; m++; t += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; }); PIP2.cost = { meshes: m, tris: Math.round(t) }; const el = document.getElementById('lookCost'); if (el) el.textContent = m + ' delar\n' + (t / 1000).toFixed(1) + 'k trianglar'; }
-function pip2Set(v) { PIP2.v = Math.max(0, Math.min(3, v | 0)); try { localStorage.setItem('pips-look', String(PIP2.v)); } catch (e) {} buildAvatar(); p2Chips(); setTimeout(p2Count, 0); }
+function pip2Set(v) { PIP2.v = Math.max(0, Math.min(4, v | 0)); try { localStorage.setItem('pips-look', String(PIP2.v)); } catch (e) {} buildAvatar(); p2Chips(); setTimeout(p2Count, 0); }
 ['pointerdown', 'mousedown', 'touchstart', 'click'].forEach((ev) => p2Bar.addEventListener(ev, (e) => { e.stopPropagation(); if (ev === 'click') { const b = e.target.closest('button'); if (b && b.dataset.f) { PIP2.felt = (PIP2.felt + 1) % 3; P2_FELT.value = [0, 1, 1.9][PIP2.felt]; try { localStorage.setItem('pips-felt', String(PIP2.felt)); } catch (er) {} p2Chips(); try { Snd.play('pop', { gain: 0.3, f: 420 + 90 * PIP2.felt }); } catch (er) {} } else if (b) { pip2Set(+b.dataset.v); try { Snd.play('pop', { gain: 0.3, f: 520 + 70 * (+b.dataset.v) }); } catch (er) {} } } }));
 { const base0 = buildAvatar; buildAvatar = function () { if (PIP2.v) buildPip2(); else { base0(); delete pb.userData.head; PIP2.refs = null; } setTimeout(p2Count, 0); }; }
 if (PIP2.v) buildPip2();

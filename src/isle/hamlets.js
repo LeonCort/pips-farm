@@ -28,6 +28,7 @@ function hamHouse(id, k) {
   const D = HAM_DEF[id], [x, z, rot] = HAMLET_AT[id].h[k], L = [], W = 1.45, Dp = 1.1, h = 0.78, y0 = 0.12, zf = Dp / 2, seed = 5200 + Object.keys(HAM_DEF).indexOf(id) * 300 + k * 90, look = k % 3;
   const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = rot; sc.add(g); let q;
   kitStone(L, W + 0.1, y0, Dp + 0.1, 0, 0, 0, seed, { ch: 0.12, bl: 0.28 });
+  islandMerge(L.splice(0),'stone',g);
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: D.wall || undefined });
   kitRoof(L, W + 0.36, Dp + 0.46, y0 + h - 0.05, 0.7, seed + 20, { cols: D.roof });
   [-1, 0, 1].forEach((j) => { q = new T.BoxGeometry(0.12, 0.54, 0.04); q.translate(-0.32 + j * 0.126, y0 + 0.29, zf + 0.035); L.push(fac(q, (cx, cy) => shadeY('#8a4a32', cy, 0, 1.0, j, 0.5), seed + 40 + j)); });
@@ -37,7 +38,7 @@ function hamHouse(id, k) {
   if (look === 0) { q = new T.BoxGeometry(0.22, 0.5, 0.22); q.translate(0.42, y0 + h + 0.5, -0.12); L.push(fac(q, (cx, cy, cz, i) => tone('#a9a08d', i, 0.4), seed + 60)); }
   if (look === 1) for (let j = 0; j < 4; j++) { q = new T.CylinderGeometry(0.08, 0.08, 0.5, 7); q.rotateZ(Math.PI / 2); q.translate(0.95, 0.09 + (j > 1 ? 0.15 : 0), zf - 0.2 - (j % 2) * 0.17 - (j > 1 ? 0.08 : 0)); L.push(fac(q, (cx, cy, cz, i) => tone('#a8774f', i + j, 0.4), seed + 62 + j)); }
   if (look === 2) { q = new T.CylinderGeometry(0.17, 0.15, 0.36, 10); q.translate(-0.95, 0.18, zf - 0.1); L.push(fac(q, (cx, cy, cz, i) => tone('#a8714d', i, 0.4), seed + 70)); }
-  merged(L, MAT, g);
+  islandMerge(L,'wood',g);
   const w = new T.Mesh(new T.PlaneGeometry(0.34, 0.26), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.36, y0 + 0.47, zf + 0.03); g.add(w);
   lookFoot(x, z, 0.85, 0.7); return g;
 }
@@ -46,7 +47,7 @@ function hamCrate(id) {
   const D = HAM_DEF[id], [x, z] = HAMLET_AT[id].crate, g = new T.Group(), L = []; g.position.set(x, 0, z); sc.add(g); let q;
   q = new T.BoxGeometry(0.72, 0.36, 0.52); q.translate(0, 0.18, 0); L.push(fac(q, (cx, cy, cz, i) => shadeY(tone('#b9824c', i, 0.25).getStyle(), cy, 0, 0.4, i, 0.35), 5900));
   [[-0.3, 0.26], [0.3, 0.26], [-0.3, -0.26], [0.3, -0.26]].forEach(([dx, dz], j) => { q = new T.BoxGeometry(0.07, 0.42, 0.07); q.translate(dx + Math.sign(dx) * 0.04, 0.21, dz); L.push(fac(q, () => new T.Color('#8a5f3c'), 5901 + j)); });
-  merged(L, MAT, g);
+  islandMerge(L,'wood',g);
   const kinds = Object.keys(D.give); let n = 0;
   kinds.forEach((t, ti) => { for (let j = 0; j < (ti ? 2 : 4); j++) { const m = itemModel(t); m.position.set(-0.22 + (n % 3) * 0.22, 0.42 + Math.floor(n / 3) * 0.13, (n % 2 ? 0.1 : -0.1)); m.rotation.y = n * 1.3; g.add(m); n++; } });
   const pics = kinds.map((t, ti) => { const sp = isleSprite(isleBubble(t), 0.62); sp.position.set(x + (ti - (kinds.length - 1) / 2) * 0.66, 1.55, z); sc.add(sp); return sp; });

@@ -58,7 +58,19 @@ const boardG = (() => {
   const g = new T.Group(); g.position.set(BOARD.x, 0, BOARD.z); g.rotation.y = -0.25; sc.add(g); const L = [];
   [-1, 1].forEach((s, k) => { const q = new T.CylinderGeometry(0.06, 0.07, 1.5, 7); q.translate(s * 0.95, 0.75, 0); L.push(fac(q, PAL.trunk, 3000 + k)); });
   let q = new T.BoxGeometry(2.1, 0.12, 0.2); q.translate(0, 1.58, 0); L.push(fac(q, '#b5562f', 3002)); /* a little roof */
-  merged(L, MAT, g);
+  islandMerge(L.splice(0),'wood',g);
+  // Scalloped canopy over the noticeboard, leaving every quest slot uncovered.
+  for (let i=0; i<11; i++) {
+    const x=(i-5)*.198, cloth=i%2 ? '#ffedb3' : '#f25c41';
+    L.push(fac(new T.BoxGeometry(.2,.055,.52).rotateX(.32).translate(x,1.66,.08),cloth,3010+i));
+    L.push(fac(new T.CylinderGeometry(.098,.098,.045,12).rotateX(Math.PI/2).translate(x,1.565,.32),cloth,3030+i));
+  }
+  islandMerge(L.splice(0),'cloth',g,1.65);
+  for(const x of [-.95,.95]) {
+    L.push(fac(new T.SphereGeometry(.094,8,5).translate(x,1.77,-.08),'#ffc04c',3050));
+    L.push(fac(new T.CylinderGeometry(.087,.115,.22,8).translate(x,.12,0),'#817166',3051));
+  }
+  islandMerge(L,'metal',g);
   const face = new T.Mesh(new T.PlaneGeometry(1.8, 0.79), new T.MeshBasicMaterial({ map: boardTex, transparent: true })); face.position.set(0, 1.05, 0.05); g.add(face);
   return g;
 })();
@@ -69,7 +81,7 @@ function pathGeo(P, seed) { /* stepping stones along a line of points, leaving t
   for (let k = 0; k < P.length - 1; k++) { const [x0, z0] = P[k], [x1, z1] = P[k + 1], len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
     for (let d = 0.2; d < len; d += 0.42) { if ((k === 0 && d < 0.65) || (k === P.length - 2 && len - d < 0.65)) continue;
       const sd = seed + c++, j = (hash(sd, 1) - 0.5) * 0.24, x = x0 + ux * d - uz * j, z = z0 + uz * d + ux * j, r = 0.15 + hash(sd, 2) * 0.07;
-      const q = ico(r, 0, sd); q.scale(1, 0.2, 0.85); q.rotateY(hash(sd, 3) * 3); q.translate(x, 0.015, z); L.push(fac(q, tone('#d8cfbd', sd, 0.8), sd)); } }
+      const q = prChisel(r,sd,1,.13+.09*hash(sd,8),.85,6,1); q.rotateY(hash(sd, 3) * 3); q.translate(x, 0.015, z); L.push(fac(q, tone('#d8cfbd', sd, 0.8), sd)); } }
   return L;
 }
 function lanternMake(x, z, L) {

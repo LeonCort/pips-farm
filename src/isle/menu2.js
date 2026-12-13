@@ -143,7 +143,7 @@ function m2PageDraw() {
   M2P.seg.forEach((b, i) => { b.classList.toggle('on', gfxLv === i); b.setAttribute('aria-pressed', String(gfxLv === i)); });
   r.fps.v.innerHTML = m2Chip(fpsCap); r.draw.v.innerHTML = m2Chip(drawLv + 1);
   const hi = typeof FX !== 'undefined' && FX.hi; r.fx.v.innerHTML = m2Tog(hi); r.fx.b.setAttribute('aria-pressed', String(hi));
-  r.grass.v.innerHTML = m2Chip(typeof grSize !== 'undefined' ? grSize : '-'); r.grass.b.classList.toggle('dim', !hi);
+  r.grass.v.innerHTML = m2Chip(typeof grSize !== 'undefined' ? grSize : '-'); r.grass.b.classList.toggle('dim', !fxUse('grass'));
   r.cam.v.innerHTML = m2Chip(camMode + 1);
   if (r.rfog) { r.rfog.v.innerHTML = m2Tog(RFX.opt.fog); r.rcam.v.innerHTML = m2Tog(RFX.opt.cam); }
   if (r.pay) { r.pay.v.innerHTML = m2Tog(UB.auto); r.pay.b.setAttribute('aria-pressed', String(UB.auto)); } /* off: signs and upgrades are paid by holding the hammer (upbub.js) */
@@ -200,7 +200,7 @@ function m2Page(on) {
   back.addEventListener('click', (e) => { e.stopPropagation(); m2Page(false); m2Open(); });
   const seg = document.createElement('div'); seg.className = 'm2seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Grafik');
   M2P.seg = ['Lätt', 'Full', 'Ultra'].map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; seg.appendChild(b);
-    b.addEventListener('click', (e) => { e.stopPropagation(); if (gfxLv === i) return; gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
+    b.addEventListener('click', (e) => { e.stopPropagation(); gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
   const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
   const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
   ver.addEventListener('click', (e) => { e.stopPropagation(); const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;

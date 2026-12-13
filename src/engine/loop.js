@@ -28,6 +28,7 @@ function step(dt) {
   pipWalk = moving ? pipWalk + dt : 0;
   pb.position.y = reduced ? 0 : moving ? Math.abs(Math.sin(pipWalk * 11)) * 0.07 : Math.sin(time * 2.1) * 0.03;
   pb.rotation.z = moving && !reduced ? Math.sin(pipWalk * 11) * 0.05 : 0;
+  p2Balance(dt, moving);
   limbs.forEach((l) => { l.g.rotation.x = moving && !reduced && !riding() ? Math.sin(pipWalk * 11) * (l.arm ? 0.45 : 0.6) * l.s : l.arm || !riding() ? 0 : -1.2; });
   if (dressing) { pip.rotation.y += (0 - pip.rotation.y) * Math.min(1, dt * 6); }
   eyes.forEach((e) => { e.scale.y = (time % 3.7) < 0.12 ? 0.15 : 1.15; });

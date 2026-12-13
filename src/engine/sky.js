@@ -13,8 +13,8 @@ const hemi = sc.children.find((o) => o.isHemisphereLight);
 const SKY_KEYS = [
   /* f: 0 is sunrise, 0.5 late afternoon, 0.62 sunset, 0.7 to 0.94 night */
   { f: 0.0, top: '#8fb3d9', hor: '#ffc9a0', sun: '#ffc08a', si: 0.52, hs: '#ffd9bc', hg: '#6f9a92', hi: 0.58, n: 0.25 },
-  { f: 0.08, top: '#5d9ddb', hor: '#f8e4c8', sun: '#ffd8a4', si: 0.77, hs: '#ffefd6', hg: '#5f948a', hi: 0.72, n: 0 },
-  { f: 0.52, top: '#5b9ad8', hor: '#f6dcbc', sun: '#ffc888', si: 0.79, hs: '#ffe8c8', hg: '#5f9088', hi: 0.7, n: 0 },
+  { f: 0.08, top: '#5d9ddb', hor: '#f8e4c8', sun: '#ffe3ab', si: 0.68, hs: '#e2f5ff', hg: '#bcbbcb', hi: 0.83, n: 0 },
+  { f: 0.52, top: '#5b9ad8', hor: '#f6dcbc', sun: '#ffd299', si: 0.71, hs: '#f4eaff', hg: '#c4acaf', hi: 0.8, n: 0 },
   { f: 0.62, top: '#6a78b8', hor: '#ff9f6e', sun: '#ff9a5c', si: 0.52, hs: '#f2bcc4', hg: '#5a7c8a', hi: 0.56, n: 0.2 },
   { f: 0.7, top: '#1c2650', hor: '#3a4478', sun: '#9fb4ff', si: 0.38, hs: '#7086c9', hg: '#3a4458', hi: 0.6, n: 1 },
   { f: 0.94, top: '#1c2650', hor: '#3a4478', sun: '#9fb4ff', si: 0.38, hs: '#7086c9', hg: '#3a4458', hi: 0.6, n: 1 },
@@ -41,7 +41,7 @@ if (window.__farmTest) window.__sun = () => SUN_OFF.toArray().map((v) => +v.toFi
 const SEA_SPEC = { value: 1 };
 if (typeof water !== 'undefined' && water.material && water.material.isMeshStandardMaterial) {
   water.material.onBeforeCompile = (sh) => { sh.uniforms.uSeaSpec = SEA_SPEC;
-    sh.fragmentShader = 'uniform float uSeaSpec;\n' + sh.fragmentShader.replace('reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance', 'reflectedLight.directSpecular / ( vec3( 1.0 ) + reflectedLight.directSpecular * 3.0 ) * 0.55 * uSeaSpec + reflectedLight.indirectSpecular + totalEmissiveRadiance'); };
+    sh.fragmentShader = 'uniform float uSeaSpec;\n' + sh.fragmentShader.replace('reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance', 'reflectedLight.directSpecular / ( vec3( 1.0 ) + reflectedLight.directSpecular * 5.0 ) * 0.36 * uSeaSpec + reflectedLight.indirectSpecular + totalEmissiveRadiance'); };
   water.material.customProgramCacheKey = () => 'pipsSeaSoft2'; water.material.needsUpdate = true;
 }
 function sunArc(f) {
@@ -98,25 +98,25 @@ const fallTex = (() => { const c = document.createElement('canvas'); c.width = c
 const fallMat = new T.PointsMaterial({ color: '#ffffff', size: 0.12, map: fallTex, transparent: true, depthWrite: false, alphaTest: 0.3 });
 const falling = new T.Points(fallGeo, fallMat); falling.frustumCulled = false; sc.add(falling);
 /* winter keeps only a few stray flakes here: real snowfall is a weather spell (weather.js) */
-const FALL = { spring: { c: '#f6b8c8', size: 0.1, v: 0.5, sway: 0.8, n: 70, drift: 2.6 }, summer: { c: '#fff6c8', size: 0.06, v: 0.15, sway: 0.4, n: 18, drift: 1.6 }, autumn: { c: '#e0893a', size: 0.13, v: 0.7, sway: 1.1, n: 90, drift: 2.8 }, winter: { c: '#ffffff', size: 0.11, v: 0.9, sway: 0.5, n: 14, drift: 2.0 } };
+const FALL = { spring: { c: '#ffb8be', size: 0.1, v: 0.5, sway: 0.8, n: 70, drift: 2.6 }, summer: { c: '#fff6c8', size: 0.06, v: 0.15, sway: 0.4, n: 18, drift: 1.6 }, autumn: { c: '#e0893a', size: 0.13, v: 0.7, sway: 1.1, n: 90, drift: 2.8 }, winter: { c: '#ffffff', size: 0.11, v: 0.9, sway: 0.5, n: 14, drift: 2.0 } };
 /* the wind, set by the weather: direction (x, z), strength now (g, with gusts) and on average (amt) */
 const WIND = { x: 1, z: 0, g: 0, amt: 0 };
 /* repaint the ground, trees and pen floors for a season (per corner, so the colours stay soft gradients) */
 const _lw = new T.Color('#ffe9a0');
-function leafShade(m, c, y) { const u = m.userData; if (u.y1 == null) return c; const q = clamp((y - u.y0) / (u.y1 - u.y0), 0, 1); if (season !== 'winter') c.lerp(_lyLo, 0.32 * (1 - q) * (1 - q)); c.multiplyScalar(0.54 + 0.46 * q); if (season !== 'winter') c.lerp(_lyHi, 0.3 * q * q * q); return c; }
+function leafShade(m, c, y) { const u = m.userData; if (u.y1 == null) return c; const q = clamp((y - u.y0) / (u.y1 - u.y0), 0, 1); if (season !== 'winter') c.lerp(_lyLo, 0.32 * (1 - q) * (1 - q)); c.multiplyScalar(0.68 + 0.32 * q); if (season !== 'winter') c.lerp(_lyHi, 0.3 * q * q * q); return c; }
 function repaint(mesh, paint) { repaintV(mesh, (x, y, z, k) => leafShade(mesh, paint(x, y, z, k), y)); }
-const GRASS = { spring: '#6fa352', summer: '#6a9f4a', autumn: '#8f9a4e', winter: '#dde6ea' };
+const GRASS = { spring: '#78c660', summer: '#65b85c', autumn: '#b7ab58', winter: '#dde6ea' };
 const GRASS_WARMTH = { spring: 1, summer: 1.1, autumn: 0.8, winter: 0.04 };
-const LEAF = { spring: ['#8cc46a', '#f6b8c8'], summer: ['#5d9160', '#5d9160'], autumn: ['#e0893a', '#d9b03f', '#c45a32'], winter: ['#eef3f6', '#c9d6dc'] };
+const LEAF = { spring: ['#79ca59', '#ffb8be'], summer: ['#5d9160', '#5d9160'], autumn: ['#e0893a', '#d9b03f', '#c45a32'], winter: ['#eef3f6', '#c9d6dc'] };
 const FLOOR = { spring: null, summer: null, autumn: null, winter: '#e6ecee' };
 function paintSeason(s) {
-  const grass = GRASS[s], path = s === 'winter' ? '#dfe5e8' : (s === 'autumn' ? '#bf9a64' : '#c9a36c'), beach = s === 'winter' ? '#e9e4d6' : PAL.sand;
+  const grass = GRASS[s], path = s === 'winter' ? '#dfe5e8' : (s === 'autumn' ? '#bf9a64' : '#edbe82'), beach = s === 'winter' ? '#e9e4d6' : PAL.sand;
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
   leafs.forEach((m) => {
     const base = m.userData.base;
     if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
-    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(k, m.id) > 0.8 ? l[1] : l[0]) : l[Math.floor(hash(k, m.id) * l.length)], k, 0.5)); }
+    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
   });
   if (s === 'winter') snowPaint(state.wx && state.wx.cover > 0.35 ? state.wx.cover : 0.35);
   paintFloors();
@@ -153,7 +153,7 @@ function snowPaint(cover) {
 }
 /* the little sun or moon and season badge under the hearts */
 const SEASON_SVG = {
-  spring: '<circle cx="24" cy="24" r="6" fill="#e0a646"/><g fill="#f6b8c8" stroke="#22303c" stroke-width="2.5"><circle cx="24" cy="12" r="7"/><circle cx="36" cy="22" r="7"/><circle cx="31" cy="36" r="7"/><circle cx="17" cy="36" r="7"/><circle cx="12" cy="22" r="7"/></g><circle cx="24" cy="25" r="6" fill="#e0a646" stroke="#22303c" stroke-width="2.5"/>',
+  spring: '<circle cx="24" cy="24" r="6" fill="#e0a646"/><g fill="#ffb8be" stroke="#22303c" stroke-width="2.5"><circle cx="24" cy="12" r="7"/><circle cx="36" cy="22" r="7"/><circle cx="31" cy="36" r="7"/><circle cx="17" cy="36" r="7"/><circle cx="12" cy="22" r="7"/></g><circle cx="24" cy="25" r="6" fill="#e0a646" stroke="#22303c" stroke-width="2.5"/>',
   summer: '<g stroke="#22303c" stroke-width="3" stroke-linecap="round"><path d="M24 4 v6 M24 38 v6 M4 24 h6 M38 24 h6 M10 10 l4 4 M34 34 l4 4 M10 38 l4 -4 M34 14 l4 -4"/></g><circle cx="24" cy="24" r="10" fill="#f2c14a" stroke="#22303c" stroke-width="3"/>',
   autumn: '<path d="M24 6 C34 14 40 22 36 32 C32 40 16 40 12 32 C8 22 14 14 24 6 Z" fill="#e0893a" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path d="M24 12 V44" stroke="#22303c" stroke-width="3" stroke-linecap="round"/>',
   winter: '<g stroke="#5a8fc4" stroke-width="4" stroke-linecap="round"><path d="M24 5 V43 M8 14 L40 34 M8 34 L40 14"/><path d="M19 8 L24 13 L29 8 M19 40 L24 35 L29 40"/></g>'
