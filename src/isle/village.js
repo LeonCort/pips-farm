@@ -51,6 +51,7 @@ function boardDraw() {
   VILLAGERS.forEach((v, k) => {
     const cx = 82 + (k % 4) * 116, cy = 70 + Math.floor(k / 4) * 92, f = state.isle && state.isle.folk ? state.isle.folk[v.id] || 0 : 0; /* eight friends: two rows of four */
     boardFace(x, v, cx, cy, 0.72, f);
+    if (typeof ordBoardHearts === 'function') ordBoardHearts(x, v.id, cx, cy); /* the friend's hearts from their orders (orders.js) */
   });
   boardTex.needsUpdate = true;
 }
