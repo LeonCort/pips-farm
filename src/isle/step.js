@@ -3,4 +3,4 @@
   if (ISLE_AT && !ISLE_AT.done && !inCave) { ISLE_AT.done = 1; pip.position.set(ISLE_AT.x, 0, ISLE_AT.z); target.set(ISLE_AT.x, 0, ISLE_AT.z); camFocus.set(ISLE_AT.x, 0, ISLE_AT.z); } /* ?at=x,z (rules.js) */
   if (ISLE_GROTTO && !HAS.l8 && !rising && typeof secretOpen === 'function') secretOpen('l8');
   isleStep(dt); slStep(dt); hud2Step(dt);
-  campArtStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep(); grotStep(dt);
+  campArtStep(); campContactStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep(); grotStep(dt);

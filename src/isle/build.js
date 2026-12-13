@@ -82,6 +82,22 @@ function fireShape(lv) {
   const L = [];
   propFireMore(L, lv);
   if (L.length) merged(L, MAT, fireX);
+  // One shared draw for the fire ring and both benches. Follow fire upgrades.
+  if (!fireShape.contacts) {
+    const mat=blobMat.clone(); mat.opacity=.52;
+    const shade=new T.InstancedMesh(blobGeo,mat,1+campBenchLayout.length);
+    const pose=new T.Object3D();
+    function stamp(i,x,z,turn,w,d) {
+      pose.position.set(x,.027,z); pose.rotation.y=turn; pose.scale.set(w,1,d);
+      pose.updateMatrix(); shade.setMatrixAt(i,pose.matrix);
+    }
+    stamp(0,0,0,0,1.35,1.35);
+    campBenchLayout.forEach(([x,z,r],i)=>stamp(i+1,x,z,r,1.32,.56));
+    shade.renderOrder=1;
+    campFlame.g.add(shade);
+    fireShape.contacts=shade;
+  }
+  fireShape.contacts.count=lv>=2 ? 1+campBenchLayout.length : 1;
   campFlame.f.position.y = lv >= 3 ? 0.24 : 0.3; campFlame.f.userData.s = lv >= 2 ? 1.2 : 1;
 }
 function bldInit() {
