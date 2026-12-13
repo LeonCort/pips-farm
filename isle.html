@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213094552">
+<meta name="app-ver" content="20261213094954">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1596,7 +1596,7 @@ const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], g
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
 const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h5) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
-const BARROW = { x: -4.6, z: 11.5 };
+const BARROW = { x: -4.6, z: 11.5 }, MARKET_AT = { x: 6.8, z: 10.6 }; /* MARKET_AT: the market stall on the village green (h3), market.js */
 /* the home plot in h4 (plot.js): six lots inside a fence with a gate to the east; each lot's rope ring stands in front of it */
 const PLOT_LOTS = [[-15, -14], [-12, -14], [-9, -14], [-15, -10], [-12, -10], [-9, -10]], PLOT_BOX = [-16.8, -16.2, -7.2, -7.6];
 PLOT_LOTS.forEach(([x, z], n) => { SPOT_AT['lot' + n] = [x, z + 1.35]; }); /* the wheelbarrow of flowers, in the bakery's garden (h2), look.js */
@@ -3239,7 +3239,7 @@ function* areaDecorJob(A) {
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
-const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
+const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
 const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > 5.55 || Math.abs(z - A.cz) > 5.55; /* keep the dressing off the cliff edge */
 /* the camp in the start area: a campfire and a little tent */
 const campFlame = (() => {
@@ -4324,6 +4324,7 @@ function bldEff(k, lv) {
   if (k === 'dog') { dogEff(x, lv); return c; }
   if (k === 'crate' || k === 'kennel' || k === 'stump') { campEff(x, k); return c; }
   if (BLD[k] && BLD[k].plot) { plotEff(x, k); return c; }
+  if (BLD[k] && BLD[k].market) { mkEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
   if (TOOL_FORGE[k]) { forgeEff(x, k); return c; }
   if (k === 'oven' || k === 'sweet') { pieEff(x, k, lv); return c; }
@@ -4391,6 +4392,7 @@ function bldUp(k) {
   else if (k === 'dog') dogUp();
   else if (k === 'crate' || k === 'kennel' || k === 'stump') {}
   else if (BLD[k].plot) plotBuilt(k);
+  else if (BLD[k].market) mkSold(k);
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);
   else { fireShape(bldLv('fire')); bldPop = { g: campFlame.g, t: 0 }; burst(FIRE.x, 0.8, FIRE.z, 10); }
@@ -15501,7 +15503,7 @@ function packInit() {
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
-function spotKeys(id) { const pk = plotSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
 function spotTex(pic, can) {
   const key = pic + (can ? '!' : ''); if (SPT.tex[key]) return SPT.tex[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
@@ -17431,6 +17433,58 @@ function plotStep(dt) {
       burst(x, 0.8, z, 8); Snd.play('pop', { gain: 0.45, f: 600 }); Snd.play('sparkle', { gain: 0.35 }, 0.1); } });
 }
 ISLE_STEPS.push(plotStep);
+/* ---------- market day (Leon 2026-12-13: piles of wood and stone with nothing to spend them on; a 5-6 hour game) ----------
+   A stall on the village green (h3). Every seventh morning it opens: a striped awning, baskets, and a trader's cards
+   in its rope ring that swap a heap of spare things for coins (logs, stones, berries, honey, flowers' coins come from
+   the home plot). The other six days the stall is shut under a cloth, and a sign of seven dots over it shows how many
+   mornings are left, so even a child who can't read knows when it opens. Each card can be paid again and again. */
+const MARKET = { at: [MARKET_AT.x, MARKET_AT.z], g: null, open: null, shut: null, sp: null, t: 0, key: '' };
+const MK_TRADE = { mklog: { give: { log: 12 }, coin: 3 }, mkstone: { give: { stone: 12 }, coin: 3 }, mkberry: { give: { berry: 10 }, coin: 4 }, mkhoney: { give: { honey: 1 }, coin: 4 } };
+Object.keys(MK_TRADE).forEach((k) => { const M = MK_TRADE[k], t = Object.keys(M.give)[0]; BLD[k] = { max: 999, cost: [null].concat(Array(999).fill(M.give)), pic: Array(1000).fill(t), zero: true, market: M }; });
+SPOT_AT.market = [MARKET.at[0], MARKET.at[1] + 1.4];
+const mkDay = () => Math.floor(state.clock / DAY);
+const mkOpen = () => !!HAS.h3 && mkDay() % 7 === 6; /* the seventh morning, the 14th, ... */
+const mkLeft = () => 6 - (mkDay() % 7); /* mornings until it opens */
+/* the trader's cards in the stall's ring (spots.js); null = not the market's ring */
+function mkSpotKeys(id) { if (id !== 'market') return null; if (!mkOpen()) return []; return Object.keys(MK_TRADE).filter((k) => k !== 'mkhoney' || haveN('honey') > 0); }
+/* a trade was paid (build.js bldUp): the coins fly to the counter */
+function mkSold(k) {
+  const M = BLD[k].market, [x, z] = MARKET.at; for (let q = 0; q < M.coin; q++) setTimeout(() => invFly('coin', new T.Vector3(x + (q - M.coin / 2) * 0.3, 1.2, z)), q * 110);
+  burst(x, 1.4, z, 10); Snd.play('ding', { gain: 0.45 });
+}
+function mkEff(x, k) { const M = BLD[k].market; isleIcon(x, 'coin', 46, 46, 1.2); x.font = 'bold 26px sans-serif'; x.fillStyle = PAL.ink; x.fillText('x' + M.coin, 58, 86); }
+
+function mkMesh() {
+  const [x, z] = MARKET.at, g = new T.Group(); g.position.set(x, 0, z); sc.add(g); MARKET.g = g; let q; const L = [], O = [], S = [];
+  q = new T.BoxGeometry(1.8, 0.1, 0.8); q.translate(0, 0.75, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#c99f6c', i, 0.3), 3700)); /* the counter */
+  q = new T.BoxGeometry(1.7, 0.7, 0.05); q.translate(0, 0.35, 0.36); L.push(fac(q, '#a8774f', 3701));
+  [-0.85, 0.85].forEach((px) => [-0.35, 0.35].forEach((pz) => { q = new T.CylinderGeometry(0.04, 0.05, 1.9, 6); q.translate(px, 0.95, pz); L.push(fac(q, '#7a5230', 3702)); }));
+  for (let s = 0; s < 6; s++) { q = new T.BoxGeometry(0.32, 0.04, 1.0); q.rotateX(-0.3); q.translate(-0.8 + s * 0.32, 1.95, 0.05); O.push(fac(q, s % 2 ? '#fff6e4' : '#e9684a', 3710 + s)); } /* the striped awning */
+  [['log', -0.55], ['berry', 0], ['stone', 0.55]].forEach(([t, px], k) => { q = new T.CylinderGeometry(0.2, 0.15, 0.16, 10); q.translate(px, 0.88, 0); O.push(fac(q, '#b98a52', 3720 + k));
+    for (let b = 0; b < 4; b++) { q = ico(0.07, 1, 3730 + b); q.translate(px + (b % 2 - 0.5) * 0.12, 0.98, (b > 1 ? 0.06 : -0.06)); O.push(fac(q, { log: '#9b6d41', berry: '#d6406a', stone: '#9aa3a8' }[t], 3730 + b)); } });
+  q = new T.BoxGeometry(1.9, 0.5, 0.9); q.translate(0, 1.05, 0); S.push(fac(q, (cx, cy, cz, i) => tone('#b8a27a', i, 0.25), 3740)); /* the cloth when it is shut */
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  MARKET.open = new T.Group(); g.add(MARKET.open); merged(O.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, MARKET.open);
+  MARKET.shut = new T.Group(); g.add(MARKET.shut); merged(S.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, MARKET.shut);
+  MARKET.sp = isleSprite(null, 1.0); MARKET.sp.scale.set(1.4, 0.5, 1); MARKET.sp.position.set(x, 2.5, z); sc.add(MARKET.sp);
+  lookFoot(x, z, 1.1, 0.6); LOOK.solid.push([x - 0.5, z, 0.5, 'market'], [x + 0.5, z, 0.5, 'market']); LOOK.market = g;
+}
+/* the sign over the shut stall: seven dots, the ones still to wait for filled; an open stall shows a coin */
+function mkSign() {
+  const open = mkOpen(), key = open ? 'open' : 'left' + mkLeft(); if (key === MARKET.key) return; MARKET.key = key;
+  const c = document.createElement('canvas'); c.width = 280; c.height = 100; const x = c.getContext('2d');
+  x.fillStyle = '#fff6e4'; x.strokeStyle = PAL.ink; x.lineWidth = 6; x.beginPath(); x.roundRect(6, 6, 268, 88, 30); x.fill(); x.stroke();
+  if (open) { isleIcon(x, 'coin', 140, 50, 1.3); [70, 210].forEach((px) => isleIcon(x, 'sun', px, 50, 0.8)); }
+  else for (let q = 0; q < 7; q++) { x.beginPath(); x.arc(32 + q * 36, 50, 13, 0, 7); x.fillStyle = q === 6 ? '#f2c14a' : q < mkDay() % 7 ? '#7cc85a' : '#e0d6c0'; /* green: mornings gone by this week; gold: market day */ x.fill(); x.lineWidth = 3.5; x.stroke(); }
+  const tex = new T.CanvasTexture(c); if (MARKET.sp.material.map) MARKET.sp.material.map.dispose(); MARKET.sp.material.map = tex; MARKET.sp.material.needsUpdate = true;
+}
+function mkStep(dt) {
+  if (!state.isle) return; if (!MARKET.g) mkMesh();
+  MARKET.t -= dt; if (MARKET.t > 0) return; MARKET.t = 0.5;
+  const on = !!HAS.h3, open = mkOpen(); MARKET.g.visible = MARKET.sp.visible = on; MARKET.open.visible = open; MARKET.shut.visible = !open;
+  if (on) mkSign();
+}
+ISLE_STEPS.push(mkStep);
 
 /* ---------- camera and input ---------- */
 let aspect = 1;

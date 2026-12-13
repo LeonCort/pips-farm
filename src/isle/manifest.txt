@@ -102,6 +102,7 @@ risefx.js
 cinema.js
 camp.js
 plot.js
+market.js
 ../engine/input.js
 ../engine/loop.js
 step.js

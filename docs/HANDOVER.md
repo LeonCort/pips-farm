@@ -143,6 +143,8 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    with its land. **Home plot** (`plot.js`, h4): six lots (`PLOT_LOTS`), each a `lot<n><kind>` BLD card (`zero: true`
    = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
    A new "way" for the home is one more `PLOT_KIND` entry.
+   **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
+   (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
    eight friends in ruins/caves, each moves to the home island; each island's wonder (harbour, windmill,
    lighthouse, tower, sluice wheel, tide bell, great hearth) transforms its island (`wonders.js`), builds a dock
@@ -211,6 +213,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `smoke.js [page]` | page loads, `window.__pip` exists, no page errors; screenshot to `build/` |
 | `signs.js [ids]` | every island buy sign is reachable on foot from the camp (Leon's rule 21) |
 | `lanes.js` | boat courses keep clear of land, bridges and docks |
+| `market.js` | the market stall (h3): shut with a 7-dot sign, open on day 7, trades pay coins |
 | `plot.js` | the home plot in h4: lot cards, a berry bed, gathering, ready again after a sleep |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
