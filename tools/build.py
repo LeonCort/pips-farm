@@ -54,7 +54,16 @@ def r(path):
 def script(manifest):
     """the game script: every file in the manifest, in order (paths are relative to the manifest)"""
     base = os.path.dirname(manifest)
-    names = [l.strip() for l in r(manifest).split('\n') if l.strip() and not l.lstrip().startswith('#')]
+    names = []
+    for l in r(manifest).split('\n'):
+        l = l.strip()
+        if not l or l.startswith('#'):
+            continue
+        if l.endswith('/*.js'):  # a folder of data files, in name order (src/isle/place/: one file per island area)
+            d = os.path.join(SRC, base, l[:-5])
+            names += sorted(os.path.join(l[:-5], f) for f in os.listdir(d) if f.endswith('.js')) if os.path.isdir(d) else []
+        else:
+            names.append(l)
     return ''.join(r(os.path.join(base, n)) for n in names)
 
 

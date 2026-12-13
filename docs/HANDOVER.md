@@ -210,6 +210,8 @@ and posts batches **only around problems** to `https://pips-log-leoncorts-projec
 `logserver/` (Vercel project `pips-log`, Blob storage, 30 days, deployed by hand, not git-connected).
 Reading logs needs Leon's Vercel access (`GET /api/logs` on the protected deployment URL). The settings page also
 has "copy the log" for Leon to paste.
+The island map editor (`isle.html?edit=1`) posts Leon's stamp layouts to the same receiver with reason `place`
+(`GET /api/logs?reason=place&limit=1`); the text goes through `python3 tools/place.py` into `src/isle/place/`.
 
 ## 8. Graphics levels
 

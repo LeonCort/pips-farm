@@ -9,8 +9,9 @@ const SHOW_YARD = { m0: 1, m1: 1 };
 const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given tier */
 /* the whole island from the start (Leon, 2026-11-28: "option to unlock the full island from the get go"): isle.html?open=1,
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
-const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+const ISLE_EDIT = !SHOW && /[?&]edit=1\b/.test(location.search); /* the map editor (edit.js): the open island with a stamp bar, own save (Leon 2026-12-13) */
+const ISLE_OPEN = !SHOW && (ISLE_EDIT || /[?&]open=1\b/.test(location.search));
+const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_EDIT ? 'pip-isle-edit' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-2'; /* the map's version: a save made for another map starts over */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */

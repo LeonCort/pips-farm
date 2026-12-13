@@ -45,6 +45,8 @@ node tests/signs.js                         # island: every buy sign is walkable
 node tests/lanes.js                         # island: boat courses keep clear of land
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks
+node tests/edit.js                          # island map editor (?edit=1): stamp, scatter, erase, move, undo, export
+python3 tools/place.py pips-place.txt       # write Leon's stamps from the map editor into src/isle/place/<area>.js
 python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
 ```
 
@@ -54,7 +56,7 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `smoke.js` does not catch GLSL compile errors: after shader edits, run `tests/glsl.js` on every page you touched.
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
 
-Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
+Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save), `?edit=1` (the map editor, below),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
 
 ## How a change ships
@@ -70,6 +72,18 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 Old saves may be migrated or reset when a design change needs it (bump `MAP_V` in `src/isle/rules.js` to reset the
 island); say so in the PR.
+
+## Hand-placed things on the island (Leon's map editor)
+
+Since 2026-12-13 Leon places trees, rocks, boulders, bushes and crystals himself in the map editor (`isle.html?edit=1`,
+`src/isle/edit.js`). His layouts live in `src/isle/place/<area id>.js` (format in `src/isle/place.js`; the manifest line
+`place/*.js` takes every file in the folder). Coordinates are from the area's middle, so they move with the area.
+- **Treat these files as Leon's design.** Don't move, thin or regenerate his stamps; if a change of yours (land, paths,
+  signs, a new feature) collides with a stamp, say so in the PR instead of editing it away.
+- An area with `mode: 'hand'` grows only its stamps (no random fill, no basics top-up). New random-fill rules
+  (`LAYOUT`, `basicsFill`) only reach areas without a file or in `'hand+fill'` mode.
+- He sends layouts with "Send to Claude" (a blob with reason `place` in the pips-log service, see docs/HANDOVER.md
+  section 7), Copy or Download; `python3 tools/place.py <file>` writes the files.
 
 ## Several agents, one repo
 

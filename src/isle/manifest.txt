@@ -5,6 +5,8 @@
 ../engine/core.js
 ../engine/game.js
 rules.js
+place.js
+place/*.js
 ../engine/setup.js
 ../engine/curve.js
 ../engine/cloudchunk.js
@@ -105,4 +107,5 @@ cinema.js
 step.js
 ../engine/loop-end.js
 cursor.js
+edit.js
 start.js
