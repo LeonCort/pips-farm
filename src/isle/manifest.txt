@@ -61,6 +61,7 @@ lots.js
 homes.js
 town.js
 pethomes.js
+deco.js
 hamlets.js
 gifts.js
 orders.js

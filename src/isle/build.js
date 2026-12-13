@@ -176,6 +176,7 @@ function bldEff(k, lv) {
   if (BLD[k] && BLD[k].home) { homeEff(x, k); return c; }
   if (BLD[k] && BLD[k].town) { townEff(x, k); return c; }
   if (BLD[k] && BLD[k].field) { fieldEff(x, k); return c; }
+  if (BLD[k] && BLD[k].deco) { isleIcon(x, 'deco_' + BLD[k].deco, 48, 50, 1.2); return c; }
   if (BLD[k] && BLD[k].pethome) { isleIcon(x, 'paw', 48, 50, 1.1); return c; }
   if (BLD[k] && BLD[k].market) { mkEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
@@ -249,6 +250,7 @@ function bldUp(k) {
   else if (BLD[k].town) townUp(k);
   else if (BLD[k].pethome) petHomeUp(k);
   else if (BLD[k].field) fieldSown(k);
+  else if (BLD[k].deco) decoBought(k);
   else if (BLD[k].market) mkSold(k);
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);

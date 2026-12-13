@@ -165,6 +165,9 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    row's east end (`SPOT_AT.row<n>`, cards `BLD['row<n><crop>']`). Crops in `CROP` (carrot, bush, sunflower,
    pumpkin: days, seed cost, give). `fieldWake` (in `tierWake`) grows a stage per sleep; walking along a ripe row
    picks it. The whole field is kept clear of trees (ISLE_KEEPS). A new crop is one more `CROP` entry plus an icon.
+   **Decor** (`deco.js`): `DECO_KIND` (flowers, pond, grove, picnic, statue) are cards `BLD['deco_<k>']` on the town
+   ring. Buying sets `state.isle.decoPlacing`, so the next plot ring places that piece (`lotWho` returns 'deco');
+   pieces are saved as [kind, i, j] in `state.isle.deco`. After `loopAllDone` every piece is free (sandbox).
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
@@ -242,6 +245,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `town.js` | town upgrades: cards once a friend lives here, pieces on land and off roads, more lanterns per level, reload |
 | `pethomes.js` | pet homes: no rings before a pet is found, paw rings, build, path, reload, picture build/pethomes.png |
 | `fields.js` | farm fields: ploughed when owned, cards by unlock, sow, grow a stage per sleep, pick by walking, sow again; picture build/fields.png |
+| `deco.js` | decor on the plot grid (flower bed, pond, grove, picnic, statue): bought at the town ring, placed on a free plot like a home, saved in state.isle.deco; free after the ending |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |

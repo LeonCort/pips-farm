@@ -86,6 +86,7 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s
 function lotTaken(except) {
   const F = folk(), L = lotsS(), out = [];
   Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) out.push([Math.round(HOUSES[id].x / GS), Math.round(HOUSES[id].z / GS)]); });
+  (state.isle.deco || []).forEach(([k, i, j]) => out.push([i, j])); /* decor (deco.js) */
   return out;
 }
 function lotFree(i, j, taken) {
@@ -123,7 +124,7 @@ function lotPick(id, i, j) {
 }
 /* the friend who is choosing: moved home (2), no house yet. If their old spot is now someone else's home or yard, the
    nearest free plot is picked for them, so the house sign never lands under another house. */
-function lotWho() { const F = folk(); return Object.keys(LOOP_FOLK).find((id) => (F[id] || 0) === 2 && LP.folk[id] && !LP.folk[id].house) || (typeof petHomeWho === 'function' ? petHomeWho() : null); }
+function lotWho() { const F = folk(); return Object.keys(LOOP_FOLK).find((id) => (F[id] || 0) === 2 && LP.folk[id] && !LP.folk[id].house) || (typeof petHomeWho === 'function' ? petHomeWho() : null) || (state.isle.decoPlacing ? 'deco' : null); }
 function lotsDrop() { LOTS.rings.forEach(ringDrop); LOTS.rings = []; }
 function lotsStep(dt) {
   if (!state.isle || inCave) return; LOTS.t -= dt; if (LOTS.t > 0) return; LOTS.t = 0.6;
@@ -133,7 +134,7 @@ function lotsStep(dt) {
   if (H && Object.keys(lotsS()).some((o) => o !== who && HOUSES[o] && Math.abs(Math.round(HOUSES[o].x / GS) - own[0]) + Math.abs(Math.round(HOUSES[o].z / GS) - own[1]) <= 1)) { const free = lotFreeAll(who); if (free.length) { free.sort((p, q) => Math.hypot(p[0] - own[0], p[1] - own[1]) - Math.hypot(q[0] - own[0], q[1] - own[1])); lotPick(who, free[0][0], free[0][1]); return; } }
   const key = who + '|' + taken.join(';') + '|' + AREAS.filter((A) => A.id[0] === 'h' && HAS[A.id]).length + '|' + own; if (key === LOTS.key) return; LOTS.key = key;
   lotsDrop(); lotFreeAll(who).forEach(([i, j]) => { if (i === own[0] && j === own[1]) return; const [x, z] = lotAt(i, j);
-    const r = ringMake({ x: x - 0.4, z: z + 1.6, icon: LOOP_FOLK[who] ? LOOP_FOLK[who].badge || 'hut' : 'paw', go: () => lotPick(who, i, j) }); sc.remove(r.sp); LOTS.rings.push(r); });
+    const r = ringMake({ x: x - 0.4, z: z + 1.6, icon: LOOP_FOLK[who] ? LOOP_FOLK[who].badge || 'hut' : 'paw', go: () => (who === 'deco' ? decoPlace(state.isle.decoPlacing, i, j) : lotPick(who, i, j)) }); sc.remove(r.sp); LOTS.rings.push(r); });
 }
 ISLE_STEPS.push(lotsStep);
 /* once the house is built, its door path is laid and the ground painted again round it */

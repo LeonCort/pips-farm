@@ -17,7 +17,7 @@ const townS = () => state.isle.town || (state.isle.town = {});
 /* the ring's cards: once the first friend has a house (the town is a town once someone lives in it) */
 function townSpotKeys(id) {
   if (id !== 'town') return null; if (!HAS.h3 || !Object.keys(folk()).some((k) => folk()[k] >= 3)) return [];
-  return TOWN_KEYS.filter((k) => bldLv(k) < BLD[k].max);
+  return TOWN_KEYS.filter((k) => bldLv(k) < BLD[k].max).concat(decoKeys()); /* and decor, as often as you like (deco.js) */
 }
 /* is a spot free for a town piece: on land, off every road, clear of the camp's things, houses, trees and other pieces */
 function townFree(x, z, r, mine, lampGap) {

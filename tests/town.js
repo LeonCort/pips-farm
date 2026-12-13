@@ -17,12 +17,12 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await boot('?nolog');
   let r = await J(`({ keys: spotKeys('town') })`); if (r.keys.length) bad.push('town cards before anyone lives here');
   await run(`(() => { const F = folk(); F.smith = 3; F.baker = 3; F.knitter = 3; F.fisher = 3; Object.assign(state.isle.store, { log: 400, stone: 300, coin: 400, crystal: 20 }); })()`);
-  r = await J(`({ keys: spotKeys('town') })`); console.log('cards:', r.keys.join()); if (r.keys.length !== 4) bad.push('cards: ' + r.keys.join());
+  r = await J(`({ keys: spotKeys('town').filter((k) => k.startsWith('town_')) })`); console.log('cards:', r.keys.join()); if (r.keys.length !== 4) bad.push('cards: ' + r.keys.join());
   await run(`bldUp('town_lamps')`); r = await J(`({ n: state.isle.town.lamps.length })`); const n1 = r.n;
   await run(`(() => { bldUp('town_lamps'); bldUp('town_lamps'); bldUp('town_braziers'); bldUp('town_benches'); bldUp('town_fountain'); })()`); await p.waitForTimeout(1500);
   r = await J(`(() => { const T0 = state.isle.town, all = [].concat(T0.lamps.map((q) => ['lamp', q, 0.3]), T0.braziers.map((q) => ['brazier', q, 0.4]), T0.benches.map((q) => ['bench', q, 0.5]), T0.fountain ? [['fountain', T0.fountain, 1.2]] : []);
     const wrong = all.filter(([k, [x, z], rr]) => walkSdf(x, z, 0) > -0.3 || ISLAND.roads.some((q) => segD(x, z, q[0], q[1], q[2], q[3]) < q[4] / 2 + rr * 0.5) || Object.keys(HOUSES).some((id) => Math.abs(x - HOUSES[id].x) < 1.2 && Math.abs(z - HOUSES[id].z) < 1.0)).map(([k, q]) => k + ' ' + q);
-    return { lamps: T0.lamps.length, braziers: T0.braziers.length, benches: T0.benches.length, fountain: T0.fountain, wrong, keys: spotKeys('town') }; })()`);
+    return { lamps: T0.lamps.length, braziers: T0.braziers.length, benches: T0.benches.length, fountain: T0.fountain, wrong, keys: spotKeys('town').filter((k) => k.startsWith('town_')) }; })()`);
   console.log('built:', JSON.stringify({ ...r, n1 }));
   if (n1 < 4 || r.lamps <= n1 || r.braziers < 4 || r.benches < 3 || !r.fountain || r.keys.length) bad.push('pieces: ' + JSON.stringify(r)); if (r.wrong.length) bad.push('misplaced: ' + r.wrong.join(', '));
   await run(`save()`); await boot('?nolog');
