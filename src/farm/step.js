@@ -48,3 +48,4 @@
     if (did) xferT = 0.12;
   }
   helpers.forEach((h) => runHelper(h, dt));
+  rmStep(); /* remastered light, wind and plants (src/engine/remaster.js) */
