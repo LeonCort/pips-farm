@@ -25,7 +25,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   if (!m.walk.every(Boolean)) bad.push('a bridge to the Meadow or the Marsh cannot be walked');
   const url = await run(`(() => { const c = new T.OrthographicCamera(-34, 34, 34, -34, 0.1, 300); c.position.set(-6, 120, -6); c.up.set(0, 0, -1); c.lookAt(-6, 0, -6); const f = sc.fog; sc.fog = null; renderer.render(sc, c); sc.fog = f; return renderer.domElement.toDataURL('image/png'); })()`);
   fs.writeFileSync(path.join(__dirname, '..', 'build', 'home-top.png'), Buffer.from(url.split(',')[1], 'base64'));
-  const sc2 = JSON.parse(await run(`(() => { const S = SHORTS[0]; ['s1', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); }); S.on = 1; return JSON.stringify({ need: S.need, walk: [[-45.5, -26.2], [-38, -26.2], [-30.5, -26.2]].map(([x, z]) => walkSdf(x, z, 0) < 0), farm: FARM_AREAS.map((k) => AREA_BY[k].biome) }); })()`));
+  const sc2 = JSON.parse(await run(`(() => { const S = SHORTS[0]; ['s2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); }); S.on = 1; return JSON.stringify({ need: S.need, walk: [[-45.5, -26.2], [-38, -26.2], [-30.5, -26.2]].map(([x, z]) => walkSdf(x, z, 0) < 0), farm: FARM_AREAS.map((k) => AREA_BY[k].biome) }); })()`));
   console.log('stone shortcut + farm:', JSON.stringify(sc2));
   if (!sc2.walk.every(Boolean)) bad.push('the stone shortcut to the farm field cannot be walked');
   if (sc2.farm.join() !== 'field,field,field,field') bad.push('farm areas are not fields');
