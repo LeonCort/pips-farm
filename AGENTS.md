@@ -42,7 +42,7 @@ node tests/smoke.js                         # farm: loads build/test-bondgard.ht
 node tests/smoke.js isle.html               # same for the island (zoo.html for the zoo)
 node tests/signs.js                         # island: every buy sign is walkable (slow; pass area ids to limit: c4 m1)
 node tests/lanes.js                         # island: boat courses keep clear of land
-node tests/mine.js | lagoon.js | frogs.js | maptodo.js   # island feature checks; screenshots go to build/
+node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks
 python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
 ```
