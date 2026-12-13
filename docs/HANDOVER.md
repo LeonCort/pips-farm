@@ -161,6 +161,10 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    **Pet homes** (`pethomes.js`): once the cat, wolf or bear is found, `lotWho` (after the friends) returns
    `pet_<kind>` and the plots glow with a paw; the pick creates `HOUSES['pet_<kind>']`, a ring there builds
    `BLD['pet_<kind>']` (cat house, log den, bear shelter), its path is laid like a home's. The dog keeps its kennel.
+   **Farm fields** (`fields.js`): each owned field (hf1-hf3) has four rows (`FROWS`, 8 plants each), a ring at each
+   row's east end (`SPOT_AT.row<n>`, cards `BLD['row<n><crop>']`). Crops in `CROP` (carrot, bush, sunflower,
+   pumpkin: days, seed cost, give). `fieldWake` (in `tierWake`) grows a stage per sleep; walking along a ripe row
+   picks it. The whole field is kept clear of trees (ISLE_KEEPS). A new crop is one more `CROP` entry plus an icon.
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
@@ -237,6 +241,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `homes.js` | home upgrades: ring only by built houses, four levels, hearts, ring follows a moved house, picture build/homes.png |
 | `town.js` | town upgrades: cards once a friend lives here, pieces on land and off roads, more lanterns per level, reload |
 | `pethomes.js` | pet homes: no rings before a pet is found, paw rings, build, path, reload, picture build/pethomes.png |
+| `fields.js` | farm fields: ploughed when owned, cards by unlock, sow, grow a stage per sleep, pick by walking, sow again; picture build/fields.png |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |

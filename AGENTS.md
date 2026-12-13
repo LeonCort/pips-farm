@@ -50,6 +50,7 @@ node tests/lots.js                          # island: plot grid for friends' hou
 node tests/homes.js                         # island: home upgrades (ring, 4 levels, hearts, ring follows a moved house)
 node tests/town.js                          # island: town upgrades by the board (lanterns, braziers, benches, fountain)
 node tests/pethomes.js                      # island: pet homes on plots (paw rings once found, build, path, reload)
+node tests/fields.js                        # island: farm fields (rows ploughed, sow, grow per sleep, pick by walking)
 node tests/market.js                        # island: market day on the village green every 7th morning
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks

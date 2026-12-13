@@ -112,6 +112,7 @@ sand.js
 grotto.js
 camp.js
 plot.js
+fields.js
 market.js
 ../engine/input.js
 ../engine/loop.js
