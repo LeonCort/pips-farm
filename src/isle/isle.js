@@ -176,7 +176,14 @@ function rockLumps(parts, seed, top, cols, moss) {
 }
 const ROCK_GEOS = [0, 1, 2].map(propRockGeo);
 const STUMP_GEO = propStumpGeo();
-const BUSH_GEO = islandShrub();
+const BUSH_GEOS = [1210,1211,1212].map(islandShrub);
+// One batch per bush. Scale the fruit in place so regrowth never pulls it into the roots.
+const berryTransform = new T.Matrix4();
+function berrySize(n, size) {
+  const m = berryTransform.makeScale(size,size,size);
+  n.fruit.forEach((v,i) => n.berries.setMatrixAt(i,m.setPosition(v)));
+  n.berries.instanceMatrix.needsUpdate = true;
+}
 const GRASS_GEO = (() => { const L = []; for (let k = 0; k < 18; k++) { const a = k / 18 * 6.28 + hash(k, 1400) * 0.5, h = 0.55 + hash(k, 1401) * 0.5, q = new T.ConeGeometry(0.075, h, 4); q.translate(0, h / 2, 0); q.rotateZ(0.18 + hash(k, 1402) * 0.25); q.rotateY(a); q.translate(Math.cos(a) * 0.1, 0, -Math.sin(a) * 0.1); L.push(q); }
   return fac(mergeGeos(L), (cx, cy, cz, i) => cy > 0.7 ? tone('#f0dc7a', i, 0.4) : leafY('#b9cf58', cy, 0, 0.9, i, 0.5), 1405); })();
 const CLAY_GEO = (() => { const g = ico(0.5, 1, 1410, 0.06); g.scale(1.0, 0.62, 0.9); g.translate(0, 0.16, 0); return fac(g, (cx, cy, cz, i) => cy > 0.42 ? tone('#c47a52', i, 0.5) : shadeY('#9c5534', cy, -0.1, 0.45, i, 0.6), 1410); })();
@@ -196,8 +203,14 @@ function makeNode(kind, x, z, seed) {
     n.stump = new T.Mesh(STUMP_GEO, MAT); n.stump.castShadow = true; n.stump.receiveShadow = true; n.stump.visible = false; g.add(n.stump); }
   else if (kind === 'rock' || kind === 'ore' || kind === 'boulder' || kind === 'clay' || kind === 'grass') { n.main = new T.Mesh(kind === 'ore' ? ORE_GEO : kind === 'rock' ? ROCK_GEOS[seed % 3] : kind === 'boulder' ? BOULDER_GEOS[seed % 2] : kind === 'clay' ? CLAY_GEO : GRASS_GEO, kind === 'rock' || kind === 'boulder' ? islandMaterial('stone') : MAT); n.main.castShadow = kind !== 'clay'; n.main.receiveShadow = true;
     n.full = kind === 'grass' ? 0.9 + hash(seed, 4) * 0.3 : 0.9 + hash(seed, 4) * 0.25; n.main.scale.setScalar(n.full); g.add(n.main); }
-  else { n.main = new T.Mesh(BUSH_GEO, MAT); n.main.castShadow = true; n.main.receiveShadow = true; n.full = 1; g.add(n.main); n.berries = new T.Group(); g.add(n.berries);
-    for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28 + hash(seed, k), r = 0.32 + hash(k, seed) * 0.1, b = new T.Mesh(BERRY_GEO, berryMat); b.position.set(Math.cos(a) * r, 0.3 + hash(seed, k + 5) * 0.32, Math.sin(a) * r); n.berries.add(b); } }
+  else { n.main = new T.Mesh(BUSH_GEOS[Math.floor(hash(seed, 110) * BUSH_GEOS.length)], MAT); n.main.castShadow = true; n.main.receiveShadow = true; n.full = 1; g.add(n.main); n.berries = new T.InstancedMesh(BERRY_GEO, berryMat, 7);
+    g.add(n.berries);
+    n.fruit = Array.from({length:7}, (_, k) => {
+      const a = k / 7 * 6.28 + hash(seed,k), r = .32 + hash(k,seed) * .1;
+      return new T.Vector3(Math.cos(a)*r, .3 + hash(seed,k+5)*.32, Math.sin(a)*r);
+    });
+    berrySize(n,1);
+  }
   tierInit(n); nodes.push(n); return n;
 }
 /* ---- what grows in each area: things are placed on a loose grid, and a wavy pattern picks what grows where, so a biome
@@ -613,7 +626,7 @@ function nodeStep(n, dt) {
     if (n.sleepG) { n.sleepG -= dt; if (n.sleepG > 0) return; n.sleepG = -1; n.grow = Math.min(1, n.grow + dt / 2.3); } /* growing back while Pip sleeps: seen, and done by morning (tiers.js sleepGrow) */
     else n.grow = tg ? Math.min(1, n.grow + dt / tg) : 1;
     const gq = n.sleepG ? 1 - Math.pow(1 - n.grow, 2.2) : n.grow; n.main.scale.setScalar(n.full * (lo ? lo + (1 - lo) * gq : gq));
-    if (n.kind === 'bush') { n.main.scale.setScalar(1); n.berries.children.forEach((b, k) => { b.scale.setScalar(Math.min(1, n.grow * 1.3)); }); }
+    if (n.kind === 'bush') { n.main.scale.setScalar(1); berrySize(n, Math.min(1, n.grow * 1.3)); }
     if (n.grow >= 1) { n.st = 'ready'; n.sleepG = 0; n.hp = nodeHits(n); } }
 }
 function nodeHit(n, side) {
@@ -656,6 +669,7 @@ function isleStep(dt) {
       hitT = Math.max(hitT, (TOOL_ANIM_D[work.anim] || 0) * 0.98); }
     else if (pickHintT <= 0) { pickHintT = 2.5; enTired(); }
   }
+  strideStep(dt, pipWalk > 0);
   workStep(dt);
   nodes.forEach((n) => nodeStep(n, dt));
   for (let k = drops.length - 1; k >= 0; k--) if (dropStep(drops[k], dt)) drops.splice(k, 1);

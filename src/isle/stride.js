@@ -1,0 +1,582 @@
+// Only the island remaster opts into these proportions. All other games and looks keep the shared builders.
+ISL.stride = {
+  look: { head: 1.115, line: 0, film: true },
+  surface: () =>
+    p2Surf(
+      [
+        [0, 0.63],
+        [0.19, 0.63],
+        [0.228, 0.64],
+        [0.242, 0.666],
+        [0.23, 0.7],
+        [0.216, 0.724],
+        [0.227, 0.757],
+        [0.201, 0.86],
+        [0.215, 0.98],
+        [0.213, 1.055],
+        [0.18, 1.113],
+        [0.147, 1.14],
+        [0.06, 1.17],
+        [0, 1.18],
+      ],
+      0.91,
+    ),
+  bind: strideBind,
+  arm: strideArm,
+  beanie: strideBeanie,
+  fringe: strideFringe,
+  collar: strideCollar,
+  trousers: strideTrousers,
+  boot: strideBoot,
+};
+function strideFringe(L, hp) {
+  let g;
+  for (let j = 0; j < 5; j++) {
+    const u = (j - 2) * 0.064;
+    g = p2Ball(1, 0.052, 0.084 - 0.018 * Math.sin(j * 2), 0.034, 10, 7);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let t = pos.getY(i) / 0.09;
+      pos.setX(i, pos.getX(i) * (0.73 + 0.32 * t) + 0.019 * t * t);
+    }
+    g.rotateZ(0.56);
+    g.translate(u, 0.24 + 0.015 * Math.cos(j * 2), 0.251 - u * u * 1.65);
+    g.computeVertexNormals();
+    p2Paint(g, hp(0.13, 0.31));
+    L.push(g);
+  }
+}
+function strideBoot(L, shoe, k, sole) {
+  let g;
+  g = p2Lathe(
+    [
+      [0.081, -0.59],
+      [0.08, -0.54],
+      [0.078, -0.498],
+      [0.083, -0.475],
+      [0.091, -0.459],
+      [0.092, -0.43],
+      [0.085, -0.421],
+      [0.068, -0.43],
+    ],
+    16,
+  );
+  p2Paint(g, p2G(shoe, -0.59, -0.36, 0.74, 1.22));
+  p2Shade(g, (x, y, z) => 1 + 0.42 * Math.exp(-Math.pow((x + 0.05) / 0.025, 2)));
+  p2Shade(g, (x, y) => (y < -0.405 && y > -0.43 ? 0.65 : 1));
+  L.push(g);
+  g = p2Lathe(
+    [
+      [0.08, -0.501],
+      [0.089, -0.498],
+      [0.091, -0.473],
+      [0.081, -0.47],
+    ],
+    16,
+  );
+  p2Paint(g, p2G('#8e5333', -0.474, -0.435, 0.76, 1.14));
+  L.push(g);
+  g = p2Ball(1, 0.012, 0.017, 0.024, 8, 6);
+  g.translate(k ? 0.088 : -0.088, -0.483, 0.016);
+  p2Paint(g, p2G('#e8ac55', -0.473, -0.435, 0.75, 1.2));
+  L.push(g);
+  sole(p2Mix(shoe, '#a16a38', 0.46), 0.052);
+}
+function strideTrousers(L, bc, ss) {
+  let g;
+  g = p2Lathe(
+    [
+      [0, 0.045],
+      [0.09, 0.025],
+      [0.107, -0.048],
+      [0.105, -0.095],
+      [0.095, -0.14],
+      [0.078, -0.195],
+      [0.084, -0.221],
+      [0.079, -0.235],
+      [0.084, -0.252],
+      [0.083, -0.27],
+      [0.073, -0.29],
+      [0.079, -0.315],
+      [0.088, -0.35],
+      [0.086, -0.374],
+      [0.074, -0.411],
+      [0.065, -0.46],
+      [0, -0.48],
+    ],
+    14,
+    0,
+  );
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const y = -p.getY(i),
+      th = Math.exp(-Math.pow((y - 0.11) / 0.081, 2)),
+      calf = Math.exp(-Math.pow((y - 0.351) / 0.055, 2));
+    p.setZ(
+      i,
+      p.getZ(i) * (1 + 0.12 * th + 0.085 * calf) +
+        0.014 * th -
+        0.021 * calf +
+        0.014 * Math.exp(-Math.pow((y - 0.246) / 0.045, 2)),
+    );
+  }
+  g.computeVertexNormals();
+  p2Paint(g, p2G(bc, -0.46, 0, 0.76, 1.08));
+  p2Shade(
+    g,
+    (x, y, z) => 1 - 0.1 * Math.exp(-Math.pow((y + 0.282) / 0.017, 2)) - 0.18 * Math.exp(-Math.pow((y + 0.069) / 0.045, 2)),
+  );
+  L.push(g);
+
+  if (ss !== 'stovlar') {
+    g = p2Lathe(
+      [
+        [0.07, -0.434],
+        [0.099, -0.44],
+        [0.104, -0.47],
+        [0.099, -0.5],
+        [0.07, -0.506],
+        [0, -0.506],
+      ],
+      12,
+      8,
+    );
+    p2Paint(g, p2G(p2Mix(bc, '#e6edf5', 0.34), -0.51, -0.43, 0.86, 1.02));
+    L.push(g);
+  }
+}
+function strideBeanie(top, col) {
+  const crown = p2Lathe(
+    [
+      [0.27, 0.018],
+      [0.305, 0.086],
+      [0.293, 0.174],
+      [0.255, 0.237],
+      [0.177, 0.29],
+      [0.074, 0.322],
+      [0, 0.325],
+    ],
+    64,
+    12,
+  );
+  const p = crown.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const t = p2S(0.07, 0.33, p.getY(i));
+    const rib = 1 + 0.026 * Math.cos(16 * Math.atan2(p.getX(i), p.getZ(i)));
+    p.setX(i, p.getX(i) * rib - 0.089 * t);
+    p.setZ(i, p.getZ(i) * rib - 0.123 * t);
+  }
+  crown.computeVertexNormals();
+  p2Paint(crown, p2G(col, 0.04, 0.32, 0.72, 1.14));
+  p2Shade(
+    crown,
+    (x, y, z) =>
+      1 +
+      0.065 * Math.cos(10 * Math.atan2(x + 0.056 * p2S(0.07, 0.33, y), z + 0.106 * p2S(0.07, 0.33, y))) -
+      0.22 * p2S(0.26, 0.32, y),
+  );
+  const fold = p2Lathe(
+    [
+      [0.26, -0.055],
+      [0.301, -0.059],
+      [0.332, -0.036],
+      [0.333, 0.027],
+      [0.322, 0.066],
+      [0.293, 0.079],
+      [0.271, 0.062],
+    ],
+    80,
+    10,
+  );
+  p2Paint(fold, p2G(col, -0.055, 0.075, 0.69, 1.15));
+  p2Rib(fold, 40, 0.016, 0.155);
+  const welt = new T.TorusGeometry(0.331, 0.008, 5, 64);
+  welt.rotateX(Math.PI / 2);
+  welt.translate(0, 0.048, 0);
+  p2Paint(welt, p2G('#ffe1a0', 0.037, 0.057, 0.78, 1.03));
+  const tag = p2Ball(1, 0.052, 0.044, 0.014, 10, 6);
+  tag.translate(0, 0.003, 0.335);
+  tag.rotateY(-0.74);
+  p2Paint(tag, p2G('#76422a', -0.04, 0.04, 0.65, 1.2));
+  const pin = p2Ball(1, 0.021, 0.021, 0.008, 8, 6);
+  pin.translate(0, 0.004, 0.35);
+  pin.rotateY(-0.74);
+  p2Paint(pin, p2G('#ffd780', -0.02, 0.02, 0.72, 1.1));
+  const pom = p2Ball(0.093, 1.04, 0.94, 1, 14, 9);
+  pom.translate(-0.093, 0.35, -0.124);
+  p2Paint(pom, p2G(p2Mix(col, '#fff4d6', 0.55), 0.26, 0.43, 0.65, 1.12));
+  for (const q of [crown, fold, pom, welt, tag, pin]) {
+    q.rotateX(-0.2);
+    q.translate(0, 0.222, -0.015);
+    top.push(q);
+  }
+}
+function strideArm(L, sleeve, cuff, skin, wide, bands, side, X) {
+  const AP = [
+    [0, 0.105],
+    [0.055, 0.087],
+    [0.084, 0.055],
+    [0.099, 0.003],
+    [0.094, -0.048],
+    [0.083, -0.101],
+    [0.069, -0.145],
+    [0.073, -0.158],
+    [0.064, -0.18],
+    [0.065, -0.202],
+    [0.078, -0.217],
+    [0.079, -0.238],
+    [0.076, -0.26],
+    [0.066, -0.286],
+    [0.077, -0.294],
+    [0.068, -0.31],
+  ];
+  let g = p2Lathe(bands ? p2Rows(AP, p2Edges([-0.1, -0.22], 0.024)) : AP, 12, 0);
+  const base = p2G(sleeve, -0.35, 0.08, 0.8, 1.05);
+  p2Paint(
+    g,
+    bands
+      ? (x, y, z, c) => {
+          base(x, y, z, c);
+          if (Math.abs(y + 0.1) < 0.024 || Math.abs(y + 0.22) < 0.024)
+            c.lerp(bands, 1).multiplyScalar(0.86 + 0.18 * p2S(-0.35, 0.08, y));
+        }
+      : base,
+  );
+  {
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      let y = p.getY(i);
+      p.setX(i, p.getX(i) + side * 0.054 * p2S(0.08, -0.16, y));
+      p.setZ(i, p.getZ(i) * (0.94 + 0.16 * p2S(-0.13, 0.02, y)));
+    }
+    if (wide) g.scale(1 + wide * 10, 1, 1 + wide * 10);
+    g.computeVertexNormals();
+    p2Shade(
+      g,
+      (x, y, z) =>
+        1 - 0.15 * Math.exp(-Math.pow((y + 0.185) / 0.018, 2)) - 0.23 * p2S(-0.2, -0.3, y) - 0.2 * p2S(0.01, -0.08, x * side),
+    );
+  }
+  L.push(g);
+  g = p2Lathe(
+    [
+      [0.06, -0.298],
+      [0.073, -0.302],
+      [0.077, -0.33],
+      [0.073, -0.357],
+      [0.06, -0.361],
+    ],
+    14,
+    6,
+  );
+  g.translate(side * 0.054, 0, 0);
+  p2Paint(g, p2G(cuff, -0.36, -0.3, 0.92, 1));
+  L.push(g);
+  g = p2Ball(0.065, 0.79, 1.12, 1.02, 12, 10);
+  g.translate(side * 0.054, -0.406, 0.003);
+  p2Paint(g, p2G(skin, -0.49, -0.34, 0.86, 1.12));
+  p2Shade(g, (x, y) => 1 - 0.34 * p2S(-0.41, -0.35, y));
+  L.push(g);
+  g = p2Ball(0.03, 1, 1.15, 1, 8, 6);
+  g.translate(side * 0.029, -0.389, 0.049);
+  p2Paint(g, p2G(skin, -0.44, -0.37, 0.9, 1.02));
+  (X || L).push(g);
+}
+function strideCollar(X) {
+  const put = (g, c, y, h) => {
+    p2Paint(g, p2G(c, y - h, y + h, 0.64, 1.12));
+    X.push(g);
+  };
+  for (let i = 0; i < 2; i++) {
+    const g = new T.TorusGeometry(0.181 - i * 0.009, 0.046, 8, 28);
+    g.rotateX(Math.PI / 2);
+    g.scale(1.09, 1, 0.95);
+    g.rotateZ(i ? 0.13 : -0.11);
+    g.translate(0, 1.083 + i * 0.046, -0.007);
+    put(g, i ? '#39817e' : '#246463', 1.09 + i * 0.044, 0.048);
+  }
+}
+function stridePack(S) {
+  const X = [];
+  const put = (g, c, y, h) => {
+    p2Paint(g, p2G(c, y - h, y + h, 0.64, 1.12));
+    X.push(g);
+  };
+  for (const s of [-1, 1]) {
+    let g = S.strip(0.72, 1.106, 0.013, s * 0.72 - 0.108, s * 0.72 + 0.108, 3);
+    put(g, '#73422a', 0.91, 0.19);
+    g = S.strip(0.94, 0.985, 0.018, s * 0.72 - 0.112, s * 0.72 + 0.112, 3);
+    put(g, '#ffbe54', 0.96, 0.025);
+  }
+  const straps = X.splice(0);
+  const pad = (x, y, z, w, h, d, c) => {
+    let g = p2Ball(1, 1, 1, 1, 16, 10),
+      p = g.attributes.position;
+    for (let i = 0; i < p.count; i++)
+      for (let j = 0; j < 3; j++) {
+        let v = p.array[i * 3 + j];
+        p.array[i * 3 + j] = Math.sign(v) * Math.pow(Math.abs(v), 0.52);
+      }
+    g.computeVertexNormals();
+    g.scale(w, h, d);
+    g.translate(x, y, z);
+    put(g, c, y, h);
+  };
+  pad(0, 0.866, -0.228, 0.189, 0.171, 0.098, '#74452f');
+  pad(0, 0.857, -0.249, 0.174, 0.144, 0.097, '#226362');
+  pad(0, 0.953, -0.287, 0.181, 0.078, 0.073, '#ad6237');
+  pad(0, 0.867, -0.35, 0.028, 0.074, 0.016, '#613a2a');
+  const patch = p2Compass({ z: () => 0.365 });
+  patch.translate(0, -0.844, 0);
+  patch.scale(0.49, 0.49, 1);
+  patch.translate(0, 0.953, 0);
+  X.push(patch);
+  pad(0, 0.86, -0.369, 0.022, 0.021, 0.009, '#ffcc6c');
+  for (const side of [-1, 1]) pad(0.155 * side, 0.833, -0.259, 0.045, 0.081, 0.065, '#975634');
+
+  const group = new T.Group();
+  p2Mesh(group, straps, 0);
+  const bag = p2Mesh(group, X, 0);
+  return { group, bag };
+}
+function strideScarf(parent) {
+  const X = [];
+  const put = (g, c, y, h) => {
+    p2Paint(g, p2G(c, y - h, y + h, 0.64, 1.12));
+    X.push(g);
+  };
+  // Folded knitted end over one shoulder, with a woven stripe.
+  for (let j = 0; j < 3; j++) {
+    const lo = [0, 0.78, 0.85][j],
+      hi = [0.78, 0.85, 1][j];
+    const g = new T.LatheGeometry(
+      Array.from({ length: 10 }, (_, i) => new T.Vector2(0.055, lo + ((hi - lo) * i) / 9)),
+      12,
+    );
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getY(i),
+        x = p.getX(i),
+        z = p.getZ(i);
+      p.setXYZ(
+        i,
+        -0.111 - 0.143 * t + x * (1 - 0.18 * t),
+        1.136 - 0.21 * t * t + 0.36 * x,
+        -0.137 - 0.29 * t + 0.04 * t * t + z * 0.26 + 0.24 * x,
+      );
+    }
+    g.computeVertexNormals();
+    put(g, j === 1 ? '#efbd65' : '#338780', 1.02, 0.16);
+  }
+  const m = p2Mesh(parent, X, 0);
+  const a = m.geometry.attributes.position,
+    p = a.array.slice(),
+    weight = new Float32Array(a.count);
+  for (let i = 0; i < a.count; i++) weight[i] = p2S(0.14, 0.408, -a.getZ(i));
+  a.setUsage(T.DynamicDrawUsage);
+  return (f, b) => {
+    for (let i = 0; i < a.count; i++) {
+      const u = weight[i];
+      a.setXYZ(i, p[i * 3] + 0.044 * f * u, p[i * 3 + 1] + 0.035 * b * u, p[i * 3 + 2] - 0.019 * b * u);
+    }
+    a.needsUpdate = true;
+  };
+}
+function strideBind(r, ts) {
+  r.pack = stridePack(ISL.stride.surface());
+  pb.add(r.pack.group);
+  r.pack.group.visible = false;
+  if (ts === 'jacka') r.scarf = strideScarf(r.torso);
+  limbs.forEach(strideRig);
+  r.flap = strideSpring(155, 10);
+  r.lift = strideSpring(365, 17);
+  r.load = strideSpring(740, 32);
+  r.sway = strideSpring(445, 26);
+}
+// Bounded integration keeps the cloth stable when the device misses frames.
+function strideSpring(k, d) {
+  let v = 0,
+    x = 0;
+  return (goal, dt) => {
+    if (!dt) {
+      x = v = 0;
+      return 0;
+    }
+    while (dt > 0) {
+      const t = Math.min(dt, 1 / 120);
+      v += ((goal - x) * k - d * v) * t;
+      x += v * t;
+      dt -= t;
+    }
+    return x;
+  };
+}
+function strideStep(dt, moving) {
+  const r = PIP2.refs;
+  if (!r || !r.p2Style) return;
+  const bag = r.pack.group;
+  bag.visible = !!(state.isle.tools && state.isle.tools.bag);
+  const yaw = pip.rotation.y,
+    dyaw = yaw - (r.yaw ?? yaw);
+  r.yaw = yaw;
+  const blocked =
+    reduced ||
+    dressing ||
+    riding() ||
+    riding2() ||
+    enSleep ||
+    work ||
+    GO.hold ||
+    HR.busy ||
+    SL.swim ||
+    SL.dive ||
+    SL.fly ||
+    SCO.on ||
+    ferryBusy() ||
+    !r.torso.visible ||
+    Math.abs(pb.rotation.x) > 0.05;
+  if (blocked) {
+    if (!r.active) return;
+    // Give tools, beds, rides and the rain suit the undeformed bind pose.
+    r.active = false;
+    pb.position.x = 0;
+    r.hg.position.x = r.hg.position.z = 0;
+    r.hg.rotation.set(0, 0, 0);
+    r.torso.position.set(0, 0, 0);
+    r.torso.rotation.set(0, 0, 0);
+    bag.position.set(0, 0, 0);
+    bag.rotation.set(0, 0, 0);
+    r.pack.bag.position.set(0, 0, 0);
+    r.pack.bag.rotation.z = 0;
+    for (const l of limbs) {
+      l.bend(0, 0, 0);
+      if (l.arm) {
+        l.g.position.set(-l.s * 0.211, 1.042, 0);
+        l.g.rotation.z = -l.s * 0.14;
+      }
+    }
+    if (r.scarf) r.scarf(0, 0);
+    for (const fn of [r.flap, r.lift, r.load, r.sway]) fn(0, 0);
+    return;
+  }
+  r.active = true;
+  stridePose(r, moving);
+  bag.position.copy(r.torso.position);
+  bag.rotation.copy(r.torso.rotation);
+  const turn = Math.max(-1, Math.min(1, (Math.atan2(Math.sin(dyaw), Math.cos(dyaw)) * 0.11) / Math.max(0.001, dt)));
+  const step = moving ? Math.cos(22 * pipWalk - 0.44) : 0,
+    tw = r.torso.rotation.y * 8;
+  dt = Math.min(0.08, dt);
+  if (r.scarf) r.scarf(r.flap(tw - turn, dt), r.lift(step, dt));
+  if (bag.visible) {
+    const l = r.load(step, dt),
+      s = r.sway(tw + 0.55 * turn, dt);
+    r.pack.bag.rotation.z = 0.048 * s;
+    r.pack.bag.position.set(0.053 * s, 0.014 * l, -0.008 * Math.abs(l));
+  }
+}
+// Deform continuous sleeves and trousers using smooth weights across two joints.
+function strideRig(l) {
+  const g = l.g.children[0].geometry,
+    a = g.attributes.position,
+    n = g.attributes.normal;
+  a.setUsage(T.DynamicDrawUsage);
+  n.setUsage(T.DynamicDrawUsage);
+  const p = a.array.slice(),
+    v = n.array.slice(),
+    w = new Float32Array(p.length),
+    joint = l.arm ? 0.192 : 0.258,
+    end = l.arm ? 0.35 : 0.516;
+  for (let i = 0; i < p.length; i += 3) {
+    const y = -p[i + 1],
+      b = p2S(joint - 0.06, joint + 0.06, y),
+      c = p2S(end - 0.066, end + 0.004, y);
+    w[i] = 1 - b;
+    w[i + 1] = b - c;
+    w[i + 2] = c;
+  }
+  l.bend = (A, B, C) => {
+    const ca = Math.cos(A),
+      sa = Math.sin(A),
+      cb = Math.cos(B),
+      sb = Math.sin(B),
+      cc = Math.cos(C),
+      ss = Math.sin(C);
+    const by = joint * (cb - ca),
+      bz = joint * (sb - sa),
+      cy = by + end * (cc - cb),
+      cz = bz + end * (ss - sb);
+    for (let i = 0; i < p.length; i += 3) {
+      const f = w[i],
+        h = w[i + 1],
+        k = w[i + 2],
+        co = ca * f + cb * h + cc * k,
+        si = sa * f + sb * h + ss * k;
+      a.array[i + 1] = co * p[i + 1] - si * p[i + 2] + by * h + cy * k;
+      a.array[i + 2] = co * p[i + 2] + si * p[i + 1] + bz * h + cz * k;
+      // At the hip the cloth follows the pelvis under the jacket, then releases into the thigh.
+      if (!l.arm && a.array[i + 1] > -0.14) {
+        const t = p2S(-0.14, -0.012, a.array[i + 1]),
+          z = a.array[i + 2];
+        a.array[i + 2] = z + (Math.min(0.083, Math.max(-0.083, z)) - z) * t;
+        a.array[i] = p[i] * (1 - 0.29 * t);
+      } else a.array[i] = p[i];
+      n.array[i + 1] = co * v[i + 1] - si * v[i + 2];
+      n.array[i + 2] = co * v[i + 2] + si * v[i + 1];
+    }
+    if (!l.arm) {
+      const boot = WEAR.pip.boots?.[l.s > 0 ? 1 : 0];
+      if (boot) {
+        boot.rotation.x = C;
+        boot.position.set(0, cy, cz);
+      }
+    }
+    a.needsUpdate = n.needsUpdate = true;
+  };
+  l.g.children[0].frustumCulled = false;
+}
+function stridePose(r, w) {
+  const t = time,
+    h = r.hg,
+    phase = pipWalk * 11,
+    breath = Math.sin(t * 2.7),
+    twist = w ? 0.115 * Math.cos(phase - 0.18) : 0.025 * breath;
+  const hip = w ? 0.599 - 0.02 * Math.cos(2 * phase - 0.44) : 0.624 + 0.005 * breath;
+  pb.position.set(w ? 0.019 * Math.sin(phase) : 0.014, (hip - 0.64) * pb.scale.y, 0);
+  pb.rotation.set(0, 0, 0);
+  const core = r.torso;
+  core.rotation.set(w ? 0.084 : 0.022, twist, w ? 0.036 * Math.sin(phase) : -0.029);
+  core.position.set(core.rotation.z * 0.86, 0, -core.rotation.x * 0.69);
+  h.position.x = -core.rotation.z * 0.46;
+  h.position.z = core.rotation.x * 0.6;
+  h.rotation.set(
+    -0.145 + (w ? 0.026 * Math.sin(2 * phase - 0.45) : 0.018 * breath),
+    0.1 * Math.sin(t * 1.35) + twist * 0.19,
+    0.028 * Math.sin(t * 1.65),
+  );
+  for (const l of limbs) {
+    l.g.rotation.x = 0;
+    if (l.arm) {
+      const side = -l.s,
+        drive = w ? side * Math.cos(phase - 0.23) : 0;
+      l.g.position.z = 0.029 - twist * side * 0.2;
+      l.g.position.y = 1.042 + side * core.rotation.z * 0.21;
+      l.g.rotation.z = side * (0.178 + 0.035 * drive);
+      const upper = 0.21 + drive * 0.45 + 0.035 * breath,
+        lower = upper - (w ? 0.65 - 0.185 * drive : 0.42 + side * 0.083);
+      l.bend(upper, lower, lower + 0.134);
+      continue;
+    }
+    // Equal-length links solved from a planted ankle. Heel rises during swing, toes lift on approach.
+    let f = (phase / (Math.PI * 2) + (l.s > 0 ? 0 : 0.5)) % 1,
+      q = Math.max(0, (f - 0.5) * 2),
+      swing = Math.sin(q * Math.PI),
+      z = w ? (f < 0.5 ? 0.22 - 0.88 * f : -0.22 + 0.44 * q - 0.14 * Math.sin(q * 2 * Math.PI)) : l.s * 0.042;
+    const foot = w ? 0.32 * swing * Math.cos(q * Math.PI) : 0;
+    const rise = w ? 0.072 * swing * swing + 0.21 * Math.max(0, Math.sin(foot)) + 0.123 * Math.max(0, -Math.sin(foot)) : 0;
+    const dy = hip - 0.126 - rise,
+      bend = Math.acos(Math.min(1, Math.hypot(dy, z) / 0.516)),
+      aim = -Math.atan2(z, dy);
+    l.bend(aim - bend, aim + bend, foot);
+  }
+}
