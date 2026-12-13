@@ -57,10 +57,12 @@ const fs = require('fs');
   const text = await run('peExport()'); fs.writeFileSync(path.join(__dirname, '..', 'build', 'edit-place.txt'), text);
   r = await run('(() => { const P = {}; new Function("PLACE", peExport().replace(/^\\/\\/\\/\\/.*$/mg, ""))(P); return JSON.stringify(P) === JSON.stringify(PLACE_DRAFT); })()');
   if (!r) bad.push('export does not round-trip: ' + text.slice(0, 300));
+  const pre = await run("localStorage.getItem(\"pips-place-draft\")");
   // a reload keeps the draft, and the stamps grow again
   await open('?edit=1');
-  r = await run('({ d: PLACE_DRAFT.m1 && PLACE_DRAFT.m1.s.length, st: nodes.filter((n) => n.src === "stamp" && n.area === "m1").length })');
-  if (!r.d || r.st !== r.d) bad.push('reload: ' + JSON.stringify(r));
+  /* the areas fill over several frames (jobs.js): give the stamps time to grow on a slow software renderer */
+  for (let t = 0; t < 20; t++) { r = await run('({ d: PLACE_DRAFT.m1 && PLACE_DRAFT.m1.s.length, st: nodes.filter((n) => n.src === "stamp" && n.area === "m1").length })'); if (r.d && r.st === r.d) break; await p.waitForTimeout(1000); }
+  if (!r.d || r.st !== r.d) bad.push("reload: " + JSON.stringify(r) + " before reload " + String(pre).slice(0, 200));
   // the real game never reads the draft
   await open('?open=1');
   r = await run('({ st: nodes.filter((n) => n.src === "stamp").length, ui: !!document.getElementById("pe") })');

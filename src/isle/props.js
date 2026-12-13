@@ -350,9 +350,10 @@ function propFire(g) {
   for (let k = 0; k < 5; k++) { const a = k * 1.9 + 0.5, e = new T.Mesh(new T.BoxGeometry(0.05, 0.03, 0.05), new T.MeshBasicMaterial({ color: k % 2 ? '#ff8a3c' : '#ffc45a' })); e.position.set(Math.cos(a) * 0.11, 0.04, Math.sin(a) * 0.11); e.rotation.y = a; g.add(e); }
 }
 /* what the bigger campfires add: split-log benches; then a tripod with a pot and a pile of firewood */
+const campBenchLayout = [[1.0, 0.25, 0.3], [-0.2, 1.0, 1.75]];
 function propFireMore(L, lv) {
   let q; const rings = (x, y, z, ry, r, sd) => [[0, r * 0.45, '#d9b27c'], [r * 0.45, r, '#ecca96']].forEach(([a, b, c], k) => { const d = a ? new T.RingGeometry(a, b, 9) : new T.CircleGeometry(b, 9); d.rotateY(Math.PI / 2 + ry); d.translate(x, y, z); L.push(fac(d, prCol(c), sd + k)); });
-  if (lv >= 2) [[1.0, 0.25, 0.3], [-0.2, 1.0, 1.75]].forEach(([x, z, r], k) => {
+  if (lv >= 2) campBenchLayout.forEach(([x, z, r], k) => {
     q = new T.CylinderGeometry(0.14, 0.14, 0.9, 9); q.rotateZ(Math.PI / 2); q.scale(1, 0.8, 1); q.rotateY(r); q.translate(x, 0.24, z); L.push(fac(q, (cx, cy, cz, i) => tone(i % 3 ? '#86592f' : '#9a6a3e', i % 5, 0.4), 1330 + k));
     prBox(L, 0.86, 0.03, 0.2, x, 0.345, z, '#e2bf8a', 1326 + k, { ry: r, t: 0.2 });
     [-1, 1].forEach((s) => { q = new T.CylinderGeometry(0.075, 0.085, 0.16, 7); q.translate(x + Math.cos(r) * s * 0.3, 0.08, z - Math.sin(r) * s * 0.3); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i, 0.4), 1332 + k * 2 + s)); }); });

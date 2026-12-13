@@ -11,7 +11,7 @@ function makeCampArt() {
     g.setAttribute('position',new T.Float32BufferAttribute(v,3));
     pieces.push(fac(g, () => new T.Color(color)));
   }
-  const clay = ['#e1ac79','#f1c48e','#ffd9a1','#efb780','#f7ce98'];
+  const clay = ['#d7ad87','#e5c199','#f2d5ae','#dfb991','#eac69f'];
   add(new T.CylinderGeometry(1.94,1.96,0.014,64),'#ae785c',0,0.003,0);
   function course(r,R,n,offset,colors) {
     for(let i=0;i<n;i++){
@@ -78,13 +78,30 @@ function makeCampArt() {
     }
     add(new T.IcosahedronGeometry(.052),'#ffb317',x,h+.033,z+.018);
   }
+  // Break the outer seam in short patches, leaving entrances and compass tips clear.
+  for(let i=0;i<16;i++){
+    const a=(i+.49)*tau/16, r=1.98+.06*hash(i,811);
+    if(Math.min(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))<.24) continue;
+    for(let k=0;k<6;k++){
+      const angle=a+.11*(hash(i,k+905)-.5);
+      const [x,,z]=polar(angle,r+.09*(hash(k,i+321)-.5),0);
+      const h=.07+.09*hash(i,k+144);
+      if(k<2) add(new T.IcosahedronGeometry(.05,0).scale(1.28,.55,.86).rotateY(angle),
+        k?'#b69b76':'#98735a',x,hAt(x,z)+.017,z);
+      else add(new T.OctahedronGeometry(1).scale(.025,h,.013).rotateZ(.25+.55*hash(k,i)).rotateY(angle+1.57),
+        ['#6b963f','#8fa741','#507b34'][k%3],x,hAt(x,z)+.36*h,z);
+    }
+  }
   // Worn flagstones in the dirt beyond the circular mosaic.
   for(const [a,count] of [[0,6],[Math.PI,5],[Math.PI/2,4]]) {
     for(let i=0;i<count;i++) {
       const d=2.2+i*.45, offset=(i%2 ? -.11 : .11);
       const x=Math.sin(a)*d+Math.cos(a)*offset, z=Math.cos(a)*d-Math.sin(a)*offset;
+      const soil=hAt(x,z);
+      add(new T.CylinderGeometry(.215,.237,.013,10).scale(1.38,1,.87).rotateY(a+.25*Math.sin(i)),
+        '#8c694d',x,soil+.007,z);
       add(p2Lathe([[.206,-.023],[.206,.002],[.185,.019],[.13,.024],[0,.025]],9).scale(1.37,.78+.4*hash(i,a),.84).rotateY(a+.25*Math.sin(i)),
-        ['#ffda9d','#ebbc84','#f8ca8b'][i%3],x,.029,z);
+        ['#e8c599','#d9af83','#e5bf91'][i%3],x,soil+.021,z);
     }
   }
   beds.forEach(([x,z],i)=>bloom(x,z,i));
@@ -101,3 +118,31 @@ function makeCampArt() {
   return () => { if(geo.drawRange.count!==ends[gfxLv]) geo.setDrawRange(0,ends[gfxLv]); };
 }
 const campArtStep=makeCampArt();
+
+// The island omits farm polish.js. Reuse its soft alpha map above paving and
+// flagstones, excluding swimmers, mounted characters and pets with a wander blob.
+function campContacts() {
+  const mat=blobMat.clone();
+  mat.opacity=.48;
+  const make=(w,d)=>{
+    const m=new T.Mesh(blobGeo,mat);
+    m.scale.set(w,1,d); m.renderOrder=1; sc.add(m);
+    return m;
+  };
+  const boots=make(.63,.55), paws=make(.56,.78);
+  const place=(m,actor,allowed)=>{
+    const p=actor.position;
+    m.visible=allowed && actor.visible && Math.abs(p.y)<.22;
+    if(!m.visible) return;
+    const floor=hAt(p.x,p.z);
+    m.visible=floor>-.12;
+    m.position.set(p.x,floor+.063,p.z);
+    m.rotation.y=actor.rotation.y;
+  };
+  return ()=>{
+    const land=!inCave && !inHouse && !inBarn && !inStore && !ED.on && !ferryBusy();
+    place(boots,pip,land && !enSleep && !SL.swim && !SL.dive && !SL.fly && !riding() && !riding2() && !HR.busy);
+    place(paws,dog.g,land && state.pet!=='none' && !WANDER.some(w=>w.on && w.d===dog));
+  };
+}
+const campContactStep=campContacts();

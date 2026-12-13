@@ -414,7 +414,7 @@ function drawSign(s) {
     else { isleIcon(x, t, 36, y, 0.9); x.beginPath(); x.roundRect(66, y - 11, 166, 22, 11); x.fillStyle = '#e6d9c0'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#6e4426'; x.stroke();
       if (got) { x.beginPath(); x.roundRect(68, y - 9, 162 * got / n, 18, 9); x.fillStyle = '#74a857'; x.fill(); } } });
   s.tex.needsUpdate = true; s.fullW = 1.9; s.fullH = 1.9 * H / W;
-  drawSmall(s);
+  if (!s.board) drawSmall(s);
 }
 /* the small sign (Leon: the big one takes too much room): one chip per thing still needed, a picture and how many are left.
    The number turns green once the counter has enough of it. The big picture sign only opens while Pip is paying. */
@@ -433,13 +433,15 @@ const ghostRound = (() => { const c = document.createElement('canvas'); c.width 
   x.fillStyle = 'rgba(236,211,160,0.35)'; x.beginPath(); x.arc(64, 64, 56, 0, 7); x.fill(); x.setLineDash([12, 9]); x.lineWidth = 5; x.strokeStyle = 'rgba(255,246,228,0.95)'; x.stroke();
   return new T.CanvasTexture(c); })();
 function signMake(o) {
-  const g = new T.Group(); g.position.set(o.x, 0, o.z); sc.add(g); part(POST_GEO, g); part(BOARD_GEO, g);
+  const g = new T.Group(); g.position.set(o.x, 0, o.z); sc.add(g); part(POST_GEO, g); if (o.kind !== 'area') part(BOARD_GEO, g);
   g.scale.setScalar(1.3);
   const sp = isleSprite(null, 1); sp.position.y = 2.2; sp.material.opacity = 0; sp.visible = false; g.add(sp);
   const sm = isleSprite(null, 1); sm.position.y = 1.62; g.add(sm);
   const ring = ropeRing(0.55, 0.7); ring.rotation.x = -Math.PI / 2; ring.position.set(o.x, 0.035, o.z); sc.add(ring);
   const ghost = new T.Mesh(o.ghostGeo, new T.MeshBasicMaterial({ map: o.ghostTex, transparent: true, depthWrite: false })); ghost.position.set(o.gx, o.gy == null ? -0.3 : o.gy, o.gz); if (o.gr) ghost.rotation.y = o.gr; sc.add(ghost);
-  const sg = Object.assign(o, { g, sp, sm, ring, ghost, fly: {}, bump: 0, seed: signs.length * 1.7, open: 0, payT: 0 }); signs.push(sg); return sg;
+  const sg = Object.assign(o, { g, sp, sm, ring, ghost, fly: {}, bump: 0, seed: signs.length * 1.7, open: 0, payT: 0 });
+  if (o.kind === 'area') { sg.board = plotPriceBoard(sg); sm.visible = false; }
+  signs.push(sg); return sg;
 }
 /* which signs there should be: an area next to owned land gets a sign at the edge (the whole 3 by 3 block shows dashed in
    the sea), and an area across the water gets a bridge sign once the area its bridge starts from is owned */
@@ -485,7 +487,7 @@ function signWants() {
 const areaGhostGeo = (() => { const g = new T.PlaneGeometry(GS * 3 - 0.6, GS * 3 - 0.6, 12, 12); g.rotateX(-Math.PI / 2); return g; })();
 function isleSigns() {
   const want = signWants();
-  for (let k = signs.length - 1; k >= 0; k--) { const s = signs[k]; if (!want.has(s.key)) { [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); signs.splice(k, 1); } else want.delete(s.key); }
+  for (let k = signs.length - 1; k >= 0; k--) { const s = signs[k]; if (!want.has(s.key)) { [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); disposePlotSign(s); signs.splice(k, 1); } else want.delete(s.key); }
   want.forEach((w, key) => {
     const A = w.A;
     if (w.kind === 'area') { const [ni, nj, a, b] = w.at, x = w.at[4] != null ? w.at[4] : ni * GS + a * (GS / 2 - 0.85) + (b ? 0.9 : 0), z = w.at[4] != null ? w.at[5] : nj * GS + b * (GS / 2 - 0.85) + (a ? 0.9 : 0);
@@ -506,8 +508,19 @@ function signStep(s, dt) {
   /* open (big, with the progress) while pieces are flying in, small again a moment after */
   s.open += ((s.payT > 0 ? 1 : 0) - s.open) * Math.min(1, dt * 7); const o = s.open, e = o * o * (3 - 2 * o);
   s.sp.visible = o > 0.02; s.sp.material.opacity = e; s.sp.scale.set(s.fullW * (0.55 + 0.45 * e), s.fullH * (0.55 + 0.45 * e), 1); s.sp.position.y = 1.7 + 0.5 * e + s.bump * 0.12;
-  s.sm.material.opacity = 1 - e; s.sm.visible = o < 0.98; s.sm.position.y = 1.62 + (reduced ? 0 : Math.sin(time * 2 + s.seed) * 0.03);
-  if (signSmallKey(s) !== s.smKey) drawSmall(s);
+  if (s.board) {
+    const near = 1 - smoothstep(1.7, 3.3, Math.hypot(pip.position.x - s.x, pip.position.z - s.z));
+    s.sm.material.opacity = (1 - e) * near;
+    s.sm.visible = s.sm.material.opacity > .02;
+    if (s.sm.visible) {
+      // Let the temporary gear hint above Pip clear the resource counts.
+      s.sm.position.x = GE.bub ? clamp(s.x - pip.position.x, -.5, .5) : 0;
+      if (plotStatusKey(s) !== s.smKey) plotStatus(s);
+    }
+  } else {
+    s.sm.material.opacity = 1 - e; s.sm.visible = o < 0.98; s.sm.position.y = 1.62 + (reduced ? 0 : Math.sin(time * 2 + s.seed) * 0.03);
+    if (signSmallKey(s) !== s.smKey) drawSmall(s);
+  }
   s.ghost.material.opacity = 0.55 + (reduced ? 0 : Math.sin(time * 2.4 + s.seed) * 0.25);
   if (s.kind === 'bridge') bridgePart(s, dt);
   if (rising || building || jobBusy() || giveT > 0 || Math.hypot(pip.position.x - s.x, pip.position.z - s.z) > 0.85) return;
@@ -526,7 +539,7 @@ function signStep(s, dt) {
     if (signFull(s) && !rising && !building && signs.includes(s)) isleBuy(s); }, 0.3);
 }
 function isleBuy(s) {
-  delete state.isle.paid[s.key]; [s.g, s.ring, s.ghost].forEach((m) => sc.remove(m)); signs.splice(signs.indexOf(s), 1);
+  delete state.isle.paid[s.key]; [s.g, s.ring, s.ghost].forEach((m) => sc.remove(m)); disposePlotSign(s); signs.splice(signs.indexOf(s), 1);
   if (s.kind === 'area') areaRise(s.A); else if (s.kind === 'lift') { loopBuy(s); liftOwn(s.A); } else if (s.kind === 'seal') sealOpen(s.m); else if (s.kind === 'key') s.K.open(); else if (!peopleBuy(s)) bridgeBuild(s.A, false);
   signs.forEach(drawSign); save();
 }

@@ -209,7 +209,7 @@ function islandShaders() {
       float yard=1.-smoothstep(1.7,3.8,length(wp.xz));
       vec3 bounce=mix(vec3(.32,.54,.27),vec3(.98,.56,.27),yard);
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce*(.05+.19*low)*(1.-max(0.,wn.y))*uIslandLight.x;
-      vec3 flame=vec3(0.,.61,0.)-wp;
+      vec3 flame=uCampFlame-wp;
       float d2=dot(flame,flame);
       float fire=(.23+.77*max(dot(flame,wn)*inversesqrt(d2+.001),0.))*(1.-smoothstep(.15,14.,d2))/(.86+.44*d2);
       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.42,.105)*fire*uIslandLight.y;
@@ -277,7 +277,14 @@ function cinemaStep() {
   const outside=!inCave && !inHouse && !inBarn && !inStore && !ED.on;
   const day=(1-nightAmt)*(1-.68*rainAmt-.5*snowAmt);
   const t=reduced?0:time;
-  cinema.light.value.set(day,(.29+nightAmt*1.65)*(.96+.04*Math.sin(t*7)),t,+outside);
+  // The light follows the actual flame and disappears with the unbuilt camp.
+  const source=campFlame.f;
+  islandStudio.uCampFlame.value.copy(campFlame.g.position).add(source.position);
+  islandStudio.uCampFlame.value.y+=.31;
+  const dusk=smoothstep(.43,.62,dayFrac())*(1-smoothstep(.88,.97,dayFrac()));
+  const strength=islandFinish.lighting ? .34+.85*dusk+1.37*nightAmt : .29+1.65*nightAmt;
+  const pulse=1+.048*Math.sin(t*7)+.025*Math.sin(t*11);
+  cinema.light.value.set(day,campLit()?strength*pulse:0,t,+outside);
   meadowWind.value.set(WIND.x,WIND.z,t,reduced || !outside || season==='winter' ? 0 : .3+.7*WIND.g);
   cinema.bank(outside); cinema.lamps(outside);
   islandLightStep(day,outside);
@@ -420,7 +427,8 @@ function islandContacts() {
   }
   return ()=>{
     const nearby=nodes.filter(n=>Math.abs(n.x)<6 && Math.abs(n.z)<6 && LOOK_R[n.kind]);
-    const next=nearby.map(n=>n.st==='ready'?n.seed:'-').join(',');
+    const tent=campShow('tent'), kennel=campShow('kennel') && !!HAS.h5, crate=campShow('crate');
+    const next=[tent,kennel,crate,campLit(),...nearby.map(n=>n.st==='ready'?n.seed:'-')].join(',');
     if(next===key) return;
     key=next; data.fill(0);
     for(const n of nearby) if(n.st==='ready') {
@@ -429,14 +437,14 @@ function islandContacts() {
       stamp(n.x,n.z,.83*r,.79*r,1,1);
       if(islandFinish.lighting && n.kind==='tree') stamp(n.x,n.z,2.4*r,2.22*r,0,0,.96);
     }
-    stamp(TENT.x,TENT.z,1.85,1.53,.81,.74);
-    stamp(KENNEL.x,KENNEL.z,1,.93,.87,.7);
-    stamp(3.3,-4.55,1.83,.87,.87,.58);
+    if(tent) stamp(TENT.x,TENT.z,1.85,1.53,.81,.74);
+    if(kennel) stamp(KENNEL.x,KENNEL.z,1,.93,.87,.7);
+    if(crate) stamp(STORE.x,STORE.z,1.83,.87,.87,.58);
     if(islandFinish.lighting) {
-      stamp(TENT.x,TENT.z,2.32,1.96,0,0,0,.94);
-      stamp(KENNEL.x,KENNEL.z,1.48,1.31,0,0,0,.91);
-      stamp(3.3,-4.55,2.28,1.43,0,0,0,.91);
-      for(const [x,z] of [[-4.74,-2.36],[-.81,-4.58],[4.62,-3.81]]) stamp(x,z,.43,.38,0,0,0,.95);
+      if(tent) stamp(TENT.x,TENT.z,2.32,1.96,0,0,0,.94);
+      if(kennel) stamp(KENNEL.x,KENNEL.z,1.48,1.31,0,0,0,.91);
+      if(crate) stamp(STORE.x,STORE.z,2.28,1.43,0,0,0,.91);
+      if(campLit()) for(const [x,z] of [[-4.74,-2.36],[-.81,-4.58],[4.62,-3.81]]) stamp(x,z,.43,.38,0,0,0,.95);
     }
     tex.needsUpdate=true;
   };
