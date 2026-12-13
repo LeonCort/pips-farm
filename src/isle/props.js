@@ -254,7 +254,11 @@ function propStumpGeo() {
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
-  if (kind === 'palm') {
+  if (kind === 'palm' && !palmPrev) {
+    /* Sun Lagoon's palm (palm.js, the 2026-12-13 art pass): a tapered trunk with leaf scars, a crown of folded fronds */
+    const r = palmBuild(s, tier, W, C); base = '#4f9a3c'; y0 = r.y0; y1 = r.y1;
+  } else if (kind === 'palm') {
+    /* ?art=previous: the first palm, kept for comparison */
     /* a palm on Sun Lagoon's sand (Leon, 2026-11-30): a ringed trunk that leans and curves, a crown of long drooping
        fronds, and coconuts under them. Taller with a better axe's tier, like every tree */
     const h = tier >= 2 ? 1.9 : 1.6, lean = 0.28 + hash(s, 3) * 0.2, ph = hash(s, 4) * 6.283, cx = Math.cos(ph), cz = Math.sin(ph), at = (b) => [cx * lean * b * b, h * b, cz * lean * b * b];
@@ -324,7 +328,8 @@ function propTree(kind, s, tier) {
     W.push(fac(root.rotateY(a),'#815234',s+j));
   }
   part(islandUV(prJoin(W)), g).material = islandMaterial('wood');
-  const m = part(fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (pine) m.userData.pine = 1; leafs.push(m);
+  const own = kind === 'palm' && !palmPrev; /* the new palm paints its own crown: tops, undersides and tips (palm.js) */
+  const m = part(own ? prJoin(C) : fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (own) m.userData.keep = 1; /* the season repaint leaves it be (engine/sky.js) */ if (pine) m.userData.pine = 1; leafs.push(m);
   return g;
 }
 /* what Pip carries: a log with bark, cut ends and a twig stub; a chiselled stone */

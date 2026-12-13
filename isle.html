@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213162757">
+<meta name="app-ver" content="20261213174803">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2458,6 +2458,86 @@ function crownMaterial() {
   crownMaterial.shared=m;
   return m;
 }
+/* ---------- Sun Lagoon's palms, rebuilt (Leon 2026-12-13, the Sun Lagoon art pass) ----------
+   The first palm (2026-11-30) was seven stacked cylinders and eight broad ribbon fronds: next to Codex's folded berry
+   bushes and the woodland it read as cut paper. This one keeps what the game relies on (the seeded lean and its curve,
+   the tier heights 1.6 / 1.9, the pivot and footprint at the origin, one wood mesh and one crown mesh per tree, so felling,
+   regrowth, sway and the 1.55x big palm on Coconut Isle work as before) and builds:
+   - a trunk as one tapered tube along the same curve, with a flared foot, old leaf scars as uneven rings, and a few
+     dry leaf bases (the "boot") under the crown; coconuts tucked in under the fronds;
+   - a crown of three ages: young fronds standing up, broad arching middle ones, and a few old ones drooping. Each frond
+     is a rachis with a folded central ridge and leaflets in groups along it (uneven splits, gaps of sky between them),
+     tapering to the tip. Tops are sunlit green with restrained yellow-green tips, undersides a shaded blue-green.
+   Everything is built once per palm from its seed (no per-frame geometry). On Low the fronds get fewer, wider leaflets. */
+const palmPrev = new URLSearchParams(location.search).get('art') === 'previous'; /* ?art=previous keeps the first palm for comparison */
+function palmBuild(s, tier, W, C) {
+  const h = tier >= 2 ? 1.9 : 1.6, lean = 0.28 + hash(s, 3) * 0.2, ph = hash(s, 4) * 6.283, cx = Math.cos(ph), cz = Math.sin(ph);
+  const at = (b) => [cx * lean * b * b, h * b, cz * lean * b * b], tan = (b) => { const v = [2 * cx * lean * b, h, 2 * cz * lean * b], l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const low = typeof gfxLow !== 'undefined' && gfxLow;
+  /* the trunk: rings along the curve, each a little off round, with scar grooves every ~11 cm */
+  const K = low ? 12 : 20, S = 8, pos = [], col = [], idx = [];
+  const bark = new T.Color('#a2825e'), barkTop = new T.Color('#9a8f7c'), scar = new T.Color('#6a4b32'), foot = new T.Color('#8a6a48'), tmp = new T.Color();
+  for (let k = 0; k <= K; k++) {
+    const b = k / K, P = at(b), Tn = tan(b), sc = (b * h) / 0.11 + hash(s, 9) * 3, f = sc - Math.floor(sc), groove = f < 0.22 ? 1 - f / 0.22 : 0;
+    let Bx = Tn[1] * 0 - Tn[2] * 0, By = Tn[2] * 1 - Tn[0] * 0, Bz = Tn[0] * 0 - Tn[1] * 1; /* cross(T, x) */
+    { const l = Math.hypot(Bx, By, Bz) || 1; Bx /= l; By /= l; Bz /= l; }
+    const Nx = By * Tn[2] - Bz * Tn[1], Ny = Bz * Tn[0] - Bx * Tn[2], Nz = Bx * Tn[1] - By * Tn[0];
+    const r0 = 0.062 + 0.03 * (1 - b) + 0.075 * Math.pow(1 - b, 7);
+    for (let j = 0; j < S; j++) {
+      const th = j / S * 6.283, ca = Math.cos(th), sa = Math.sin(th);
+      const r = r0 * (1 - 0.09 * groove + 0.04 * Math.sin(th * 2 + b * 7 + s) + 0.05 * Math.pow(1 - b, 7) * Math.cos(th * 4 + ph));
+      pos.push(P[0] + (Nx * ca + Bx * sa) * r, P[1] + (Ny * ca + By * sa) * r - (k === 0 ? 0.04 : 0), P[2] + (Nz * ca + Bz * sa) * r);
+      tmp.copy(bark).lerp(barkTop, b * 0.8).lerp(foot, Math.pow(1 - b, 5) * 0.8).lerp(scar, groove * (0.55 + 0.3 * hash(k, j + s)));
+      tmp.multiplyScalar(0.92 + 0.14 * hash(k * 13 + j, s)); col.push(tmp.r, tmp.g, tmp.b);
+    }
+  }
+  for (let k = 0; k < K; k++) for (let j = 0; j < S; j++) { const a = k * S + j, b = k * S + (j + 1) % S, c = a + S, d = b + S; idx.push(a, c, b, b, c, d); }
+  let g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals(); g = g.toNonIndexed(); W.push(g);
+  const top = at(1), Tt = tan(1);
+  /* the boot: dry old leaf bases round the top of the trunk */
+  for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + hash(s, k + 90) * 0.5, b = 0.86 + hash(s, k + 91) * 0.1, P = at(b), q = new T.ConeGeometry(0.04, 0.15, 4, 1, true);
+    q.translate(0, -0.1, 0); q.rotateX(-0.5 - hash(s, k + 92) * 0.3); q.rotateY(-a + Math.PI / 2); q.translate(P[0] + Math.cos(a) * 0.07, P[1] + 0.07, P[2] + Math.sin(a) * 0.07);
+    W.push(fac(q, (x, y, z, i) => tone(i % 2 ? '#6e5a44' : '#86705a', k + i, 0.3), s + 95 + k)); }
+  /* coconuts, tucked under the crown on the side away from the lean */
+  const nN = 2 + Math.floor(hash(s, 41) * 3);
+  for (let k = 0; k < nN; k++) { const a = ph + Math.PI + (k - (nN - 1) / 2) * 0.9 + hash(s, k + 42) * 0.3, q = ico(0.07 + hash(s, k + 43) * 0.012, 1, s + 40 + k, 0.006); q.scale(1, 1.12, 1);
+    q.translate(top[0] + Math.cos(a) * 0.1, top[1] - 0.11 - hash(s, k + 44) * 0.05, top[2] + Math.sin(a) * 0.1); W.push(fac(q, (x, y, z, i) => tone(k % 3 === 1 ? '#7d8a3a' : '#6a4a2a', i, 0.25), s + 40 + k)); }
+  /* the crown */
+  const P = [], CL = [], green = new T.Color('#4f9a3c'), tipC = new T.Color('#b8cf5a'), under = new T.Color('#2f6650'), oldC = new T.Color('#7f9a40'), oldTip = new T.Color('#b9a650'), youngC = new T.Color('#7fbe48'), c1 = new T.Color(), c2 = new T.Color();
+  const tri = (a, b, c, cTop, cBot) => { P.push(...a, ...b, ...c); CL.push(cTop); P.push(...a, ...c, ...b); CL.push(cBot); }; /* both faces: the underside its own colour */
+  const nF = 13 + Math.floor(hash(s, 50) * 3);
+  for (let f = 0; f < nF; f++) {
+    const age = f < 3 ? 0 : f < nF - 2 ? 1 : 2; /* 0 young, 1 middle, 2 old */
+    const a = (age === 0 ? f * 2.1 : f * 2.39996) + hash(s, f + 51) * 0.5 + ph, ux = Math.cos(a), uz = Math.sin(a);
+    const L = (age === 0 ? 0.62 : age === 1 ? 1.02 : 0.92) * (0.88 + hash(s, f + 52) * 0.26), e0 = age === 0 ? 1.05 : age === 1 ? 0.62 + hash(s, f + 53) * 0.3 : 0.05 + hash(s, f + 53) * 0.15;
+    const droop = age === 0 ? 0.25 : age === 1 ? 0.95 : 1.25, twist = (hash(s, f + 54) - 0.5) * 0.5;
+    const rach = (t) => { const r = L * t * Math.cos(e0), y = L * (Math.sin(e0) * t - droop * t * t * 0.62); return [top[0] + ux * r, top[1] + 0.02 + y, top[2] + uz * r]; };
+    const nL = low ? 6 : 12, wid = (age === 0 ? 0.18 : 0.29) * L;
+    const baseCol = age === 0 ? youngC : age === 2 ? oldC : green, tipCol = age === 2 ? oldTip : tipC;
+    for (let k = 0; k < nL; k++) {
+      const t0 = 0.14 + 0.86 * k / nL, t1 = 0.14 + 0.86 * (k + 0.92) / nL, tm = (t0 + t1) / 2;
+      const A = rach(t0), B = rach(t1), M = rach(Math.min(1, tm + 0.11));
+      const env = Math.sin(Math.PI * Math.min(1, (tm - 0.06) / 0.98)) * (0.75 + 0.25 * (1 - tm)); /* leaflets longest in the middle, short at the tip */
+      for (const side of [-1, 1]) {
+        if (hash(s * 7 + f, k * 2 + side) < (age === 2 ? 0.16 : 0.07)) continue; /* an uneven split: a missing leaflet */
+        const len = wid * env * (0.75 + 0.5 * hash(f + s, k + side * 31)), sx = -uz * side, sz = ux * side;
+        const fold = (age === 0 ? 0.55 : 0.4) * len, sag = (0.35 + 0.3 * tm) * len;
+        /* the tip of the leaflet: out to the side, forward along the frond, down past the fold (the ridge stays up) */
+        const fw = 0.5 * len * Math.cos(twist), Tp = [M[0] + sx * len + ux * fw, M[1] - sag, M[2] + sz * len + uz * fw];
+        const Md = [(A[0] + Tp[0]) / 2 + sx * 0.012, (A[1] + Tp[1]) / 2 + fold * 0.18, (A[2] + Tp[2]) / 2 + sz * 0.012]; /* the crease along the leaflet */
+        const q = clamp(tm * 1.1 + (hash(f, k + 7) - 0.5) * 0.2, 0, 1);
+        c1.copy(baseCol).lerp(tipCol, q * q * (age === 0 ? 0.45 : 0.62)); c1.multiplyScalar(0.9 + 0.18 * hash(s + f, k + side)); const top1 = c1.clone();
+        c2.copy(under).lerp(baseCol, 0.18 + 0.2 * q); const bot = c2.clone();
+        tri(A, Md, Tp, top1, bot); tri(Md, B, Tp, top1.clone().multiplyScalar(0.9), bot);
+      }
+      /* the rachis itself: a thin folded ridge */
+      const Rw = 0.012 * (1 - tm * 0.7); tri([A[0] - uz * Rw, A[1], A[2] + ux * Rw], [B[0], B[1] + 0.008, B[2]], [A[0] + uz * Rw, A[1], A[2] - ux * Rw], c1.copy(baseCol).multiplyScalar(0.85).clone(), under.clone());
+    }
+  }
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3));
+  C.push(fac(q, (x, y, z, i) => CL[i], s + 80));
+  return { y0: h - 0.7, y1: h + 0.4 };
+}
 // Small, reusable pieces in model space. They join the existing material
 // batches, so stripes, seams and fasteners do not require individual draws.
 const campCraft=islandCinema && new URLSearchParams(location.search).get('art')!=='previous';
@@ -3263,7 +3343,7 @@ function* areaDecorJob(A) {
     for (let k = 0; k < 14; k++) { if (k % 12 === 11) yield; const p = spot(k, 75, 11); if (!p) continue; for (let j = 0; j < 5; j++) { const q = ico(0.09, 0, 2200 + k + j); q.scale(1, 0.25, 1); q.translate(p[0] + (hash(k, j + 50) - 0.5) * 0.5, 0.03, p[1] + (hash(k, j + 60) - 0.5) * 0.5); L.push(fac(q, tone('#4f9a48', j, 0.5), 2200 + k)); } }
   }
   if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home' || b === 'pools') {
-    const nP = { rocks: 40, home: 10, stone: 90, clay: 90, pools: 70 }[b];
+    const nP = { rocks: 40, home: 10, stone: 90, clay: 90, pools: palmPrev ? 70 : 30 }[b]; /* the Rock Pools: fewer loose pebbles, damp slabs at the water instead (shore.js) */
     for (let k = 0; k < nP; k++) { if (k % 12 === 11) yield; const p = spot(k, 81, 11.4); if (!p) continue; const r = 0.06 + hash(k, 83) * 0.1, q = ico(r, 1, 2000 + k, r * 0.08); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 84) * 6); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, (cx, cy, cz, i) => shadeY(b === 'clay' ? '#b98a6a' : '#a9b2bb', cy, 0, 0.12, i + k, 0.5), 2000 + k)); }
     if (b === 'stone' || b === 'clay') for (let k = 0; k < 30; k++) { if (k % 12 === 11) yield; const p = spot(k, 91, 11); if (!p) continue; /* dry autumn tufts and fallen leaves */
       for (let j = 0; j < 3; j++) { const h = 0.14 + hash(k, j + 20) * 0.1, q = new T.ConeGeometry(0.03, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 1.0); q.rotateY(j * 2.1); q.translate(p[0], 0, p[1]); L.push(fac(q, '#c9a24e', 2300 + k)); }
@@ -3277,7 +3357,8 @@ function* areaDecorJob(A) {
   yield;
   if (b === 'cave') caveDecor(A, L, base);
   if (b === 'marsh' || b === 'mangrove') marshDecor(A, L, base);
-  if (b === 'coral' || b === 'lagoon' || b === 'pools') coralDecor(A, L, base);
+  if (b === 'coral' || ((b === 'lagoon' || b === 'pools') && palmPrev)) coralDecor(A, L, base);
+  else if (b === 'lagoon' || b === 'pools') { coralDecor(A, L, base, 1); shoreDecor(A, L, base); } /* Sun Lagoon: its own beach dressing, the coral only in the water (shore.js) */
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
@@ -6272,7 +6353,7 @@ function paintSeason(s) {
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
   leafs.forEach((m) => {
-    const base = m.userData.base;
+    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
     if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
     else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
   });
@@ -14178,13 +14259,13 @@ function coralFill(A, fresh) {
 }
 const coralKeep = (a, x, z) => a.id === 'c0' && Math.hypot(x - tideA().bridge.x0 + 1.45, z - tideA().bridge.z0 - 0.5) < 1.2;
 /* what makes the beach look like itself: shells and starfish on the sand, coral in the shallows and along the shore */
-function coralDecor(A, L, base) {
+function coralDecor(A, L, base, sea) { /* sea: only the coral out in the water (Sun Lagoon dresses its own sand: shore.js) */
   const R = (k, n) => hash(k, n + base), ok = (x, z) => areaClear(x, z) && !nodes.some((q) => Math.abs(q.x - x) < 0.6 && Math.abs(q.z - z) < 0.6);
   const COL = ['#f29ab8', '#ff8a5c', '#b89cf0', '#f6d24a', '#ef6f6c'];
-  for (let k = 0; k < 110; k++) { const x = A.cx + (R(k, 401) - 0.5) * 11.4, z = A.cz + (R(k, 402) - 0.5) * 11.4; if (drawSdf(x, z) > -0.25 || !ok(x, z)) continue;
+  if (!sea) for (let k = 0; k < 110; k++) { const x = A.cx + (R(k, 401) - 0.5) * 11.4, z = A.cz + (R(k, 402) - 0.5) * 11.4; if (drawSdf(x, z) > -0.25 || !ok(x, z)) continue;
     if (k % 3 === 0) { /* a starfish */ const col = COL[k % 5]; for (let j = 0; j < 5; j++) { const q = new T.ConeGeometry(0.045, 0.17, 4); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.085); q.rotateY(j / 5 * 6.283 + R(k, 403)); q.scale(1, 0.45, 1); q.translate(x, 0.025, z); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.3), 6200 + k)); } }
     else { /* a shell */ const q = ico(0.06 + R(k, 404) * 0.04, 1, 6300 + k); q.scale(1.2, 0.45, 0.9); q.rotateY(R(k, 405) * 6); q.translate(x, 0.02, z); L.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#ffffff' : '#f9d3dd', i, 0.3), 6300 + k)); } }
-  for (let k = 0; k < 170; k++) { const x = A.cx + (R(k, 411) - 0.5) * 13.6, z = A.cz + (R(k, 412) - 0.5) * 13.6, d = drawSdf(x, z); if (d < -0.75 || d > 0.95 || (d > -0.15 && d < 0.3)) continue; /* coral: on the shore's edge and out in the shallows */
+  for (let k = 0; k < 170; k++) { const x = A.cx + (R(k, 411) - 0.5) * 13.6, z = A.cz + (R(k, 412) - 0.5) * 13.6, d = drawSdf(x, z); if (d < -0.75 || d > 0.95 || (d > -0.15 && d < 0.3) || (sea && d < 0.3)) continue; /* coral: on the shore's edge and out in the shallows */
     if (AREAS.some((a) => a.bridge && segD(x, z, a.bridge.x0, a.bridge.z0, a.bridge.x1, a.bridge.z1) < 1.5) || (d < 0 && !ok(x, z))) continue;
     const y0 = d > 0 ? -0.5 : 0, col = COL[Math.floor(R(k, 413) * 5)], s = 0.7 + R(k, 414) * 0.7;
     for (let j = 0; j < 4; j++) { const h = (0.24 + hash(k, j + 420) * 0.24) * s, q = new T.CylinderGeometry(0.045 * s, 0.065 * s, h, 5); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 430) - 0.5) * 1.1); q.rotateX((hash(k, j + 440) - 0.5) * 1.1); q.translate(x, y0, z); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.25), 6400 + k));
@@ -14207,6 +14288,86 @@ function tideStep(dt) {
       if (typeof dog !== 'undefined' && dog && dog.g) dog.g.position.set(CR.hop.to[0] + 0.6, 0, CR.hop.to[1] + (near ? 0.5 : -0.5)); } }
   if (CR.was !== TIDE.low && Math.hypot(pp.x - B.x0, pp.z - B.z0) < 9) { splash(B.x0 + (B.x1 - B.x0) * 0.5, -0.3, B.z0 + (B.z1 - B.z0) * 0.5, 6); Snd.play(TIDE.low ? 'sparkle' : 'whoosh', { gain: 0.25, f: 300 }); }
   CR.was = TIDE.low;
+}
+/* ---------- Sun Lagoon's beach dressing (Leon 2026-12-13, the Sun Lagoon art pass) ----------
+   The lagoon's islets shared the Coral Beach's dressing (coral.js coralDecor): bright cone starfish and flat shells
+   sprinkled evenly over all the sand, and coral sticks on the dry shore. Here they get their own, in place of that
+   (coralDecor still dresses the Coral Beach exactly as before, and still puts coral in the lagoon's shallow water):
+   - small groups of ridged cockle shells and smooth, salt-worn pebbles, mostly in the compact band near the water;
+   - a little dark wrack along the wet edge, where the waves leave it;
+   - a few low coastal plants with folded leaves on the dry sand (round the palms' feet, as the woodland does);
+   - two or three muted starfish per islet, in the wet band;
+   - on the Rock Pools: damp slabs and low rock lips round the ponds and shores, instead of loose sticks.
+   Colours stay muted, so the things Pip can take (shell drops, washed-up coconuts, chests, signs) keep the strong colour.
+   Everything sits on the ground (hAt), half buried, turned to the slope, and is merged into the islet's one dressing mesh
+   (isle.js areaFillJob), so it adds no draw calls. Spots near chests, bridges, signs and the camp stay clear. */
+function shoreOk(A, x, z, d) {
+  if (d == null) d = drawSdf(x, z);
+  if (d > -0.12) return false;
+  for (const a of AREAS) { if (a.chest) { const c = chestAt(a); if (Math.hypot(x - c[0], z - c[1] - 0.4) < 1.4) return false; }
+    if (a.bridge) { const b = a.bridge; if (segD(x, z, b.x0, b.z0, b.x1, b.z1) < 1.6) return false; } }
+  for (const S of SHORTS) { const b = S.bridge; if (segD(x, z, b.x0, b.z0, b.x1, b.z1) < 1.6) return false; }
+  if (signs.some((s) => Math.hypot(s.x - x, s.z - z) < 1.3)) return false;
+  if (nodes.some((q) => Math.abs(q.x - x) < 0.5 && Math.abs(q.z - z) < 0.5)) return false;
+  if (ISLE_KEEPS.some((f) => f(A, x, z)) || mesaKeep(A, x, z) || findKeep(A, x, z)) return false;
+  return true;
+}
+/* the slope's tilt at a spot: lean a small thing so its foot follows the ground */
+function shoreLay(q, x, z, r, sink) {
+  const e = 0.12, gx = hAt(x + e, z) - hAt(x - e, z), gz = hAt(x, z + e) - hAt(x, z - e);
+  q.rotateX(Math.atan2(gz, 2 * e) * 0.9); q.rotateZ(-Math.atan2(gx, 2 * e) * 0.9);
+  q.translate(x, hAt(x, z) - r * (sink == null ? 0.35 : sink), z); return q;
+}
+/* a cockle: a low dome with ribs running out from the hinge */
+function shoreCockle(r, seed) {
+  const q = new T.SphereGeometry(r, 12, 5, 0, 6.283, 0, Math.PI / 2), p = q.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), th = Math.atan2(z, x), k = 1 + 0.08 * Math.max(0, Math.cos(th * 9)) * (1 - y / r);
+    p.setXYZ(i, x * k, y * 0.55, z * k * (0.9 + 0.12 * Math.sign(z))); }
+  q.rotateY(hash(seed, 3) * 6.283); return q;
+}
+/* a folded leaf, like the woodland's: four triangles down a ridge */
+function shoreLeaf(L, x, y, z, len, w, a, tilt, col, seed) { /* y: the ground under it */
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute([0, 0, 0, -w, 0, len * 0.4, 0, w * 0.46, len * 0.55, 0, 0, 0, 0, w * 0.46, len * 0.55, w, 0, len * 0.4,
+    0, w * 0.46, len * 0.55, -w, 0, len * 0.4, 0, 0, len, w, 0, len * 0.4, 0, w * 0.46, len * 0.55, 0, 0, len], 3));
+  g.rotateX(-tilt); g.rotateY(a); g.translate(x, y, z);
+  L.push(fac(g, (cx, cy) => new T.Color(col).multiplyScalar(0.72 + 2.2 * clamp(cy - y, 0, 0.15)), seed));
+}
+function shoreDecor(A, L, base) {
+  const R = (k, n) => hash(k, n + base), pools = A.biome === 'pools', w = 11.6;
+  const pick = (k, n, lo, hi) => { for (let t = 0; t < 6; t++) { const x = A.cx + (R(k * 7 + t, n) - 0.5) * w, z = A.cz + (R(k * 7 + t, n + 1) - 0.5) * w, d = drawSdf(x, z); if (d > lo && d < hi && shoreOk(A, x, z, d)) return [x, z, d]; } return null; };
+  const SHELL = ['#f6ecdc', '#f0d6c4', '#f7e3cf', '#e6d5c0', '#f1e0da'], STONE = ['#b4b0a6', '#c6bfb1', '#9c9c9c', '#d0c8b9'];
+  /* shell and pebble groups, in the compact band near the water and now and then further in */
+  const nG = pools ? 10 : 34;
+  for (let k = 0; k < nG; k++) { const p = pick(k, 501, k % 2 === 0 ? -4.5 : -1.9, k % 2 === 0 ? -1.2 : -0.25); if (!p) continue;
+    const n = 3 + Math.floor(R(k, 503) * 4);
+    for (let j = 0; j < n; j++) { const a = R(k, j + 504) * 6.283, rr = 0.06 + R(k, j + 505) * 0.3, x = p[0] + Math.cos(a) * rr, z = p[1] + Math.sin(a) * rr; if (drawSdf(x, z) > -0.15) continue;
+      if ((j + k) % 3 === 0 && !pools) { const r = 0.045 + R(k, j + 506) * 0.03; L.push(fac(shoreLay(shoreCockle(r, base + k * 9 + j), x, z, r, 0.1), (cx, cy, cz, i) => tone(SHELL[(k + j) % 5], i, 0.25).multiplyScalar(0.86 + 0.14 * Math.min(1, (cy - hAt(x, z) + r * 0.2) / (r * 0.6))), 7000 + k * 7 + j)); }
+      else { const r = 0.035 + R(k, j + 507) * 0.06, q = ico(r, 1, 7100 + k * 7 + j, r * 0.06); q.scale(1.25, 0.55, 1); q.rotateY(R(k, j + 508) * 6);
+        L.push(fac(shoreLay(q, x, z, r, 0.3), (cx, cy, cz, i) => shadeY(STONE[(k + j) % 4], cy - hAt(x, z), -r * 0.4, r * 0.5, i, 0.25), 7100 + k * 7 + j)); } } }
+  /* wrack along the wet edge: a few dark olive strands, curled */
+  if (!pools) for (let k = 0; k < 6; k++) { const p = pick(k, 521, -0.55, -0.16); if (!p) continue;
+    const a0 = R(k, 522) * 6.283, n = 5 + Math.floor(R(k, 523) * 4); let x = p[0], z = p[1], a = a0;
+    for (let j = 0; j < n; j++) { const len = 0.07 + R(k, j + 524) * 0.05, nx = x + Math.cos(a) * len, nz = z + Math.sin(a) * len, ww = 0.012 + 0.008 * Math.sin(j * 1.3), q = new T.BufferGeometry();
+      q.setAttribute('position', new T.Float32BufferAttribute([x - Math.sin(a) * ww, 0.006, z + Math.cos(a) * ww, nx - Math.sin(a) * ww, 0.006, nz + Math.cos(a) * ww, nx + Math.sin(a) * ww, 0.012, nz - Math.cos(a) * ww,
+        x - Math.sin(a) * ww, 0.006, z + Math.cos(a) * ww, nx + Math.sin(a) * ww, 0.012, nz - Math.cos(a) * ww, x + Math.sin(a) * ww, 0.012, z - Math.cos(a) * ww], 3));
+      q.translate(0, hAt(x, z), 0); L.push(fac(q, (cx, cy, cz, i) => tone(j % 3 ? '#4c4a2a' : '#5f5a30', i + k, 0.4), 7200 + k));
+      x = nx; z = nz; a += (R(k, j + 530) - 0.5) * 1.3; } }
+  /* coastal plants on the dry sand: low rosettes of folded leaves, near a palm's foot when there is one */
+  if (!pools) { const palms = nodes.filter((n) => n.kind === 'tree' && areaAt(n.x, n.z) === A);
+    for (let k = 0; k < 12; k++) { let p = null; const t = palms[k % Math.max(1, palms.length)];
+      if (t && k < palms.length * 2) { const a = R(k, 541) * 6.283, r = 0.55 + R(k, 542) * 0.4, x = t.x + Math.cos(a) * r, z = t.z + Math.sin(a) * r, d = drawSdf(x, z); if (d < -1.0 && shoreOk(A, x, z, d)) p = [x, z]; }
+      if (!p) p = pick(k, 543, -4.5, -1.4); if (!p) continue;
+      const n = 5 + Math.floor(R(k, 544) * 3), s = 0.7 + R(k, 545) * 0.5, y = hAt(p[0], p[1]);
+      for (let j = 0; j < n; j++) shoreLeaf(L, p[0], y, p[1], (0.26 + 0.1 * R(k, j + 546)) * s, 0.075 * s, j / n * 6.283 + R(k, 547), 0.35 + 0.25 * R(k, j + 548), j % 2 ? '#6d9a3f' : '#80a94a', 7300 + k);
+      if (k % 3 === 0) for (let j = 0; j < 3; j++) shoreLeaf(L, p[0], y + 0.03, p[1], 0.16 * s, 0.05 * s, j * 2.1 + 0.5, 0.9, '#7fae4c', 7350 + k); } }
+  /* a few muted starfish, in the wet band */
+  if (!pools) for (let k = 0; k < 3; k++) { const p = pick(k, 561, -0.9, -0.2); if (!p) continue; const col = ['#c98a6c', '#b98374', '#cf9f78'][k], a0 = R(k, 562) * 6.283;
+    for (let j = 0; j < 5; j++) { const q = new T.ConeGeometry(0.034, 0.13, 4); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.062); q.rotateY(j / 5 * 6.283 + a0 + (R(k, j + 563) - 0.5) * 0.3); q.scale(1, 0.38, 1); q.translate(p[0], hAt(p[0], p[1]) + 0.012, p[1]); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.3), 7400 + k)); } }
+  /* the Rock Pools: damp slabs and low rock lips at the edges of the ponds and the shore */
+  if (pools) for (let k = 0; k < 26; k++) { const p = pick(k, 581, -0.7, -0.14); if (!p) continue;
+    const r = 0.12 + R(k, 582) * 0.2, q = prChisel(r, 7500 + k, 1.3, 0.42, 1, 6, 1); q.rotateY(R(k, 583) * 6.283);
+    L.push(prFacet(fac(shoreLay(q, p[0], p[1], r, 0.2), (cx, cy, cz, i) => { const c = tone(STONE[k % 4], i, 0.3), up = cy - hAt(p[0], p[1]); return c.multiplyScalar(0.62 + 0.4 * clamp(up / (r * 0.4), 0, 1)).lerp(new T.Color('#5d6f63'), 0.12); }, 7500 + k), null, 0, 7500 + k)); }
 }
 /* ---------- Sun Lagoon (Leon, 2026-11-30: "my daughter keeps asking for a beach island"; a semi-new mechanic: swimming) ----------
    One calm lagoon right south of home, with islets in it (rules.js: SUN_L is its water, areas l0 and l1 the first islets).
@@ -15637,7 +15798,11 @@ function propStumpGeo() {
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
-  if (kind === 'palm') {
+  if (kind === 'palm' && !palmPrev) {
+    /* Sun Lagoon's palm (palm.js, the 2026-12-13 art pass): a tapered trunk with leaf scars, a crown of folded fronds */
+    const r = palmBuild(s, tier, W, C); base = '#4f9a3c'; y0 = r.y0; y1 = r.y1;
+  } else if (kind === 'palm') {
+    /* ?art=previous: the first palm, kept for comparison */
     /* a palm on Sun Lagoon's sand (Leon, 2026-11-30): a ringed trunk that leans and curves, a crown of long drooping
        fronds, and coconuts under them. Taller with a better axe's tier, like every tree */
     const h = tier >= 2 ? 1.9 : 1.6, lean = 0.28 + hash(s, 3) * 0.2, ph = hash(s, 4) * 6.283, cx = Math.cos(ph), cz = Math.sin(ph), at = (b) => [cx * lean * b * b, h * b, cz * lean * b * b];
@@ -15707,7 +15872,8 @@ function propTree(kind, s, tier) {
     W.push(fac(root.rotateY(a),'#815234',s+j));
   }
   part(islandUV(prJoin(W)), g).material = islandMaterial('wood');
-  const m = part(fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (pine) m.userData.pine = 1; leafs.push(m);
+  const own = kind === 'palm' && !palmPrev; /* the new palm paints its own crown: tops, undersides and tips (palm.js) */
+  const m = part(own ? prJoin(C) : fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (own) m.userData.keep = 1; /* the season repaint leaves it be (engine/sky.js) */ if (pine) m.userData.pine = 1; leafs.push(m);
   return g;
 }
 /* what Pip carries: a log with bark, cut ends and a twig stub; a chiselled stone */
@@ -17792,6 +17958,109 @@ if(islandCinema) {
   cinema.bank=islandBank();
   cinema.lamps=campLanterns();
 }
+/* ---------- Sun Lagoon's sand (Leon 2026-12-13, the Sun Lagoon art pass) ----------
+   The lagoon's islets were one flat pale yellow (BIOME_TINT lagoon at 0.9). Now the sand reads at the game's distance:
+   warm pale dry sand inland, a muted, more compact ochre band toward the rim, and a narrow darker wet edge where the waves
+   reach (the low cliff under every islet counts as wet). The Rock Pools stay cooler and stonier: only damp rims round
+   their ponds and shores. Broad wind ripples and fine grains sit on the dry sand; the fine detail fades with distance
+   and is skipped on Low.
+   How: the islets' ground is flat (hAt is 0 on all land), so height cannot say how far in from the water a point is.
+   A small texture over the lagoon (SAND.box) holds, per 1/6 m: R metres in from the drawn coast (drawSdf), G lagoon sand,
+   B rock pools (both blurred over a metre so biomes meet softly). It is painted again a few rows a frame (jobAdd)
+   whenever an area rises, and the ground shader reads it. Only the island's own ground material is patched (from this
+   game file, never the engine), and only on the cinema render path: ?render=classic keeps the old look for comparison,
+   and so does ?art=previous. Nothing outside the box (Coral Beach, the Mangroves' green, the farm, the zoo) changes. */
+const SAND = { box: [-20, 15, 40, 62], ppm: 6, tex: null, key: '', job: null, u: { uSand: { value: null }, uSandBox: { value: new T.Vector4() }, uSandLv: { value: 2 } } };
+const sandOn = islandCinema && new URLSearchParams(location.search).get('art') !== 'previous';
+function sandPaintJob() {
+  const [x0, z0, w, h] = SAND.box, W = Math.round(w * SAND.ppm), H = Math.round(h * SAND.ppm), D = SAND.tex.image.data;
+  const G = new Float32Array(W * H), B = new Float32Array(W * H);
+  return (function* () {
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const x = x0 + (i + 0.5) / SAND.ppm, z = z0 + (j + 0.5) / SAND.ppm, o = j * W + i, d = drawSdf(x, z);
+        D[o * 4] = Math.round(clamp(0.25 - d / 4, 0, 1) * 255); /* coast at 0.25, 3 m in at 1, 1 m out at 0 */
+        let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square (as ISLAND.tint) */
+        G[o] = a && a.biome === 'lagoon' ? 1 : 0; B[o] = a && a.biome === 'pools' ? 1 : 0;
+      }
+      if (j % 24 === 23) yield;
+    }
+    /* soften the biome edges over about a metre: a box blur along rows, then along columns */
+    const r = SAND.ppm >> 1, tmp = new Float32Array(W * H);
+    for (const C of [G, B]) {
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const q = i + k; if (q >= 0 && q < W) { s += C[j * W + q]; n++; } } tmp[j * W + i] = s / n; }
+      yield;
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const q = j + k; if (q >= 0 && q < H) { s += tmp[q * W + i]; n++; } } C[j * W + i] = s / n; }
+      yield;
+    }
+    for (let o = 0; o < W * H; o++) { D[o * 4 + 1] = Math.round(G[o] * 255); D[o * 4 + 2] = Math.round(B[o] * 255); D[o * 4 + 3] = 255; }
+    SAND.tex.needsUpdate = true; SAND.job = null;
+  })();
+}
+if (sandOn) {
+  const [x0, z0, w, h] = SAND.box, W = Math.round(w * SAND.ppm), H = Math.round(h * SAND.ppm);
+  SAND.tex = new T.DataTexture(new Uint8Array(W * H * 4), W, H, T.RGBAFormat);
+  SAND.tex.magFilter = SAND.tex.minFilter = T.LinearFilter; SAND.tex.generateMipmaps = false; SAND.tex.flipY = false;
+  SAND.u.uSand.value = SAND.tex; SAND.u.uSandBox.value.set(x0, z0, w, h);
+  const gm = ground.material, prev = gm.onBeforeCompile;
+  gm.onBeforeCompile = (sh, r) => {
+    prev(sh, r); Object.assign(sh.uniforms, SAND.u);
+    const at = '#include <roughnessmap_fragment>';
+    if (sh.fragmentShader.indexOf(at) < 0 || sh.fragmentShader.indexOf('uniform sampler2D uPigment') < 0 || sh.fragmentShader.indexOf('varying vec2 vGw') < 0) { console.warn('sand: ground shader changed, lagoon sand left as it was'); return; }
+    sh.vertexShader = 'varying float vSandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSandY = position.y;');
+    const nm = '#include <normal_fragment_maps>';
+    if (sh.fragmentShader.indexOf(nm) < 0) { console.warn('sand: ground shader changed (normals)'); return; }
+    sh.fragmentShader = 'uniform sampler2D uSand; uniform vec4 uSandBox; uniform float uSandLv; varying float vSandY;\n' + sh.fragmentShader.replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(sandTilt.x, 0., sandTilt.y));\n' + nm).replace(at, at + `
+      vec2 sandTilt = vec2(0.);
+      {
+        vec2 suv = (vGw - uSandBox.xy) / uSandBox.zw;
+        vec4 sm = texture2D(uSand, clamp(suv, 0., 1.)) * step(0., suv.x) * step(suv.x, 1.) * step(0., suv.y) * step(suv.y, 1.);
+        float lagS = sm.g, poolS = sm.b, sw = max(lagS, poolS) * smoothstep(-.8, -.5, vSandY);
+        if (sw > .004) {
+          float inl = (sm.r - .25) * 4.;                    /* metres in from the water's edge; below 0 on the cliff */
+          vec4 broad = texture2D(uPigment, vGw * .031);      /* r: 8 m swathes, g: 2 m, b: half a metre */
+          float edgeW = .3 + .45 * broad.g;                 /* the wet edge is wider in some coves than others */
+          float bandW = .7 + 1.1 * broad.r;
+          float wet = max(1. - smoothstep(edgeW * .45, edgeW, inl), smoothstep(-.03, -.32, vSandY));
+          float compact = 1. - smoothstep(edgeW, edgeW + bandW, inl);
+          vec3 base = diffuseColor.rgb;
+          /* dry: pale and warm, broad soft swathes */
+          vec3 dry = base * mix(vec3(.965, .955, .93), vec3(1.035, 1.02, .975), broad.b * .6 + broad.r * .4);
+          /* wind ripples: low, broad ridges that turn slowly over the islet */
+          float ang = .55 + 1.3 * (broad.r - .5);
+          vec2 dir = vec2(cos(ang), sin(ang));
+          float rp = sin(dot(vGw, dir) * 8.2 + broad.g * 7.);
+          float rip = smoothstep(.15, 1., rp) - .5 * smoothstep(-.4, -1., rp);
+          float rp2 = sin(dot(vGw, vec2(-dir.y, dir.x) * .55 + dir * .8) * 5.1 + broad.r * 9.);
+          rip = mix(rip, smoothstep(.3, 1., rp2), .35) * smoothstep(.18, .62, broad.g + .25 * broad.b); /* ripples come and go in patches, crossed by a second set */
+          dry *= 1. + (.04 * rip - .01) * (1. - compact) * (.5 + .5 * broad.b);
+          vec3 c = mix(dry, base * vec3(.87, .76, .6), compact * (.6 + .25 * broad.b));
+          c = mix(c, base * vec3(.55, .5, .44), wet * .94);
+          /* fine grains up close (full and ultra) */
+          float near = uSandLv > .5 ? 1. - smoothstep(6., 15., length(vViewPosition)) : 0.;
+          vec4 fine = texture2D(uPigment, vGw * .081);
+          c *= 1. + (fine.a - .5) * near * (.085 - .035 * wet) + (fine.b - .5) * near * .05;
+          /* the Rock Pools: cooler grey-green ground kept, damp dark rims, a few lighter salt-dry stones */
+          vec3 pc = base * mix(vec3(.93, .96, .98), vec3(1.), broad.g) * (1. + (fine.b - .5) * .16 * (uSandLv > .5 ? 1. : 0.));
+          pc = mix(pc, pc * vec3(.6, .62, .62), wet * .85);
+          c = mix(c, pc, poolS / max(sw, .001));
+          diffuseColor.rgb = mix(base, c, sw);
+          roughnessFactor = mix(roughnessFactor, mix(.95, .56, wet), sw);
+          /* the ripples catch the low sun a little (normal tilt, not on Low) */
+          if (uSandLv > .5) sandTilt = vec2(dir.x, dir.y) * cos(dot(vGw, dir) * 8.2 + broad.g * 7.) * (1. - compact) * lagS * sw * .1;
+        }
+      }`);
+  };
+  gm.needsUpdate = true;
+  jobRun(sandPaintJob()); SAND.key = sandKey();
+}
+function sandKey() { return AREAS.filter((a) => a.id[0] === 'l' && HAS[a.id]).map((a) => a.id).join() + (HAS.h2 ? 'h' : ''); }
+/* every frame: the detail level, and a fresh paint (spread over frames) when an islet has risen */
+function sandStep() {
+  if (!sandOn) return;
+  SAND.u.uSandLv.value = gfxLow ? 0 : gfxLv;
+  const k = sandKey(); if (k !== SAND.key && !SAND.job) { SAND.key = k; SAND.job = sandPaintJob(); jobAdd(SAND.job); }
+}
 /* ---------- a new island's camp, one piece at a time (Leon, 2026-12-13) ----------
    "The starting island is too crammed ... the animals, the doghouse, the storage could be introduced one by one, even the
    first campsite being a wooden tent picked up from foraging." A new island starts on an empty beach with a sleeping dog
@@ -18234,7 +18503,7 @@ function step(dt) {
   /* ---------- the island's part of each frame (inside step(), between the engine's loop.js and loop-end.js) ---------- */
   skyStep(dt); dogStep(dt); weatherStep(dt); rainLate(); petsStep(dt); storeStep(dt);
   isleStep(dt); slStep(dt); hud2Step(dt);
-  campArtStep(); woodlandStep(); if (islandCinema) cinemaStep();
+  campArtStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep();
   /* flying items */
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += dt / f.dur; const to = f.toFn().clone(), q = Math.min(1, f.t); f.m.position.lerpVectors(f.from, to, q); f.m.position.y += Math.sin(q * Math.PI) * 0.7; if (f.t >= 1) { flyers.splice(i, 1); f.done(); } }
   for (let i = pops.length - 1; i >= 0; i--) { const m = pops[i], u = m.userData; u.t += dt; u.v.y -= 12 * dt; m.position.addScaledVector(u.v, dt); m.rotation.y += dt * 8; if (u.t > 1.2) { sc.remove(m); pops.splice(i, 1); } }

@@ -311,7 +311,7 @@ function* areaDecorJob(A) {
     for (let k = 0; k < 14; k++) { if (k % 12 === 11) yield; const p = spot(k, 75, 11); if (!p) continue; for (let j = 0; j < 5; j++) { const q = ico(0.09, 0, 2200 + k + j); q.scale(1, 0.25, 1); q.translate(p[0] + (hash(k, j + 50) - 0.5) * 0.5, 0.03, p[1] + (hash(k, j + 60) - 0.5) * 0.5); L.push(fac(q, tone('#4f9a48', j, 0.5), 2200 + k)); } }
   }
   if (b === 'stone' || b === 'clay' || b === 'rocks' || b === 'home' || b === 'pools') {
-    const nP = { rocks: 40, home: 10, stone: 90, clay: 90, pools: 70 }[b];
+    const nP = { rocks: 40, home: 10, stone: 90, clay: 90, pools: palmPrev ? 70 : 30 }[b]; /* the Rock Pools: fewer loose pebbles, damp slabs at the water instead (shore.js) */
     for (let k = 0; k < nP; k++) { if (k % 12 === 11) yield; const p = spot(k, 81, 11.4); if (!p) continue; const r = 0.06 + hash(k, 83) * 0.1, q = ico(r, 1, 2000 + k, r * 0.08); q.scale(1.25, 0.6, 1); q.rotateY(hash(k, 84) * 6); q.translate(p[0], r * 0.3, p[1]); L.push(fac(q, (cx, cy, cz, i) => shadeY(b === 'clay' ? '#b98a6a' : '#a9b2bb', cy, 0, 0.12, i + k, 0.5), 2000 + k)); }
     if (b === 'stone' || b === 'clay') for (let k = 0; k < 30; k++) { if (k % 12 === 11) yield; const p = spot(k, 91, 11); if (!p) continue; /* dry autumn tufts and fallen leaves */
       for (let j = 0; j < 3; j++) { const h = 0.14 + hash(k, j + 20) * 0.1, q = new T.ConeGeometry(0.03, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 1.0); q.rotateY(j * 2.1); q.translate(p[0], 0, p[1]); L.push(fac(q, '#c9a24e', 2300 + k)); }
@@ -325,7 +325,8 @@ function* areaDecorJob(A) {
   yield;
   if (b === 'cave') caveDecor(A, L, base);
   if (b === 'marsh' || b === 'mangrove') marshDecor(A, L, base);
-  if (b === 'coral' || b === 'lagoon' || b === 'pools') coralDecor(A, L, base);
+  if (b === 'coral' || ((b === 'lagoon' || b === 'pools') && palmPrev)) coralDecor(A, L, base);
+  else if (b === 'lagoon' || b === 'pools') { coralDecor(A, L, base, 1); shoreDecor(A, L, base); } /* Sun Lagoon: its own beach dressing, the coral only in the water (shore.js) */
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
 }
