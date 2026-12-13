@@ -34,13 +34,13 @@ function coralFill(A, fresh) {
 }
 const coralKeep = (a, x, z) => a.id === 'c0' && Math.hypot(x - tideA().bridge.x0 + 1.45, z - tideA().bridge.z0 - 0.5) < 1.2;
 /* what makes the beach look like itself: shells and starfish on the sand, coral in the shallows and along the shore */
-function coralDecor(A, L, base) {
+function coralDecor(A, L, base, sea) { /* sea: only the coral out in the water (Sun Lagoon dresses its own sand: shore.js) */
   const R = (k, n) => hash(k, n + base), ok = (x, z) => areaClear(x, z) && !nodes.some((q) => Math.abs(q.x - x) < 0.6 && Math.abs(q.z - z) < 0.6);
   const COL = ['#f29ab8', '#ff8a5c', '#b89cf0', '#f6d24a', '#ef6f6c'];
-  for (let k = 0; k < 110; k++) { const x = A.cx + (R(k, 401) - 0.5) * 11.4, z = A.cz + (R(k, 402) - 0.5) * 11.4; if (drawSdf(x, z) > -0.25 || !ok(x, z)) continue;
+  if (!sea) for (let k = 0; k < 110; k++) { const x = A.cx + (R(k, 401) - 0.5) * 11.4, z = A.cz + (R(k, 402) - 0.5) * 11.4; if (drawSdf(x, z) > -0.25 || !ok(x, z)) continue;
     if (k % 3 === 0) { /* a starfish */ const col = COL[k % 5]; for (let j = 0; j < 5; j++) { const q = new T.ConeGeometry(0.045, 0.17, 4); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.085); q.rotateY(j / 5 * 6.283 + R(k, 403)); q.scale(1, 0.45, 1); q.translate(x, 0.025, z); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.3), 6200 + k)); } }
     else { /* a shell */ const q = ico(0.06 + R(k, 404) * 0.04, 1, 6300 + k); q.scale(1.2, 0.45, 0.9); q.rotateY(R(k, 405) * 6); q.translate(x, 0.02, z); L.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#ffffff' : '#f9d3dd', i, 0.3), 6300 + k)); } }
-  for (let k = 0; k < 170; k++) { const x = A.cx + (R(k, 411) - 0.5) * 13.6, z = A.cz + (R(k, 412) - 0.5) * 13.6, d = drawSdf(x, z); if (d < -0.75 || d > 0.95 || (d > -0.15 && d < 0.3)) continue; /* coral: on the shore's edge and out in the shallows */
+  for (let k = 0; k < 170; k++) { const x = A.cx + (R(k, 411) - 0.5) * 13.6, z = A.cz + (R(k, 412) - 0.5) * 13.6, d = drawSdf(x, z); if (d < -0.75 || d > 0.95 || (d > -0.15 && d < 0.3) || (sea && d < 0.3)) continue; /* coral: on the shore's edge and out in the shallows */
     if (AREAS.some((a) => a.bridge && segD(x, z, a.bridge.x0, a.bridge.z0, a.bridge.x1, a.bridge.z1) < 1.5) || (d < 0 && !ok(x, z))) continue;
     const y0 = d > 0 ? -0.5 : 0, col = COL[Math.floor(R(k, 413) * 5)], s = 0.7 + R(k, 414) * 0.7;
     for (let j = 0; j < 4; j++) { const h = (0.24 + hash(k, j + 420) * 0.24) * s, q = new T.CylinderGeometry(0.045 * s, 0.065 * s, h, 5); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 430) - 0.5) * 1.1); q.rotateX((hash(k, j + 440) - 0.5) * 1.1); q.translate(x, y0, z); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.25), 6400 + k));

@@ -114,7 +114,7 @@ function paintSeason(s) {
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
   leafs.forEach((m) => {
-    const base = m.userData.base;
+    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
     if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
     else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
   });

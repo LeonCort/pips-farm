@@ -13,6 +13,7 @@ rules.js
 ../engine/kit.js
 foundation.js
 surfaces.js
+palm.js
 craft.js
 ../engine/icons.js
 ../engine/fx.js
@@ -80,6 +81,7 @@ cathedral.js
 ice.js
 marsh.js
 coral.js
+shore.js
 sunlagoon.js
 whale.js
 ember.js
@@ -101,6 +103,7 @@ menu2.js
 upbub.js
 risefx.js
 cinema.js
+sand.js
 camp.js
 plot.js
 market.js
