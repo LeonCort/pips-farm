@@ -16,7 +16,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const HOME = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'h10', 'h11', 'h12', 'hf1', 'hf2', 'hf3'];
   await run(`(() => { delete state.isle.camp; ${JSON.stringify(HOME)}.forEach((id) => { if (AREA_BY[id]) { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); } }); Object.assign(state.isle.store, { log: 200, berry: 60, stone: 200 }); })()`);
   await p.waitForTimeout(1500);
-  let r = await J(`({ n: LOTS.rings.length })`); if (r.n) bad.push('rings with nobody choosing: ' + r.n);
+  let r = await J(`({ n: LOTS.rings.length, who: lotWho() })`); if (r.who !== 'pet_cat') bad.push('an old save\'s cat should choose its home first: ' + r.who); /* every pet is home in a save from before the one-by-one camp (pethomes.js) */
   /* the mason moves home and the smith's and knitter's houses stand */
   await run(`(() => { const F = folk(); F.knitter = 3; loopHouse('knitter', false); F.mason = 2; LP.folk.mason.g.visible = true; LOTS.key = ''; })()`); await p.waitForTimeout(1500);
   r = await J(`(() => { const sq = LOTS.rings.map((g) => [Math.round((g.o.x + 0.4) / GS), Math.round((g.o.z - 1.6) / GS)]), K = HOUSES.knitter, k = [Math.round(K.x / GS), Math.round(K.z / GS)];
@@ -37,7 +37,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   if (r.onIt) bad.push('a ring is still on the picked plot');
   /* build it: the path is laid */
   await run(`(() => { const s = signs.find((q) => q.key === 'f:mason'); loopBuy(s); })()`); await p.waitForTimeout(2500);
-  r = await J(`({ road: HOUSES.mason.roads, has: !!HOUSES.mason.roads && HOUSES.mason.roads.every((q) => ISLAND.roads.includes(q)), saved: (state.isle.lots.mason[2] || []).length, house: !!LP.folk.mason.house, rings: LOTS.rings.length,
+  r = await J(`({ road: HOUSES.mason.roads, has: !!HOUSES.mason.roads && HOUSES.mason.roads.every((q) => ISLAND.roads.includes(q)), saved: (state.isle.lots.mason[2] || []).length, house: !!LP.folk.mason.house, rings: lotWho() === 'mason' ? LOTS.rings.length : 0,
     clear: (() => { const R = HOUSES.mason.roads || []; return R.every((q) => [0, 0.5, 1].every((t) => walkSdf(q[0] + (q[2] - q[0]) * t, q[1] + (q[3] - q[1]) * t, 0) < 0 && !Object.keys(HOUSES).some((id) => id !== 'mason' && Math.abs(q[0] + (q[2] - q[0]) * t - HOUSES[id].x) < 1 && Math.abs(q[1] + (q[3] - q[1]) * t - HOUSES[id].z) < 0.7))); })() })`);
   console.log('built:', JSON.stringify(r)); if (!r.house || !r.road || !r.has || r.saved < 2) bad.push('no house or no path'); if (!r.clear) bad.push('the path crosses water or a house'); if (r.rings) bad.push('rings left after building');
   const shot = await run(`(() => { const H = HOUSES.mason, c = new T.PerspectiveCamera(45, 1.5, 0.1, 200); c.position.set(H.x, 16, H.z + 9); c.lookAt(H.x, 0, H.z); renderer.render(sc, c); return renderer.domElement.toDataURL('image/png'); })()`);

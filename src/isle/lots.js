@@ -16,9 +16,9 @@ const lotStreets = () => ISLAND.roads.filter((r) => (r[5] === 1 || r[5] === 2) &
 /* a house on a plot sits a little back from the plot's middle, so its sign and door step stay on the plot */
 const lotAt = (i, j) => [i * GS + 0.4, j * GS - 0.3];
 function lotPut(id, x, z, pts) {
-  const H = HOUSES[id]; if (!H) return; H.x = x; H.z = z; const A = areaAt(x, z); if (A) H.area = A.id;
+  const H = HOUSES[id] || (id.slice(0, 4) === 'pet_' ? (HOUSES[id] = { x, z }) : null); if (!H) return; /* a pet's home exists once it has a plot (pethomes.js) */ H.x = x; H.z = z; const A = areaAt(x, z); if (A) H.area = A.id;
   if (id === 'mason') SPOT_AT.tool3 = [x + 1.35, z + 1.3]; if (id === 'diver') SPOT_AT.tool4 = [x + 1.5, z];
-  if (typeof homeSpotMove === 'function') homeSpotMove(id);
+  if (typeof homeSpotMove === 'function') homeSpotMove(id); if (SPOT_AT[id] && id.slice(0, 4) === 'pet_') SPOT_AT[id] = [x + 0.8, z + 1.4];
   if (pts) lotRoad(id, pts);
 }
 function lotRoad(id, pts) {
@@ -49,7 +49,7 @@ const lotLineOk = (G, a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1
 /* a search over the grid. With no start: from every street cell outwards, once per grid, so each plot only looks up how
    far its door is from a street and walks down the field. With a start (and a house to keep off): door to street. */
 function lotSearch(G, s0, own) {
-  const N = G.nx * G.nz, dist = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hk = [], hv = [];
+  const N = G.nx * G.nz, dist = new Float64Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hk = [], hv = [];
   const push = (v, k) => { hv.push(v); hk.push(k); let c = hv.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (hv[p] <= hv[c]) break; [hv[p], hv[c]] = [hv[c], hv[p]]; [hk[p], hk[c]] = [hk[c], hk[p]]; c = p; } };
   const pop = () => { const v = hv[0], k = hk[0], lv = hv.pop(), lk = hk.pop(); if (hv.length) { hv[0] = lv; hk[0] = lk; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c;
       if (l < hv.length && hv[l] < hv[m]) m = l; if (r < hv.length && hv[r] < hv[m]) m = r; if (m === c) break; [hv[m], hv[c]] = [hv[c], hv[m]]; [hk[m], hk[c]] = [hk[c], hk[m]]; c = m; } } return [v, k]; };
@@ -80,7 +80,7 @@ function lotRoute(hx, hz, taken, streets, maxLen) {
 }
 /* a save's picks are read before the ground is first painted, so the paths of built homes are in the first paint */
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s.isle, L = I && I.lots, F = (I && I.folk) || {};
-  if (L && I.map === MAP_V) Object.keys(L).forEach((id) => { if (HOUSES[id] && L[id]) lotPut(id, L[id][0], L[id][1], (F[id] || 0) >= 3 && L[id][2]); }); } catch (e) {}
+  if (L && I.map === MAP_V) Object.keys(L).forEach((id) => { if ((HOUSES[id] || id.slice(0, 4) === 'pet_') && L[id]) lotPut(id, L[id][0], L[id][1], ((F[id] || 0) >= 3 || ((I.bld || {})[id] || 0) >= 1) && L[id][2]); }); } catch (e) {}
 
 /* the homes that stand or are placed, as plots [i, j] (one may be left out: the friend who is choosing) */
 function lotTaken(except) {
@@ -123,17 +123,17 @@ function lotPick(id, i, j) {
 }
 /* the friend who is choosing: moved home (2), no house yet. If their old spot is now someone else's home or yard, the
    nearest free plot is picked for them, so the house sign never lands under another house. */
-function lotWho() { const F = folk(); return Object.keys(LOOP_FOLK).find((id) => (F[id] || 0) === 2 && LP.folk[id] && !LP.folk[id].house) || null; }
+function lotWho() { const F = folk(); return Object.keys(LOOP_FOLK).find((id) => (F[id] || 0) === 2 && LP.folk[id] && !LP.folk[id].house) || (typeof petHomeWho === 'function' ? petHomeWho() : null); }
 function lotsDrop() { LOTS.rings.forEach(ringDrop); LOTS.rings = []; }
 function lotsStep(dt) {
   if (!state.isle || inCave) return; LOTS.t -= dt; if (LOTS.t > 0) return; LOTS.t = 0.6;
   const who = lotWho(); if (!who) { if (LOTS.rings.length) lotsDrop(); LOTS.key = ''; return; }
-  const taken = lotTaken(who), H = HOUSES[who], own = [Math.round(H.x / GS), Math.round(H.z / GS)];
+  const taken = lotTaken(who), H = HOUSES[who], own = H ? [Math.round(H.x / GS), Math.round(H.z / GS)] : [1e9, 1e9];
   /* only a picked home pushes a friend off their old spot (the old lane's houses stand 3 m apart and always did) */
-  if (Object.keys(lotsS()).some((o) => o !== who && HOUSES[o] && Math.abs(Math.round(HOUSES[o].x / GS) - own[0]) + Math.abs(Math.round(HOUSES[o].z / GS) - own[1]) <= 1)) { const free = lotFreeAll(who); if (free.length) { free.sort((p, q) => Math.hypot(p[0] - own[0], p[1] - own[1]) - Math.hypot(q[0] - own[0], q[1] - own[1])); lotPick(who, free[0][0], free[0][1]); return; } }
+  if (H && Object.keys(lotsS()).some((o) => o !== who && HOUSES[o] && Math.abs(Math.round(HOUSES[o].x / GS) - own[0]) + Math.abs(Math.round(HOUSES[o].z / GS) - own[1]) <= 1)) { const free = lotFreeAll(who); if (free.length) { free.sort((p, q) => Math.hypot(p[0] - own[0], p[1] - own[1]) - Math.hypot(q[0] - own[0], q[1] - own[1])); lotPick(who, free[0][0], free[0][1]); return; } }
   const key = who + '|' + taken.join(';') + '|' + AREAS.filter((A) => A.id[0] === 'h' && HAS[A.id]).length + '|' + own; if (key === LOTS.key) return; LOTS.key = key;
   lotsDrop(); lotFreeAll(who).forEach(([i, j]) => { if (i === own[0] && j === own[1]) return; const [x, z] = lotAt(i, j);
-    const r = ringMake({ x: x - 0.4, z: z + 1.6, icon: LOOP_FOLK[who].badge || 'hut', go: () => lotPick(who, i, j) }); sc.remove(r.sp); LOTS.rings.push(r); });
+    const r = ringMake({ x: x - 0.4, z: z + 1.6, icon: LOOP_FOLK[who] ? LOOP_FOLK[who].badge || 'hut' : 'paw', go: () => lotPick(who, i, j) }); sc.remove(r.sp); LOTS.rings.push(r); });
 }
 ISLE_STEPS.push(lotsStep);
 /* once the house is built, its door path is laid and the ground painted again round it */

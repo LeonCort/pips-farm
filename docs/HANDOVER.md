@@ -158,6 +158,9 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    **Town upgrades** (`town.js`): `BLD.town_*` (lamps x3, braziers, benches, fountain) on a ring by the board
    (`SPOT_AT.town`). Spots are worked out from the home streets when bought (`townFree`) and saved in
    `state.isle.town`, so they never move afterwards.
+   **Pet homes** (`pethomes.js`): once the cat, wolf or bear is found, `lotWho` (after the friends) returns
+   `pet_<kind>` and the plots glow with a paw; the pick creates `HOUSES['pet_<kind>']`, a ring there builds
+   `BLD['pet_<kind>']` (cat house, log den, bear shelter), its path is laid like a home's. The dog keeps its kennel.
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
@@ -233,6 +236,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `lots.js` | the plot grid: free 4 m plots glow while a friend waits for a house, pick moves the house, building lays its door path |
 | `homes.js` | home upgrades: ring only by built houses, four levels, hearts, ring follows a moved house, picture build/homes.png |
 | `town.js` | town upgrades: cards once a friend lives here, pieces on land and off roads, more lanterns per level, reload |
+| `pethomes.js` | pet homes: no rings before a pet is found, paw rings, build, path, reload, picture build/pethomes.png |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |
