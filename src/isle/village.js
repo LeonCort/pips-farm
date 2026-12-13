@@ -56,19 +56,27 @@ function boardDraw() {
 }
 const boardG = (() => {
   const g = new T.Group(); g.position.set(BOARD.x, 0, BOARD.z); g.rotation.y = -0.25; sc.add(g); const L = [];
-  [-1, 1].forEach((s, k) => { const q = new T.CylinderGeometry(0.06, 0.07, 1.5, 7); q.translate(s * 0.95, 0.75, 0); L.push(fac(q, PAL.trunk, 3000 + k)); });
-  let q = new T.BoxGeometry(2.1, 0.12, 0.2); q.translate(0, 1.58, 0); L.push(fac(q, '#b5562f', 3002)); /* a little roof */
-  islandMerge(L.splice(0),'wood',g);
-  // Scalloped canopy over the noticeboard, leaving every quest slot uncovered.
-  for (let i=0; i<11; i++) {
-    const x=(i-5)*.198, cloth=i%2 ? '#ffedb3' : '#f25c41';
-    L.push(fac(new T.BoxGeometry(.2,.055,.52).rotateX(.32).translate(x,1.66,.08),cloth,3010+i));
-    L.push(fac(new T.CylinderGeometry(.098,.098,.045,12).rotateX(Math.PI/2).translate(x,1.565,.32),cloth,3030+i));
-  }
-  islandMerge(L.splice(0),'cloth',g,1.65);
-  for(const x of [-.95,.95]) {
-    L.push(fac(new T.SphereGeometry(.094,8,5).translate(x,1.77,-.08),'#ffc04c',3050));
-    L.push(fac(new T.CylinderGeometry(.087,.115,.22,8).translate(x,.12,0),'#817166',3051));
+  if(campCraft) {
+    const cloth=[], wood=[];
+    craftAwning(cloth,wood,L);
+    islandMerge(wood,'wood',g);
+    islandMerge(cloth,'cloth',g,1.65);
+    for(const x of [-.97,.97]) L.push(fac(new T.SphereGeometry(.091,8,5).translate(x,2.01,-.238),'#fbb541',3050));
+  } else {
+    [-1, 1].forEach((s, k) => { const q = new T.CylinderGeometry(0.06, 0.07, 1.5, 7); q.translate(s * 0.95, 0.75, 0); L.push(fac(q, PAL.trunk, 3000 + k)); });
+    let q = new T.BoxGeometry(2.1, 0.12, 0.2); q.translate(0, 1.58, 0); L.push(fac(q, '#b5562f', 3002)); /* a little roof */
+    islandMerge(L.splice(0),'wood',g);
+    // Scalloped canopy over the noticeboard, leaving every quest slot uncovered.
+    for (let i=0; i<11; i++) {
+      const x=(i-5)*.198, cloth=i%2 ? '#ffedb3' : '#f25c41';
+      L.push(fac(new T.BoxGeometry(.2,.055,.52).rotateX(.32).translate(x,1.66,.08),cloth,3010+i));
+      L.push(fac(new T.CylinderGeometry(.098,.098,.045,12).rotateX(Math.PI/2).translate(x,1.565,.32),cloth,3030+i));
+    }
+    islandMerge(L.splice(0),'cloth',g,1.65);
+    for(const x of [-.95,.95]) {
+      L.push(fac(new T.SphereGeometry(.094,8,5).translate(x,1.77,-.08),'#ffc04c',3050));
+      L.push(fac(new T.CylinderGeometry(.087,.115,.22,8).translate(x,.12,0),'#817166',3051));
+    }
   }
   islandMerge(L,'metal',g);
   const face = new T.Mesh(new T.PlaneGeometry(1.8, 0.79), new T.MeshBasicMaterial({ map: boardTex, transparent: true })); face.position.set(0, 1.05, 0.05); g.add(face);

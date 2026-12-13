@@ -66,7 +66,7 @@ function kitRoof(L, len, span, y0, rise, seed, o) { /* rows of overlapping shing
   sides.forEach((s) => { for (let r = 0; r < n; r++) { const u = (r + 0.5) / n, odd = r % 2;
     for (let k = 0; k < m + odd; k++) { let c = -len / 2 + sw * (k + 0.5) - odd * sw / 2, ww = sw; if (odd) { if (k === 0) { ww = sw / 2; c = -len / 2 + sw / 4; } else if (k === m) { ww = sw / 2; c = len / 2 - sw / 4; } }
       const sd = seed + r * 31 + k * 7 + (s > 0 ? 500 : 0), col = tone(cols[Math.floor(hash(sd, 5) * cols.length)], sd, 0.6).multiplyScalar(0.84 + 0.22 * u);
-      const q = new T.BoxGeometry(ww - 0.011, 0.048, sl / n * 1.35); q.rotateX(s * (a + 0.135)); q.translate(c, y0 + rise * u + 0.04 + hash(sd, 2) * 0.012, zr + s * half * (1 - u));
+      const q = o.tile ? o.tile(ww-.008,sl/n*1.43,s) : new T.BoxGeometry(ww - 0.011, 0.048, sl / n * 1.35); q.rotateX(s * (a + 0.135)); q.translate(c, y0 + rise * u + 0.04 + hash(sd, 2) * 0.012, zr + s * half * (1 - u));
       G.push(fac(q, () => col, sd)); } } });
   const sh = new T.Shape(); if (o.one) { sh.moveTo(-span / 2, y0); sh.lineTo(span / 2, y0); sh.lineTo(-span / 2, y0 + rise); } else { sh.moveTo(-half, y0); sh.lineTo(half, y0); sh.lineTo(0, y0 + rise); } sh.closePath();
   const D = len - 0.16, core = new T.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false }); core.rotateY(-Math.PI / 2); core.translate(D / 2, -0.02, 0); /* shape x is now z */

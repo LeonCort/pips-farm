@@ -5,14 +5,15 @@ const islandCinema = new URLSearchParams(location.search).get('render') !== 'cla
 const islandSurfaces = new Map();
 function islandMaterial(kind) {
   if (islandSurfaces.has(kind)) return islandSurfaces.get(kind);
-  const N = 128, H = new Float32Array(N*N), pixels = new Uint8Array(N*N*4);
+  const N = typeof campCraft!=='undefined' && campCraft && (kind==='wood' || kind==='cloth') ? 256 : 128, H = new Float32Array(N*N), pixels = new Uint8Array(N*N*4);
   const wave = t => Math.sin(2*Math.PI*t);
   for (let j=0; j<N; j++) for (let i=0; i<N; i++) {
     const u=i/N, v=j/N, grain = hash(i,j,214)-.5;
     const ring = u*7 + .25*wave(v) + .11*wave(v*3+u) + .09*wave(4*u+v);
     const warp = wave(14*u), weft = wave(14*v);
-    H[j*N+i] = kind==='wood' ? .42*wave(ring)+.16*wave(3*ring)+.12*grain :
-      kind==='cloth' ? .27*(warp+weft)+.24*wave(7*u)*wave(7*v)*(warp-weft) :
+    const thread = N===256 ? .083*wave(47*u)*wave(45*v) : 0;
+    H[j*N+i] = kind==='wood' ? .42*wave(ring)+.16*wave(3*ring)+.12*grain + (N===256 ? .076*wave(8*ring+wave(v*3)) : 0) :
+      kind==='cloth' ? .27*(warp+weft)+.24*wave(7*u)*wave(7*v)*(warp-weft)+thread :
       kind==='metal' ? .08*wave(v*22+u)+.09*grain :
       .27*wave(3*u+wave(2*v))+.21*wave(6*v+wave(5*u))+.2*grain+.13*wave(13*v+9*u);
   }
