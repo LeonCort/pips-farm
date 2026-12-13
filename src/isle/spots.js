@@ -6,7 +6,7 @@
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
-function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id) || homeSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
 // One cached texture per picture and readiness state. Only the glass is translucent.
 function spotTex(pic, can) {
   const key = pic + (can ? '!' : '');
@@ -96,7 +96,8 @@ function spotInit() {
   spotSync();
 }
 function spotSync() {
-  SPT.list.forEach((S) => { S.keys = spotKeys(S.id); const on = S.keys.length > 0; S.ring.visible = S.sp.visible = on; if (!on) return;
+  SPT.list.forEach((S) => { const at = SPOT_AT[S.id]; if (at && (at[0] !== S.x || at[1] !== S.z)) { S.x = at[0]; S.z = at[1]; S.ring.position.set(S.x, 0.035, S.z); S.sp.position.x = S.x; S.sp.position.z = S.z; } /* a house moved to a plot (lots.js) */
+    S.keys = spotKeys(S.id); const on = S.keys.length > 0; S.ring.visible = S.sp.visible = on; if (!on) return;
     S.k = S.keys.find(bldCan) || S.keys[0]; S.can = bldCan(S.k); const tex = spotTex(BLD[S.k].pic[bldLv(S.k) + 1], S.can); if (S.sp.material.map !== tex) { S.sp.material.map = tex; S.sp.material.needsUpdate = true; } });
 }
 function spotStep(dt) {

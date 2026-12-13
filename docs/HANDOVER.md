@@ -152,6 +152,9 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    cheaper so homes share lanes), pulled tight, corners rounded, and laid as kind-1 roads when the house is built; a
    plot only glows if its door is within 18 m of a street. The path is saved, so it is in the first ground paint.
    Stations (forge, oven) are not on the grid yet.
+   **Home upgrades** (`homes.js`): `BLD['home_<id>']` levels 1-4 (cottage, two floors, island touch), a ring by each
+   built house (`SPOT_AT['home_<id>']`, moved by `homeSpotMove`; `spotSync` moves rings whose SPOT_AT changed).
+   `loopHouse` reads `homeLv` and calls `homeParts`; a level rebuilds the house and gives the friend a heart.
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
@@ -225,6 +228,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `market.js` | the market stall (h3): shut with a 7-dot sign, open on day 7, trades pay coins |
 | `plot.js` | the home plot in h4: lot cards, a berry bed, gathering, ready again after a sleep |
 | `lots.js` | the plot grid: free 4 m plots glow while a friend waits for a house, pick moves the house, building lays its door path |
+| `homes.js` | home upgrades: ring only by built houses, four levels, hearts, ring follows a moved house, picture build/homes.png |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |

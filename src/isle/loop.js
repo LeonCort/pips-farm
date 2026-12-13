@@ -125,7 +125,7 @@ function loopSpot(id) {
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
   const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
@@ -141,6 +141,7 @@ function loopHouse(id, anim) {
   if (id === 'knitter') { q = new T.CylinderGeometry(0.22, 0.17, 0.2, 12); q.translate(-1.2, 0.1, 0.55); L.push(fac(q, (cx, cy, cz, i) => tone('#c99158', i, 0.4), seed + 80)); [[-1.27, 0.55, '#e9849e'], [-1.12, 0.5, '#7fbfe0'], [-1.2, 0.64, '#f6d24a']].forEach(([x, z, c], k) => { q = ico(0.09, 1, seed + 82 + k); q.translate(x, 0.24, z); L.push(fac(q, () => new T.Color(c), seed + 82 + k)); }); }
   if (id === 'miner') { q = new T.BoxGeometry(0.5, 0.22, 0.36); q.translate(-1.25, 0.24, 0.5); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.4), seed + 80)); [-0.18, 0.18].forEach((dx, k) => { q = new T.CylinderGeometry(0.11, 0.11, 0.05, 10); q.rotateX(Math.PI / 2); q.translate(-1.25 + dx, 0.11, 0.7); L.push(fac(q, () => new T.Color('#4a3a2e'), seed + 84 + k)); });
     for (let k = 0; k < 4; k++) { q = new T.OctahedronGeometry(0.08, 0); q.scale(1, 1.6, 1); q.translate(-1.4 + k * 0.1, 0.44, 0.5); L.push(fac(q, () => new T.Color(k % 2 ? '#9f7ff0' : '#7fd3ef'), seed + 86 + k)); } }
+  homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   merged(L, MAT, g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
   P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }

@@ -18,6 +18,7 @@ const lotAt = (i, j) => [i * GS + 0.4, j * GS - 0.3];
 function lotPut(id, x, z, pts) {
   const H = HOUSES[id]; if (!H) return; H.x = x; H.z = z; const A = areaAt(x, z); if (A) H.area = A.id;
   if (id === 'mason') SPOT_AT.tool3 = [x + 1.35, z + 1.3]; if (id === 'diver') SPOT_AT.tool4 = [x + 1.5, z];
+  if (typeof homeSpotMove === 'function') homeSpotMove(id);
   if (pts) lotRoad(id, pts);
 }
 function lotRoad(id, pts) {

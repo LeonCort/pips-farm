@@ -58,6 +58,7 @@ camp-art.js
 woodland.js
 loop.js
 lots.js
+homes.js
 hamlets.js
 gifts.js
 orders.js
