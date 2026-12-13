@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213201845">
+<meta name="app-ver" content="20261213202534">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -16003,6 +16003,42 @@ function propStumpGeo() {
   [[0, 0.05, '#c79a62'], [0.05, 0.11, '#e7c48f'], [0.11, 0.165, '#d6b07a']].forEach(([a, b, c], k) => { const q = a ? new T.RingGeometry(a, b, 10) : new T.CircleGeometry(b, 10); q.rotateX(-Math.PI / 2); q.translate(0, 0.241, 0); L.push(fac(q, prCol(c), 1202 + k)); });
   return prJoin(L);
 }
+function layeredMaterial() {
+  if(!layeredMaterial.shared){
+    const src=crownMaterial(), m=src.clone();
+    m.onBeforeCompile=src.onBeforeCompile;
+    m.color.setRGB(.63,.82,1.08);
+    layeredMaterial.shared=m;
+  }
+  return layeredMaterial.shared;
+}
+// Overlapping leaf skirts around a small opaque core. One merged canopy per tree.
+function layeredCrown(list,x,y,z,r,seed,squash) {
+  const core=islandCrown(r*.94,seed,true);
+  core.scale(1,squash*1.36,1).translate(x,y,z); list.push(core);
+  const coords=[];
+  const phase=hash(seed,113)*6.283;
+  for(const [row,count,start,end,top,drop,width] of [
+    [0,16,.68,1.15,.42,.78,.26], [1,14,.47,1.09,.77,.71,.29],
+    [2,10,.19,.86,.98,.50,.30], [3,5,-.05,.54,1.01,.16,.29]
+  ]) {
+    for(let i=0;i<count;i++){
+      const n=row*19+i, a=phase+row*2.4+(i+.29*hash(seed,n))*6.283/count;
+      const dx=Math.cos(a), dz=Math.sin(a), reach=end+.19*(hash(seed,n+89)-.5);
+      const h=top+.17*(hash(seed,n+141)-.5), fall=drop+.24*(hash(seed,n+221)-.5);
+      const bend=.34*(hash(seed,n+324)-.5);
+      function at(t,w,lift){
+        const d=start+(reach-start)*t+.12*Math.sin(Math.PI*t), side=w+bend*t;
+        return [x+r*(dx*d-dz*side),y+r*squash*(h-fall*t+lift),z+r*(dz*d+dx*side)];
+      }
+      const root=at(0,0,-.07), l=at(.56,-width,0), m=at(.59,0,.115);
+      const b=at(.54,width,.015), tip=at(1,0,-.045);
+      coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(coords,3)); list.push(geo);
+}
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
@@ -16053,7 +16089,7 @@ function propTree(kind, s, tier) {
       B.push([(oak ? .48 : .40)-k*.036,Math.cos(a)*d,cy0+(k===0 ? .55 : .29),Math.sin(a)*d]);
     }
     B.forEach(([r,x,y,z],k)=>{
-      if(islandCinema && k) crownFringe(C,x,y,z,r,s+k);
+      if(islandCinema) return layeredCrown(C,x,y,z,r,s+k,k>nr?.91:sq);
       const q=islandCrown(r,s+k);
       q.scale(1.09,k>nr ? .89 : sq*.88,1.04); q.translate(x,y,z); C.push(q);
       if(!k) return;
@@ -16081,7 +16117,7 @@ function propTree(kind, s, tier) {
   }
   part(islandUV(prJoin(W)), g).material = islandMaterial('wood');
   const own = kind === 'palm' && !palmPrev; /* the new palm paints its own crown: tops, undersides and tips (palm.js) */
-  const m = part(own ? prJoin(C) : fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (own) { m.userData.keep = 1; m.castShadow = false; palmShadow(palmSH, g); } /* the season repaint leaves it be (engine/sky.js); a simpler crown casts its shadow (palm.js) */ if (pine) m.userData.pine = 1; leafs.push(m);
+  const m = part(own ? prJoin(C) : fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=kind==='tree' ? layeredMaterial() : crownMaterial(); m.userData = { base, y0, y1 }; if (own) { m.userData.keep = 1; m.castShadow = false; palmShadow(palmSH, g); } /* the season repaint leaves it be (engine/sky.js); a simpler crown casts its shadow (palm.js) */ if (pine) m.userData.pine = 1; leafs.push(m);
   return g;
 }
 /* what Pip carries: a log with bark, cut ends and a twig stub; a chiselled stone */
