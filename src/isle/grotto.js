@@ -121,12 +121,13 @@ function grotRockMat(mine) {
         col = mix(col, ${ledge} * (.8 + .4 * b.a), up * .55);    /* a little green (mine: dust) on the ledges */
         float vein = smoothstep(.975, .995, 1. - abs(sin((p.x * 1.7 + p.y * 2.3 - p.z) * 3. + b.r * 6.)));
         col = mix(col, ${veinC}, vein * ${mine ? '.12' : '.35'} * smoothstep(.4, .6, a.b));
+        ${mine ? 'col = mix(col, vec3(.2, .27, .15) * (.8 + .5 * b.a), smoothstep(.6, .9, wn.y) * smoothstep(.58, .72, a.g) * .6); /* moss on a few tops */' : ''}
         diffuseColor.rgb = col;
         roughnessFactor = mix(.9 - .25 * strat, .28, foot * ${mine ? '.2' : '.85'});
         grotTiltR = (vec3(a.g - .5, (b.r - .5) * .6, a.b - .5) * .55 + vec3(0., cos(p.y * 7.5 + a.r * 5.) * .2 * strat, 0.)) * rel;
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * grotTiltR);\n' + nm);
-    if (mine) mineLightPatch(sh); /* lantern and crystal light (mineart.js) */
+    if (mine) mineLightPatch(sh, 1); /* lantern and crystal light (mineart.js) */
   }));
 }
 /* a lumpier rock than wgRock's: more faces and bigger dents, painted plain (the shader does the colour) */

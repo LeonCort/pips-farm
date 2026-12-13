@@ -114,6 +114,11 @@ function cvStalag(L, x, z, h, r, col, sd) { const q = new T.ConeGeometry(r, h, 6
 function cvFrame(L, x, z, ry, w, h, sd) {
   L = CV.wood || L; /* the art pass: timber gets the island's wood (mineart.js) */
   const M = (q) => { q.rotateY(ry); q.translate(x, 0, z); return q; }; let q;
+  if (CV.wood) { /* art pass: eased, heavier timbers, rope at the joints, a dark foot */
+    [-1, 1].forEach((s, k) => { q = mineBeam(0.21, 0.21, h, 'y'); q.rotateY(hash(sd, k) * 0.2); q.translate(s * w / 2, h / 2, 0); L.push(fac(M(q), (cx, cy, cz, i) => shadeY(k ? '#8a5f3c' : '#7f5636', cy, 0, h, i + k, 0.45), sd + k));
+      q = mineBeam(0.12, 0.12, 0.72, 'y'); q.rotateZ(s * 0.78); q.translate(s * (w / 2 - 0.24), h - 0.22, 0); L.push(fac(M(q), (cx, cy, cz, i) => tone('#7a5230', i + k, 0.3), sd + 4 + k));
+      const px = x + Math.cos(ry) * s * w / 2, pz = z - Math.sin(ry) * s * w / 2; mineLash(px, h - 0.2, pz, 0.135, 3, sd + 30 + k); mineContact(px, pz, 0.42); });
+    q = mineBeam(0.22, 0.26, w + 0.6, 'x'); q.translate(0, h + 0.1, 0); L.push(fac(M(q), (cx, cy, cz, i) => tone('#7a5230', i, 0.3), sd + 8)); return; }
   [-1, 1].forEach((s, k) => { q = new T.BoxGeometry(0.17, h, 0.17); q.translate(s * w / 2, h / 2, 0); L.push(fac(M(q), (cx, cy, cz, i) => shadeY('#8a5f3c', cy, 0, h, i + k, 0.45), sd + k));
     q = new T.BoxGeometry(0.1, 0.6, 0.1); q.rotateZ(s * 0.78); q.translate(s * (w / 2 - 0.22), h - 0.2, 0); L.push(fac(M(q), (cx, cy, cz, i) => tone('#7a5230', i + k, 0.3), sd + 4 + k)); });
   q = new T.BoxGeometry(w + 0.5, 0.18, 0.22); q.translate(0, h + 0.09, 0); L.push(fac(M(q), (cx, cy, cz, i) => tone('#7a5230', i, 0.3), sd + 8));
@@ -125,7 +130,7 @@ function cvLantern(L, GL, x, y, z, sd, r) {
   CV.lights.push({ x, y, z, r: r || 3.4, fl: sd }); CV.spots.push({ x, y: y + 0.3, z, c: '#ffb85a', i: 1.1 });
 }
 function cvLamp(L, GL, x, z, dx, dz, sd) {
-  const WL = CV.wood || L; let q = new T.BoxGeometry(0.13, 1.75, 0.13); q.translate(x, 0.87, z); WL.push(fac(q, (cx, cy, cz, i) => shadeY('#8a5f3c', cy, 0, 1.75, i, 0.45), sd));
+  const WL = CV.wood || L; let q = CV.wood ? mineBeam(0.15, 0.15, 1.75, 'y') : new T.BoxGeometry(0.13, 1.75, 0.13); q.translate(x, 0.87, z); if (CV.wood) { mineLash(x, 1.6, z, 0.1, 2, sd + 5); mineContact(x, z, 0.36); } WL.push(fac(q, (cx, cy, cz, i) => shadeY('#8a5f3c', cy, 0, 1.75, i, 0.45), sd));
   q = new T.BoxGeometry(Math.abs(dx) + 0.1, 0.08, Math.abs(dz) + 0.1); q.translate(x + dx / 2, 1.72, z + dz / 2); WL.push(fac(q, '#7a5230', sd + 1));
   cvLantern(L, GL, x + dx, 1.45, z + dz, sd + 2); CV.solid.push([x, z, 0.22]);
 }
@@ -156,8 +161,9 @@ function mineRocks(L, F, x0, x1, z0, z1, skip) {
     if (s < 0.42 || skip(x, z)) continue;
     let dn = 9; for (let t = 0.3; t < 4.6; t += 0.43) if (mineSdf(x, z - t, true) < 0) { dn = t; break; }
     const hmax = 0.42 + (dn - 0.3) * 0.95, col = mineLook(x, z)[0];
-    if (s < 1.5) { const big = CV.rockA && dn > 8 ? 1 + 0.55 * hash(k, 8) : 1, h = Math.min(hmax, (1.8 + hash(k, 5) * 1.5) * big), r = (0.74 + hash(k, 6) * 0.3) * (CV.rockA ? 0.9 + 0.45 * hash(k, 9) : 1); q = CV.rockA ? mineBoulder(r, 2200 + k) : ico(r, 1, 2200 + k); q.scale(1, Math.max(0.45, h / r * 0.62), 1); jit(q, 0.06, 2200 + k); q.translate(x, h * 0.42, z);
-      if (CV.rockA) { const c0 = mineWallCol(col, k); CV.rockA.push(fac(q, () => c0, 2200 + k)); if (dn > 8) mineRoof(x, z, s, k, c0); } else L.push(fac(q, (cx, cy, cz, i) => shadeY(hash(i, k) > 0.85 ? '#5f574f' : col, cy, 0, Math.max(1, h), i, 0.5), 2200 + k)); }
+    if (s < 1.5 && CV.rockA && s > 0.75 && hash(k, 14) < 0.3) continue; /* gaps: the dark behind shows between boulders */
+    if (s < 1.5) { const big = CV.rockA && dn > 8 ? 1 + 0.55 * hash(k, 8) : 1, h = Math.min(hmax, (1.8 + hash(k, 5) * 1.5) * big), r = (0.74 + hash(k, 6) * 0.3) * (CV.rockA ? 0.95 + 0.6 * hash(k, 9) * hash(k, 10) * 2 : 1); q = CV.rockA ? mineBoulder(r, 2200 + k) : ico(r, 1, 2200 + k); q.scale(1, Math.max(0.45, h / r * 0.62), 1); jit(q, 0.06, 2200 + k); q.translate(x, h * 0.42, z);
+      if (CV.rockA) { const c0 = mineWallCol(col, k); if (dn <= 8) c0.multiplyScalar(0.62); /* this side of the room: darker, a frame for the picture */ CV.rockA.push(mineFlat(q, c0, 0.1, 1)); if (dn > 8) mineRoof(x, z, s, k, c0); } else L.push(fac(q, (cx, cy, cz, i) => shadeY(hash(i, k) > 0.85 ? '#5f574f' : col, cy, 0, Math.max(1, h), i, 0.5), 2200 + k)); }
     else { const h = Math.min(hmax, 2.4 + hash(k, 5) * 0.8), top = tone('#3a3431', k, 0.6).lerp(new T.Color(col), 0.14); q = ico(0.98, 0, 2200 + k, 0.12); q.scale(1, Math.max(0.4, h * 0.6), 1); q.rotateY(hash(k, 7) * 3); q.translate(x, h * 0.42, z);
       F.push(cvPaint(q, (cx, cy, cz, i) => top.clone().multiplyScalar(0.62 + 0.38 * clamp(cy / Math.max(0.6, h), 0, 1) + (hash(i, k) - 0.5) * 0.1))); } }
 }
@@ -177,7 +183,10 @@ function mineCartMesh() {
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b], k) => { q = new T.CylinderGeometry(0.17, 0.17, 0.08, 10); q.rotateZ(Math.PI / 2); q.translate(a * 0.35, 0.19, b * 0.33); L.push(fac(cvQ(q), (cx, cy, cz, i) => tone(i % 3 ? '#4a4f57' : '#6c737d', i, 0.3), 2905 + k)); });
   q = new T.BoxGeometry(0.05, 0.62, 0.05); q.translate(0.33, 1.0, 0.5); L.push(fac(q, '#6e4426', 2910)); q = new T.BoxGeometry(0.26, 0.05, 0.05); q.translate(0.22, 1.3, 0.5); L.push(fac(q, '#6e4426', 2911));
   q = new T.BoxGeometry(0.15, 0.22, 0.15); q.translate(0.12, 1.16, 0.5); GL.push(cvPaint(q, () => new T.Color('#ffd27a')));
-  merged(L.map(cvQ), MAT, g); const gm = merged(GL, CV.glowMat, g); gm.castShadow = false; return g;
+  if (MART.floor) { const W = [L[0], L[10], L[11]], I = L.slice(1, 10); /* art pass: the tub in timber, the bands and wheels in iron */
+    const wm = merged(W.map(cvQ), mineMatLit(islandMaterial('wood'), 'wood'), g); islandUV(wm.geometry, 1.3); const im = merged(I.map(cvQ), mineMatLit(islandMaterial('metal'), 'metal'), g); islandUV(im.geometry, 0.6); }
+  else merged(L.map(cvQ), MAT, g);
+  const gm = merged(GL, CV.glowMat, g); gm.castShadow = false; return g;
 }
 ISLE_ICON.cart = (x) => { const b = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
   x.beginPath(); x.moveTo(-24, 17); x.lineTo(24, 17); x.lineWidth = 4; x.strokeStyle = '#8b939c'; x.stroke(); x.lineWidth = 3; x.strokeStyle = '#3a2414';
@@ -192,7 +201,7 @@ ISLE_ICON.drain = (x) => { isleIcon(x, 'sluice', -5, -5, 0.8); x.lineWidth = 3; 
 function mineBuild() {
   if (CV.g) return; const g = CV.g = new T.Group(); sc.add(g); caveA = AREA_BY.cave; const L = [], GL = [], C = [], S = mineS(); let q;
   CV.glowMat = new T.MeshBasicMaterial({ vertexColors: true });
-  { const art = mineArtOn(); CV.wood = art ? [] : null; CV.iron = art ? [] : null; CV.rockA = art ? [] : null; mineCrystal(crystalMat); } /* the art pass (mineart.js) */
+  { const art = mineArtOn(); CV.wood = art ? [] : null; CV.iron = art ? [] : null; CV.rockA = art ? [] : null; CV.rope = art ? [] : null; CV.fern = art ? [] : null; MART.blobs = art ? [] : null; mineCrystal(crystalMat); } /* the art pass (mineart.js) */
   const WALL = (x, z) => mineLook(x, z)[0];
   /* the floor: one sheet of stone over all six rooms, each room in its own colour; darker under the walls, gravel under the rail, wet round the lake */
   { q = new T.PlaneGeometry(37.6, 26.4, 75, 53); q.rotateX(-Math.PI / 2); q.translate(0, 0, 110); const P = q.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, 0.05 + hash(Math.round(P.getX(i) * 4), Math.round(P.getZ(i) * 4), 77) * 0.016); /* the ground under it rolls up to 0.04 */
@@ -207,7 +216,8 @@ function mineBuild() {
 
   /* ---- the entry hall: the stairs up under a hole of daylight, the cart's first station, the great crystal ---- */
   { const A = AREA_BY.cave, sx = A.cx, sz = A.cz + 4.6;
-    for (let s = 0; s < 6; s++) { q = new T.BoxGeometry(1.4, 0.18 + s * 0.18, 0.32); q.translate(sx, (0.18 + s * 0.18) / 2, sz + s * 0.3); L.push(fac(q, (cx, cy, cz, i) => tone('#a69c8a', i + s, 0.5), 2300 + s)); }
+    for (let s = 0; s < 6; s++) { q = new T.BoxGeometry(1.4, 0.18 + s * 0.18, 0.32); q.translate(sx, (0.18 + s * 0.18) / 2, sz + s * 0.3); L.push(fac(q, (cx, cy, cz, i) => tone(CV.wood ? '#857c72' : '#a69c8a', i + s, 0.5), 2300 + s)); }
+    if (CV.wood) [-1, 1].forEach((sg, k) => { q = mineBeam(0.16, 0.2, 2.3, 'z'); q.rotateX(-0.54); q.translate(sx + sg * 0.8, 0.72, sz + 0.85); CV.wood.push(fac(q, (cx, cy, cz, i) => tone('#7a5230', i + k, 0.3), 2310 + k)); q = mineBeam(0.17, 0.17, 0.9, 'y'); q.translate(sx + sg * 0.8, 0.45, sz - 0.12); CV.wood.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i + k, 0.3), 2314 + k)); mineLash(sx + sg * 0.8, 0.72, sz - 0.12, 0.11, 2, 2318 + k); });
     const shaft = new T.Mesh(new T.CylinderGeometry(0.55, 0.95, 2.6, 14, 1, true), new T.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.12, depthWrite: false, side: T.DoubleSide })); shaft.position.set(sx, 1.9, sz + 1.1); g.add(shaft);
     CAVE_IN.x = sx; CAVE_IN.z = sz - 2.1; CV.lights.push({ x: sx, y: 0.6, z: sz + 0.2, r: 3.6 });
     const M = A.mat = stairMat('up', sx, sz - 0.9, MINE_Y); M.ok = () => inCave; M.to = () => CAVE_OUT; M.cave = false; CV.mats.push(M);
@@ -226,8 +236,8 @@ function mineBuild() {
     q = new T.BoxGeometry(9.2, 0.18, 0.2); q.translate(0, 2.15, 100.25); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5230', i, 0.3), 3205));
     cvLantern(L, GL, -1.5, 1.6, 100.45, 3210); cvLantern(L, GL, 3.9, 1.6, 100.45, 3212, 2.6); cvFrame(L, 0, 107.9, 0, 2.0, 2.05, 3220); cvLamp(L, GL, 1.3, 107.3, 0.25, -0.2, 3230);
     /* crates, a barrel, a pick and a shovel left leaning */
-    [[-4.4, 103.3, 0.5, 0], [-4.35, 103.25, 0.36, 0.5], [-3.7, 103.75, 0.4, 0]].forEach(([x, z, s, y], k) => { q = new T.BoxGeometry(s, s, s); q.rotateY(k * 0.5); q.translate(x, y + s / 2, z); L.push(fac(q, (cx, cy, cz, i) => tone(i % 4 < 2 ? '#b08454' : '#c99f6c', i + k, 0.4), 3240 + k)); });
-    q = new T.CylinderGeometry(0.24, 0.24, 0.55, 10); q.translate(4.4, 0.28, 105.3); L.push(fac(cvQ(q), (cx, cy, cz, i) => (Math.abs(cy - 0.28) > 0.15 && Math.abs(cy - 0.28) < 0.24 ? new T.Color('#4a4f57') : tone('#a06f45', i, 0.4)), 3250)); CV.solid.push([-4.3, 103.4, 0.6], [4.4, 105.3, 0.3]);
+    [[-4.4, 103.3, 0.5, 0], [-4.35, 103.25, 0.36, 0.5], [-3.7, 103.75, 0.4, 0]].forEach(([x, z, s, y], k) => { q = new T.BoxGeometry(s, s, s); q.rotateY(k * 0.5); q.translate(x, y + s / 2, z); (CV.wood || L).push(fac(q, (cx, cy, cz, i) => tone(i % 4 < 2 ? '#b08454' : '#c99f6c', i + k, 0.4), 3240 + k)); });
+    q = new T.CylinderGeometry(0.24, 0.24, 0.55, 10); q.translate(4.4, 0.28, 105.3); (CV.wood || L).push(fac(cvQ(q), (cx, cy, cz, i) => (Math.abs(cy - 0.28) > 0.15 && Math.abs(cy - 0.28) < 0.24 ? new T.Color('#4a4f57') : tone('#a06f45', i, 0.4)), 3250)); CV.solid.push([-4.3, 103.4, 0.6], [4.4, 105.3, 0.3]);
     [['crystal', 4.2, 101.0, 2], ['rock', 0.9, 102.6], ['rock', -1.2, 105.9]].forEach(([k, x, z, t], n) => mineNode(k, x, z, 3260 + n, t)); }
 
   /* ---- the rail, the two tunnels through the rock, the two parked carts ---- */
@@ -308,7 +318,7 @@ function mineBuild() {
   nodes.forEach((n) => { const A = areaAt(n.x, n.z); if (A && A.cave) n.mine = 1; });
 
   mineArtMerge(g);
-  const m = merged(L.map(cvQ), MAT, g); m.castShadow = true; m.receiveShadow = true; const gm = merged(GL, CV.glowMat, g); gm.castShadow = false; const cm = merged(C, crystalMat, g); cm.castShadow = false;
+  const m = merged(L.map(cvQ), MART.floor ? mineMatLit(MAT, 'mat') : MAT, g); m.castShadow = true; m.receiveShadow = true; const gm = merged(GL, CV.glowMat, g); gm.castShadow = false; const cm = merged(C, crystalMat, g); cm.castShadow = false;
   if (MART.floor) { MART.torch = new T.PointLight('#ffae5c', 0, 6.5, 1.6); MART.torch.position.set(0, -20, 0); sc.add(MART.torch); }
   CV.lamp = new T.PointLight('#ffb85a', 0, 9, 1.7); CV.lamp.position.set(0, -20, 0); sc.add(CV.lamp); CV.lv = new T.Vector3(); CV.lc = new T.Color();
   /* the sparkles over the mine's crystals, once the star heart is found */
