@@ -224,7 +224,7 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
   /* reeds to gather, and a chest on the east arm */
   HERON_REEDS.forEach(([x, z], k) => { const nd = makeNode('reeds', x, z, 9400 + k); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } });
   if (!state.isle.chests.r5) makeChest(-35.3, 38.3, { coin: 45, reed: 4, pearl: 1 }, 'r5');
-  nightLamp(tx, tz + 1.5, 9.5); if (typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
+  nightLamp(tx, tz + 1.5, 9.5); GR.t = 0;
   if (fresh) { tree.scale.setScalar(0.01); HR.grow = 0.001; HR.pan = Math.max(HR.pan, 0.001); HR.frogs.forEach((f) => { f.hop = 0.6 + f.s * 0.2; }); }
 };
 const HERON_REEDS = [[-44.7, 38.5], [-44.4, 40.5], [-35.2, 34.9], [-35.5, 40.9]], HERON_LILY = [HERON.tree[0] + 0.05, HERON.tree[1] + 1.0];
