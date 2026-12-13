@@ -61,7 +61,7 @@ ISLE_ICON.conch = (x) => {
    on its back (moss, corals, barnacles, a starfish) and a small red crab lives there. Its body glows faintly, so it never
    sinks into a dark shape at night or in shade (Leon, 2026-11-30: "increase the fidelity of both the whale and the
    environment"). Built at size 1 with the head toward +z; the group is scaled by WG_S. */
-function wgBodyMat() { if (WG.bodyMat) return WG.bodyMat; const m = MAT.clone(); m.roughness = 0.55; m.emissive = new T.Color('#24406a'); m.emissiveIntensity = 0.45; m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); }; return (WG.bodyMat = m); }
+function wgBodyMat() { if (WG.bodyMat) return WG.bodyMat; const m = MAT.clone(); m.roughness = 0.55; m.emissive = new T.Color('#24406a'); m.emissiveIntensity = 0.45; m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); }; return (WG.bodyMat = grotSkin(m)); /* wet skin (grotto.js) */ }
 function wgWhaleModel() {
   const g = new T.Group(), body = new T.Group(), L = [], BM = wgBodyMat(); g.add(body); let q;
   q = new T.SphereGeometry(1, 40, 24); const P = q.attributes.position;
@@ -237,29 +237,29 @@ function wgShellMake(k) {
 SECRET_FILL.l8 = (A, fresh) => {
   if (WG.g) { sc.remove(WG.g); [WG.whale, WG.jelly, WG.motes].concat(WG.jel, WG.fish || []).forEach((m) => m && sc.remove(m.m || m)); } const g = WG.g = new T.Group(); g.position.set(A.cx, 0, A.cz); sc.add(g);
   WG.solid = WG.solid.filter((s) => s[3]); WG.crys = []; WG.jel = []; WG.organ = []; WG.fish = []; WG.uT = WG.uT || { value: 0 };
-  const L = [], S = [], GL = [], C = SG_CORAL; let q;
-  const rim = (x, z, r, h, sd) => { wgRock(L, x, z, r, h, sd); WG.solid.push([A.cx + x, A.cz + z, r * 0.78]); };
+  const L = [], S = [], GL = [], C = SG_CORAL, art = grotOn(), FL = art ? [] : L, R = art ? [] : L, rock = art ? grotRock : wgRock; let q; /* the art pass (grotto.js): floor and rock get their own materials */
+  const rim = (x, z, r, h, sd) => { rock(R, x, z, r, h, sd); WG.solid.push([A.cx + x, A.cz + z, r * 0.78]); };
   /* the floor: dark wet rock, rippled, over all the land of the square (the pool and the sea stay open) */
   { const N = 46, W = 11.9, st = W / N, V = [], yy = (x, z) => { const d = walkSdf(A.cx + x, A.cz + z) + 0.1; return 0.05 + Math.sin((z + Math.sin(x * 0.7) * 0.6) * 3.2) * 0.014 + Math.sin(x * 1.3 + z * 0.5) * 0.01 - (d > 0 ? Math.min(1.1, d * d * 2.2) : 0); }; /* a rock bank that slopes into the pool */
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = -W / 2 + i * st, z0 = -W / 2 + j * st, x1 = x0 + st, z1 = z0 + st; if (walkSdf(A.cx + x0 + st / 2, A.cz + z0 + st / 2) > 0.75) continue;
       V.push(x0, yy(x0, z0), z0, x0, yy(x0, z1), z1, x1, yy(x1, z0), z0, x1, yy(x1, z0), z0, x0, yy(x0, z1), z1, x1, yy(x1, z1), z1); }
     q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(V, 3)); q.computeVertexNormals();
-    L.push(fac(q, (cx, cy, cz, i) => { const c = tone(['#34505f', '#3d5a69', '#2e4756'][(i >> 1) % 3], i >> 1, 0.4).multiplyScalar(0.9 + clamp((cy - 0.03) / 0.04, 0, 1) * 0.25); const h = hash(i >> 1, 9001); if (h > 0.975) c.lerp(new T.Color('#6fe0d0'), 0.6); else if (h < 0.03) c.lerp(new T.Color('#b48cf0'), 0.45); return c; }, 9000)); }
+    FL.push(fac(q, (cx, cy, cz, i) => { const c = tone(['#34505f', '#3d5a69', '#2e4756'][(i >> 1) % 3], i >> 1, 0.4).multiplyScalar(0.9 + clamp((cy - 0.03) / 0.04, 0, 1) * 0.25); const h = hash(i >> 1, 9001); if (h > 0.975) c.lerp(new T.Color('#6fe0d0'), 0.6); else if (h < 0.03) c.lerp(new T.Color('#b48cf0'), 0.45); return c; }, 9000)); }
   /* the rim. North: a tall wall with a doorway from the cliffs (x 0.5..2.3); east: tall, stepping down to the south.
      West end of the north shelf: the waterfall rock. South end of the east shelf: low, the camera looks in over it. */
   for (let k = 0; k < 12; k++) { const x = -5.6 + k * 1.02 + (hash(k, 9010) - 0.5) * 0.2; if (x > -0.2 && x < 3.0) continue; rim(x, -5.5 + (hash(k, 9011) - 0.5) * 0.25, 0.95 + hash(k, 9012) * 0.25, (x < 0 ? 3.6 : 2.9) + hash(k, 9013) * 1.2, 9014 + k); }
   [[-5.0, -4.6, 0.7, 1.9], [-2.6, -4.75, 0.6, 1.5], [-0.75, -4.8, 0.55, 1.3], [3.6, -4.8, 0.6, 1.5], [4.7, -4.5, 0.7, 2.0]].forEach(([x, z, r, h], k) => rim(x, z, r, h, 9030 + k));
   rim(0.05, -5.5, 0.62, 2.7, 9040); rim(2.75, -5.5, 0.62, 2.7, 9041); /* the doorway's posts, and a slab across them */
-  q = ico(1, 1, 9042, 0.12); q.scale(1.75, 0.42, 0.62); q.translate(1.4, 2.55, -5.5); L.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5).multiplyScalar(hash(i, 9043) < 0.2 ? 1.25 : 0.95), 9042));
+  q = ico(1, 1, 9042, 0.12); q.scale(1.75, 0.42, 0.62); q.translate(1.4, 2.55, -5.5); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5).multiplyScalar(hash(i, 9043) < 0.2 ? 1.25 : 0.95), 9042));
   for (let k = 0; k < 9; k++) { const u = k / 8; rim(5.5 + (hash(k, 9050) - 0.5) * 0.2, -4.5 + k * 1.2, 0.85 + hash(k, 9052) * 0.25 - u * 0.2, 3.7 - u * 2.6 + hash(k, 9054) * 0.6, 9056 + k); }
   [[-5.55, -4.5, 0.9, 3.6], [-5.5, -3.4, 0.85, 3.3], [-5.45, -2.5, 0.8, 2.9]].forEach(([x, z, r, h], k) => rim(x, z, r, h, 9070 + k));
   [[2.7, 5.6, 0.45, 0.5], [3.7, 5.65, 0.5, 0.6], [4.7, 5.6, 0.5, 0.7]].forEach(([x, z, r, h], k) => rim(x, z, r, h, 9080 + k));
   /* low wet rocks along the pool's edge, half in the water: they break the straight bank (not solid: nothing to bump into) */
-  for (let k = 0; k < 9; k++) { wgRock(L, -4.4 + k * 0.78 + (hash(k, 9084) - 0.5) * 0.4, -1.85 + (hash(k, 9085) - 0.5) * 0.3, 0.26 + hash(k, 9086) * 0.2, 0.3 + hash(k, 9087) * 0.3, 9088 + k); if (k < 8) wgRock(L, 1.85 + (hash(k, 9094) - 0.5) * 0.3, -1.2 + k * 0.95 + (hash(k, 9095) - 0.5) * 0.4, 0.26 + hash(k, 9096) * 0.2, 0.3 + hash(k, 9097) * 0.3, 9098 + k); }
+  for (let k = 0; k < 9; k++) { rock(R, -4.4 + k * 0.78 + (hash(k, 9084) - 0.5) * 0.4, -1.85 + (hash(k, 9085) - 0.5) * 0.3, 0.26 + hash(k, 9086) * 0.2, 0.3 + hash(k, 9087) * 0.3, 9088 + k); if (k < 8) rock(R, 1.85 + (hash(k, 9094) - 0.5) * 0.3, -1.2 + k * 0.95 + (hash(k, 9095) - 0.5) * 0.4, 0.26 + hash(k, 9096) * 0.2, 0.3 + hash(k, 9097) * 0.3, 9098 + k); }
   /* the waterfall: down the western rock into the pool */
   { const ft = wgFallTex(), mk = (w, h, x, z, op, rep) => { const t = ft.clone(); t.needsUpdate = true; t.repeat.set(rep, h / 2.2); const pq = new T.PlaneGeometry(w, h, 8, 10), PP = pq.attributes.position; for (let i = 0; i < PP.count; i++) { const px = PP.getX(i), v = 0.5 - PP.getY(i) / h, bow = 1 - Math.pow(px / (w / 2), 2); PP.setX(i, px * (0.75 + v * 0.5)); PP.setZ(i, bow * 0.22 + v * v * 0.55); } const m = new T.Mesh(pq, wgBasic({ map: t, color: '#ffffff', opacity: op, side: T.DoubleSide })); m.position.set(x, h / 2 - 0.25, z); m.renderOrder = 3; g.add(m); return m; };
     WG.falls = [mk(1.25, 3.1, -5.0, -1.72, 0.85, 1), mk(0.9, 3.0, -4.95, -1.68, 0.5, 0.7)];
-    q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); L.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
     WG.mist = [0, 1, 2].map((k) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: '#eafcff', transparent: true, opacity: 0.5, depthWrite: false })); sp.position.set(-5.0 + k * 0.3, 0.3, -1.5); sp.scale.setScalar(1.4); g.add(sp); return sp; }); }
   /* corals and sea plants along the walls, every one set by hand */
   [[-4.6, -3.9, 1.2, 0], [-2.2, -4.2, 0.9, 3], [-0.5, -4.2, 0.8, 1], [3.0, -4.3, 0.9, 4], [4.6, -3.6, 1.2, 2], [4.75, -2.3, 1.0, 5], [4.8, 2.0, 1.1, 6], [4.6, 4.7, 0.9, 0], [2.6, 4.9, 0.7, 3]].forEach(([x, z, s, c], k) => sgBranch(L, x, 0.05, z, s, C[c], 9100 + k * 10));
@@ -279,6 +279,7 @@ SECRET_FILL.l8 = (A, fresh) => {
     else if (k % 3 === 1) { q = ico(0.07 + hash(k, 9703) * 0.05, 1, 9740 + k); q.scale(1.2, 0.5, 0.9); q.rotateY(hash(k, 9704) * 6); q.translate(x, 0.08, z); L.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#e9f4f6' : '#ffd3df', i, 0.3), 9740 + k)); }
     else { q = ico(0.06 + hash(k, 9705) * 0.06, 1, 9770 + k); q.scale(1.2, 0.6, 1); q.translate(x, 0.07, z); L.push(fac(q, '#5d7688', 9770 + k)); } }
   const lm = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lm.castShadow = lm.receiveShadow = true;
+  if (art) { const fm = merged(FL, grotFloorMat(), g); fm.receiveShadow = true; const rm = merged(R.map((p) => (p.index ? p.toNonIndexed() : p)), grotRockMat(), g); rm.castShadow = rm.receiveShadow = true; }
   const sm = merged(S.map((p) => (p.index ? p.toNonIndexed() : p)), WG.swayMat || (WG.swayMat = wgSwayMat()), g); sm.castShadow = false;
   const glow = merged(GL, wgGlowMat('#7fffd0', 0.85), g); glow.castShadow = false; WG.glowMat = glow.material;
   /* two great clams that lie open with a pearl */
@@ -287,7 +288,7 @@ SECRET_FILL.l8 = (A, fresh) => {
   { /* many small squares, so the plane follows the world's bend like the floor under it; painted darker over the pool and fading out to sea */
     const cau = sgCaustic(), top = new T.PlaneGeometry(11.76, 11.76, 30, 30); top.rotateX(-Math.PI / 2); { const TP = top.attributes.position, TC = []; for (let i = 0; i < TP.count; i++) { const x = TP.getX(i), z = TP.getZ(i), sea = walkSdf(A.cx + x, A.cz + z) > 0, k = (sea ? 0.32 : 1) * clamp((x + 5.88) / 2.2, 0, 1) * clamp((5.88 - z) / 2.2, 0, 1); TC.push(k, k, k); } top.setAttribute('color', new T.Float32BufferAttribute(TC, 3)); }
     const mk = (rep, op, y) => { const t = cau.clone(); t.needsUpdate = true; t.repeat.set(rep, rep); const m = new T.Mesh(top, wgBasic({ map: t, color: '#9ff5ee', opacity: op, blending: T.AdditiveBlending, vertexColors: true })); m.position.y = y; m.renderOrder = 2; g.add(m); return m; };
-    WG.c1 = mk(3.0, 0.3, 0.12); WG.c2 = mk(2.1, 0.24, 0.13);
+    WG.c1 = mk(3.0, art ? 0.09 : 0.3, 0.12); WG.c2 = mk(2.1, art ? 0.07 : 0.24, 0.13); /* the art pass: softer, so the floor's own stone shows through */
     const pg = new T.Mesh(new T.PlaneGeometry(10, 10, 14, 14), wgBasic({ map: wgHaloTex(), color: '#38e8d8', opacity: 0.4, blending: T.AdditiveBlending })); pg.rotation.x = -Math.PI / 2; pg.position.set(-2.2, 0.09, 2.2); pg.renderOrder = 2; g.add(pg); WG.poolGlow = pg;
     const st = sgGrad([[0, 'rgba(235,255,250,0.9)'], [0.6, 'rgba(170,250,240,0.35)'], [1, 'rgba(150,240,240,0)']], 64);
     WG.shafts = [[-3.4, 1.2, 1.8], [-0.6, 2.6, 1.4], [1.2, -3.2, 1.2], [3.6, 0.2, 1.3], [-2.2, -3.6, 1.1], [3.4, 3.6, 1.0]].map(([x, z, w], k) => { const m = new T.Mesh(new T.PlaneGeometry(w, 5.2), wgBasic({ map: st, color: '#ffffff', opacity: 0.16, blending: T.AdditiveBlending, side: T.DoubleSide })); m.position.set(x, 2.6, z); m.rotation.z = -0.2 + k * 0.03; m.renderOrder = 4; g.add(m); return m; }); }
