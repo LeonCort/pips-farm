@@ -1,12 +1,12 @@
-/* Enamel buttons and ivory counters. Keep the existing touch areas and safe insets. */
+/* Translucent Island controls. Keep the existing touch areas and safe insets. */
 body {
   --camp-ink:#49322d;
-  --camp-ivory:linear-gradient(#fffef2,#fff1ce);
-  --camp-edge:0 3px 0 #9c6039,0 6px 9px #422b2038,inset 0 2px 0 #fffef5;
+  --camp-ivory:linear-gradient(#fffef2ef,#ffe9bfcd);
+  --camp-edge:0 2px 5px #27191563,inset 0 1px 1px #fffef5aa;
 }
 body .inv .it,body .h2pop>div,body .bldBtn,body .h2dock .in {
   background:var(--camp-ivory)!important;
-  border:3px solid #fff9dc!important;
+  border:1.5px solid #fff9dccc!important;
   color:var(--camp-ink);
   box-shadow:var(--camp-edge)!important;
 }
@@ -14,16 +14,29 @@ body .inv .it::after {border:0}
 body .inv .it img {filter:drop-shadow(0 2px 0 #c48e524a)}
 body .inv .it b {font-weight:600; font-variant-numeric:tabular-nums}
 body #menuBtn,body .inv .h2tog,body #wardDone {
-  background:linear-gradient(#52cbb5,#168777)!important;
-  border:3px solid #fff8da!important;
-  box-shadow:0 4px 0 #265e56,0 7px 10px #23332f44,inset 0 2px 1px #ffffff69!important;
+  background:linear-gradient(#42b7a5e8,#106c64dc)!important;
+  border:2px solid #fff8daeb!important;
+  box-shadow:0 2px 6px #18252080,inset 0 1px 1px #ffffff69!important;
   opacity:1;
 }
 body #menuBtn>svg g {fill:#fffada;stroke:#215954}
 body #menuBtn>svg circle {fill:#299b88}
-body .h2dock {border-color:#fff8df;box-shadow:0 4px 0 #754731,0 8px 14px #48241b55}
-body .h2dock .in {box-shadow:inset 0 -4px 1px #edc689!important;border-color:#805035!important}
+body .h2dock {border:2px solid #fff8dfdb;box-shadow:0 3px 7px #30211c80}
+body .h2dock .in {box-shadow:inset 0 -2px 1px #edc68988!important;border-color:#805035bd!important}
 body .h2dock .sun {background:#ffcf38;border-color:#fff5c3;box-shadow:0 2px 3px #8f4e36aa}
 body #edPanel .sw.on {outline:3px solid #1a9d8a; outline-offset:1px}
 body #edPanel .sw:not(.on) {background:var(--camp-ivory);border-color:#996445}
 body #scene .vig {background:radial-gradient(ellipse at 50% 49%,transparent 53%,rgba(16,71,77,.15) 100%)}
+
+body .h2v {scale:.69;opacity:.94}
+body .bldBtn.mapBtn {width:50px;height:50px;padding:6px;border-color:#825838ab!important}
+body .h2dock .dot,body .h2dock .sun {border-width:2px}
+body .inv:not(.invf) {left:calc(max(10px,env(safe-area-inset-left,0px)) + 56px);right:76px;flex-wrap:wrap}
+body .inv .it,body .h2pop>div {padding:2px 9px 2px 4px;gap:3px}
+body .inv .it img,body .h2pop img {width:28px;height:28px}
+body .inv .it b,body .h2pop b {font-size:20px}
+@media (max-width:700px),(max-height:520px) {
+  body button.bldBtn.mapBtn {top:calc(max(10px,env(safe-area-inset-top,0px)) + 60px)!important}
+  body .inv:not(.invf) {left:max(10px,env(safe-area-inset-left,0px))!important;top:calc(max(10px,env(safe-area-inset-top,0px)) + 114px)!important;right:10px}
+  body .inv.invf {top:calc(max(10px,env(safe-area-inset-top,0px)) + 158px)!important}
+}

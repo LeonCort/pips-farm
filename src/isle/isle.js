@@ -500,11 +500,14 @@ function signStep(s, dt) {
   /* open (big, with the progress) while pieces are flying in, small again a moment after */
   s.open += ((s.payT > 0 ? 1 : 0) - s.open) * Math.min(1, dt * 7); const o = s.open, e = o * o * (3 - 2 * o);
   s.sp.visible = o > 0.02; s.sp.material.opacity = e; s.sp.scale.set(s.fullW * (0.55 + 0.45 * e), s.fullH * (0.55 + 0.45 * e), 1); s.sp.position.y = 1.7 + 0.5 * e + s.bump * 0.12;
-  s.sm.material.opacity = 1 - e; s.sm.visible = o < 0.98; s.sm.position.y = 1.62 + (reduced ? 0 : Math.sin(time * 2 + s.seed) * 0.03);
+  // Cost labels recede across the island. Paying and opening the bag reveal the costs.
+  const distance = Math.hypot(pip.position.x - s.x, pip.position.z - s.z);
+  const reveal = H2.open || s.payT > 0 ? 1 : 1 - smoothstep(1.7, 4.1, distance);
+  s.sm.material.opacity = (1 - e) * reveal; s.sm.visible = o < 0.98 && reveal > .02; s.sm.position.y = 1.62 + (reduced ? 0 : Math.sin(time * 2 + s.seed) * 0.03);
   if (signSmallKey(s) !== s.smKey) drawSmall(s);
   s.ghost.material.opacity = 0.55 + (reduced ? 0 : Math.sin(time * 2.4 + s.seed) * 0.25);
   if (s.kind === 'bridge') bridgePart(s, dt);
-  if (rising || building || jobBusy() || giveT > 0 || Math.hypot(pip.position.x - s.x, pip.position.z - s.z) > 0.85) return;
+  if (rising || building || jobBusy() || giveT > 0 || distance > 0.85) return;
   if (loopSignShut(s)) return; /* the bridge needs its key first (loop.js) */
   if (gearSignShut(s)) return; /* a spider web over the bridge (gear.js) */
   if (typeof payHeld === 'function' && !payHeld('s:' + s.key)) return; /* pieces only go in while the hold hammer is held (upbub.js), unless the auto mode is on */

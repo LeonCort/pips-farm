@@ -10,10 +10,20 @@ function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id); if (pk) r
 function spotTex(pic, can) {
   const key = pic + (can ? '!' : ''); if (SPT.tex[key]) return SPT.tex[key];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  x.beginPath(); x.arc(64, 60, 50, 0, 7); x.fillStyle = can ? '#f3ffe6' : '#fff6e4'; x.fill(); x.lineWidth = can ? 7 : 5; x.strokeStyle = can ? '#4f8a3a' : '#6e4426'; x.stroke();
-  x.beginPath(); x.moveTo(52, 106); x.lineTo(64, 122); x.lineTo(76, 106); x.fillStyle = can ? '#f3ffe6' : '#fff6e4'; x.fill();
-  isleIcon(x, pic, 64, 60, 1.6);
-  x.beginPath(); x.arc(100, 96, 22, 0, 7); x.fillStyle = can ? '#74c05a' : '#d8cdb5'; x.fill(); x.lineWidth = 4; x.strokeStyle = can ? '#3f6a30' : '#8a7a62'; x.stroke(); isleIcon(x, 'hammer', 100, 96, 0.62);
+  // Bake a single translucent pin into the cached sprite. Keep the pictogram opaque.
+  const wash=x.createLinearGradient(0,8,0,122);
+  wash.addColorStop(0,can?'#cdea97ce':'#ffedc5bf');
+  wash.addColorStop(1,can?'#54753cc9':'#92512cac');
+  x.beginPath(); x.arc(64,58,50,Math.PI*.57,Math.PI*2.43);
+  x.lineTo(64,122); x.closePath();
+  x.shadowColor='#26190b99'; x.shadowBlur=7; x.shadowOffsetY=3;
+  x.fillStyle=wash; x.fill(); x.shadowColor='transparent';
+  x.lineWidth=can?5:3; x.strokeStyle=can?'#e1ffae':'#fff3dacc'; x.stroke();
+  isleIcon(x,pic,64,58,1.35);
+  if(can) {
+    x.beginPath(); x.arc(101,94,18,0,7); x.fillStyle='#9acb66'; x.fill();
+    x.lineWidth=3; x.strokeStyle='#fffbda'; x.stroke(); isleIcon(x,'hammer',101,94,.52);
+  }
   return (SPT.tex[key] = new T.CanvasTexture(c));
 }
 /* the gear bench: a little workbench with a peg board, so the place is there to be seen before there is anything to make */
@@ -50,7 +60,7 @@ function spotStep(dt) {
     // Keep the original close-range size, eligibility cue and interaction radius.
     const distance = Math.hypot(pp.x - S.x, pp.z - S.z);
     const focus = 1 - smoothstep(1.25, 5.5, distance);
-    S.sp.material.opacity = .78 + .22 * focus;
+    S.sp.material.opacity = .42 + .58 * focus;
     const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop * (.35 + .65 * focus); S.sp.scale.setScalar((S.can ? 1.0 : .82) * (.82 + .18 * focus));
     const inR = distance < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
     S.still = still ? S.still + dt : 0; if (S.in || S.still < 0.25 || enSleep || rising || !BM.menu || !BM.menu.hidden) return;
