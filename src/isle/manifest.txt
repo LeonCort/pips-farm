@@ -104,6 +104,7 @@ upbub.js
 risefx.js
 cinema.js
 sand.js
+grotto.js
 camp.js
 plot.js
 market.js
