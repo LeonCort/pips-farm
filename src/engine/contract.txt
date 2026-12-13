@@ -43,7 +43,7 @@ bedStep      the bed each frame
 storeStep    the store each frame
 buyCam       buy mode's camera
 routeStop    stop a walk picked on the map
-petPlace     where the pet goes: with Pip inside, waiting outside, or free (dog.js)
+petPlace     where the pet goes: with Pip inside, waiting outside, or free (dog.js); optional nap [x, z]: the pet sleeps curled up there
 guideGoal    where the guide arrow points
 barnGoal     where the arrow points in the barn
 tutArrowIn   the tutorial's arrow

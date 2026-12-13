@@ -7,7 +7,7 @@
      the stairs to the cave, the boat to the farm;
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
-const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -49, z0: -53, w: 110, h: 102 };
+const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -73, z0: -65, w: 134, h: 114 }; /* 2026-12-13: bigger, the islands moved out west and north */
 const MAP_COL = { mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
 const MAP_RES = { mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */

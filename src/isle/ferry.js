@@ -13,7 +13,7 @@ const ferryBoat = new T.Group();
   for (let k = 0; k < 3; k++) [-0.52, 0.52].forEach((dz, j) => { q = new T.CylinderGeometry(0.07, 0.08, 1.3, 7); q.translate(FERRY_DOCK.x0 - 0.5 - k * 1.1, -0.3, z + dz); L.push(fac(q, (cx, cy) => shadeY(PAL.trunk, cy, -1, 0.4, k + j, 0.4), 5010 + k * 2 + j)); });
   /* a post with a barn picture: this boat goes to the farm */
   q = new T.CylinderGeometry(0.05, 0.06, 1.25, 6); q.translate(FERRY.x + 0.6, 0.62, z - 0.75); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0, 1.3, 2, 0.4), 5020));
-  merged(L, MAT);
+  FB.dock = merged(L, MAT);
   const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d');
   x.fillStyle = '#fff6e4'; x.strokeStyle = PAL.ink; x.lineWidth = 6; x.beginPath(); x.arc(80, 72, 62, 0, 7); x.fill(); x.stroke();
   x.beginPath(); x.moveTo(64, 130); x.lineTo(80, 152); x.lineTo(96, 130); x.fill(); x.stroke(); x.lineWidth = 4; x.lineJoin = 'round';
@@ -39,6 +39,8 @@ function ferryArrive() {
 }
 function ferryStep(dt) {
   if (!FB.arrived) { FB.arrived = 1; ferryArrive(); }
+  /* the dock stands on the west shore (h7): out of sight until that land is Pip's (or a boat is mid-trip) */
+  const on7 = !!HAS.h7 || !!FB.trip; [FB.dock, FB.sign, ferryBoat, ferryRing, ferryFill].forEach((m) => { if (m) m.visible = on7; }); if (!on7) return;
   ferryBoat.position.y = -0.08 + (reduced ? 0 : Math.sin(time * 1.6) * 0.04); ferryBoat.rotation.x = reduced ? 0 : Math.sin(time * 1.2) * 0.03;
   ferryFill.scale.setScalar(Math.max(0.001, FB.wait)); if (FB.sign) FB.sign.position.y = 1.75 + (reduced ? 0 : Math.sin(time * 2) * 0.05);
   const pp = pip.position, T0 = FB.trip;
