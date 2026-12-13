@@ -11,19 +11,25 @@ const BLD = {
   pick: { max: 5, cost: [null, null, { stone: 5, coin: 2 }, { stone: 12, log: 4, coin: 5 }, { stone: 24, crystal: 3, coin: 12 }, { stone: 40, crystal: 8, coin: 24 }], pic: [null, 'pick', 'pick', 'pick', 'pick', 'pick'] },
   tool2: { max: 2, cost: [null, null, { copper: 3, log: 10, coin: 6 }], pic: [null, 'axe', 'forge2'] },
   tool3: { max: 2, cost: [null, null, { iron: 4, stone: 20, coin: 16 }], pic: [null, 'forge2', 'forge3'] },
-  tool4: { max: 2, cost: [null, null, { glow: 2, crystal: 8, coin: 30 }], pic: [null, 'forge3', 'forge4'] }
+  tool4: { max: 2, cost: [null, null, { glow: 2, crystal: 8, coin: 30 }], pic: [null, 'forge3', 'forge4'] },
+  /* a new island's camp pieces (camp.js): built once, from what Pip gathers on the beach */
+  crate: { max: 1, cost: [null, { log: 8, berry: 3 }], pic: [null, 'crate'] },
+  kennel: { max: 1, cost: [null, { log: 6, berry: 3 }], pic: [null, 'kennel'] },
+  stump: { max: 1, cost: [null, { log: 4 }], pic: [null, 'axe'] } /* the stump bench: Pip's first axe, made from sticks */
 };
-const bldKeys = () => ['tent', 'fire', 'dog'].concat(forgeUp() ? toolKeys() : [], forgeKeys(), ovenUp() ? ['oven', 'sweet'] : [], gearKeys(), Object.keys(HAM_KEY).filter((k) => mons()[HAM_KEY[k]]));
-const bldLv = (k) => (state.isle && state.isle.bld && state.isle.bld[k]) || 1;
-const enMax = () => [0, 100, 130, 160][bldLv('tent')] + xpEn() + (state.isle.folk && state.isle.folk.knitter >= 3 ? 25 : 0); /* the knitter's quilt */
-const enRegen = () => [0, 0.2, 0.33, 0.5][bldLv('fire')];
+const bldKeys = () => campKeys().concat(forgeUp() ? toolKeys() : [], forgeKeys(), ovenUp() ? ['oven', 'sweet'] : [], gearKeys(), Object.keys(HAM_KEY).filter((k) => mons()[HAM_KEY[k]]));
+const bldLv = (k) => { const v = state.isle && state.isle.bld && state.isle.bld[k]; return v != null ? v : BLD[k] && BLD[k].zero ? 0 : 1; }; /* 0 = not built yet (a new island's camp pieces, camp.js) */
+const enMax = () => [80, 100, 130, 160][bldLv('tent')] + xpEn() + (state.isle.folk && state.isle.folk.knitter >= 3 ? 25 : 0); /* the knitter's quilt */
+const enRegen = () => [0.2, 0.2, 0.33, 0.5][bldLv('fire')];
 const bldCan = (k) => { const c = BLD[k].cost[bldLv(k) + 1]; return !!c && Object.keys(c).every((t) => haveN(t) + bldPaidN(k, t) >= c[t]); }; /* what was already paid in by holding the hammer counts (upbub.js) */
 let bldPop = null;
 
 /* ---- how the tent and the campfire look at each level ---- */
 function tentShape(lv) {
   const t = campFlame.t; while (t.children.length) t.remove(t.children[0]);
-  let q;
+  let q; t.userData.flag = null;
+  if (lv <= 0) return; /* nothing here yet: a new island's first night is under the stars until the lean-to is up */
+  if (lv === 1 && campOn()) { campLeanTo(t); return; } /* a new island's first shelter: sticks and leaves (camp.js) */
   if (lv <= 2) {
     /* a ridge tent like the one on the farm: striped canvas, tied-back flaps, guy ropes and pegs; level 2 is bigger, with a flag and a lantern */
     const big = lv === 2, r = big ? 1.18 : 0.98, sy = 0.8, len = big ? 1.7 : 1.4, top = r * sy * 1.5, zf = len / 2;
@@ -79,7 +85,7 @@ function fireShape(lv) {
   campFlame.f.position.y = lv >= 3 ? 0.24 : 0.3; campFlame.f.userData.s = lv >= 2 ? 1.2 : 1;
 }
 function bldInit() {
-  const I = state.isle; I.bld = I.bld || { tent: 1, fire: 1 };
+  const I = state.isle; I.bld = I.bld || { tent: 1, fire: 1 }; campPrep();
   tentShape(bldLv('tent')); fireShape(bldLv('fire')); bldBuild(); bldBadge(); enBarW();
 }
 function bldStep(dt) {
@@ -149,6 +155,9 @@ function bldIco(t) { if (!bldImg[t]) bldImg[t] = bldPic(t, 64).toDataURL(); cons
 function bldEff(k, lv) {
   const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
   if (k === 'dog') { dogEff(x, lv); return c; }
+  if (k === 'crate' || k === 'kennel' || k === 'stump') { campEff(x, k); return c; }
+  if (BLD[k] && BLD[k].plot) { plotEff(x, k); return c; }
+  if (BLD[k] && BLD[k].market) { mkEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
   if (TOOL_FORGE[k]) { forgeEff(x, k); return c; }
   if (k === 'oven' || k === 'sweet') { pieEff(x, k, lv); return c; }
@@ -175,7 +184,7 @@ function bldHow(k, lv, next) {
     x.beginPath(); if (glad) x.arc(cx, 78, 12, 0.15 * Math.PI, 0.85 * Math.PI); else x.arc(cx, 96, 10, 1.2 * Math.PI, 1.8 * Math.PI); x.lineWidth = 4.5; x.stroke();
     if (!glad) { x.beginPath(); x.moveTo(cx + 30, 52); x.quadraticCurveTo(cx + 42, 70, cx + 32, 74); x.quadraticCurveTo(cx + 22, 70, cx + 30, 52); x.fillStyle = '#7fd3ef'; x.fill(); x.lineWidth = 3; x.stroke(); } };
   arrow();
-  if (k === 'tent') { const E = [0, 100, 130, 160], w0 = E[lv] * 0.66, w1 = E[next] * 0.66; isleIcon(x, 'bolt', 30, 64, 1.5); bar(56, w0, w0); isleIcon(x, 'bolt', 254, 64, 1.5); bar(280, w1, w0); }
+  if (k === 'tent') { const E = [80, 100, 130, 160], w0 = E[lv] * 0.66, w1 = E[next] * 0.66; isleIcon(x, 'bolt', 30, 64, 1.5); bar(56, w0, w0); isleIcon(x, 'bolt', 254, 64, 1.5); bar(280, w1, w0); }
   else if (k === 'fire') { const ups = (x0, n) => { for (let q = 0; q < 3; q++) { x.beginPath(); x.moveTo(x0 + q * 26, 78); x.lineTo(x0 + 11 + q * 26, 50); x.lineTo(x0 + 22 + q * 26, 78); x.lineWidth = 8; x.strokeStyle = q < n ? '#4f9a3a' : '#e0d6c0'; x.stroke(); } };
     isleIcon(x, 'fire', 34, 62, 1.25); isleIcon(x, 'bolt', 76, 64, 1.1); ups(98, lv); isleIcon(x, 'fire', 256, 62, 1.25); isleIcon(x, 'bolt', 298, 64, 1.1); ups(320, next); }
   else { const e = GEAR[k].eff; isleIcon(x, e[e.length - 1], 44, 64, 1.5); face(124, false); isleIcon(x, k, 270, 64, 1.5); face(346, true); }
@@ -214,10 +223,13 @@ function bldUp(k) {
   else if (TOOL_FORGE[k]) toolForged(k);
   else if (k === 'oven' || k === 'sweet') ovenLevelUp();
   else if (k === 'dog') dogUp();
+  else if (k === 'crate' || k === 'kennel' || k === 'stump') {}
+  else if (BLD[k].plot) plotBuilt(k);
+  else if (BLD[k].market) mkSold(k);
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);
   else { fireShape(bldLv('fire')); bldPop = { g: campFlame.g, t: 0 }; burst(FIRE.x, 0.8, FIRE.z, 10); }
-  enShow = -1; enBarW();
+  campBuilt(k); enShow = -1; enBarW();
   Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.4 }, 0.1);
   BM.menu.hidden = true; BM.at = null; bldBadge(); /* the camera stays on Pip: jumping it to the tent or fire and gliding back shook the screen (Leon, 2026-11-28) */
 }

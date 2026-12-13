@@ -485,9 +485,9 @@ function campLanterns() {
       if(i%3===1) pools.push(p);
     }
   }
-  islandMerge(timber,'wood',sc,1);
+  const pole=islandMerge(timber,'wood',sc,1);
   const gold=new T.MeshBasicMaterial({vertexColors:true});
-  merged(bulbs,gold).castShadow=false;
+  const bulb=merged(bulbs,gold); bulb.castShadow=false;
   const lights=new T.Group(); sc.add(lights);
   const mat=haloMat.clone(); mat.color.set('#ffa841');
   for(const p of pools.concat([new T.Vector3(0,.69,0)])) {
@@ -510,7 +510,8 @@ function campLanterns() {
   }
   return open=>{
     const dusk=smoothstep(.42,.61,dayFrac())*(1-smoothstep(.9,1,dayFrac()));
-    lights.visible=open && gfxLv>0 && Math.abs(camFocus.x)<18 && Math.abs(camFocus.z)<18;
+    const hung=campLit(); pole.visible=bulb.visible=hung; /* a new island hangs the lantern strings with the campfire (camp.js) */
+    lights.visible=hung && open && gfxLv>0 && Math.abs(camFocus.x)<18 && Math.abs(camFocus.z)<18;
     mat.opacity=.09+.82*dusk;
     gold.color.setScalar(.85+.48*dusk);
   };

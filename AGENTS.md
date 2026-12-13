@@ -43,6 +43,10 @@ node tests/smoke.js isle.html               # same for the island (zoo.html for 
 node tests/glsl.js [page] [low|full|ultra]  # fails when any shader does not compile (a broken shader often just draws nothing)
 node tests/signs.js                         # island: every buy sign is walkable (slow; pass area ids to limit: c4 m1)
 node tests/lanes.js                         # island: boat courses keep clear of land
+node tests/spread.js                        # island: the 3 x 3 home, old saves moved over, first signs
+node tests/camp.js                          # island: a new game's camp built one piece at a time (dog first)
+node tests/plot.js                          # island: the home plot in h4 (lots, berry bed, gather, morning)
+node tests/market.js                        # island: market day on the village green every 7th morning
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks
 node tests/edit.js                          # island map editor (?edit=1): stamp, scatter, erase, move, undo, export

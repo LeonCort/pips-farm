@@ -104,7 +104,7 @@ ISLE_STEPS.push((dt) => {
   if (!state.isle) return;
   if (!state.isle.ord && VILLAGERS.some((v) => housed(v.id))) { ordWake(); boardDraw(); } /* the first friend home: no need to wait for a night */
   if (!ORD.starSp) { ORD.starSp = isleSprite(ordStarTex, 1); ORD.starSp.scale.set(1.5, 0.34, 1); ORD.starSp.position.set(BOARD.x, 2.55, BOARD.z); sc.add(ORD.starSp); }
-  ORD.starSp.visible = !!state.isle.ord; if (ORD.starSp.visible) ordStarDraw();
+  ORD.starSp.visible = !!state.isle.ord && boardG.visible; if (ORD.starSp.visible) ordStarDraw();
   ORD.pop = Math.max(0, (ORD.pop || 0) - dt * 1.2); const sp = 1 + 0.35 * Math.sin(ORD.pop * Math.PI); ORD.starSp.scale.set(1.5 * sp, 0.34 * sp, 1);
   ORD.t -= dt; if (ORD.t <= 0) { ORD.t = 2; const O = state.isle.ord; if (O && O.list.some((q, k) => !q.done && housed(q.id) && !signs.some((s) => s.key === 'q:ord-' + q.id + '-' + q.day) && ordSpot(q.id))) isleSigns(); } /* a friend who was still walking home gets their sign once they stand still */
   const live = signs.filter((s) => s.kind === 'key' && /^ord-/.test(s.K.id));

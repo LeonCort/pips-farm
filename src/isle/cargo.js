@@ -79,7 +79,7 @@ function cargoOpen() {
   C.pile = {}; C.n = 0; invDirty = true; Snd.play('success', { gain: 0.45 }); Snd.play('sparkle', { gain: 0.45 }); bldBadge(); save(); cargoPile();
 }
 function cargoStep(dt) {
-  if (!state.isle || !CG.quay && !Object.keys(HAM_DEF).some((id) => mons()[id])) return;
+  if (!state.isle || !HAS.h7 || !CG.quay && !Object.keys(HAM_DEF).some((id) => mons()[id])) return;
   cargoQuay(); const C = cargo(), day = Math.floor(state.clock / DAY), pp = pip.position; if (C.day !== day) { C.day = day; C.sent = {}; }
   cargoPile();
   CG.pics.forEach((s, k) => { s.position.y = s.userData.y + (reduced ? 0 : Math.sin(time * 2.2 + k) * 0.05); });

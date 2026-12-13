@@ -102,19 +102,23 @@ answers those contract names (mostly "none"). Engine code often probes optional 
 
 ### 5.1 The world model (`rules.js`)
 
-- The world is a grid of squares, `GS = 4` world units each, i and j from `GI0 = -15` over `GWN = 49` squares.
+- The world is a grid of squares, `GS = 4` world units each, i and j from `GI0 = -18` over `GWN = 52` squares.
 - Squares are grouped into **AREAS** of 3×3 squares. Each area has an `id`, low corner `i, j`, a `biome`, a `cost`
   (what its sign asks for), and optional extras: `chest`, `ruin` (boarded cottage with a friend), `finds`,
   `tall` (tall grass belts), `ponds`, `mesas` (rock tables with ladders), `bridge`, `lift`, `stairs`, `secret: 1`.
 - Owning an area: `HAS[id]`, saved in `state.isle.areas`. `areaMark(a)` fills the `WALK` and `LAND` grids.
   `owned(i, j)`, `drawn(i, j)`, `areaAt(x, z)`, `gSdf...` (signed distance to the coast) are the basic queries.
   Coasts wander (coves and capes) instead of following square edges.
-- Area id prefixes: `h` home (h0 start camp, h1 smithy, h2 bakery, h3 village green + mine stairs), `m` Meadow,
+- Area id prefixes: `h` home (h0 start camp in the middle, h1 smithy, h2 bakery, h3 village green + mine stairs; since
+  2026-12-13 home is 3×3 areas: h4 north-west corner, h5 north wood with the Meadow bridge, h6 wild grove, h7 west shore
+  with the docks, farm boat and cargo quay, h8 reed edge with the Marsh bridge), `m` Meadow,
   `s` Stone isle, `w` Winter, `r` Marsh, `c` Coral, `e` Ember, `l` Sun Lagoon, `cave…` the mine (rooms under the sea).
   Hidden worlds: `m5 s5 w5 r5 c5 e5 l8 cave7` (plus mine rooms `cave`…`cave6` that open in sequence).
 - Saves: `SAVE_KEY` is `pip-isle-v2` (real game), `pip-isle-open` (`?open=1`, whole island, also every tool and
-  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-2'`: a save with another map version
-  starts over, so bump it only when the map really changes. `?new=1` wipes the save. `fresh()` is the new-save shape.
+  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-3'`: a save with another map version
+  starts over, so bump it only when the map really changes (areas-2 saves are moved over in `rules.js`, given h4–h8).
+- 2026-12-13 the islands north (Meadow, Winter) moved 12 m north and west (Stone, Marsh) 12 m west, to make room for the
+  bigger home. Anything placed by world position on those islands carries the shift; Coral, Ember, Sun Lagoon, the mine stayed. `?new=1` wipes the save. `fresh()` is the new-save shape.
 
 ### 5.2 The loop
 
@@ -128,6 +132,19 @@ answers those contract names (mostly "none"). Engine code often probes optional 
 4. **Grow the camp**: `build.js` (hammer menu + `bldOpen(keys, [x, z])` for cards at a spot, which close when Pip
    walks > 1.2 m away), `upbub.js` (the upgrade bubble in the world + hold-to-buy hammer), `spots.js` (rope rings
    for tent, fire, kennel, gear), `xp.js` (levels with three picture choices), `isledog.js` (dog tricks), `gear.js`.
+   A new island (since 2026-12-13, `camp.js`) starts on an empty beach: `state.isle.camp` is set and
+   `bld = { tent: 0, fire: 0, crate: 0, kennel: 0 }` (`bldLv` honours 0). Pip wakes the sleeping dog first (the
+   engine's `petPlace().nap`), then builds lean-to, campfire (with the paving and lantern strings), storage yard
+   (land signs only show after it: `campHold()` in `signWants`), kennel. The friends board waits for the first friend,
+   the farm boat's dock for h7. The cat, wolf and bear sleep in m0, w0, r0 until found. Saves without `camp` keep
+   everything. Hide a new camp piece with `campShow(k)`; test: `tests/camp.js`.
+   No axe until the stump bench (`campNoAxe`, `campShake` in `nodeHit`): trees give 3 sticks a day by hand.
+   The kennel stands in h5, the board in h3, the gear bench by the smithy (h1), the wheelbarrow in h2; each shows
+   with its land. **Home plot** (`plot.js`, h4): six lots (`PLOT_LOTS`), each a `lot<n><kind>` BLD card (`zero: true`
+   = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
+   A new "way" for the home is one more `PLOT_KIND` entry.
+   **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
+   (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
    eight friends in ruins/caves, each moves to the home island; each island's wonder (harbour, windmill,
    lighthouse, tower, sluice wheel, tide bell, great hearth) transforms its island (`wonders.js`), builds a dock
@@ -196,6 +213,9 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `smoke.js [page]` | page loads, `window.__pip` exists, no page errors; screenshot to `build/` |
 | `signs.js [ids]` | every island buy sign is reachable on foot from the camp (Leon's rule 21) |
 | `lanes.js` | boat courses keep clear of land, bridges and docks |
+| `market.js` | the market stall (h3): shut with a 7-dot sign, open on day 7, trades pay coins |
+| `plot.js` | the home plot in h4: lot cards, a berry bed, gathering, ready again after a sleep |
+| `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |
 
