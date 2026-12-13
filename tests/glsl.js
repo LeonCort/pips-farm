@@ -22,10 +22,10 @@ const path = require('path');
       };
     }
   }, lv);
-  await p.goto('file://' + path.resolve(process.env.PAGE || path.join(__dirname, '..', 'build', 'test-' + page)) + (page === 'bondgard.html' ? '?sandbox=1' : ''));
+  await p.goto('file://' + path.resolve(process.env.PAGE || path.join(__dirname, '..', 'build', 'test-' + page)) + (page === 'bondgard.html' ? '?sandbox=1' : '') + (process.env.Q || '')); /* Q='?open=1&grotto=1' checks the Whale Grotto's shaders too */
   await p.waitForTimeout(15000);
   try { await p.getByText('OK', { exact: true }).first().click({ timeout: 2000 }); } catch (e) {} /* close the wardrobe so the whole world draws */
-  await p.waitForTimeout(8000);
+  await p.waitForTimeout(process.env.Q ? 30000 : 8000);
   await b.close();
   bad.forEach((t) => console.log(t));
   console.log(page, lv, bad.length ? bad.length + ' shader(s) failed' : 'all shaders compiled');
