@@ -1,0 +1,51 @@
+// The plot grid (2026-12-13, src/isle/lots.js): when a friend has moved home and has no house yet, the free 4 m plots
+// on Pip's home land glow. Checks that rings show only then, that no ring sits on or beside another home, on the camp
+// square or on the farm quarter, that picking one moves the house sign there, that building lays a door path to a
+// street, and that a reload keeps the plot and the path. Picture: build/lots.png.
+//   python3 tools/build.py && node tests/lots.js
+const { chromium } = require('playwright'); const path = require('path'); const fs = require('fs');
+(async () => {
+  const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const p = await b.newPage({ viewport: { width: 900, height: 600 } }); const errs = [], bad = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => { window.__farmTest = 1; });
+  const url = 'file://' + path.resolve(path.join(__dirname, '..', 'build', 'test-isle.html'));
+  const boot = async (q) => { await p.goto(url + q); await p.waitForFunction(() => window.__farmTest && typeof window.__farmTest.isle === 'function', null, { timeout: 120000 }); await p.waitForTimeout(4000); };
+  await boot('?nolog&new=1');
+  const J = async (s) => JSON.parse(await p.evaluate((src) => window.__farmTest.isle().run(src), 'JSON.stringify(' + s + ')'));
+  const run = (s) => p.evaluate((src) => window.__farmTest.isle().run(src), s);
+  const HOME = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'h10', 'h11', 'h12', 'hf1', 'hf2', 'hf3'];
+  await run(`(() => { delete state.isle.camp; ${JSON.stringify(HOME)}.forEach((id) => { if (AREA_BY[id]) { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); } }); Object.assign(state.isle.store, { log: 200, berry: 60, stone: 200 }); })()`);
+  await p.waitForTimeout(1500);
+  let r = await J(`({ n: LOTS.rings.length })`); if (r.n) bad.push('rings with nobody choosing: ' + r.n);
+  /* the mason moves home and the smith's and knitter's houses stand */
+  await run(`(() => { const F = folk(); F.knitter = 3; loopHouse('knitter', false); F.mason = 2; LP.folk.mason.g.visible = true; LOTS.key = ''; })()`); await p.waitForTimeout(1500);
+  r = await J(`(() => { const sq = LOTS.rings.map((g) => [Math.round((g.o.x + 0.4) / GS), Math.round((g.o.z - 1.6) / GS)]), K = HOUSES.knitter, k = [Math.round(K.x / GS), Math.round(K.z / GS)];
+    return { n: sq.length, near: sq.filter(([i, j]) => Math.abs(i - k[0]) + Math.abs(j - k[1]) <= 1).length,
+      bad: sq.filter(([i, j]) => { const A = areaAt(i * GS, j * GS); return !A || A.id === 'h0' || FARM_AREAS.includes(A.id); }).length, sq }; })()`);
+  console.log('rings:', r.n, 'next to the knitter:', r.near, 'on camp/farm:', r.bad);
+  if (r.n < 8) bad.push('too few free plots: ' + r.n); if (r.near) bad.push('a ring in the knitter\'s yard'); if (r.bad) bad.push('a ring on the camp square or the farm');
+  /* pick the plot furthest from the old lane */
+  const pick = r.sq.sort((a, c) => Math.hypot(c[0] - 4, c[1] - 1) - Math.hypot(a[0] - 4, a[1] - 1))[0]; console.log('pick', pick);
+  await run(`lotPick('mason', ${pick[0]}, ${pick[1]})`); await p.waitForTimeout(1500);
+  r = await J(`(() => { const H = HOUSES.mason, s = signs.find((q) => q.key === 'f:mason'); return { H: [H.x, H.z], lot: state.isle.lots.mason, sign: s ? [s.x, s.z] : null, rings: LOTS.rings.length,
+    onIt: LOTS.rings.some((g) => Math.abs(g.o.x + 0.4 - H.x) < 1 && Math.abs(g.o.z - 1.6 - H.z) < 1) }; })()`);
+  console.log('picked:', JSON.stringify(r));
+  const want = [pick[0] * 4 + 0.4, pick[1] * 4 - 0.3];
+  if (!r.lot || Math.abs(r.H[0] - want[0]) > 0.01 || Math.abs(r.H[1] - want[1]) > 0.01) bad.push('house not moved');
+  if (!r.sign || Math.hypot(r.sign[0] - (want[0] - 0.9), r.sign[1] - (want[1] + 1.55)) > 0.1) bad.push('sign not moved: ' + JSON.stringify(r.sign));
+  if (r.onIt) bad.push('a ring is still on the picked plot');
+  /* build it: the path is laid */
+  await run(`(() => { const s = signs.find((q) => q.key === 'f:mason'); loopBuy(s); })()`); await p.waitForTimeout(2500);
+  r = await J(`({ road: HOUSES.mason.road, has: ISLAND.roads.includes(HOUSES.mason.road), house: !!LP.folk.mason.house, rings: LOTS.rings.length })`);
+  console.log('built:', JSON.stringify(r)); if (!r.house || !r.road || !r.has) bad.push('no house or no path'); if (r.rings) bad.push('rings left after building');
+  const shot = await run(`(() => { const H = HOUSES.mason, c = new T.PerspectiveCamera(45, 1.5, 0.1, 200); c.position.set(H.x, 16, H.z + 9); c.lookAt(H.x, 0, H.z); renderer.render(sc, c); return renderer.domElement.toDataURL('image/png'); })()`);
+  fs.writeFileSync(path.join(__dirname, '..', 'build', 'lots.png'), Buffer.from(shot.split(',')[1], 'base64'));
+  /* reload: the house stays on its plot, its path is there from the start */
+  await run(`save()`); await boot('?nolog');
+  r = await J(`({ H: [HOUSES.mason.x, HOUSES.mason.z], road: !!HOUSES.mason.road && ISLAND.roads.includes(HOUSES.mason.road), house: !!(LP.folk.mason && LP.folk.mason.house) })`);
+  console.log('reloaded:', JSON.stringify(r));
+  if (Math.abs(r.H[0] - want[0]) > 0.01 || Math.abs(r.H[1] - want[1]) > 0.01 || !r.road || !r.house) bad.push('reload lost the plot: ' + JSON.stringify(r));
+  await b.close();
+  if (errs.length) bad.push('page errors: ' + errs.join(' | '));
+  console.log(bad.length ? 'FAIL ' + bad.join('; ') : 'ok'); process.exit(bad.length ? 1 : 0);
+})();

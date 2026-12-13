@@ -145,6 +145,11 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    with its land. **Home plot** (`plot.js`, h4): six lots (`PLOT_LOTS`), each a `lot<n><kind>` BLD card (`zero: true`
    = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
    A new "way" for the home is one more `PLOT_KIND` entry.
+   **Plot grid** (`lots.js`): friends' houses go on 4 m plots (the map squares). While a friend waits for a house
+   (folk 2) the free plots show rope rings; picking one saves `state.isle.lots[id] = [x, z]` and moves `HOUSES[id]`
+   in place, so everything reading HOUSES follows. The four plots beside a home are its yard. Building lays a door
+   path (a kind-1 road in `ISLAND.roads`) to the nearest street, at most 14 m; saves' picks are read before the first
+   ground paint. Stations (forge, oven) are not on the grid yet.
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
@@ -217,6 +222,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `lanes.js` | boat courses keep clear of land, bridges and docks |
 | `market.js` | the market stall (h3): shut with a 7-dot sign, open on day 7, trades pay coins |
 | `plot.js` | the home plot in h4: lot cards, a berry bed, gathering, ready again after a sleep |
+| `lots.js` | the plot grid: free 4 m plots glow while a friend waits for a house, pick moves the house, building lays its door path |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |
