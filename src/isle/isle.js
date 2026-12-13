@@ -158,6 +158,7 @@ function isleRiseStep(dt) {
   R.sp -= dt; if (R.sp <= 0 && R.t < 0.95) { R.sp = 0.12; const a = Math.random() * 4, sx = (Math.random() - 0.5) * 2 * R.hx, sz = (Math.random() - 0.5) * 2 * R.hz; const ex = R.cx + (a < 1 ? sx : a < 2 ? R.hx : a < 3 ? sx : -R.hx), ez = R.cz + (a < 1 ? -R.hz : a < 2 ? sz : a < 3 ? R.hz : sz); splash(ex, -0.2, ez, 5); }
   if (R.t >= 1) {
     rising = null; const [lo, hi] = groundNormalsBox(R.cx, R.cz, R.bx, R.bz, R.tlo, R.thi), ga = ground.geometry.attributes; groundSend(ga.normal, lo, hi); groundSend(ga.color, lo, hi);
+    GR.t = 0; // Repaint once after the last terrain upload, never on every rise frame.
     pop([R.cx, R.cz]); Snd.play('success', { gain: 0.5 }); Snd.play('sparkle', { gain: 0.4 }); save();
     /* what grows there, the new streets (home squares) and the next signs come over the next frames, a few ms at a time (jobs.js) */
     const box = [R.cx - R.bx, R.cz - R.bz, R.cx + R.bx, R.cz + R.bz];

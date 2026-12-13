@@ -10,6 +10,8 @@
       The trails slowly fill in again. Tall grass does not grow where the snow lies. */
 const SNX = { W: 256, TW: 256, TS: 32, box: new T.Vector4(0, 0, 1, 1), map: null, tex: null, trail: null, ttex: null, dirty: false, live: false, lx: null, lz: null, fillT: 0, mapT: 0, key: '', mesh: null, H: 0.2,
   u: { uSnow: { value: 0 }, uSnowMap: { value: null }, uSnowBox: { value: null } }, u0: { uSnow: { value: 0 }, uSnowMap: { value: null }, uSnowBox: { value: null } } };
+// Coalesce snow, footprints, terrain and seasonal paint changes before the next grass pass.
+GR.eventMask = true;
 ISLAND.snowFx = true; ISLAND.paintSeason = (s) => (s === 'winter' ? 'summer' : s); /* the world is not repainted white any more: the shader does the snow */
 {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { x0 = Math.min(x0, A.cx - 7); x1 = Math.max(x1, A.cx + 7); z0 = Math.min(z0, A.cz - 7); z1 = Math.max(z1, A.cz + 7); });
@@ -64,13 +66,22 @@ if (uSnow > 0.003) {
   SNX.mesh = new T.Mesh(g, m); SNX.mesh.frustumCulled = false; SNX.mesh.receiveShadow = true; SNX.mesh.visible = false; sc.add(SNX.mesh);
 }
 /* where the snow lies (red: on everything; green: where the deep blanket may lie, kept off floors and doorsteps) */
+// Bound the actual nonzero map, including the bilinear filter footprint.
+const snxBounds = new T.Box3();
 function snxMap() {
+  snxBounds.makeEmpty();
   const W = SNX.W, d = SNX.map, b = SNX.box, feet = LOOK.all.concat(LOOK.feet).filter((f) => !f[5]);
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = b.x + (i + 0.5) / W * b.z, z = b.y + (j + 0.5) / W * b.w, A = areaAt(x, z), on = A && HAS[A.id] && A.biome === 'snow' && !A.cave, o = (j * W + i) * 4;
     let deep = on && !mons().tower; /* the star tower's warmth has melted the deep snow (wonders.js) */ if (deep) for (const f of feet) { const u = (x - f[0]) / (f[2] + 0.25), v = (z - f[1]) / (f[3] + 0.25); if (u * u + v * v < 1) { deep = false; break; } }
     const warm = on ? hollowWarm(x, z) : 0; /* the Summer Hollow, and what it thaws (hollow.js) */
-    d[o] = on ? Math.round(255 * (1 - warm)) : 0; d[o + 1] = deep && warm < 0.06 ? 255 : 0; d[o + 2] = 0; d[o + 3] = 255; }
-  SNX.tex.needsUpdate = true; if (typeof grMask === 'function' && typeof GR !== 'undefined' && GR.tex) grMask();
+    d[o] = on ? Math.round(255 * (1 - warm)) : 0; d[o + 1] = deep && warm < 0.06 ? 255 : 0; d[o + 2] = 0; d[o + 3] = 255;
+    if (d[o]) {
+      const a = snxBounds.min, c = snxBounds.max;
+      a.x = Math.min(a.x, x - b.z/W); c.x = Math.max(c.x, x + b.z/W);
+      a.z = Math.min(a.z, z - b.w/W); c.z = Math.max(c.z, z + b.w/W);
+    }
+  }
+  SNX.tex.needsUpdate = true; GR.t = 0;
 }
 function snxAt(x, z) { const b = SNX.box, W = SNX.W, i = Math.floor((x - b.x) / b.z * W), j = Math.floor((z - b.y) / b.w * W); return i >= 0 && j >= 0 && i < W && j < W && SNX.map[(j * W + i) * 4] > 127; }
 function snxGrass(x, z) {
