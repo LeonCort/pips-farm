@@ -102,19 +102,23 @@ answers those contract names (mostly "none"). Engine code often probes optional 
 
 ### 5.1 The world model (`rules.js`)
 
-- The world is a grid of squares, `GS = 4` world units each, i and j from `GI0 = -15` over `GWN = 49` squares.
+- The world is a grid of squares, `GS = 4` world units each, i and j from `GI0 = -18` over `GWN = 52` squares.
 - Squares are grouped into **AREAS** of 3×3 squares. Each area has an `id`, low corner `i, j`, a `biome`, a `cost`
   (what its sign asks for), and optional extras: `chest`, `ruin` (boarded cottage with a friend), `finds`,
   `tall` (tall grass belts), `ponds`, `mesas` (rock tables with ladders), `bridge`, `lift`, `stairs`, `secret: 1`.
 - Owning an area: `HAS[id]`, saved in `state.isle.areas`. `areaMark(a)` fills the `WALK` and `LAND` grids.
   `owned(i, j)`, `drawn(i, j)`, `areaAt(x, z)`, `gSdf...` (signed distance to the coast) are the basic queries.
   Coasts wander (coves and capes) instead of following square edges.
-- Area id prefixes: `h` home (h0 start camp, h1 smithy, h2 bakery, h3 village green + mine stairs), `m` Meadow,
+- Area id prefixes: `h` home (h0 start camp in the middle, h1 smithy, h2 bakery, h3 village green + mine stairs; since
+  2026-12-13 home is 3×3 areas: h4 north-west corner, h5 north wood with the Meadow bridge, h6 wild grove, h7 west shore
+  with the docks, farm boat and cargo quay, h8 reed edge with the Marsh bridge), `m` Meadow,
   `s` Stone isle, `w` Winter, `r` Marsh, `c` Coral, `e` Ember, `l` Sun Lagoon, `cave…` the mine (rooms under the sea).
   Hidden worlds: `m5 s5 w5 r5 c5 e5 l8 cave7` (plus mine rooms `cave`…`cave6` that open in sequence).
 - Saves: `SAVE_KEY` is `pip-isle-v2` (real game), `pip-isle-open` (`?open=1`, whole island, also every tool and
-  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-2'`: a save with another map version
-  starts over, so bump it only when the map really changes. `?new=1` wipes the save. `fresh()` is the new-save shape.
+  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-3'`: a save with another map version
+  starts over, so bump it only when the map really changes (areas-2 saves are moved over in `rules.js`, given h4–h8).
+- 2026-12-13 the islands north (Meadow, Winter) moved 12 m north and west (Stone, Marsh) 12 m west, to make room for the
+  bigger home. Anything placed by world position on those islands carries the shift; Coral, Ember, Sun Lagoon, the mine stayed. `?new=1` wipes the save. `fresh()` is the new-save shape.
 
 ### 5.2 The loop
 
