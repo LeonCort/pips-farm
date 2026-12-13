@@ -72,6 +72,7 @@ function ubCss() {
     + '.ubHold .in{position:absolute;inset:0;border-radius:50%;border:4px solid #22303c;background:#cfc6b4;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;transition:transform .1s}'
     + '.ubHold .in canvas{width:66%;height:66%;pointer-events:none}.ubHold.can .in{background:linear-gradient(#8cc46a,#5f9a48);box-shadow:0 0 0 6px rgba(140,196,106,.35),0 5px 0 #3f6a30}'
     + '.ubHold.can:not(.down) .in{animation:ready 1.4s ease-in-out infinite}.ubHold.down .in{transform:scale(.9)}.ubHold.no .in{animation:invWig .32s ease-out}.ubHold:not(.can) .in canvas{opacity:.65}'
+    + '.ubHold svg.ubKey{left:50%;top:-40px;width:78px;height:28px;margin-left:-39px;display:none;filter:drop-shadow(0 2px 2px rgba(34,48,60,.25))}body.kbd .ubHold svg.ubKey{display:block}.ubHold.down svg.ubKey{transform:translateY(2px)}'
     + '.ubHold.pop{animation:h2Pop .3s ease-out}body.dockOpen .ubHold{display:none}'
     + '@media (prefers-reduced-motion: reduce){.ubHold .in,.ubc .cost span.want{animation:none!important}}';
   document.head.appendChild(st);
@@ -139,9 +140,30 @@ function ubBtn() {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'ubHold'; b.hidden = true; b.setAttribute('aria-label', 'Håll för att bygga');
   b.innerHTML = '<svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="54" cy="54" r="48" fill="none" stroke="rgba(255,250,240,.9)" stroke-width="9"/><circle class="ar" cx="54" cy="54" r="48" fill="none" stroke="#f2c23c" stroke-width="9" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 54 54)"/></svg><span class="in"></span>';
   b.querySelector('.in').appendChild(bldPic('hammer', 96)); document.body.appendChild(b); UB.btn = b; UB.arc = b.querySelector('.ar');
-  ubHoldOn(b, ubTarget);
+  b.insertAdjacentHTML('beforeend', UB_KEYCAP); ubHoldOn(b, ubTarget);
   return b;
 }
+/* the space bar is the hold hammer (Leon, 2026-12-13): hold Space at a sign, a spot or a lava crossing and it pays just
+   like holding the button. Once a key has been pressed the hammer wears a small picture of the space bar (body.kbd);
+   a touch on the screen takes it away again, so iPads and phones never see it. */
+const UB_KEYCAP = '<svg class="ubKey" viewBox="0 0 96 34" aria-hidden="true"><rect x="3" y="3" width="90" height="28" rx="8" fill="#22303c"/><rect x="3" y="1" width="90" height="25" rx="8" fill="#fffaf0" stroke="#22303c" stroke-width="3"/><path d="M30 10 V17 H66 V10" fill="none" stroke="#22303c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+/* only when a finger could press it too: the hammer is shown and nothing (the dressing room, the map, a pause card) covers it */
+function ubKeyOk() {
+  if (UB.auto || !UB.btn || UB.btn.hidden || (typeof M2 !== 'undefined' && (M2.on || M2.ask))) return false;
+  const r = UB.btn.getBoundingClientRect(); if (!r.width) return false;
+  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!top && UB.btn.contains(top);
+}
+window.addEventListener('keydown', (e) => {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) document.body.classList.add('kbd');
+  if (e.code !== 'Space' && e.key !== ' ') return;
+  e.preventDefault(); /* no page scroll, and a focused button is not clicked by the space bar */
+  if (e.repeat || UB.hold || !ubKeyOk()) return;
+  Snd.init(); const T = ubTarget(); if (!T || (T.k && !BLD[T.k].cost[bldLv(T.k) + 1])) return;
+  UB.hold = Object.assign({ el: UB.btn, stuck: 0, key: true }, T); UB.t = 0; UB.btn.classList.add('down'); Snd.play('tock', { gain: 0.3, f: 440 });
+});
+window.addEventListener('keyup', (e) => { if (e.code !== 'Space' && e.key !== ' ') return; e.preventDefault(); if (UB.hold && UB.hold.key) { UB.hold.el.classList.remove('down'); UB.hold = null; } });
+window.addEventListener('blur', () => { if (UB.hold && UB.hold.key) { UB.hold.el.classList.remove('down'); UB.hold = null; } });
+window.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch' || e.pointerType === 'pen') document.body.classList.remove('kbd'); }, true);
 function ubHoldOn(el, tFn) {
   const up = (e) => { if (UB.hold && UB.hold.el === el) { UB.hold = null; el.classList.remove('down'); } };
   el.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); Snd.init(); const T = tFn(); if (!T || (T.k && !BLD[T.k].cost[bldLv(T.k) + 1])) return;
