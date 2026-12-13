@@ -43,9 +43,10 @@ function tentShape(lv) {
     /* a wooden hut: stone footing, board walls, a shingle roof, a door, a lit window with shutters, a stone chimney */
     const L = [], W = 1.9, D = 1.4, H = 0.95, y0 = 0.15, zf = D / 2;
     kitStone(L, W + 0.14, y0, D + 0.14, 0, 0, 0, 1340, { ch: 0.15, bl: 0.3 });
+    const masonry=L.splice(0);
     kitPlanks(L, W, H, D, y0, 1350);
     kitRoof(L, W + 0.42, D + 0.56, y0 + H - 0.05, 0.86, 1360);
-    kitStone(L, 0.36, 1.0, 0.36, 0.55, 1.3, -0.32, 1500, { ch: 0.14, bl: 0.18, th: 0.08, cols: ['#a99f8c', '#9a917f', '#b5ab98'] });
+    kitStone(masonry, 0.36, 1.0, 0.36, 0.55, 1.3, -0.32, 1500, { ch: 0.14, bl: 0.18, th: 0.08, cols: ['#a99f8c', '#9a917f', '#b5ab98'] });
     q = new T.BoxGeometry(0.46, 0.07, 0.46); q.translate(0.55, 2.33, -0.32); L.push(fac(q, () => new T.Color('#8a806e'), 1540));
     /* the door */
     [-1, 0, 1].forEach((k) => { q = new T.BoxGeometry(0.14, 0.68, 0.04); q.translate(-0.42 + k * 0.146, y0 + 0.36, zf + 0.035); L.push(fac(q, (cx, cy) => shadeY('#8a4a32', cy, 0, 1.2, k, 0.5), 1550 + k)); });
@@ -62,7 +63,8 @@ function tentShape(lv) {
     /* a lantern on a bracket by the door */
     q = new T.BoxGeometry(0.03, 0.03, 0.2); q.translate(-0.82, y0 + 0.82, zf + 0.1); L.push(fac(q, () => new T.Color('#3e454d'), 1610));
     q = new T.ConeGeometry(0.07, 0.06, 4); q.rotateY(Math.PI / 4); q.translate(-0.82, y0 + 0.79, zf + 0.18); L.push(fac(q, () => new T.Color('#3e454d'), 1611));
-    merged(L, MAT, t);
+    islandMerge(masonry,'stone',t);
+    islandMerge(L,'wood',t);
     const w = new T.Mesh(new T.PlaneGeometry(0.42, 0.34), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.5, y0 + 0.59, zf + 0.03); t.add(w);
     const lm = new T.Mesh(new T.BoxGeometry(0.07, 0.1, 0.07), new T.MeshBasicMaterial({ color: '#ffe6a8' })); lm.position.set(-0.82, y0 + 0.71, zf + 0.18); t.add(lm);
     t.userData.flag = null;

@@ -31,7 +31,7 @@ const RUBBLE_GEO = (() => {
     q = ico(r, 0, 2650 + k, 0.12); q.scale(1.1, 0.8, 1); q.translate((hash(k, 2651) - 0.5) * (0.7 - row * 0.15), 0.2 + row * 0.38, ((j + 0.5) / cnt - 0.5) * (3.1 - row * 0.75) + (hash(k, 2652) - 0.5) * 0.15);
     L.push(fac(q, (cx, cy, cz, i) => tone(['#cdbfa8', '#b8a78e', '#d9cdb8', '#a89880'][k % 4], i, 0.35), 2650 + k)); }
   [[-0.5, 0.55], [0.5, -0.5]].forEach(([rx, side], k) => { [-1, 1].forEach((f) => { q = new T.BoxGeometry(0.09, 0.2, 2.5); q.rotateX(rx * f * 0.8); q.translate(side * 0.62, 0.85, 0); L.push(fac(q, (cx, cy, cz, i) => tone(f > 0 ? '#c99f6c' : '#b08454', i, 0.3), 2680 + k * 2 + (f > 0 ? 1 : 0))); }); });
-  return merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT, new T.Group()).geometry;
+  return islandUV(prJoin(L),1.3);
 })();
 let inCave = false, caveT = null, caveA = null;
 const caveRoofs = [];

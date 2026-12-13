@@ -64,13 +64,13 @@ function onIsle(v) { if (inHouse) { v.x = clamp(v.x, IN_B.x0, IN_B.x1); v.z = cl
 /* the ground's size: 58 by 40 round the middle, unless the game asks for more (the island game's world of islands: ISLAND.gw, gh, gx, gz) */
 const GRW = ISL.gw || 58, GRH = ISL.gh || 40, GRX = ISL.gx || 0, GRZ = ISL.gz || 0, GRX0 = GRX - GRW / 2, GRZ0 = GRZ - GRH / 2;
 const tg = new T.PlaneGeometry(GRW, GRH, Math.round(GRW / 58 * 112), Math.round(GRH / 40 * 78)); tg.rotateX(-Math.PI / 2); tg.translate(GRX, 0, GRZ);
-{ const p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (hash(i, 1) - 0.5) * 0.3, z = p.getZ(i) + (hash(i, 2) - 0.5) * 0.3; p.setXYZ(i, x, hAt(x, z) + (hAt(x, z) === 0 ? hash(i, 5) * 0.04 : 0), z); } }
+{ const p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (hash(i, 1) - 0.5) * 0.3, z = p.getZ(i) + (hash(i, 2) - 0.5) * 0.3; p.setXYZ(i, x, hAt(x, z) + (hAt(x, z) === 0 ? hash(i, 5) * 0.04 * (ISL.pavedRadius && x*x + z*z < ISL.pavedRadius * ISL.pavedRadius ? 0 : 1) : 0), z); } }
 /* cozy ground (farm): soft grass gradients in the vertex colours, and the roads, pebbles, cobbles and painted grass strokes
    in two textures made once at start, so the paths get round, overgrown edges instead of triangle steps */
-const GRASS_WARM = new T.Color('#d9c45a');
+const GRASS_WARM = new T.Color('#cede59');
 function vkey(x, y, z) { return Math.round(x * 8) * 7.31 + Math.round(z * 8) * 3.17 + Math.round(y * 8) * 1.13; }
 function grassAt(x, z, base, key, warm) { const c = tone(base, key, 0.35); const n = 0.5 + 0.5 * Math.sin(x * 0.23 + Math.sin(z * 0.31) * 1.7) * Math.cos(z * 0.19 - x * 0.07), m = 0.5 + 0.5 * Math.sin(x * 0.61 + z * 0.47 + Math.sin(x * 0.2) * 2);
-  c.lerp(GRASS_WARM, (warm == null ? 1 : warm) * (0.04 + 0.26 * n * n)); c.multiplyScalar(0.88 + 0.14 * m); return c; }
+  c.lerp(GRASS_WARM, (warm == null ? 1 : warm) * (0.04 + 0.26 * n * n)); c.multiplyScalar(0.90 + 0.17 * m); return c; }
 const WET_SAND = new T.Color('#b79a70');
 /* the coast: grass softens into sand over a ragged band, and the sand darkens where the waves wet it */
 function groundCol(x, y, z, key, grass, beach, warm) {
@@ -173,8 +173,14 @@ function* paintGroundJob(R) {
     for (let py = cy0; py < cy1; py += 3) { if (part && py % 60 === 0) yield; for (let px = cx0; px < cx1; px += 3) if (kAt(px, py) === 2) { const t = hash(Math.floor(px / 40), Math.floor(py / 40), 7);
       d.fillStyle = t > 0.8 ? 'rgba(124,136,96,0.55)' : t > 0.55 ? 'rgba(140,120,104,0.55)' : 'rgba(146,134,126,0.52)'; d.beginPath(); d.moveTo(px + 2.8, py); d.arc(px, py, 2.8, 0, 6.283); d.fill(); } }
     const TONES = [[251, 246, 240], [240, 232, 224], [228, 220, 214], [246, 238, 226], [232, 234, 236], [214, 206, 198], [255, 250, 244]];
-    const stone = (x, z, lx, lz, rot, i) => { if (!inD(gX(x), gZ(z), 30) || kAt(gX(x), gZ(z)) !== 2) return; const h = hash(i, 3.3);
+    // Reuse the painter's exact locations, including partial road repaints.
+    if (HERE === 'isle' && !part) GU.pavers = new Map();
+    const stone = (x, z, lx, lz, rot, i) => {
+      if (!inD(gX(x), gZ(z), 30)) return;
+      if (GU.pavers && part) GU.pavers.delete(i);
+      if (kAt(gX(x), gZ(z)) !== 2) return; const h = hash(i, 3.3);
       if (h < 0.035) { d.fillStyle = hash(i, 4.4) > 0.5 ? 'rgba(96,112,64,0.7)' : 'rgba(118,96,78,0.7)'; ell(x, z, lx * 0.8, lz * 0.8, rot, i); return; } /* missing: moss or bare dirt */
+      if (GU.pavers && Math.hypot(x,z)>2.02) GU.pavers.set(i, [x,z,lx,lz,rot,h]);
       const tn = TONES[Math.floor(hash(i, 5.5) * TONES.length)], k = h < 0.09 ? 0.86 : 1; /* a few sunken, darker stones */
       d.fillStyle = 'rgb(' + Math.round(tn[0] * k) + ',' + Math.round(tn[1] * k) + ',' + Math.round(tn[2] * k) + ')'; ell(x, z, lx, lz, rot, i);
       d.fillStyle = 'rgba(255,255,255,0.4)'; ell(x - Math.cos(rot) * lx * 0.15, z - lz * 0.25, lx * 0.55, lz * 0.35, rot, i + 0.5);
@@ -195,6 +201,7 @@ function* paintGroundJob(R) {
       while (x < 29) { id++; const big = hash(id, 4.7) > 0.94, L = big ? C * (1.6 + hash(id, 4.9) * 0.5) : C * (0.6 + hash(id, 5.1) * 0.9), cx = x + L / 2, cz = z + (hash(id, 5.3) - 0.5) * C * 0.15;
         if (Math.hypot(cx, cz) > 3.45) stone(cx, cz, L * 0.48, (big ? C * 0.58 : C * 0.46) * (0.88 + hash(id, 5.7) * 0.22), (hash(id, 5.9) - 0.5) * 0.18, id);
         x += L + C * 0.05; } } }
+  if (GU.pavers) GU.pavingRevision = (GU.pavingRevision || 0)+1;
   /* fallen leaves */
   const LV = ['#e8a050', '#d97a3a', '#e9c060', '#c8643a'];
   for (let i = 0; i < 700 * GN; i++) { const x = hash(i, 51.3) * DW, y = hash(i, 52.9) * DH; if (!inD(x, y, 6) || (hash(i, 50.1) > 0.35 && !kAt(x, y))) continue; d.fillStyle = LV[i % 4]; d.save(); d.translate(x, y); d.rotate(hash(i, 53.3) * 6.283); d.beginPath(); d.ellipse(0, 0, 3.2, 1.6, 0, 0, 6.283); d.fill(); d.restore(); }
@@ -232,8 +239,8 @@ const _sy = new T.Color('#ffe9a0');
 function shadeY(hex, y, y0, y1, key, amt) { const c = tone(hex, key, amt == null ? 0.6 : amt), q = clamp((y - y0) / (y1 - y0), 0, 1); c.multiplyScalar(0.62 + 0.5 * q); c.lerp(_sy, 0.18 * q * q); return c; }
 /* foliage: a stronger vertical gradient than shadeY, cool deep green at the bottom of a crown and sunny yellow-green on top, so a
    cluster of round blobs reads as layers of leaves instead of one smooth plastic ball */
-const _lyLo = new T.Color('#2e5a50'), _lyHi = new T.Color('#dfe98a');
-function leafY(hex, y, y0, y1, key, amt) { const c = tone(hex, key, amt == null ? 0.6 : amt), q = clamp((y - y0) / (y1 - y0), 0, 1); c.lerp(_lyLo, 0.32 * (1 - q) * (1 - q)); c.multiplyScalar(0.54 + 0.46 * q); c.lerp(_lyHi, 0.22 * q * q * q); return c; }
+const _lyLo = new T.Color('#136563'), _lyHi = new T.Color('#ebf886');
+function leafY(hex, y, y0, y1, key, amt) { const c = tone(hex, key, amt == null ? 0.6 : amt), q = clamp((y - y0) / (y1 - y0), 0, 1); c.lerp(_lyLo, 0.32 * (1 - q) * (1 - q)); c.multiplyScalar(0.68 + 0.32 * q); c.lerp(_lyHi, 0.22 * q * q * q); return c; }
 function tree(kind, s) {
   const g = new T.Group(); let geo; const LF = typeof leafs !== 'undefined' ? leafs : null;
   if (kind === 'pine') {

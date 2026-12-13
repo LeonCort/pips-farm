@@ -1,3 +1,97 @@
+/* The default look shares seven moving parts between the two companion designs.
+   Build directly on the existing pivots so carried items and bags stay attached. */
+function companionArt(d, meshes) {
+  const cat = d.kind === 'cat', coat = cat ? '#ed933d' : '#df9947';
+  const dark = cat ? '#ac5026' : '#914421', cream = '#fff0c9';
+  const line = .008, B = [], H = [], face = [], tail = [];
+  const ball = (x,y,z,w=10,h=7) => p2Ball(1,x,y,z,w,h);
+  function paint(list,g,col,x=0,y=0,z=0,felt=1) {
+    g.computeBoundingBox();
+    const {min,max} = g.boundingBox;
+    p2Paint(g, typeof col === 'function' ? col : p2G(col,min.y,max.y,.72,1.08));
+    g.userData.felt = felt;
+    list.push(g.translate(x,y,z));
+  }
+  function join(parent,list,detail) {
+    const m = p2Mesh(parent,list,line,null,detail);
+    meshes.push(m);
+    return m;
+  }
+  const ivory = new T.Color(cream), stripe = new T.Color(dark);
+  paint(B,ball(cat ? .139:.19,cat ? .136:.172,cat ? .26:.314,14,10),(x,y,z,c)=>{
+    c.set(coat).lerp(ivory,1-p2S(-.11,-.025,y));
+    if (cat) c.lerp(stripe,.76*p2S(.25,.95,Math.cos(z*47+5*y))*p2S(-.04,.073,y));
+    c.multiplyScalar(.83+y*1.35);
+  },0,cat ? .31:.38,-.02);
+  paint(B,ball(cat ? .116:.162,cat ? .145:.186,.135),cream,0,cat ? .324:.408,cat ? .158:.18);
+  join(d.body,B);
+
+  // Broad cheeks, a narrowing blaze on the pup and three cinnamon tabby stripes.
+  const skull = ball(cat ? .19:.198,cat ? .155:.181,cat ? .157:.179,28,16);
+  const pos = skull.attributes.position;
+  for(let i=0;i<pos.count;i++) pos.setX(i,pos.getX(i)*(1-.68*pos.getY(i)));
+  skull.computeVertexNormals();
+  paint(H,skull,(x,y,z,c)=>{
+    c.set(coat);
+    const a = Math.abs(x);
+    if(cat) {
+      const t = Math.min(a,Math.abs(a-.062-y*.15));
+      c.lerp(stripe,(1-p2S(.009,.028,t))*p2S(.04,.105,y)*p2S(-.045,.04,z));
+    } else {
+      c.lerp(ivory,(1-p2S(.019,.046,a+.19*y))*p2S(.012,.115,z));
+    }
+    c.lerp(ivory,1-p2S(-.105,-.043,y+.17*a)).multiplyScalar(.91+.98*y);
+  });
+  for(const s of [-1,1]) {
+    if(cat) {
+      const ear = (r,h) => p2Lathe([[0,0],[r,.012],[r*.83,h*.44],[r*.24,h*.96],[0,h]],12,9)
+        .scale(1,1,.6).rotateZ(-s*.34);
+      paint(H,ear(.077,.16),coat,s*.093,.071,-.014);
+      paint(face,ear(.048,.107),'#ef8780',s*.101,.094,.009);
+    } else {
+      const ear = p2Lathe([[0,-.153],[.084,-.116],[.088,-.049],[.061,.071],[.035,.112],[0,.12]],12,10);
+      ear.scale(.62,1,1.12).rotateX(-.22).rotateZ(s*(s<0 ? .43:.28));
+      paint(H,ear,dark,s*.194,.006,-.013);
+      paint(face,ball(.034,.014,.013,10,6),cream,s*.095,.093,.122,.65);
+    }
+    const ex=s*(cat ? .083:.089), ey=cat ? .018:.023, ez=cat ? .14:.156;
+    paint(face,ball(.036,.042,.024,12,8).rotateY(s*.48),'#312022',ex,ey,ez,0);
+    paint(face,ball(.012,.012,.009,8,6),'#ffffff',ex+.005,ey+.015,ez+.019,0);
+    paint(H,ball(cat ? .051:.064,cat ? .039:.053,cat ? .041:.063),cream,s*(cat ? .035:.042),-.049,cat ? .14:.162);
+  }
+  paint(face,ball(cat ? .023:.046,cat ? .017:.031,.026),cat?'#ae504c':'#352323',0,-.026,cat ? .179:.222,0);
+  paint(face,ball(.021,.022,.012,10,6),'#ed7773',0,cat?-.082:-.098,cat ? .155:.19,.2);
+  const collar = new T.TorusGeometry(cat ? .143:.175,.024,7,20).rotateX(Math.PI/2+.24);
+  paint(H,collar,cat?'#29899e':'#d93032',0,cat?-.115:-.134,-.047,.4);
+  paint(face,ball(.039,.039,.018),'#ffbc32',0,cat?-.179:-.209,cat ? .1:.13,.08);
+  join(d.head,H,face);
+
+  // Sweep one continuous tail through the wag pivot, with a rounded contrasting tip.
+  const path = cat ? [[0,0,0],[0,.12,-.14],[0,.31,-.17],[.055,.405,-.14],[.122,.38,-.104]]
+    : [[0,0,0],[0,.115,-.135],[0,.255,-.181],[0,.338,-.13]];
+  const curve = new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p)));
+  const rings = 16, sides = 8;
+  const tube = new T.TubeGeometry(curve,rings,1,sides,false), p = tube.attributes.position;
+  const point = new T.Vector3();
+  for(let i=0;i<p.count;i++) {
+    const t = Math.floor(i/(sides+1))/rings, center = curve.getPointAt(t);
+    const radius = (cat ? .037:.043+.035*Math.sin(Math.PI*t)) * Math.sqrt(1-p2S(.86,1,t));
+    point.fromBufferAttribute(p,i).sub(center).multiplyScalar(radius).add(center);
+    p.setXYZ(i,point.x,point.y,point.z);
+  }
+  tube.computeVertexNormals();
+  paint(tail,tube,(x,y,z,c)=>{
+    c.set(coat).lerp(cat?stripe:ivory,cat ? Math.max(p2S(.317,.349,y),.8*p2S(.25,.93,Math.cos(y*41))) : p2S(.18,.217,y));
+  });
+  join(d.tail,tail).castShadow=false;
+  d.legs.forEach(l=>{
+    const foot=[], len=cat ? .22:.275, r=cat ? .047:.064;
+    paint(foot,p2Lathe([[0,.04],[r,.015],[r*.94,-.079],[r*.78,-len+.034],[0,-len]],9,7),coat);
+    paint(foot,ball(r*1.13,.037,r*1.49,9,6),cream,0,-len,.023);
+    join(l,foot).castShadow=false;
+  });
+}
+
 /* ---------- the dog, second pass: the same treatment as Pip (smooth merged shapes, painted fur shading, outline, felt) ----------
    The rig is untouched: the same g / body / head / tail / legs groups, so following, barking, sleeping, petting and the
    dressing-room clone work as before. The old meshes stay in place, hidden, so look 1 can still show the old dog. */
@@ -7,7 +101,9 @@ function dog2Build() {
   const d = DOG2.d, look = P2_LOOKS[PIP2.v], on = !!look;
   DOG2.cur.forEach((m) => { m.parent.remove(m); m.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }); DOG2.cur = [];
   DOG2.old.forEach((m) => { m.visible = !on; });
-  if (on) {
+  if (PIP2.v === 2) {
+    PIP2.skin = null; PIP2.fd = 1; companionArt(d,DOG2.cur);
+  } else if (on) {
     PIP2.skin = null; PIP2.fd = 1; const ln = look.line * 0.8, C = '#dba65c', D = '#b9783c', Lc = '#f3d39c', keep = (m) => { DOG2.cur.push(m); return m; };
     /* fur: the coat colour, shading to the light belly colour underneath */
     const fur = (col, y0, y1, belly) => { const a = new T.Color(col), b = new T.Color(Lc); return (x, y, z, c) => { const q = Math.max(0, Math.min(1, (y - y0) / (y1 - y0))); c.copy(a); if (belly) c.lerp(b, belly * (1 - p2S(0.05, 0.5, q))); c.multiplyScalar(0.8 + 0.26 * q); }; };

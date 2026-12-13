@@ -18,10 +18,11 @@ function gfxApply() {
   CURVE.wxFog = gfxLv === 2 ? GFX_ULTRA.wxFog : 1; CURVE.ultra = gfxLv === 2;
   if (typeof p2LineMat !== 'undefined') p2LineMat.visible = !gfxLow; /* the ink outlines on Pip, pets, animals and guests: one extra draw each */
   if (typeof FX !== 'undefined') { /* the light effects: high quality off, and the cheap ones the normal look uses are left out too */
+    // Restore Full before Low snapshots it, even on a direct Ultra -> Low switch.
+    if (gfxLv !== 2 && GFX_FX.hiU != null) { FX.hi = GFX_FX.hiU; GFX_FX.hiU = null; }
     if (gfxLow) { if (!GFX_FX.saved) { GFX_FX.saved = [...FX_LOW]; GFX_FX.hi = FX.hi; } FX.hi = false; FX_LOW.clear(); }
     else if (GFX_FX.saved) { GFX_FX.saved.forEach((k) => FX_LOW.add(k)); FX.hi = GFX_FX.hi; GFX_FX.saved = null; }
     if (gfxLv === 2) { if (GFX_FX.hiU == null) GFX_FX.hiU = FX.hi; FX.hi = true; } /* ultra: every light effect on; back to full gives the player's own choice */
-    else if (GFX_FX.hiU != null) { FX.hi = GFX_FX.hiU; GFX_FX.hiU = null; }
     if (typeof FX.sync === 'function') FX.sync(); }
   sky.material.fragmentShader = gfxLow ? skyFrag.replace('i < 5', 'i < 3') : skyFrag; sky.material.needsUpdate = true;
   const b = document.getElementById('gfxBtn'); if (b) { b.dataset.lv = gfxLv; b.setAttribute('aria-label', ['Grafik: lätt', 'Grafik: full', 'Grafik: ultra'][gfxLv]); }
@@ -56,7 +57,7 @@ const GW = { t: 0, n: 0, sum: 0, done: gfxPicked || (() => { try { return localS
 function gfxStep(dt) {
   if (!gfxReady) { gfxReady = true; gfxHooks(); gfxApply(); }
   if (gfxLow) { if (typeof pollen !== 'undefined') { pollen.visible = false; BF.forEach((b) => { b.g.visible = false; }); } if (typeof DUST !== 'undefined') DUST.forEach((d) => { d.sp.visible = false; }); MIST.forEach((m) => { m.s.visible = false; }); }
-  if (GW.done) return;
+  if (GW.done || gfxPicked) return;
   GW.t += dt; if (GW.t < 4 || document.hidden) return; /* let loading settle */
   GW.n++; GW.sum += dt;
   if (GW.t > 12) { GW.done = true; const fps = GW.n / GW.sum; if (fps < fpsCap * 0.75) { gfxSet(true, false); } else { try { localStorage.setItem('pips-gfx', 'full'); localStorage.setItem('pips-gfx-by', 'auto'); } catch (e) {} } }

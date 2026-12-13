@@ -35,7 +35,7 @@ GAMES = {
         'title': 'Pips ö',
         'manifest': 'isle/manifest.txt',
         'body': 'isle/body.html',
-        'css': ['engine/style.css', 'farm/style.css'],
+        'css': ['engine/style.css', 'farm/style.css', 'isle/style.css'],
     },
 }
 
