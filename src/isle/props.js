@@ -256,7 +256,7 @@ function propTree(kind, s, tier) {
   let base, y0, y1, pine = 0;
   if (kind === 'palm' && !palmPrev) {
     /* Sun Lagoon's palm (palm.js, the 2026-12-13 art pass): a tapered trunk with leaf scars, a crown of folded fronds */
-    const r = palmBuild(s, tier, W, C); base = '#4f9a3c'; y0 = r.y0; y1 = r.y1;
+    var palmSH = []; const r = palmBuild(s, tier, W, C, palmSH); base = '#4f9a3c'; y0 = r.y0; y1 = r.y1;
   } else if (kind === 'palm') {
     /* ?art=previous: the first palm, kept for comparison */
     /* a palm on Sun Lagoon's sand (Leon, 2026-11-30): a ringed trunk that leans and curves, a crown of long drooping
@@ -329,7 +329,7 @@ function propTree(kind, s, tier) {
   }
   part(islandUV(prJoin(W)), g).material = islandMaterial('wood');
   const own = kind === 'palm' && !palmPrev; /* the new palm paints its own crown: tops, undersides and tips (palm.js) */
-  const m = part(own ? prJoin(C) : fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (own) m.userData.keep = 1; /* the season repaint leaves it be (engine/sky.js) */ if (pine) m.userData.pine = 1; leafs.push(m);
+  const m = part(own ? prJoin(C) : fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (own) { m.userData.keep = 1; m.castShadow = false; palmShadow(palmSH, g); } /* the season repaint leaves it be (engine/sky.js); a simpler crown casts its shadow (palm.js) */ if (pine) m.userData.pine = 1; leafs.push(m);
   return g;
 }
 /* what Pip carries: a log with bark, cut ends and a twig stub; a chiselled stone */

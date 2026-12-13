@@ -10,7 +10,7 @@
      tapering to the tip. Tops are sunlit green with restrained yellow-green tips, undersides a shaded blue-green.
    Everything is built once per palm from its seed (no per-frame geometry). On Low the fronds get fewer, wider leaflets. */
 const palmPrev = new URLSearchParams(location.search).get('art') === 'previous'; /* ?art=previous keeps the first palm for comparison */
-function palmBuild(s, tier, W, C) {
+function palmBuild(s, tier, W, C, SH) {
   const h = tier >= 2 ? 1.9 : 1.6, lean = 0.28 + hash(s, 3) * 0.2, ph = hash(s, 4) * 6.283, cx = Math.cos(ph), cz = Math.sin(ph);
   const at = (b) => [cx * lean * b * b, h * b, cz * lean * b * b], tan = (b) => { const v = [2 * cx * lean * b, h, 2 * cz * lean * b], l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
   const low = typeof gfxLow !== 'undefined' && gfxLow;
@@ -73,8 +73,22 @@ function palmBuild(s, tier, W, C) {
       /* the rachis itself: a thin folded ridge */
       const Rw = 0.012 * (1 - tm * 0.7); tri([A[0] - uz * Rw, A[1], A[2] + ux * Rw], [B[0], B[1] + 0.008, B[2]], [A[0] + uz * Rw, A[1], A[2] - ux * Rw], c1.copy(baseCol).multiplyScalar(0.85).clone(), under.clone());
     }
+    /* the shadow's stand-in: one smooth solid ribbon per frond, as wide as the leaflets reach, so the shadow keeps the frond's
+       shape without the thin leaflets that alias and shimmer in the shadow map (Leon 2026-12-13) */
+    if (SH) { const nR = 7; let pA = null, pL = null, pR = null;
+      for (let k = 0; k <= nR; k++) { const t = 0.14 + 0.86 * k / nR, A = rach(t), env = Math.sin(Math.PI * Math.min(1, (t - 0.06) / 0.98)) * (0.75 + 0.25 * (1 - t));
+        const w = wid * env * 0.55, sg = (0.35 + 0.3 * t) * w * 1.4, fw = 0.25 * w, Lp = [A[0] + uz * w + ux * fw, A[1] - sg, A[2] - ux * w + uz * fw], Rp = [A[0] - uz * w + ux * fw, A[1] - sg, A[2] + ux * w + uz * fw];
+        if (pA) SH.push(...pL, ...pA, ...A, ...pL, ...A, ...Lp, ...pA, ...pR, ...Rp, ...pA, ...Rp, ...A);
+        pA = A; pL = Lp; pR = Rp; } }
   }
   const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3));
   C.push(fac(q, (x, y, z, i) => CL[i], s + 80));
   return { y0: h - 0.7, y1: h + 0.4 };
+}
+/* the material of the shadow stand-in: it writes nothing on screen (no colour, no depth), so only the shadow map sees it.
+   (three r128 tests shadow casters against the VIEW camera's layers, so a layer trick cannot hide it; one cheap draw per palm on screen) */
+const PALM_SHADOW = new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false, depthTest: false, side: T.DoubleSide });
+function palmShadow(SH, g) {
+  const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(SH, 3)); q.computeBoundingSphere();
+  const m = new T.Mesh(q, PALM_SHADOW); m.castShadow = true; m.receiveShadow = false; g.add(m); return m;
 }
