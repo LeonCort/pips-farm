@@ -25,7 +25,8 @@ function campPrep() {
 function campKeys() {
   if (!campOn()) return ['tent', 'fire', 'dog'];
   const L = ['tent'];
-  if (bldLv('tent') >= 1) L.push('fire');
+  if (bldLv('tent') >= 1 && bldLv('stump') < 1) L.push('stump');
+  if (bldLv('stump') >= 1) L.push('fire');
   if (bldLv('fire') >= 1 && bldLv('crate') < 1) L.push('crate');
   if (bldLv('crate') >= 1 && campDog() && HAS.h5) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
   return L;
@@ -37,7 +38,8 @@ function campSpotKeys(id) {
   if (!campOn()) return null;
   const lv = bldLv;
   if (id === 'tent') return lv('tent') < BLD.tent.max ? ['tent'] : [];
-  if (id === 'fire') return lv('tent') >= 1 && lv('fire') < BLD.fire.max ? ['fire'] : [];
+  if (id === 'stump') return lv('tent') >= 1 && lv('stump') < 1 ? ['stump'] : [];
+  if (id === 'fire') return lv('stump') >= 1 && lv('fire') < BLD.fire.max ? ['fire'] : [];
   if (id === 'crate') return lv('fire') >= 1 && lv('crate') < 1 ? ['crate'] : [];
   if (id === 'dog') return lv('crate') < 1 || !campDog() ? [] : lv('kennel') < 1 ? ['kennel'] : lv('dog') < BLD.dog.max ? ['dog'] : [];
   if (id === 'gear' && lv('crate') < 1) return [];
@@ -48,13 +50,14 @@ function campGoal() {
   if (!campOn()) return null;
   if (campNap()) return [CAMP.nap[0], CAMP.nap[1] + 0.9];
   if (bldLv('tent') < 1 && enLow()) return SPOT_AT.tent; /* tired with nowhere to sleep yet: the lean-to's ring */
-  for (const k of ['tent', 'fire', 'crate', 'kennel']) if (bldLv(k) < 1 && campKeys().indexOf(k) >= 0 && bldCan(k)) return SPOT_AT[k === 'kennel' ? 'dog' : k];
+  for (const k of ['tent', 'stump', 'fire', 'crate', 'kennel']) if (bldLv(k) < 1 && campKeys().indexOf(k) >= 0 && bldCan(k)) return SPOT_AT[k === 'kennel' ? 'dog' : k];
   return null;
 }
 /* a camp piece was just built (build.js bldUp) */
 function campBuilt(k) {
   if (!campOn()) return;
   campSync();
+  if (k === 'stump') { CAMP.axe.visible = true; bldPop = { g: CAMP.stump, t: 0 }; burst(CAMP.stump.position.x, 0.6, CAMP.stump.position.z, 12); foundIt('axe'); } /* the first axe: trees can be felled now */
   if (k === 'crate') { bldPop = { g: storeG.g, t: 0 }; burst(STORE.x, 0.8, STORE.z, 14); isleSigns(); } /* the yard pops up and the first land signs with it */
   if (k === 'kennel' && CAMP.kennel) { bldPop = { g: CAMP.kennel, t: 0 }; burst(KENNEL.x, 0.8, KENNEL.z, 12); dog.hop = 1; bark(0.7); }
   if (k === 'fire' && bldLv('fire') === 1) { CAMP.art.forEach((m) => { m.visible = true; }); burst(FIRE.x, 0.4, FIRE.z, 16); }
@@ -111,6 +114,7 @@ ISLE_ICON.kennel = (x) => {
 /* what the yard and the kennel do, in pictures (build.js bldEff) */
 function campEff(x, k) {
   if (k === 'crate') { isleIcon(x, 'crate', 30, 48, 0.9); x.lineWidth = 5; x.strokeStyle = PAL.ink; x.beginPath(); x.moveTo(54, 48); x.lineTo(70, 48); x.moveTo(64, 40); x.lineTo(72, 48); x.lineTo(64, 56); x.stroke(); isleIcon(x, 'map', 80, 48, 0.55); }
+  else if (k === 'stump') { isleIcon(x, 'axe', 30, 48, 1.0); isleIcon(x, 'log', 74, 50, 0.8); }
   else { isleIcon(x, 'kennel', 30, 50, 0.9); isleIcon(x, 'dog', 72, 52, 0.75); }
 }
 
@@ -133,6 +137,7 @@ function campInit() {
   CAMP.art = ['Compass paving', 'Camp compass'].map((n) => sc.getObjectByName(n)).filter(Boolean);
   if (!campOn()) { campSync(); return; }
   const C = state.isle.camp; C.pets = C.pets || {};
+  campStumpMesh();
   if (!C.dog && state.pet !== 'none') { dog.g.position.set(CAMP.nap[0], 0, CAMP.nap[1]); dog.g.rotation.y = -2.2; }
   PET_KINDS.forEach((k) => { const d = PETS[k]; if (d === dog || !CAMP.wild[k] || C.pets[k]) return; wanderStop(d); d.g.visible = false; });
   campSync();
@@ -157,3 +162,34 @@ function campStep(dt) {
     if (!enSleep && Math.hypot(pp.x - at[0], pp.z - at[1]) < 1.6) { d.asleep = false; zzz(d, false, dt); campWildFound(k, d); } });
 }
 ISLE_STEPS.push(campStep);
+
+/* ---- below the axe (Leon 2026-12-13, after Animal Crossing): a new island starts without an axe. Trees are shaken by
+   hand: each shake drops a stick (a log), sometimes a fruit (a berry), and the tree stays. A tree gives three a day;
+   after that a little axe bubble says the axe will do more. The stump bench by the camp makes the first axe from
+   sticks; from then on trees are chopped as before. ---- */
+function campNoAxe() { return campOn() && bldLv('stump') < 1; }
+function campShake(n) {
+  if (n.kind !== 'tree' || !campNoAxe()) return false;
+  const day = Math.floor(state.clock / DAY); if (n.shookDay !== day) { n.shookDay = day; n.shook = 0; }
+  n.hp = n.hpMax || nodeHits(n); n.shake = 0.45; Snd.play('swish', { gain: 0.45, f: 300 + Math.random() * 60 });
+  if (n.shook >= 3) { work = null; hintSp.material.map = isleBubble('axe'); hintSp.position.set(n.x, (HP_H.tree || 1.2) + 0.9, n.z); hintSp.visible = true; hintSp.t = 1.8; Snd.play('blip', { gain: 0.2, f: 420 }); return true; }
+  n.shook++; const out = ['log']; if (Math.random() < 0.3) out.push('berry');
+  out.forEach((t) => { const m = itemModel(t), a = Math.random() * 6.28; m.position.set(n.x, 1.6, n.z); sc.add(m); drops.push({ m, t, vx: Math.cos(a) * 1.2, vz: Math.sin(a) * 1.2, vy: 1.5, land: 0, wait: 0.15 }); });
+  leafFall(n); return true;
+}
+/* a few leaves flutter down from a shaken tree */
+function leafFall(n) { burst(n.x, 1.9, n.z, 4); }
+/* the stump bench: an old stump by the camp; the axe Pip makes stays stuck in it */
+function campStumpMesh() {
+  if (CAMP.stump) return; const [x, z] = SPOT_AT.stump, g = new T.Group(); g.position.set(x + 0.55, 0, z - 0.75); sc.add(g); CAMP.stump = g; let q; const L = [];
+  q = new T.CylinderGeometry(0.34, 0.42, 0.42, 12); q.translate(0, 0.21, 0); L.push(fac(q, (cx, cy, cz, i) => shadeY('#8a5f3c', cy, 0, 0.42, i, 0.4), 3460));
+  q = new T.CylinderGeometry(0.3, 0.3, 0.014, 12); q.translate(0, 0.425, 0); L.push(fac(q, '#e7c48f', 3461)); q = new T.CylinderGeometry(0.14, 0.14, 0.016, 10); q.translate(0.02, 0.428, 0.01); L.push(fac(q, '#d3a66c', 3462));
+  [0, 1.6, 3.4, 4.8].forEach((a, k) => { q = new T.CylinderGeometry(0.04, 0.1, 0.36, 5); q.translate(0, 0.18, 0); q.rotateZ(-0.95); q.rotateY(a); q.translate(Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.28); L.push(fac(q, '#7a5230', 3463 + k)); }); /* roots */
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  const ax = new T.Group(); ax.position.set(0.05, 0.42, 0); ax.rotation.z = 0.45; g.add(ax); const A = [];
+  q = new T.CylinderGeometry(0.025, 0.03, 0.55, 6); q.translate(0, 0.27, 0); A.push(fac(q, '#a8774f', 3470));
+  q = new T.BoxGeometry(0.2, 0.12, 0.04); q.translate(0.06, 0.02, 0); A.push(fac(q, '#9aa3a8', 3471)); /* a stone head, lashed on */
+  q = new T.TorusGeometry(0.035, 0.012, 4, 8); q.rotateX(Math.PI / 2); q.translate(0, 0.06, 0); A.push(fac(q, '#c9a66b', 3472));
+  merged(A.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, ax); ax.visible = bldLv('stump') >= 1; CAMP.axe = ax;
+  lookFoot(g.position.x, g.position.z, 0.5); LOOK.solid.push([g.position.x, g.position.z, 0.42]);
+}

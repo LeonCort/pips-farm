@@ -17,7 +17,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     fs.writeFileSync(path.join(__dirname, '..', 'build', 'camp-' + name + '.png'), Buffer.from(url.split(',')[1], 'base64')); };
   const state = () => J(`({ bld: state.isle.bld, camp: state.isle.camp, fire: campFlame.g.visible, art: CAMP.art.length && CAMP.art.every((m) => m.visible), mat: TENT_RING.pad.visible, yard: storeG.g.visible,
     kennel: !!CAMP.kennel && CAMP.kennel.visible, board: boardG.visible, bench: !!SPT.bench && SPT.bench.visible, ferry: ferryBoat.visible, signs: signs.filter((s) => s.kind === 'area').length,
-    keys: bldKeys().slice(0, 4), dogNap: !!campNap(), dogAsleep: !!dog.asleep, cat: PETS.cat.g.visible, goal: isleGoal() })`);
+    keys: bldKeys().slice(0, 5), dogNap: !!campNap(), dogAsleep: !!dog.asleep, cat: PETS.cat.g.visible, goal: isleGoal() })`);
   const give = (o) => run(`(() => { const o = ${JSON.stringify(o)}; Object.keys(o).forEach((t) => { state.isle.store[t] = (state.isle.store[t] || 0) + o[t]; }); })()`);
   const tp = (x, z) => run(`(() => { pip.position.set(${x}, 0, ${z}); target.set(${x}, 0, ${z}); camFocus.set(${x}, 0, ${z}); })()`);
 
@@ -32,9 +32,16 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await shot('0-beach', 0, 0, 9);
   await tp(3.3, 4.7); await p.waitForTimeout(1500);
   s = await state(); if (s.dogNap || !s.camp.dog) bad.push('the dog did not wake'); if (s.keys.join() !== 'tent') bad.push('cards after the dog: ' + s.keys.join());
+  // no axe yet: a tree is shaken, three sticks a day, and stays
+  const sh = await J(`(() => { const n = nodes.find((q) => q.kind === 'tree' && q.st === 'ready' && HAS[(areaAt(q.x, q.z) || {}).id]); const before = drops.filter((d) => d.t === 'log').length; for (let k = 0; k < 5; k++) nodeHit(n); return { st: n.st, logs: drops.filter((d) => d.t === 'log').length - before, hand: byHand('tree'), hint: hintSp.visible }; })()`);
+  console.log('shake:', JSON.stringify(sh)); if (sh.st !== 'ready' || sh.logs !== 3 || !sh.hand || !sh.hint) bad.push('shaking a tree without the axe: ' + JSON.stringify(sh));
   await tp(0, 0.4); await give({ log: 4 }); await p.waitForTimeout(600);
   s = await state(); if (!s.goal || Math.hypot(s.goal[0] + 4.5, s.goal[1] + 1.5) > 0.3) bad.push('the guide does not point at the lean-to ring: ' + JSON.stringify(s.goal));
-  await run(`bldUp('tent')`); await p.waitForTimeout(300); await give({ log: 5 }); await run(`bldUp('fire')`); await p.waitForTimeout(300);
+  await run(`bldUp('tent')`); await p.waitForTimeout(300);
+  s = await state(); if (s.keys.join() !== 'tent,stump') bad.push('cards after the lean-to: ' + s.keys.join());
+  await give({ log: 4 }); await run(`bldUp('stump')`); await p.waitForTimeout(300);
+  const ax = await J(`({ hand: byHand('tree'), axe: CAMP.axe.visible })`); if (ax.hand || !ax.axe) bad.push('the stump bench did not make the axe');
+  await give({ log: 5 }); await run(`bldUp('fire')`); await p.waitForTimeout(300);
   s = await state(); console.log('lean-to + fire:', JSON.stringify(s));
   if (s.bld.tent !== 1 || !s.mat) bad.push('the lean-to and its mat'); if (s.bld.fire !== 1 || !s.fire || !s.art) bad.push('the campfire and its paving');
   if (s.yard || s.signs) bad.push('the yard or signs came with the fire');

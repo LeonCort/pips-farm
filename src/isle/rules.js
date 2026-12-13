@@ -189,7 +189,7 @@ if (ISLE_OPEN) try {
      swim ring, diving mask, flippers). The axe and pick sharpening at the anvil is still there to buy. */
   I.tools = I.tools || {}; I.tools.pick = 1; I.tools.bag = 1;
   const GEAR_ALL = ['torch', 'coat', 'boots', 'lantern', 'scooter', 'ring', 'mask', 'flippers'];
-  delete I.camp; I.bld = I.bld || {}; ['tent', 'fire', 'crate', 'kennel'].forEach((k) => { I.bld[k] = Math.max(1, I.bld[k] || 0); }); /* the open island has the whole camp */ GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
+  delete I.camp; I.bld = I.bld || {}; ['tent', 'fire', 'crate', 'kennel', 'stump'].forEach((k) => { I.bld[k] = Math.max(1, I.bld[k] || 0); }); /* the open island has the whole camp */ GEAR_ALL.concat(['tool2', 'tool3', 'tool4']).forEach((k) => { I.bld[k] = Math.max(2, I.bld[k] || 0); });
   I.seen = I.seen || {}; GEAR_ALL.forEach((k) => { I.seen[k] = 1; }); s.moved = true;
   localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {}
 (function () {
@@ -404,14 +404,14 @@ const DOCKS = { camp: { x: -18, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-20.
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
 const CARGO = { on: 0, z: -1.0, x0: -17.7, x1: -20.5, berth: [-21.45, -1.0], pile: { x: -18.55, z: -1.0 }, lane: [[-23.4, -1.0], [-26.5, 0.3], [-32, 3.9], [-41, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
-const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], gear: [14.0, 1.0], crate: [3.0, -1.25] }; /* 2026-12-13: the dog's ring by the kennel in the north wood, the gear bench by the smithy (h1) */ /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
+const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], gear: [14.0, 1.0], crate: [3.0, -1.25], stump: [2.1, 2.5] }; /* 2026-12-13: the dog's ring by the kennel in the north wood, the gear bench by the smithy (h1) */ /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
 const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h5) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
 const BARROW = { x: -4.6, z: 11.5 }; /* the wheelbarrow of flowers, in the bakery's garden (h2), look.js */
 function fresh() { return { v: 1, coins: 0, total: 0, lv: { speed: 0, bag: 0 }, sound: true, moved: false, wx: { rain: 0, next: 150 },
   isle: { map: MAP_V, areas: { h0: 1 }, paid: {}, tools: { pick: 0, bag: 0, sickle: 0, shovel: 0 }, chests: {}, ruins: {}, store: { log: 0, stone: 0, berry: 0 },
-    camp: { v: 1 }, bld: { tent: 0, fire: 0, crate: 0, kennel: 0 } } }; } /* a new island starts with an empty beach: the camp is built piece by piece (camp.js) */
+    camp: { v: 1 }, bld: { tent: 0, fire: 0, crate: 0, kennel: 0, stump: 0 } } }; } /* a new island starts with an empty beach: the camp is built piece by piece (camp.js) */
 const speed = () => (3.2 + 0.45 * state.lv.speed + 0.2 * xpRun()) * gearSlow() * scootFast() * slSlow(); /* deep snow without boots (gear.js) */
 const cap = () => (state.isle && state.isle.tools.bag ? 10 : 6) + (state.isle ? dogBags() + 2 * xpBag() : 0); /* + the dog's saddlebags (isledog.js) */
 const UPS = [{ id: 'speed', base: 10, g: 1.8, max: 8 }, { id: 'bag', base: 15, g: 1.8, max: 8 }];

@@ -14,7 +14,8 @@ const BLD = {
   tool4: { max: 2, cost: [null, null, { glow: 2, crystal: 8, coin: 30 }], pic: [null, 'forge3', 'forge4'] },
   /* a new island's camp pieces (camp.js): built once, from what Pip gathers on the beach */
   crate: { max: 1, cost: [null, { log: 8, berry: 3 }], pic: [null, 'crate'] },
-  kennel: { max: 1, cost: [null, { log: 6, berry: 3 }], pic: [null, 'kennel'] }
+  kennel: { max: 1, cost: [null, { log: 6, berry: 3 }], pic: [null, 'kennel'] },
+  stump: { max: 1, cost: [null, { log: 4 }], pic: [null, 'axe'] } /* the stump bench: Pip's first axe, made from sticks */
 };
 const bldKeys = () => campKeys().concat(forgeUp() ? toolKeys() : [], forgeKeys(), ovenUp() ? ['oven', 'sweet'] : [], gearKeys(), Object.keys(HAM_KEY).filter((k) => mons()[HAM_KEY[k]]));
 const bldLv = (k) => { const v = state.isle && state.isle.bld && state.isle.bld[k]; return v != null ? v : 1; }; /* 0 = not built yet (a new island's camp pieces, camp.js) */
@@ -154,7 +155,7 @@ function bldIco(t) { if (!bldImg[t]) bldImg[t] = bldPic(t, 64).toDataURL(); cons
 function bldEff(k, lv) {
   const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
   if (k === 'dog') { dogEff(x, lv); return c; }
-  if (k === 'crate' || k === 'kennel') { campEff(x, k); return c; }
+  if (k === 'crate' || k === 'kennel' || k === 'stump') { campEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
   if (TOOL_FORGE[k]) { forgeEff(x, k); return c; }
   if (k === 'oven' || k === 'sweet') { pieEff(x, k, lv); return c; }
@@ -220,7 +221,7 @@ function bldUp(k) {
   else if (TOOL_FORGE[k]) toolForged(k);
   else if (k === 'oven' || k === 'sweet') ovenLevelUp();
   else if (k === 'dog') dogUp();
-  else if (k === 'crate' || k === 'kennel') {}
+  else if (k === 'crate' || k === 'kennel' || k === 'stump') {}
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);
   else { fireShape(bldLv('fire')); bldPop = { g: campFlame.g, t: 0 }; burst(FIRE.x, 0.8, FIRE.z, 10); }

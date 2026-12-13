@@ -15,7 +15,7 @@ const PICKY = { crystal: 1, rock: 1, boulder: 1 }; /* swung at with the pickaxe 
 /* the pickaxe comes from the chest on the first rocks area; without it rocks bounce off, like a weak tool (tiers.js) */
 const NEED = { crystal: 'pick', rock: 'pick', boulder: 'pick' };
 const hasTool = (k) => !NEED[k] || !!(state.isle.tools && state.isle.tools[NEED[k]]);
-const byHand = (k) => !!HAND[k] && k !== 'planks';
+const byHand = (k) => (!!HAND[k] && k !== 'planks') || (k === 'tree' && campNoAxe()); /* a new island: trees are shaken by hand until the stump bench makes the axe (camp.js) */
 function hitPow(n) { return tierPow(n) * xpPow(); }
 const KINDS = ['log', 'stone', 'berry', 'crystal']; /* building things, in counter order */
 const nodes = [], drops = [], signs = [], chests = [];
@@ -617,6 +617,7 @@ function nodeStep(n, dt) {
     if (n.grow >= 1) { n.st = 'ready'; n.sleepG = 0; n.hp = nodeHits(n); } }
 }
 function nodeHit(n, side) {
+  if (campShake(n)) return; /* no axe yet: shaking gives sticks, the tree stays (camp.js) */
   const hv = heavyMul(); n.hp -= hitPow(n) * hv; if (!side && toolTier(n.kind) >= 3 && toolKind(n.kind)) wideHit(n, toolTier(n.kind) >= 4 ? 3 : 1); n.shake = byHand(n.kind) ? 0.12 : hv > 1 ? 0.45 : 0.28; hpShow(n);
   const sx = n.x + (pip.position.x - n.x) * 0.4, sz = n.z + (pip.position.z - n.z) * 0.4;
   if (n.kind === 'tree' || n.kind === 'planks') Snd.play('tock', { gain: 0.55, f: 240 + Math.random() * 40 }); else if (PICKY[n.kind]) { Snd.play(n.kind === 'clay' ? 'stamp' : 'impact', { gain: hv > 1 ? 0.5 : 0.35 }); if (hv > 1 && !side) Snd.play('thud', { gain: 0.3 }); } else Snd.play('swish', { gain: 0.4 });
@@ -926,7 +927,7 @@ function workStep(dt) {
   const D = hand ? 0.48 : TOOL_ANIM_D[w.anim] || 0.5;
   w.t += dt / D; const u = Math.min(1, w.t);
   pip.rotation.y = Math.atan2(n.x - pip.position.x, n.z - pip.position.z);
-  TOOL.axe.visible = w.kind === 'tree' || w.kind === 'planks'; TOOL.pick.visible = !byHand(w.kind) && NEED[w.kind] === 'pick'; TOOL.shovel.visible = !byHand(w.kind) && NEED[w.kind] === 'shovel'; TOOL.sickle.visible = !byHand(w.kind) && NEED[w.kind] === 'sickle';
+  TOOL.axe.visible = (w.kind === 'tree' && !campNoAxe()) || w.kind === 'planks'; TOOL.pick.visible = !byHand(w.kind) && NEED[w.kind] === 'pick'; TOOL.shovel.visible = !byHand(w.kind) && NEED[w.kind] === 'shovel'; TOOL.sickle.visible = !byHand(w.kind) && NEED[w.kind] === 'sickle';
   let a, b, lean, yaw = 0, hop = 0, shake = 0;
   if (hand) { const s = Math.sin(u * Math.PI * 2); a = -1.25 + s * 0.35; b = -1.25 - s * 0.35; lean = 0.18 * Math.sin(u * Math.PI); if (!w.hit && u > 0.5) { w.hit = true; if (n.st === 'ready') nodeHit(n); } }
   else { const m = toolMove(w, u); a = m.a; b = m.b === undefined ? a : m.b; lean = m.lean; yaw = m.yaw || 0; hop = m.hop || 0; shake = m.shake || 0;
