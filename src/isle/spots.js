@@ -47,8 +47,12 @@ function spotStep(dt) {
   if (!SPT.list.length) return; SPT.t -= dt; if (SPT.t <= 0) { SPT.t = 0.5; spotSync(); }
   const pp = pip.position, still = Math.hypot(target.x - pp.x, target.z - pp.z) < 0.2;
   SPT.list.forEach((S, i) => { if (!S.sp.visible) { S.in = false; return; }
-    const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop; S.sp.scale.setScalar(S.can ? 1.0 : 0.82);
-    const inR = Math.hypot(pp.x - S.x, pp.z - S.z) < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
+    // Keep the original close-range size, eligibility cue and interaction radius.
+    const distance = Math.hypot(pp.x - S.x, pp.z - S.z);
+    const focus = 1 - smoothstep(1.25, 5.5, distance);
+    S.sp.material.opacity = .78 + .22 * focus;
+    const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop * (.35 + .65 * focus); S.sp.scale.setScalar((S.can ? 1.0 : .82) * (.82 + .18 * focus));
+    const inR = distance < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
     S.still = still ? S.still + dt : 0; if (S.in || S.still < 0.25 || enSleep || rising || !BM.menu || !BM.menu.hidden) return;
     const xu = document.querySelector('.xpUp'); if (xu && !xu.hidden) return; /* a new star's card first */
     bldOpen(S.keys.slice(), [S.x, S.z]); S.in = true; });

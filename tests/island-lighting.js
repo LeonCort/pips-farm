@@ -30,3 +30,25 @@ for(const [mode,flags] of Object.entries({
   }
 }
 console.log('Island render switches, material reuse, shader keys and grading passed');
+
+// Exercise the actual frame update up to the unrelated meadow uniforms.
+{
+  const code=read('cinema'), light=new T.Vector4(), flame=new T.Vector3();
+  let lit=false;
+  const ctx={inCave:false,inHouse:false,inBarn:false,inStore:false,ED:{on:false},
+    nightAmt:0,rainAmt:0,snowAmt:0,reduced:true,time:1,dayFrac:()=>.65,
+    campFlame:{g:{position:new T.Vector3(2,0,3)},f:{position:new T.Vector3(0,.3,0)}},
+    islandStudio:{uCampFlame:{value:flame}},cinema:{light:{value:light}},
+    islandFinish:{lighting:true},smoothstep:(a,b,x)=>T.MathUtils.smoothstep(x,a,b),campLit:()=>lit};
+  vm.runInNewContext(code.slice(code.indexOf('function cinemaStep()'),code.indexOf('meadowWind.value.set'))+'}',ctx);
+  ctx.cinemaStep();
+  assert.equal(light.y,0);
+  lit=true;
+  ctx.cinemaStep();
+  assert(light.y>0);
+  assert.deepEqual(flame.toArray(),[2,.61,3]);
+  const fixed=light.y;
+  ctx.time=2;
+  ctx.cinemaStep();
+  assert.equal(light.y,fixed);
+}

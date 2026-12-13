@@ -9,6 +9,7 @@ const islandFinish=islandLook(new URLSearchParams(location.search).get('render')
 const islandStudio={
   uKeyDir:{value:new T.Vector3()}, uHorizon:{value:new T.Color()},
   uZenith:{value:new T.Color()}, uKeyTint:{value:new T.Color()},
+  uCampFlame:{value:new T.Vector3()},
   uEvening:{value:new T.Vector4()}
 };
 function islandLightStep(day,outside) {
@@ -30,7 +31,7 @@ function islandLightStep(day,outside) {
 const islandWarm=new T.Color('#ffcd8b');
 const islandBlue=new T.Color('#8aaff4');
 const islandSkyGLSL=`
-  uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint;
+  uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint,uCampFlame;
   uniform vec4 uEvening;
 `;
 // Analytic sky reflection. Broader lobes on rough surfaces, a narrow sun
@@ -60,7 +61,7 @@ const islandBounceGLSL=`
     float ld=dot(lamp,lamp);
     float facing=max(0.,dot(wn,lamp)*inversesqrt(ld+.03));
     float glow=(.25+.75*facing)*(1.-smoothstep(1.,13.,ld))/(1.+.55*ld);
-    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.51,.17)*glow*uEvening.x*1.35;
+    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.51,.17)*glow*uEvening.x*1.02;
   }
 `;
 // Layer the grade into the existing composite so the HUD keeps its colours.

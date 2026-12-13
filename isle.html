@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213190515">
+<meta name="app-ver" content="20261213194121">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2173,6 +2173,7 @@ const islandFinish=islandLook(new URLSearchParams(location.search).get('render')
 const islandStudio={
   uKeyDir:{value:new T.Vector3()}, uHorizon:{value:new T.Color()},
   uZenith:{value:new T.Color()}, uKeyTint:{value:new T.Color()},
+  uCampFlame:{value:new T.Vector3()},
   uEvening:{value:new T.Vector4()}
 };
 function islandLightStep(day,outside) {
@@ -2194,7 +2195,7 @@ function islandLightStep(day,outside) {
 const islandWarm=new T.Color('#ffcd8b');
 const islandBlue=new T.Color('#8aaff4');
 const islandSkyGLSL=`
-  uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint;
+  uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint,uCampFlame;
   uniform vec4 uEvening;
 `;
 // Analytic sky reflection. Broader lobes on rough surfaces, a narrow sun
@@ -2224,7 +2225,7 @@ const islandBounceGLSL=`
     float ld=dot(lamp,lamp);
     float facing=max(0.,dot(wn,lamp)*inversesqrt(ld+.03));
     float glow=(.25+.75*facing)*(1.-smoothstep(1.,13.,ld))/(1.+.55*ld);
-    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.51,.17)*glow*uEvening.x*1.35;
+    reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.51,.17)*glow*uEvening.x*1.02;
   }
 `;
 // Layer the grade into the existing composite so the HUD keeps its colours.
@@ -4389,6 +4390,22 @@ function fireShape(lv) {
   const L = [];
   propFireMore(L, lv);
   if (L.length) merged(L, MAT, fireX);
+  // One shared draw for the fire ring and both benches. Follow fire upgrades.
+  if (!fireShape.contacts) {
+    const mat=blobMat.clone(); mat.opacity=.52;
+    const shade=new T.InstancedMesh(blobGeo,mat,1+campBenchLayout.length);
+    const pose=new T.Object3D();
+    function stamp(i,x,z,turn,w,d) {
+      pose.position.set(x,.027,z); pose.rotation.y=turn; pose.scale.set(w,1,d);
+      pose.updateMatrix(); shade.setMatrixAt(i,pose.matrix);
+    }
+    stamp(0,0,0,0,1.35,1.35);
+    campBenchLayout.forEach(([x,z,r],i)=>stamp(i+1,x,z,r,1.32,.56));
+    shade.renderOrder=1;
+    campFlame.g.add(shade);
+    fireShape.contacts=shade;
+  }
+  fireShape.contacts.count=lv>=2 ? 1+campBenchLayout.length : 1;
   campFlame.f.position.y = lv >= 3 ? 0.24 : 0.3; campFlame.f.userData.s = lv >= 2 ? 1.2 : 1;
 }
 function bldInit() {
@@ -10032,7 +10049,7 @@ function makeCampArt() {
     g.setAttribute('position',new T.Float32BufferAttribute(v,3));
     pieces.push(fac(g, () => new T.Color(color)));
   }
-  const clay = ['#e1ac79','#f1c48e','#ffd9a1','#efb780','#f7ce98'];
+  const clay = ['#d7ad87','#e5c199','#f2d5ae','#dfb991','#eac69f'];
   add(new T.CylinderGeometry(1.94,1.96,0.014,64),'#ae785c',0,0.003,0);
   function course(r,R,n,offset,colors) {
     for(let i=0;i<n;i++){
@@ -10099,13 +10116,30 @@ function makeCampArt() {
     }
     add(new T.IcosahedronGeometry(.052),'#ffb317',x,h+.033,z+.018);
   }
+  // Break the outer seam in short patches, leaving entrances and compass tips clear.
+  for(let i=0;i<16;i++){
+    const a=(i+.49)*tau/16, r=1.98+.06*hash(i,811);
+    if(Math.min(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))<.24) continue;
+    for(let k=0;k<6;k++){
+      const angle=a+.11*(hash(i,k+905)-.5);
+      const [x,,z]=polar(angle,r+.09*(hash(k,i+321)-.5),0);
+      const h=.07+.09*hash(i,k+144);
+      if(k<2) add(new T.IcosahedronGeometry(.05,0).scale(1.28,.55,.86).rotateY(angle),
+        k?'#b69b76':'#98735a',x,hAt(x,z)+.017,z);
+      else add(new T.OctahedronGeometry(1).scale(.025,h,.013).rotateZ(.25+.55*hash(k,i)).rotateY(angle+1.57),
+        ['#6b963f','#8fa741','#507b34'][k%3],x,hAt(x,z)+.36*h,z);
+    }
+  }
   // Worn flagstones in the dirt beyond the circular mosaic.
   for(const [a,count] of [[0,6],[Math.PI,5],[Math.PI/2,4]]) {
     for(let i=0;i<count;i++) {
       const d=2.2+i*.45, offset=(i%2 ? -.11 : .11);
       const x=Math.sin(a)*d+Math.cos(a)*offset, z=Math.cos(a)*d-Math.sin(a)*offset;
+      const soil=hAt(x,z);
+      add(new T.CylinderGeometry(.215,.237,.013,10).scale(1.38,1,.87).rotateY(a+.25*Math.sin(i)),
+        '#8c694d',x,soil+.007,z);
       add(p2Lathe([[.206,-.023],[.206,.002],[.185,.019],[.13,.024],[0,.025]],9).scale(1.37,.78+.4*hash(i,a),.84).rotateY(a+.25*Math.sin(i)),
-        ['#ffda9d','#ebbc84','#f8ca8b'][i%3],x,.029,z);
+        ['#e8c599','#d9af83','#e5bf91'][i%3],x,soil+.021,z);
     }
   }
   beds.forEach(([x,z],i)=>bloom(x,z,i));
@@ -10122,6 +10156,34 @@ function makeCampArt() {
   return () => { if(geo.drawRange.count!==ends[gfxLv]) geo.setDrawRange(0,ends[gfxLv]); };
 }
 const campArtStep=makeCampArt();
+
+// The island omits farm polish.js. Reuse its soft alpha map above paving and
+// flagstones, excluding swimmers, mounted characters and pets with a wander blob.
+function campContacts() {
+  const mat=blobMat.clone();
+  mat.opacity=.48;
+  const make=(w,d)=>{
+    const m=new T.Mesh(blobGeo,mat);
+    m.scale.set(w,1,d); m.renderOrder=1; sc.add(m);
+    return m;
+  };
+  const boots=make(.63,.55), paws=make(.56,.78);
+  const place=(m,actor,allowed)=>{
+    const p=actor.position;
+    m.visible=allowed && actor.visible && Math.abs(p.y)<.22;
+    if(!m.visible) return;
+    const floor=hAt(p.x,p.z);
+    m.visible=floor>-.12;
+    m.position.set(p.x,floor+.063,p.z);
+    m.rotation.y=actor.rotation.y;
+  };
+  return ()=>{
+    const land=!inCave && !inHouse && !inBarn && !inStore && !ED.on && !ferryBusy();
+    place(boots,pip,land && !enSleep && !SL.swim && !SL.dive && !SL.fly && !riding() && !riding2() && !HR.busy);
+    place(paws,dog.g,land && state.pet!=='none' && !WANDER.some(w=>w.on && w.d===dog));
+  };
+}
+const campContactStep=campContacts();
 /* Island-only detail. Keep the distant world cheap by reusing nearby
    instances. None of these meshes become collision or interaction targets. */
 function woodlandBatch(geometry,material,capacity,name) {
@@ -10328,17 +10390,27 @@ T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb 
     fogFactor += (1.-fogFactor)*bank;
   #endif
   gl_FragColor.rgb = mix(`);
-const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{value:new T.Color()}};
+const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{value:new T.Color()},fill:{value:0}};
 {
   const m=p2Felt(), prev=m.onBeforeCompile;
   m.onBeforeCompile=sh=>{
-    prev(sh); sh.uniforms.islandRim=islandLight.rim;
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 islandRim;')
+    prev(sh);
+    sh.uniforms.islandRim=islandLight.rim;
+    sh.uniforms.actorFill=islandLight.fill;
+    for(const token of ['#include <common>','#include <roughnessmap_fragment>','gl_FragColor = vec4( outgoingLight, diffuseColor.a );']) {
+      if(!sh.fragmentShader.includes(token)) throw Error('Island felt shader missing '+token);
+    }
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 islandRim; uniform float actorFill;')
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
         roughnessFactor=mix(.48,.94,smoothstep(.04,.9,vFeltA));`)
       .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
-        outgoingLight+=islandRim*edge*edge*edge*smoothstep(-.4,.65,normal.y-normal.x*.5);
+        // Lift the shadow side in the garment's own colour. Keep sunlit fabric and dark eyes intact.
+        float value=dot(outgoingLight,vec3(.2126,.7152,.0722));
+        float shade=actorFill*(1.-smoothstep(.06,.48,value));
+        outgoingLight+=diffuseColor.rgb*vec3(.17,.20,.245)*shade*(1.-.52*edge);
+        float wrap=smoothstep(-.46,.60,normal.y-normal.x*.44);
+        outgoingLight+=(islandRim+vec3(.12,.15,.19)*shade)*edge*edge*edge*wrap;
         gl_FragColor = vec4( outgoingLight, diffuseColor.a );`);
   };
   m.needsUpdate=true;
@@ -10350,6 +10422,7 @@ function woodlandStep() {
   sun.color.lerp(islandLight.sun,.48*day);
   sun.intensity*=1+.19*day;
   hemi.intensity*=1-.15*day;
+  islandLight.fill.value=open && islandFinish.lighting ? .92-.36*nightAmt : 0;
   islandLight.rim.value.copy(sun.color).multiplyScalar(open?.36*sun.intensity:0);
   if(open) {
     sky.material.uniforms.hor.value.lerp(islandLight.air,.48*day);
@@ -15910,9 +15983,10 @@ function propFire(g) {
   for (let k = 0; k < 5; k++) { const a = k * 1.9 + 0.5, e = new T.Mesh(new T.BoxGeometry(0.05, 0.03, 0.05), new T.MeshBasicMaterial({ color: k % 2 ? '#ff8a3c' : '#ffc45a' })); e.position.set(Math.cos(a) * 0.11, 0.04, Math.sin(a) * 0.11); e.rotation.y = a; g.add(e); }
 }
 /* what the bigger campfires add: split-log benches; then a tripod with a pot and a pile of firewood */
+const campBenchLayout = [[1.0, 0.25, 0.3], [-0.2, 1.0, 1.75]];
 function propFireMore(L, lv) {
   let q; const rings = (x, y, z, ry, r, sd) => [[0, r * 0.45, '#d9b27c'], [r * 0.45, r, '#ecca96']].forEach(([a, b, c], k) => { const d = a ? new T.RingGeometry(a, b, 9) : new T.CircleGeometry(b, 9); d.rotateY(Math.PI / 2 + ry); d.translate(x, y, z); L.push(fac(d, prCol(c), sd + k)); });
-  if (lv >= 2) [[1.0, 0.25, 0.3], [-0.2, 1.0, 1.75]].forEach(([x, z, r], k) => {
+  if (lv >= 2) campBenchLayout.forEach(([x, z, r], k) => {
     q = new T.CylinderGeometry(0.14, 0.14, 0.9, 9); q.rotateZ(Math.PI / 2); q.scale(1, 0.8, 1); q.rotateY(r); q.translate(x, 0.24, z); L.push(fac(q, (cx, cy, cz, i) => tone(i % 3 ? '#86592f' : '#9a6a3e', i % 5, 0.4), 1330 + k));
     prBox(L, 0.86, 0.03, 0.2, x, 0.345, z, '#e2bf8a', 1326 + k, { ry: r, t: 0.2 });
     [-1, 1].forEach((s) => { q = new T.CylinderGeometry(0.075, 0.085, 0.16, 7); q.translate(x + Math.cos(r) * s * 0.3, 0.08, z - Math.sin(r) * s * 0.3); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i, 0.4), 1332 + k * 2 + s)); }); });
@@ -16363,8 +16437,12 @@ function spotStep(dt) {
   if (!SPT.list.length) return; SPT.t -= dt; if (SPT.t <= 0) { SPT.t = 0.5; spotSync(); }
   const pp = pip.position, still = Math.hypot(target.x - pp.x, target.z - pp.z) < 0.2;
   SPT.list.forEach((S, i) => { if (!S.sp.visible) { S.in = false; return; }
-    const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop; S.sp.scale.setScalar(S.can ? 1.0 : 0.82);
-    const inR = Math.hypot(pp.x - S.x, pp.z - S.z) < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
+    // Keep the original close-range size, eligibility cue and interaction radius.
+    const distance = Math.hypot(pp.x - S.x, pp.z - S.z);
+    const focus = 1 - smoothstep(1.25, 5.5, distance);
+    S.sp.material.opacity = .78 + .22 * focus;
+    const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop * (.35 + .65 * focus); S.sp.scale.setScalar((S.can ? 1.0 : .82) * (.82 + .18 * focus));
+    const inR = distance < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
     S.still = still ? S.still + dt : 0; if (S.in || S.still < 0.25 || enSleep || rising || !BM.menu || !BM.menu.hidden) return;
     const xu = document.querySelector('.xpUp'); if (xu && !xu.hidden) return; /* a new star's card first */
     bldOpen(S.keys.slice(), [S.x, S.z]); S.in = true; });
@@ -16855,7 +16933,7 @@ function h2Build() {
     + 'html,body{background:#5f8f45}'
     /* the settings cog: small, grey and quiet, so it stops shouting over the game */
     + 'body .menuBtn{width:58px;height:58px;padding:7px;background:#9aa3ad!important;border:3px solid #22303c!important;box-shadow:0 4px 0 rgba(34,48,60,.35)!important}body .menuBtn>svg g{fill:#eef3f5}body .menuBtn>svg circle{fill:#9aa3ad}body .menuBtn .badge{top:-8px;right:-8px;width:26px;height:26px;font-size:19px;line-height:20px}'
-    + '.h2v{position:fixed;left:' + SAFE_L + ';top:calc(' + SAFE_T + ' + 54px);pointer-events:none;z-index:5;transform-origin:left top;filter:drop-shadow(0 4px 0 rgba(34,48,60,.3))}'
+    + '.h2v{position:fixed;left:' + SAFE_L + ';top:calc(' + SAFE_T + ' + 54px);pointer-events:none;z-index:5;transform-origin:left top;filter:drop-shadow(0 2px 1px rgba(24,37,42,.58)) drop-shadow(0 3px 4px rgba(18,30,31,.32))}'
     + '.h2v svg{display:block;overflow:visible}.h2v .lf{transition:transform .7s ease-out,fill .7s}.h2v .pies{position:absolute;left:2px;top:84px;display:flex;gap:2px}.h2v .pies img{width:30px;height:30px}.h2v .pies img.no{opacity:.45;filter:grayscale(1)}'
     + '.h2v.h2low{animation:h2Low 1s ease-in-out infinite}.h2v.wig{animation:invWig .32s ease-out}.h2v.h2up .pl{animation:h2Up .9s ease-out}.h2v.h2grow{animation:h2Grow .8s ease-out}'
     + '@keyframes h2Low{50%{transform:scale(1.05)}}@keyframes h2Up{0%,60%{fill:#f6d76a}30%{fill:#fff3b0}}@keyframes h2Grow{40%{transform:scale(1.1)}}@keyframes h2In{from{transform:scale(.5);opacity:0}}'
@@ -17662,7 +17740,7 @@ function islandShaders() {
       float yard=1.-smoothstep(1.7,3.8,length(wp.xz));
       vec3 bounce=mix(vec3(.32,.54,.27),vec3(.98,.56,.27),yard);
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce*(.05+.19*low)*(1.-max(0.,wn.y))*uIslandLight.x;
-      vec3 flame=vec3(0.,.61,0.)-wp;
+      vec3 flame=uCampFlame-wp;
       float d2=dot(flame,flame);
       float fire=(.23+.77*max(dot(flame,wn)*inversesqrt(d2+.001),0.))*(1.-smoothstep(.15,14.,d2))/(.86+.44*d2);
       reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.,.42,.105)*fire*uIslandLight.y;
@@ -17730,7 +17808,14 @@ function cinemaStep() {
   const outside=!inCave && !inHouse && !inBarn && !inStore && !ED.on;
   const day=(1-nightAmt)*(1-.68*rainAmt-.5*snowAmt);
   const t=reduced?0:time;
-  cinema.light.value.set(day,(.29+nightAmt*1.65)*(.96+.04*Math.sin(t*7)),t,+outside);
+  // The light follows the actual flame and disappears with the unbuilt camp.
+  const source=campFlame.f;
+  islandStudio.uCampFlame.value.copy(campFlame.g.position).add(source.position);
+  islandStudio.uCampFlame.value.y+=.31;
+  const dusk=smoothstep(.43,.62,dayFrac())*(1-smoothstep(.88,.97,dayFrac()));
+  const strength=islandFinish.lighting ? .34+.85*dusk+1.37*nightAmt : .29+1.65*nightAmt;
+  const pulse=1+.048*Math.sin(t*7)+.025*Math.sin(t*11);
+  cinema.light.value.set(day,campLit()?strength*pulse:0,t,+outside);
   meadowWind.value.set(WIND.x,WIND.z,t,reduced || !outside || season==='winter' ? 0 : .3+.7*WIND.g);
   cinema.bank(outside); cinema.lamps(outside);
   islandLightStep(day,outside);
@@ -17873,7 +17958,8 @@ function islandContacts() {
   }
   return ()=>{
     const nearby=nodes.filter(n=>Math.abs(n.x)<6 && Math.abs(n.z)<6 && LOOK_R[n.kind]);
-    const next=nearby.map(n=>n.st==='ready'?n.seed:'-').join(',');
+    const tent=campShow('tent'), kennel=campShow('kennel') && !!HAS.h5, crate=campShow('crate');
+    const next=[tent,kennel,crate,campLit(),...nearby.map(n=>n.st==='ready'?n.seed:'-')].join(',');
     if(next===key) return;
     key=next; data.fill(0);
     for(const n of nearby) if(n.st==='ready') {
@@ -17882,14 +17968,14 @@ function islandContacts() {
       stamp(n.x,n.z,.83*r,.79*r,1,1);
       if(islandFinish.lighting && n.kind==='tree') stamp(n.x,n.z,2.4*r,2.22*r,0,0,.96);
     }
-    stamp(TENT.x,TENT.z,1.85,1.53,.81,.74);
-    stamp(KENNEL.x,KENNEL.z,1,.93,.87,.7);
-    stamp(3.3,-4.55,1.83,.87,.87,.58);
+    if(tent) stamp(TENT.x,TENT.z,1.85,1.53,.81,.74);
+    if(kennel) stamp(KENNEL.x,KENNEL.z,1,.93,.87,.7);
+    if(crate) stamp(STORE.x,STORE.z,1.83,.87,.87,.58);
     if(islandFinish.lighting) {
-      stamp(TENT.x,TENT.z,2.32,1.96,0,0,0,.94);
-      stamp(KENNEL.x,KENNEL.z,1.48,1.31,0,0,0,.91);
-      stamp(3.3,-4.55,2.28,1.43,0,0,0,.91);
-      for(const [x,z] of [[-4.74,-2.36],[-.81,-4.58],[4.62,-3.81]]) stamp(x,z,.43,.38,0,0,0,.95);
+      if(tent) stamp(TENT.x,TENT.z,2.32,1.96,0,0,0,.94);
+      if(kennel) stamp(KENNEL.x,KENNEL.z,1.48,1.31,0,0,0,.91);
+      if(crate) stamp(STORE.x,STORE.z,2.28,1.43,0,0,0,.91);
+      if(campLit()) for(const [x,z] of [[-4.74,-2.36],[-.81,-4.58],[4.62,-3.81]]) stamp(x,z,.43,.38,0,0,0,.95);
     }
     tex.needsUpdate=true;
   };
@@ -18653,7 +18739,7 @@ function step(dt) {
   skyStep(dt); dogStep(dt); weatherStep(dt); rainLate(); petsStep(dt); storeStep(dt);
   if (ISLE_AT && !ISLE_AT.done && !inCave) { ISLE_AT.done = 1; pip.position.set(ISLE_AT.x, 0, ISLE_AT.z); target.set(ISLE_AT.x, 0, ISLE_AT.z); camFocus.set(ISLE_AT.x, 0, ISLE_AT.z); } /* ?at=x,z (rules.js) */
   isleStep(dt); slStep(dt); hud2Step(dt);
-  campArtStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep();
+  campArtStep(); campContactStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep();
   /* flying items */
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += dt / f.dur; const to = f.toFn().clone(), q = Math.min(1, f.t); f.m.position.lerpVectors(f.from, to, q); f.m.position.y += Math.sin(q * Math.PI) * 0.7; if (f.t >= 1) { flyers.splice(i, 1); f.done(); } }
   for (let i = pops.length - 1; i >= 0; i--) { const m = pops[i], u = m.userData; u.t += dt; u.v.y -= 12 * dt; m.position.addScaledVector(u.v, dt); m.rotation.y += dt * 8; if (u.t > 1.2) { sc.remove(m); pops.splice(i, 1); } }
