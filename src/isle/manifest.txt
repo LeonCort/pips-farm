@@ -13,6 +13,7 @@ rules.js
 ../engine/kit.js
 foundation.js
 surfaces.js
+craft.js
 ../engine/icons.js
 ../engine/fx.js
 ../engine/base.js
