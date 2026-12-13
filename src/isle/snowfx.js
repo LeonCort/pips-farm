@@ -81,7 +81,7 @@ function snxGrass(x, z) {
         Math.hypot(x-TENT_RING.x,z-TENT_RING.z)<1.35 || Math.hypot(x-TENT.x,z-TENT.z)<1.5) return 0;
     return .49;
   }
-  const A = areaAt(x, z); return snxAt(x, z) || (A && (A.biome === 'coral' || A.biome === 'lagoon' || A.biome === 'mangrove' || A.biome === 'pools' || A.biome === 'ember' || A.biome === 'ash')) ? 0 : 1; } /* nor on the coral beach's sand */ /* no tall grass in the snow (engine rays.js asks) */
+  const A = areaAt(x, z); return snxAt(x, z) || (A && (A.biome === 'coral' || A.biome === 'lagoon' || A.biome === 'pools' || A.biome === 'ember' || A.biome === 'ash')) ? 0 : 1; } /* nor on the coral beach's sand (the Mangroves' green islet does grow it, Leon 2026-12-13) */ /* no tall grass in the snow (engine rays.js asks) */
 /* press the snow down at a spot */
 function snxStamp(x, z, r, amt) {
   const W = SNX.TW, c = SNX.TS / W, n = Math.ceil(r / c), ix = Math.floor(x / c), iz = Math.floor(z / c), d = SNX.trail;

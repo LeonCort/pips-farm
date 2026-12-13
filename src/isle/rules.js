@@ -11,6 +11,8 @@ const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
 const ISLE_EDIT = !SHOW && /[?&]edit=1\b/.test(location.search); /* the map editor (edit.js): the open island with a stamp bar, own save (Leon 2026-12-13) */
 const ISLE_OPEN = !SHOW && (ISLE_EDIT || /[?&]open=1\b/.test(location.search));
+/* a test link that starts Pip at a spot (Leon 2026-12-13: "a link that takes me directly to the position"): isle.html?open=1&at=1.2,24 */
+const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
 const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_EDIT ? 'pip-isle-edit' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
