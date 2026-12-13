@@ -334,7 +334,9 @@ function pet2Build() {
   const look = P2_LOOKS[PIP2.v], on = !!look;
   PET2.cur.forEach((m) => { if (m.parent) m.parent.remove(m); m.traverse((o) => { if (o.isMesh && o.geometry) o.geometry.dispose(); }); }); PET2.cur = [];
   PET_KINDS.slice(1).forEach((k) => { const d = PETS[k]; PET2.old[k].forEach((m) => { m.visible = !on; }); if (!on) return;
-    PIP2.skin = null; PIP2.fd = 1; const n = petModel(k, true, look.line * 0.8); sc.remove(n.g);
+    PIP2.skin = null; PIP2.fd = 1;
+    if (k === 'cat' && PIP2.v === 2) { companionArt(d,PET2.cur); return; }
+    const n = petModel(k, true, look.line * 0.8); sc.remove(n.g);
     [[n.body, d.body], [n.head, d.head], [n.tail, d.tail]].concat(n.legs.map((l, i) => [l, d.legs[i]])).forEach(([from, to]) => { from.children.filter((c) => c.isMesh).forEach((m) => { to.add(m); PET2.cur.push(m); }); }); });
   try { if (ED.dog && ED.dogKind !== 'dog') { ED.sc.remove(ED.dog.g); ED.dog = null; ED.dogKind = null; if (ED.on) edPetClone(); } } catch (e) {}
 }

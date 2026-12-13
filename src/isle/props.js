@@ -27,13 +27,15 @@ function propChest(g, lid) {
   for (let r = 0; r < 4; r++) { const y = 0.05 + bh * (r + 0.5);
     [-1, 1].forEach((s) => { prBox(L, W - 0.02, bh - 0.008, 0.035, 0, y, s * (D / 2 - 0.0175), wood[(r + (s > 0 ? 0 : 2)) % 4], 1410 + r * 4 + s, { sh: [0, H] });
       prBox(L, 0.035, bh - 0.008, D - 0.02, s * (W / 2 - 0.0175), y, 0, wood[(r + (s > 0 ? 1 : 3)) % 4], 1430 + r * 4 + s, { sh: [0, H] }); }); }
-  [-1, 1].forEach((sx) => { [-1, 1].forEach((sz) => { prBox(L, 0.065, H, 0.065, sx * (W / 2 - 0.02), H / 2, sz * (D / 2 - 0.02), dk, 1450 + sx * 2 + sz, { sh: [0, H] });
+  const boards=L.splice(0);
+  [-1, 1].forEach((sx) => { [-1, 1].forEach((sz) => { prBox(boards, 0.065, H, 0.065, sx * (W / 2 - 0.02), H / 2, sz * (D / 2 - 0.02), dk, 1450 + sx * 2 + sz, { sh: [0, H] });
     prBox(L, 0.055, H - 0.04, 0.012, sx * 0.2, H / 2 + 0.02, sz * (D / 2 + 0.006), iron, 1460 + sx * 2 + sz, { t: 0.15 }); });
     [0.11, 0.33].forEach((y, j) => prBox(L, 0.022, 0.022, 0.012, sx * 0.2, y, D / 2 + 0.016, '#c9ced6', 1470 + j + sx, { t: 0.1 }));
     const q = new T.TorusGeometry(0.055, 0.013, 5, 12); q.rotateY(Math.PI / 2); q.translate(sx * (W / 2 + 0.014), 0.2, 0); L.push(fac(q, prCol(iron), 1480 + sx));
     prBox(L, 0.014, 0.05, 0.1, sx * (W / 2 + 0.007), 0.25, 0, iron, 1484 + sx, { t: 0.15 }); });
   prBox(L, 0.13, 0.15, 0.03, 0, 0.33, D / 2 + 0.015, gold, 1490, { t: 0.15 }); prBox(L, 0.03, 0.055, 0.01, 0, 0.32, D / 2 + 0.033, prCol('#3a2a1a'), 1491);
-  merged(L, MAT, g);
+  islandMerge(boards,'wood',g);
+  islandMerge(L,'metal',g);
   /* the lid: its hinge is the back edge, so everything is drawn from z 0 (back) to D (front) */
   const M = [], RZ = D / 2 + 0.005, RY = 0.165, N = 7;
   let q = new T.CylinderGeometry(1, 1, W - 0.03, 12, 1, false, 0, Math.PI); q.rotateZ(Math.PI / 2); q.scale(1, RY - 0.012, RZ - 0.012); q.translate(0, 0, D / 2);
@@ -43,7 +45,7 @@ function propChest(g, lid) {
     prBox(M, W, 0.03, cl + 0.004, 0, my, mz, wood[k % 4], 1510 + k, { rx: th, sh: [-0.1, 0.2] });
     [-1, 1].forEach((s) => prBox(M, 0.055, 0.012, cl + 0.012, s * 0.2, my + ny * 0.02, mz + nz * 0.02, iron, 1520 + k * 2 + s, { rx: th, t: 0.15 })); }
   prBox(M, W + 0.012, 0.04, 0.03, 0, 0.012, D + 0.004, dk, 1540); prBox(M, 0.09, 0.09, 0.02, 0, 0.0, D + 0.026, gold, 1541, { t: 0.15 });
-  merged(M, MAT, lid);
+  islandMerge(M,'wood',lid);
 }
 
 /* ----- the boat to the farm: a planked hull (red below, cream and blue above), floor boards, two benches, a mast with a
@@ -152,28 +154,49 @@ function propRuin(L, g, idx) {
 /* ----- the first two tents: cloth panels that sag between the poles (one sewn strip per stripe), crossed poles at each
    end with the ridge pole lying in them, rolled-back door flaps with ties, a door mat, a patch on the small one. ----- */
 function propTent(t, r, sy, len, big) {
-  const L = [], hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, cA = '#ee7a5a', cB = '#f6cf62', nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
-  const sideP = (s, z, b, off) => { const w = Math.sin(Math.PI * (z + zf) / len), sag = -0.075 * Math.sin(Math.PI * b) * w + (off || 0), fl = b < 0.12 ? 0.05 * (1 - b / 0.12) * (0.3 + 0.7 * w) : 0; return [s * (hw * (1 - b) + nx * sag + fl), top * b + ny * sag, z]; };
+  const L = [], wood = campCraft ? [] : L, hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, cA = '#ee7a5a', cB = '#f6cf62', nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
+  const sideP = (s, z, b, off) => { const w = Math.sin(Math.PI * (z + zf) / len), sag = (-.105*w + .022*Math.cos(nb*6.283*(z+zf)/len))*Math.sin(Math.PI*b) + (off || 0), fl = b < 0.12 ? 0.05 * (1 - b / 0.12) * (0.3 + 0.7 * w) : 0; return [s * (hw * (1 - b) + nx * sag + fl), top * b + ny * sag, z]; };
   [-1, 1].forEach((s) => { for (let k = 0; k < nb; k++) { const z0 = -zf + k * len / nb, c = tone(k % 2 ? cB : cA, 1320 + k, 0.25);
-    prGrid(L, (a, b) => sideP(s, z0 + a * len / nb, b), 2, 7, [s * nx, ny, 0], (cx, cy) => c.clone().multiplyScalar((cy < top * 0.1 ? 0.8 : 0.88) + 0.18 * cy / top), 1320 + k * 2 + s); }
+    prGrid(L, (a, b) => sideP(s, z0 + a * len / nb, b), 4, 7, [s * nx, ny, 0], (cx, cy) => c.clone().multiplyScalar((cy < top * 0.1 ? 0.8 : 0.88) + 0.18 * cy / top), 1320 + k * 2 + s); }
     /* the crossed poles at each end */
-    [-1, 1].forEach((e) => { const Lp = nl * 1.2, dx = -s * hw / nl, dy = top / nl, q = new T.CylinderGeometry(0.026, 0.034, Lp, 6); q.rotateZ(Math.atan2(-dx, dy)); q.translate(s * (hw + 0.045) + dx * Lp / 2, dy * Lp / 2, e * (zf + 0.035) + s * e * 0.028); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, -0.2, top + 0.6, s + e, 0.4), 1340 + s * 2 + e)); });
+    [-1, 1].forEach((e) => { const Lp = nl * 1.2, dx = -s * hw / nl, dy = top / nl, q = new T.CylinderGeometry(0.026, 0.034, Lp, 6); q.rotateZ(Math.atan2(-dx, dy)); q.translate(s * (hw + 0.045) + dx * Lp / 2, dy * Lp / 2, e * (zf + 0.035) + s * e * 0.028); wood.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, -0.2, top + 0.6, s + e, 0.4), 1340 + s * 2 + e)); });
     /* the front, either side of the door, and the rolled-back flap */
     const dw = hw * 0.44, dh = top * 0.74;
     prGrid(L, (a, b) => [s * (hw * (1 - b) * (1 - a) + dw * (1 - b) * a), (top * (1 - a) + dh * a) * b, zf], 2, 4, [0, 0, 1], (cx, cy) => tone(cB, 3 + s, 0.2).multiplyScalar(0.84 + 0.2 * cy / top), 1350 + s);
-    const el = Math.hypot(dw, dh), ex = -s * dw / el, ey = dh / el, th = Math.atan2(-ex, ey); let q = new T.CylinderGeometry(0.034, 0.06, el * 0.78, 9); q.rotateZ(th); q.translate(s * dw + ex * el * 0.43 + s * 0.05, ey * el * 0.43, zf + 0.055);
+    if(campCraft) return;
+    const el = Math.hypot(dw, dh), ex = -s * dw / el, ey = dh / el, th = Math.atan2(-ex, ey); let q = new T.CylinderGeometry(0.048, 0.079, el * 0.78, 9); q.rotateZ(th); q.translate(s * dw + ex * el * 0.43 + s * 0.05, ey * el * 0.43, zf + 0.055);
     L.push(fac(q, (cx, cy, cz, i) => shadeY('#fff2c2', cy, -0.3, top, i % 3, 0.25), 1354 + s));
     prBox(L, 0.17, 0.04, 0.17, s * dw + ex * el * 0.43 + s * 0.05, ey * el * 0.43, zf + 0.055, '#8a5f3c', 1356 + s, { rz: th });
   });
+  // Sewn piping follows the panel tension, including the curved lower hem.
+  for(const s of [-1,1]) {
+    for(let k=0;k<=nb;k++) {
+      const z=-zf+k*len/nb;
+      prGrid(L,(a,b)=>sideP(s,z+.024*(a-.5),b,.009),1,7,[s*nx,ny,0],prCol('#ffdf9a'),1364+k);
+    }
+    prGrid(L,(a,b)=>sideP(s,(a-.5)*len,.04+b*.047,.009),nb*4,1,[s*nx,ny,0],prCol('#bc5037'),1390);
+    for(const z of [-zf*.79,zf*.79]) {
+      const peg=new T.CylinderGeometry(.036,.054,.23,7).rotateZ(-s*.25);
+      wood.push(fac(peg.translate(s*(hw+.11),.095,z),'#805031',1392));
+      const rope=new T.TubeGeometry(new T.LineCurve3(new T.Vector3(...sideP(s,z,.39,.01)),
+        new T.Vector3(s*(hw+.12),.14,z)),2,.014,5,false);
+      L.push(fac(rope,'#fff0c4',1393));
+    }
+  }
   /* the back, the dark doorway, the ridge pole and its lashings, the mat */
   prGrid(L, (a, b) => [(-hw + 2 * hw * a) * (1 - b), top * b, -zf], 4, 4, [0, 0, -1], (cx, cy) => tone(Math.floor((cx + hw) / (hw / 2)) % 2 ? cB : cA, 7, 0.2).multiplyScalar(0.8 + 0.2 * cy / top), 1360);
   prGrid(L, (a, b) => [(-hw + 2 * hw * a) * 0.5 * (1 - b), top * 0.78 * b, zf - 0.03], 2, 2, [0, 0, 1], prCol('#33241b'), 1361);
-  let q = new T.CylinderGeometry(0.03, 0.03, len + 0.4, 7); q.rotateX(Math.PI / 2); q.translate(0, top + 0.055, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i % 2, 0.3), 1362));
+  let q = new T.CylinderGeometry(0.03, 0.03, len + 0.4, 7); q.rotateX(Math.PI / 2); q.translate(0, top + 0.055, 0); wood.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i % 2, 0.3), 1362));
   [-1, 1].forEach((e) => prBox(L, 0.1, 0.1, 0.11, 0, top + 0.035, e * (zf + 0.035), '#fff2c2', 1363 + e, { t: 0.15, j: 0.008 }));
   prBox(L, hw * 0.8, 0.022, 0.34, 0, 0.012, zf + 0.2, '#74a857', 1366, { t: 0.2 }); prBox(L, hw * 0.8 + 0.01, 0.024, 0.06, 0, 0.012, zf + 0.2, '#fff2c2', 1367, { t: 0.1 });
-  if (!big) { prGrid(L, (a, b) => sideP(1, -0.12 + a * 0.26, 0.42 + b * 0.17, 0.012), 2, 2, [nx, ny, 0], prCol('#7fb4d6'), 1368);
+  if (!big && !campCraft) { prGrid(L, (a, b) => sideP(1, -0.12 + a * 0.26, 0.42 + b * 0.17, 0.012), 2, 2, [nx, ny, 0], prCol('#7fb4d6'), 1368);
     prGrid(L, (a, b) => sideP(-1, 0.2 + a * 0.2, 0.25 + b * 0.14, 0.012), 2, 2, [-nx, ny, 0], prCol('#fff2c2'), 1369); }
-  merged(L, MAT, t);
+  if(campCraft) {
+    tentTrim(L,wood,sideP,hw,top,zf,nx,ny);
+    islandMerge(wood,'wood',t);
+  }
+  const canvasMesh=islandMerge(L, 'cloth', t, 1.65);
+  if(campCraft) campPrint(canvasMesh,top,zf);
 }
 
 /* ---------- nature and camp things rebuilt (Leon, 2026-11-25): trees with roots, branches and leaf clusters, an old oak
@@ -188,7 +211,9 @@ function prJoin(list) { /* painted pieces into one geometry */
 function prChisel(r, seed, sx, sy, sz, cuts, det) {
   const g = new T.IcosahedronGeometry(r, det == null ? 2 : det), p = g.attributes.position;
   for (let k = 0; k < (cuts || 9); k++) { const a = hash(seed, k) * 6.283, e = (hash(seed, k + 20) - 0.25) * 1.5, nx = Math.cos(a) * Math.cos(e), ny = Math.sin(e), nz = Math.sin(a) * Math.cos(e), d = r * (0.6 + hash(seed, k + 40) * 0.28);
-    for (let i = 0; i < p.count; i++) { const t = p.getX(i) * nx + p.getY(i) * ny + p.getZ(i) * nz - d; if (t > 0) p.setXYZ(i, p.getX(i) - nx * t, p.getY(i) - ny * t, p.getZ(i) - nz * t); } }
+    for (let i = 0; i < p.count; i++) { const t = p.getX(i) * nx + p.getY(i) * ny + p.getZ(i) * nz - d; const bevel=r*.16;
+      const cut=t>=bevel ? t : Math.pow(Math.max(0,t+bevel),2)/(4*bevel);
+      if (cut) p.setXYZ(i,p.getX(i)-nx*cut,p.getY(i)-ny*cut,p.getZ(i)-nz*cut); } }
   g.scale(sx || 1, sy || 1, sz || 1); return g;
 }
 /* hard facets, lit from above: tops lighter, undersides darker; moss on flat tops above mossY */
@@ -196,10 +221,10 @@ function prFacet(g, moss, mossY, seed) {
   g.computeVertexNormals(); const n = g.attributes.normal, c = g.attributes.color, p = g.attributes.position, mc = moss ? new T.Color(moss) : null;
   for (let i = 0; i < n.count; i += 3) { const ny = n.getY(i), k = 0.8 + 0.3 * Math.max(0, ny) - 0.15 * Math.max(0, -ny), y = (p.getY(i) + p.getY(i + 1) + p.getY(i + 2)) / 3, ms = mc && ny > 0.7 && y > mossY && hash(Math.round(p.getX(i) * 4), Math.round(p.getZ(i) * 4), seed) > 0.42;
     for (let j = i; j < i + 3; j++) { if (ms) { const t = tone(moss, i + seed, 0.4); c.setXYZ(j, t.r, t.g, t.b); } else c.setXYZ(j, c.getX(j) * k, c.getY(j) * k, c.getZ(j) * k); } }
-  return g;
+  return smoothGeo(g);
 }
 function prStones(lumps, seed, top, cols, moss, tufts) {
-  const L = lumps.map(([r, x, y, z, sx, sy, sz, det], k) => { const g = prChisel(r, seed + k * 7, sx, sy, sz, det === 0 ? 5 : 9, det); g.rotateY(hash(seed, k) * 6.28); g.translate(x, y, z);
+  const L = lumps.map(([r, x, y, z, sx, sy, sz, det], k) => { const g = prChisel(r, seed + k * 7, sx, sy, sz, det === 0 ? 5 : 9, det === 2 ? 3 : det); g.rotateY(hash(seed, k) * 6.28); g.translate(x, y, z);
     return prFacet(fac(g, (cx, cy, cz, i) => { const c = shadeY(cols[(k + (hash(i, seed) > 0.8 ? 1 : 0)) % cols.length], cy, -0.05, top, i, 0.3); if (cy < 0.09) c.multiplyScalar(0.82); return c; }, seed + k), moss, top * 0.55, seed); });
   (tufts || []).forEach(([x, z], k) => { for (let j = 0; j < 3; j++) { const h = 0.16 + hash(k, j + seed) * 0.14, q = new T.ConeGeometry(0.035, h, 3); q.translate(0, h / 2, 0); q.rotateZ((j - 1) * 0.35); q.rotateY(hash(k, seed) * 6); q.translate(x + (j - 1) * 0.04, 0, z); L.push(fac(q, (cx, cy) => leafY('#7fae52', cy, 0, 0.3, k + j, 0.4), seed + 90 + k)); } });
   return prJoin(L);
@@ -250,8 +275,8 @@ function propTree(kind, s, tier) {
     base = s % 2 ? '#4f9f45' : '#5aaa4c'; y0 = h - 0.7; y1 = h + 0.4;
   } else if (kind === 'pine') {
     pine = 1; const n = tier >= 2 ? 6 : 5, th = 0.5; W.push(prTrunk(th + 0.1, 0.11, 0.06, 0.05, s, 0.02));
-    for (let i = 0; i < n; i++) { const R = 0.62 - i * (0.5 / n), yb = 0.36 + i * 0.3, h = 0.52, ph = hash(s, i) * 6, lob = (a) => 0.5 + 0.5 * Math.cos(7 * a * 6.2832 + ph);
-      const fn = (r1, dy, r2) => (a, b0) => { const b = r1 + ((r2 || 1) - r1) * b0, t = a * 6.2832, l = lob(a), r = R * Math.pow(1 - b, 0.85) * (0.8 + 0.3 * l * (1 - b)); return [Math.cos(t) * r, yb + h * b - 0.13 * l * (1 - b) * (1 - b) + dy, Math.sin(t) * r]; };
+    for (let i = 0; i < n; i++) { const R = 0.74 - i * (0.56 / n), yb = 0.36 + i * 0.3, h = 0.52, ph = hash(s, i) * 6, lob = (a) => 0.5 + 0.5 * Math.cos(7 * a * 6.2832 + ph);
+      const fn = (r1, dy, r2) => (a, b0) => { const b = r1 + ((r2 || 1) - r1) * b0, t = a * 6.2832, l = lob(a), r = R * Math.pow(1 - b, 0.85) * (0.83 + 0.35 * l * (1 - b)); return [Math.cos(t) * r, yb + h * b - 0.13 * l * (1 - b) * (1 - b) + dy, Math.sin(t) * r]; };
       const q = prGrid([], fn(0, 0), 28, 3, [0, 1, 0], '#ffffff', s + i); C.push(q);
       if (tier >= 3 && !ISLAND.snowFx) prGrid(W, fn(0.04, 0.022, 0.5), 28, 1, [0, 1, 0], (cx, cy, cz, k) => tone('#f2f6f8', k, 0.2), s + 50 + i); }
     const q = new T.ConeGeometry(0.07, 0.3, 6); q.translate(0, 0.36 + (n - 1) * 0.3 + 0.52 + 0.08, 0); C.push(q);
@@ -259,21 +284,47 @@ function propTree(kind, s, tier) {
   } else {
     const oak = tier >= 2, h = oak ? 0.82 : 0.95, B = [], sq = oak ? 0.8 : 0.88, nr = oak ? 7 : 5, rr = oak ? 0.62 : 0.4, cy0 = oak ? 1.28 : 1.38;
     W.push(prTrunk(h, oak ? 0.2 : 0.12, oak ? 0.13 : 0.075, oak ? 0.16 : 0.09, s, oak ? 0.06 : 0.04));
-    B.push([oak ? 0.52 : 0.46, 0, cy0, 0]);
-    for (let k = 0; k < nr; k++) { const a = k / nr * 6.283 + hash(s, k) * 0.7, r = (oak ? 0.36 : 0.3) + hash(k, s) * 0.1; B.push([r, Math.cos(a) * rr, cy0 - 0.22 + hash(s, k + 9) * 0.32, Math.sin(a) * rr]); }
-    B.push([oak ? 0.38 : 0.32, 0.1, cy0 + (oak ? 0.36 : 0.4), -0.06]); if (oak) B.push([0.34, -0.26, cy0 + 0.3, 0.2]); else B.push([0.22, Math.cos(s) * 0.34, 0.98, Math.sin(s) * 0.34]);
-    B.forEach(([r, x, y, z], k) => { const q = ico(r, 1, s + k, r * 0.07); q.scale(1, sq, 1); q.translate(x, y, z); C.push(q); });
+    const lean = hash(s,88)*6.283;
+    B.push([oak ? .53 : .45, 0,cy0+.06,0]);
+    for (let k=0;k<nr;k++) {
+      const a=k/nr*6.283+hash(s,k)*.38;
+      const r=(oak ? .39 : .335)+hash(k,s)*.12, offset=rr*(.83+.18*hash(s,k+27));
+      B.push([r,Math.cos(a)*offset,cy0-.225+.24*hash(s,k+9),Math.sin(a)*offset]);
+    }
+    // A broad lower tier, two rising shoulders, then an off-centre crown.
+    for(let k=0;k<3;k++) {
+      const a=lean+2.094*k, d=k===0 ? .12 : rr*.67;
+      B.push([(oak ? .48 : .40)-k*.036,Math.cos(a)*d,cy0+(k===0 ? .55 : .29),Math.sin(a)*d]);
+    }
+    B.forEach(([r,x,y,z],k)=>{
+      if(islandCinema && k) crownFringe(C,x,y,z,r,s+k);
+      const q=islandCrown(r,s+k);
+      q.scale(1.09,k>nr ? .89 : sq*.88,1.04); q.translate(x,y,z); C.push(q);
+      if(!k) return;
+      const az=Math.atan2(x,z);
+      for(let j=0;j<(k>nr ? 2 : 1);j++) {
+        const a=az+j*2.35, reach=j ? .38 : .79;
+        islandSpray(C,x+Math.sin(a)*r*reach,y+r*(j ? .66 : .24),z+Math.cos(a)*r*reach,a,r*(j ? .48 : .56));
+      }
+    });
     /* limbs up into the leaves */
     for (let k = 0; k < 3; k++) { const b = B[1 + ((k * 2) % nr)], x0 = 0, yb = h * (0.62 + k * 0.1), len = Math.hypot(b[1], b[2] - yb, b[3]) * 0.9, q = new T.CylinderGeometry(oak ? 0.04 : 0.025, oak ? 0.075 : 0.045, len, 5); q.translate(0, len / 2, 0);
       dv.set(b[1], b[2] - yb, b[3]).normalize(); qt.setFromUnitVectors(up, dv); q.applyMatrix4(mt.makeRotationFromQuaternion(qt)); q.translate(x0, yb, 0); W.push(fac(q, (cx, cy) => shadeY('#7a5232', cy, 0, 1.6, k, 0.3), s + 20 + k)); }
-    /* small leaf bumps break up the round outline */
-    for (let k = 0; k < (oak ? 20 : 14); k++) { const b = B[k % B.length], a = hash(k, s) * 6.283, e = hash(k, s + 7) * 1.3 - 0.15, dx = Math.cos(a) * Math.cos(e), dy = Math.sin(e), dz = Math.sin(a) * Math.cos(e);
-      const rr2 = b[0] * (0.3 + hash(k, 3) * 0.14), q = ico(rr2, 0, s + 60 + k, rr2 * 0.1); q.translate(b[1] + dx * b[0] * 0.8, b[2] + dy * b[0] * sq * 0.8, b[3] + dz * b[0] * 0.8); C.push(q); }
     if (oak) for (let k = 0; k < 7; k++) { const b = B[1 + (k % nr)], a = hash(k, s + 3) * 6.283, q = new T.IcosahedronGeometry(0.06, 0); q.translate(b[1] + Math.cos(a) * b[0] * 0.8, b[2] - b[0] * sq * 0.55, b[3] + Math.sin(a) * b[0] * 0.8); W.push(fac(q, (cx, cy, cz, i) => tone('#d6403a', i, 0.3), s + 40 + k)); }
-    base = PAL.forest; y0 = 0.7; y1 = cy0 + 0.75;
+    base = PAL.forest; y0 = 0.7; y1 = cy0 + .96;
   }
-  part(prJoin(W), g);
-  const m = part(fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); m.userData = { base, y0, y1 }; if (pine) m.userData.pine = 1; leafs.push(m);
+  if(islandCinema && kind!=='palm') for(let j=0;j<5;j++) {
+    const a=j*1.257+hash(s,14), len=.34+.32*hash(s,j);
+    const root=new T.CylinderGeometry(.026,.106,len,7,3).rotateZ(-Math.PI/2);
+    const p=root.attributes.position;
+    for(let i=0;i<p.count;i++) {
+      const t=p.getX(i)/len+.5;
+      p.setXYZ(i,t*len,p.getY(i)+.23*(1-t)**3-.013,p.getZ(i)+.07*Math.sin(t*5));
+    }
+    W.push(fac(root.rotateY(a),'#815234',s+j));
+  }
+  part(islandUV(prJoin(W)), g).material = islandMaterial('wood');
+  const m = part(fac(mergeGeos(C), (cx, cy, cz, i) => leafY(base, cy, y0, y1, i)), g); if(islandCinema) m.material=crownMaterial(); m.userData = { base, y0, y1 }; if (pine) m.userData.pine = 1; leafs.push(m);
   return g;
 }
 /* what Pip carries: a log with bark, cut ends and a twig stub; a chiselled stone */
@@ -314,16 +365,27 @@ function propFireMore(L, lv) {
 function propKennel(g) {
   const L = [], zf = 0.45;
   kitStone(L, 1.12, 0.1, 1.02, 0, 0, 0, 420, { ch: 0.1, bl: 0.26, th: 0.08 });
+  const masonry=L.splice(0);
   kitPlanks(L, 1.0, 0.56, 0.9, 0.1, 430, { cols: ['#d9573f', '#cf4f39', '#e0634a', '#c94a34'] });
-  kitRoof(L, 1.16, 1.3, 0.62, 0.5, 440, { ry: Math.PI / 2, gable: '#d9573f', cols: ['#6f7f8f', '#62717f', '#7c8c9b', '#596876'] });
+  kitRoof(masonry, 1.16, 1.3, 0.62, 0.5, 440, { ry: Math.PI / 2, gable: '#d9573f', tile:campCraft ? craftShingle : null, cols:campCraft ? ['#197182','#25657b','#368e95','#215a71'] : ['#6f7f8f', '#62717f', '#7c8c9b', '#596876'] });
+  const metal=[];
+  if(campCraft) kennelTrim(L,metal);
+  else for(const side of [-1,1]) {
+    prBox(L,.86,.077,.085,side*.328,.9,.594,'#f2d5a5',459,{rz:-side*.655});
+    prBox(L,.087,.58,.087,side*.47,.35,.47,'#923e27',462);
+  }
   prBox(L, 0.36, 0.26, 0.02, 0, 0.23, zf + 0.03, prCol('#2a1f1a'), 450);
   let q = new T.CircleGeometry(0.18, 10, 0, Math.PI); q.translate(0, 0.36, zf + 0.041); L.push(fac(q, prCol('#2a1f1a'), 451));
   q = new T.TorusGeometry(0.2, 0.026, 5, 10, Math.PI); q.translate(0, 0.36, zf + 0.045); L.push(fac(q, prCol('#fbf3e4'), 452));
   [-1, 1].forEach((s) => prBox(L, 0.05, 0.27, 0.05, s * 0.2, 0.235, zf + 0.045, '#fbf3e4', 453 + s, { t: 0.1 }));
-  prBox(L, 0.2, 0.045, 0.03, 0, 0.82, zf + 0.06, '#fbf3e4', 456, { t: 0.1 });
-  [-1, 1].forEach((sx) => [-1, 1].forEach((sy) => { q = new T.IcosahedronGeometry(0.035, 1); q.translate(sx * 0.105, 0.82 + sy * 0.024, zf + 0.06); L.push(fac(q, prCol('#fbf3e4'), 457)); }));
+  prBox(L, 0.2, 0.045, 0.03, 0, 0.82, zf + (campCraft ? .117 : .06), '#fbf3e4', 456, { t: 0.1 });
+  [-1, 1].forEach((sx) => [-1, 1].forEach((sy) => { q = new T.IcosahedronGeometry(0.035, 1); q.translate(sx * 0.105, 0.82 + sy * 0.024, zf + (campCraft ? .117 : .06)); L.push(fac(q, prCol('#fbf3e4'), 457)); }));
   q = new T.CylinderGeometry(0.19, 0.15, 0.09, 12); q.translate(0.5, 0.045, 0.82); L.push(fac(q, (cx, cy, cz, i) => tone('#5aa7d6', i % 2, 0.2), 460));
   q = new T.CylinderGeometry(0.165, 0.165, 0.02, 12); q.translate(0.5, 0.086, 0.82); L.push(fac(q, (cx, cy, cz, i) => tone('#9a6a3e', i, 0.5), 461));
   prBox(L, 0.5, 0.02, 0.3, 0, 0.012, zf + 0.3, '#74a857', 462, { t: 0.2 });
-  merged(L, MAT, g);
+  islandMerge(masonry,'stone',g);
+  islandMerge(L,'wood',g);
+  const rim = new T.TorusGeometry(.181,.016,6,20).rotateX(Math.PI/2).translate(.5,.094,.82);
+  metal.push(fac(rim,'#e3b46e',467));
+  islandMerge(metal,'metal',g);
 }

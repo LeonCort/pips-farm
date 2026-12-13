@@ -1,0 +1,29 @@
+/* Enamel buttons and ivory counters. Keep the existing touch areas and safe insets. */
+body {
+  --camp-ink:#49322d;
+  --camp-ivory:linear-gradient(#fffef2,#fff1ce);
+  --camp-edge:0 3px 0 #9c6039,0 6px 9px #422b2038,inset 0 2px 0 #fffef5;
+}
+body .inv .it,body .h2pop>div,body .bldBtn,body .h2dock .in {
+  background:var(--camp-ivory)!important;
+  border:3px solid #fff9dc!important;
+  color:var(--camp-ink);
+  box-shadow:var(--camp-edge)!important;
+}
+body .inv .it::after {border:0}
+body .inv .it img {filter:drop-shadow(0 2px 0 #c48e524a)}
+body .inv .it b {font-weight:600; font-variant-numeric:tabular-nums}
+body #menuBtn,body .inv .h2tog,body #wardDone {
+  background:linear-gradient(#52cbb5,#168777)!important;
+  border:3px solid #fff8da!important;
+  box-shadow:0 4px 0 #265e56,0 7px 10px #23332f44,inset 0 2px 1px #ffffff69!important;
+  opacity:1;
+}
+body #menuBtn>svg g {fill:#fffada;stroke:#215954}
+body #menuBtn>svg circle {fill:#299b88}
+body .h2dock {border-color:#fff8df;box-shadow:0 4px 0 #754731,0 8px 14px #48241b55}
+body .h2dock .in {box-shadow:inset 0 -4px 1px #edc689!important;border-color:#805035!important}
+body .h2dock .sun {background:#ffcf38;border-color:#fff5c3;box-shadow:0 2px 3px #8f4e36aa}
+body #edPanel .sw.on {outline:3px solid #1a9d8a; outline-offset:1px}
+body #edPanel .sw:not(.on) {background:var(--camp-ivory);border-color:#996445}
+body #scene .vig {background:radial-gradient(ellipse at 50% 49%,transparent 53%,rgba(16,71,77,.15) 100%)}

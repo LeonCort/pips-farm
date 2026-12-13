@@ -31,27 +31,32 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
       ` + sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
       { vec2 sp = position.xz; objectNormal = normalize(vec3(seaH(sp - vec2(0.3, 0.0)) - seaH(sp + vec2(0.3, 0.0)), 0.6, seaH(sp - vec2(0.0, 0.3)) - seaH(sp + vec2(0.0, 0.3)))); }`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n\ttransformed.y += seaH(position.xz); vSeaW = position.xz;');
-    sh.fragmentShader = `uniform float uSeaT; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; uniform float uSeaLag; varying vec2 vSeaW;
+    sh.fragmentShader = `uniform float uSeaT; uniform float uSeaChop; uniform sampler2D uShore; uniform float uSeaFoam; uniform vec4 uSeaHole; uniform float uSeaLag; varying vec2 vSeaW;
       ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       { vec2 p = vSeaW; if (abs(p.x - uSeaHole.x) < uSeaHole.z && abs(p.y - uSeaHole.y) < uSeaHole.w) discard; vec4 sht = texture2D(uShore, p / ${SEAW.toFixed(1)} + 0.5); float d = sht.r * ${SEA.far.toFixed(1)}, lag = sht.g * uSeaLag;
         float w1 = sin(p.x * 1.9 + uSeaT * 0.8 + sin(p.y * 1.3 - uSeaT * 0.5)), w2 = sin(p.y * 2.3 - uSeaT * 0.7 + sin(p.x * 1.1 + uSeaT * 0.4) * 1.3);
         /* shallows */
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.50, 0.86, 0.80), smoothstep(3.2, 0.0, d) * 0.38);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.43, 0.94, 0.81), (1.0 - smoothstep(0.0, 2.8, d)) * 0.80);
         /* a calm lagoon: clear turquoise over pale sand, with the sun's net of light drifting on its floor */
         if (lag > 0.0) { float cn = abs(sin(p.x * 2.1 + sin(p.y * 1.7 + uSeaT * 0.6) * 1.4 + uSeaT * 0.5) * sin(p.y * 2.4 - sin(p.x * 1.3 - uSeaT * 0.5) * 1.3 - uSeaT * 0.4));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.84, 0.84) + vec3(0.30, 0.22, 0.10) * smoothstep(2.6, 0.2, d) * 0.6, lag * 0.62) + vec3(0.16, 0.2, 0.18) * smoothstep(0.82, 1.0, 1.0 - cn) * lag * 0.5; }
         /* ripples: thin bright lines where two slow wave fields cross, in drifting patches */
         float ptc = smoothstep(0.1, 0.9, sin(p.x * 0.21 + uSeaT * 0.11) * sin(p.y * 0.17 - uSeaT * 0.09) * 0.5 + 0.5);
         float q1 = sin(p.x * 1.15 + uSeaT * 0.55 + sin(p.y * 0.8 + uSeaT * 0.3) * 1.5), q2 = sin(p.y * 1.4 - uSeaT * 0.45 + sin(p.x * 0.9 - uSeaT * 0.25) * 1.6);
-        float line = smoothstep(0.075, 0.0, abs(q1 * q2 - 0.25)) * ptc * smoothstep(0.6, 2.2, d);
-        diffuseColor.rgb += vec3(0.20, 0.26, 0.24) * line * 0.8;
+        float line = (1.0 - smoothstep(0.0, 0.12, abs(q2 + 0.24 * q1))) * smoothstep(0.53, 0.95, q1) * ptc * smoothstep(0.6, 2.2, d);
+        diffuseColor.rgb += vec3(0.20, 0.26, 0.24) * line * 1.15;
+        // Tiny glints where short waves cross. Reuse the wave terms, no texture samples.
+        if (uSeaChop > 0.0) {
+          float glint = smoothstep(0.925, 1.0, w1 * w2) * (1.0 - smoothstep(0.0, 0.19, abs(q2)));
+          diffuseColor.rgb += vec3(0.9,0.98,1.0) * glint * uSeaChop;
+        }
         /* foam: the line at the water's edge, and lines rolling in */
-        float wob = w1 * w2 * 0.14, edge = smoothstep(0.4 + wob, 0.2 + wob, d);
+        float wob = w1 * w2 * 0.19, edge = smoothstep(0.4 + wob, 0.2 + wob, d);
         float roll = sin(d * 2.4 + uSeaT * 1.1 + w1 * 0.9), brk = smoothstep(-0.2, 0.5, w2 + sin(p.x * 0.6 + p.y * 0.5) * 0.6);
         float band = smoothstep(0.84, 0.97, roll) * brk * smoothstep(3.0, 1.2, d) * smoothstep(0.35, 0.8, d);
-        float foam = clamp(max(edge, band * 0.6), 0.0, 1.0) * uSeaFoam * step(0.001, d + 1.0);
+        float foam = clamp(max(edge, band * 0.74), 0.0, 1.0) * uSeaFoam * step(0.001, d + 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97, 0.99, 0.96), foam * 0.9); }`); };
-  water.material.customProgramCacheKey = () => 'pipsSeaLook4'; water.material.needsUpdate = true;
+  water.material.customProgramCacheKey = () => 'pipsSeaLook5'; water.material.needsUpdate = true;
 }
 function seaStep(dt) {
   if (!reduced) SEA.t.value += dt;
