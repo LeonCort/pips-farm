@@ -40,7 +40,7 @@ const FLOOD = `(() => {
       for (let go = 1; go;) { go = 0; for (const X of AREAS) { if (has.has(X.id) || X.id === A || !${JSON.stringify(ALL)}.includes(X.id)) continue;
         const ok = GATE[X.id] ? has.has(GATE[X.id]) : X.bridge ? has.has(X.bridge.from) : X.lift ? has.has('cave3') : [...has].some((id) => { const Q = AREAS.find((a) => a.id === id); return !Q.secret && !Q.cave && touch(X, Q); });
         if (ok) { has.add(X.id); go = 1; } } }
-      has.delete('h0'); [...has].forEach((id) => { state.isle.areas[id] = 1; }); save(); })()`);
+      has.delete('h0'); [...has].forEach((id) => { state.isle.areas[id] = 1; }); delete state.isle.camp; save(); })()`); /* a whole camp, as in a save from before the one-by-one camp (camp.js) */
     await p.reload(); await p.waitForTimeout(6000);
     const r = await p.evaluate((F) => window.__farmTest.isle().run(F), FLOOD);
     const s = r.find((q) => q.key === 'a:' + A);

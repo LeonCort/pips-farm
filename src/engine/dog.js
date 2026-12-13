@@ -11,6 +11,9 @@ function zzz(an, on, dt) {
   if (an.zs) { an.zs.visible = on; if (on) { const p = an.g.position; an.zs.position.set(p.x + 0.25, an.h * (an.baby ? 1 : 0.85) + 0.25 + (reduced ? 0 : Math.sin(time * 1.5 + p.x) * 0.08), p.z); } }
   const lie = on ? 1 : 0; an.lie = (an.lie || 0) + (lie - (an.lie || 0)) * Math.min(1, dt * 3);
   an.body.scale.y = 1 - an.lie * 0.22; an.body.rotation.x = an.lie * 0.05;
+  /* a pet lies down to sleep: front paws forward, back legs tucked back, tummy on the ground */
+  if (an.legs && an.lie > 0.01 && (an === dog || (typeof PETS !== 'undefined' && PETS[an.kind] === an))) {
+    const u = an.lie; an.legs.forEach((l) => { l.rotation.x = l.rotation.x * (1 - u) + (l.position.z > 0 ? -1.4 : 1.4) * u; }); an.body.position.y -= u * an.legs[0].position.y * 0.75; an.body.scale.y = 1 - u * 0.1; }
 }
 
 /* ---------- the dog: follows Pip around, barks now and then, sleeps in its kennel at night ----------

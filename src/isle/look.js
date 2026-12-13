@@ -11,7 +11,7 @@ const LOOK = { solid: [], flames: [], feet: [], all: [] };
     put(new T.CylinderGeometry(0.235, 0.235, 0.012, 12), '#e7c48f', 2601, x, 0.345, z); put(new T.CylinderGeometry(0.11, 0.11, 0.014, 10), '#d3a66c', 2602, x + 0.02, 0.347, z);
     for (let k = 0; k < 6; k++) { const row = k < 3 ? 0 : 1, q = new T.CylinderGeometry(0.085, 0.085, 0.5, 8); q.rotateX(Math.PI / 2); put(q, wood(k % 2 ? '#a8774f' : '#96683f', -0.09, 0.09), 2610 + k, x + 0.5 + (k % 3) * 0.17 + row * 0.085, 0.085 + row * 0.15, z + 0.05, 0);
       const e = new T.CylinderGeometry(0.066, 0.066, 0.012, 8); e.rotateX(Math.PI / 2); put(e, '#e7c48f', 2620 + k, x + 0.5 + (k % 3) * 0.17 + row * 0.085, 0.085 + row * 0.15, z + 0.305, 0); if (k === 4) break; }
-    LOOK.solid.push([x, z, 0.34], [x + 0.68, z + 0.05, 0.36]); }
+    LOOK.solid.push([x, z, 0.34, 'camp'], [x + 0.68, z + 0.05, 0.36, 'camp']); }
   /* two barrels and a crate by the tent */
   { const x = TENT.x - 1.75, z = TENT.z - 0.4;
     [[0, 0, 0.26], [0.5, 0.18, 0.22]].forEach(([dx, dz, r], k) => { const pts = [[r * 0.82, 0], [r * 0.97, 0.12], [r, 0.3], [r * 0.97, 0.48], [r * 0.82, 0.6]].map(([a, b]) => new T.Vector2(a, b * (r / 0.26)));
@@ -21,17 +21,18 @@ const LOOK = { solid: [], flames: [], feet: [], all: [] };
     put(new T.BoxGeometry(0.42, 0.34, 0.4), wood('#b9824c', 0, 0.34), 2645, x + 0.12, 0.17, z + 0.56, 0.3);
     [-1, 1].forEach((s) => put(new T.BoxGeometry(0.44, 0.05, 0.42), '#8a5f3c', 2646 + s, x + 0.12, 0.17 + s * 0.13, z + 0.56, 0.3));
     [0, 1, 2].forEach((j) => put(ico(0.07, 1, 2650 + j), ['#d6406a', '#c3335c', '#e0556f'][j], 2650 + j, x + 0.06 + j * 0.07, 0.38, z + 0.52 + (j % 2) * 0.08));
-    LOOK.solid.push([x, z, 0.33], [x + 0.5, z + 0.18, 0.3], [x + 0.12, z + 0.56, 0.32]); }
-  /* a wheelbarrow of flowers */
-  { const x = 4.4, z = -2.2, r = 0.9, g0 = L.length;
+    LOOK.solid.push([x, z, 0.33, 'camp'], [x + 0.5, z + 0.18, 0.3, 'camp'], [x + 0.12, z + 0.56, 0.32, 'camp']); }
+  /* a wheelbarrow of flowers, in the bakery's garden (h2) since 2026-12-13 (it stood in the crowded camp before); its own mesh, shown once h2 is Pip's */
+  const L0 = L.splice(0); { const x = BARROW.x, z = BARROW.z, r = 0.9, g0 = L.length;
     const P = (g, col, seed, px, py, pz, rz) => { if (rz) g.rotateZ(rz); g.translate(px, py, pz); g.rotateY(r); g.translate(x, 0, z); L.push(fac(g, col, seed)); };
     P(new T.BoxGeometry(0.62, 0.24, 0.46), wood('#a8714d', 0.24, 0.48), 2660, 0, 0.36, 0); P(new T.BoxGeometry(0.56, 0.04, 0.4), '#6b4a3c', 2661, 0, 0.47, 0);
     P(new T.CylinderGeometry(0.14, 0.14, 0.06, 12).rotateX(Math.PI / 2), '#4a3a2e', 2662, 0.38, 0.14, 0);
     [-0.15, 0.15].forEach((dz, k) => { P(new T.BoxGeometry(0.62, 0.04, 0.04), '#8a5a3a', 2663 + k, -0.42, 0.42, dz, -0.25); P(new T.BoxGeometry(0.04, 0.24, 0.04), '#8a5a3a', 2665 + k, -0.18, 0.12, dz); });
     for (let j = 0; j < 9; j++) P(ico(0.06, 1, 2670 + j), ['#f6b8c8', '#fffbf4', '#e9684a', '#f2c14a'][j % 4], 2670 + j, (j % 3 - 1) * 0.16, 0.55 + hash(j, 3) * 0.05, (Math.floor(j / 3) - 1) * 0.12);
     P(fluff(0.14, 2699, 4).scale(1.6, 0.6, 1.2), '#6a9a4c', 2699, 0, 0.5, 0);
-    LOOK.solid.push([x, z, 0.45]); }
-  const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; LOOK.campN = LOOK.solid.length; /* a new island shows these with the storage yard (camp.js) */
+    LOOK.solid.push([x, z, 0.45, 'barrow']); }
+  const mb = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); mb.castShadow = true; mb.receiveShadow = true; LOOK.barrow = mb;
+  const m = merged(L0.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; /* a new island shows these with the storage yard (camp.js) */
   LOOK.solid.forEach(([x, z, r]) => lookFoot(x, z, r));
   lookFoot(TENT.x, TENT.z, 1.15); lookFoot(KENNEL.x, KENNEL.z, 0.6); lookFoot(STORE.x, STORE.z, 1.25, 0.8);
 }
@@ -107,7 +108,7 @@ function lookStep() {
   LOOK.t = (LOOK.t || 0) - 1; if (LOOK.t <= 0) { LOOK.t = 90; lookGround(); }
   if (!reduced) LOOK.flames.forEach((f, k) => { const a = 1 + Math.sin(time * 11 + k * 2) * 0.12 + Math.sin(time * 23 + k) * 0.08; f.scale.set(1 + Math.sin(time * 7 + k) * 0.08, a, 1); f.rotation.y = time * 2 + k; });
   if (enSleep) return; const p = pip.position;
-  LOOK.solid.forEach(([x, z, r], k) => { if (k < LOOK.campN && !LOOK.camp.visible) return; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), R = r + 0.22; if (d < R && d > 1e-4) { p.x = x + dx / d * R; p.z = z + dz / d * R; } });
+  LOOK.solid.forEach(([x, z, r, tag]) => { if (tag && LOOK[tag] && !LOOK[tag].visible) return; const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), R = r + 0.22; if (d < R && d > 1e-4) { p.x = x + dx / d * R; p.z = z + dz / d * R; } });
 }
 /* the season dial, the toast and the settings sheet in the same parchment and wood as the counters */
 {

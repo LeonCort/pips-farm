@@ -15,7 +15,7 @@ const campLit = () => campShow('fire'); /* the lantern strings and their glow ha
 const campHold = () => campOn() && bldLv('crate') < 1; /* no land signs before the storage yard */
 const campDog = () => !campOn() || !!state.isle.camp.dog;
 function campNap() { return campOn() && !state.isle.camp.dog && state.pet !== 'none' ? CAMP.nap : null; } /* the dog sleeps here until Pip finds it (engine/dog.js) */
-const campBoard = () => !campOn() || !!state.isle.ord || VILLAGERS.some((v) => housed(v.id));
+const campBoard = () => !!HAS.h3 && (!campOn() || !!state.isle.ord || VILLAGERS.some((v) => housed(v.id))); /* on the village green (h3), once a friend is home */
 
 /* the first prices: sticks (logs) from the beach trees, the dog's treats (berries) for the yard and the kennel */
 function campPrep() {
@@ -27,11 +27,13 @@ function campKeys() {
   const L = ['tent'];
   if (bldLv('tent') >= 1) L.push('fire');
   if (bldLv('fire') >= 1 && bldLv('crate') < 1) L.push('crate');
-  if (bldLv('crate') >= 1 && campDog()) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
+  if (bldLv('crate') >= 1 && campDog() && HAS.h5) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
   return L;
 }
 /* the rope rings in the camp (spots.js): null = not a camp ring, the usual rule */
 function campSpotKeys(id) {
+  if (id === 'gear' && !HAS.h1) return []; /* the gear bench stands by the smithy (h1) */
+  if (id === 'dog' && !HAS.h5) return []; /* the kennel is in the north wood (h5) */
   if (!campOn()) return null;
   const lv = bldLv;
   if (id === 'tent') return lv('tent') < BLD.tent.max ? ['tent'] : [];
@@ -63,8 +65,9 @@ function campSync() {
   campFlame.g.visible = fire; CAMP.art.forEach((m) => { m.visible = fire; });
   [TENT_RING.pad, TENT_RING.glow].forEach((m) => { m.visible = tent; });
   storeG.g.visible = campShow('crate');
-  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel');
-  if (SPT.bench) SPT.bench.visible = campShow('crate');
+  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel') && !!HAS.h5;
+  if (SPT.bench) SPT.bench.visible = campShow('crate') && !!HAS.h1;
+  if (LOOK.barrow) LOOK.barrow.visible = !!HAS.h2;
   LOOK.camp.visible = campShow('crate'); /* the chopping block, the barrels and the wheelbarrow of flowers */
   boardG.visible = campBoard();
 }
@@ -122,22 +125,23 @@ function campWildSpot(k) {
 function campWildFound(k, d) {
   const C = state.isle.camp; C.pets = C.pets || {}; C.pets[k] = 1; save();
   const p = d.g.position; d.hop = 1; petVoice(k, 0.8); burst(p.x, d.h + 0.2, p.z, 14); Snd.play('sparkle', { gain: 0.45 }, 0.1); Snd.play('success', { gain: 0.4, f: 'E6' }, 0.25);
-  CAMP.home[k] = 1.4; /* it hops about, then runs home ahead of Pip */
+  foundIt(k); CAMP.home[k] = 1.4; /* held up like every find; it hops about, then runs home ahead of Pip */
 }
 
 function campInit() {
   CAMP.kennel = sc.children.find((o) => o.isGroup && Math.abs(o.position.x - KENNEL.x) < 1e-3 && Math.abs(o.position.z - KENNEL.z) < 1e-3) || null;
   CAMP.art = ['Compass paving', 'Camp compass'].map((n) => sc.getObjectByName(n)).filter(Boolean);
-  if (!campOn()) return;
+  if (!campOn()) { campSync(); return; }
   const C = state.isle.camp; C.pets = C.pets || {};
   if (!C.dog && state.pet !== 'none') { dog.g.position.set(CAMP.nap[0], 0, CAMP.nap[1]); dog.g.rotation.y = -2.2; }
   PET_KINDS.forEach((k) => { const d = PETS[k]; if (d === dog || !CAMP.wild[k] || C.pets[k]) return; wanderStop(d); d.g.visible = false; });
   campSync();
 }
 function campStep(dt) {
-  if (!campOn() || !state.isle.camp) return;
+  if (!state.isle) return;
+  CAMP.t -= dt; if (CAMP.t <= 0) { CAMP.t = 0.5; campSync(); } /* every save: the pieces out in h1, h2, h3, h5 show once that land is Pip's */
+  if (!campOn()) return;
   const C = state.isle.camp, pp = pip.position;
-  CAMP.t -= dt; if (CAMP.t <= 0) { CAMP.t = 0.5; campSync(); }
   /* the dog: wakes when Pip comes up to it */
   if (campNap()) { dog.barkT = 30; if (!enSleep && !rising && Math.hypot(pp.x - CAMP.nap[0], pp.z - CAMP.nap[1]) < 1.6) {
     C.dog = 1; save(); dog.hop = 1; bark(0.8); burst(CAMP.nap[0], 0.7, CAMP.nap[1], 14); foundIt('dog'); Snd.play('sparkle', { gain: 0.45 }, 0.15); } }
