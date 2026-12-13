@@ -226,15 +226,15 @@ button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 .stk.baby.got { background: #fde8ee; }
 @media (max-width: 480px) { .stk { width: 70px; } .stk img, .stk span { width: 60px; height: 60px; } .albumBtn { width: 60px; height: 60px; right: calc(max(16px, env(safe-area-inset-right, 0px)) + 86px); } }
 @media (prefers-reduced-motion: reduce) { .albumBtn.new { animation: none; } }
-/* Translucent Island controls. Keep the existing touch areas and safe insets. */
+/* Enamel buttons and ivory counters. Keep the existing touch areas and safe insets. */
 body {
   --camp-ink:#49322d;
-  --camp-ivory:linear-gradient(#fffef2ef,#ffe9bfcd);
-  --camp-edge:0 2px 5px #27191563,inset 0 1px 1px #fffef5aa;
+  --camp-ivory:linear-gradient(#fffef2,#fff1ce);
+  --camp-edge:0 3px 0 #9c6039,0 6px 9px #422b2038,inset 0 2px 0 #fffef5;
 }
 body .inv .it,body .h2pop>div,body .bldBtn,body .h2dock .in {
   background:var(--camp-ivory)!important;
-  border:1.5px solid #fff9dccc!important;
+  border:3px solid #fff9dc!important;
   color:var(--camp-ink);
   box-shadow:var(--camp-edge)!important;
 }
@@ -242,32 +242,19 @@ body .inv .it::after {border:0}
 body .inv .it img {filter:drop-shadow(0 2px 0 #c48e524a)}
 body .inv .it b {font-weight:600; font-variant-numeric:tabular-nums}
 body #menuBtn,body .inv .h2tog,body #wardDone {
-  background:linear-gradient(#42b7a5e8,#106c64dc)!important;
-  border:2px solid #fff8daeb!important;
-  box-shadow:0 2px 6px #18252080,inset 0 1px 1px #ffffff69!important;
+  background:linear-gradient(#52cbb5,#168777)!important;
+  border:3px solid #fff8da!important;
+  box-shadow:0 4px 0 #265e56,0 7px 10px #23332f44,inset 0 2px 1px #ffffff69!important;
   opacity:1;
 }
 body #menuBtn>svg g {fill:#fffada;stroke:#215954}
 body #menuBtn>svg circle {fill:#299b88}
-body .h2dock {border:2px solid #fff8dfdb;box-shadow:0 3px 7px #30211c80}
-body .h2dock .in {box-shadow:inset 0 -2px 1px #edc68988!important;border-color:#805035bd!important}
+body .h2dock {border-color:#fff8df;box-shadow:0 4px 0 #754731,0 8px 14px #48241b55}
+body .h2dock .in {box-shadow:inset 0 -4px 1px #edc689!important;border-color:#805035!important}
 body .h2dock .sun {background:#ffcf38;border-color:#fff5c3;box-shadow:0 2px 3px #8f4e36aa}
 body #edPanel .sw.on {outline:3px solid #1a9d8a; outline-offset:1px}
 body #edPanel .sw:not(.on) {background:var(--camp-ivory);border-color:#996445}
 body #scene .vig {background:radial-gradient(ellipse at 50% 49%,transparent 53%,rgba(16,71,77,.15) 100%)}
-
-body .h2v {scale:.69;opacity:.94}
-body .bldBtn.mapBtn {width:50px;height:50px;padding:6px;border-color:#825838ab!important}
-body .h2dock .dot,body .h2dock .sun {border-width:2px}
-body .inv:not(.invf) {left:calc(max(10px,env(safe-area-inset-left,0px)) + 56px);right:76px;flex-wrap:wrap}
-body .inv .it,body .h2pop>div {padding:2px 9px 2px 4px;gap:3px}
-body .inv .it img,body .h2pop img {width:28px;height:28px}
-body .inv .it b,body .h2pop b {font-size:20px}
-@media (max-width:700px),(max-height:520px) {
-  body button.bldBtn.mapBtn {top:calc(max(10px,env(safe-area-inset-top,0px)) + 60px)!important}
-  body .inv:not(.invf) {left:max(10px,env(safe-area-inset-left,0px))!important;top:calc(max(10px,env(safe-area-inset-top,0px)) + 114px)!important;right:10px}
-  body .inv.invf {top:calc(max(10px,env(safe-area-inset-top,0px)) + 158px)!important}
-}
 </style>
 </head>
 <body>
@@ -861,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213195303">
+<meta name="app-ver" content="20261213200201">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -3562,14 +3549,11 @@ function signStep(s, dt) {
   /* open (big, with the progress) while pieces are flying in, small again a moment after */
   s.open += ((s.payT > 0 ? 1 : 0) - s.open) * Math.min(1, dt * 7); const o = s.open, e = o * o * (3 - 2 * o);
   s.sp.visible = o > 0.02; s.sp.material.opacity = e; s.sp.scale.set(s.fullW * (0.55 + 0.45 * e), s.fullH * (0.55 + 0.45 * e), 1); s.sp.position.y = 1.7 + 0.5 * e + s.bump * 0.12;
-  // Cost labels recede across the island. Paying and opening the bag reveal the costs.
-  const distance = Math.hypot(pip.position.x - s.x, pip.position.z - s.z);
-  const reveal = H2.open || s.payT > 0 ? 1 : 1 - smoothstep(1.7, 4.1, distance);
-  s.sm.material.opacity = (1 - e) * reveal; s.sm.visible = o < 0.98 && reveal > .02; s.sm.position.y = 1.62 + (reduced ? 0 : Math.sin(time * 2 + s.seed) * 0.03);
+  s.sm.material.opacity = 1 - e; s.sm.visible = o < 0.98; s.sm.position.y = 1.62 + (reduced ? 0 : Math.sin(time * 2 + s.seed) * 0.03);
   if (signSmallKey(s) !== s.smKey) drawSmall(s);
   s.ghost.material.opacity = 0.55 + (reduced ? 0 : Math.sin(time * 2.4 + s.seed) * 0.25);
   if (s.kind === 'bridge') bridgePart(s, dt);
-  if (rising || building || jobBusy() || giveT > 0 || distance > 0.85) return;
+  if (rising || building || jobBusy() || giveT > 0 || Math.hypot(pip.position.x - s.x, pip.position.z - s.z) > 0.85) return;
   if (loopSignShut(s)) return; /* the bridge needs its key first (loop.js) */
   if (gearSignShut(s)) return; /* a spider web over the bridge (gear.js) */
   if (typeof payHeld === 'function' && !payHeld('s:' + s.key)) return; /* pieces only go in while the hold hammer is held (upbub.js), unless the auto mode is on */
@@ -16408,29 +16392,75 @@ function packInit() {
    Everything in the hammer menu also has its own place in the camp, so a child can see what can be made better and where:
    a rope ring by the tent, one by the campfire, one by the kennel, and one for the gear (torch, coat, boots) once Pip has
    met something that needs it. Over each ring floats a bubble with the picture of the next level; when the counters hold
-   enough it bounces and wears a green hammer. Standing in the ring opens that card alone. A spot goes away when there
+   enough it bounces and shows a small green hammer badge. Standing in the ring opens that card alone. A spot goes away when there
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
 function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+// One cached texture per picture and readiness state. Only the glass is translucent.
 function spotTex(pic, can) {
-  const key = pic + (can ? '!' : ''); if (SPT.tex[key]) return SPT.tex[key];
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  // Bake a single translucent pin into the cached sprite. Keep the pictogram opaque.
-  const wash=x.createLinearGradient(0,8,0,122);
-  wash.addColorStop(0,can?'#cdea97ce':'#ffedc5bf');
-  wash.addColorStop(1,can?'#54753cc9':'#92512cac');
-  x.beginPath(); x.arc(64,58,50,Math.PI*.57,Math.PI*2.43);
-  x.lineTo(64,122); x.closePath();
-  x.shadowColor='#26190b99'; x.shadowBlur=7; x.shadowOffsetY=3;
-  x.fillStyle=wash; x.fill(); x.shadowColor='transparent';
-  x.lineWidth=can?5:3; x.strokeStyle=can?'#e1ffae':'#fff3dacc'; x.stroke();
-  isleIcon(x,pic,64,58,1.35);
-  if(can) {
-    x.beginPath(); x.arc(101,94,18,0,7); x.fillStyle='#9acb66'; x.fill();
-    x.lineWidth=3; x.strokeStyle='#fffbda'; x.stroke(); isleIcon(x,'hammer',101,94,.52);
+  const key = pic + (can ? '!' : '');
+  if (SPT.tex[key]) return SPT.tex[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.lineJoin = x.lineCap = 'round';
+  x.beginPath();
+  x.moveTo(51, 106);
+  x.bezierCurveTo(-7, 91, 3, 5, 64, 5);
+  x.bezierCurveTo(125, 5, 135, 91, 77, 106);
+  x.bezierCurveTo(71, 108, 68, 122, 64, 122);
+  x.bezierCurveTo(60, 122, 57, 108, 51, 106);
+  x.closePath();
+  const glass = x.createRadialGradient(64, 57, 0, 64, 57, 54);
+  glass.addColorStop(0, '#bc764347');
+  glass.addColorStop(.64, '#df945453');
+  glass.addColorStop(.87, '#ffc98699');
+  glass.addColorStop(1, '#ffe1afec');
+  x.fillStyle = glass;
+  x.shadowColor = '#421c0b9c'; x.shadowBlur = 5; x.shadowOffsetY = 2;
+  x.fill(); x.shadowColor = 'transparent';
+  x.strokeStyle = '#fff2d6'; x.lineWidth = 2.5; x.stroke();
+  const glint = x.createRadialGradient(38, 19, 0, 38, 19, 31);
+  glint.addColorStop(0, '#fff5cacc'); glint.addColorStop(1, '#fff0bd00');
+  x.save(); x.clip(); x.fillStyle = glint; x.fillRect(0, 0, 80, 60); x.restore();
+  x.fillStyle = '#fffbe6e8';
+  x.beginPath(); x.ellipse(39, 19, 9, 3.3, -.55, 0, 7); x.fill();
+  x.beginPath(); x.arc(25, 30, 2.2, 0, 7); x.fill();
+  if (pic === 'fire') spotFireIcon(x);
+  else isleIcon(x, pic, 64, 57, 1.38);
+  if (can) {
+    // Preserve the hammer silhouette as a non-colour cue.
+    x.beginPath(); x.arc(102, 93, 16, 0, 7);
+    x.fillStyle = '#acd379'; x.fill(); x.strokeStyle = '#fff7de'; x.lineWidth = 2.5; x.stroke();
+    isleIcon(x, 'hammer', 102, 93, .49);
   }
   return (SPT.tex[key] = new T.CanvasTexture(c));
+}
+
+function spotFireIcon(x) {
+  x.save();
+  x.strokeStyle = '#603318'; x.lineWidth = 3;
+  for (const turn of [-.36, .36]) {
+    x.save(); x.translate(64, 78); x.rotate(turn);
+    x.beginPath(); x.roundRect(-29, -5, 58, 10, 5);
+    x.fillStyle = '#9b5731'; x.fill(); x.stroke();
+    for (const end of [-24, 24]) {
+      x.beginPath(); x.arc(end, 0, 5, 0, 7);
+      x.fillStyle = '#ffd394'; x.fill(); x.stroke();
+    }
+    x.restore();
+  }
+  const fire = x.createLinearGradient(64, 22, 64, 75);
+  fire.addColorStop(0, '#ffbe49'); fire.addColorStop(1, '#f48020');
+  x.fillStyle = fire; x.beginPath(); x.moveTo(60, 22);
+  x.bezierCurveTo(71, 27, 73, 36, 74, 42);
+  x.lineTo(78, 36); x.bezierCurveTo(98, 75, 63, 84, 49, 68);
+  x.quadraticCurveTo(39, 57, 51, 38); x.lineTo(54, 44);
+  x.quadraticCurveTo(63, 32, 60, 22); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#ffe374'; x.beginPath(); x.moveTo(64, 47);
+  x.quadraticCurveTo(68, 52, 69, 58); x.lineTo(72, 54);
+  x.bezierCurveTo(81, 80, 48, 77, 57, 56);
+  x.lineTo(59, 59); x.closePath(); x.fill(); x.restore();
 }
 /* the gear bench: a little workbench with a peg board, so the place is there to be seen before there is anything to make */
 function spotBench(x, z) {
@@ -16466,7 +16496,7 @@ function spotStep(dt) {
     // Keep the original close-range size, eligibility cue and interaction radius.
     const distance = Math.hypot(pp.x - S.x, pp.z - S.z);
     const focus = 1 - smoothstep(1.25, 5.5, distance);
-    S.sp.material.opacity = .42 + .58 * focus;
+    S.sp.material.opacity = .78 + .22 * focus;
     const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop * (.35 + .65 * focus); S.sp.scale.setScalar((S.can ? 1.0 : .82) * (.82 + .18 * focus));
     const inR = distance < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
     S.still = still ? S.still + dt : 0; if (S.in || S.still < 0.25 || enSleep || rising || !BM.menu || !BM.menu.hidden) return;
@@ -16942,10 +16972,10 @@ function snxStep(dt) {
        hold (one leaf for about every 33), so a bigger tent or an energy pick grows a new leaf. Pies waiting at the
        bakery hang under the plaque, and a gold strip in the plaque fills towards the next level.
      - one backpack button, bottom right. The ring round it is the day: a sun (a moon at night) walks round a light
-       day half and a dark night half. Pressing it shows every counter at once and fans out the hammer and
+       day half and a dark night half. Pressing it shows every counter at once and fans out the map, the hammer and
        the look-inside-the-backpack button.
      - on a phone the counters stay away until one changes (then that one shows for a moment) or the backpack is
-       pressed. On a big screen the eye can pin them in place. The map stays under the level.
+       pressed. On a big screen they are always there: children like to watch the numbers go up.
    The old energy bar, star badge, day dial and season strip are hidden (they still run; other files talk to them). */
 const H2 = { el: null, key: '', seen: {}, show: {}, open: false, lv: 0, n: 0, ang: null, can: null, night: null };
 const H2_LEAF = 'M0 0 C7 -12 22 -10 26 0 C18 9 6 9 0 0 Z', H2_MAX = 9, H2_NS = 'http://www.w3.org/2000/svg';
@@ -16954,34 +16984,34 @@ const h2El = (tag, at, to) => { const e = document.createElementNS(H2_NS, tag); 
 function h2Build() {
   const st = document.createElement('style'), SAFE_T = 'max(10px,env(safe-area-inset-top,0px))', SAFE_L = 'max(10px,env(safe-area-inset-left,0px))', R0 = 'max(14px,env(safe-area-inset-right,0px))', B0 = 'max(16px,env(safe-area-inset-bottom,0px))';
   const fan = (dx, dy) => 'right:calc(' + R0 + ' + var(--h2d)/2 - 32px + ' + dx + 'px)!important;bottom:calc(' + B0 + ' + var(--h2d)/2 - 32px + ' + dy + 'px)!important;top:auto!important';
-  st.textContent = ':root{--h2d:80px}.enb,.clock{display:none!important}'
+  st.textContent = ':root{--h2d:100px}.enb,.clock{display:none!important}'
     /* page colour = grass, so any sliver the canvas can't reach is never a cream band */
     + 'html,body{background:#5f8f45}'
     /* the settings cog: small, grey and quiet, so it stops shouting over the game */
-    + 'body .menuBtn{width:48px;height:48px;padding:7px;background:#9aa3ad!important;border:3px solid #22303c!important;box-shadow:0 4px 0 rgba(34,48,60,.35)!important}body .menuBtn>svg g{fill:#eef3f5}body .menuBtn>svg circle{fill:#9aa3ad}body .menuBtn .badge{top:-8px;right:-8px;width:22px;height:22px;font-size:16px;line-height:20px}'
-    + '.h2v{position:fixed;left:' + SAFE_L + ';top:calc(' + SAFE_T + ' + 45px);pointer-events:none;z-index:5;transform-origin:left top;filter:drop-shadow(0 2px 1px rgba(24,37,42,.58)) drop-shadow(0 3px 4px rgba(18,30,31,.32))}'
-    + '.h2v svg{display:block;overflow:visible}.h2v .lf{transition:transform .7s ease-out,fill .7s}.h2v .pies{position:absolute;left:78px;top:84px;display:flex;gap:2px}.h2v .pies img{width:30px;height:30px}.h2v .pies img.no{opacity:.45;filter:grayscale(1)}'
+    + 'body .menuBtn{width:58px;height:58px;padding:7px;background:#9aa3ad!important;border:3px solid #22303c!important;box-shadow:0 4px 0 rgba(34,48,60,.35)!important}body .menuBtn>svg g{fill:#eef3f5}body .menuBtn>svg circle{fill:#9aa3ad}body .menuBtn .badge{top:-8px;right:-8px;width:26px;height:26px;font-size:19px;line-height:20px}'
+    + '.h2v{position:fixed;left:' + SAFE_L + ';top:calc(' + SAFE_T + ' + 54px);pointer-events:none;z-index:5;transform-origin:left top;filter:drop-shadow(0 2px 1px rgba(24,37,42,.58)) drop-shadow(0 3px 4px rgba(18,30,31,.32))}'
+    + '.h2v svg{display:block;overflow:visible}.h2v .lf{transition:transform .7s ease-out,fill .7s}.h2v .pies{position:absolute;left:2px;top:84px;display:flex;gap:2px}.h2v .pies img{width:30px;height:30px}.h2v .pies img.no{opacity:.45;filter:grayscale(1)}'
     + '.h2v.h2low{animation:h2Low 1s ease-in-out infinite}.h2v.wig{animation:invWig .32s ease-out}.h2v.h2up .pl{animation:h2Up .9s ease-out}.h2v.h2grow{animation:h2Grow .8s ease-out}'
     + '@keyframes h2Low{50%{transform:scale(1.05)}}@keyframes h2Up{0%,60%{fill:#f6d76a}30%{fill:#fff3b0}}@keyframes h2Grow{40%{transform:scale(1.1)}}@keyframes h2In{from{transform:scale(.5);opacity:0}}'
     + '.h2dock{position:fixed;right:' + R0 + ';bottom:' + B0 + ';width:var(--h2d);height:var(--h2d);border-radius:50%;border:3px solid #22303c;padding:0;z-index:6;box-shadow:0 5px 0 rgba(34,48,60,.35),0 10px 14px rgba(34,48,60,.25);'
     + 'background:conic-gradient(#8fd0f0 0 97deg,#f6b27a 97deg 126deg,#2b3560 126deg 212deg,#f6b27a 212deg 263deg,#8fd0f0 263deg)}'
     + '.h2dock .in{position:absolute;inset:9px;border-radius:50%;border:3px solid #4a2e1a;background:linear-gradient(#fdf3dc,#f0dcb2);display:flex;align-items:center;justify-content:center}.h2dock .in canvas{width:78%;height:78%}'
-    + '.h2dock .sun{position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#f2c14a;border:3px solid #22303c;box-sizing:border-box;pointer-events:none}.h2dock .sun.moon{background:#f4ecc8;box-shadow:inset -5px -2px 0 #a9b0cf}'
-    + '.h2dock .dot{position:absolute;left:0;top:0;width:16px;height:16px;border-radius:50%;background:#74a857;border:3px solid #22303c;box-sizing:border-box;display:none}.h2dock.can .dot{display:block}'
+    + '.h2dock .sun{position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;border-radius:50%;background:#f2c14a;border:3px solid #22303c;box-sizing:border-box;pointer-events:none}.h2dock .sun.moon{background:#f4ecc8;box-shadow:inset -5px -2px 0 #a9b0cf}'
+    + '.h2dock .dot{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;background:#74a857;border:3px solid #22303c;box-sizing:border-box;display:none}.h2dock.can .dot{display:block}'
     + '.h2dock:active{transform:translateY(3px)}body.dockOpen .h2dock{box-shadow:0 0 0 6px rgba(242,193,74,.6),0 5px 0 rgba(34,48,60,.35)}'
-    + 'body .bldBtn{transition:transform .18s ease-out,opacity .18s}body .bldBtn.mapBtn{left:' + SAFE_L + '!important;right:auto!important;top:calc(' + SAFE_T + ' + 104px)!important;bottom:auto!important}body .bldBtn:not(.mapBtn):not(.packBtn){' + fan(0, 90) + '}body .bldBtn.packBtn{' + fan(90, 0) + '}'
-    + 'body:not(.dockOpen) .bldBtn:not(.mapBtn){opacity:0!important;pointer-events:none!important;transform:scale(.3)!important;animation:none!important}'
+    + 'body .bldBtn{' + fan(0, 112) + ';transition:transform .18s ease-out,opacity .18s}body .bldBtn.mapBtn{' + fan(0, 112) + '}body .bldBtn:not(.mapBtn):not(.packBtn){' + fan(79, 79) + '}body .bldBtn.packBtn{' + fan(112, 0) + '}'
+    + 'body:not(.dockOpen) .bldBtn{opacity:0!important;pointer-events:none!important;transform:scale(.3)!important;animation:none!important}'
     + '.inv.invf{top:calc(' + SAFE_T + ' + 62px)!important;left:calc(' + SAFE_L + ' + var(--h2w,300px) + 14px)!important;right:110px;flex-wrap:wrap}'
-    /* big screens: an eye button hides them; hidden, they behave as on a phone (pop up on a gain, and with the backpack) */
-    + '.h2tog{position:fixed;left:' + SAFE_L + ';top:' + SAFE_T + ';order:99;align-self:center;pointer-events:auto;width:44px;height:44px;padding:0;border-radius:50%;border:3px solid #22303c;background:#9aa3ad;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}.h2tog svg{width:26px;height:26px}.h2tog:active{transform:translateY(3px)}.h2tog .sl{display:none}body.h2hide .h2tog .sl{display:inline}'
+    /* big screens: an eye button after the pills hides them; hidden, they behave as on a phone (pop up on a gain, and with the backpack) */
+    + '.h2tog{order:99;align-self:center;pointer-events:auto;width:40px;height:40px;padding:0;border-radius:50%;border:3px solid #22303c;background:#9aa3ad;box-shadow:0 4px 0 rgba(34,48,60,.3);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}.h2tog svg{width:26px;height:26px}.h2tog:active{transform:translateY(3px)}.h2tog .sl{display:none}body.h2hide .h2tog .sl{display:inline}'
     + 'body.h2hide .inv .it{display:none}body.h2hide.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}'
     /* while the pills are hidden, what Pip gathers flies into the backpack and its pill pops up just above it (Leon, 2026-11-29) */
     + '.h2pop{position:fixed;right:' + R0 + ';bottom:calc(' + B0 + ' + var(--h2d) + 14px);width:var(--h2d);display:flex;flex-direction:column-reverse;align-items:center;gap:6px;pointer-events:none;z-index:6}body.dockOpen .h2pop{display:none}'
     + '.h2pop>div{display:flex;align-items:center;gap:4px;padding:3px 12px 3px 4px;border-radius:999px;background:var(--paper);border:3px solid var(--ink);box-shadow:0 4px 0 rgba(34,48,60,.25);animation:h2Pop .28s cubic-bezier(.3,1.5,.5,1);transition:opacity .35s,transform .35s;white-space:nowrap}'
     + '.h2pop>div.out{opacity:0;transform:translateY(10px) scale(.8)}.h2pop img{width:32px;height:32px}.h2pop b{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}.h2pop b.bump{animation:h2Bump .3s ease-out}'
     + '@keyframes h2Pop{from{transform:translateY(30px) scale(.4);opacity:0}}@keyframes h2Bump{40%{transform:scale(1.35)}}@keyframes h2Gulp{35%{transform:scale(1.12)}70%{transform:scale(.96)}}.h2dock.gulp .in{animation:h2Gulp .3s ease-out}'
-    + '@media (max-width:700px),(max-height:520px){:root{--h2d:70px}.h2v{top:' + SAFE_T + ';transform:none}.h2v.h2low{animation:none}'
-    + '.inv{top:calc(' + SAFE_T + ' + 160px)!important;left:' + SAFE_L + '!important;right:10px;flex-wrap:wrap;gap:4px!important}.inv.invf{top:calc(' + SAFE_T + ' + 204px)!important;left:' + SAFE_L + '!important}'
+    + '@media (max-width:700px),(max-height:520px){:root{--h2d:92px}.h2v{top:' + SAFE_T + ';transform:scale(.9)}.h2v.h2low{animation:none}'
+    + '.inv{top:calc(' + SAFE_T + ' + 112px)!important;left:' + SAFE_L + '!important;right:10px;flex-wrap:wrap;gap:4px!important}.inv.invf{top:calc(' + SAFE_T + ' + 154px)!important;left:' + SAFE_L + '!important}'
     + '.h2tog{display:none}.inv .it{display:none}body.dockOpen .inv .it{display:flex;animation:h2In .2s ease-out}}'
     + '@media (prefers-reduced-motion: reduce){.h2v,.h2v.h2low,.h2v.wig,.h2v.h2grow,.h2v.h2up .pl,.inv .it{animation:none!important}.h2v .lf,body .bldBtn{transition:none}}';
   document.head.appendChild(st);
@@ -16999,10 +17029,10 @@ function h2Build() {
   H2.num = h2El('text', { x: 37, y: 57, 'text-anchor': 'middle', 'font-family': 'Fredoka, sans-serif', 'font-weight': 700, fill: '#3a2a22' }, svg);
   const pies = document.createElement('div'); pies.className = 'pies'; el.appendChild(pies); H2.pies = pies; H2.pieSrc = bldPic('pie', 64).toDataURL();
   document.body.appendChild(el); H2.el = el; H2.svg = svg;
-  /* the eye above the plaque (big screens only); the choice is remembered on this device */
+  /* the eye after the pills (big screens only); the choice is remembered on this device */
   { const inv = document.querySelector('.inv:not(.invf)'), t = document.createElement('button'); t.type = 'button'; t.className = 'h2tog';
     t.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24 C12 11 36 11 44 24 C36 37 12 37 4 24 Z" fill="#eef3f5" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6.5" fill="#22303c"/><path class="sl" d="M9 40 L39 8" stroke="#22303c" stroke-width="8" stroke-linecap="round"/><path class="sl" d="M9 40 L39 8" stroke="#eef3f5" stroke-width="3" stroke-linecap="round"/></svg>';
-    let hide = true; try { hide = localStorage.getItem('pip-isle-pills') !== '1'; } catch (e) {}
+    let hide = false; try { hide = localStorage.getItem('pip-isle-pills') === '0'; } catch (e) {}
     const set = (h) => { hide = h; document.body.classList.toggle('h2hide', h); t.setAttribute('aria-pressed', String(!h)); t.setAttribute('aria-label', h ? 'Visa vad Pip har' : 'Göm vad Pip har'); };
     set(hide); if (inv) inv.appendChild(t);
     t.addEventListener('click', (e) => { e.stopPropagation(); set(!hide); try { localStorage.setItem('pip-isle-pills', hide ? '0' : '1'); } catch (er) {} Snd.init(); Snd.play('pop', { gain: 0.3, f: hide ? 420 : 620 }); });

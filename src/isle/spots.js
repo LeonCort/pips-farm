@@ -2,29 +2,75 @@
    Everything in the hammer menu also has its own place in the camp, so a child can see what can be made better and where:
    a rope ring by the tent, one by the campfire, one by the kennel, and one for the gear (torch, coat, boots) once Pip has
    met something that needs it. Over each ring floats a bubble with the picture of the next level; when the counters hold
-   enough it bounces and wears a green hammer. Standing in the ring opens that card alone. A spot goes away when there
+   enough it bounces and shows a small green hammer badge. Standing in the ring opens that card alone. A spot goes away when there
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
 function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+// One cached texture per picture and readiness state. Only the glass is translucent.
 function spotTex(pic, can) {
-  const key = pic + (can ? '!' : ''); if (SPT.tex[key]) return SPT.tex[key];
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  // Bake a single translucent pin into the cached sprite. Keep the pictogram opaque.
-  const wash=x.createLinearGradient(0,8,0,122);
-  wash.addColorStop(0,can?'#cdea97ce':'#ffedc5bf');
-  wash.addColorStop(1,can?'#54753cc9':'#92512cac');
-  x.beginPath(); x.arc(64,58,50,Math.PI*.57,Math.PI*2.43);
-  x.lineTo(64,122); x.closePath();
-  x.shadowColor='#26190b99'; x.shadowBlur=7; x.shadowOffsetY=3;
-  x.fillStyle=wash; x.fill(); x.shadowColor='transparent';
-  x.lineWidth=can?5:3; x.strokeStyle=can?'#e1ffae':'#fff3dacc'; x.stroke();
-  isleIcon(x,pic,64,58,1.35);
-  if(can) {
-    x.beginPath(); x.arc(101,94,18,0,7); x.fillStyle='#9acb66'; x.fill();
-    x.lineWidth=3; x.strokeStyle='#fffbda'; x.stroke(); isleIcon(x,'hammer',101,94,.52);
+  const key = pic + (can ? '!' : '');
+  if (SPT.tex[key]) return SPT.tex[key];
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.lineJoin = x.lineCap = 'round';
+  x.beginPath();
+  x.moveTo(51, 106);
+  x.bezierCurveTo(-7, 91, 3, 5, 64, 5);
+  x.bezierCurveTo(125, 5, 135, 91, 77, 106);
+  x.bezierCurveTo(71, 108, 68, 122, 64, 122);
+  x.bezierCurveTo(60, 122, 57, 108, 51, 106);
+  x.closePath();
+  const glass = x.createRadialGradient(64, 57, 0, 64, 57, 54);
+  glass.addColorStop(0, '#bc764347');
+  glass.addColorStop(.64, '#df945453');
+  glass.addColorStop(.87, '#ffc98699');
+  glass.addColorStop(1, '#ffe1afec');
+  x.fillStyle = glass;
+  x.shadowColor = '#421c0b9c'; x.shadowBlur = 5; x.shadowOffsetY = 2;
+  x.fill(); x.shadowColor = 'transparent';
+  x.strokeStyle = '#fff2d6'; x.lineWidth = 2.5; x.stroke();
+  const glint = x.createRadialGradient(38, 19, 0, 38, 19, 31);
+  glint.addColorStop(0, '#fff5cacc'); glint.addColorStop(1, '#fff0bd00');
+  x.save(); x.clip(); x.fillStyle = glint; x.fillRect(0, 0, 80, 60); x.restore();
+  x.fillStyle = '#fffbe6e8';
+  x.beginPath(); x.ellipse(39, 19, 9, 3.3, -.55, 0, 7); x.fill();
+  x.beginPath(); x.arc(25, 30, 2.2, 0, 7); x.fill();
+  if (pic === 'fire') spotFireIcon(x);
+  else isleIcon(x, pic, 64, 57, 1.38);
+  if (can) {
+    // Preserve the hammer silhouette as a non-colour cue.
+    x.beginPath(); x.arc(102, 93, 16, 0, 7);
+    x.fillStyle = '#acd379'; x.fill(); x.strokeStyle = '#fff7de'; x.lineWidth = 2.5; x.stroke();
+    isleIcon(x, 'hammer', 102, 93, .49);
   }
   return (SPT.tex[key] = new T.CanvasTexture(c));
+}
+
+function spotFireIcon(x) {
+  x.save();
+  x.strokeStyle = '#603318'; x.lineWidth = 3;
+  for (const turn of [-.36, .36]) {
+    x.save(); x.translate(64, 78); x.rotate(turn);
+    x.beginPath(); x.roundRect(-29, -5, 58, 10, 5);
+    x.fillStyle = '#9b5731'; x.fill(); x.stroke();
+    for (const end of [-24, 24]) {
+      x.beginPath(); x.arc(end, 0, 5, 0, 7);
+      x.fillStyle = '#ffd394'; x.fill(); x.stroke();
+    }
+    x.restore();
+  }
+  const fire = x.createLinearGradient(64, 22, 64, 75);
+  fire.addColorStop(0, '#ffbe49'); fire.addColorStop(1, '#f48020');
+  x.fillStyle = fire; x.beginPath(); x.moveTo(60, 22);
+  x.bezierCurveTo(71, 27, 73, 36, 74, 42);
+  x.lineTo(78, 36); x.bezierCurveTo(98, 75, 63, 84, 49, 68);
+  x.quadraticCurveTo(39, 57, 51, 38); x.lineTo(54, 44);
+  x.quadraticCurveTo(63, 32, 60, 22); x.closePath(); x.fill(); x.stroke();
+  x.fillStyle = '#ffe374'; x.beginPath(); x.moveTo(64, 47);
+  x.quadraticCurveTo(68, 52, 69, 58); x.lineTo(72, 54);
+  x.bezierCurveTo(81, 80, 48, 77, 57, 56);
+  x.lineTo(59, 59); x.closePath(); x.fill(); x.restore();
 }
 /* the gear bench: a little workbench with a peg board, so the place is there to be seen before there is anything to make */
 function spotBench(x, z) {
@@ -60,7 +106,7 @@ function spotStep(dt) {
     // Keep the original close-range size, eligibility cue and interaction radius.
     const distance = Math.hypot(pp.x - S.x, pp.z - S.z);
     const focus = 1 - smoothstep(1.25, 5.5, distance);
-    S.sp.material.opacity = .42 + .58 * focus;
+    S.sp.material.opacity = .78 + .22 * focus;
     const hop = S.can && !reduced ? Math.abs(Math.sin(time * 3.2 + i)) * 0.16 : (reduced ? 0 : Math.sin(time * 2 + i) * 0.04); S.sp.position.y = 1.5 + hop * (.35 + .65 * focus); S.sp.scale.setScalar((S.can ? 1.0 : .82) * (.82 + .18 * focus));
     const inR = distance < 0.5; if (!inR) { S.in = false; S.still = 0; return; }
     S.still = still ? S.still + dt : 0; if (S.in || S.still < 0.25 || enSleep || rising || !BM.menu || !BM.menu.hidden) return;
