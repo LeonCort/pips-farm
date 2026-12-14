@@ -162,3 +162,26 @@ ISLE_STEPS.push((dt) => {
   if (!S.led && pp.x > FR_Q.x0 && !frCampClear() && typeof DG !== 'undefined' && !DG.mode && typeof leadBy === 'function') {
     S.led = 1; const L = leadBy(FR_CAMP.x, FR_CAMP.z + 2.6, 0.5, 'leanto'); L.t = 'log'; L.T = 0; L.w = 0; DG.lead = L; DG.mode = 'lead'; if (typeof bark === 'function') bark(0.55); save(); }
 });
+/* the build bubbles (Leon 2026-12-14: "I can see the outline of the campfire but not where to go to build it"): the same
+   floating glass drop as the home camp's rings (spots.js spotTex), over the spot where the next thing will stand, with the
+   green hammer badge and a bounce once the counters hold enough. Its sign stands just in front. The signs are also put up
+   the moment a step opens: isleSigns() only ran on other events, so the fire and tent signs never appeared on their own. */
+ISLE_ICON.barn = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.moveTo(-19, 18); x.lineTo(-19, -4); x.lineTo(0, -20); x.lineTo(19, -4); x.lineTo(19, 18); x.closePath(); f('#c0533a');
+  x.beginPath(); x.rect(-7, 2, 14, 16); f('#f3e2c0'); x.beginPath(); x.moveTo(-7, 2); x.lineTo(7, 18); x.moveTo(7, 2); x.lineTo(-7, 18); x.stroke();
+};
+const FR_BUB = [{ id: 'frost_fire', pic: 'fire', x: FR_CAMP.x - 0.6, z: FR_CAMP.z + 0.6 }, { id: 'frost_tent', pic: 'leanto', x: FR_CAMP.x + 1.0, z: FR_CAMP.z - 0.9 },
+  { id: 'frost_barn', pic: 'barn', x: FR_BARN.x, z: FR_BARN.z }];
+ISLE_STEPS.push((dt) => {
+  if (!BIG || !FR.built) return;
+  const on = ISLE_KEYS.filter((K) => /^frost_/.test(K.id) && K.ok()).map((K) => K.id).join(); if (on !== FR.keysOn) { FR.keysOn = on; isleSigns(); }
+  const pp = pip.position;
+  FR_BUB.forEach((B, i) => { const K = ISLE_KEYS.find((q) => q.id === B.id), show = !inCave && K.ok();
+    if (!B.sp) { if (!show) return; B.sp = isleSprite(null, 1.2); B.sp.position.set(B.x, 2.2, B.z); sc.add(B.sp); }
+    B.sp.visible = show; if (!show) return;
+    const s = signs.find((q) => q.key === 'q:' + B.id), can = Object.keys(K.cost).every((t) => haveN(t) + (s ? paidN(s, t) : 0) >= K.cost[t]);
+    const tex = spotTex(B.pic, can); if (B.sp.material.map !== tex) { B.sp.material.map = tex; B.sp.material.needsUpdate = true; }
+    const focus = 1 - smoothstep(1.5, 7, Math.hypot(pp.x - B.x, pp.z - B.z)), hop = reduced ? 0 : can ? Math.abs(Math.sin(FR.t * 3.2 + i)) * 0.25 : Math.sin(FR.t * 2 + i) * 0.06;
+    B.sp.position.y = 2.2 + hop; B.sp.scale.setScalar((can ? 1.35 : 1.15) * (0.85 + 0.15 * focus)); });
+});
