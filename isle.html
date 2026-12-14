@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214130928">
+<meta name="app-ver" content="20261214131055">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -21885,7 +21885,7 @@ function terrainTerraces(){
           #include <clipping_planes_fragment>
           vec2 chamber=(vTerrace.xz-vec2(2.85,-5.25))/vec2(2.68,2.5);
           vec2 throat=abs(vTerrace.xz-vec2(2.,-2.78))/vec2(1.12,1.62);
-          if(uChamber>.5 && vTerrace.y>1.99 && (length(chamber)<1. || max(throat.x,throat.y)<1. || (abs(vTerrace.x-mix(2.85,2.,smooth(-3.23,-1.7,vTerrace.z)))<mix(2.68,.96,smooth(-3.23,-1.7,vTerrace.z)) && vTerrace.z> -5.3 && vTerrace.z< -1.76))) discard;
+          if(uChamber>.5 && vTerrace.y>1.99 && (length(chamber)<1. || max(throat.x,throat.y)<1. || (abs(vTerrace.x-mix(2.85,2.,smoothstep(-3.23,-1.7,vTerrace.z)))<mix(2.68,.96,smoothstep(-3.23,-1.7,vTerrace.z)) && vTerrace.z> -5.3 && vTerrace.z< -1.76))) discard;
         `);
       };
     }
