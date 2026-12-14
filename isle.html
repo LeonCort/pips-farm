@@ -257,13 +257,18 @@ body #edPanel .sw:not(.on) {background:var(--camp-ivory);border-color:#996445}
 body #scene .vig {background:radial-gradient(ellipse at 50% 49%,transparent 53%,rgba(16,71,77,.15) 100%)}
 /* Picture controls for the isolated terrain test. */
 #valleyGems {position:fixed;top:calc(14px + env(safe-area-inset-top));left:16px;z-index:20;pointer-events:none;color:#ffdc76;background:#44342ae6;border:2px solid #fff3cc;border-radius:22px;padding:7px 15px;font:bold 17px system-ui}
-body.terrainLab > :not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls) { display:none!important }
+body.terrainSky #terrainSeason {border-radius:18px;width:100%;font:inherit}
+body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
+#terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
+body.m2dev #terrainDev {display:none}
+body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #terrainControls button[aria-pressed=true] {background:#25786d;color:#fff7d4}
 #terrainControls:has(button:nth-child(7)) {gap:2px}
-#terrainControls:has(button:nth-child(7)) button {width:clamp(40px,13vw,56px)}
+#terrainControls:has(button:nth-child(7)) button:not(.terrainTime) {width:clamp(40px,13vw,56px)}
 #terrainControls .ledgeJump {position:absolute;right:0;bottom:calc(100% + 12px);background:#ffcf50;color:#5a3320}
 
 @media(max-width:440px){
@@ -278,6 +283,15 @@ body.terrainLab > :not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):
   #terrainCompare {left:calc(10px + env(safe-area-inset-left));transform:none}
   #terrainCompare .routeGoal {left:0;transform:none}
 }
+
+#terrainControls button.terrainTime {
+  position:absolute;bottom:calc(100% + 10px);right:0;
+  width:auto;aspect-ratio:auto;min-height:44px;padding:0 16px;
+  border-radius:24px;font:700 15px Fredoka,system-ui,sans-serif;
+}
+
+#terrainControls:has(.terrainGrass) button.terrainTime {left:calc(50% + 4px);right:auto;white-space:nowrap}
+#terrainControls:has(.terrainGrass) button.terrainGrass {left:auto;right:calc(50% + 4px)}
 </style>
 </head>
 <body>
@@ -1972,6 +1986,7 @@ function fpsTick() {
   if (now - fpsT0 < 500) return; const fps = fpsN * 1000 / (now - fpsT0); fpsN = 0; fpsT0 = now;
   if (fpsShow && devOn) { const ri = renderer.info.render; fpsEl.textContent = Math.round(fps) + ' fps  (low ' + Math.round(fpsMin) + ')  cap ' + fpsCap + '\n' + ri.calls + ' draws  ' + Math.round(ri.triangles / 1000) + 'k tris'; fpsEl.classList.toggle('bad', fps < fpsCap * 0.8); }
   fpsMin = 1e9;
+  return Math.round(fps);
 }
 { const row = document.querySelector('#curvePan .row'); if (row) { const l = document.createElement('label'); l.style.cssText = 'margin:0;flex:1'; l.innerHTML = '<input type="checkbox" data-fps> FPS'; row.insertBefore(l, row.children[1]); const c = l.querySelector('input'); c.checked = fpsShow; c.addEventListener('change', () => { fpsShow = c.checked; fpsEl.hidden = !(fpsShow && devOn); try { localStorage.setItem('pips-fpsmeter', fpsShow ? '1' : '0'); } catch (e) {} }); } }
 /* the camera switch in the settings menu: the game's own view, or the second view (CURVE_ALT) */
@@ -2330,9 +2345,13 @@ function islandSkyInputs(direction,tint,zenith,horizon){
 function islandLightStep(day,outside) {
   if(!islandFinish.lighting && !islandFinish.surfaces) return;
   if(islandCoats) islandWeather(outside && !gfxLow ? wet : 0, !gfxLow);
-  const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
+
   islandSkyInputs(SUN_OFF,sun.color,sky.material.uniforms.top.value,sky.material.uniforms.hor.value);
-  islandStudio.uEvening.value.set(dusk,nightAmt,campLit()?gfxLv:0,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
+  islandKeyFill(sun,hemi,day,dayFrac(),nightAmt,outside,campLit()?gfxLv:0);
+}
+function islandKeyFill(sun,hemi,day,f,nightAmt,outside,lanterns){
+  const dusk=smoothstep(.43,.62,f)*(1.-smoothstep(.88,.97,f));
+  islandStudio.uEvening.value.set(dusk,nightAmt,lanterns,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
   if(!islandFinish.lighting || !outside) return;
   // A warm key with cooler fill. Weather already attenuates day.
   sun.color.lerp(islandWarm,.16*day);
@@ -5796,11 +5815,17 @@ const ZONE_WX = { spring: ['clear', 120], summer: ['clear', 150], autumn: ['rain
 let zoneSeason = 'spring';
 ISLAND.seasonAt = () => zoneSeason;
 const heatHaze = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1;opacity:0;transition:opacity 1.5s;background:radial-gradient(ellipse 100% 75% at 50% 0%,rgba(255,196,96,.32),rgba(255,160,60,.1) 60%,rgba(255,140,60,0) 100%)'; document.body.appendChild(d); return d; })();
-function zoneStep() {
+function zoneStep(dt) {
   const A = inCave ? null : areaAt(pip.position.x, pip.position.z), z = inCave ? 'spring' : A && HAS[A.id] ? (A.season || ZONE_SEASON[A.biome] || 'spring') : null; /* on a bridge: keep the season Pip came from */
   if (z && z !== zoneSeason) { zoneSeason = z; const w = ZONE_WX[z]; if (state.wx && state.wx.k !== w[0]) wxSet(w[0], w[1]); }
   if (A && HAS[A.id] && wonderCalm(A) && state.wx && state.wx.k !== 'clear') wxSet('clear', 150); /* a finished wonder keeps its island's sky clear (wonders.js) */
-  heatHaze.style.opacity = zoneSeason === 'summer' && !isNight && !inCave ? '1' : '0';
+  islandSeasonAir(dt,camFocus,time,!inCave && !inHouse && !inBarn && !inStore,nightAmt,isNight);
+}
+function islandSeasonAir(dt,focus,t,out,night,dark,heightAt) {
+  heatHaze.style.opacity = zoneSeason === 'summer' && !dark && out ? '1' : '0';
+  const warm=out && !reduced && !raining() && fxUse('motes') && (season==='spring' || season==='summer')
+    ? (1-night)*(1-rainAmt)*(1-mistAmt) : 0;
+  pollenStep(dt,focus,t,warm,heightAt);
 }
 /* ---------- things that only come at certain times (Leon's idea list, 2026-11-23) ----------
    At night, glowing moon mushrooms pop up near Pip: one pick each, coins (and now and then a gem). They are gone by morning.
@@ -6897,10 +6922,10 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
     sh.fragmentShader = 'uniform float uSeaSpec;\n' + sh.fragmentShader.replace('reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance', 'reflectedLight.directSpecular / ( vec3( 1.0 ) + reflectedLight.directSpecular * 5.0 ) * 0.36 * uSeaSpec + reflectedLight.indirectSpecular + totalEmissiveRadiance'); };
   water.material.customProgramCacheKey = () => 'pipsSeaSoft2'; water.material.needsUpdate = true;
 }
-function sunArc(f) {
+function sunArc(f, out = SUN_OFF) {
   const day = f < 0.64, p = day ? f / 0.64 : 1 - (f - 0.64) / 0.36, el = (18 + 37 * Math.sin(Math.PI * p)) * Math.PI / 180, d = 16;
   const [R, N] = SUN_PATHS[sunPath], c = Math.cos(Math.PI * p), sn = Math.sin(Math.PI * p), hx0 = R[0] * c + N[0] * sn, hz0 = R[2] * c + N[2] * sn, hl = Math.hypot(hx0, hz0) || 1, hx = hx0 / hl, hz = hz0 / hl;
-  SUN_OFF.set(hx * Math.cos(el) * d, Math.sin(el) * d, hz * Math.cos(el) * d);
+  out.set(hx * Math.cos(el) * d, Math.sin(el) * d, hz * Math.cos(el) * d);
 }
 /* the button: a sun with an arrow showing which way it goes */
 {
@@ -6967,11 +6992,7 @@ function paintSeason(s) {
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
   if (GR.eventMask) GR.t = 0;
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
-  leafs.forEach((m) => {
-    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
-    if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
-    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
-  });
+  paintCrowns(s,leafs);
   if (s === 'winter') snowPaint(state.wx && state.wx.cover > 0.35 ? state.wx.cover : 0.35);
   paintFloors();
 }
@@ -7051,20 +7072,28 @@ function seasonToast(s) {
 }
 /* a clear blue sky down to the horizon instead of the cream haze, so the far island reads as clear air */
 const SKY_ULTRA = { hor: new T.Color('#a9cbe6'), top: new T.Color('#3d84cf') };
+// Sample the shared light keys without advancing the clock, seasons or game state.
+function skyPalette(f, uniforms, sun, hemi) {
+  let i = 0; while (i < SKY_KEYS.length - 2 && f > SKY_KEYS[i + 1].f) i++;
+  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], q = clamp((f - a.f) / (b.f - a.f), 0, 1), e = q * q * (3 - 2 * q);
+  mixHex(a.top, b.top, e, uniforms.top.value); mixHex(a.hor, b.hor, e, uniforms.hor.value);
+  const night = a.n + (b.n - a.n) * e;
+  const dd = 1 - night * 2;
+  if (dd > 0) { uniforms.hor.value.lerp(SKY_ULTRA.hor, 0.6 * dd); uniforms.top.value.lerp(SKY_ULTRA.top, 0.3 * dd); }
+  mixHex(a.sun, b.sun, e, sun.color); sun.intensity = a.si + (b.si - a.si) * e;
+  if (hemi) { mixHex(a.hs, b.hs, e, hemi.color); mixHex(a.hg, b.hg, e, hemi.groundColor); hemi.intensity = a.hi + (b.hi - a.hi) * e; }
+  return night;
+}
 function skyStep(dt) {
   if (typeof state.clock !== 'number') state.clock = DAY * 0.1;
   bedStep(dt);
   if (!timeHold && !clockPinned) state.clock += dt * clockRate();
   clockPinned = false;
-  const f = dayFrac(); let i = 0; while (i < SKY_KEYS.length - 2 && f > SKY_KEYS[i + 1].f) i++;
+  const f = dayFrac();
   if (inHouse) SUN_OFF.copy(SUN_HOME); else sunArc(f);
-  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], q = clamp((f - a.f) / (b.f - a.f), 0, 1), e = q * q * (3 - 2 * q);
-  mixHex(a.top, b.top, e, sky.material.uniforms.top.value); mixHex(a.hor, b.hor, e, sky.material.uniforms.hor.value);
-  { const dd = 1 - (a.n + (b.n - a.n) * e) * 2; if (dd > 0) { sky.material.uniforms.hor.value.lerp(SKY_ULTRA.hor, 0.6 * dd); sky.material.uniforms.top.value.lerp(SKY_ULTRA.top, 0.3 * dd); } }
+  nightAmt = skyPalette(f, sky.material.uniforms, sun, hemi);
   sc.background.copy(sky.material.uniforms.hor.value); sc.fog.color.copy(sky.material.uniforms.hor.value);
-  mixHex(a.sun, b.sun, e, sun.color); sun.intensity = a.si + (b.si - a.si) * e;
-  if (hemi) { mixHex(a.hs, b.hs, e, hemi.color); mixHex(a.hg, b.hg, e, hemi.groundColor); hemi.intensity = a.hi + (b.hi - a.hi) * e; }
-  nightAmt = a.n + (b.n - a.n) * e; isNight = f > 0.68 && f < 0.95;
+  isNight = f > 0.68 && f < 0.95;
   SEA_SPEC.value = 1 - 0.9 * clamp(nightAmt * 1.6, 0, 1);
   lampMat.color.copy(lampOff).lerp(lampOn, clamp(nightAmt * 2.6, 0, 1)); glowMat.opacity = Math.min(0.65, nightAmt * 1.3);
   pipLamp.intensity = nightAmt * 1.1;
@@ -7076,21 +7105,7 @@ function skyStep(dt) {
   /* the season changes at sunrise */
   const s = ISL.seasonAt ? ISL.seasonAt() : SEASONS[Math.floor(state.clock / DAY) % 4]; /* a game can tie the season to a place (the island's season zones) */
   if (s !== season || seasonShown === null) { const first = seasonShown === null; season = s; seasonShown = s; paintSeason(ISL.paintSeason ? ISL.paintSeason(s) : s); const fl = FALL[s]; fallMat.color.set(fl.c); fallMat.size = fl.size; if (!first) { seasonToast(s); Snd.play('sparkle', { gain: 0.5 }); } }
-  /* falling petals, leaves or snow drift around the camera */
-  const fl = FALL[season]; falling.visible = !reduced && !inHouse;
-  /* more of them come loose when it blows, and they drift sideways with the wind */
-  const fn = Math.min(FALL_N, Math.round(fl.n * (1 + WIND.g * (season === 'winter' ? 0.5 : 0.9)))), wdx = WIND.x * WIND.g * fl.drift * dt, wdz = WIND.z * WIND.g * fl.drift * dt;
-  if (falling.visible) for (let k = 0; k < FALL_N; k++) {
-    if (k >= fn) { fallPos[k * 3 + 1] = -50; continue; }
-    let y = fallPos[k * 3 + 1], x = fallPos[k * 3], z = fallPos[k * 3 + 2];
-    if (y < -1) { y = hash(k, time) * 9; x = camFocus.x + (hash(k, time + 3) - 0.5) * 26; z = camFocus.z + (hash(k, time + 4) - 0.5) * 20; }
-    y -= fl.v * dt * (0.7 + hash(k, 3) * 0.6);
-    x += Math.sin(time * 1.3 + k) * fl.sway * dt + wdx; z += wdz;
-    if (y < 0) { y = 8 + hash(k, time) * 2; x = camFocus.x + (hash(k, time + 1) - 0.5) * 26; z = camFocus.z + (hash(k, time + 2) - 0.5) * 20; }
-    if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26; if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
-    fallPos[k * 3] = x; fallPos[k * 3 + 1] = y; fallPos[k * 3 + 2] = z;
-  }
-  if (falling.visible) fallGeo.attributes.position.needsUpdate = true;
+  seasonalDrift(dt,camFocus,time,!inHouse);
   skyT -= dt; if (skyT <= 0) { skyT = 1; paintFloors(); renderClock(); }
 }
 let skyT = 0, timeHold = false;
@@ -7117,6 +7132,31 @@ let skyT = 0, timeHold = false;
       + '#timeTxt{font:700 15px system-ui,sans-serif;min-width:44px;color:#22303c}';
     document.head.appendChild(st);
   }
+}
+
+function paintCrowns(s,leafs){
+  leafs.forEach((m) => {
+    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
+    if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
+    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
+  });
+}
+function seasonalDrift(dt,camFocus,time,out){
+  /* falling petals, leaves or snow drift around the camera */
+  const fl = FALL[season]; falling.visible = !reduced && out;
+  /* more of them come loose when it blows, and they drift sideways with the wind */
+  const fn = Math.min(FALL_N, Math.round(fl.n * (1 + WIND.g * (season === 'winter' ? 0.5 : 0.9)))), wdx = WIND.x * WIND.g * fl.drift * dt, wdz = WIND.z * WIND.g * fl.drift * dt;
+  if (falling.visible) for (let k = 0; k < FALL_N; k++) {
+    if (k >= fn) { fallPos[k * 3 + 1] = -50; continue; }
+    let y = fallPos[k * 3 + 1], x = fallPos[k * 3], z = fallPos[k * 3 + 2];
+    if (y < -1) { y = hash(k, time) * 9; x = camFocus.x + (hash(k, time + 3) - 0.5) * 26; z = camFocus.z + (hash(k, time + 4) - 0.5) * 20; }
+    y -= fl.v * dt * (0.7 + hash(k, 3) * 0.6);
+    x += Math.sin(time * 1.3 + k) * fl.sway * dt + wdx; z += wdz;
+    if (y < 0) { y = 8 + hash(k, time) * 2; x = camFocus.x + (hash(k, time + 1) - 0.5) * 26; z = camFocus.z + (hash(k, time + 2) - 0.5) * 20; }
+    if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26; if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
+    fallPos[k * 3] = x; fallPos[k * 3 + 1] = y; fallPos[k * 3 + 2] = z;
+  }
+  if (falling.visible) fallGeo.attributes.position.needsUpdate = true;
 }
 /* The sea's look (Leon, 2026-11-27: "too plain; foam, the illusion of movement, and on better graphics even waves").
    The sea is still one sheet, and the shader on it now does four things:
@@ -7562,47 +7602,18 @@ function weatherStep(dt) {
   mistAmt += ((k === 'mist' ? 1 : 0) - mistAmt) * Math.min(1, dt * 0.25);
   if (!(windAmt >= 0)) windAmt = 0.12; if (!isFinite(wxAng)) wxAng = 0; /* a weather kind without a wind value, or no direction yet, must not turn the wind (and with it the 3D grass) into NaN */
   windAmt += ((WX_WIND[k] == null ? 0.12 : WX_WIND[k]) - windAmt) * Math.min(1, dt * 0.35);
-  /* wind: a slowly turning direction and soft gusts */
-  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
-  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
-  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+  weatherWind(dt,wx,time);
   if (!reduced && out) sway();
   gustStep(dt, windAmt > 0.45 && out && !reduced && !raining());
   /* light: grey under rain, pale and soft in snow and mist, never brighter than the night */
-  const nf = 1 - 0.65 * nightAmt;
-  if (rainAmt > 0.005) {
-    /* overcast: a dark, cool grey-blue sky; the sun goes dim and the ambient light turns cool */
-    const q = Math.min(1, rainAmt * 0.88); _wc.copy(GREY).multiplyScalar(nf); sc.background.lerp(_wc, q); sky.material.uniforms.hor.value.lerp(_wc, q);
-    _wc.copy(GREY_TOP).multiplyScalar(nf); sky.material.uniforms.top.value.lerp(_wc, q);
-    sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
-  }
-  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
-  if (pale > 0.005) {
-    const q = pale * (1 - 0.85 * nightAmt); sc.background.lerp(PALE, q); sky.material.uniforms.hor.value.lerp(PALE, q); sky.material.uniforms.top.value.lerp(PALE_TOP, q);
-    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
-  }
+  skyOvercast(sky.material.uniforms, sun, hemi, rainAmt, nightAmt, sc.background);
+  skyPale(sky.material.uniforms,sun,sc.background,nightAmt,snowAmt,mistAmt);
   sc.fog.color.copy(sc.background);
   /* fog: autumn, early mornings, rain, snow and mist */
-  const f = dayFrac(), fogT = clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
+  const fogT = weatherFog(dayFrac(),out);
   fogAmt += (fogT - fogAmt) * Math.min(1, dt * 0.3); { const fN = curveLive() ? CURVE.fogNear : 28, fF = curveLive() ? Math.max(CURVE.fogFar, fN + 4) : 70; sc.fog.near = fN * (1 - 0.714 * fogAmt * CURVE.wxFog); sc.fog.far = fF * (1 - 0.6 * fogAmt * CURVE.wxFog); /* wxFog < 1 in ultra graphics: weather leaves only a thin haze */ }
   rainStep(dt, out); /* streaks, puddles, splashes, drips, wet ground, Pip's rain gear (rain.js) */
-  /* the falling snow */
-  const sn = out ? Math.round(SNOW_N * snowAmt * (reduced ? 0.35 : 1)) : 0;
-  for (let k = sn; k < snowN; k++) snowPos[k * 3 + 1] = -99;
-  snowN = sn; snowPts.visible = sn > 0;
-  if (sn > 0) {
-    const sp = reduced ? 0.5 : 1, dx = WIND.x * WIND.g * 2.4, dz = WIND.z * WIND.g * 2.4;
-    for (let k = 0; k < sn; k++) {
-      let x = snowPos[k * 3], y = snowPos[k * 3 + 1], z = snowPos[k * 3 + 2];
-      if (y < -50) { y = Math.random() * 9; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
-      y -= dt * sp * (0.7 + hash(k, 5) * 0.5); x += dt * sp * (dx + Math.sin(time * 1.1 + k) * 0.35); z += dt * sp * dz;
-      if (y < 0) { y = 7.5 + Math.random() * 2; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
-      if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26;
-      if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
-      snowPos[k * 3] = x; snowPos[k * 3 + 1] = y; snowPos[k * 3 + 2] = z;
-    }
-    snowGeo.setDrawRange(0, sn); snowGeo.attributes.position.needsUpdate = true;
-  }
+  weatherSnow(dt,out,camFocus,time);
   /* mist banks drift slowly along with the wind */
   const mAmt = Math.max(mistAmt, rainAmt * 0.6), mv = mAmt > 0.01 && out;
   /* the banks take the fog's own colour (a touch lighter by day), so mist, fog and sky read as one haze at dawn, dusk, night and in rain */
@@ -7640,6 +7651,53 @@ function weatherStep(dt) {
   /* far out past the horizon and a little to one side; it follows the view like a real rainbow does */
   if (rainbow.visible) { const kk = aspect < 1 ? 0.55 : 1; rainbow.position.set(camFocus.x + 5.6 * kk, 0, camFocus.z - 24.5); rainbow.scale.setScalar(0.9); rainbowMat.uniforms.uAmt.value = rainbowAmt; rainbowMat.uniforms.uGrow.value = RBOW.grow; }
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt; r.m.scale.setScalar(1 + r.t * 5); r.m.material.opacity = 0.8 * (1 - r.t / 0.9); if (r.t > 0.9) { sc.remove(r.m); ripples.splice(i, 1); } }
+}
+
+// Apply once after sampling the clear palette, so toggling rain never compounds.
+function skyOvercast(uniforms, sun, hemi, rainAmt, nightAmt, background) {
+  const nf = 1 - 0.65 * nightAmt;
+  if (rainAmt > 0.005) {
+    /* overcast: a dark, cool grey-blue sky; the sun goes dim and the ambient light turns cool */
+    const q = Math.min(1, rainAmt * 0.88); _wc.copy(GREY).multiplyScalar(nf); background.lerp(_wc, q); uniforms.hor.value.lerp(_wc, q);
+    _wc.copy(GREY_TOP).multiplyScalar(nf); uniforms.top.value.lerp(_wc, q);
+    sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
+  }
+}
+function skyPale(uniforms,sun,background,nightAmt,snowAmt,mistAmt) {
+  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
+  if (pale > 0.005) {
+    const q = pale * (1 - 0.85 * nightAmt); background.lerp(PALE, q); uniforms.hor.value.lerp(PALE, q); uniforms.top.value.lerp(PALE_TOP, q);
+    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
+  }
+}
+function weatherWind(dt,wx,time) {
+  /* wind: a slowly turning direction and soft gusts */
+  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
+  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
+  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+}
+
+function weatherSnow(dt,out,camFocus,time){
+  /* the falling snow */
+  const sn = out ? Math.round(SNOW_N * snowAmt * (reduced ? 0.35 : 1)) : 0;
+  for (let k = sn; k < snowN; k++) snowPos[k * 3 + 1] = -99;
+  snowN = sn; snowPts.visible = sn > 0;
+  if (sn > 0) {
+    const sp = reduced ? 0.5 : 1, dx = WIND.x * WIND.g * 2.4, dz = WIND.z * WIND.g * 2.4;
+    for (let k = 0; k < sn; k++) {
+      let x = snowPos[k * 3], y = snowPos[k * 3 + 1], z = snowPos[k * 3 + 2];
+      if (y < -50) { y = Math.random() * 9; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
+      y -= dt * sp * (0.7 + hash(k, 5) * 0.5); x += dt * sp * (dx + Math.sin(time * 1.1 + k) * 0.35); z += dt * sp * dz;
+      if (y < 0) { y = 7.5 + Math.random() * 2; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
+      if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26;
+      if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
+      snowPos[k * 3] = x; snowPos[k * 3 + 1] = y; snowPos[k * 3 + 2] = z;
+    }
+    snowGeo.setDrawRange(0, sn); snowGeo.attributes.position.needsUpdate = true;
+  }
+}
+function weatherFog(f,out){
+  return clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
 }
 /* ---------- rain look: painted mud puddles with ripples, wet ground, splashes, roof drips, slanted streaks, and Pip's rain gear ----------
    Cost budget (iPad): five extra draw calls in rain and no per-frame texture uploads.
@@ -7797,9 +7855,7 @@ function rainStep(dt, out) {
   const k = state.wx.k, ice = season === 'winter', rainOn = raining();
   wxBtn.hidden = !devOn;
   /* puddles fill while it rains and dry slowly after; the ground darkens fast and dries over a minute */
-  wet = rainOn ? Math.min(1, wet + dt * 0.04 * (k === 'heavy' ? 1.6 : 1)) : Math.max(0, wet - dt / 100);
-  RS.gw = rainOn ? Math.min(1, RS.gw + dt * 0.12 * (0.5 + rainAmt)) : Math.max(0, RS.gw - dt / 60);
-  WETU.value = ice ? 0 : RS.gw * (out ? 1 : 0);
+  surfaceMoisture(dt,out,ice,rainOn,k);
   pudMesh.visible = wet > 0.02 && out; pudU.uWet.value = wet; pudU.uRain.value = Math.min(1, rainAmt * 1.6); pudU.uIce.value = ice ? 1 : 0;
   if (pudMesh.visible) { pudU.uT.value = reduced ? time * 0.4 : time; pudU.uHor.value.copy(sky.material.uniforms.hor.value); pudU.uTop.value.copy(sky.material.uniforms.top.value); }
   /* splashing through a puddle */
@@ -7862,9 +7918,30 @@ function rainLate() {
 const wxBtn = (() => { const b = document.createElement('button'); b.id = 'wxBtn'; b.type = 'button'; b.textContent = '🌧'; b.setAttribute('aria-label', 'Byt väder');
   b.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left,0px));top:calc(50% + 92px);width:48px;height:48px;border-radius:50%;border:3px solid #22303c;background:#fffaf0;font-size:22px;line-height:1;box-shadow:0 4px 0 rgba(34,48,60,.25);z-index:30;padding:0';
   const order = ['clear', 'rain', 'heavy', 'mist', 'windy'];
-  b.addEventListener('click', (e) => { e.stopPropagation(); const i = order.indexOf(state.wx.k), k = order[(i + 1) % order.length]; wxSet(k, k === 'clear' ? 120 : 90); delete state.wx.nx; /* dev testing: jump straight to the new weather instead of a slow fade */ rainAmt = k === 'heavy' ? 1 : k === 'rain' ? 0.55 : 0; mistAmt = k === 'mist' ? 1 : 0; windAmt = WX_WIND[k]; fogAmt = clamp((k === 'mist' ? 0.4 : 0) + rainAmt * 0.85, 0, 1); if (raining()) { wet = Math.max(wet, 0.8); RS.gw = 1; } b.textContent = { clear: '🌧', rain: '⛈', heavy: '🌫', mist: '💨', windy: '☀️' }[k]; });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const choices=seasonNow()==='winter' ? ['clear','snow','mist','windy'] : order;
+    previewWeather(choices[(choices.indexOf(state.wx.k)+1)%choices.length]);
+  });
   ['pointerdown', 'touchstart'].forEach((ev) => b.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
   b.hidden = true; document.body.appendChild(b); return b; })();
+
+function surfaceMoisture(dt,out,ice,rainOn,k){
+  wet = rainOn ? Math.min(1, wet + dt * 0.04 * (k === 'heavy' ? 1.6 : 1)) : Math.max(0, wet - dt / 100);
+  RS.gw = rainOn ? Math.min(1, RS.gw + dt * 0.12 * (0.5 + rainAmt)) : Math.max(0, RS.gw - dt / 60);
+  WETU.value = ice ? 0 : RS.gw * (out ? 1 : 0);
+}
+
+function previewWeather(kind,quiet=false){
+  wxSet(kind,kind==='clear'?120:90,quiet);
+  delete state.wx.nx;
+  const k=state.wx.k;
+  rainAmt=k==='heavy'?1:k==='rain'?.55:0;
+  snowAmt=+(k==='snow'); mistAmt=+(k==='mist'); windAmt=WX_WIND[k];
+  fogAmt=weatherFog(dayFrac(),true);
+  if(raining()){ wet=Math.max(wet,.8); RS.gw=1; }
+  wxBtn.textContent={clear:'🌧',rain:'⛈',heavy:'🌫',snow:'🌫',mist:'💨',windy:'☀️'}[k];
+}
 
 function weatherTest() {
   /* weather(kind, seconds, snap): force a spell; snap skips the fade (and lets the snow settle at once) */
@@ -8531,7 +8608,6 @@ if (window.__farmTest && window.__p2) window.__p2.pshot = (k, ang, dist) => { co
 let gfxLv = 1, gfxLow = false, gfxPicked = false; /* gfxLv: 0 light, 1 full, 2 ultra */
 const GFX_NAMES = ['low', 'full', 'ultra'], GFX_ULTRA = { detail: 400, fogNear: 150, fogFar: 300, wxFog: 0.28 };
 try { const v = localStorage.getItem('pips-gfx'), i = GFX_NAMES.indexOf(v); if (i >= 0) { gfxLv = i; gfxLow = i === 0; gfxPicked = localStorage.getItem('pips-gfx-by') === 'hand'; } } catch (e) {}
-const skyFrag = sky.material.fragmentShader;
 function gfxApply() {
   const dpr = window.devicePixelRatio || 1;
   renderer.setPixelRatio(Math.min(dpr, gfxLow || fpsCap === 20 ? 1 : 1.5)); resize();
@@ -8639,6 +8715,8 @@ sky.material = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: 
       }
       gl_FragColor = vec4(col, 1.0);
     }` });
+// Cache the installed cloud shader, after it replaces the initial gradient.
+const skyFrag = sky.material.fragmentShader;
 const SKY_COVER = { clear: 0.3, windy: 0.45, rain: 0.85, heavy: 0.97, mist: 0.75, snow: 0.85 }, SEASON_COVER = { spring: 0.08, summer: -0.08, autumn: 0.15, winter: 0.12 };
 let skyCover = 0.35;
 const _sk = new T.Vector3();
@@ -8651,7 +8729,7 @@ const SUN_BALL = (() => {
   const disk = mk([[0, 255, 252, 230, 1], [0.38, 255, 238, 176, 1], [0.44, 255, 214, 130, 0.75], [0.56, 255, 190, 110, 0.28], [0.8, 255, 170, 90, 0.08], [1, 255, 160, 80, 0]], 16);
   return { disk, d: 90, v: new T.Vector3() };
 })();
-function sunBall() {
+function sunBall(SUN_OFF,nightAmt) {
   const s = SUN_BALL.disk, f = dayFrac(), day = f < 0.64, h = Math.hypot(SUN_OFF.x, SUN_OFF.z) || 1;
   if (inHouse) { s.visible = false; return; }
   const el = Math.atan2(SUN_OFF.y, h) * 180 / Math.PI; /* 18 at the horizon, up to 55 */
@@ -8664,24 +8742,43 @@ function sunBall() {
   if (day) m.color.setRGB(1, 0.92 + 0.08 * Math.min(1, (el - 18) / 20), 0.8 + 0.2 * Math.min(1, (el - 18) / 20)); else m.color.setRGB(0.62, 0.68, 0.85); /* warm when low; the moon is pale blue */
   m.opacity = day ? 1 - sink * sink : 0.55 * nightAmt;
 }
-function skyFrame(dt) {
+function skyHorizon(sky, uniforms) {
   sky.position.copy(cam.position); sky.updateMatrixWorld();
   /* the visible horizon: the steepest line from the camera that still touches the (bent) ground or sea */
   const s = CURVE.u.strength.value, H = cam.position.y + 0.45, back = Math.max(0, cam.position.z - CURVE.u.origin.value.z); let best = -1, bestT = 1e6;
   for (let t = 2; t < 180; t *= 1.04) { const gy = -s * (t - back) * (t - back); const a = (gy - H) / t; if (a > best) { best = a; bestT = t; } }
   CURVE.u.horD.value = s > 0 ? Math.hypot(bestT, H + s * (bestT - back) * (bestT - back)) : 1e6;
   if (s > 0) CURVE.u.horD.value *= 1.22; /* the haze only touches the very edge of the bent world, not the yard in front of it */
-  SKYU.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
+  uniforms.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
+}
+function skyFrame(dt) {
+  skyDomeFrame(dt,sky,SKYU,sun,SUN_OFF,nightAmt,time);
+}
+function skyDomeFrame(dt,sky,SKYU,sun,direction,nightAmt,time) {
+  skyHorizon(sky, SKYU);
   const k = state.wx && state.wx.k, want = clamp((SKY_COVER[k] == null ? 0.35 : SKY_COVER[k]) + (SEASON_COVER[season] || 0), 0.1, 1);
   skyCover += (want - skyCover) * Math.min(1, dt * 0.15); SKYU.uCover.value = skyCover;
   const w = 0.012 + 0.05 * (typeof windAmt === 'number' ? windAmt : 0), ang = typeof wxAng === 'number' ? wxAng : 0;
   if (!reduced) { SKYU.uWind.value.x += Math.cos(ang) * w * dt; SKYU.uWind.value.y += Math.sin(ang) * w * dt; }
   SKYU.uNight.value = nightAmt; SKYU.uT.value = time;
   SKYU.uSun.value.copy(_sk.copy(sun.position).sub(sun.target.position)).normalize();
-  sunBall();
+  sunBall(direction,nightAmt);
 }
 
 if (window.__farmTest) window.__sunBall = () => { const s = SUN_BALL.disk, v = s.position.clone().project(cam); return { vis: s.visible, op: +s.material.opacity.toFixed(2), ndc: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(3)], pos: s.position.toArray().map((q) => +q.toFixed(1)), drop: +curveDrop(s.position.x, s.position.z).toFixed(1) }; };
+/* pollen: tiny warm specks drifting in the sunlight round Pip */
+const POL_N = 70, polPos = new Float32Array(POL_N * 3), polS = [];
+for (let i = 0; i < POL_N; i++) polS.push({ x: (hash(i, 71) - 0.5) * 18, z: (hash(i, 73) - 0.5) * 13, y: 0.25 + hash(i, 79) * 2.4, a: hash(i, 83) * 6.28, s: 0.25 + hash(i, 89) * 0.5 });
+const polGeo = new T.BufferGeometry(); polGeo.setAttribute('position', new T.BufferAttribute(polPos, 3));
+const polMat = new T.PointsMaterial({ color: '#fff0b8', size: 0.085, map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
+const pollen = new T.Points(polGeo, polMat); pollen.frustumCulled = false; sc.add(pollen);
+function pollenStep(dt,camFocus,cozyT,warm,heightAt){
+  polMat.opacity = warm * 0.75; pollen.visible = warm > 0.02;
+  if (pollen.visible) { const cx = camFocus.x, cz = camFocus.z, wx = (WIND.x || 0) * (0.3 + WIND.g), wz = (WIND.z || 0) * (0.3 + WIND.g);
+    for (let i = 0; i < POL_N; i++) { const p = polS[i]; p.x += (wx * 0.6 + Math.sin(cozyT * p.s + p.a) * 0.12) * dt; p.z += (wz * 0.6 + Math.cos(cozyT * p.s * 0.8 + p.a) * 0.1) * dt;
+      let x = ((p.x % 18) + 27) % 18 - 9, z = ((p.z % 13) + 19.5) % 13 - 6.5; polPos[i * 3] = cx + x; polPos[i * 3 + 1] = (heightAt ? heightAt(cx+x,cz+z) : 0) + p.y + Math.sin(cozyT * 0.7 * p.s + p.a * 2) * 0.25; polPos[i * 3 + 2] = cz + z; }
+    polGeo.attributes.position.needsUpdate = true; }
+}
 /* ---------- high quality light (rays.js): god rays, bloom, sun shafts, dust motes, lamp halos, golden glow, sharper image ----------
    A third graphics tier above normal. Everything is off unless the quality is 'high', and each effect can be switched on its own.
    Post effects (rays, bloom, glow) render the scene into a multisampled target, then do cheap passes at a quarter of the size
@@ -8766,8 +8863,11 @@ function fxTargets() {
 const FX_CLEAR = { clear: 1, windy: 0.9, snow: 0.45, mist: 0.3, rain: 0.12, heavy: 0 };
 const _fv1 = new T.Vector3(), _fv2 = new T.Vector3();
 function fxLight(dt) {
-  const f = dayFrac(), wk = state.wx && state.wx.k, clear = FX_CLEAR[wk] == null ? 1 : FX_CLEAR[wk];
   const inside = inHouse || inBarn || (typeof inStore !== 'undefined' && inStore);
+  fxLightAt(dt,dayFrac(),state.wx && state.wx.k,inside,nightAmt);
+}
+function fxLightAt(dt,f,wk,inside,nightAmt) {
+  const clear = FX_CLEAR[wk] == null ? 1 : FX_CLEAR[wk];
   const gold = clamp((smoothstep(0.4, 0.58, f) * (1 - smoothstep(0.63, 0.69, f)) + (1 - smoothstep(0.02, 0.1, f)) + smoothstep(0.94, 0.99, f)), 0, 1);
   const sunK = clamp((1 - nightAmt * 1.25) * clear, 0, 1) * (inside ? 0 : 1);
   const ease = Math.min(1, dt * 1.5);
@@ -8780,7 +8880,7 @@ function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return 
    The sun moves now: when it is ahead of the camera the rays come from where it really is, and when it is ahead but high
    above the screen they fade out (the source far above smeared a soft bright column onto the sea) */
 const _fv3 = new T.Vector3(); let fxRayK = 1;
-function fxSource() {
+function fxSource(sun,camFocus) {
   _fv1.copy(camFocus).project(cam); _fv2.copy(sun.position).sub(sun.target.position).normalize().multiplyScalar(2).add(camFocus).project(cam);
   let dx = _fv2.x - _fv1.x; dx = clamp(dx * 3, -1, 1);
   const sd = _fv3.copy(sun.position).sub(sun.target.position).normalize(), fw = cam.getWorldDirection(_fv2);
@@ -8815,14 +8915,14 @@ const shMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
       gl_FragColor = vec4(uCol * across * streak * along * breathe * vFade * uOp, 1.0); }` });
 const shafts = new T.Mesh(shGeo, shMat); shafts.frustumCulled = false; shafts.renderOrder = 3; shafts.visible = false; sc.add(shafts);
 let shCell = '';
-function shPlace() {
+function shPlace(camFocus,heightAt) {
   const cx = Math.round(camFocus.x / SH_CELL), cz = Math.round(camFocus.z / SH_CELL), key = cx + ',' + cz; if (key === shCell) return; shCell = key;
   const aC = shGeo.attributes.aC.array, aW = shGeo.attributes.aW.array; let n = 0;
   for (let dz = -5; dz <= 2 && n < SH_N; dz++) for (let dx = -4; dx <= 4 && n < SH_N; dx++) {
     const gx = cx + dx, gz = cz + dz, h = hash(gx * 13.1 + gz * 71.7, 5.3); if (h > 0.36) continue;
-    const x = (gx + hash(gx, gz + 0.5) - 0.5) * SH_CELL, z = (gz + hash(gz, gx + 1.5) - 0.5) * SH_CELL; if (isleD(x, z) > 0.82) continue; /* well inland: beams by the shore lay soft patches on the sea */
+    const x = (gx + hash(gx, gz + 0.5) - 0.5) * SH_CELL, z = (gz + hash(gz, gx + 1.5) - 0.5) * SH_CELL; const y = heightAt ? heightAt(x,z) : 0; if (heightAt ? !Number.isFinite(y) : isleD(x, z) > 0.82) continue; /* well inland: beams by the shore lay soft patches on the sea */
     const wdt = 0.8 + hash(gx, gz + 7.1) * 1.3, len = 7 + hash(gx + 3.3, gz) * 5, seed = hash(gx + 9.9, gz + 2.2);
-    for (let j = 0; j < 4; j++) { const o = (n * 4 + j) * 3; aC[o] = x; aC[o + 1] = 0; aC[o + 2] = z; aW[o] = wdt; aW[o + 1] = len; aW[o + 2] = seed; } n++;
+    for (let j = 0; j < 4; j++) { const o = (n * 4 + j) * 3; aC[o] = x; aC[o + 1] = y; aC[o + 2] = z; aW[o] = wdt; aW[o + 1] = len; aW[o + 2] = seed; } n++;
   }
   for (let i = n; i < SH_N; i++) for (let j = 0; j < 4; j++) { const o = (i * 4 + j) * 3; aW[o] = 0; aW[o + 1] = 0; }
   shGeo.attributes.aC.needsUpdate = true; shGeo.attributes.aW.needsUpdate = true;
@@ -8839,7 +8939,7 @@ const moMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
     void main(){ const vec3 B = vec3(22.0, 3.6, 18.0);
       vec3 d = position * B + vec3(sin(uT * 0.3 + aS * 30.0) * 0.6 + uWind.x, sin(uT * 0.21 + aS * 17.0) * 0.35 + uT * 0.04 * (aS - 0.3), cos(uT * 0.27 + aS * 23.0) * 0.6 + uWind.y);
       vec3 c = uFocus + vec3(0.0, 0.0, -2.5);
-      vec3 w = vec3(c.x + (fract((d.x - c.x) / B.x + 0.5) - 0.5) * B.x, 0.25 + mod(d.y, B.y), c.z + (fract((d.z - c.z) / B.z + 0.5) - 0.5) * B.z);
+      vec3 w = vec3(c.x + (fract((d.x - c.x) / B.x + 0.5) - 0.5) * B.x, uFocus.y + 0.25 + mod(d.y, B.y), c.z + (fract((d.z - c.z) / B.z + 0.5) - 0.5) * B.z);
       vec3 e = abs(w - c) / (B * 0.5); float edge = 1.0 - smoothstep(0.7, 1.0, max(e.x, e.z));
       w.y -= worldCurveDrop(w);
       vec4 mv = viewMatrix * vec4(w, 1.0);
@@ -8869,8 +8969,11 @@ function dynStep(dt) {
   if (avg > want * 1.12 && DYN.k > 0.75) { DYN.k -= 0.125; DYN.hold = 3; if (DYN.lastUp) DYN.upWait = Math.min(60, DYN.upWait * 2); DYN.lastUp = false; }
   else if (avg < want * 1.03 && DYN.k < 1) { DYN.k += 0.125; DYN.hold = DYN.upWait; DYN.lastUp = true; }
 }
-function fxSharp(on) {
+function fxResolution(on) {
   const top = Math.min(window.devicePixelRatio || 1, on ? (FX.retinaLimit || 2) : fpsCap === 20 ? 1 : 1.5), pr = Math.max(Math.min(1, top), Math.round(top * DYN.k * 8) / 8); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
+}
+function fxSharp(on) {
+  fxResolution(on);
   const sm = on ? Math.max(fxBaseShadow, 1280) : fxBaseShadow; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
 }
 
@@ -8964,15 +9067,16 @@ function evSmoke(dt, src, night) {
 
 /* ----- soft corner shade: vertex colours darkened near the ground and under overhangs, once per geometry ----- */
 const AO = { on: false, done: new WeakSet(), list: [], t: 0 };
-function aoScan() {
+function aoScan(sc,heightAt,accept) {
   sc.updateMatrixWorld();
-  sc.traverse((o) => { if (!o.isMesh || !o.geometry || AO.done.has(o.geometry)) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
+  sc.traverse((o) => { if (!o.isMesh || !o.geometry || AO.done.has(o.geometry) || (accept && !accept(o))) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
     AO.done.add(g); if (!c || !p || !n || c.itemSize !== 3 || o === water || o.material === poolMatW) return;
-    if (!g.boundingBox) g.computeBoundingBox(); { const B = g.boundingBox, hy = B.max.y - B.min.y, hx = Math.max(B.max.x - B.min.x, B.max.z - B.min.z); if (hy < 0.08 || (hx > 3 && hy < 0.6) || hx > 30) return; } /* ground, paths, floors, terrain */
+    if (!g.boundingBox) g.computeBoundingBox(); { const B = g.boundingBox, hy = B.max.y - B.min.y, hx = Math.max(B.max.x - B.min.x, B.max.z - B.min.z); if (hy < 0.08 || (hx > 3 && hy < 0.6) || (!heightAt && hx > 30)) return; } /* ground, paths, floors, terrain */
     o.updateMatrixWorld(); const e = o.matrixWorld.elements, base = new Float32Array(c.array), ao = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wy = e[1] * x + e[5] * y + e[9] * z + e[13];
       const nyw = e[1] * n.getX(i) + e[5] * n.getY(i) + e[9] * n.getZ(i), sy = Math.hypot(e[1], e[5], e[9]) || 1;
-      ao[i] = (0.52 + 0.48 * smoothstep(-0.02, 0.55, wy)) * (1 - 0.35 * Math.max(0, -nyw / sy)); }
+      const floor=heightAt ? heightAt(e[0]*x+e[4]*y+e[8]*z+e[12],e[2]*x+e[6]*y+e[10]*z+e[14]) : 0;
+      ao[i] = (0.52 + 0.48 * smoothstep(-0.02, 0.55, wy-floor)) * (1 - 0.35 * Math.max(0, -nyw / sy)); }
     AO.list.push({ c, base, ao }); if (AO.on) aoApply(AO.list[AO.list.length - 1], true); });
 }
 function aoApply(r, on) { const a = r.c.array; if (on) for (let i = 0; i < r.ao.length; i++) { const k = r.ao[i]; a[i * 3] = r.base[i * 3] * k; a[i * 3 + 1] = r.base[i * 3 + 1] * k; a[i * 3 + 2] = r.base[i * 3 + 2] * k; } else a.set(r.base); r.c.needsUpdate = true; }
@@ -9086,15 +9190,14 @@ if (ground && ground.material) { const gm = ground.material, ob = gm.onBeforeCom
   gm.needsUpdate = true; }
 
 /* ----- every frame ----- */
-function fxWorld(dt) {
-  const k = FX.k, out = !inHouse && !inBarn && !(typeof inStore !== 'undefined' && inStore), top = cam.position.y > 22;
+function fxAmbient(dt,k,out,top,sun,camFocus,time,skyCover,heightAt) {
   /* shafts */
   /* the beams only read as beams when the sun is behind or beside the camera; with the sun ahead (it moves now) they are
      seen end-on as soft bright blobs, and by moonlight they are not wanted at all */
   const shSd = _fv1.copy(sun.position).sub(sun.target.position).setY(0).normalize(), shFw = cam.getWorldDirection(_fv2).setY(0).normalize();
   const shK = k.sun * smoothstep(0.55, 0.9, k.sun) * (1 - smoothstep(-0.25, 0.3, shSd.dot(shFw)));
   const shOn = fxUse('shafts') && out && !top && shK > 0.02; shafts.visible = shOn;
-  if (shOn) { shPlace(); const u = shMat.uniforms; u.uL.value.copy(sun.position).sub(sun.target.position).normalize(); u.uFocus.value.copy(camFocus); u.uT.value = reduced ? 0 : time;
+  if (shOn) { shPlace(camFocus,heightAt); const u = shMat.uniforms; u.uL.value.copy(sun.position).sub(sun.target.position).normalize(); u.uFocus.value.copy(camFocus); u.uT.value = reduced ? 0 : time;
     u.uOp.value = shK * (0.18 + 0.12 * k.gold); u.uCol.value.copy(sun.color).lerp(_fxc.set('#ffd9a0'), 0.4); }
   /* motes */
   const moOn = fxUse('motes') && out && !top && k.sun > 0.55; /* not by moonlight: lone bright specks at night */ motes.visible = moOn;
@@ -9104,9 +9207,13 @@ function fxWorld(dt) {
   const clK = fxUse('clouds') && out ? k.sun : 0; CLOUDU.uCloudK.value = clK * 0.5;
   if (clK > 0) { const cv = typeof skyCover === 'number' ? skyCover : 0.35; CLOUDU.uCloudThr.value = 0.66 - cv * 0.32; const w = 0.004 + 0.012 * (typeof windAmt === 'number' ? windAmt : 0), ang = typeof wxAng === 'number' ? wxAng : 0.6;
     if (!reduced) { CLOUDU.uCloudOff.value.x -= Math.cos(ang) * w * dt; CLOUDU.uCloudOff.value.y -= Math.sin(ang) * w * dt; } }
+}
+function fxWorld(dt) {
+  const k = FX.k, out = !inHouse && !inBarn && !(typeof inStore !== 'undefined' && inStore), top = cam.position.y > 22;
+  fxAmbient(dt,k,out,top,sun,camFocus,time,skyCover);
   /* glints */
   const glOn = fxUse('glints') && out && !top && k.sun > 0.3; glints.visible = glOn;
-  if (glOn) { const u = glMat.uniforms; u.uT.value = reduced ? 0 : time; u.uOp.value = k.sun * (0.9 + 0.5 * k.gold); u.uScale.value = moMat.uniforms.uScale.value || 400; if (!moOn) u.uScale.value = fxSize.y > 0 ? fxSize.y * 0.5 / Math.tan(cam.fov * Math.PI / 360) : 400; u.uFocus.value.copy(camFocus);
+  if (glOn) { const u = glMat.uniforms; u.uT.value = reduced ? 0 : time; u.uOp.value = k.sun * (0.9 + 0.5 * k.gold); u.uScale.value = moMat.uniforms.uScale.value || 400; if (!motes.visible) u.uScale.value = fxSize.y > 0 ? fxSize.y * 0.5 / Math.tan(cam.fov * Math.PI / 360) : 400; u.uFocus.value.copy(camFocus);
     u.uG.value.set(1, pond && pond.water && pond.water.visible ? 1 : 0, fountain && fountain.water && fountain.water.visible ? 1 : 0); u.uCol.value.set('#fff8e6').lerp(_fxc.set('#ffd29a'), k.gold); }
   /* evening details: from late afternoon to morning */
   const evOn = fxUse('evening'), dusk = Math.max(k.night, k.gold * 0.6);
@@ -9127,8 +9234,7 @@ function fxWorld(dt) {
     u.uGH.value = season === 'winter' ? 0.12 : 0.32; grPushers(); }
   if (GR.mesh) GR.mesh.visible = grOn;
   /* soft corner shade */
-  const aoOn = fxUse('ao'); AO.t -= dt; if (aoOn && AO.t <= 0) { AO.t = 3; aoScan(); }
-  if (aoOn !== AO.on) { AO.on = aoOn; AO.list.forEach((r) => aoApply(r, aoOn)); }
+  aoFrame(dt,sc);
   /* halos */
   const hOn = fxUse('halos') && out && k.night > 0.01;
   if (hOn) { haloT -= dt; if (haloT <= 0) { haloT = 1; halos.forEach((s) => { const l = typeof ISLE_BY !== 'undefined' && ISLE_BY[s.userData.lot]; s.visible = !l || !l.meshes || !l.meshes.length || l.meshes.some((m) => m.visible); }); }
@@ -9137,19 +9243,22 @@ function fxWorld(dt) {
 const _fxc = new T.Color();
 function fxRender(dt) {
   dynStep(dt); fxLight(dt); fxSharp(fxUse('sharp')); fxWorld(dt);
+  fxCompose(sc,sun,camFocus);
+}
+function fxCompose(sc,sun,camFocus) {
   renderer.info.autoReset = false; renderer.info.reset();
   const post = fxUse('rays') || fxUse('bloom') || fxUse('grade');
   if (!post) { renderer.setRenderTarget(null); renderer.render(sc, cam); return; }
   fxTargets(); renderer.setRenderTarget(fxMain); renderer.render(sc, cam);
   const k = FX.k, rays = fxUse('rays') && k.sun > 0.02, bloom = fxUse('bloom'), qw = fxA.width, qh = fxA.height;
   if (rays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
-  if (rays) { fxSource(); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
+  if (rays) { fxSource(sun,camFocus); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
   if (bloom) { const u = fxBlur.uniforms; for (let i = 0; i < 2; i++) { const s = 1 + i * 1.6; u.tS.value = fxA.texture; u.uDir.value.set(s / qw, 0); fxPass(fxBlur, fxB); u.tS.value = fxB.texture; u.uDir.value.set(0, s / qh); fxPass(fxBlur, fxA); } }
   const c = fxComp.uniforms; c.tS.value = fxMain.texture; c.tB.value = fxA.texture; c.tR.value = fxR.texture;
   c.uBloom.value = bloom ? (0.8 + 0.1 * k.night + 0.25 * k.gold) * 0.6 : 0; c.uRays.value = rays ? k.sun * smoothstep(0.4, 0.8, k.sun) * fxRayK * (2.2 + 0.8 * k.gold) * 0.55 : 0;
   c.uRayCol.value.copy(sun.color).lerp(_fxc.set('#fff0d0'), 0.35);
   c.uGrade.value = fxUse('grade') ? 1 : 0; c.uGold.value = fxUse('grade') ? k.gold * 0.55 : 0; c.uAsp.value = fxSize.x / fxSize.y;
-  if (!rays) fxSource();
+  if (!rays) fxSource(sun,camFocus);
   fxPass(fxComp, null);
 }
 
@@ -9231,6 +9340,11 @@ function fxBenchFrame(t0) {
 }
 function fxFrame(dt) { const t0 = performance.now(); fxRender(dt); if (FX.bench) fxBenchFrame(t0); }
 if (window.__farmTest) { window.__dyn = DYN; window.__fx = FX; FX.u = fxComp.uniforms; FX.r = fxRays.uniforms; FX.cl = CLOUDU; FX.ren = renderer; FX.EV = EV; FX.AO = AO; FX.GR = GR; FX.awnInfo = () => { const awn = Object.values(FL.awn), out = [], v = new T.Vector3(); sc.traverse((o) => { if (o.isMesh && awn.includes(o.material)) { o.getWorldPosition(v); let ch = []; for (let p = o; p; p = p.parent) ch.push((p.type[0]) + (p.visible ? "" : "!") + (p.frustumCulled ? "" : "f") + (p.layers.mask !== 1 ? "L" : "")); out.push(v.toArray().map((q) => q.toFixed(1)).join(",") + " " + ch.join(">") + " det" + o.matrixWorld.determinant().toFixed(3)); } }); return out; }; }
+
+function aoFrame(dt,scene,heightAt,accept){
+  const aoOn = fxUse('ao'); AO.t -= dt; if (aoOn && AO.t <= 0) { AO.t = heightAt ? Infinity : 3; aoScan(scene,heightAt,accept); }
+  if (aoOn !== AO.on) { AO.on = aoOn; AO.list.forEach((r) => aoApply(r, aoOn)); }
+}
 /* ---------- market guests, sellers and the shopkeeper, second pass: the same animal friends, rounded, felted and outlined ----------
    guestModel still returns one group, so queues, sellers' hats and the shopkeeper's apron attach as before. One merged mesh each. */
 const G2 = { list: [] };
@@ -11049,21 +11163,19 @@ const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{va
   m.needsUpdate=true;
 }
 let woodland=null;
-function woodlandStep() {
-  const open=!inHouse && !inBarn && !inStore && !inCave;
+function islandOutdoorLight(sun,hemi,horizon,open,nightAmt,rainAmt,snowAmt) {
   const day=open?clamp(1-nightAmt*1.6,0,1)*(1-.8*rainAmt-.5*snowAmt):0;
   sun.color.lerp(islandLight.sun,.48*day);
   sun.intensity*=1+.19*day;
   hemi.intensity*=1-.15*day;
   islandLight.fill.value=open && islandFinish.lighting ? .92-.36*nightAmt : 0;
   islandLight.rim.value.copy(sun.color).multiplyScalar(open?.36*sun.intensity:0);
-  if(open) {
-    sky.material.uniforms.hor.value.lerp(islandLight.air,.48*day);
-    sc.background.copy(sky.material.uniforms.hor.value);
-    sc.fog.color.copy(sc.background);
-    sc.fog.near=Math.min(sc.fog.near,(aspect<1?21:15)*(1-.35*fogAmt));
-    sc.fog.far=Math.min(sc.fog.far,72-21*fogAmt);
-  }
+  if(open) horizon.lerp(islandLight.air,.48*day);
+}
+function woodlandStep() {
+  const open=!inHouse && !inBarn && !inStore && !inCave;
+  islandOutdoorLight(sun,hemi,sky.material.uniforms.hor.value,open,nightAmt,rainAmt,snowAmt);
+  if(open) islandAir(sc,sky.material.uniforms.hor.value,fogAmt);
   const enabled=open && gfxLv>0;
   if(!woodland && !enabled) return;
   if(!woodland) { woodland=woodlandInit(); groveAir(woodland); }
@@ -11078,6 +11190,13 @@ function woodlandStep() {
   }
   if(gfxLv===2) groveStep(w);
   else w.lights.visible=w.mist.visible=false;
+}
+function islandAir(sc,horizon,fogAmt,overview=false) {
+  sc.background.copy(horizon);
+  sc.fog.color.copy(sc.background);
+  if(overview) return;
+  sc.fog.near=Math.min(sc.fog.near,(aspect<1?21:15)*(1-.35*fogAmt));
+  sc.fog.far=Math.min(sc.fog.far,72-21*fogAmt);
 }
 /* ---------- the island loop (Leon, 2026-11-25: "finish the game loop") ----------
    Every island has a friend to rescue, a monument that completes it, and a key that opens the next island:
@@ -18392,7 +18511,7 @@ function showStep() { if (!SHOW || SH.built) return; SH.built = 1; try { showBui
       are the edge of the snow.
    2. Snow on everything: the standard material's shader is patched once, so every surface that faces up inside the
       snow map turns white (roofs, boughs, rock tops, the ground), with a noisy edge. Nothing is repainted or rebuilt.
-   3. Deep snow: one sheet of 16,000 triangles follows Pip and is lifted into a soft blanket with drifts. A second small
+   3. Deep snow: one local grid follows Pip and is lifted into a soft blanket with drifts. A second small
       texture remembers where Pip, the dog and the friends have walked; the sheet sinks there, so they plough trails.
       The trails slowly fill in again. Tall grass does not grow where the snow lies. */
 const SNX = { W: 256, TW: 256, TS: 32, box: new T.Vector4(0, 0, 1, 1), map: null, tex: null, trail: null, ttex: null, dirty: false, live: false, lx: null, lz: null, fillT: 0, mapT: 0, key: '', mesh: null, H: 0.2,
@@ -18428,29 +18547,111 @@ if (uSnow > 0.003) {
 `;
   const ob = T.Material.prototype.onBuild; T.Material.prototype.onBuild = function (p, r) { if (ob) ob.call(this, p, r); Object.assign(p.uniforms, this.userData && this.userData.noSnow ? SNX.u0 : SNX.u); };
   /* part 3: the blanket of deep snow that follows Pip */
-  const g = new T.PlaneGeometry(30, 30, 90, 90); g.rotateX(-Math.PI / 2);
-  const m = islandSpecial(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0 }),'snow'); m.userData.noSnow = 1;
-  SNX.lu = { uSlMap: SNX.u.uSnowMap, uSlBox: SNX.u.uSnowBox, uSlTrail: { value: SNX.ttex }, uSlC: { value: new T.Vector3() }, uSlH: { value: SNX.H } };
-  const HGT = 'float slHt(vec2 p, float t) { return (0.55 + 0.9 * slNz(p * 0.45) + 0.25 * slNz(p * 1.9 + 3.0)) * (1.0 - 0.9 * t); }';
-  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, SNX.lu);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSlMap, uSlTrail; uniform vec4 uSlBox; uniform vec3 uSlC; uniform float uSlH; varying vec3 vSlW; varying float vSlM;\nfloat slH1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat slNz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(slH1(i), slH1(i + vec2(1.0, 0.0)), f.x), mix(slH1(i + vec2(0.0, 1.0)), slH1(i + vec2(1.0, 1.0)), f.x), f.y); }\n' + HGT)
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec3 slW = (modelMatrix * vec4(transformed, 1.0)).xyz;\nfloat slM = texture2D(uSlMap, (slW.xz - uSlBox.xy) / uSlBox.zw).g * (1.0 - smoothstep(11.5, 14.0, length(slW.xz - uSlC.xz)));\ntransformed.y = uSlH * smoothstep(0.15, 0.7, slM) * slHt(slW.xz, texture2D(uSlTrail, slW.xz / 32.0).r) - 0.03;\nvSlW = slW; vSlM = slM;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSlTrail; uniform float uSlH; varying vec3 vSlW; varying float vSlM;\n#define slNz snNz\n')
-      .replace('void main() {', HGT + '\nvoid main() {')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (vSlM < 0.12) discard;
-        vec2 slP = vSlW.xz; float slE = 0.11;
-        float slT = texture2D(uSlTrail, slP / 32.0).r, slTx = texture2D(uSlTrail, (slP + vec2(slE, 0.0)) / 32.0).r, slTz = texture2D(uSlTrail, (slP + vec2(0.0, slE)) / 32.0).r;
-        float slH0 = slHt(slP, slT), slHx = slHt(slP + vec2(slE, 0.0), slTx), slHz = slHt(slP + vec2(0.0, slE), slTz);
-        vec3 slN = normalize(vec3(-(slHx - slH0) * uSlH / slE * 1.5, 1.0, -(slHz - slH0) * uSlH / slE * 1.5));
-        vec3 slC = mix(vec3(0.68, 0.77, 0.93), vec3(0.89, 0.92, 0.965), smoothstep(0.7, 1.5, slH0 + 0.9 * slT));
-        slC = mix(slC, vec3(0.66, 0.76, 0.94), slT * 0.7);
-        slC += step(0.992, snH(floor(slP * 55.0))) * 0.16 * (1.0 - slT) * (1.0 - smoothstep(5.0, 13.0, length(vViewPosition)));
-        diffuseColor.rgb = slC;`)
-      .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(slN, 0.0)).xyz);');
+  const m = islandSpecial(new T.MeshStandardMaterial({color:'#ffffff'}),'snow');
+  m.userData.noSnow=1;
+  SNX.lu={uSlTrail:{value:SNX.ttex},uSlC:{value:new T.Vector3()},uSlRange:{value:14}};
+  m.onBeforeCompile=sh=>{
+    if(!cinema.pigment.value) cinema.pigment.value=islandPigment();
+    Object.assign(sh.uniforms,SNX.lu,{uSnowPaint:cinema.pigment,uSnowLight:cinema.light});
+    const vary='varying vec2 vPack; varying vec2 vIce;\n';
+    sh.vertexShader=vary+`attribute vec2 snowPack;
+      uniform sampler2D uSlTrail;
+      uniform vec3 uSlC;
+      uniform float uSlRange;
+    `+islandPatch(sh.vertexShader,'#include <begin_vertex>',`
+      #include <begin_vertex>
+      vIce=(modelMatrix*vec4(position,1.)).xz;
+      // Vary the onset of the fade in world space to break up the ring.
+      float edge=1.-smoothstep(uSlRange-2.5+snowPack.y,uSlRange,length(vIce-uSlC.xz));
+      float press=texture2D(uSlTrail,vIce/32.).r;
+      vPack=vec2(snowPack.x*edge,edge);
+      // Leave a compressed layer over the ground, including the campaign's
+      // 2 cm surface variation. Thin borders still taper into the soil.
+      float lift=vPack.x-.012;
+      transformed.y+=mix(lift,min(lift,.032),press);`);
+    sh.fragmentShader=vary+'uniform sampler2D uSlTrail, uSnowPaint; uniform vec4 uSnowLight;\n'+sh.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        if(vPack.x<.011) discard;
+        vec2 uvIce=vIce/32.;
+        float slT=texture2D(uSlTrail,uvIce).r;
+        vec2 du=vec2(1./256.,0.);
+        vec2 rim=vec2(texture2D(uSlTrail,uvIce+du).r-texture2D(uSlTrail,uvIce-du).r,
+                      texture2D(uSlTrail,uvIce+du.yx).r-texture2D(uSlTrail,uvIce-du.yx).r);
+        // Reuse the prefiltered pigment octaves from grass and sand. Wind
+        // streaks, fine grains and crystal positions stay fixed in world space.
+        vec4 paint=texture2D(uSnowPaint,vIce*.076);
+        vec4 frost=texture2D(uSnowPaint,vec2(vIce.x+.38*vIce.y,vIce.y)*vec2(.11,.29));
+        float high=smoothstep(.08,.35,vPack.x+.05*(paint.g-.5));
+        vec3 snowTint=mix(vec3(.76,.815,.90),vec3(.96,.97,.99),high);
+        snowTint*=1.+.065*(paint.b-.5)+.045*(frost.b-.5)+.07*(frost.a-.5);
+        snowTint=mix(snowTint,vec3(.54,.65,.79),slT*.78);
+        float closeUp=1.-smoothstep(6.,15.,length(vViewPosition));
+        float phase=paint.r*43.+frost.g*17.+${reduced?'0.':'uSnowLight.z*2.4'};
+        float glint=smoothstep(.78,.97,frost.a)*smoothstep(.38,1.,sin(phase));
+        snowTint+=glint*.65*closeUp*(1.-slT)*uSnowLight.x;
+        diffuseColor.rgb=mix(vec3(.84,.88,.95),snowTint,smoothstep(.05,.95,vPack.y));`)
+      .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+        vec2 powder=(frost.gb-.5)*.10*vPack.y*closeUp*(1.-slT);
+        normal=normalize(normal+(viewMatrix*vec4(powder.x,0.,powder.y,0.)).xyz+(viewMatrix*vec4(rim.x,0.,rim.y,0.)).xyz*min(1.25,4.*vPack.x));`);
   };
-  m.customProgramCacheKey = () => 'pipssnow';
-  SNX.mesh = new T.Mesh(g, m); SNX.mesh.frustumCulled = false; SNX.mesh.receiveShadow = true; SNX.mesh.visible = false; sc.add(SNX.mesh);
+  m.customProgramCacheKey=()=> 'island-snow-relief';
+  SNX.mesh=new T.Mesh(new T.PlaneGeometry(0,0),m);
+  SNX.mesh.geometry.setAttribute('snowPack',new T.BufferAttribute(new Float32Array(8),2));
+  SNX.mesh.name='Snow blanket';
+  SNX.mesh.frustumCulled=false;SNX.mesh.receiveShadow=true;SNX.mesh.visible=false;
+  sc.add(SNX.mesh);
+}
+
+// One moving, world-aligned grid. Sculpt long, wind-shaped banks into
+// the same surface as the footprints. No separate objects or extra passes.
+function snxRange(field){
+  return field ? (gfxLv===2?10:7) : (gfxLv===2?12:15);
+}
+function snxWindow(pp,field){
+  const step=field?field.step:(gfxLv===2 ? .25 : 1/3);
+  // One metre beyond the visible radius covers the snapped centre offset.
+  const radius=snxRange(field)+1;
+  const half=Math.floor(radius/step),side=half*2+1;
+  const stride=Math.round(1.6/step);
+  const cx=Math.round(pp.x/(step*stride))*stride,cz=Math.round(pp.z/(step*stride))*stride;
+  SNX.lu.uSlC.value.copy(pp);SNX.lu.uSlRange.value=radius-1;
+  let g=SNX.mesh.geometry;
+  if(g.attributes.position?.count!==side*side){
+    g.dispose();
+    g=SNX.mesh.geometry=new T.PlaneGeometry(1,1,half*2,half*2);
+    g.setAttribute('snowPack',new T.BufferAttribute(new Float32Array(side*side*2),2));
+  } else if(SNX.cx===cx && SNX.cz===cz && SNX.maskVersion===SNX.tex.version) return;
+  SNX.cx=cx;SNX.cz=cz;SNX.maskVersion=SNX.tex.version;
+  const x0=(cx-half)*step,z0=(cz-half)*step;
+  const p=g.attributes.position,pack=g.attributes.snowPack,b=SNX.box,W=SNX.W;
+  for(let j=0,k=0;j<side;j++) for(let i=0;i<side;i++,k++){
+    const x=x0+i*step,z=z0+j*step,y=field?field.at(x,z):0;
+    // Match the GPU's linear filter at texel centres. Clip again at the
+    // actual drawn shore so interpolation never bridges an inlet.
+    const u=(x-b.x)*W/b.z-.5,v=(z-b.y)*W/b.w-.5;
+    const a=Math.floor(u),c=Math.floor(v),du=u-a,dv=v-c,o=4*(c*W+a)+1,D=SNX.map;
+    let depth=0;
+    if(a>=0 && c>=0 && a<W-1 && c<W-1){
+      depth=((D[o]*(1-du)+D[o+4]*du)*(1-dv)+(D[o+4*W]*(1-du)+D[o+4*W+4]*du)*dv)/255;
+      if(depth && !field) depth*=smooth(.32,.89,-drawSdf(x,z));
+    }
+    // Bow long crests across the wind. Vary their height and let them
+    // flatten out into stretches of undisturbed powder between banks.
+    const along=.94*x+.34*z, across=.94*z-.34*x;
+    const bend=Math.sin(.71*along+.37*across);
+    const crest=.5+.5*Math.sin(1.48*across+.86*bend+.62*Math.sin(.53*z));
+    const swell=Math.sin(.81*along-.49*across);
+    const bank=crest*crest*(.56+.36*swell);
+    const height=SNX.H*(.82+.13*bend+.10*swell)+.19*bank;
+    pack.setXY(k,depth*height,.43*bend+.22*swell);
+    p.setXYZ(k,x,y,z);
+  }
+  // Compute smooth normals on the raised surface. Keep the base elevations
+  // in position so the vertex shader can compress the full layer underfoot.
+  for(let k=0;k<p.count;k++) p.setY(k,p.getY(k)+pack.getX(k));
+  g.computeVertexNormals();
+  for(let k=0;k<p.count;k++) p.setY(k,p.getY(k)-pack.getX(k));
+  pack.needsUpdate=p.needsUpdate=true;
 }
 /* where the snow lies (red: on everything; green: where the deep blanket may lie, kept off floors and doorsteps) */
 // Bound the actual nonzero map, including the bilinear filter footprint.
@@ -18458,7 +18659,13 @@ const snxBounds = new T.Box3();
 function snxMap() {
   snxBounds.makeEmpty();
   const W = SNX.W, d = SNX.map, b = SNX.box, feet = LOOK.all.concat(LOOK.feet).filter((f) => !f[5]);
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = b.x + (i + 0.5) / W * b.z, z = b.y + (j + 0.5) / W * b.w, A = areaAt(x, z), on = A && HAS[A.id] && A.biome === 'snow' && !A.cave, o = (j * W + i) * 4;
+  const winter=AREAS.filter(a=>HAS[a.id] && a.biome==='snow' && !a.cave);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = b.x + (i + 0.5) / W * b.z, z = b.y + (j + 0.5) / W * b.w, A = areaAt(x, z), o = (j * W + i) * 4;
+    // The coast can extend beyond the last grid cell. Only extend into
+    // unassigned space, never onto a neighbouring biome.
+    const icy=A ? HAS[A.id] && A.biome==='snow' && !A.cave :
+      winter.some(a=>Math.abs(x-a.cx)<7 && Math.abs(z-a.cz)<7);
+    const on=icy && drawSdf(x,z)<0;
     let deep = on && !mons().tower; /* the star tower's warmth has melted the deep snow (wonders.js) */ if (deep) for (const f of feet) { const u = (x - f[0]) / (f[2] + 0.25), v = (z - f[1]) / (f[3] + 0.25); if (u * u + v * v < 1) { deep = false; break; } }
     const warm = on ? hollowWarm(x, z) : 0; /* the Summer Hollow, and what it thaws (hollow.js) */
     d[o] = on ? Math.round(255 * (1 - warm)) : 0; d[o + 1] = deep && warm < 0.06 ? 255 : 0; d[o + 2] = 0; d[o + 3] = 255;
@@ -18490,12 +18697,19 @@ function snxStamp(x, z, r, amt) {
 const SNX_MAT = MAT.clone(); SNX_MAT.userData = { noSnow: 1 }; SNX_MAT.onBeforeCompile = function (sh, r) { return MAT.onBeforeCompile.call(MAT, sh, r); };
 function snxKeep(g) { if (g && !g.userData.snx) { g.userData.snx = 1; g.traverse((o) => { if (o.isMesh && o.material === MAT) o.material = SNX_MAT; else if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.userData.noSnow) { const base=o.material; o.material = base.clone(); if(base.userData.islandFinish) { o.material.onBeforeCompile=base.onBeforeCompile; o.material.customProgramCacheKey=base.customProgramCacheKey; } o.material.userData = Object.assign({}, o.material.userData, { noSnow: 1 }); } }); } }
 function snxStep(dt) {
-  const pp = pip.position, W = SNX.TW, c = SNX.TS / W, d = SNX.trail;
+  const pp = pip.position;
   SNX.u.uSnow.value = inCave ? 0 : 1;
   SNX.mapT -= dt; if (SNX.mapT <= 0) { SNX.mapT = 1.5; const k = Object.keys(HAS).length + ':' + (LOOK.all.length + LOOK.feet.length) + (mons().tower ? 't' : ''); if (k !== SNX.key) { SNX.key = k; snxMap(); } }
-  const near = !inCave && (snxAt(pp.x, pp.z) || snxAt(pp.x + 13, pp.z) || snxAt(pp.x - 13, pp.z) || snxAt(pp.x, pp.z + 13) || snxAt(pp.x, pp.z - 13) || snxAt(pp.x + 9, pp.z + 9) || snxAt(pp.x - 9, pp.z - 9) || snxAt(pp.x + 9, pp.z - 9) || snxAt(pp.x - 9, pp.z + 9));
+  // Sparse point probes could miss an approaching inlet or corner.
+  const a=snxBounds.min,b=snxBounds.max,r=snxRange();
+  const near=!inCave && a.x<=b.x && pp.x>=a.x-r && pp.x<=b.x+r &&
+    pp.z>=a.z-r && pp.z<=b.z+r;
   SNX.mesh.visible = near; if (!near) return;
-  SNX.mesh.position.set(Math.round(pp.x * 3) / 3, 0, Math.round(pp.z * 3) / 3); SNX.lu.uSlC.value.copy(pp);
+  snxWindow(pp);
+  snxTracks(dt,pp);
+}
+function snxTracks(dt,pp,field){
+  const W=SNX.TW,c=SNX.TS/W,d=SNX.trail;
   /* the trail texture wraps round Pip: wipe the far column or row as it comes round again */
   const cx = Math.floor(pp.x / c), cz = Math.floor(pp.z / c);
   if (SNX.lx == null || Math.abs(cx - SNX.lx) > 64 || Math.abs(cz - SNX.lz) > 64) { d.fill(0); SNX.dirty = true; SNX.live = false; }
@@ -18506,8 +18720,17 @@ function snxStep(dt) {
   const walk = (g, r, amt) => { snxKeep(g); if (!g || !g.visible || Math.abs(g.position.x - pp.x) > 14 || Math.abs(g.position.z - pp.z) > 14) { if (g) g.userData.snP = null; return; }
     const x = g.position.x, z = g.position.z, l = g.userData.snP, d0 = l ? Math.hypot(x - l[0], z - l[1]) : 0, n = l && d0 < 3 ? Math.max(1, Math.ceil(d0 / 0.1)) : 1;
     if (l && d0 < 0.01) return; for (let k = 1; k <= n; k++) snxStamp(l && n > 1 ? l[0] + (x - l[0]) * k / n : x, l && n > 1 ? l[1] + (z - l[1]) * k / n : z, r, amt); g.userData.snP = [x, z]; };
+  if(field){
+    for(const g of [pip,dog.g]){
+      const v=g.position;
+      if(Math.abs(v.y-field.at(v.x,v.z))<.17 && snxAt(v.x,v.z))
+        walk(g,g===pip ? .43 : .26,g===pip?1:.86);
+      else g.userData.snP=null;
+    }
+  } else {
   if (!enSleep && pp.y < 0.3) walk(pip, 0.44, 1); else snxKeep(pip);
   if (typeof dog !== 'undefined' && dog) walk(dog.g, 0.24, 0.85); if (typeof SM !== 'undefined') walk(SM.g, 0.34, 0.85); if (typeof BK !== 'undefined') walk(BK.g, 0.34, 0.85); if (typeof LP !== 'undefined') Object.values(LP.folk).forEach((P) => walk(P.g, 0.34, 0.85));
+  }
   /* fresh snow fills the trails in again */
   SNX.fillT -= dt; if (SNX.fillT <= 0 && SNX.live) { SNX.fillT = 0.5; let any = false; for (let i = 0; i < d.length; i++) if (d[i]) { d[i] = d[i] > 2 ? d[i] - 2 : 0; any = true; } SNX.live = any; SNX.dirty = true; }
   if (SNX.dirty) { SNX.dirty = false; SNX.ttex.needsUpdate = true; }
@@ -18868,7 +19091,7 @@ function m2Page(on) {
   ['pointerdown', 'touchstart'].forEach((ev) => inn.addEventListener(ev, (e) => e.stopPropagation()));
 }
 /* ---------- screen 3: the dev bar shows the frame rate next to the clock, as on the mockup ---------- */
-{ let n = 0, t0 = performance.now(); const cnt = () => { n++; const now = performance.now(); if (now - t0 >= 1000) { M2.fps = Math.round(n * 1000 / (now - t0)); n = 0; t0 = now; } requestAnimationFrame(cnt); }; requestAnimationFrame(cnt);
+{ let n = 0, t0 = performance.now(); const cnt = () => { n++; const now = performance.now(); if (now - t0 >= 1000) { M2.fps = Math.round(n * 1000 / (now - t0)); n = 0; t0 = now; } requestAnimationFrame(cnt); }; if(!terrainPreview) requestAnimationFrame(cnt);
   const st = document.createElement('style'); st.textContent = '.m2bar{width:272px}.m2bar span{min-width:96px;white-space:nowrap}'; document.head.appendChild(st); }
 /* ---------- the upgrade bubble and the hold hammer (Leon, 2026-11-30, board D2 on the HUD canvas) ----------
    At a spot (tent ring, campfire ring, kennel, gear bench, anvil, oven, a village) the card is no longer a box in the
@@ -19334,11 +19557,11 @@ function islandTurf() {
     const dx=x<24?n:x>n-24?-n:0, dy=y<24?n:y>n-24?-n:0;
     for(const a of dx?[0,dx]:[0]) for(const b of dy?[0,dy]:[0]) {
       c.save(); c.translate(x+a,y+b);
-      c.fillStyle='rgba(12,12,12,.42)';
+      c.fillStyle='rgba(12,128,128,.42)';
       c.beginPath(); c.ellipse(0,0,size*.55,size*.21,0,0,Math.PI*2); c.fill();
       for(let j=-1;j<=1;j++) {
         const h=size*(1-.33*Math.abs(j)), tip=lean+j*size*.48;
-        c.fillStyle=j===0?'#dcdcdc':j<0?'#606060':'#acacac';
+        c.fillStyle=j===0?'#dc8044':j<0?'#60269c':'#acda96';
         c.beginPath(); c.moveTo(j*3-2,0); c.quadraticCurveTo(j*4-2,-h*.5,tip,-h);
         c.quadraticCurveTo(j*4+3,-h*.48,j*3+2,0); c.fill();
       }
@@ -19356,9 +19579,9 @@ function islandTurf() {
         c.save(); c.translate(x+dx,y+dy); c.rotate(a);
         for(let l=0;l<3;l++) {
           c.rotate(Math.PI*2/3);
-          c.fillStyle='#414141';
+          c.fillStyle='#418080';
           c.beginPath(); c.arc(0,size,size,0,Math.PI*2); c.fill();
-          c.fillStyle=['#bcbcbc','#989898','#d4d4d4'][l];
+          c.fillStyle=['#bc5187','#989ad2','#d4bb45'][l];
           c.beginPath(); c.arc(0,size*1.25,size*.82,0,Math.PI*2); c.fill();
         }
         c.restore();
@@ -19485,12 +19708,16 @@ function cinemaStep() {
   islandLightStep(day,outside);
   if(!outside) return;
   if(!cinema.check || time>=cinema.check) { cinema.contacts(); cinema.check=time+.25; }
+  cinemaAir(sc,sun,hemi,day);
+}
+function cinemaAir(sc,sun,hemi,day,overview=false){
   hemi.color.lerp(cinema.air,.58*day);
   hemi.groundColor.lerp(cinema.bounce,.55*day);
   hemi.intensity*=1-.19*day;
   sun.intensity*=1+.17*day;
   sc.fog.color.lerp(cinema.haze,.48*day);
   if(islandFinish.lighting) sc.fog.color.lerp(islandStudio.uHorizon.value,.22);
+  if(overview) return;
   sc.fog.near=Math.min(sc.fog.near,aspect<1?18:12.5);
   sc.fog.far=Math.min(sc.fog.far,49);
 }
@@ -19506,7 +19733,7 @@ function islandGrassSetup() {
   const build=grBuild;
   grBuild=function(density) {
     build(density);
-    const mat=GR.mesh.material, compile=mat.onBeforeCompile;
+    const mat=islandSpecial(GR.mesh.material,'grass'), compile=mat.onBeforeCompile;
     // Taper and arc the existing three blades, keeping their seeds and indices.
     const pos=GR.mesh.geometry.attributes.position;
     if(pos && pos.count===15) for(let blade=0;blade<3;blade++) {
@@ -19552,17 +19779,23 @@ function islandGrassSetup() {
     mat.customProgramCacheKey=()=>'islandTurf';
   };
   const world=fxWorld;
-  let previous, seeds, cx, cz, version;
-  fxWorld=function(dt) {
-    world(dt);
+  const update=islandGrassWindow();
+  fxWorld=function(dt){world(dt);update();};
+}
+
+// Both scenes wrap the same seeds. Terraces supply height and colour per root
+// instead of using the campaign's flat road and building mask.
+function islandGrassWindow(root){
+  let previous, seeds, cx, cz, version, range;
+  return function updateGrass() {
     if(!GR.mesh || !GR.mesh.visible) return;
     const g=GR.mesh.geometry, a=g.attributes.aI, focus=GR.u.uGFocus.value;
     const x=Math.round(focus.x*2)*.5, z=Math.round(focus.z*2)*.5;
     if(previous!==g) {
       previous=g; seeds=a.array.slice(); a.setUsage(T.DynamicDrawUsage); version=-1;
     }
-    if(cx===x && cz===z && version===GR.tex.version) return;
-    cx=x; cz=z; version=GR.tex.version;
+    if(cx===x && cz===z && version===GR.tex.version && range===GR.u.uGFade.value.y) return;
+    range=GR.u.uGFade.value.y; cx=x; cz=z; version=GR.tex.version;
     const L=GR.L, W=GR.W, H=GR.H, data=GR.tex.image.data, reach=GR.u.uGFade.value.y+.42;
     let count=0;
     for(let i=0;i<seeds.length;i+=4) {
@@ -19572,15 +19805,23 @@ function islandGrassSetup() {
       const limit=Math.min(reach,6.22+12.8*(rank-Math.floor(rank)));
       if(dx*dx+dz*dz>limit*limit) continue;
       const wx=x+dx, wz=z+dz;
-      const u=Math.floor((wx-GRX0)*W/GRW-.5), v=Math.floor((wz-GRZ0)*H/GRH-.5);
-      if(u<0 || v<0 || u>=W-1 || v>=H-1) continue;
-      const k=(u+v*W)*4+3;
-      if(!(data[k] || data[k+4] || data[k+4*W] || data[k+4*W+4])) continue;
-      if(wx*wx+wz*wz<3.86) continue;
+      if(root){
+        if(!root(wx,wz,count)) continue;
+      }else{
+        const u=Math.floor((wx-GRX0)*W/GRW-.5), v=Math.floor((wz-GRZ0)*H/GRH-.5);
+        if(u<0 || v<0 || u>=W-1 || v>=H-1) continue;
+        const k=(u+v*W)*4+3;
+        if(!(data[k] || data[k+4] || data[k+4*W] || data[k+4*W+4])) continue;
+        if(wx*wx+wz*wz<3.86) continue;
+      }
       const j=4*count++;
       for(let b=0;b<4;b++) a.array[j+b]=seeds[i+b];
     }
     g.instanceCount=count;
+    if(root && count){
+      const attr=g.attributes.aRoot;
+      attr.updateRange.count=count*4;attr.needsUpdate=true;
+    }
     if(count) { a.updateRange.count=count*4; a.needsUpdate=true; }
   };
 }
@@ -19836,27 +20077,10 @@ function sandDetailTex() {
   const t = new T.DataTexture(D, N, N, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t;
 }
-if (sandOn) {
-  const [x0, z0, w, h] = SAND.box, W = Math.round(w * SAND.ppm), H = Math.round(h * SAND.ppm);
-  SAND.tex = new T.DataTexture(new Uint8Array(W * H * 4), W, H, T.RGBAFormat);
-  SAND.tex.magFilter = SAND.tex.minFilter = T.LinearFilter; SAND.tex.generateMipmaps = false; SAND.tex.flipY = false;
-  SAND.u.uSand.value = SAND.tex; SAND.u.uSandDet.value = sandDetailTex(); SAND.u.uSandBox.value.set(x0, z0, w, h);
-  const gm = ground.material, prev = gm.onBeforeCompile;
-  gm.onBeforeCompile = (sh, r) => {
-    prev(sh, r); Object.assign(sh.uniforms, SAND.u); sh.uniforms.uSandFilm = islandCoats ? islandFilm : { value: new T.Vector2(0, 0) };
-    const at = '#include <roughnessmap_fragment>';
-    if (sh.fragmentShader.indexOf(at) < 0 || sh.fragmentShader.indexOf('uniform sampler2D uPigment') < 0 || sh.fragmentShader.indexOf('varying vec2 vGw') < 0) { console.warn('sand: ground shader changed, lagoon sand left as it was'); return; }
-    sh.vertexShader = 'varying float vSandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSandY = position.y;');
-    const nm = '#include <normal_fragment_maps>';
-    if (sh.fragmentShader.indexOf(nm) < 0) { console.warn('sand: ground shader changed (normals)'); return; }
-    sh.fragmentShader = 'uniform sampler2D uSand, uSandDet; uniform vec4 uSandBox; uniform float uSandLv; uniform vec2 uSandFilm; varying float vSandY;\n' + sh.fragmentShader.replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(sandTilt.x, 0., sandTilt.y));\n' + nm).replace(at, at + `
-      vec2 sandTilt = vec2(0.);
-      {
-        vec2 suv = (vGw - uSandBox.xy) / uSandBox.zw;
-        vec4 sm = texture2D(uSand, clamp(suv, 0., 1.)) * step(0., suv.x) * step(suv.x, 1.) * step(0., suv.y) * step(suv.y, 1.);
-        /* only ground whose own colour is sand or shore: not grass (green over red), not snow (bright and grey) */
-        float sGrass = smoothstep(.025, .16, vColor.g - vColor.r), sSnow = smoothstep(.72, .85, dot(vColor, vec3(.3, .55, .15))) * (1. - smoothstep(.06, .14, vColor.r - vColor.b));
-        float lagS = sm.g, poolS = sm.b, sw = max(lagS, poolS) * smoothstep(-.8, -.5, vSandY) * (1. - sGrass) * (1. - sSnow);
+// The map supplies the beach mask and height relative to sea level.
+// Keep the grain, shells, wet edge and normal response identical.
+function sandSurface(){
+  return `
         if (sw > .004) {
           float inl = (sm.r - .25) * 4.;                    /* metres in from the water's edge; below 0 on the cliff */
           vec4 broad = texture2D(uPigment, vGw * .031);      /* r: 8 m swathes, g: 2 m, b: half a metre */
@@ -19911,6 +20135,30 @@ if (sandOn) {
           /* the ripples catch the low sun a little (normal tilt, not on Low) */
           if (uSandLv > .5) sandTilt = vec2(dir.x, dir.y) * cos(dot(vGw, dir) * 8.2 + broad.g * 7.) * (1. - compact) * lagS * sw * .1 + dn * rel * sw * .5;
         }
+`;
+}
+if (sandOn) {
+  const [x0, z0, w, h] = SAND.box, W = Math.round(w * SAND.ppm), H = Math.round(h * SAND.ppm);
+  SAND.tex = new T.DataTexture(new Uint8Array(W * H * 4), W, H, T.RGBAFormat);
+  SAND.tex.magFilter = SAND.tex.minFilter = T.LinearFilter; SAND.tex.generateMipmaps = false; SAND.tex.flipY = false;
+  SAND.u.uSand.value = SAND.tex; SAND.u.uSandDet.value = sandDetailTex(); SAND.u.uSandBox.value.set(x0, z0, w, h);
+  const gm = ground.material, prev = gm.onBeforeCompile;
+  gm.onBeforeCompile = (sh, r) => {
+    prev(sh, r); Object.assign(sh.uniforms, SAND.u); sh.uniforms.uSandFilm = islandCoats ? islandFilm : { value: new T.Vector2(0, 0) };
+    const at = '#include <roughnessmap_fragment>';
+    if (sh.fragmentShader.indexOf(at) < 0 || sh.fragmentShader.indexOf('uniform sampler2D uPigment') < 0 || sh.fragmentShader.indexOf('varying vec2 vGw') < 0) { console.warn('sand: ground shader changed, lagoon sand left as it was'); return; }
+    sh.vertexShader = 'varying float vSandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSandY = position.y;');
+    const nm = '#include <normal_fragment_maps>';
+    if (sh.fragmentShader.indexOf(nm) < 0) { console.warn('sand: ground shader changed (normals)'); return; }
+    sh.fragmentShader = 'uniform sampler2D uSand, uSandDet; uniform vec4 uSandBox; uniform float uSandLv; uniform vec2 uSandFilm; varying float vSandY;\n' + sh.fragmentShader.replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(sandTilt.x, 0., sandTilt.y));\n' + nm).replace(at, at + `
+      vec2 sandTilt = vec2(0.);
+      {
+        vec2 suv = (vGw - uSandBox.xy) / uSandBox.zw;
+        vec4 sm = texture2D(uSand, clamp(suv, 0., 1.)) * step(0., suv.x) * step(suv.x, 1.) * step(0., suv.y) * step(suv.y, 1.);
+        /* only ground whose own colour is sand or shore: not grass (green over red), not snow (bright and grey) */
+        float sGrass = smoothstep(.025, .16, vColor.g - vColor.r), sSnow = smoothstep(.72, .85, dot(vColor, vec3(.3, .55, .15))) * (1. - smoothstep(.06, .14, vColor.r - vColor.b));
+        float lagS = sm.g, poolS = sm.b, sw = max(lagS, poolS) * smoothstep(-.8, -.5, vSandY) * (1. - sGrass) * (1. - sSnow);
+        ${sandSurface()}
       }`);
   };
   gm.needsUpdate = true;
@@ -22803,7 +23051,17 @@ function terrainBlockedOverlay(meadow,obstacles){
 
 // Interpolate the named finishes through each triangle. A whole-triangle
 // wetness switch leaves a sawtooth edge where dirt runs into wet grass.
-function terrainHillsideMaterials(geo,layer,names){
+function terrainHillsideMaterials(geo,layer,names,meadow){
+  const beach=meadow && sandOn;
+  if(beach){
+    const p=geo.attributes.position, shore=new Float32Array(layer.length*2);
+    for(let i=0;i<layer.length;i++){
+      const d=-terrainShore(meadow,p.getX(i),p.getZ(i));
+      shore[i*2]=d;
+      shore[i*2+1]=layer[i]===2 && d<5 && p.getY(i)<1.6 ? 1:0;
+    }
+    geo.setAttribute('beach',new T.BufferAttribute(shore,2));
+  }
   const film=new Float32Array(layer.length*4);
   if(islandCoats){
     for(let i=0;i<layer.length;i++){
@@ -22816,7 +23074,7 @@ function terrainHillsideMaterials(geo,layer,names){
     if(!islandCoats) return islandScatterFinish(name);
     const m=islandSpecial(MAT.clone(),name);
     m.color.setScalar(1);
-    m.customProgramCacheKey=()=> 'hillside-bank';
+    m.customProgramCacheKey=()=> 'hillside-bank'+(meadow?'-turf':'')+(beach?'-beach':'');
     m.onBeforeCompile=sh=>{
       sh.uniforms.uRainFilm=islandFilm;
       const vary='varying vec4 vBank; varying vec3 vHill;\n';
@@ -22826,7 +23084,7 @@ function terrainHillsideMaterials(geo,layer,names){
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=vBank.x-uRainFilm.x*vBank.y;')
         .replace('#include <color_fragment>',`
           #include <color_fragment>
-          diffuseColor.rgb*=1.-uRainFilm.x*vBank.z;
+          diffuseColor.rgb*=1.-uRainFilm.x*vBank.z${beach?'*(1.-vBeach.y)':''};
         `);
       if(!islandCinema) return;
       sh.uniforms.uTurf=cinema.turf;
@@ -22835,7 +23093,8 @@ function terrainHillsideMaterials(geo,layer,names){
         .replace('#include <color_fragment>',`
           #include <color_fragment>
           vec3 wash=texture2D(uPigment,vHill.xz*.08).rgb;
-          float tuft=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).r-.5;
+          vec3 stroke=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).rgb;
+          float tuft=stroke.r-.5;
           float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
           diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
           // Sample in the plane of the bank to keep grain round on steep cuts.
@@ -22849,6 +23108,31 @@ function terrainHillsideMaterials(geo,layer,names){
             -.16*(1.-smoothstep(.0,.09,bed))-.115*(1.-smoothstep(.0,.075,panel));
           diffuseColor.rgb*=mix(vec3(1.),vec3(shade,shade*.97,shade*.91),vBank.w);
         `);
+      if(!meadow) return;
+      const nm='#include <normal_fragment_maps>';
+      sh.fragmentShader=islandPatch(sh.fragmentShader,nm,`
+        vec2 turfTilt=(stroke.gb-vec2(128./255.))*lawn*1.25;
+        normal=normalize(normal+mat3(viewMatrix)*vec3(turfTilt.x,0.,turfTilt.y));
+        ${nm}`);
+      if(!beach) return;
+      sh.uniforms.uSandDet=SAND.u.uSandDet;
+      sh.uniforms.uSandLv={value:gfxLv};
+      sh.uniforms.uSandFilm=islandFilm;
+      const at='#include <begin_vertex>', rm='roughnessFactor=vBank.x-uRainFilm.x*vBank.y;';
+      sh.vertexShader='attribute vec2 beach; varying vec2 vBeach;\n'+
+        islandPatch(sh.vertexShader,at,at+'\n vBeach=beach;');
+      sh.fragmentShader='varying vec2 vBeach; uniform sampler2D uSandDet; uniform float uSandLv; uniform vec2 uSandFilm;\n'+
+        islandPatch(sh.fragmentShader,rm,rm+`
+          vec2 sandTilt=vec2(0.);
+          {
+            vec2 vGw=vHill.xz;
+            float vSandY=vHill.y-(${meadow.sea})-.45;
+            float sw=vBeach.y,lagS=sw,poolS=0.;
+            vec4 sm=vec4(.25+.25*vBeach.x,sw,0.,1.);
+            ${sandSurface()}
+          }`);
+      sh.fragmentShader=islandPatch(sh.fragmentShader,nm,
+        'normal=normalize(normal+mat3(viewMatrix)*vec3(sandTilt.x,0.,sandTilt.y));\n'+nm);
     };
     return m;
   });
@@ -22859,7 +23143,7 @@ function terrainHillsideMaterials(geo,layer,names){
 function terrainWaterLight(bank,level,impacts,backdrop){
   if(gfxLow || !islandCinema || !islandCoats || !islandFinish.lighting ||
      new URLSearchParams(location.search).get('waterLight')==='previous') return null;
-  const clock={value:0}, sky={value:backdrop}, rain=islandFilm;
+  const clock={value:0}, sky={value:backdrop}, rain={value:0};
   const crest=new T.Color('#83e1d7'), tint={value:crest};
   function splash(x,z){
     let s=0;
@@ -22894,7 +23178,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
           (sheet?'position.xy':'position.xz')+','+(river||pool?'waterRim':'0.')+');');
       const light='#include <aomap_fragment>';
       sh.fragmentShader=v+`uniform float uWaterClock;
-        uniform vec2 uWaterWeather;
+        uniform float uWaterWeather;
         uniform vec3 uWaterSky,uWaterTint;
         uniform sampler2D uWaterPattern;
       `+islandPatch(sh.fragmentShader,light,light+`
@@ -22906,7 +23190,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
           ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;
         float flicker=smoothstep(.62,.81,flow.g*.56+wave.g*.44);
         float skyAmount=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-        float sunAmount=1.-.72*uWaterWeather.x;
+        float sunAmount=mix(.12,1.,uIslandLight.x)*(1.-.24*uWaterWeather);
         // Keep sky colour at grazing angles and preserve the deeper blue below.
         vec3 skyWash=uWaterSky*vec3(.46,.79,1.)*(.012+.14*skyAmount*skyAmount+.05*flow.r);
         float froth=${sheet?'smoothstep(.65,.92,flow.g)*.26':
@@ -22966,7 +23250,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
       };
     }
   }
-  return {surface,receive,clock,tint,tick(time){clock.value=reduced?0:time;}};
+  return {surface,receive,clock,tint,tick(time){rain.value=rainAmt;clock.value=reduced?0:time;}};
 }
 // Twin Falls. The beach is zero. Both tributaries empty into the same river.
 // The lower passage and the summit deliberately share a horizontal footprint.
@@ -23020,12 +23304,9 @@ function terrainTerraces(discovery=false,world=null){
       const side=Math.abs(x-f.x)-(.58*f.w+.11*Math.cos(3*z));
       const d=Math.min(bank(x,z),z<channel(x)?Math.min(pool-1,side):100);
       const shallow=Math.max(1-smooth(.79,1.65,ford(x)+.13*Math.sin(5*z+x)+.09*Math.sin(8*x-3*z)),x>0?1-smooth(.5,1.2,z):0);
-      if(discovery && z>1){
-        const lip=(1-smooth(.06,.46,d))*smooth(-.02,.16,d);
-        y+=.29*lip*(1-shallow);
-      }
       const bed=water-.16-.87*(1-shallow)*(1-smooth(-.59,0,d));
-      y+=(bed-y)*(1-smooth(-.14,.36,d))*smooth(front+.42,front+.76,z);
+      const cut=discovery ? riverBankHeight(y,d,shallow,water) : y+(bed-y)*(1-smooth(-.14,.36,d));
+      y+=(cut-y)*smooth(front+.42,front+.76,z);
     }
     if(world) y=world.shape(x,z,y);
     return y+(-1.28-y)*smooth(-1.3,.5,e);
@@ -23072,8 +23353,8 @@ function terrainTerraces(discovery=false,world=null){
         c.lerp(new T.Color('#bda274'),1-smooth(-.2,.35,d));
         return 2;
       }
-      c.lerp(new T.Color('#b46c3c'),1-smooth(-.04,.21,d));
-      if(d<-.34) c.set('#154863');
+      c.lerp(new T.Color('#ae8758'),1-smooth(-.14,.48,d))
+        .lerp(new T.Color('#245d67'),1-smooth(-.86,-.04,d));
       return d<.12?1:0;
     }
     if(((!world || Math.abs(x)<9 && e< -5) && z<5.2 && z>front+.45 && y<1.96) || (a>.4 && feeder(f,x,z)<.14)){
@@ -23219,7 +23500,10 @@ function terrainTerraces(discovery=false,world=null){
     steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && ford(x)<.9?1:0);
   }
   function install(ground,grass){
-    for(const m of [...ground.material,grass.material]){
+    // Instanced roots use world positions and are hidden on cave entry.
+    const materials=ground.material.slice();
+    if(!grass.geometry.isInstancedBufferGeometry) materials.push(grass.material);
+    for(const m of materials){
       const original=m.onBeforeCompile,key=m.customProgramCacheKey();
       m.customProgramCacheKey=()=>key+(discovery?'-portal':'-cave');
       m.onBeforeCompile=sh=>{
@@ -23246,7 +23530,7 @@ function terrainTerraces(discovery=false,world=null){
     if(steps) steps.tick(p,q,dt);
     clock(time,open);
   }
-  return {terraces:true,hybrid:true,headwater,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
+  return {terraces:true,hybrid:true,headwater,bank,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
     get optics(){return optics;},get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
@@ -23271,6 +23555,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
         .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.a*=vAlpha;');
     };
     const mesh=new T.Mesh(g,material);mesh.receiveShadow=!gfxLow;mesh.renderOrder=fall?2:1;
+    material.userData.noSnow=1;
     if(optics) optics.surface(mesh,kind);
     parent.add(mesh);return mesh;
   }
@@ -23585,6 +23870,14 @@ function terrainReach(){
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
+// One monotone cross-section through the waterline. The old raised lip
+// was narrower than a grid diagonal and aliased into a row of teeth.
+function riverBankHeight(y,d,shallow,level){
+  const deep=1-shallow;
+  const bed=level-.16-.91*deep*(1-smooth(-1.04,.12,d));
+  const shoulder=.065*deep*smooth(-.2,.45,d)*(1-smooth(.45,1.05,d));
+  return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
+}
 function northwestMap(){
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
@@ -23623,9 +23916,7 @@ function northwestMap(){
       const high=1.5*(1-smooth(.34,1,hill))+.83*(1-smooth(.3,1,knoll));
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       const wade=1-smooth(.8,1.36,ford(x));
-      y+=.29*(1-wade)*smooth(-.06,.2,d)*(1-smooth(.2,.52,d));
-      const bed=1.75-.91*(1-wade)*(1-smooth(-.52,0,d));
-      y+=(bed-y)*(1-smooth(-.13,.37,d));
+      y=riverBankHeight(y,d,wade,1.91);
     }
     return y+(Math.min(y-2.17,.03)-y)*s;
   }
@@ -23643,6 +23934,7 @@ function northwestMap(){
     }
     g.setIndex(ix);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const river=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity:.72,side:T.DoubleSide}));
+    river.material.userData.noSnow=1;
     if(m.optics) m.optics.surface(river,'river');
     river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);m.riverMesh=river;
     const bridge=terrainBridge(2.025),deck=bridge.build(scene).mesh;
@@ -23885,8 +24177,125 @@ function terrainTreeView(trees,p,eye,overview,dt){
   }
 }
 
+// The lab has its own loop. Feed the campaign clump shader roots from the
+// height mesh. No global road texture, flat plaza exclusion or second grass pass.
+function terrainGrass(scene,meadow,layer,col) {
+  const f=meadow.field, stride=f.nx+1, mask=new Uint8Array(layer.length);
+  for(let i=0;i<layer.length;i++){
+    if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
+    const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
+    if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
+       meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
+    if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
+    if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
+    mask[i]=1;
+  }
+  // Allocate the largest window once. Range changes only compact its seeds.
+  GR.L=34;
+  grBuild(gfxLv===2?32:16);
+  const mesh=GR.mesh,g=mesh.geometry,u=GR.u,mat=mesh.material;
+  const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
+  g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
+  const base=mat.onBeforeCompile;
+  mat.customProgramCacheKey=()=> 'islandTurfSlope';
+  mat.onBeforeCompile=sh=>{
+    base(sh);
+    const src=sh.vertexShader, start=src.indexOf('vec2 guv ='),end=src.indexOf('float endDist=',start);
+    if(start<0 || end<0) throw Error('Terrain grass root shader changed');
+    sh.vertexShader='attribute vec4 aRoot;\n'+src.slice(0,start)+`
+      vec3 patchPaint=texture2D(uPigment,groot*.076).rgb;
+      float growth=meadowGrowth(patchPaint),gd=1.;
+      `+src.slice(end);
+    sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
+    sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
+  };
+  mesh.name='Meadow';scene.add(mesh);
+  const update=islandGrassWindow((x,z,k)=>{
+    const i=Math.floor((x-f.x0)/f.step),j=Math.floor((z-f.z0)/f.step);
+    if(i<0 || j<0 || i>=f.nx || j>=f.nz) return false;
+    const n=i+j*stride;
+    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])) return false;
+    roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
+    return true;
+  });
+  const sizes=Object.keys(GR_SIZES).map(Number);
+  let size=grSize;
+  function select(n){
+    size=n;
+    u.uGFade.value.fromArray(GR_SIZES[n]);
+  }
+  select(size);
+  function frame(p,q,elapsed,hidden){
+    mesh.visible=!hidden;
+    if(hidden) return;
+    u.uGFocus.value.copy(p);
+    u.uGH.value=.27;
+    u.uGT.value=reduced?0:elapsed;
+    u.uGWind.value.set(WIND.x,WIND.z).normalize().multiplyScalar(reduced?0:.25+.55*(.25+.75*WIND.g));
+    GR.push[0].set(p.x,p.z,.55,1);GR.push[1].set(q.x,q.z,.4,1);
+    update();
+  }
+  return {mesh,frame,get size(){return size;},next(){select(sizes[(sizes.indexOf(size)+1)%sizes.length]);}};
+}
+
+// The beach descends over [-1.3, .5] in terrainTerraces. Its zero-height
+// sand meets the sea about .8 m inside the contour. Keep both passes aligned.
+function terrainShore(meadow,x,z){
+  return meadow.edge(x,z)+.8;
+}
+
+// The campaign owns the wave shader. Only coast data and time belong to this map.
+function terrainOcean(mesh,meadow){
+  // Sample just the map and its shallow shelf. Outside it clamped texels
+  // are deep water. The campaign shore map also includes all future regions.
+  const f=meadow.field,span=Math.max(f.nx,f.nz)*f.step+2*(SEA.far+2);
+  const cx=f.x0+f.nx*f.step*.5,cz=f.z0+f.nz*f.step*.5;
+  const n=Math.ceil(span*4), pixels=new Uint8Array(n*n*4);
+  function outlet(x,z,d){
+    return meadow.world && d<2 ? (1-smooth(-.2,.7,meadow.world.bank(x,z)))*(1-smooth(0,2,d)) : 0;
+  }
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    const x=cx+((i+.5)/n-.5)*span,z=cz+((j+.5)/n-.5)*span;
+    const d=terrainShore(meadow,x,z),k=4*(j*n+i);
+    pixels[k]=Math.round(255*clamp(d/SEA.far,0,1));
+    pixels[k+1]=Math.round(255*clamp(1+d*.65,0,1)*(1-outlet(x,z,d)));
+  }
+  // Fade the offshore displacement before it can poke through a ford.
+  const pos=mesh.geometry.attributes.position,swell=new Float32Array(pos.count);
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),d=terrainShore(meadow,x,z);
+    swell[i]=smooth(-1.3,1.9,d)*(1-outlet(x,z,d));
+  }
+  mesh.geometry.setAttribute('swell',new T.BufferAttribute(swell,1));
+  const map=new T.DataTexture(pixels,n,n,T.RGBAFormat);
+  map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  const uniforms={uShore:{value:map},uSeaT:{value:0},uSeaAmp:{value:1},uSeaChop:{value:0},
+    uSeaLag:{value:0},uSeaHole:{value:new T.Vector4()},uSeaFoam:{value:1},uSeaSpec:{value:1}};
+  const m=mesh.material;
+  m.customProgramCacheKey=()=> 'terrainReef';
+  m.onBeforeCompile=(sh,r)=>{
+    water.material.onBeforeCompile(sh,r);
+    if(!sh.uniforms.uShore || !sh.uniforms.uSeaT) throw Error('Campaign waves unavailable');
+    Object.assign(sh.uniforms,uniforms);
+    sh.uniforms.uSurfBox={value:new T.Vector3(cx,cz,span)};
+    sh.vertexShader='attribute float swell;\n'+islandPatch(sh.vertexShader,
+      'vec4 seaAmp = vec4(', 'vec4 seaAmp = swell * vec4(');
+    sh.fragmentShader='uniform vec3 uSurfBox;\n'+islandPatch(sh.fragmentShader,
+      'p / '+SEAW.toFixed(1)+' + 0.5','(p-uSurfBox.xy)/uSurfBox.z + .5');
+    sh.fragmentShader=islandPatch(sh.fragmentShader,'* uSeaFoam *','* uSeaFoam * sht.g *');
+  };
+  mesh.receiveShadow=true;
+  return dt=>{
+    if(!reduced) uniforms.uSeaT.value+=dt;
+    const day=cinema.light.value.x;
+    uniforms.uSeaSpec.value=.1+.9*day;
+    uniforms.uSeaChop.value=(gfxLv===2?1:.7)*(.48+.52*day);
+  };
+}
+
 function terrainScene(meadow) {
   const {field:f,edge,distance,ledge,face,stream,valley,comparison}=meadow, scene=new T.Scene();
+  const leafStart=leafs.length, shadeTargets=new Set();
   scene.background=new T.Color('#bfe9ef');
   scene.fog=new T.Fog('#d4efeb',19,43);
   const light=new T.DirectionalLight('#fff0d6',1.22);
@@ -23949,12 +24358,16 @@ function terrainScene(meadow) {
   for(let i=0;i<ix.length;i+=3) bins[layer[ix[i]]].push(ix[i],ix[i+1],ix[i+2]);
   let start=0;
   bins.forEach((b,i)=>{geo.addGroup(start,b.length,i);ix.set(b,start);start+=b.length;});
+  const detailed=meadow.terraces && islandCinema && islandCoats && !gfxLow &&
+    new URLSearchParams(location.search).get('surfaces')!=='previous';
   const names=['grass','soil','sand','stone'];
-  const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
+  const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
-  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery)?160:1,(meadow.reach || meadow.discovery)?160:1).rotateX(-Math.PI/2),
+  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
+  if(meadow.terraces) sea.material.userData.noSnow=1;
+  const ocean=detailed?terrainOcean(sea,meadow):null;
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
   // and fade only the tree between the camera and Pip. Never edit cached coats.
@@ -23963,6 +24376,7 @@ function terrainScene(meadow) {
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
+    if(meadow.terraces) g.traverse(o=>{if(o.isMesh) shadeTargets.add(o);});
     if(meadow.world && r){
       const box=new T.Box3().setFromObject(g);
       trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
@@ -24061,52 +24475,57 @@ function terrainScene(meadow) {
   }
   // Small clumps share one batch. Sample the ground individually on slopes.
   if(meadow.river && !gfxLow) terrainPlants(scene,meadow);
-  const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
-  const verts=[],colors=[],indices=[];
-  for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
-    const far=meadow.world && i%3;
-    const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
-    if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
-    if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
-    if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
-    if(meadow.discovery && meadow.headwater(x,z)) continue;
-    if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
-    if(stream && stream.bank(x,z)<.15) continue;
-    if(meadow.river && meadow.river.approach(x,z)) continue;
-    if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
-    if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
-    if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
-    const y=f.at(x,z), h=.09+.19*hash(i,121);
-    if(lush){
-      const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
-      for(let k=0;k<3;k++){
-        const a=i+k*2.1,dx=Math.sin(a)*.033,dz=Math.cos(a)*.033;
-        const u=x+dz,v=z-dx,t=size*(1-k*.13);
-        const j=verts.length/3;
-        verts.push(u-dx,y-.025,v-dz,u+dx,y-.025,v+dz,
-          u-dx*.65+dz,y+t*.58,v-dz*.65-dx,u+dx*.65+dz,y+t*.58,v+dz*.65-dx,
-          u+dz*3,y+t,v-dx*3);
-        indices.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4);
-        colors.push(.15,.32,.045,.15,.32,.045,.31,.57,.11,.31,.57,.11,.67,.87,.31);
+  const patch=detailed?terrainGrass(scene,meadow,layer,col):null;
+  const grass=patch?patch.mesh:staticGrass();
+  function staticGrass(){
+    const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
+    const verts=[],colors=[],indices=[];
+    for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
+      const far=meadow.world && i%3;
+      const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
+      if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
+      if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
+      if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
+      if(meadow.discovery && meadow.headwater(x,z)) continue;
+      if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
+      if(stream && stream.bank(x,z)<.15) continue;
+      if(meadow.river && meadow.river.approach(x,z)) continue;
+      if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
+      if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
+      if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
+      const y=f.at(x,z), h=.09+.19*hash(i,121);
+      if(lush){
+        const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
+        for(let k=0;k<3;k++){
+          const a=i+k*2.1,dx=Math.sin(a)*.033,dz=Math.cos(a)*.033;
+          const u=x+dz,v=z-dx,t=size*(1-k*.13);
+          const j=verts.length/3;
+          verts.push(u-dx,y-.025,v-dz,u+dx,y-.025,v+dz,
+            u-dx*.65+dz,y+t*.58,v-dz*.65-dx,u+dx*.65+dz,y+t*.58,v+dz*.65-dx,
+            u+dz*3,y+t,v-dx*3);
+          indices.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4);
+          colors.push(.15,.32,.045,.15,.32,.045,.31,.57,.11,.31,.57,.11,.67,.87,.31);
+        }
+        continue;
       }
-      continue;
+      for(let k=0;k<3;k++){
+        const a=i+k*2.1,dx=Math.sin(a)*.045,dz=Math.cos(a)*.045;
+        verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
+        colors.push(.23,.48,.12,.27,.54,.11,.73,.85,.25);
+      }
+      if(i%39===0) {
+        piece(new T.SphereGeometry(.086,5,3).scale(1,.66,1).translate(x,y+h*.81,z),
+          ['#fff6df','#ffca42','#ff8869'][i%5%3],'petal');
+      }
     }
-    for(let k=0;k<3;k++){
-      const a=i+k*2.1,dx=Math.sin(a)*.045,dz=Math.cos(a)*.045;
-      verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
-      colors.push(.23,.48,.12,.27,.54,.11,.73,.85,.25);
-    }
-    if(i%39===0) {
-      piece(new T.SphereGeometry(.086,5,3).scale(1,.66,1).translate(x,y+h*.81,z),
-        ['#fff6df','#ffca42','#ff8869'][i%5%3],'petal');
-    }
+    const blades=new T.BufferGeometry();
+    if(lush) blades.setIndex(indices);
+    blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
+    const grass=new T.Mesh(blades,(comparison || meadow.river)?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
+    grass.receiveShadow=true; scene.add(grass);
+    return grass;
   }
-  const blades=new T.BufferGeometry();
-  if(lush) blades.setIndex(indices);
-  blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
-  blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
-  const grass=new T.Mesh(blades,(comparison || meadow.river)?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
-  grass.receiveShadow=true; scene.add(grass);
   if(meadow.terraces) meadow.install(ground,grass);
   // Register terrain and vegetation before adding water, pickups and actors.
   const sight=valley?terrainSight(scene,f):null;
@@ -24117,7 +24536,129 @@ function terrainScene(meadow) {
     meadow.optics.receive(rocks,true);
   }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
-  return {scene,ground,sea,light,fill,obstacles,falls,sight};
+  const climate=meadow.terraces ? terrainClimate(meadow,layer,col,grass,leafs.slice(leafStart),shadeTargets,rocks) : null;
+  return {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate};
+}
+
+// A lab selects a single campaign biome season. Only repaint on changes.
+// Ground and blade roots read the same colours. Keep the underlying trail,
+// rock, river and sand finishes intact through repeated switches.
+function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
+  const f=meadow.field, original=col.array.slice(), tint=new T.Color();
+  targets.add(rocks);
+  for(const crown of crowns) targets.delete(crown);
+  const accept=o=>targets.has(o);
+  let snowReady=false;
+  function snowMask(){
+    const {W,box,map,tex}=SNX;
+    box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
+    for(let j=0;j<W;j++) for(let i=0;i<W;i++){
+      const x=box.x+(i+.5)*box.z/W,z=box.y+(j+.5)*box.w/W;
+      const water=meadow.world?meadow.world.surface(x,z):meadow.water;
+      const y=f.at(x,z), shore=meadow.edge(x,z);
+      // A low inland hollow is still dry land. Only use the river level
+      // close to its channel. Leave compacted paths readable in the snow.
+      const river=meadow.bank(x,z)<.35 ? smooth(water-.04,water+.08,y) : 1;
+      const coast=shore>-5 ? smooth(meadow.sea,meadow.sea+.28,y) : 1;
+      const trail=.62+.38*smooth(.28,.92,meadow.distance(x,z));
+      const k=4*(j*W+i);
+      map[k]=Math.round(255*river*coast*trail);
+      const bank=smooth(.16,.68,meadow.bank(x,z)),beach=1-smooth(-2.2,-1.3,shore);
+      const shoulder=smooth(.38,1.18,meadow.distance(x,z));
+      map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
+        Math.round(255*river*coast*beach*bank*(.23+.77*shoulder)) : 0;
+    }
+    tex.needsUpdate=true;snowReady=true;
+  }
+  function select(s){
+    zoneSeason=season=s;
+    const paint=ISL.paintSeason(s),winter=s==='winter';
+    paintCrowns(paint,crowns);
+    const fl=FALL[s];fallMat.color.set(fl.c);fallMat.size=fl.size;
+    tint.set(GRASS[paint]);
+    col.array.set(original);
+    if(paint!=='spring') for(let i=0;i<layer.length;i++){
+      if(layer[i]!==0) continue;
+      const blend=.48;
+      col.setXYZ(i,col.getX(i)*(1-blend)+tint.r*blend,col.getY(i)*(1-blend)+tint.g*blend,col.getZ(i)*(1-blend)+tint.b*blend);
+    }
+    col.needsUpdate=true;
+    if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
+    grass.visible=!winter;
+    if(winter && !snowReady) snowMask();
+    if(!winter) {SNX.lx=null;pip.userData.snP=dog.g.userData.snP=null;}
+    previewWeather(ZONE_WX[s][0],true);
+  }
+  function frame(dt,scene,focus,t,inside,overview,night){
+    const out=!inside && !overview && !gfxLow;
+    surfaceMoisture(dt,!inside,season==='winter',raining(),state.wx.k);
+    const film=!inside && !gfxLow ? wet : 0;
+    if(film!==islandFilm.value.x || islandFilm.value.y!==+!gfxLow) islandWeather(film,!gfxLow);
+    SNX.u.uSnow.value=+(season==='winter' && !inside);
+    SNX.mesh.visible=season==='winter' && out;
+    if(SNX.mesh.visible){
+      snxWindow(pip.position,f);
+      snxTracks(dt,pip.position,f);
+    }
+    islandSeasonAir(dt,focus,t,out,night,dayFrac()>.68 && dayFrac()<.95,f.at);
+    falling.position.y=snowPts.position.y=focus.y;
+    seasonalDrift(dt,focus,t,out);
+    weatherSnow(dt,out,focus,t);
+    aoFrame(dt,scene,f.at,accept);
+  }
+  return {select,frame};
+}
+
+// Inspect a fixed time without ticking the campaign or its saves.
+// The cloud material shares the game's shader but has its own uniform values.
+function terrainAtmosphere(scene,light,fill,direction,initial,climate){
+  const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
+  let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
+  const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
+  const u=dome?dome.material.uniforms:T.UniformsUtils.clone(SKYU);
+  if(dome){dome.renderOrder=sky.renderOrder;scene.add(dome);}
+  // The lab boots fresh() with its own save key. The campaign dev bar
+  // and the quick presets drive the same clock, including pause/resume.
+  timeHold=true;
+  state.clock=stops[index][2]*DAY;
+  scene.add(shafts,motes,pollen,falling,snowPts,SNX.mesh);
+  if(dome) scene.add(SUN_BALL.disk);
+  function apply(overview=false,inside=false,t=0){
+    const f=dayFrac(),night=skyPalette(f,u,light,fill);
+    sunArc(f,direction);
+    light.position.copy(light.target.position).addScaledVector(direction,1.6);
+    scene.background.copy(u.hor.value);
+    skyOvercast(u,light,fill,rainAmt,night,scene.background);
+    skyPale(u,light,scene.background,night,snowAmt,mistAmt);
+    islandOutdoorLight(light,fill,u.hor.value,true,night,rainAmt,snowAmt);
+    islandAir(scene,u.hor.value,fogAmt,overview);
+    islandSkyInputs(direction,light.color,u.top.value,u.hor.value);
+    const day=(1-night)*(1-.68*rainAmt-.5*snowAmt);
+    cinema.light.value.set(day,0,reduced?0:t,+!inside);
+    if(islandCinema){
+      islandKeyFill(light,fill,day,f,night,!inside,0);
+      if(!inside) cinemaAir(scene,light,fill,day,overview);
+    }
+    pipLamp.intensity=night*1.1;
+    fxLightAt(1,f,state.wx.k,inside,night);
+    return night;
+  }
+  function frame(dt,focus,overview,inside,t,heightAt){
+    if(!timeHold) state.clock=(state.clock+dt*clockRate())%DAY;
+    if(!gfxLow){dynStep(dt);fxResolution(fxUse('sharp'));}
+    weatherWind(dt,state.wx,t);
+    fogAmt=weatherFog(dayFrac(),!inside);
+    meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside || season==='winter'?0:.3+.7*WIND.g);
+    const night=apply(overview,inside,t);
+    climate.frame(dt,scene,focus,t,inside,overview,night);
+    if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
+    fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
+  }
+  return {apply,frame,get name(){return stops[index][0];},
+    get label(){
+      const f=dayFrac();
+      return stops[f<.075?3:f<.53?0:f<.68?1:2][1];
+    },next(){index=(index+1)%stops.length;state.clock=stops[index][2]*DAY;timeHold=true;}};
 }
 
 function terrainLab() {
@@ -24125,8 +24666,7 @@ function terrainLab() {
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,gfxLow?1:1.5));
-  renderer.shadowMap.enabled=!gfxLow; resize();
+  renderer.shadowMap.enabled=!gfxLow; gfxApply();
   islandSharedFinishes();
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
@@ -24139,7 +24679,7 @@ function terrainLab() {
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
-  let {scene,ground,sea,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
@@ -24217,7 +24757,7 @@ function terrainLab() {
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         if(discovery) pip.rotation.y=Math.PI;
-        const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[33.5,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
@@ -24231,7 +24771,16 @@ function terrainLab() {
     lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate):null;
+  if(climate){
+    climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
+    snxKeep(pip);snxKeep(pup);
+    heatHaze.id='terrainHeat';
+    if(params.has('rain')) previewWeather('heavy',true);
+    rain=raining();
+  }
   function weather() {
+    if(atmosphere) return atmosphere.apply();
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
     if(sight) sight.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
@@ -24264,8 +24813,55 @@ function terrainLab() {
   pressed(nearBtn,close&&!wide);
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
-  const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
+  const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{
+    if(atmosphere) {previewWeather(raining() || snowAmt?'clear':'heavy',true);syncWeather();}
+    else {rain=!rain;weather();pressed(skyBtn,rain);}
+  });
+  function syncWeather(){
+    rain=raining();pressed(skyBtn,rain || snowAmt>0);
+    if(seasonBtn){
+      seasonBtn.textContent=SEASON_SV[season];
+      seasonBtn.setAttribute('aria-label','Byt årstid, nu '+seasonBtn.textContent);
+      skyBtn.setAttribute('aria-label',season==='winter'?'Snöfall':'Regn');
+    }
+  }
+  let seasonBtn=null;
   pressed(skyBtn,rain);
+  let timeBtn=null,updateTimeLabel;
+  if(atmosphere){
+    const label=()=>{
+      timeBtn.textContent=atmosphere.label;
+      timeBtn.setAttribute('aria-label','Byt tid på dygnet, nu '+atmosphere.label);
+    };
+    updateTimeLabel=label;
+    timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();label();});
+    timeBtn.className='terrainTime';label();
+    document.body.classList.add('terrainSky');
+    const dev=document.createElement('button');
+    dev.id='terrainDev';dev.type='button';dev.textContent='DEV';
+    dev.setAttribute('aria-label','Visa utvecklarverktygen');
+    dev.onclick=()=>m2Dev(true);
+    document.body.appendChild(dev);
+    const row=document.createElement('div');
+    seasonBtn=document.createElement('button');seasonBtn.type='button';
+    seasonBtn.id='terrainSeason';
+    seasonBtn.onclick=()=>{
+      climate.select(SEASONS[(SEASONS.indexOf(season)+1)%SEASONS.length]);
+      syncWeather();
+    };
+    row.appendChild(seasonBtn);document.querySelector('.m2bar').appendChild(row);
+    wxBtn.addEventListener('click',syncWeather);
+    syncWeather();
+  }
+  let grassBtn=null;
+  if(patch){
+    const label=()=>{
+      grassBtn.textContent='Gräs '+patch.size;
+      grassBtn.setAttribute('aria-label','Gräsyta '+patch.size+' × '+patch.size+' meter');
+    };
+    grassBtn=control('Gräs','',()=>{patch.next();label();});
+    grassBtn.className='terrainTime terrainGrass';label();
+  }
   function labUrl() {
     const url=new URL(location.href); url.searchParams.set('terrain',flat?'1':'flat');
     for(const [k,on] of [['wide',wide],['rain',rain]]) {
@@ -24423,7 +25019,8 @@ function terrainLab() {
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
   function drawScene(){
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    if(atmosphere) fxCompose(scene,light,focus);
+    else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
     islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
@@ -24624,10 +25221,14 @@ function terrainLab() {
     if(pointer || held.size) goal.copy(p);
     return true;
   }
+  const beamHeight=(x,z)=>{
+    const y=at(x,z);
+    return meadow.edge(x,z)<-2 && y>1.91 ? y : NaN;
+  };
   function tick(dt) {
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
-    if(river || compare || terraces || reach) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
+    if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
     if(moving && vista) followTerraces();
     if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
@@ -24731,8 +25332,11 @@ function terrainLab() {
       } else if(discovery){
         const cave=p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
         const hollow=1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
-        const need=Math.max(.39*cave,.18*hollow);
-        lift+=(need-lift)*(1-Math.exp(-dt*9));
+        // The north beach drops two metres directly behind the camera.
+        // Look over its bank without tilting inland views or river crossings.
+        const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift);
+        lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
         // Clear a ridge immediately, then ease back down to avoid crest jitter.
@@ -24751,6 +25355,12 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(atmosphere) {
+      atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
+    }
+    if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');
+    if(ocean) ocean(dt);
     if(trackSun){
       if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
       else trackSun(focus,sunlight);
@@ -24778,6 +25388,10 @@ function terrainLab() {
       showerGeo.attributes.position.needsUpdate=true;
     }
     drawLab();
+    if(atmosphere){
+      const fps=fpsTick();
+      if(fps!=null) M2.fps=fps;
+    }
   }
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {
@@ -24786,7 +25400,7 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 /* ---------- the big island test: size and fill picker (Leon 2026-12-14) ----------

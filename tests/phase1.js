@@ -5,7 +5,7 @@ const env={T,islandCinema:false,cam:new T.PerspectiveCamera(36,4/3,.5,300),inCav
   fxFrame(){},FX:{},fxRays:{fragmentShader:''},sky:{},curveDrop:(x,z)=>.0135*z*z,
   ground:new T.Mesh(new T.PlaneGeometry()),water:new T.Mesh(new T.PlaneGeometry()),
   SNX:{u:{uSnow:{value:0}},W:8,map:new Uint8Array(256),box:new T.Vector4(-4,-4,8,8),tex:{}},
-  LOOK:{all:[],feet:[]},areaAt:()=>({id:'w',biome:'snow'}),HAS:{},mons:()=>({}),hollowWarm:()=>0,
+  AREAS:[],drawSdf:()=>-1,LOOK:{all:[],feet:[]},areaAt:()=>({id:'w',biome:'snow'}),HAS:{},mons:()=>({}),hollowWarm:()=>0,
   GR:{W:2,H:2,eventMask:true,tex:new T.DataTexture(new Uint8Array(16),2,2)},
   GRX0:-1,GRZ0:-1,GRW:2,GRH:2,HOUSE:{x:50,z:50},isleD:()=>0,smoothstep:()=>0,
   clamp:(x,a,b)=>Math.max(a,Math.min(x,b)),sc:new T.Scene(),hash:()=>0,PAL:{ochre:1,accent:2,seaShallow:3}};

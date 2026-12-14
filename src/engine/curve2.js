@@ -67,6 +67,7 @@ function fpsTick() {
   if (now - fpsT0 < 500) return; const fps = fpsN * 1000 / (now - fpsT0); fpsN = 0; fpsT0 = now;
   if (fpsShow && devOn) { const ri = renderer.info.render; fpsEl.textContent = Math.round(fps) + ' fps  (low ' + Math.round(fpsMin) + ')  cap ' + fpsCap + '\n' + ri.calls + ' draws  ' + Math.round(ri.triangles / 1000) + 'k tris'; fpsEl.classList.toggle('bad', fps < fpsCap * 0.8); }
   fpsMin = 1e9;
+  return Math.round(fps);
 }
 { const row = document.querySelector('#curvePan .row'); if (row) { const l = document.createElement('label'); l.style.cssText = 'margin:0;flex:1'; l.innerHTML = '<input type="checkbox" data-fps> FPS'; row.insertBefore(l, row.children[1]); const c = l.querySelector('input'); c.checked = fpsShow; c.addEventListener('change', () => { fpsShow = c.checked; fpsEl.hidden = !(fpsShow && devOn); try { localStorage.setItem('pips-fpsmeter', fpsShow ? '1' : '0'); } catch (e) {} }); } }
 /* the camera switch in the settings menu: the game's own view, or the second view (CURVE_ALT) */

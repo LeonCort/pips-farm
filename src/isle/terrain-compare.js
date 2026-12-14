@@ -253,7 +253,17 @@ function terrainBlockedOverlay(meadow,obstacles){
 
 // Interpolate the named finishes through each triangle. A whole-triangle
 // wetness switch leaves a sawtooth edge where dirt runs into wet grass.
-function terrainHillsideMaterials(geo,layer,names){
+function terrainHillsideMaterials(geo,layer,names,meadow){
+  const beach=meadow && sandOn;
+  if(beach){
+    const p=geo.attributes.position, shore=new Float32Array(layer.length*2);
+    for(let i=0;i<layer.length;i++){
+      const d=-terrainShore(meadow,p.getX(i),p.getZ(i));
+      shore[i*2]=d;
+      shore[i*2+1]=layer[i]===2 && d<5 && p.getY(i)<1.6 ? 1:0;
+    }
+    geo.setAttribute('beach',new T.BufferAttribute(shore,2));
+  }
   const film=new Float32Array(layer.length*4);
   if(islandCoats){
     for(let i=0;i<layer.length;i++){
@@ -266,7 +276,7 @@ function terrainHillsideMaterials(geo,layer,names){
     if(!islandCoats) return islandScatterFinish(name);
     const m=islandSpecial(MAT.clone(),name);
     m.color.setScalar(1);
-    m.customProgramCacheKey=()=> 'hillside-bank';
+    m.customProgramCacheKey=()=> 'hillside-bank'+(meadow?'-turf':'')+(beach?'-beach':'');
     m.onBeforeCompile=sh=>{
       sh.uniforms.uRainFilm=islandFilm;
       const vary='varying vec4 vBank; varying vec3 vHill;\n';
@@ -276,7 +286,7 @@ function terrainHillsideMaterials(geo,layer,names){
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=vBank.x-uRainFilm.x*vBank.y;')
         .replace('#include <color_fragment>',`
           #include <color_fragment>
-          diffuseColor.rgb*=1.-uRainFilm.x*vBank.z;
+          diffuseColor.rgb*=1.-uRainFilm.x*vBank.z${beach?'*(1.-vBeach.y)':''};
         `);
       if(!islandCinema) return;
       sh.uniforms.uTurf=cinema.turf;
@@ -285,7 +295,8 @@ function terrainHillsideMaterials(geo,layer,names){
         .replace('#include <color_fragment>',`
           #include <color_fragment>
           vec3 wash=texture2D(uPigment,vHill.xz*.08).rgb;
-          float tuft=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).r-.5;
+          vec3 stroke=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).rgb;
+          float tuft=stroke.r-.5;
           float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
           diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
           // Sample in the plane of the bank to keep grain round on steep cuts.
@@ -299,6 +310,31 @@ function terrainHillsideMaterials(geo,layer,names){
             -.16*(1.-smoothstep(.0,.09,bed))-.115*(1.-smoothstep(.0,.075,panel));
           diffuseColor.rgb*=mix(vec3(1.),vec3(shade,shade*.97,shade*.91),vBank.w);
         `);
+      if(!meadow) return;
+      const nm='#include <normal_fragment_maps>';
+      sh.fragmentShader=islandPatch(sh.fragmentShader,nm,`
+        vec2 turfTilt=(stroke.gb-vec2(128./255.))*lawn*1.25;
+        normal=normalize(normal+mat3(viewMatrix)*vec3(turfTilt.x,0.,turfTilt.y));
+        ${nm}`);
+      if(!beach) return;
+      sh.uniforms.uSandDet=SAND.u.uSandDet;
+      sh.uniforms.uSandLv={value:gfxLv};
+      sh.uniforms.uSandFilm=islandFilm;
+      const at='#include <begin_vertex>', rm='roughnessFactor=vBank.x-uRainFilm.x*vBank.y;';
+      sh.vertexShader='attribute vec2 beach; varying vec2 vBeach;\n'+
+        islandPatch(sh.vertexShader,at,at+'\n vBeach=beach;');
+      sh.fragmentShader='varying vec2 vBeach; uniform sampler2D uSandDet; uniform float uSandLv; uniform vec2 uSandFilm;\n'+
+        islandPatch(sh.fragmentShader,rm,rm+`
+          vec2 sandTilt=vec2(0.);
+          {
+            vec2 vGw=vHill.xz;
+            float vSandY=vHill.y-(${meadow.sea})-.45;
+            float sw=vBeach.y,lagS=sw,poolS=0.;
+            vec4 sm=vec4(.25+.25*vBeach.x,sw,0.,1.);
+            ${sandSurface()}
+          }`);
+      sh.fragmentShader=islandPatch(sh.fragmentShader,nm,
+        'normal=normalize(normal+mat3(viewMatrix)*vec3(sandTilt.x,0.,sandTilt.y));\n'+nm);
     };
     return m;
   });

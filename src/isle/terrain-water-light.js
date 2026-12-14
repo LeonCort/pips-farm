@@ -4,7 +4,7 @@
 function terrainWaterLight(bank,level,impacts,backdrop){
   if(gfxLow || !islandCinema || !islandCoats || !islandFinish.lighting ||
      new URLSearchParams(location.search).get('waterLight')==='previous') return null;
-  const clock={value:0}, sky={value:backdrop}, rain=islandFilm;
+  const clock={value:0}, sky={value:backdrop}, rain={value:0};
   const crest=new T.Color('#83e1d7'), tint={value:crest};
   function splash(x,z){
     let s=0;
@@ -39,7 +39,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
           (sheet?'position.xy':'position.xz')+','+(river||pool?'waterRim':'0.')+');');
       const light='#include <aomap_fragment>';
       sh.fragmentShader=v+`uniform float uWaterClock;
-        uniform vec2 uWaterWeather;
+        uniform float uWaterWeather;
         uniform vec3 uWaterSky,uWaterTint;
         uniform sampler2D uWaterPattern;
       `+islandPatch(sh.fragmentShader,light,light+`
@@ -51,7 +51,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
           ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;
         float flicker=smoothstep(.62,.81,flow.g*.56+wave.g*.44);
         float skyAmount=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-        float sunAmount=1.-.72*uWaterWeather.x;
+        float sunAmount=mix(.12,1.,uIslandLight.x)*(1.-.24*uWaterWeather);
         // Keep sky colour at grazing angles and preserve the deeper blue below.
         vec3 skyWash=uWaterSky*vec3(.46,.79,1.)*(.012+.14*skyAmount*skyAmount+.05*flow.r);
         float froth=${sheet?'smoothstep(.65,.92,flow.g)*.26':
@@ -111,5 +111,5 @@ function terrainWaterLight(bank,level,impacts,backdrop){
       };
     }
   }
-  return {surface,receive,clock,tint,tick(time){clock.value=reduced?0:time;}};
+  return {surface,receive,clock,tint,tick(time){rain.value=rainAmt;clock.value=reduced?0:time;}};
 }
