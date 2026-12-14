@@ -11,9 +11,22 @@ return paths from above. Mark what Pip can see before each unlock and what
 becomes reachable afterward. Walk the route in both directions. A child should
 be able to predict the next walkable surface before testing it.
 
-The northwest experiment uses four 8 × 8 regions. Each square spans GS = 4
-world units, so one region spans 32 and the full scene spans 64. Use this grid
-for placement. Author the shore, streams and trails across its boundaries.
+### Island scale
+
+| Unit | Grid | Size |
+| --- | --- | --- |
+| Square | GS = 4 | 4 × 4 m |
+| Area | 3 × 3 squares | 12 × 12 m |
+| Region | 4 × 4 areas = 12 × 12 squares | 48 × 48 m |
+| Island | 2 × 2 regions = 8 × 8 areas = 24 × 24 squares | 96 × 96 m |
+
+Use this scale for new island plans, matching the big-island test in PR #108
+(`?big=8x2`). The Northwest lab still uses four 32 × 32 m quarters on a
+64 × 64 m test map. When resizing, update the terrain and river sampling
+bounds, crossing anchors, camera starts and route tests together. Keep Pip's
+stride and the width of walkable passages in world units.
+
+Author the shore, streams and trails across grid boundaries.
 Gate a connected area at a visible crossing. Test the coastline for bypasses.
 In this preview the western ford is open from the start. The summit flag opens
 the cave bridge and the eastern crossing together until reload. No campaign
@@ -123,3 +136,23 @@ Inspect daylight and rain in portrait and landscape. The guided walk exercises
 the intended route. Also try it without guidance, walk into blocked edges and
 tap near both ends of each bridge. Measure frame times on target devices
 separately from the 60 FPS cap.
+
+
+## Water lighting in the terrain lab
+
+Northwest, Discovery and Twin Falls use `terrainWaterLight` on Full and Ultra.
+Pass the signed bank distance (negative inside), surface elevation at x,z,
+waterfall impact centres and radii, and the scene background colour. Bind each
+unique water mesh as river, pool, source or sheet. Tick once per body. Keep
+the existing transparency mask so Pip can see the recess through the curtain.
+
+Use fixed world-space hillside geometry and merged stone batches as receivers.
+Bake wetness and directional colour return once before bending the world.
+Contact darkens and smooths the existing finish near the waterline. Rain
+fills the remaining dryness. Keep the effect off high ground and non-stone
+props. Rebuild the masks if the channel or water level changes.
+
+Sky colour and two moving samples of the shared pigment texture suggest
+reflections, glints and foam without another camera or render pass. Reduced
+motion freezes the pattern. Low, classic rendering and previous finishes
+skip the effect. Append `&waterLight=previous` for the same view without it.

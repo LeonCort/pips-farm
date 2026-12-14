@@ -312,6 +312,10 @@ function terrainScene(meadow) {
   const sight=valley?terrainSight(scene,f):null;
   const falls=stream && stream.build(scene,f.at,piece,valley && valley.cave);
   const rocks=islandMix(parts,'stone',scene);
+  if(meadow.optics){
+    meadow.optics.receive(ground,false);
+    meadow.optics.receive(rocks,true);
+  }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
   return {scene,ground,light,fill,obstacles,falls,sight};
 }

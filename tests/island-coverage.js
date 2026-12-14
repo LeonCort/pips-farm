@@ -131,7 +131,41 @@ function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);
 assert.equal(fpsCap,60);
+// The compact Northwest fixture predates the 12-square region design.
 assert.equal(m.world.span,8*GS);
+{
+const enabled=requestedLevel!=='low';
+assert.equal(!!m.optics,enabled);
+let receivers=0,rims=0,sheets=0;
+lab.scene.traverse(o=>{
+ if(!o.isMesh) return;
+ const {waterContact,waterRim,coat,position}=o.geometry.attributes;
+ if(waterContact){
+   receivers++;
+   assert(waterContact.normalized && waterContact.itemSize===2);
+   let wet=0,dry=0;
+   for(let i=0;i<position.count;i++){
+     if(waterContact.getX(i)) wet++; else dry++;
+     if(coat && coat.getX(i)!==islandFinishIds.indexOf('stone'))
+       assert.equal(waterContact.getX(i)+waterContact.getY(i),0);
+     if(position.getY(i)>4) assert.equal(waterContact.getX(i)+waterContact.getY(i),0);
+   }
+   assert(wet && dry);
+ }
+ if(waterRim){rims++;assert(waterRim.normalized && waterRim.array.some(x=>x>0));}
+ for(const mat of [].concat(o.material)){
+   const key=mat.customProgramCacheKey();
+   if(!key.includes('-water-') && !key.endsWith('-shore')) continue;
+   const sh={...T.ShaderLib.standard,uniforms:{}};
+   mat.onBeforeCompile(sh);
+   assert.equal(sh.uniforms.uWaterTint,m.optics.tint);
+   if(waterContact) assert(sh.fragmentShader.includes('vWaterContact.x'));
+   else assert.equal(sh.uniforms.uWaterClock,m.optics.clock);
+   if(key.endsWith('-water-sheet')){sheets++;assert(sh.fragmentShader.includes('diffuseColor.a*=vAlpha'));}
+ }
+});
+assert.deepEqual([receivers,rims,sheets],enabled?[2,3,2]:[0,0,0]);
+}
 assert(!m.deck.visible && !m.eastDeck.visible && m.mouth.visible && !m.interior.visible);
 assert(Number.isNaN(m.travel(new T.Vector3(13.6,2,28),16,28)));
 assert(m.wall(0,2.79) && !m.wall(-5,2.79));
