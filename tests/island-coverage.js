@@ -226,6 +226,35 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
    lab.home();foot.set(x,m.field.at(x,z),z);pupFoot.copy(foot);
    lab.focus.copy(foot);lab.goal.copy(foot);
  }
+ // Exercise Three's real light matrix even with the renderer stubbed.
+ const sun=lab.scene.children.find(o=>o.isDirectionalLight);
+ assert.equal(sun.castShadow,requestedLevel!=='low');
+ if(sun.castShadow){
+   const shadow=sun.shadow, direction=new T.Vector3(-14,20,7).normalize();
+   assert.equal(shadow.mapSize.x,requestedLevel==='ultra'?2048:1024);
+   function project(point){
+     sun.updateMatrixWorld();shadow.updateMatrices(sun);
+     return point.clone().applyMatrix4(shadow.matrix);
+   }
+   for(const [x,z] of [[0,43],[16,28],[32,22],[36,-4]]){
+     stand(x,z);advance(1);
+     const centre=project(foot);
+     assert(Math.abs(centre.x-.5)<.01 && Math.abs(centre.y-.5)<.01);
+     assert(centre.z>.2 && centre.z<.8);
+     assert.equal(shadow.camera.right,24);
+   }
+   const point=new T.Vector3(36,2,-4), previous=project(point);
+   stand(36.13,-4);advance(1);
+   const shift=project(point).sub(previous).multiplyScalar(shadow.mapSize.x);
+   for(const v of [shift.x,shift.y]) assert(Math.abs(v-Math.round(v))<1e-6);
+   lab.skyBtn.onclick();assert(islandStudio.uKeyDir.value.distanceTo(direction)<1e-6);lab.skyBtn.onclick();
+   lab.view.onclick();advance(1);
+   for(const x of [m.world.lo,m.world.hi]) for(const z of [m.world.lo,m.world.hi]){
+     const uv=project(new T.Vector3(x,2,z));
+     assert(uv.toArray().every(n=>n>0 && n<1));
+   }
+   lab.view.onclick();advance(1);assert.equal(shadow.camera.right,24);
+ }
  const north=new T.Vector3(-3.4,2,.24),south=new T.Vector3(-3.4,2,5.25);
  // Project the curved far bank into the actual camera, then exercise the
  // registered pointer handlers, including the capture release after a tap.

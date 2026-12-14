@@ -156,3 +156,19 @@ Sky colour and two moving samples of the shared pigment texture suggest
 reflections, glints and foam without another camera or render pass. Reduced
 motion freezes the pattern. Low, classic rendering and previous finishes
 skip the effect. Append `&waterLight=previous` for the same view without it.
+
+## Sun coverage on larger maps
+
+On Full and Ultra, Northwest follows the walking camera focus with a 48 m
+shadow window. This width controls detail independently of region size.
+Translate the light and target together to preserve the sun direction when
+weather changes. Snap the centre along the two shadow camera axes to whole
+texels so slow movement keeps the shadow grid aligned to the ground.
+
+For an overview or fixed vista, centre on the map and allow for the diagonal
+plus height clearance. Return to local coverage when walking. Reuse the same
+1024² Full or 2048² Ultra map. Low keeps the contact blobs only.
+
+Check `&start=east`, `&start=west` and the southern trail in daylight.
+Switch to overview and back, then toggle rain. Look at nearby cast shadows
+and the direction of light on faces. Verify coverage again when resizing.

@@ -44,23 +44,24 @@ function terrainWaterLight(bank,level,impacts,backdrop){
         uniform sampler2D uWaterPattern;
       `+islandPatch(sh.fragmentShader,light,light+`
         // Use the same two filtered noise reads at every camera distance.
-        vec2 st=vWaterCoord.xy*${sheet?'vec2(.55,.085)':'vec2(.092,.34)'};
+        vec2 st=vWaterCoord.xy*${sheet?'vec2(.55,.085)':'vec2(.070,.31)'};
         float phase=uWaterClock;
         vec3 flow=texture2D(uWaterPattern,st+${sheet?'vec2(0.,phase*.09)':'vec2(.013,-.028)*phase'}).rgb;
         vec3 wave=texture2D(uWaterPattern,st*1.41+flow.rg*.046+
           ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;
-        float flicker=smoothstep(.71,.91,flow.g*.56+wave.g*.44);
+        float flicker=smoothstep(.62,.81,flow.g*.56+wave.g*.44);
         float skyAmount=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
         float sunAmount=1.-.72*uWaterWeather.x;
-        vec3 skyWash=uWaterSky*(.06+.29*skyAmount*skyAmount+.14*flow.r);
-        float froth=${sheet?'smoothstep(.59,.87,flow.g)*.43':
+        // Keep sky colour at grazing angles and preserve the deeper blue below.
+        vec3 skyWash=uWaterSky*vec3(.46,.79,1.)*(.012+.14*skyAmount*skyAmount+.05*flow.r);
+        float froth=${sheet?'smoothstep(.65,.92,flow.g)*.26':
           pool?'vWaterCoord.z*smoothstep(.29,.83,wave.g)*.68':
           river?'vWaterCoord.z*smoothstep(.39,.73,flow.g)*.45':'0.'};
-        float waterShade=1.+.42*(wave.r-.5)+.22*(flow.g-.5);
+        float waterShade=1.-.12*sunAmount+.57*(wave.r-.5)+.32*(flow.g-.5);
         reflectedLight.directDiffuse*=waterShade;
         reflectedLight.indirectDiffuse*=waterShade;
         reflectedLight.indirectSpecular+=skyWash*(.42+.58*sunAmount)
-          +uWaterTint*(froth+flicker*.86)*sunAmount;
+          +uWaterTint*(froth+flicker*.75)*sunAmount;
       `);
     };
     return mesh;

@@ -320,6 +320,34 @@ function terrainScene(meadow) {
   return {scene,ground,light,fill,obstacles,falls,sight};
 }
 
+// Keep the walking view detailed as a map grows. Snap the shadow centre in
+// the sun's coordinate system so a slow walk doesn't slide the texel grid.
+function terrainSunWindow(light,world){
+  const camera=light.shadow.camera, sun=light.position.clone().normalize();
+  const right=new T.Vector3().crossVectors(camera.up,sun).normalize();
+  const up=new T.Vector3().crossVectors(sun,right);
+  const target=light.target.position, centre=new T.Vector3();
+  const radius=camera.right, axes=[right,up];
+  return function track(focus,overview){
+    const half=overview ? Math.ceil(Math.SQRT2*world.span)+6 : radius;
+    const step=2*half/light.shadow.mapSize.x;
+    const distance=half+12;
+    if(camera.right!==half || camera.far!==distance*2){
+      Object.assign(camera,{left:-half,right:half,top:half,bottom:-half,far:distance*2});
+      camera.updateProjectionMatrix();
+    }
+    if(overview) centre.set(world.mid,2,world.mid);
+    else centre.copy(focus);
+    target.copy(centre);
+    for(const axis of axes){
+      const v=centre.dot(axis);
+      target.addScaledVector(axis,Math.round(v/step)*step-v);
+    }
+    light.position.copy(target).addScaledVector(sun,distance);
+    light.target.updateMatrixWorld();
+  };
+}
+
 function terrainLab() {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
@@ -340,6 +368,7 @@ function terrainLab() {
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  const trackSun=world && !gfxLow ? terrainSunWindow(light,world) : null;
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
   const east=[0,1,0,-1], south=[1,0,-1,0];
@@ -434,7 +463,7 @@ function terrainLab() {
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
     scene.background.copy(scene.fog.color);
-    islandStudio.uKeyDir.value.copy(light.position).normalize();
+    islandStudio.uKeyDir.value.copy(light.position).sub(light.target.position).normalize();
     islandStudio.uKeyTint.value.copy(light.color);
     islandStudio.uZenith.value.copy(fill.color);
     islandStudio.uHorizon.value.copy(scene.fog.color);
@@ -941,6 +970,7 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(trackSun) trackSun(focus,wide || (vista && !terraces.below(p)));
     if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
