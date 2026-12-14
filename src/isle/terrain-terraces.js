@@ -276,7 +276,7 @@ function terrainTerraces(discovery=false,world=null){
     if(steps) steps.tick(p,q,dt);
     clock(time,open);
   }
-  return {terraces:true,hybrid:true,headwater,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
+  return {terraces:true,hybrid:true,headwater,bank,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
     get optics(){return optics;},get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
@@ -301,6 +301,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
         .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.a*=vAlpha;');
     };
     const mesh=new T.Mesh(g,material);mesh.receiveShadow=!gfxLow;mesh.renderOrder=fall?2:1;
+    material.userData.noSnow=1;
     if(optics) optics.surface(mesh,kind);
     parent.add(mesh);return mesh;
   }

@@ -286,15 +286,16 @@ function evSmoke(dt, src, night) {
 
 /* ----- soft corner shade: vertex colours darkened near the ground and under overhangs, once per geometry ----- */
 const AO = { on: false, done: new WeakSet(), list: [], t: 0 };
-function aoScan() {
+function aoScan(sc,heightAt,accept) {
   sc.updateMatrixWorld();
-  sc.traverse((o) => { if (!o.isMesh || !o.geometry || AO.done.has(o.geometry)) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
+  sc.traverse((o) => { if (!o.isMesh || !o.geometry || AO.done.has(o.geometry) || (accept && !accept(o))) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
     AO.done.add(g); if (!c || !p || !n || c.itemSize !== 3 || o === water || o.material === poolMatW) return;
-    if (!g.boundingBox) g.computeBoundingBox(); { const B = g.boundingBox, hy = B.max.y - B.min.y, hx = Math.max(B.max.x - B.min.x, B.max.z - B.min.z); if (hy < 0.08 || (hx > 3 && hy < 0.6) || hx > 30) return; } /* ground, paths, floors, terrain */
+    if (!g.boundingBox) g.computeBoundingBox(); { const B = g.boundingBox, hy = B.max.y - B.min.y, hx = Math.max(B.max.x - B.min.x, B.max.z - B.min.z); if (hy < 0.08 || (hx > 3 && hy < 0.6) || (!heightAt && hx > 30)) return; } /* ground, paths, floors, terrain */
     o.updateMatrixWorld(); const e = o.matrixWorld.elements, base = new Float32Array(c.array), ao = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wy = e[1] * x + e[5] * y + e[9] * z + e[13];
       const nyw = e[1] * n.getX(i) + e[5] * n.getY(i) + e[9] * n.getZ(i), sy = Math.hypot(e[1], e[5], e[9]) || 1;
-      ao[i] = (0.52 + 0.48 * smoothstep(-0.02, 0.55, wy)) * (1 - 0.35 * Math.max(0, -nyw / sy)); }
+      const floor=heightAt ? heightAt(e[0]*x+e[4]*y+e[8]*z+e[12],e[2]*x+e[6]*y+e[10]*z+e[14]) : 0;
+      ao[i] = (0.52 + 0.48 * smoothstep(-0.02, 0.55, wy-floor)) * (1 - 0.35 * Math.max(0, -nyw / sy)); }
     AO.list.push({ c, base, ao }); if (AO.on) aoApply(AO.list[AO.list.length - 1], true); });
 }
 function aoApply(r, on) { const a = r.c.array; if (on) for (let i = 0; i < r.ao.length; i++) { const k = r.ao[i]; a[i * 3] = r.base[i * 3] * k; a[i * 3 + 1] = r.base[i * 3 + 1] * k; a[i * 3 + 2] = r.base[i * 3 + 2] * k; } else a.set(r.base); r.c.needsUpdate = true; }
@@ -452,8 +453,7 @@ function fxWorld(dt) {
     u.uGH.value = season === 'winter' ? 0.12 : 0.32; grPushers(); }
   if (GR.mesh) GR.mesh.visible = grOn;
   /* soft corner shade */
-  const aoOn = fxUse('ao'); AO.t -= dt; if (aoOn && AO.t <= 0) { AO.t = 3; aoScan(); }
-  if (aoOn !== AO.on) { AO.on = aoOn; AO.list.forEach((r) => aoApply(r, aoOn)); }
+  aoFrame(dt,sc);
   /* halos */
   const hOn = fxUse('halos') && out && k.night > 0.01;
   if (hOn) { haloT -= dt; if (haloT <= 0) { haloT = 1; halos.forEach((s) => { const l = typeof ISLE_BY !== 'undefined' && ISLE_BY[s.userData.lot]; s.visible = !l || !l.meshes || !l.meshes.length || l.meshes.some((m) => m.visible); }); }
@@ -559,3 +559,8 @@ function fxBenchFrame(t0) {
 }
 function fxFrame(dt) { const t0 = performance.now(); fxRender(dt); if (FX.bench) fxBenchFrame(t0); }
 if (window.__farmTest) { window.__dyn = DYN; window.__fx = FX; FX.u = fxComp.uniforms; FX.r = fxRays.uniforms; FX.cl = CLOUDU; FX.ren = renderer; FX.EV = EV; FX.AO = AO; FX.GR = GR; FX.awnInfo = () => { const awn = Object.values(FL.awn), out = [], v = new T.Vector3(); sc.traverse((o) => { if (o.isMesh && awn.includes(o.material)) { o.getWorldPosition(v); let ch = []; for (let p = o; p; p = p.parent) ch.push((p.type[0]) + (p.visible ? "" : "!") + (p.frustumCulled ? "" : "f") + (p.layers.mask !== 1 ? "L" : "")); out.push(v.toArray().map((q) => q.toFixed(1)).join(",") + " " + ch.join(">") + " det" + o.matrixWorld.determinant().toFixed(3)); } }); return out; }; }
+
+function aoFrame(dt,scene,heightAt,accept){
+  const aoOn = fxUse('ao'); AO.t -= dt; if (aoOn && AO.t <= 0) { AO.t = heightAt ? Infinity : 3; aoScan(scene,heightAt,accept); }
+  if (aoOn !== AO.on) { AO.on = aoOn; AO.list.forEach((r) => aoApply(r, aoOn)); }
+}

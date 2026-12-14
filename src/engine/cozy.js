@@ -72,12 +72,6 @@ const COZY_SHADE = [];
   COZY_SHADE.push(...L); /* painted by island.js once it knows which landmarks are built */
 }
 
-/* pollen: tiny warm specks drifting in the sunlight round Pip */
-const POL_N = 70, polPos = new Float32Array(POL_N * 3), polS = [];
-for (let i = 0; i < POL_N; i++) polS.push({ x: (hash(i, 71) - 0.5) * 18, z: (hash(i, 73) - 0.5) * 13, y: 0.25 + hash(i, 79) * 2.4, a: hash(i, 83) * 6.28, s: 0.25 + hash(i, 89) * 0.5 });
-const polGeo = new T.BufferGeometry(); polGeo.setAttribute('position', new T.BufferAttribute(polPos, 3));
-const polMat = new T.PointsMaterial({ color: '#fff0b8', size: 0.085, map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
-const pollen = new T.Points(polGeo, polMat); pollen.frustumCulled = false; sc.add(pollen);
 /* warm light pools under the street lamps at dusk and at night */
 const poolMat = new T.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
 { const G = LAMP_AT.map(([x, z]) => new T.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2).translate(x, 0.03, z)); const m = new T.Mesh(mergeGeos(G), poolMat); m.renderOrder = 1; sc.add(m); }
@@ -105,12 +99,7 @@ function cozyStep(dt) {
   /* lamps glow a little even in the golden afternoon */
   glowMat.opacity = Math.max(glowMat.opacity, 0.2 * day); lampMat.color.lerp(lampOn, 0.3 * day);
   poolMat.opacity = clamp(nightAmt * 2.6, 0, 1) * 0.5;
-  /* pollen */
-  polMat.opacity = warm * 0.75; pollen.visible = warm > 0.02 && !inHouse;
-  if (pollen.visible) { const cx = camFocus.x, cz = camFocus.z, wx = (WIND.x || 0) * (0.3 + WIND.g), wz = (WIND.z || 0) * (0.3 + WIND.g);
-    for (let i = 0; i < POL_N; i++) { const p = polS[i]; p.x += (wx * 0.6 + Math.sin(cozyT * p.s + p.a) * 0.12) * dt; p.z += (wz * 0.6 + Math.cos(cozyT * p.s * 0.8 + p.a) * 0.1) * dt;
-      let x = ((p.x % 18) + 27) % 18 - 9, z = ((p.z % 13) + 19.5) % 13 - 6.5; polPos[i * 3] = cx + x; polPos[i * 3 + 1] = p.y + Math.sin(cozyT * 0.7 * p.s + p.a * 2) * 0.25; polPos[i * 3 + 2] = cz + z; }
-    polGeo.attributes.position.needsUpdate = true; }
+  pollenStep(dt,camFocus,cozyT,inHouse ? 0 : warm);
   /* butterflies: out on warm days, not in rain, at night or in winter */
   const bOut = warm > 0.4 && season !== 'winter' && !inHouse;
   BF.forEach((b, k) => {

@@ -184,8 +184,8 @@ Shadows should keep their direction and the clear palette should return.
 Northwest, Discovery and Twin Falls use the Island DEV bar. Open DEV for
 sun path, weather, the clock slider and pause. Both FPS displays count drawn
 frames. The lab starts paused on a fresh clock with a separate save key.
-The sun direction preference is shared. The drop jumps between dry and heavy
-rain. Use the weather control for light rain, heavy rain, mist, wind or clear.
+The sun direction preference is shared. The drop starts or stops heavy rain, or snowfall in winter. The DEV weather
+button cycles the campaign weather choices for the current season.
 
 Both loops call gfxApply, islandOutdoorLight, islandKeyFill, cinemaAir,
 fxLightAt, fxAmbient and fxCompose. Ultra uses the Island grade, rays, bloom
@@ -193,8 +193,28 @@ and cloud shade. Full honors the player’s effect preferences. Low skips
 post-processing. Full and Ultra share the sky shader, shafts, motes and
 adaptive resolution. Terrain supplies the ground heights and shadow window.
 Overview keeps its longer visibility range. Older geometry-only fixtures
-still use their direct renderer. Campaign props, seasons, drifting pollen,
-ambient occlusion baked for the flat map and drying remain scene-specific.
+still use their direct renderer. Campaign props and progression stay separate.
+
+### Seasonal review
+
+Use the season button inside DEV, or append `&season=spring`, `summer`,
+`autumn` or `winter` to hold the scene in one biome season. The default is
+spring. Island still chooses its season by location. The lab uses the same
+weather defaults, crowns, wind, fog, seasonal drift and snowfall. Terrain
+supplies a snow mask over land, thins it along paths and leaves water clear.
+The campaign’s deformable deep-snow sheet and footprints need a different
+height source and are not placed on slopes.
+
+The Farm pollen draw is shared by Island outdoors in clear spring and summer
+conditions. Terrain samples the height grid under each mote. Low skips
+pollen and airborne seasonal particles in the lab. The shared AO pass samples
+terrain height once per eligible static prop vertex. Exclude moving actors,
+repainted crowns, and the ground itself. No additional AO draw is needed.
+
+After rain stops direct water highlights recover immediately. The ground
+response fades over 60 simulation seconds and the material film dries at
+one percentage point per second. Fixed river contact stays damp. The time
+pause holds the sun while moisture and particles continue to update.
 
 At the east ford and west crossing compare the submerged slope and silhouette.
 riverBankHeight spreads the crest across multiple samples. The riverbed blends
@@ -240,7 +260,7 @@ starts and the local rain switch in the lab.
 | System | Existing implementation | Shared behavior and remaining differences |
 | --- | --- | --- |
 | Sun | `engine/scene.js`, `engine/loop-end.js` | `sunTracker` moves the light and its target. Farm, Zoo and Island keep the solar arc's absolute altitude and the curve camera's forward shift. Northwest opts into a texel-aligned window and supplies its overview bounds. |
-| Sky and rain | `isle/foundation.js` | Both loops publish direction, tint, zenith and horizon through `islandSkyInputs` and use `islandWeather` for the wet film. The campaign owns time, drying, seasons and indoor state. The lab selects dry or rainy conditions. |
+| Sky and rain | `isle/foundation.js` | Both loops publish direction, tint, zenith and horizon through `islandSkyInputs` and use `islandWeather` for the wet film. Both loops use surfaceMoisture. The lab selects a biome season independently of the campaign save. |
 | Contact and bounce | `isle/stone.js` | `stoneFilm` and `stoneBounce` generate the shared finish response. The grotto samples a draining pool per pixel and retains its emissive contribution. Fixed outdoor banks bake proximity and facing per vertex and use indirect diffuse light. |
 | Water shapes | `engine/sea.js`, `isle/terrain-water-light.js` | The ocean uses the editable shore texture and lagoon mask. Rivers use signed channel distances, impact points and curtain opacity. Keep these shape inputs separate. Both use the Island finish and pigment resources. |
 | Visibility | `isle/cinema.js` | `islandTiles` and `islandTilePass` serve both the campaign and Northwest. Keep this adapter in Island while it depends on Island rendering rules. |

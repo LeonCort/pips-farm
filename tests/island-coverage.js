@@ -156,6 +156,46 @@ assert(sky.material.fragmentShader.includes('uCover'));
 assert(sky.material.fragmentShader.includes(gfxLow?'i < 3':'i < 5'));
 assert.equal(shafts.parent,lab.scene);
 assert.equal(motes.parent,lab.scene);
+{
+ const land=lab.scene.children.find(o=>o.geometry?.attributes.bankFilm);
+ const col=land.geometry.attributes.color, spring=col.array.slice();
+ assert.equal(ISL.seasonAt(),'spring');
+ assert.equal(pollen.parent,lab.scene);
+ assert.equal(pollen.visible,!gfxLow && !reduced);
+ assert.equal(AO.on,!gfxLow);
+ if(!gfxLow){
+   assert(AO.list.some(r=>r.ao.some(v=>v<.8)));
+   assert(!AO.list.some(r=>r.c===col));
+ }
+ const count=AO.list.length, stamp=state.clock;
+ for(const s of ['summer','autumn','winter','spring']){
+   lab.seasonBtn.onclick();advance(1);
+   assert.equal(season,s);assert.equal(zoneSeason,s);
+   assert.equal(state.wx.k,ZONE_WX[s][0]);assert.equal(state.clock,stamp);
+   assert.equal(lab.seasonBtn.textContent,SEASON_SV[s]);
+   assert.equal(fallMat.size,FALL[s].size);
+   assert.equal(pollen.visible,!gfxLow && !reduced && (s==='spring'||s==='summer'));
+   assert.equal(snowPts.visible,!gfxLow && s==='winter');
+   assert.equal(SNX.u.uSnow.value,+(s==='winter'));
+   if(s==='winter'){
+     assert(snxAt(4.8,7.56),'snow must cover the inland hollow');
+     assert.equal(snxAt(32,m.world.channel(32)),false);
+     assert(m.riverMesh.material.userData.noSnow);
+     if(lab.patch) assert(!lab.patch.mesh.visible);
+   }
+   if(s==='autumn') assert(col.array.some((v,i)=>v!==spring[i]));
+   assert.equal(AO.list.length,count);assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ }
+ assert.deepEqual(col.array,spring);
+ lab.skyBtn.onclick();advance(1);
+ const soaked=wet;
+ assert(soaked>=.8 && rainAmt===1 && !pollen.visible);
+ lab.skyBtn.onclick();advance(1);
+ assert(!rainAmt && wet>0 && wet<soaked);
+ assert.equal(islandFilm.value.x,gfxLow?0:wet);
+ surfaceMoisture(101,true,false,false,'clear');advance(1);
+ assert.equal(wet,0);assert.equal(islandFilm.value.x,0);
+}
 const clockStart=state.clock;
 timeHold=false;advance(1);assert(state.clock>clockStart);
 state.clock=clockStart;timeHold=true;advance(1);

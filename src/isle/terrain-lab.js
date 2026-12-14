@@ -139,7 +139,7 @@ function terrainGrass(scene,meadow,layer,col) {
     u.uGFocus.value.copy(p);
     u.uGH.value=.27;
     u.uGT.value=reduced?0:elapsed;
-    u.uGWind.value.set(.82,.57).multiplyScalar(reduced?0:.42);
+    u.uGWind.value.set(WIND.x,WIND.z).normalize().multiplyScalar(reduced?0:.25+.55*(.25+.75*WIND.g));
     GR.push[0].set(p.x,p.z,.55,1);GR.push[1].set(q.x,q.z,.4,1);
     update();
   }
@@ -203,6 +203,7 @@ function terrainOcean(mesh,meadow){
 
 function terrainScene(meadow) {
   const {field:f,edge,distance,ledge,face,stream,valley,comparison}=meadow, scene=new T.Scene();
+  const leafStart=leafs.length, shadeTargets=new Set();
   scene.background=new T.Color('#bfe9ef');
   scene.fog=new T.Fog('#d4efeb',19,43);
   const light=new T.DirectionalLight('#fff0d6',1.22);
@@ -273,6 +274,7 @@ function terrainScene(meadow) {
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
+  if(meadow.terraces) sea.material.userData.noSnow=1;
   const ocean=detailed?terrainOcean(sea,meadow):null;
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
@@ -282,6 +284,7 @@ function terrainScene(meadow) {
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
+    if(meadow.terraces) g.traverse(o=>{if(o.isMesh) shadeTargets.add(o);});
     if(meadow.world && r){
       const box=new T.Box3().setFromObject(g);
       trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
@@ -441,12 +444,71 @@ function terrainScene(meadow) {
     meadow.optics.receive(rocks,true);
   }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
-  return {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean};
+  const climate=meadow.terraces ? terrainClimate(meadow,layer,col,grass,leafs.slice(leafStart),shadeTargets,rocks) : null;
+  return {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate};
 }
 
-// Inspect a fixed time without ticking the campaign, its seasons or its saves.
+// A lab selects a single campaign biome season. Only repaint on changes.
+// Ground and blade roots read the same colours. Keep the underlying trail,
+// rock, river and sand finishes intact through repeated switches.
+function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
+  const f=meadow.field, original=col.array.slice(), tint=new T.Color();
+  targets.add(rocks);
+  for(const crown of crowns) targets.delete(crown);
+  const accept=o=>targets.has(o);
+  let snowReady=false;
+  function snowMask(){
+    const {W,box,map,tex}=SNX;
+    box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
+    for(let j=0;j<W;j++) for(let i=0;i<W;i++){
+      const x=box.x+(i+.5)*box.z/W,z=box.y+(j+.5)*box.w/W;
+      const water=meadow.world?meadow.world.surface(x,z):meadow.water;
+      const y=f.at(x,z), shore=meadow.edge(x,z);
+      // A low inland hollow is still dry land. Only use the river level
+      // close to its channel. Leave compacted paths readable in the snow.
+      const river=meadow.bank(x,z)<.35 ? smooth(water-.04,water+.08,y) : 1;
+      const coast=shore>-5 ? smooth(meadow.sea,meadow.sea+.28,y) : 1;
+      const trail=.62+.38*smooth(.28,.92,meadow.distance(x,z));
+      map[4*(j*W+i)]=Math.round(255*river*coast*trail);
+    }
+    tex.needsUpdate=true;snowReady=true;
+  }
+  function select(s){
+    zoneSeason=season=s;
+    const paint=ISL.paintSeason(s),winter=s==='winter';
+    paintCrowns(paint,crowns);
+    const fl=FALL[s];fallMat.color.set(fl.c);fallMat.size=fl.size;
+    tint.set(GRASS[paint]);
+    col.array.set(original);
+    if(paint!=='spring') for(let i=0;i<layer.length;i++){
+      if(layer[i]!==0) continue;
+      const blend=.48;
+      col.setXYZ(i,col.getX(i)*(1-blend)+tint.r*blend,col.getY(i)*(1-blend)+tint.g*blend,col.getZ(i)*(1-blend)+tint.b*blend);
+    }
+    col.needsUpdate=true;
+    if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
+    grass.visible=!winter;
+    if(winter && !snowReady) snowMask();
+    previewWeather(ZONE_WX[s][0],true);
+  }
+  function frame(dt,scene,focus,t,inside,overview,night){
+    const out=!inside && !overview && !gfxLow;
+    surfaceMoisture(dt,!inside,season==='winter',raining(),state.wx.k);
+    const film=!inside && !gfxLow ? wet : 0;
+    if(film!==islandFilm.value.x || islandFilm.value.y!==+!gfxLow) islandWeather(film,!gfxLow);
+    SNX.u.uSnow.value=+(season==='winter' && !inside);
+    islandSeasonAir(dt,focus,t,out,night,dayFrac()>.68 && dayFrac()<.95,f.at);
+    falling.position.y=snowPts.position.y=focus.y;
+    seasonalDrift(dt,focus,t,out);
+    weatherSnow(dt,out,focus,t);
+    aoFrame(dt,scene,f.at,accept);
+  }
+  return {select,frame};
+}
+
+// Inspect a fixed time without ticking the campaign or its saves.
 // The cloud material shares the game's shader but has its own uniform values.
-function terrainAtmosphere(scene,light,fill,direction,initial){
+function terrainAtmosphere(scene,light,fill,direction,initial,climate){
   const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
   let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
@@ -456,7 +518,7 @@ function terrainAtmosphere(scene,light,fill,direction,initial){
   // and the quick presets drive the same clock, including pause/resume.
   timeHold=true;
   state.clock=stops[index][2]*DAY;
-  scene.add(shafts,motes);
+  scene.add(shafts,motes,pollen,falling,snowPts);
   if(dome) scene.add(SUN_BALL.disk);
   function apply(overview=false,inside=false,t=0){
     const f=dayFrac(),night=skyPalette(f,u,light,fill);
@@ -464,11 +526,11 @@ function terrainAtmosphere(scene,light,fill,direction,initial){
     light.position.copy(light.target.position).addScaledVector(direction,1.6);
     scene.background.copy(u.hor.value);
     skyOvercast(u,light,fill,rainAmt,night,scene.background);
-    skyPale(u,light,scene.background,night,0,mistAmt);
-    islandOutdoorLight(light,fill,u.hor.value,true,night,rainAmt,0);
+    skyPale(u,light,scene.background,night,snowAmt,mistAmt);
+    islandOutdoorLight(light,fill,u.hor.value,true,night,rainAmt,snowAmt);
     islandAir(scene,u.hor.value,fogAmt,overview);
     islandSkyInputs(direction,light.color,u.top.value,u.hor.value);
-    const day=(1-night)*(1-.68*rainAmt);
+    const day=(1-night)*(1-.68*rainAmt-.5*snowAmt);
     cinema.light.value.set(day,0,reduced?0:t,+!inside);
     if(islandCinema){
       islandKeyFill(light,fill,day,f,night,!inside,0);
@@ -482,8 +544,10 @@ function terrainAtmosphere(scene,light,fill,direction,initial){
     if(!timeHold) state.clock=(state.clock+dt*clockRate())%DAY;
     if(!gfxLow){dynStep(dt);fxResolution(fxUse('sharp'));}
     weatherWind(dt,state.wx,t);
-    meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside?0:.3+.7*WIND.g);
+    fogAmt=weatherFog(dayFrac(),!inside);
+    meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside || season==='winter'?0:.3+.7*WIND.g);
     const night=apply(overview,inside,t);
+    climate.frame(dt,scene,focus,t,inside,overview,night);
     if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
   }
@@ -512,7 +576,7 @@ function terrainLab() {
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
-  let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean}=terrainScene(meadow);
+  let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
@@ -604,14 +668,17 @@ function terrainLab() {
     lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
-  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time')):null;
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate):null;
+  if(climate){
+    climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
+    snxKeep(pip);snxKeep(pup);
+    heatHaze.id='terrainHeat';
+    if(params.has('rain')) previewWeather('heavy',true);
+    rain=raining();
+  }
   function weather() {
+    if(atmosphere) return atmosphere.apply();
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
-    if(atmosphere){
-      wxSet(rain?'heavy':'clear',90,true);
-      rainAmt=+rain;fogAmt=.85*rainAmt;mistAmt=0;windAmt=WX_WIND[state.wx.k];
-      return atmosphere.apply();
-    }
     if(sight) sight.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
@@ -643,7 +710,19 @@ function terrainLab() {
   pressed(nearBtn,close&&!wide);
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
-  const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
+  const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{
+    if(atmosphere) {previewWeather(raining() || snowAmt?'clear':'heavy',true);syncWeather();}
+    else {rain=!rain;weather();pressed(skyBtn,rain);}
+  });
+  function syncWeather(){
+    rain=raining();pressed(skyBtn,rain || snowAmt>0);
+    if(seasonBtn){
+      seasonBtn.textContent=SEASON_SV[season];
+      seasonBtn.setAttribute('aria-label','Byt årstid, nu '+seasonBtn.textContent);
+      skyBtn.setAttribute('aria-label',season==='winter'?'Snöfall':'Regn');
+    }
+  }
+  let seasonBtn=null;
   pressed(skyBtn,rain);
   let timeBtn=null,updateTimeLabel;
   if(atmosphere){
@@ -660,10 +739,16 @@ function terrainLab() {
     dev.setAttribute('aria-label','Visa utvecklarverktygen');
     dev.onclick=()=>m2Dev(true);
     document.body.appendChild(dev);
-    wxBtn.addEventListener('click',()=>{
-      rain=rainAmt>0;pressed(skyBtn,rain);
-      islandWeather(gfxLow?0:rainAmt,!gfxLow);
-    });
+    const row=document.createElement('div');
+    seasonBtn=document.createElement('button');seasonBtn.type='button';
+    seasonBtn.id='terrainSeason';
+    seasonBtn.onclick=()=>{
+      climate.select(SEASONS[(SEASONS.indexOf(season)+1)%SEASONS.length]);
+      syncWeather();
+    };
+    row.appendChild(seasonBtn);document.querySelector('.m2bar').appendChild(row);
+    wxBtn.addEventListener('click',syncWeather);
+    syncWeather();
   }
   let grassBtn=null;
   if(patch){
@@ -1171,7 +1256,7 @@ function terrainLab() {
       atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
-    if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p));
+    if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');
     if(ocean) ocean(dt);
     if(trackSun){
       if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
@@ -1212,6 +1297,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

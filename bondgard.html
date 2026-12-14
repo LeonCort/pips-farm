@@ -828,7 +828,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214200040">
+<meta name="app-ver" content="20261214201912">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -3531,11 +3531,7 @@ function paintSeason(s) {
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
   if (GR.eventMask) GR.t = 0;
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
-  leafs.forEach((m) => {
-    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
-    if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
-    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
-  });
+  paintCrowns(s,leafs);
   if (s === 'winter') snowPaint(state.wx && state.wx.cover > 0.35 ? state.wx.cover : 0.35);
   paintFloors();
 }
@@ -3648,21 +3644,7 @@ function skyStep(dt) {
   /* the season changes at sunrise */
   const s = ISL.seasonAt ? ISL.seasonAt() : SEASONS[Math.floor(state.clock / DAY) % 4]; /* a game can tie the season to a place (the island's season zones) */
   if (s !== season || seasonShown === null) { const first = seasonShown === null; season = s; seasonShown = s; paintSeason(ISL.paintSeason ? ISL.paintSeason(s) : s); const fl = FALL[s]; fallMat.color.set(fl.c); fallMat.size = fl.size; if (!first) { seasonToast(s); Snd.play('sparkle', { gain: 0.5 }); } }
-  /* falling petals, leaves or snow drift around the camera */
-  const fl = FALL[season]; falling.visible = !reduced && !inHouse;
-  /* more of them come loose when it blows, and they drift sideways with the wind */
-  const fn = Math.min(FALL_N, Math.round(fl.n * (1 + WIND.g * (season === 'winter' ? 0.5 : 0.9)))), wdx = WIND.x * WIND.g * fl.drift * dt, wdz = WIND.z * WIND.g * fl.drift * dt;
-  if (falling.visible) for (let k = 0; k < FALL_N; k++) {
-    if (k >= fn) { fallPos[k * 3 + 1] = -50; continue; }
-    let y = fallPos[k * 3 + 1], x = fallPos[k * 3], z = fallPos[k * 3 + 2];
-    if (y < -1) { y = hash(k, time) * 9; x = camFocus.x + (hash(k, time + 3) - 0.5) * 26; z = camFocus.z + (hash(k, time + 4) - 0.5) * 20; }
-    y -= fl.v * dt * (0.7 + hash(k, 3) * 0.6);
-    x += Math.sin(time * 1.3 + k) * fl.sway * dt + wdx; z += wdz;
-    if (y < 0) { y = 8 + hash(k, time) * 2; x = camFocus.x + (hash(k, time + 1) - 0.5) * 26; z = camFocus.z + (hash(k, time + 2) - 0.5) * 20; }
-    if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26; if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
-    fallPos[k * 3] = x; fallPos[k * 3 + 1] = y; fallPos[k * 3 + 2] = z;
-  }
-  if (falling.visible) fallGeo.attributes.position.needsUpdate = true;
+  seasonalDrift(dt,camFocus,time,!inHouse);
   skyT -= dt; if (skyT <= 0) { skyT = 1; paintFloors(); renderClock(); }
 }
 let skyT = 0, timeHold = false;
@@ -3689,6 +3671,31 @@ let skyT = 0, timeHold = false;
       + '#timeTxt{font:700 15px system-ui,sans-serif;min-width:44px;color:#22303c}';
     document.head.appendChild(st);
   }
+}
+
+function paintCrowns(s,leafs){
+  leafs.forEach((m) => {
+    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
+    if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
+    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
+  });
+}
+function seasonalDrift(dt,camFocus,time,out){
+  /* falling petals, leaves or snow drift around the camera */
+  const fl = FALL[season]; falling.visible = !reduced && out;
+  /* more of them come loose when it blows, and they drift sideways with the wind */
+  const fn = Math.min(FALL_N, Math.round(fl.n * (1 + WIND.g * (season === 'winter' ? 0.5 : 0.9)))), wdx = WIND.x * WIND.g * fl.drift * dt, wdz = WIND.z * WIND.g * fl.drift * dt;
+  if (falling.visible) for (let k = 0; k < FALL_N; k++) {
+    if (k >= fn) { fallPos[k * 3 + 1] = -50; continue; }
+    let y = fallPos[k * 3 + 1], x = fallPos[k * 3], z = fallPos[k * 3 + 2];
+    if (y < -1) { y = hash(k, time) * 9; x = camFocus.x + (hash(k, time + 3) - 0.5) * 26; z = camFocus.z + (hash(k, time + 4) - 0.5) * 20; }
+    y -= fl.v * dt * (0.7 + hash(k, 3) * 0.6);
+    x += Math.sin(time * 1.3 + k) * fl.sway * dt + wdx; z += wdz;
+    if (y < 0) { y = 8 + hash(k, time) * 2; x = camFocus.x + (hash(k, time + 1) - 0.5) * 26; z = camFocus.z + (hash(k, time + 2) - 0.5) * 20; }
+    if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26; if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
+    fallPos[k * 3] = x; fallPos[k * 3 + 1] = y; fallPos[k * 3 + 2] = z;
+  }
+  if (falling.visible) fallGeo.attributes.position.needsUpdate = true;
 }
 /* The sea's look (Leon, 2026-11-27: "too plain; foam, the illusion of movement, and on better graphics even waves").
    The sea is still one sheet, and the shader on it now does four things:
@@ -4524,26 +4531,10 @@ function weatherStep(dt) {
   skyPale(sky.material.uniforms,sun,sc.background,nightAmt,snowAmt,mistAmt);
   sc.fog.color.copy(sc.background);
   /* fog: autumn, early mornings, rain, snow and mist */
-  const f = dayFrac(), fogT = clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
+  const fogT = weatherFog(dayFrac(),out);
   fogAmt += (fogT - fogAmt) * Math.min(1, dt * 0.3); { const fN = curveLive() ? CURVE.fogNear : 28, fF = curveLive() ? Math.max(CURVE.fogFar, fN + 4) : 70; sc.fog.near = fN * (1 - 0.714 * fogAmt * CURVE.wxFog); sc.fog.far = fF * (1 - 0.6 * fogAmt * CURVE.wxFog); /* wxFog < 1 in ultra graphics: weather leaves only a thin haze */ }
   rainStep(dt, out); /* streaks, puddles, splashes, drips, wet ground, Pip's rain gear (rain.js) */
-  /* the falling snow */
-  const sn = out ? Math.round(SNOW_N * snowAmt * (reduced ? 0.35 : 1)) : 0;
-  for (let k = sn; k < snowN; k++) snowPos[k * 3 + 1] = -99;
-  snowN = sn; snowPts.visible = sn > 0;
-  if (sn > 0) {
-    const sp = reduced ? 0.5 : 1, dx = WIND.x * WIND.g * 2.4, dz = WIND.z * WIND.g * 2.4;
-    for (let k = 0; k < sn; k++) {
-      let x = snowPos[k * 3], y = snowPos[k * 3 + 1], z = snowPos[k * 3 + 2];
-      if (y < -50) { y = Math.random() * 9; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
-      y -= dt * sp * (0.7 + hash(k, 5) * 0.5); x += dt * sp * (dx + Math.sin(time * 1.1 + k) * 0.35); z += dt * sp * dz;
-      if (y < 0) { y = 7.5 + Math.random() * 2; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
-      if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26;
-      if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
-      snowPos[k * 3] = x; snowPos[k * 3 + 1] = y; snowPos[k * 3 + 2] = z;
-    }
-    snowGeo.setDrawRange(0, sn); snowGeo.attributes.position.needsUpdate = true;
-  }
+  weatherSnow(dt,out,camFocus,time);
   /* mist banks drift slowly along with the wind */
   const mAmt = Math.max(mistAmt, rainAmt * 0.6), mv = mAmt > 0.01 && out;
   /* the banks take the fog's own colour (a touch lighter by day), so mist, fog and sky read as one haze at dawn, dusk, night and in rain */
@@ -4605,6 +4596,29 @@ function weatherWind(dt,wx,time) {
   let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
   WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
   WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+}
+
+function weatherSnow(dt,out,camFocus,time){
+  /* the falling snow */
+  const sn = out ? Math.round(SNOW_N * snowAmt * (reduced ? 0.35 : 1)) : 0;
+  for (let k = sn; k < snowN; k++) snowPos[k * 3 + 1] = -99;
+  snowN = sn; snowPts.visible = sn > 0;
+  if (sn > 0) {
+    const sp = reduced ? 0.5 : 1, dx = WIND.x * WIND.g * 2.4, dz = WIND.z * WIND.g * 2.4;
+    for (let k = 0; k < sn; k++) {
+      let x = snowPos[k * 3], y = snowPos[k * 3 + 1], z = snowPos[k * 3 + 2];
+      if (y < -50) { y = Math.random() * 9; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
+      y -= dt * sp * (0.7 + hash(k, 5) * 0.5); x += dt * sp * (dx + Math.sin(time * 1.1 + k) * 0.35); z += dt * sp * dz;
+      if (y < 0) { y = 7.5 + Math.random() * 2; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
+      if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26;
+      if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
+      snowPos[k * 3] = x; snowPos[k * 3 + 1] = y; snowPos[k * 3 + 2] = z;
+    }
+    snowGeo.setDrawRange(0, sn); snowGeo.attributes.position.needsUpdate = true;
+  }
+}
+function weatherFog(f,out){
+  return clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
 }
 /* ---------- rain look: painted mud puddles with ripples, wet ground, splashes, roof drips, slanted streaks, and Pip's rain gear ----------
    Cost budget (iPad): five extra draw calls in rain and no per-frame texture uploads.
@@ -4762,9 +4776,7 @@ function rainStep(dt, out) {
   const k = state.wx.k, ice = season === 'winter', rainOn = raining();
   wxBtn.hidden = !devOn;
   /* puddles fill while it rains and dry slowly after; the ground darkens fast and dries over a minute */
-  wet = rainOn ? Math.min(1, wet + dt * 0.04 * (k === 'heavy' ? 1.6 : 1)) : Math.max(0, wet - dt / 100);
-  RS.gw = rainOn ? Math.min(1, RS.gw + dt * 0.12 * (0.5 + rainAmt)) : Math.max(0, RS.gw - dt / 60);
-  WETU.value = ice ? 0 : RS.gw * (out ? 1 : 0);
+  surfaceMoisture(dt,out,ice,rainOn,k);
   pudMesh.visible = wet > 0.02 && out; pudU.uWet.value = wet; pudU.uRain.value = Math.min(1, rainAmt * 1.6); pudU.uIce.value = ice ? 1 : 0;
   if (pudMesh.visible) { pudU.uT.value = reduced ? time * 0.4 : time; pudU.uHor.value.copy(sky.material.uniforms.hor.value); pudU.uTop.value.copy(sky.material.uniforms.top.value); }
   /* splashing through a puddle */
@@ -4827,9 +4839,30 @@ function rainLate() {
 const wxBtn = (() => { const b = document.createElement('button'); b.id = 'wxBtn'; b.type = 'button'; b.textContent = '🌧'; b.setAttribute('aria-label', 'Byt väder');
   b.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left,0px));top:calc(50% + 92px);width:48px;height:48px;border-radius:50%;border:3px solid #22303c;background:#fffaf0;font-size:22px;line-height:1;box-shadow:0 4px 0 rgba(34,48,60,.25);z-index:30;padding:0';
   const order = ['clear', 'rain', 'heavy', 'mist', 'windy'];
-  b.addEventListener('click', (e) => { e.stopPropagation(); const i = order.indexOf(state.wx.k), k = order[(i + 1) % order.length]; wxSet(k, k === 'clear' ? 120 : 90); delete state.wx.nx; /* dev testing: jump straight to the new weather instead of a slow fade */ rainAmt = k === 'heavy' ? 1 : k === 'rain' ? 0.55 : 0; mistAmt = k === 'mist' ? 1 : 0; windAmt = WX_WIND[k]; fogAmt = clamp((k === 'mist' ? 0.4 : 0) + rainAmt * 0.85, 0, 1); if (raining()) { wet = Math.max(wet, 0.8); RS.gw = 1; } b.textContent = { clear: '🌧', rain: '⛈', heavy: '🌫', mist: '💨', windy: '☀️' }[k]; });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const choices=seasonNow()==='winter' ? ['clear','snow','mist','windy'] : order;
+    previewWeather(choices[(choices.indexOf(state.wx.k)+1)%choices.length]);
+  });
   ['pointerdown', 'touchstart'].forEach((ev) => b.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
   b.hidden = true; document.body.appendChild(b); return b; })();
+
+function surfaceMoisture(dt,out,ice,rainOn,k){
+  wet = rainOn ? Math.min(1, wet + dt * 0.04 * (k === 'heavy' ? 1.6 : 1)) : Math.max(0, wet - dt / 100);
+  RS.gw = rainOn ? Math.min(1, RS.gw + dt * 0.12 * (0.5 + rainAmt)) : Math.max(0, RS.gw - dt / 60);
+  WETU.value = ice ? 0 : RS.gw * (out ? 1 : 0);
+}
+
+function previewWeather(kind,quiet=false){
+  wxSet(kind,kind==='clear'?120:90,quiet);
+  delete state.wx.nx;
+  const k=state.wx.k;
+  rainAmt=k==='heavy'?1:k==='rain'?.55:0;
+  snowAmt=+(k==='snow'); mistAmt=+(k==='mist'); windAmt=WX_WIND[k];
+  fogAmt=weatherFog(dayFrac(),true);
+  if(raining()){ wet=Math.max(wet,.8); RS.gw=1; }
+  wxBtn.textContent={clear:'🌧',rain:'⛈',heavy:'🌫',snow:'🌫',mist:'💨',windy:'☀️'}[k];
+}
 
 function weatherTest() {
   /* weather(kind, seconds, snap): force a spell; snap skips the fade (and lets the snow settle at once) */
@@ -5855,6 +5888,19 @@ function hoursStep(dt) {
   mktBadge.hidden = inHouse; placeMktBadge();
   hoursSign.position.y = 2.75 + (reduced ? 0 : Math.sin(time * 2) * 0.04); hoursSign.visible = !inHouse;
 }
+/* pollen: tiny warm specks drifting in the sunlight round Pip */
+const POL_N = 70, polPos = new Float32Array(POL_N * 3), polS = [];
+for (let i = 0; i < POL_N; i++) polS.push({ x: (hash(i, 71) - 0.5) * 18, z: (hash(i, 73) - 0.5) * 13, y: 0.25 + hash(i, 79) * 2.4, a: hash(i, 83) * 6.28, s: 0.25 + hash(i, 89) * 0.5 });
+const polGeo = new T.BufferGeometry(); polGeo.setAttribute('position', new T.BufferAttribute(polPos, 3));
+const polMat = new T.PointsMaterial({ color: '#fff0b8', size: 0.085, map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
+const pollen = new T.Points(polGeo, polMat); pollen.frustumCulled = false; sc.add(pollen);
+function pollenStep(dt,camFocus,cozyT,warm,heightAt){
+  polMat.opacity = warm * 0.75; pollen.visible = warm > 0.02;
+  if (pollen.visible) { const cx = camFocus.x, cz = camFocus.z, wx = (WIND.x || 0) * (0.3 + WIND.g), wz = (WIND.z || 0) * (0.3 + WIND.g);
+    for (let i = 0; i < POL_N; i++) { const p = polS[i]; p.x += (wx * 0.6 + Math.sin(cozyT * p.s + p.a) * 0.12) * dt; p.z += (wz * 0.6 + Math.cos(cozyT * p.s * 0.8 + p.a) * 0.1) * dt;
+      let x = ((p.x % 18) + 27) % 18 - 9, z = ((p.z % 13) + 19.5) % 13 - 6.5; polPos[i * 3] = cx + x; polPos[i * 3 + 1] = (heightAt ? heightAt(cx+x,cz+z) : 0) + p.y + Math.sin(cozyT * 0.7 * p.s + p.a * 2) * 0.25; polPos[i * 3 + 2] = cz + z; }
+    polGeo.attributes.position.needsUpdate = true; }
+}
 /* ---------- cozy look: little props, soft contact shade, pollen in the sunlight, butterflies and warm lamp pools ---------- */
 /* everything static is merged into one mesh; the moving bits are a handful of draw calls (no post-processing, iPad friendly) */
 const COZY_PROPS = [];
@@ -5929,12 +5975,6 @@ const COZY_SHADE = [];
   COZY_SHADE.push(...L); /* painted by island.js once it knows which landmarks are built */
 }
 
-/* pollen: tiny warm specks drifting in the sunlight round Pip */
-const POL_N = 70, polPos = new Float32Array(POL_N * 3), polS = [];
-for (let i = 0; i < POL_N; i++) polS.push({ x: (hash(i, 71) - 0.5) * 18, z: (hash(i, 73) - 0.5) * 13, y: 0.25 + hash(i, 79) * 2.4, a: hash(i, 83) * 6.28, s: 0.25 + hash(i, 89) * 0.5 });
-const polGeo = new T.BufferGeometry(); polGeo.setAttribute('position', new T.BufferAttribute(polPos, 3));
-const polMat = new T.PointsMaterial({ color: '#fff0b8', size: 0.085, map: glowTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
-const pollen = new T.Points(polGeo, polMat); pollen.frustumCulled = false; sc.add(pollen);
 /* warm light pools under the street lamps at dusk and at night */
 const poolMat = new T.MeshBasicMaterial({ map: glowTex, color: '#ffc870', transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
 { const G = LAMP_AT.map(([x, z]) => new T.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2).translate(x, 0.03, z)); const m = new T.Mesh(mergeGeos(G), poolMat); m.renderOrder = 1; sc.add(m); }
@@ -5962,12 +6002,7 @@ function cozyStep(dt) {
   /* lamps glow a little even in the golden afternoon */
   glowMat.opacity = Math.max(glowMat.opacity, 0.2 * day); lampMat.color.lerp(lampOn, 0.3 * day);
   poolMat.opacity = clamp(nightAmt * 2.6, 0, 1) * 0.5;
-  /* pollen */
-  polMat.opacity = warm * 0.75; pollen.visible = warm > 0.02 && !inHouse;
-  if (pollen.visible) { const cx = camFocus.x, cz = camFocus.z, wx = (WIND.x || 0) * (0.3 + WIND.g), wz = (WIND.z || 0) * (0.3 + WIND.g);
-    for (let i = 0; i < POL_N; i++) { const p = polS[i]; p.x += (wx * 0.6 + Math.sin(cozyT * p.s + p.a) * 0.12) * dt; p.z += (wz * 0.6 + Math.cos(cozyT * p.s * 0.8 + p.a) * 0.1) * dt;
-      let x = ((p.x % 18) + 27) % 18 - 9, z = ((p.z % 13) + 19.5) % 13 - 6.5; polPos[i * 3] = cx + x; polPos[i * 3 + 1] = p.y + Math.sin(cozyT * 0.7 * p.s + p.a * 2) * 0.25; polPos[i * 3 + 2] = cz + z; }
-    polGeo.attributes.position.needsUpdate = true; }
+  pollenStep(dt,camFocus,cozyT,inHouse ? 0 : warm);
   /* butterflies: out on warm days, not in rain, at night or in winter */
   const bOut = warm > 0.4 && season !== 'winter' && !inHouse;
   BF.forEach((b, k) => {
@@ -12538,15 +12573,16 @@ function evSmoke(dt, src, night) {
 
 /* ----- soft corner shade: vertex colours darkened near the ground and under overhangs, once per geometry ----- */
 const AO = { on: false, done: new WeakSet(), list: [], t: 0 };
-function aoScan() {
+function aoScan(sc,heightAt,accept) {
   sc.updateMatrixWorld();
-  sc.traverse((o) => { if (!o.isMesh || !o.geometry || AO.done.has(o.geometry)) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
+  sc.traverse((o) => { if (!o.isMesh || !o.geometry || AO.done.has(o.geometry) || (accept && !accept(o))) return; const g = o.geometry, c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
     AO.done.add(g); if (!c || !p || !n || c.itemSize !== 3 || o === water || o.material === poolMatW) return;
-    if (!g.boundingBox) g.computeBoundingBox(); { const B = g.boundingBox, hy = B.max.y - B.min.y, hx = Math.max(B.max.x - B.min.x, B.max.z - B.min.z); if (hy < 0.08 || (hx > 3 && hy < 0.6) || hx > 30) return; } /* ground, paths, floors, terrain */
+    if (!g.boundingBox) g.computeBoundingBox(); { const B = g.boundingBox, hy = B.max.y - B.min.y, hx = Math.max(B.max.x - B.min.x, B.max.z - B.min.z); if (hy < 0.08 || (hx > 3 && hy < 0.6) || (!heightAt && hx > 30)) return; } /* ground, paths, floors, terrain */
     o.updateMatrixWorld(); const e = o.matrixWorld.elements, base = new Float32Array(c.array), ao = new Float32Array(c.count);
     for (let i = 0; i < c.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), wy = e[1] * x + e[5] * y + e[9] * z + e[13];
       const nyw = e[1] * n.getX(i) + e[5] * n.getY(i) + e[9] * n.getZ(i), sy = Math.hypot(e[1], e[5], e[9]) || 1;
-      ao[i] = (0.52 + 0.48 * smoothstep(-0.02, 0.55, wy)) * (1 - 0.35 * Math.max(0, -nyw / sy)); }
+      const floor=heightAt ? heightAt(e[0]*x+e[4]*y+e[8]*z+e[12],e[2]*x+e[6]*y+e[10]*z+e[14]) : 0;
+      ao[i] = (0.52 + 0.48 * smoothstep(-0.02, 0.55, wy-floor)) * (1 - 0.35 * Math.max(0, -nyw / sy)); }
     AO.list.push({ c, base, ao }); if (AO.on) aoApply(AO.list[AO.list.length - 1], true); });
 }
 function aoApply(r, on) { const a = r.c.array; if (on) for (let i = 0; i < r.ao.length; i++) { const k = r.ao[i]; a[i * 3] = r.base[i * 3] * k; a[i * 3 + 1] = r.base[i * 3 + 1] * k; a[i * 3 + 2] = r.base[i * 3 + 2] * k; } else a.set(r.base); r.c.needsUpdate = true; }
@@ -12704,8 +12740,7 @@ function fxWorld(dt) {
     u.uGH.value = season === 'winter' ? 0.12 : 0.32; grPushers(); }
   if (GR.mesh) GR.mesh.visible = grOn;
   /* soft corner shade */
-  const aoOn = fxUse('ao'); AO.t -= dt; if (aoOn && AO.t <= 0) { AO.t = 3; aoScan(); }
-  if (aoOn !== AO.on) { AO.on = aoOn; AO.list.forEach((r) => aoApply(r, aoOn)); }
+  aoFrame(dt,sc);
   /* halos */
   const hOn = fxUse('halos') && out && k.night > 0.01;
   if (hOn) { haloT -= dt; if (haloT <= 0) { haloT = 1; halos.forEach((s) => { const l = typeof ISLE_BY !== 'undefined' && ISLE_BY[s.userData.lot]; s.visible = !l || !l.meshes || !l.meshes.length || l.meshes.some((m) => m.visible); }); }
@@ -12811,6 +12846,11 @@ function fxBenchFrame(t0) {
 }
 function fxFrame(dt) { const t0 = performance.now(); fxRender(dt); if (FX.bench) fxBenchFrame(t0); }
 if (window.__farmTest) { window.__dyn = DYN; window.__fx = FX; FX.u = fxComp.uniforms; FX.r = fxRays.uniforms; FX.cl = CLOUDU; FX.ren = renderer; FX.EV = EV; FX.AO = AO; FX.GR = GR; FX.awnInfo = () => { const awn = Object.values(FL.awn), out = [], v = new T.Vector3(); sc.traverse((o) => { if (o.isMesh && awn.includes(o.material)) { o.getWorldPosition(v); let ch = []; for (let p = o; p; p = p.parent) ch.push((p.type[0]) + (p.visible ? "" : "!") + (p.frustumCulled ? "" : "f") + (p.layers.mask !== 1 ? "L" : "")); out.push(v.toArray().map((q) => q.toFixed(1)).join(",") + " " + ch.join(">") + " det" + o.matrixWorld.determinant().toFixed(3)); } }); return out; }; }
+
+function aoFrame(dt,scene,heightAt,accept){
+  const aoOn = fxUse('ao'); AO.t -= dt; if (aoOn && AO.t <= 0) { AO.t = heightAt ? Infinity : 3; aoScan(scene,heightAt,accept); }
+  if (aoOn !== AO.on) { AO.on = aoOn; AO.list.forEach((r) => aoApply(r, aoOn)); }
+}
 /* ---------- remaster.js: the island's newer look (Codex, PRs #86-#88), made reusable for any game ----------
    Leon, 2026-12-13: "extend the work that was done by Codex, but also for the Farm game".
    The island keeps its own copy (src/isle/cinema.js, foundation.js, woodland.js); this file holds the same ideas with

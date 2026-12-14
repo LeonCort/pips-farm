@@ -114,11 +114,7 @@ function paintSeason(s) {
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k, grass, beach, GRASS_WARMTH[s]));
   if (GR.eventMask) GR.t = 0;
   GU.path.value.set(path); GU.cob.value.set(s === 'winter' ? '#e2e8eb' : '#c9b59a');
-  leafs.forEach((m) => {
-    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
-    if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
-    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
-  });
+  paintCrowns(s,leafs);
   if (s === 'winter') snowPaint(state.wx && state.wx.cover > 0.35 ? state.wx.cover : 0.35);
   paintFloors();
 }
@@ -231,21 +227,7 @@ function skyStep(dt) {
   /* the season changes at sunrise */
   const s = ISL.seasonAt ? ISL.seasonAt() : SEASONS[Math.floor(state.clock / DAY) % 4]; /* a game can tie the season to a place (the island's season zones) */
   if (s !== season || seasonShown === null) { const first = seasonShown === null; season = s; seasonShown = s; paintSeason(ISL.paintSeason ? ISL.paintSeason(s) : s); const fl = FALL[s]; fallMat.color.set(fl.c); fallMat.size = fl.size; if (!first) { seasonToast(s); Snd.play('sparkle', { gain: 0.5 }); } }
-  /* falling petals, leaves or snow drift around the camera */
-  const fl = FALL[season]; falling.visible = !reduced && !inHouse;
-  /* more of them come loose when it blows, and they drift sideways with the wind */
-  const fn = Math.min(FALL_N, Math.round(fl.n * (1 + WIND.g * (season === 'winter' ? 0.5 : 0.9)))), wdx = WIND.x * WIND.g * fl.drift * dt, wdz = WIND.z * WIND.g * fl.drift * dt;
-  if (falling.visible) for (let k = 0; k < FALL_N; k++) {
-    if (k >= fn) { fallPos[k * 3 + 1] = -50; continue; }
-    let y = fallPos[k * 3 + 1], x = fallPos[k * 3], z = fallPos[k * 3 + 2];
-    if (y < -1) { y = hash(k, time) * 9; x = camFocus.x + (hash(k, time + 3) - 0.5) * 26; z = camFocus.z + (hash(k, time + 4) - 0.5) * 20; }
-    y -= fl.v * dt * (0.7 + hash(k, 3) * 0.6);
-    x += Math.sin(time * 1.3 + k) * fl.sway * dt + wdx; z += wdz;
-    if (y < 0) { y = 8 + hash(k, time) * 2; x = camFocus.x + (hash(k, time + 1) - 0.5) * 26; z = camFocus.z + (hash(k, time + 2) - 0.5) * 20; }
-    if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26; if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
-    fallPos[k * 3] = x; fallPos[k * 3 + 1] = y; fallPos[k * 3 + 2] = z;
-  }
-  if (falling.visible) fallGeo.attributes.position.needsUpdate = true;
+  seasonalDrift(dt,camFocus,time,!inHouse);
   skyT -= dt; if (skyT <= 0) { skyT = 1; paintFloors(); renderClock(); }
 }
 let skyT = 0, timeHold = false;
@@ -272,4 +254,29 @@ let skyT = 0, timeHold = false;
       + '#timeTxt{font:700 15px system-ui,sans-serif;min-width:44px;color:#22303c}';
     document.head.appendChild(st);
   }
+}
+
+function paintCrowns(s,leafs){
+  leafs.forEach((m) => {
+    const base = m.userData.base; if (m.userData.keep) return; /* a crown that paints itself (the island's palms) keeps its colours */
+    if (m.userData.pine) repaint(m, (x, y, z, k) => tone(s === 'winter' && hash(k, m.id) > 0.45 ? '#f2f6f8' : base, k, 0.5));
+    else { const l = LEAF[s]; repaint(m, (x, y, z, k) => tone(s === 'summer' ? base : s === 'spring' ? (hash(m.id, 21) > 0.82 ? l[1] : l[0]) : l[Math.floor(hash(m.id, 23) * l.length)], k, 0.5)); }
+  });
+}
+function seasonalDrift(dt,camFocus,time,out){
+  /* falling petals, leaves or snow drift around the camera */
+  const fl = FALL[season]; falling.visible = !reduced && out;
+  /* more of them come loose when it blows, and they drift sideways with the wind */
+  const fn = Math.min(FALL_N, Math.round(fl.n * (1 + WIND.g * (season === 'winter' ? 0.5 : 0.9)))), wdx = WIND.x * WIND.g * fl.drift * dt, wdz = WIND.z * WIND.g * fl.drift * dt;
+  if (falling.visible) for (let k = 0; k < FALL_N; k++) {
+    if (k >= fn) { fallPos[k * 3 + 1] = -50; continue; }
+    let y = fallPos[k * 3 + 1], x = fallPos[k * 3], z = fallPos[k * 3 + 2];
+    if (y < -1) { y = hash(k, time) * 9; x = camFocus.x + (hash(k, time + 3) - 0.5) * 26; z = camFocus.z + (hash(k, time + 4) - 0.5) * 20; }
+    y -= fl.v * dt * (0.7 + hash(k, 3) * 0.6);
+    x += Math.sin(time * 1.3 + k) * fl.sway * dt + wdx; z += wdz;
+    if (y < 0) { y = 8 + hash(k, time) * 2; x = camFocus.x + (hash(k, time + 1) - 0.5) * 26; z = camFocus.z + (hash(k, time + 2) - 0.5) * 20; }
+    if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26; if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
+    fallPos[k * 3] = x; fallPos[k * 3 + 1] = y; fallPos[k * 3 + 2] = z;
+  }
+  if (falling.visible) fallGeo.attributes.position.needsUpdate = true;
 }
