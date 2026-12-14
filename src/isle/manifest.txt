@@ -106,6 +106,7 @@ risefx.js
 cinema.js
 sand.js
 grotto.js
+mineart.js
 camp.js
 plot.js
 market.js
