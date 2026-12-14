@@ -151,7 +151,8 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 Wake-up island mode (start page "Väck ön"): `src/isle/wake-map.js` is its own 96 m map (four 48 m
 quarters, river from the NE falls splitting west and south round the SW Landing) built on the terrain
-pieces; `src/isle/wake.js` runs it (twigs/pebbles tutorial, camp, crude tools, first bridge). It does not
+pieces; `src/isle/wake.js` runs it (twigs/pebbles tutorial, camp, crude tools, first bridge). No auto pickup or
+auto work there: a tool bar (hands/axe/hammer, keys 1-3, Q) and one contextual action (button or Space). It does not
 use the area grid, the main save or Codex's terrain test maps; keep the northwest lab map for engine work.
 
 ## How a change ships
