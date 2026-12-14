@@ -15,6 +15,8 @@
     if (/[?&]big=/.test(location.search)) location.search = location.search.replace(/big=[\dx]+/, 'big=' + n + 'x' + d); else location.reload(); };
   row('Size', [[5, '5×5'], [7, '7×7'], [8, '8×8'], [9, '9×9']], BIG.n, (n) => go(n, BIG.d));
   row('Fill', [[1, 'today'], [2, 'fuller'], [3, 'lush']], BIG.d, (d) => go(BIG.n, d));
+  const tp = (x, z) => { pip.position.set(x, 0, z); target.set(x, 0, z); camFocus.set(x, 0, z); }; /* the frost test: hop between the big island's camp and Frost Peaks' camp */
+  row('Go', [['home', 'home camp'], ['frost', 'Frost Peaks']], '', (v) => { if (v === 'home') tp(0.5, 2.5); else tp(63.5, 3.0); });
   const info = document.createElement('div'); info.style.cssText = 'font-weight:500;color:#444;font-size:12px'; el.appendChild(info);
   const show = () => { const m = BIG.n * 3 * GS, s = typeof speed === 'function' && typeof state !== 'undefined' && state ? speed() : 3.2; info.textContent = m + ' m across · run across ≈ ' + Math.round(m / s) + ' s'; };
   ['pointerdown', 'touchstart', 'mousedown'].forEach((k) => el.addEventListener(k, (e) => e.stopPropagation()));
