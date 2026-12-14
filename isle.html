@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214062636">
+<meta name="app-ver" content="20261214083706">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -3040,7 +3040,7 @@ function houseStep() {}
 function boatStep() {}
 function bedStep() {}
 function storeStep() {} /* the engine hangs its own per-frame work on this one (gfx.js) */
-function buyCam() { return false; }
+function buyCam(dt) { return typeof planCam === 'function' && planCam(dt); } /* the overhead plan view (plan.js) */
 function routeStop() {}
 /* the pet is always outside with Pip on the island (engine/dog.js asks) */
 function petPlace() { return { home: false, away: false, nap: campNap(), goal: dogGoal(), door: () => [pip.position.x - 1, pip.position.z - 0.8] }; }
@@ -10738,6 +10738,7 @@ function loopSpot(id) {
   const D = LOOP_FOLK[id], F = loopF(id), H = HOUSES[id];
   if (F <= 1) { if (D.cave) return [CAVE_FRIEND.x, CAVE_FRIEND.z];
     const R = ruins.find((r) => r.A.id === D.ruin); if (R) { const c = Math.cos(R.rot), s = Math.sin(R.rot); return [R.x + s * 1.75 + c * 0.95, R.z + c * 1.75 - s * 0.95]; } return [0, 0]; }
+  if (F === 2 && typeof planSlot === 'function' && !lotsS()[id]) { LP.folk[id].away = 0; return planSlot(id); } /* no plot yet: wait in the waiting yard (plan.js) */
   if (!HAS[H.area || 'h1']) { LP.folk[id].away = 1; return [-1.2 + Object.keys(LOOP_FOLK).indexOf(id) * 0.7, 1.9]; } /* the street is still under the sea: wait by the fire */
   LP.folk[id].away = 0; return [H.x + 0.95, H.z + 1.45];
 }
@@ -10926,7 +10927,7 @@ function loopSignShut(s) {
 function loopWants(want) {
   Object.keys(LOOP_FOLK).forEach((id) => { const P = LP.folk[id], F = loopF(id); if (!P) return;
     if (F === 1 && P.g.visible && !P.wait && !P.move) want.set('p:' + id, { kind: 'person', who: id });
-    if (F === 2 && !P.move && HAS[HOUSES[id].area || 'h1']) want.set('f:' + id, { kind: 'plot', who: id }); });
+    if (F === 2 && !P.move && lotsS()[id] && HAS[HOUSES[id].area || 'h1']) want.set('f:' + id, { kind: 'plot', who: id }); });
   Object.keys(LOOP_MON).forEach((id) => { if (!mons()[id] && LOOP_MON[id].need()) want.set('m:' + id, { kind: 'mon', who: id }); });
 }
 const loopGhost = {};
@@ -10953,7 +10954,7 @@ function loopBuy(s) {
 }
 function loopGoal() {
   const pp = pip.position;
-  for (const id of Object.keys(LOOP_FOLK)) { const P = LP.folk[id]; if (P && loopF(id) === 2 && P.arr > 0 && !P.away) { const H = HOUSES[id]; if (Math.hypot(pp.x - H.x, pp.z - H.z) > 4) return [H.x - 0.9, H.z + 1.55]; } }
+  for (const id of Object.keys(LOOP_FOLK)) { const P = LP.folk[id]; if (P && loopF(id) === 2 && P.arr > 0 && !P.away) { if (!lotsS()[id]) { if (Math.hypot(pp.x - WAIT_AT.x + 2.0, pp.z - WAIT_AT.z - 1.9) > 3) return [WAIT_AT.x - 2.0, WAIT_AT.z + 1.9]; continue; } const H = HOUSES[id]; if (Math.hypot(pp.x - H.x, pp.z - H.z) > 4) return [H.x - 0.9, H.z + 1.55]; } }
   if (LP.gift) return null;
   return null;
 }
@@ -11056,22 +11057,44 @@ function loopStep(dt) {
   keyHud();
 }
 /* ---------- the plot grid (Leon 2026-12-13 evening, step 2 of "your own village and a big farm") ----------
-   Home land is cut into 4 m plots: the map's own squares (GS). When a friend has moved home (folk 2) and their house is
-   not built yet, every free plot glows with a rope ring; standing still on one picks it, and the house sign moves there.
-   A plot is free when it is home land Pip owns (not the camp square h0, not the farm quarter), all of it land, off the
-   streets and clear of the things that stand on fixed spots. The plots on the four sides of a home are its yard: no
-   other home may go there. A plot only glows if a path from its door can reach a street without crossing another home;
-   that path is laid (a street of its own) once the house is built. Nobody has to choose: without a pick the house goes
-   where it always went, or on the nearest free plot if someone else's home stands there now.
+   Home land is cut into plots (LOT.cell, today the map's 4 m squares). A plot is free when it is home land Pip owns (not
+   the camp square h0, not the farm quarter), all of it land, off the streets and clear of the things that stand on fixed
+   spots. The plots round a home are its yard: no other home may go there. A plot is only free if a path from its door
+   can reach a street without crossing another home; that path is laid (a street of its own) once the house is built.
+   2026-12-14 (Leon): no more rings on every free plot. Whoever waits for a home stands in the waiting yard, and the
+   overhead plan view there (plan.js) shows the grid, the free plots and a preview of the house.
    state.isle.lots[id] = [x, z]: where that friend's house stands; HOUSES[id] is moved there, so everything that reads
    HOUSES (the friend's walk, map pins, orders, signs) follows. Stations (forge, oven) are not on the grid yet. */
 const LOTS = { rings: [], key: '', t: 0, who: null };
+/* ---- the grid's numbers, in one place (Leon 2026-12-14: "easy to change the plot size for each house and even the size
+   of the house: we just change the grid spacing, the number of cells and the target value for that house") ----
+   cell: metres per grid cell (today the map's own square, GS). size: how many cells a home takes (w along x, d along z),
+   how many cells round it stay its yard (counted in steps, so a 1 x 1 home keeps its four sides and not its corners),
+   and the house body's half-size in metres (paths and other homes keep off it). A key for one id (home_x, pet_cat,
+   deco) wins over its kind (friend, pet, deco). Placing is in plan.js (the overhead view). */
+const LOT = {
+  cell: GS,
+  size: {
+    friend: { w: 1, d: 1, yard: 1, body: [1.4, 0.95] },
+    pet: { w: 1, d: 1, yard: 1, body: [1.4, 0.95] },
+    deco: { w: 1, d: 1, yard: 1, body: [1.4, 0.95] }
+  }
+};
+const lotKind = (id) => (id === 'deco' || /^deco_/.test(id) ? 'deco' : id.slice(0, 4) === 'pet_' ? 'pet' : 'friend');
+const lotSize = (id) => LOT.size[id] || LOT.size[lotKind(id)];
+/* the cell a placed home starts at (its low corner), from where the house stands */
+const lotCell = (x, z, S) => [Math.round((x - 0.4) / LOT.cell - (S.w - 1) / 2), Math.round((z + 0.3) / LOT.cell - (S.d - 1) / 2)];
+/* two homes too close: they share a cell, or one stands in the other's yard */
+function lotClash(a, b) {
+  const sx = Math.max(0, Math.abs(a[0] + (a[2] - 1) / 2 - b[0] - (b[2] - 1) / 2) - (a[2] + b[2]) / 2 + 1), sz = Math.max(0, Math.abs(a[1] + (a[3] - 1) / 2 - b[1] - (b[3] - 1) / 2) - (a[3] + b[3]) / 2 + 1);
+  return sx + sz <= Math.max(a[4], b[4]);
+}
 const lotsS = () => state.isle.lots || (state.isle.lots = {});
 const lotHome = (x, z) => { const A = areaAt(x, z); return !!A && A.id[0] === 'h' && !A.cave; };
 /* the home streets a path may join: hand-laid streets and the paths of earlier homes (not the islands' trails, not the stairs) */
 const lotStreets = () => ISLAND.roads.filter((r) => (r[5] === 1 || r[5] === 2) && !r[6] && r[4] < 1 && lotHome(r[0], r[1]) && lotHome(r[2], r[3]));
 /* a house on a plot sits a little back from the plot's middle, so its sign and door step stay on the plot */
-const lotAt = (i, j) => [i * GS + 0.4, j * GS - 0.3];
+const lotAt = (i, j, S) => { S = S || LOT.size.friend; return [(i + (S.w - 1) / 2) * LOT.cell + 0.4, (j + (S.d - 1) / 2) * LOT.cell - 0.3]; };
 function lotPut(id, x, z, pts) {
   const H = HOUSES[id] || (id.slice(0, 4) === 'pet_' ? (HOUSES[id] = { x, z }) : null); if (!H) return; /* a pet's home exists once it has a plot (pethomes.js) */ H.x = x; H.z = z; const A = areaAt(x, z); if (A) H.area = A.id;
   if (id === 'mason') SPOT_AT.tool3 = [x + 1.35, z + 1.3]; if (id === 'diver') SPOT_AT.tool4 = [x + 1.5, z];
@@ -11079,7 +11102,7 @@ function lotPut(id, x, z, pts) {
   if (pts) lotRoad(id, pts);
 }
 function lotRoad(id, pts) {
-  const H = HOUSES[id]; if (H.roads) return H.roads; if (!pts) { const R = lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 30); if (!R) return null; pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); if (lotsS()[id]) lotsS()[id][2] = pts; }
+  const H = HOUSES[id]; if (H.roads) return H.roads; if (!pts) { const R = lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 30, lotSize(id).body); if (!R) return null; pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); if (lotsS()[id]) lotsS()[id][2] = pts; }
   const R = { pts }; H.roads = []; for (let k = 1; k < R.pts.length; k++) { const a = R.pts[k - 1], b = R.pts[k]; H.roads.push([a[0], a[1], b[0], b[1], 0.36, 1]); }
   H.roads.forEach((r) => ISLAND.roads.push(r)); return H.roads;
 }
@@ -11092,10 +11115,10 @@ function lotGrid(taken, streets) {
   const key = taken.join(';') + '|' + streets.length + '|' + AREAS.filter((A) => A.id[0] === 'h' && HAS[A.id]).length + '|' + Object.keys(HOUSES).map((id) => HOUSES[id].x + ',' + HOUSES[id].z).join(';') + '|' + JSON.stringify((state.isle && state.isle.camp) || 0); if (LR.key === key) return LR.g;
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave) return; x0 = Math.min(x0, A.cx - 7); x1 = Math.max(x1, A.cx + 7); z0 = Math.min(z0, A.cz - 7); z1 = Math.max(z1, A.cz + 7); });
   const S = 0.5, nx = Math.ceil((x1 - x0) / S) + 1, nz = Math.ceil((z1 - z0) / S) + 1, block = new Uint8Array(nx * nz), cost = new Float32Array(nx * nz), goal = new Uint8Array(nx * nz);
-  const homes = Object.keys(HOUSES).map((id) => HOUSES[id]);
+  const homes = Object.keys(HOUSES).map((id) => [HOUSES[id], lotSize(id).body]), tb = taken.map((t) => { const [x, z] = lotAt(t[0], t[1], { w: t[2], d: t[3] }); return [x, z, t[5] || LOT.size.friend.body]; });
   for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) { const x = x0 + a * S, z = z0 + b * S, k = b * nx + a;
-    if (walkSdf(x, z, 0) > -0.3 || campNear(x, z, 0.9, true) || homes.some((H) => Math.abs(x - H.x) < 1.4 && z - H.z > -1.1 && z - H.z < 0.85)
-      || taken.some(([i, j]) => Math.abs(x - (i * GS + 0.4)) < 1.4 && z - (j * GS - 0.3) > -1.1 && z - (j * GS - 0.3) < 0.85)) { block[k] = 1; continue; }
+    if (walkSdf(x, z, 0) > -0.3 || campNear(x, z, 0.9, true) || homes.some(([H, b]) => Math.abs(x - H.x) < b[0] && z - H.z > -b[1] - 0.15 && z - H.z < b[1] - 0.1)
+      || tb.some(([hx, hz, b]) => Math.abs(x - hx) < b[0] && z - hz > -b[1] - 0.15 && z - hz < b[1] - 0.1)) { block[k] = 1; continue; }
     let on = 0, near = 0; for (const r of streets) { const d = segD(x, z, r[0], r[1], r[2], r[3]); if (d < Math.max(r[4] / 2, 0.3) + 0.06) on = 1; else if (d < 0.7) near = 1; }
     goal[k] = on; cost[k] = near ? 0.6 : 1; }
   const G = { x0, z0, S, nx, nz, block, cost, goal }; G.field = lotSearch(G, null, null); LR.key = key; LR.g = G; return G;
@@ -11120,11 +11143,11 @@ function lotSearch(G, s0, own) {
       const ng = g + (da && db ? 1.414 : 1) * G.cost[s0 == null ? k : q]; if (ng < dist[q]) { dist[q] = ng; from[q] = k; push(ng, q); } } }
   return { dist, from, end };
 }
-function lotRoute(hx, hz, taken, streets, maxLen) {
-  const G = lotGrid(taken, streets), d = [hx - 0.4, hz + 1.25], si = Math.round((d[0] - G.x0) / G.S); let sj = Math.round((d[1] - G.z0) / G.S);
+function lotRoute(hx, hz, taken, streets, maxLen, body) {
+  const G = lotGrid(taken, streets), d = [hx - 0.4, hz + (body || LOT.size.friend.body)[1] + 0.3], si = Math.round((d[0] - G.x0) / G.S); let sj = Math.round((d[1] - G.z0) / G.S);
   if (si < 0 || sj < 0 || si >= G.nx || sj >= G.nz) return null; if (G.block[sj * G.nx + si] && sj + 1 < G.nz) sj++; const s0 = sj * G.nx + si; if (G.block[s0]) return null;
   const lim = (maxLen || 18) / G.S, F = G.field; if (F.dist[s0] > lim) return null;
-  const mine = (k) => { const x = G.x0 + (k % G.nx) * G.S, z = G.z0 + ((k / G.nx) | 0) * G.S; return Math.abs(x - hx) < 1.4 && z - hz > -1.1 && z - hz < 0.85; };
+  const b = body || LOT.size.friend.body, mine = (k) => { const x = G.x0 + (k % G.nx) * G.S, z = G.z0 + ((k / G.nx) | 0) * G.S; return Math.abs(x - hx) < b[0] && z - hz > -b[1] - 0.15 && z - hz < b[1] - 0.1; };
   let P = []; for (let k = s0; k >= 0; k = F.from[k]) { if (mine(k)) { P = null; break; } P.push(k); if (G.goal[k]) break; }
   if (!P) { const L = lotSearch(G, s0, mine); if (L.end < 0 || L.dist[L.end] > lim) return null; P = []; for (let k = L.end; k >= 0; k = L.from[k]) P.push(k); P.reverse(); }
   P = P.map((k) => [G.x0 + (k % G.nx) * G.S, G.z0 + ((k / G.nx) | 0) * G.S]); P[0] = d;
@@ -11139,61 +11162,54 @@ function lotRoute(hx, hz, taken, streets, maxLen) {
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s.isle, L = I && I.lots, F = (I && I.folk) || {};
   if (L && I.map === MAP_V) Object.keys(L).forEach((id) => { if ((HOUSES[id] || id.slice(0, 4) === 'pet_') && L[id]) lotPut(id, L[id][0], L[id][1], ((F[id] || 0) >= 3 || ((I.bld || {})[id] || 0) >= 1) && L[id][2]); }); } catch (e) {}
 
-/* the homes that stand or are placed, as plots [i, j] (one may be left out: the friend who is choosing) */
+/* the homes that stand or are placed, as cells [i, j, w, d, yard, body] (one may be left out: the one who is choosing) */
 function lotTaken(except) {
   const F = folk(), L = lotsS(), out = [];
-  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) out.push([Math.round(HOUSES[id].x / GS), Math.round(HOUSES[id].z / GS)]); });
-  (state.isle.deco || []).forEach(([k, i, j]) => out.push([i, j])); /* decor (deco.js) */
+  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push([c[0], c[1], S.w, S.d, S.yard, S.body]); } });
+  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push([i, j, D.w, D.d, D.yard, D.body])); /* decor (deco.js) */
   return out;
 }
-function lotFree(i, j, taken) {
-  if (taken.some(([a, b]) => Math.abs(a - i) + Math.abs(b - j) <= 1)) return false; /* a home, or its yard */
-  const [x, z] = lotAt(i, j), A = areaAt(i * GS, j * GS);
-  if (!A || A.id[0] !== 'h' || A.id === 'h0' || A.cave || !HAS[A.id] || FARM_AREAS.includes(A.id)) return false;
-  for (const [dx, dz] of [[0, 0], [-1.7, -1.7], [1.7, -1.7], [-1.7, 1.7], [1.7, 1.7]]) if (walkSdf(i * GS + dx, j * GS + dz, 0) > -0.25) return false; /* all of it land */
-  if (!areaClear(x, z) || !areaClear(x - 0.4, z + 1.2) || campNear(x, z, 2.6)) return false;
-  if (lotStreets().some((r) => segD(x, z, r[0], r[1], r[2], r[3]) < 2.0 + r[4])) return false; /* a street runs over it */
-  if (Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < 3.4) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < 3.4)) return false;
-  if (Math.hypot(ENTR.pit.x - x, (ENTR.pit.z0 + ENTR.pit.z1) / 2 - z) < 3.6) return false;
-  if (!lotRoute(x, z, taken, lotStreets(), 18)) return false; /* the door must find a way to a street, round other homes */
+/* can a home of size S start at cell i, j? (S: lotSize of who is choosing) */
+function lotFree(i, j, taken, S) {
+  S = S || LOT.size.friend; const C = LOT.cell, me = [i, j, S.w, S.d, S.yard];
+  if (taken.some((t) => lotClash(me, t))) return false; /* a home, or its yard */
+  for (let a = 0; a < S.w; a++) for (let b = 0; b < S.d; b++) { const cx = (i + a) * C, cz = (j + b) * C, A = areaAt(cx, cz);
+    if (!A || A.id[0] !== 'h' || A.id === 'h0' || A.cave || !HAS[A.id] || FARM_AREAS.includes(A.id)) return false;
+    const e = C / 2 - 0.3; for (const [dx, dz] of [[0, 0], [-e, -e], [e, -e], [-e, e], [e, e]]) if (walkSdf(cx + dx, cz + dz, 0) > -0.25) return false; } /* all of it land */
+  const [x, z] = lotAt(i, j, S), r = Math.max(S.w, S.d) * C / 2, door = S.body[1] + 0.25;
+  if (!areaClear(x, z) || !areaClear(x - 0.4, z + door) || campNear(x, z, r + 0.6)) return false;
+  if (typeof planNear === 'function' && planNear(x, z, r + 1.5)) return false; /* the waiting yard (plan.js) */
+  if (lotStreets().some((q) => segD(x, z, q[0], q[1], q[2], q[3]) < r + q[4])) return false; /* a street runs over it */
+  if (Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 1.4) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 1.4)) return false;
+  if (Math.hypot(ENTR.pit.x - x, (ENTR.pit.z0 + ENTR.pit.z1) / 2 - z) < r + 1.6) return false;
+  if (!lotRoute(x, z, taken, lotStreets(), 18, S.body)) return false; /* the door must find a way to a street, round other homes */
   return true;
 }
+/* every cell a home for who could start at: [i, j] */
 function lotFreeAll(who) {
-  const taken = lotTaken(who), out = [];
-  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; for (let i = A.i; i < A.i + 3; i++) for (let j = A.j; j < A.j + 3; j++) if (lotFree(i, j, taken)) out.push([i, j]); });
+  const taken = lotTaken(who), S = lotSize(who), C = LOT.cell, out = [], seen = {};
+  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
+    for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) { const k = i + ',' + j; if (seen[k]) continue; seen[k] = 1; if (lotFree(i, j, taken, S)) out.push([i, j]); } });
   return out;
 }
 /* trees and stones on a picked plot (and on its door path) make way */
 function lotClear(x, z, id) {
-  const R = lotRoute(x, z, lotTaken(id), lotStreets(), 30), P = R ? R.pts : [];
+  const S = lotSize(id), R = lotRoute(x, z, lotTaken(id), lotStreets(), 30, S.body), P = R ? R.pts : [], h = Math.max(S.w, S.d) * LOT.cell / 2 + 0.1;
   const onPath = (px, pz) => P.some((p, k) => k && segD(px, pz, P[k - 1][0], P[k - 1][1], p[0], p[1]) < 1.0);
   for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k];
-    if ((Math.abs(n.x - x) < 2.1 && Math.abs(n.z - z) < 2.1) || onPath(n.x, n.z)) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
+    if ((Math.abs(n.x - x) < h && Math.abs(n.z - z) < h) || onPath(n.x, n.z)) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
 }
 /* what grows back stays off homes, yards' middles and door paths */
 ISLE_KEEPS.push((a, x, z) => { if (a.id[0] !== 'h' || !state.isle || !state.isle.lots) return false; const L = state.isle.lots;
   return Object.keys(L).some((id) => { const H = HOUSES[id]; if (!H || Math.abs(x - H.x) > 3 || Math.abs(z - H.z) > 3) return !!(H && H.roads && H.roads.some((r) => segD(x, z, r[0], r[1], r[2], r[3]) < 0.9)); return true; }); });
 function lotPick(id, i, j) {
-  const [x, z] = lotAt(i, j); lotsS()[id] = [x, z]; lotPut(id, x, z, null); lotClear(x, z, id);
+  const [x, z] = lotAt(i, j, lotSize(id)); lotsS()[id] = [x, z]; lotPut(id, x, z, null); lotClear(x, z, id);
   const k = signs.findIndex((s) => s.key === 'f:' + id); if (k >= 0) { const s = signs[k]; [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); signs.splice(k, 1); }
-  const P = LP.folk[id]; if (P && P.g.visible) { P.move = null; loopPlace(id); P.hop = 1; }
+  const P = LP.folk[id]; if (P && P.g.visible) { P.move = { t: 1.0 }; P.hop = 1; } /* off from the waiting yard to the new plot on foot (loop.js) */
   Snd.play('pop', { gain: 0.45, f: 620 }); burst(x, 0.8, z, 12); isleSigns(); save(); LOTS.key = '';
 }
-/* the friend who is choosing: moved home (2), no house yet. If their old spot is now someone else's home or yard, the
-   nearest free plot is picked for them, so the house sign never lands under another house. */
-function lotWho() { const F = folk(); return Object.keys(LOOP_FOLK).find((id) => (F[id] || 0) === 2 && LP.folk[id] && !LP.folk[id].house) || (typeof petHomeWho === 'function' ? petHomeWho() : null) || (state.isle.decoPlacing ? 'deco' : null); }
-function lotsDrop() { LOTS.rings.forEach(ringDrop); LOTS.rings = []; }
-function lotsStep(dt) {
-  if (!state.isle || inCave) return; LOTS.t -= dt; if (LOTS.t > 0) return; LOTS.t = 0.6;
-  const who = lotWho(); if (!who) { if (LOTS.rings.length) lotsDrop(); LOTS.key = ''; return; }
-  const taken = lotTaken(who), H = HOUSES[who], own = H ? [Math.round(H.x / GS), Math.round(H.z / GS)] : [1e9, 1e9];
-  /* only a picked home pushes a friend off their old spot (the old lane's houses stand 3 m apart and always did) */
-  if (H && Object.keys(lotsS()).some((o) => o !== who && HOUSES[o] && Math.abs(Math.round(HOUSES[o].x / GS) - own[0]) + Math.abs(Math.round(HOUSES[o].z / GS) - own[1]) <= 1)) { const free = lotFreeAll(who); if (free.length) { free.sort((p, q) => Math.hypot(p[0] - own[0], p[1] - own[1]) - Math.hypot(q[0] - own[0], q[1] - own[1])); lotPick(who, free[0][0], free[0][1]); return; } }
-  const key = who + '|' + taken.join(';') + '|' + AREAS.filter((A) => A.id[0] === 'h' && HAS[A.id]).length + '|' + own; if (key === LOTS.key) return; LOTS.key = key;
-  lotsDrop(); lotFreeAll(who).forEach(([i, j]) => { if (i === own[0] && j === own[1]) return; const [x, z] = lotAt(i, j);
-    const r = ringMake({ x: x - 0.4, z: z + 1.6, icon: LOOP_FOLK[who] ? LOOP_FOLK[who].badge || 'hut' : 'paw', go: () => (who === 'deco' ? decoPlace(state.isle.decoPlacing, i, j) : lotPick(who, i, j)) }); sc.remove(r.sp); LOTS.rings.push(r); });
-}
-ISLE_STEPS.push(lotsStep);
+/* the first one waiting for a home (plan.js has the whole list: friends first, then pets, then a piece of decor) */
+function lotWho() { const W = typeof planWho === 'function' ? planWho() : []; return W[0] || null; }
 /* once the house is built, its door path is laid and the ground painted again round it */
 function lotsBuilt(id) {
   if (!lotsS()[id]) return; const R = lotRoad(id); if (!R || !R.length) return;
@@ -11477,7 +11493,7 @@ function decoKeys() {
   return state.isle.decoPlacing ? [] : Object.keys(DECO_KIND).map((k) => 'deco_' + k);
 }
 /* bought (build.js bldUp): now the plots glow for it */
-function decoBought(k) { state.isle.decoPlacing = BLD[k].deco; save(); if (typeof LOTS !== 'undefined') LOTS.key = ''; }
+function decoBought(k) { state.isle.decoPlacing = BLD[k].deco; save(); if (typeof planOpen === 'function') setTimeout(() => planOpen('deco'), 400); } /* placed in the plan view (plan.js) */
 function decoPlace(kind, i, j) {
   const [x, z] = [i * GS, j * GS]; decoS().push([kind, i, j]); delete state.isle.decoPlacing; save();
   for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (Math.abs(n.x - x) < 2.1 && Math.abs(n.z - z) < 2.1) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
@@ -11535,6 +11551,231 @@ ISLE_STEPS.push(decoStep);
   if (k === 'picnic') { x.beginPath(); x.moveTo(-20, 10); x.lineTo(20, 10); x.lineTo(14, -4); x.lineTo(-14, -4); x.closePath(); f('#e04a3a'); x.fillStyle = '#fff6e4'; for (let q = 0; q < 4; q++) x.fillRect(-12 + q * 7, -2 + (q % 2) * 5, 5, 5); x.beginPath(); x.rect(-6, -14, 12, 10); f('#c99158'); }
   if (k === 'statue') { x.beginPath(); x.rect(-12, 8, 24, 12); f('#b7ae9c'); x.beginPath(); x.ellipse(0, -2, 9, 11, 0, 0, 7); f('#c9c0ae'); x.beginPath(); x.arc(0, -15, 7, 0, 7); f('#d3cab8'); x.beginPath(); x.arc(0, -17, 7.5, Math.PI, 0); x.closePath(); f('#bdb3a0'); }
 }; });
+/* ---------- the waiting yard and the plan view (Leon 2026-12-14) ----------
+   "Every waiting villager, pet or whatever should be in the same position, so we know they are waiting for a home" and
+   "a special view: the camera from overhead, showing the main island with a grid overlaid, the one we have selected,
+   and a preview of the house; select with mouse or touch, then place."
+   - The waiting yard (WAIT_AT, on the camp square h0): a signpost with a house on it. Every friend who has moved home
+     (folk 2) without a plot, every found pet without a home, stand there in a little half ring (planSlot).
+   - The rope ring in front of the post opens the plan view: the camera rises straight over the home island, the fog
+     lifts, the plot grid (lots.js LOT) lies over the land, free plots green. The faces of all who wait sit at the top;
+     the chosen one is lit. Tapping a free plot shows their house there (a see-through house, their face over it, the
+     dotted path from its door to the street). The tick places it; the cross closes the view. Drag moves the view,
+     the wheel or two fingers zoom. Bought decor (deco.js) opens the view at once, with the piece chosen.
+   The sizes come from LOT (lots.js), so a bigger house or plot is one number there; the preview follows. */
+const WAIT_AT = { x: 4.4, z: 3.2 };
+const PL = { on: false, sel: null, cell: null, free: [], ui: null, faces: {}, g: null, ghost: null, cam: null, fog: null, ring: null, post: null, drag: null, ptr: {}, pinch: 0, t: 0, key: '' };
+const planNear = (x, z, r) => Math.hypot(x - WAIT_AT.x, z - WAIT_AT.z) < r;
+/* who waits: friends first, then pets, then a bought piece of decor */
+function planWho() {
+  if (!state.isle) return []; const F = folk(), L = lotsS(), out = [];
+  Object.keys(LOOP_FOLK).forEach((id) => { if ((F[id] || 0) === 2 && LP.folk[id] && !L[id] && !LP.folk[id].house) out.push(id); });
+  if (typeof PET_HOME !== 'undefined') Object.keys(PET_HOME).forEach((k) => { if (petFound(k) && !L['pet_' + k] && !(typeof CAMP !== 'undefined' && CAMP.home[k] != null)) out.push('pet_' + k); });
+  if (state.isle.decoPlacing) out.push('deco');
+  return out;
+}
+/* where each one stands in the yard: a half ring in front of the post, facing the way the camera looks from */
+function planSlot(id) {
+  const W = planWho().filter((q) => q !== 'deco'), k = Math.max(0, W.indexOf(id)), row = Math.floor(k / 5), n = Math.min(5, W.length - row * 5), c = k % 5;
+  return [WAIT_AT.x + 0.1 + (c - (n - 1) / 2) * 1.05 + row * 0.5, WAIT_AT.z + 0.55 + row * 0.95]; /* in a row in front of the post (five to a row) */
+}
+/* the face of who waits: the friend's face, the pet, or the decor piece */
+function planFace(id) {
+  if (PL.faces[id]) return PL.faces[id];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  if (LOOP_FOLK[id] && typeof ordFace === 'function') x.drawImage(ordFace(id).image, 0, 0, 128, 128);
+  else { x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#6e4426'; x.stroke();
+    if (id === 'deco') isleIcon(x, (DECO_KIND[state.isle.decoPlacing] || {}).pic || 'flower', 64, 66, 1.7); else planPetFace(x, id.slice(4)); }
+  return (PL.faces[id] = c);
+}
+/* a pet's face, drawn round: the cat orange with pointed ears, the wolf grey with long ones, the bear brown and round */
+function planPetFace(x, k) {
+  const C = { cat: ['#f0a04b', '#fff1dc'], wolf: ['#9aa3ad', '#eef1f4'], bear: ['#9a6a42', '#e8cfae'] }[k] || ['#c9a77e', '#fff6e4'];
+  x.save(); x.translate(64, 70); x.lineWidth = 5; x.strokeStyle = '#3a2414'; x.lineJoin = 'round';
+  const blob = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
+  if (k === 'bear') [-1, 1].forEach((s) => { x.beginPath(); x.arc(s * 24, -26, 12, 0, 7); blob(C[0]); });
+  else [-1, 1].forEach((s) => { x.beginPath(); x.moveTo(s * 10, -26); x.lineTo(s * (k === 'wolf' ? 26 : 30), k === 'wolf' ? -52 : -46); x.lineTo(s * 32, -12); x.closePath(); blob(C[0]); });
+  x.beginPath(); x.ellipse(0, 0, 34, 30, 0, 0, 7); blob(C[0]);
+  x.beginPath(); x.ellipse(0, 12, k === 'cat' ? 14 : 18, k === 'cat' ? 10 : 13, 0, 0, 7); x.fillStyle = C[1]; x.fill();
+  x.fillStyle = '#3a2414'; [-1, 1].forEach((s) => { x.beginPath(); x.arc(s * 13, -4, 4.5, 0, 7); x.fill(); });
+  x.beginPath(); x.ellipse(0, 7, 5, 3.6, 0, 0, 7); x.fill();
+  if (k === 'cat') { x.lineWidth = 2; [-1, 1].forEach((s) => { [0, 6].forEach((dy) => { x.beginPath(); x.moveTo(s * 16, 8 + dy); x.lineTo(s * 36, 4 + dy * 1.6); x.stroke(); }); }); }
+  x.restore();
+}
+/* the yard's post: two posts, a board with a house and a question mark on it */
+function planPostTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d');
+  x.fillStyle = '#e8c9a0'; x.fillRect(0, 0, 256, 160); x.strokeStyle = '#6e4426'; x.lineWidth = 10; x.strokeRect(5, 5, 246, 150);
+  x.lineJoin = 'round'; x.lineWidth = 7; x.beginPath(); x.moveTo(70, 80); x.lineTo(128, 32); x.lineTo(186, 80); x.lineTo(186, 132); x.lineTo(70, 132); x.closePath(); x.fillStyle = '#fff6e4'; x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(60, 86); x.lineTo(128, 26); x.lineTo(196, 86); x.strokeStyle = '#c9612f'; x.lineWidth = 12; x.stroke();
+  x.fillStyle = '#6e4426'; x.font = 'bold 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 128, 98);
+  return new T.CanvasTexture(c);
+}
+function planPost() {
+  const g = new T.Group(), L = []; let q; g.position.set(WAIT_AT.x, 0, WAIT_AT.z - 0.4);
+  [-0.75, 0.75].forEach((px, k) => { q = new T.CylinderGeometry(0.07, 0.08, 1.7, 7); q.translate(px, 0.85, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i + k, 0.3), 7600 + k)); });
+  q = new T.BoxGeometry(1.75, 0.12, 0.12); q.translate(0, 1.66, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.3), 7602));
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  const b = new T.Mesh(new T.PlaneGeometry(1.3, 0.8), new T.MeshLambertMaterial({ map: planPostTex() })); b.position.set(0, 1.12, 0.05); g.add(b);
+  const lb = new T.Mesh(new T.PlaneGeometry(1.3, 0.8), new T.MeshLambertMaterial({ color: '#c9a77e' })); lb.rotation.y = Math.PI; lb.position.set(0, 1.12, 0.04); g.add(lb);
+  sc.add(g); lookFoot(WAIT_AT.x, WAIT_AT.z + 0.4, 1.9, 1.2); return g;
+}
+/* the yard is kept clear: nothing grows back there */
+ISLE_KEEPS.push((a, x, z) => a.id === 'h0' && planNear(x, z, 3.6));
+function planStep(dt) {
+  if (!state.isle || inCave) { if (PL.ring) PL.ring.ring.visible = false; return; }
+  const W = planWho();
+  if (W.length && !PL.post) { PL.post = planPost(); for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (planNear(n.x, n.z, 3.6)) { sc.remove(n.g); nodes.splice(k, 1); } } }
+  if (PL.post && !PL.ring) PL.ring = ringMake({ x: WAIT_AT.x - 2.0, z: WAIT_AT.z + 1.9, icon: 'hut', ok: () => planWho().length > 0 && !PL.on, go: () => planOpen() });
+  if (PL.ring && !PL.ringPic) { PL.ringPic = 1; PL.ring.sp.material.map = new T.CanvasTexture(planRingPic()); PL.ring.sp.material.needsUpdate = true; }
+  /* the friends who wait shuffle to their place when the half ring changes */
+  W.forEach((id) => { const P = LP.folk[id]; if (!P || P.move || !P.g.visible) return; const [sx, sz] = planSlot(id); walkTo(P.g, sx, sz, dt, 1.4); });
+  /* the pets who wait walk to their place in the yard and sit there; once their plot is chosen they stroll again */
+  if (typeof PET_HOME !== 'undefined') Object.keys(PET_HOME).forEach((k) => { const d = PETS[k]; if (!d || d === dog) return; const id = 'pet_' + k, w = WANDER.find((q) => q.d === d);
+    if (W.includes(id)) { if (w && w.on) wanderStop(d); d.g.visible = true; const [sx, sz] = planSlot(id), sp = 1.6 * (PET_SPEED[k] || 1), mv = !walkTo(d.g, sx, sz, dt, sp);
+      petAnim(d, mv, sp, dt, mv ? null : pip.position); d.planWait = 1; }
+    else if (d.planWait) { d.planWait = 0; wanderStart(d); } });
+  if (PL.on) planFrame(dt);
+}
+ISLE_STEPS.push(planStep);
+/* the ring's picture: a house on a grid */
+function planRingPic() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.beginPath(); x.arc(64, 60, 50, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#6e4426'; x.stroke();
+  x.save(); x.beginPath(); x.arc(64, 60, 44, 0, 7); x.clip(); x.strokeStyle = 'rgba(95,143,60,.8)'; x.lineWidth = 3; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(64 + k * 20, 10); x.lineTo(64 + k * 20, 110); x.stroke(); x.beginPath(); x.moveTo(14, 60 + k * 20); x.lineTo(114, 60 + k * 20); x.stroke(); } x.restore();
+  x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = '#6e4426'; x.beginPath(); x.moveTo(44, 62); x.lineTo(64, 42); x.lineTo(84, 62); x.lineTo(84, 82); x.lineTo(44, 82); x.closePath(); x.fillStyle = '#e9684a'; x.fill(); x.stroke();
+  return c;
+}
+
+/* ---- the plan view ---- */
+function planBox() { /* the home island's owned land, to frame */
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; x0 = Math.min(x0, A.i * GS - GS / 2); x1 = Math.max(x1, A.i * GS + GS * 2.5); z0 = Math.min(z0, A.j * GS - GS / 2); z1 = Math.max(z1, A.j * GS + GS * 2.5); });
+  return [x0, z0, x1, z1];
+}
+function planOpen(sel) {
+  if (PL.on || inCave) return; const W = planWho(); if (!W.length) return;
+  PL.on = true; PL.sel = sel && W.includes(sel) ? sel : W[0]; PL.cell = null;
+  const [x0, z0, x1, z1] = planBox(), asp = innerWidth / innerHeight, th = Math.tan(cam.fov * Math.PI / 360);
+  PL.cam = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, h: Math.max((z1 - z0) / 2, (x1 - x0) / 2 / asp) / th * 1.06 + 2, k: 0, box: [x0, z0, x1, z1] }; PL.cam.h0 = PL.cam.h;
+  PL.cam.fx = camFocus.x; PL.cam.fz = camFocus.z;
+  if (sc.fog) { PL.fog = [sc.fog.near, sc.fog.far]; }
+  target.copy(pip.position);
+  PL.hid = []; const cv = renderer.domElement, keep = (e) => e === PL.ui || (typeof TRY !== 'undefined' && e === TRY.ui) || e.tagName === 'SCRIPT' || e.tagName === 'STYLE';
+  const walk = (el) => [...el.children].forEach((e) => { if (e === cv || keep(e)) return; if (e.contains(cv)) walk(e); else PL.hid.push(e); }); walk(document.body);
+  PL.hid.forEach((e) => { e.dataset.planVis = e.style.opacity + '|' + e.style.pointerEvents; e.style.opacity = '0'; e.style.pointerEvents = 'none'; }); /* the game's buttons step aside */
+  planUi(); planGrid(); Snd.play('whoosh', { gain: 0.35 });
+}
+function planClose() {
+  if (!PL.on) return; PL.on = false; if (PL.ui) { PL.ui.remove(); PL.ui = null; } planDrop();
+  (PL.hid || []).forEach((e) => { const v = (e.dataset.planVis || '|').split('|'); e.style.opacity = v[0]; e.style.pointerEvents = v[1]; delete e.dataset.planVis; }); PL.hid = null;
+  if (sc.fog && PL.fog) { sc.fog.near = PL.fog[0]; sc.fog.far = PL.fog[1]; } PL.cam = null; Snd.play('pop', { gain: 0.3, f: 520 });
+  if (PL.ring) { PL.ring.armed = false; PL.ring.w = 0; } /* step off the ring before it opens again */
+}
+/* the camera: the engine asks every frame (world.js buyCam) */
+function planCam(dt) {
+  const C = PL.cam; if (!C) return false; C.k = Math.min(1, C.k + dt * 2.2); const e = C.k * C.k * (3 - 2 * C.k);
+  const x = C.fx + (C.x - C.fx) * e, z = C.fz + (C.z - C.fz) * e, h = 11 + (C.h - 11) * e;
+  cam.position.set(x, h, z + 9.5 * (1 - e) + 0.01); cam.lookAt(x, 0, z); cam.far = Math.max(300, h * 3); cam.updateProjectionMatrix();
+  if (sc.fog && PL.fog) { sc.fog.near = PL.fog[0] + (h * 4) * e; sc.fog.far = PL.fog[1] + (h * 6) * e; }
+  if (typeof CURVE !== 'undefined' && CURVE.u) { CURVE.u.strength.value = e > 0.98 ? 0 : CURVE.u.strength.value * (1 - e); CURVE.u.origin.value.set(x, 0, z); if (CURVE.u.horD) CURVE.u.horD.value += h * 6 * e; } /* a flat world and no horizon haze from up here (curve.js) */
+  return true;
+}
+function planFrame(dt) {
+  PL.t += dt; if (PL.ghost) { PL.ghost.children.forEach((m) => { if (m.isSprite) m.position.y = PL.ghostY + Math.sin(PL.t * 3) * 0.12; }); }
+  if (PL.selMesh) PL.selMesh.material.opacity = 0.55 + Math.sin(PL.t * 5) * 0.2;
+  const W = planWho(); if (!W.length) { planClose(); return; } if (!W.includes(PL.sel)) { PL.sel = W[0]; PL.cell = null; planGrid(); planUi(); }
+}
+function planDrop() { [PL.g, PL.ghost].forEach((g) => { if (!g) return; sc.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map !== PL.faceTex) o.material.dispose(); }); }); PL.g = PL.ghost = PL.selMesh = null; }
+const PLAN_MAT = { free: new T.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.32, depthTest: false, depthWrite: false }),
+  dim: new T.MeshBasicMaterial({ color: '#1e2a20', transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, fog: false }),
+  line: new T.LineBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.55, depthTest: false }),
+  sel: new T.MeshBasicMaterial({ color: '#ffd23c', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }),
+  dot: new T.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }) };
+/* the grid over the home land, the free plots for who is chosen, and the chosen plot with its house */
+function planGrid() {
+  planDrop(); const g = PL.g = new T.Group(); g.renderOrder = 50; sc.add(g);
+  const C = LOT.cell, S = lotSize(PL.sel), y = 0.3, pts = [];
+  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const ax = A.i * GS - GS / 2, az = A.j * GS - GS / 2, n = Math.round(3 * GS / C);
+    for (let k = 0; k <= n; k++) { pts.push(ax + k * C, y, az, ax + k * C, y, az + 3 * GS); pts.push(ax, y, az + k * C, ax + 3 * GS, y, az + k * C); } });
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); const ln = new T.LineSegments(lg, PLAN_MAT.line); ln.renderOrder = 51; g.add(ln);
+  PL.free = PL.sel === 'deco' ? lotFreeAll('deco') : lotFreeAll(PL.sel);
+  const q = new T.PlaneGeometry(S.w * C - 0.5, S.d * C - 0.5); q.rotateX(-Math.PI / 2);
+  /* every owned home cell that is not a free plot start is dimmed, so the free plots stand out */
+  const cov = {}; PL.free.forEach(([i, j]) => { for (let a = 0; a < S.w; a++) for (let b = 0; b < S.d; b++) cov[(i + a) + ',' + (j + b)] = 1; });
+  const dq = new T.PlaneGeometry(C, C); dq.rotateX(-Math.PI / 2);
+  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
+    for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) if (!cov[i + ',' + j]) { const m = new T.Mesh(dq, PLAN_MAT.dim); m.position.set(i * C, y - 0.01, j * C); m.renderOrder = 49; g.add(m); } });
+  PL.free.forEach(([i, j]) => { const m = new T.Mesh(q, PLAN_MAT.free); m.position.set((i + (S.w - 1) / 2) * C, y, (j + (S.d - 1) / 2) * C); m.renderOrder = 50; g.add(m); });
+  if (PL.cell) planGhost();
+  planUiSync();
+}
+/* the see-through house on the chosen plot, the face of who moves in, and the dotted path from the door */
+function planGhost() {
+  if (PL.ghost) { sc.remove(PL.ghost); PL.ghost = null; } if (PL.selMesh) { PL.g.remove(PL.selMesh); PL.selMesh = null; }
+  const [i, j] = PL.cell, S = lotSize(PL.sel), C = LOT.cell, [x, z] = lotAt(i, j, S), cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C;
+  const q = new T.PlaneGeometry(S.w * C - 0.3, S.d * C - 0.3); q.rotateX(-Math.PI / 2); PL.selMesh = new T.Mesh(q, PLAN_MAT.sel.clone()); PL.selMesh.position.set(cx, 0.31, cz); PL.selMesh.renderOrder = 52; PL.g.add(PL.selMesh);
+  const g = PL.ghost = new T.Group(); g.renderOrder = 60; g.position.set(x, 0, z); sc.add(g); /* drawn after the grid group (renderOrder 50) */
+  const D = LOOP_FOLK[PL.sel], col = D ? D.roof[0] : PL.sel === 'deco' ? '#8fbf5a' : '#c9a77e', bw = S.body[0] * 1.6, bd = S.body[1] * 1.7, bh = PL.sel === 'deco' ? 0.5 : lotKind(PL.sel) === 'pet' ? 0.7 : 1.0;
+  const wm = new T.MeshBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false }), rm = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, fog: false });
+  const body = new T.Mesh(new T.BoxGeometry(bw, bh, bd), wm); body.position.y = bh / 2; body.renderOrder = 53; g.add(body);
+  if (PL.sel !== 'deco') { const R0 = bd * 0.62, rf = new T.CylinderGeometry(R0, R0, bw * 1.08, 3, 1); rf.rotateZ(Math.PI / 2); rf.rotateX(-Math.PI / 2); const r = new T.Mesh(rf, rm); r.position.y = bh + R0 / 2; r.renderOrder = 54; g.add(r);
+    const dr = new T.Mesh(new T.PlaneGeometry(0.34, 0.55), new T.MeshBasicMaterial({ color: '#7a5232', depthTest: false })); dr.position.set(-0.4, 0.28, bd / 2 + 0.01); dr.renderOrder = 55; g.add(dr); }
+  const fc = new T.CanvasTexture(planFace(PL.sel)); PL.faceTex = fc; const sp = new T.Sprite(new T.SpriteMaterial({ map: fc, depthTest: false, transparent: true, fog: false, toneMapped: false })); PL.ghostY = bh + 2.6; sp.position.set(0, PL.ghostY, -1.2); const s = Math.max(1.6, PL.cam ? PL.cam.h * 0.035 : 1.8); sp.scale.set(s, s, 1); sp.renderOrder = 56; g.add(sp);
+  const R = PL.sel === 'deco' ? null : lotRoute(x, z, lotTaken(PL.sel), lotStreets(), 30, S.body);
+  if (R) { const P = R.pts, dg = new T.CircleGeometry(0.16, 10); dg.rotateX(-Math.PI / 2);
+    for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let u = 0; u < L; u += 0.55) { const m = new T.Mesh(dg, PLAN_MAT.dot); m.position.set(a[0] + (b[0] - a[0]) * u / L - x, 0.33, a[1] + (b[1] - a[1]) * u / L - z); m.renderOrder = 55; g.add(m); } } }
+}
+/* a tap on the land: the plot under it, if free, is chosen */
+function planTap(px, py) {
+  cam.updateMatrixWorld(); const v = new T.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), rc = new T.Raycaster(); rc.setFromCamera(v, cam);
+  const o = rc.ray.origin, d = rc.ray.direction; if (Math.abs(d.y) < 1e-4) return; const t = (0.3 - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
+  const S = lotSize(PL.sel), C = LOT.cell; let best = null, bd = 1e9;
+  PL.free.forEach(([i, j]) => { const cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C; if (Math.abs(x - cx) <= S.w * C / 2 && Math.abs(z - cz) <= S.d * C / 2) { const e = Math.hypot(x - cx, z - cz); if (e < bd) { bd = e; best = [i, j]; } } });
+  if (!best) { Snd.play('pop', { gain: 0.2, f: 220 }); return; }
+  PL.cell = best; planGhost(); planUiSync(); Snd.play('pop', { gain: 0.4, f: 720 });
+}
+/* the tick: the one chosen gets the plot (friends and pets walk over from the yard; decor appears) */
+function planPlace() {
+  if (!PL.cell) return; const [i, j] = PL.cell, id = PL.sel;
+  if (id === 'deco') decoPlace(state.isle.decoPlacing, i, j); else lotPick(id, i, j);
+  Snd.play('success', { gain: 0.45, f: 'C6' }); PL.cell = null;
+  const W = planWho(); if (!W.length) { setTimeout(planClose, 350); planDrop(); planUiSync(); return; }
+  PL.sel = W[0]; planGrid(); planUi();
+}
+function planPick(id) { if (!planWho().includes(id)) return; PL.sel = id; PL.cell = null; planGrid(); planUi(); Snd.play('pop', { gain: 0.35, f: 600 }); }
+/* ---- the buttons: faces along the top, the tick and the cross at the bottom (pictures only) ---- */
+function planBtn(css, draw, go) {
+  const b = document.createElement('button'); b.style.cssText = 'border:0;padding:0;cursor:pointer;background:none;touch-action:none;' + css; const c = document.createElement('canvas'); c.width = c.height = 128; c.style.cssText = 'width:100%;height:100%;display:block';
+  draw(c.getContext('2d')); b.appendChild(c); b.addEventListener('pointerdown', (e) => { e.stopPropagation(); }); b.addEventListener('click', (e) => { e.stopPropagation(); go(); }); return b;
+}
+function planRound(x, fill, f) { x.beginPath(); x.arc(64, 64, 56, 0, 7); x.fillStyle = fill; x.fill(); x.lineWidth = 7; x.strokeStyle = '#6e4426'; x.stroke(); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#fff6e4'; x.lineWidth = 14; f(x); }
+function planUi() {
+  if (PL.ui) PL.ui.remove(); const u = PL.ui = document.createElement('div');
+  u.style.cssText = 'position:fixed;inset:0;z-index:950;visibility:visible;touch-action:none;user-select:none;-webkit-user-select:none';
+  const top = document.createElement('div'); top.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:10px;padding:8px 12px;border-radius:22px;background:rgba(110,68,38,.55)';
+  planWho().forEach((id) => { const b = planBtn('width:64px;height:64px;border-radius:50%;transition:transform .15s', (x) => x.drawImage(planFace(id), 0, 0), () => planPick(id)); b.dataset.who = id; top.appendChild(b); });
+  u.appendChild(top);
+  const ok = PL.okBtn = planBtn('position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:92px;height:92px;transition:opacity .2s,transform .2s', (x) => planRound(x, '#2fa37a', (x) => { x.beginPath(); x.moveTo(36, 66); x.lineTo(56, 86); x.lineTo(94, 44); x.stroke(); }), planPlace);
+  const no = planBtn('position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:72px;height:72px', (x) => planRound(x, '#c9612f', (x) => { x.beginPath(); x.moveTo(44, 44); x.lineTo(84, 84); x.moveTo(84, 44); x.lineTo(44, 84); x.stroke(); }), planClose);
+  u.append(ok, no);
+  /* drag to move the view, a tap to choose, wheel or two fingers to zoom */
+  u.addEventListener('pointerdown', (e) => { PL.ptr[e.pointerId] = [e.clientX, e.clientY]; PL.drag = { x: e.clientX, y: e.clientY, moved: 0 }; PL.pinch = 0; try { u.setPointerCapture(e.pointerId); } catch (er) {} });
+  u.addEventListener('pointermove', (e) => { const P = PL.ptr[e.pointerId]; if (!P || !PL.cam) return; const ids = Object.keys(PL.ptr);
+    if (ids.length >= 2) { const [a, b] = ids.map((k) => PL.ptr[k]); const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); PL.ptr[e.pointerId] = [e.clientX, e.clientY]; const [a2, b2] = ids.map((k) => PL.ptr[k]); const d1 = Math.hypot(a2[0] - b2[0], a2[1] - b2[1]); if (d0 > 0) planZoom(d0 / d1); if (PL.drag) PL.drag.moved = 99; return; }
+    const m = 2 * PL.cam.h * Math.tan(cam.fov * Math.PI / 360) / innerHeight; PL.cam.x -= (e.clientX - P[0]) * m; PL.cam.z -= (e.clientY - P[1]) * m; planClamp(); PL.ptr[e.pointerId] = [e.clientX, e.clientY];
+    if (PL.drag && Math.hypot(e.clientX - PL.drag.x, e.clientY - PL.drag.y) > 8) PL.drag.moved = 99; });
+  const up = (e) => { const was = PL.ptr[e.pointerId]; delete PL.ptr[e.pointerId]; if (was && PL.drag && PL.drag.moved < 8 && !Object.keys(PL.ptr).length) planTap(e.clientX, e.clientY); if (!Object.keys(PL.ptr).length) PL.drag = null; };
+  u.addEventListener('pointerup', up); u.addEventListener('pointercancel', (e) => { delete PL.ptr[e.pointerId]; PL.drag = null; });
+  u.addEventListener('wheel', (e) => { e.preventDefault(); planZoom(e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+  document.body.appendChild(u); planUiSync();
+}
+function planZoom(f) { if (!PL.cam) return; PL.cam.h = Math.min(PL.cam.h0 * 1.3, Math.max(12, PL.cam.h * f)); }
+function planClamp() { const C = PL.cam, B = C.box; C.x = Math.min(B[2], Math.max(B[0], C.x)); C.z = Math.min(B[3], Math.max(B[1], C.z)); }
+function planUiSync() {
+  if (!PL.ui) return; PL.ui.querySelectorAll('button[data-who]').forEach((b) => { const on = b.dataset.who === PL.sel; b.style.transform = on ? 'scale(1.18)' : 'scale(.9)'; b.style.opacity = on ? '1' : '.7'; b.style.filter = on ? 'drop-shadow(0 0 6px #ffd23c)' : 'none'; });
+  if (PL.okBtn) { PL.okBtn.style.opacity = PL.cell ? '1' : '.35'; PL.okBtn.style.transform = PL.cell ? 'scale(1)' : 'scale(.85)'; }
+}
+addEventListener('keydown', (e) => { if (!PL.on) return; if (e.key === 'Escape') { planClose(); e.stopPropagation(); } else if (e.key === 'Enter' || e.key === ' ') { planPlace(); e.preventDefault(); e.stopPropagation(); } }, true);
 /* ---------- island villages (Leon, 2026-11-25: "the unlocked villages produce the material") ----------
    A finished monument does more than open the travel mat: a small village moves in beside it. Three cottages, two
    neighbours and a crate. Every night the village gathers what its island grows, and in the morning it is in the camp's

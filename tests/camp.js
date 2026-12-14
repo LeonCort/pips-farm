@@ -60,7 +60,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   await run(`(() => { ['h11', 'h7', 'h1', 'h2', 'h9', 'h5', 'm0'].forEach((id) => { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); }); })()`); await p.waitForTimeout(800);
   const c = await J(`({ bench: SPT.bench.visible, barrow: LOOK.barrow.visible, ferry: ferryBoat.visible, cat: PETS.cat.g.visible, at: CAMP.spot.cat, asleep: PETS.cat.asleep })`); console.log('west shore + meadow:', JSON.stringify(c));
   if (!c.ferry) bad.push('no ferry once h7 is owned'); if (!c.bench || !c.barrow) bad.push('no gear bench in h1 or wheelbarrow in h2'); if (!c.cat || !c.asleep || !c.at) bad.push('the cat is not asleep in the Meadow');
-  if (c.at) { await tp(c.at[0] + 1, c.at[1]); await p.waitForTimeout(2600); const f = await J(`({ found: !!(state.isle.camp.pets || {}).cat, home: WANDER.some((w) => w.d === PETS.cat && w.on) })`); if (!f.found || !f.home) bad.push('the cat was not found or did not go home: ' + JSON.stringify(f)); }
+  if (c.at) { await tp(c.at[0] + 1, c.at[1]); await p.waitForTimeout(2600); const f = await J(`({ found: !!(state.isle.camp.pets || {}).cat, home: WANDER.some((w) => w.d === PETS.cat && w.on) || !!PETS.cat.planWait })`); if (!f.found || !f.home) bad.push('the cat was not found or did not go home: ' + JSON.stringify(f)); }
   // an old save: no camp flag, everything there
   await run(`(() => { delete state.isle.camp; state.isle.bld = { tent: 1, fire: 1 }; save(); })()`); await load('?nolog');
   s = await state(); console.log('old save:', JSON.stringify(s));

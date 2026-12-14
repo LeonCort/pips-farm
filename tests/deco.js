@@ -20,7 +20,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const placed = [];
   for (const [kind, tx, tz] of [['pond', -14, 6], ['flowers', 6, -14], ['grove', -10, -2], ['picnic', 14, -10], ['statue', -4, 10]]) {
     await run(`bldUp('deco_${kind}')`); await p.waitForTimeout(1300);
-    r = await J(`({ who: lotWho(), rings: LOTS.rings.length, keys: spotKeys('town').filter((k) => k.startsWith('deco')) })`); if (r.who !== 'deco' || !r.rings || r.keys.length) bad.push(kind + ' placing: ' + JSON.stringify(r));
+    r = await J(`({ who: lotWho(), rings: (lotWho() ? lotFreeAll(lotWho()).length : 0), keys: spotKeys('town').filter((k) => k.startsWith('deco')) })`); if (r.who !== 'deco' || !r.rings || r.keys.length) bad.push(kind + ' placing: ' + JSON.stringify(r));
     r = await J(`(() => { const F = lotFreeAll('deco'); F.sort((a, b) => Math.hypot(a[0] * 4 - ${tx}, a[1] * 4 - ${tz}) - Math.hypot(b[0] * 4 - ${tx}, b[1] * 4 - ${tz})); decoPlace(state.isle.decoPlacing, F[0][0], F[0][1]); return F[0]; })()`); placed.push(r);
     await p.waitForTimeout(700); }
   r = await J(`({ deco: state.isle.deco, who: lotWho(), placing: state.isle.decoPlacing || null, m: DCR.m.filter(Boolean).length, free: lotFreeAll('mason').filter(([i, j]) => state.isle.deco.some(([k, a, c]) => Math.abs(a - i) + Math.abs(c - j) <= 1)).length })`);

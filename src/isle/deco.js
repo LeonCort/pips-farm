@@ -22,7 +22,7 @@ function decoKeys() {
   return state.isle.decoPlacing ? [] : Object.keys(DECO_KIND).map((k) => 'deco_' + k);
 }
 /* bought (build.js bldUp): now the plots glow for it */
-function decoBought(k) { state.isle.decoPlacing = BLD[k].deco; save(); if (typeof LOTS !== 'undefined') LOTS.key = ''; }
+function decoBought(k) { state.isle.decoPlacing = BLD[k].deco; save(); if (typeof planOpen === 'function') setTimeout(() => planOpen('deco'), 400); } /* placed in the plan view (plan.js) */
 function decoPlace(kind, i, j) {
   const [x, z] = [i * GS, j * GS]; decoS().push([kind, i, j]); delete state.isle.decoPlacing; save();
   for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (Math.abs(n.x - x) < 2.1 && Math.abs(n.z - z) < 2.1) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }

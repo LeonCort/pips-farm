@@ -17,9 +17,9 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     Object.assign(state.isle.store, { log: 200, stone: 100, berry: 50, coin: 100, honey: 5 }); save(); })()`);
   await boot('?nolog');
   await p.waitForTimeout(1500);
-  let r = await J(`({ who: lotWho(), n: LOTS.rings.length })`); console.log('no pets found:', JSON.stringify(r)); if (r.who || r.n) bad.push('rings before any pet is found');
-  await run(`(() => { state.isle.camp.pets = { cat: 1, wolf: 1, bear: 1 }; LOTS.key = ''; })()`); await p.waitForTimeout(1800);
-  r = await J(`({ who: lotWho(), n: LOTS.rings.length })`); console.log('cat found:', JSON.stringify(r)); if (r.who !== 'pet_cat' || r.n < 6) bad.push('paw rings: ' + JSON.stringify(r));
+  let r = await J(`({ who: lotWho(), n: (lotWho() ? lotFreeAll(lotWho()).length : 0) })`); console.log('no pets found:', JSON.stringify(r)); if (r.who || r.n) bad.push('rings before any pet is found');
+  await run(`(() => { state.isle.camp.pets = { cat: 1, wolf: 1, bear: 1 };  })()`); await p.waitForTimeout(1800);
+  r = await J(`({ who: lotWho(), n: (lotWho() ? lotFreeAll(lotWho()).length : 0) })`); console.log('cat found:', JSON.stringify(r)); if (r.who !== 'pet_cat' || r.n < 6) bad.push('paw rings: ' + JSON.stringify(r));
   const targets = [['pet_cat', -6, -10], ['pet_wolf', 6, -14], ['pet_bear', -12, 4]];
   for (const [id, tx, tz] of targets) {
     await run(`(() => { const F = lotFreeAll('${id}'); F.sort((a, b) => Math.hypot(a[0] * 4 - ${tx}, a[1] * 4 - ${tz}) - Math.hypot(b[0] * 4 - ${tx}, b[1] * 4 - ${tz})); lotPick('${id}', F[0][0], F[0][1]); })()`);
@@ -29,7 +29,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     await run(`bldUp('${id}')`); await p.waitForTimeout(900);
     r = await J(`({ mesh: !!PH.m['${id}'], roads: (HOUSES['${id}'].roads || []).length, keys: spotKeys('${id}') })`); console.log(id, JSON.stringify(r));
     if (!r.mesh || !r.roads || r.keys.length) bad.push(id + ' built: ' + JSON.stringify(r)); }
-  r = await J(`({ who: lotWho(), n: LOTS.rings.length })`); if (r.who || r.n) bad.push('rings left: ' + JSON.stringify(r));
+  r = await J(`({ who: lotWho(), n: (lotWho() ? lotFreeAll(lotWho()).length : 0) })`); if (r.who || r.n) bad.push('rings left: ' + JSON.stringify(r));
   await run(`save()`); await boot('?nolog');
   r = await J(`({ m: Object.keys(PH.m), roads: ['pet_cat', 'pet_wolf', 'pet_bear'].map((id) => HOUSES[id] && (HOUSES[id].roads || []).length) })`); console.log('reloaded:', JSON.stringify(r));
   if (r.m.length !== 3 || r.roads.some((n) => !n)) bad.push('reload: ' + JSON.stringify(r));

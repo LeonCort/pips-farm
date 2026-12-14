@@ -165,6 +165,10 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    row's east end (`SPOT_AT.row<n>`, cards `BLD['row<n><crop>']`). Crops in `CROP` (carrot, bush, sunflower,
    pumpkin: days, seed cost, give). `fieldWake` (in `tierWake`) grows a stage per sleep; walking along a ripe row
    picks it. The whole field is kept clear of trees (ISLE_KEEPS). A new crop is one more `CROP` entry plus an icon.
+   **Placing homes** (`plan.js`, 2026-12-14): no rings on free plots any more. Friends (folk 2, no plot) and found pets
+   without a home wait in the waiting yard (`WAIT_AT`, `planSlot`); the ring there opens the plan view (`planOpen`), which
+   lifts the camera (world.js `buyCam` -> `planCam`, flat world, no haze), lays the grid and lights the free plots for the
+   chosen one. Sizes: `LOT.cell` (metres per cell) and `LOT.size[kind or id]` = { w, d, yard, body } in lots.js.
    **Decor** (`deco.js`): `DECO_KIND` (flowers, pond, grove, picnic, statue) are cards `BLD['deco_<k>']` on the town
    ring. Buying sets `state.isle.decoPlacing`, so the next plot ring places that piece (`lotWho` returns 'deco');
    pieces are saved as [kind, i, j] in `state.isle.deco`. After `loopAllDone` every piece is free (sandbox).
@@ -247,6 +251,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `fields.js` | farm fields: ploughed when owned, cards by unlock, sow, grow a stage per sleep, pick by walking, sow again; picture build/fields.png |
 | `deco.js` | decor on the plot grid (flower bed, pond, grove, picnic, statue): bought at the town ring, placed on a free plot like a home, saved in state.isle.deco; free after the ending |
 | `trial.js` | test states: isle.html?try=<state> (or PIPS_TRY=1 on a published page) sets up a ready-made moment on its own save pip-isle-try, with a picker bottom left |
+| `plan.js` | waiting yard (WAIT_AT on h0: everyone without a home stands there) + overhead plan view (grid over the home land, free plots lit, faces to pick who, tap a plot for a house preview and its dotted path, tick places); grid numbers live in `LOT` (lots.js) |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |

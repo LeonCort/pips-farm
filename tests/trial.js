@@ -12,7 +12,7 @@ const { chromium } = require('playwright'); const path = require('path');
     await p.goto(url + '?nolog&try=' + st);
     await p.waitForFunction((s) => { try { return window.__farmTest.isle().run('state.isle.tryAs') === s && /try=/.test(location.search); } catch (e) { return false; } }, st, { timeout: 180000, polling: 1000 });
     await p.waitForTimeout(4000);
-    const r = JSON.parse(await p.evaluate(() => window.__farmTest.isle().run('JSON.stringify({ who: lotWho(), rings: LOTS.rings.length, ui: !!TRY.ui, areas: Object.keys(state.isle.areas).length })')));
+    const r = JSON.parse(await p.evaluate(() => window.__farmTest.isle().run('JSON.stringify({ who: lotWho(), rings: (lotWho() ? lotFreeAll(lotWho()).length : 0), ui: !!TRY.ui, areas: Object.keys(state.isle.areas).length })')));
     console.log(st, JSON.stringify(r)); if (r.who !== who || !r.ui || (who && !r.rings)) bad.push(st + ': ' + JSON.stringify(r));
   }
   await b.close();
