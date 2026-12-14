@@ -19,7 +19,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   fs.writeFileSync(path.join(__dirname, '..', 'build', 'plan-yard.png'), Buffer.from(yard.split(',')[1], 'base64'));
   await run(`(() => { pip.position.set(WAIT_AT.x - 2.0, 0, WAIT_AT.z + 1.9); target.copy(pip.position); })()`);
   await p.waitForFunction(() => window.__farmTest.isle().run('PL.on'), null, { timeout: 15000, polling: 300 }).catch(() => {}); await p.waitForTimeout(1500);
-  r = await J(`({ on: PL.on, sel: PL.sel, free: PL.free.length, ui: !!PL.ui })`); console.log('ring opened the view:', JSON.stringify(r)); if (!r.on || r.sel !== 'knitter' || r.free < 8 || !r.ui) bad.push('open: ' + JSON.stringify(r));
+  r = await J(`({ on: PL.on, sel: PL.sel, free: PL.free.length, ui: !!PL.ui })`); console.log('ring opened the view:', JSON.stringify(r)); if (!r.on || r.sel !== 'knitter' || r.free < 3 || !r.ui) bad.push('open: ' + JSON.stringify(r));
   await p.waitForTimeout(1200);
   /* tap the free plot nearest (14, -10) on screen */
   const sp = await J(`(() => { const F = PL.free.slice().sort((a, b) => Math.hypot(a[0] * 4 - 14, a[1] * 4 + 10) - Math.hypot(b[0] * 4 - 14, b[1] * 4 + 10))[0], v = (cam.updateMatrixWorld(), new T.Vector3(F[0] * 4, 0.3, F[1] * 4).project(cam)); return { F, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; })()`);

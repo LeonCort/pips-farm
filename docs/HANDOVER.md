@@ -168,7 +168,12 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    **Placing homes** (`plan.js`, 2026-12-14): no rings on free plots any more. Friends (folk 2, no plot) and found pets
    without a home wait in the waiting yard (`WAIT_AT`, `planSlot`); the ring there opens the plan view (`planOpen`), which
    lifts the camera (world.js `buyCam` -> `planCam`, flat world, no haze), lays the grid and lights the free plots for the
-   chosen one. Sizes: `LOT.cell` (metres per cell) and `LOT.size[kind or id]` = { w, d, yard, body } in lots.js.
+   chosen one. Sizes: `LOT.cell` (metres per cell) and `LOT.size[kind or id]` = { w, d, yard, snap, body } in lots.js.
+   A home and its garden ring (`yard` cells all round, corners too) are one block (`lotBlock`); blocks never overlap
+   (`lotClash`). One unit for both grids: a cell is the map's 4 m square, a friend's block is 3 x 3 cells = one 12 m
+   area, and `snap: 3` lines friend blocks up with the areas (an 8 x 8 island's 4 x 4 quarter = 4 x 4 blocks). Pets and
+   decor take one cell, no garden, anywhere (`snap: 1`). Ground note: `texSub` (engine scene.js) must place the patch at
+   (x, y); it once never did, so box repaints (new paths, rising land) landed in the texture's corner.
    **Main roads** (`lots.js` lotMain*, 2026-12-14): each bridge foot on home land and the camp dock gets a cobbled road
    (`LOT.main` wide) to the nearest street once that land is owned (`lotHeads`, saved in `state.isle.mainRoads`); door
    paths (`LOT.path` wide) join the streets and these roads. The plan view also shows placed homes and their yards.

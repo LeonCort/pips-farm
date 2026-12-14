@@ -20,11 +20,11 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   /* the mason moves home and the smith's and knitter's houses stand */
   await run(`(() => { const F = folk(); F.knitter = 3; loopHouse('knitter', false); F.mason = 2; LP.folk.mason.g.visible = true; })()`); await p.waitForTimeout(1500);
   r = await J(`(() => { const sq = lotFreeAll('mason'), K = HOUSES.knitter, k = [Math.round(K.x / GS), Math.round(K.z / GS)];
-    return { n: sq.length, near: sq.filter(([i, j]) => Math.abs(i - k[0]) + Math.abs(j - k[1]) <= 1).length,
+    return { n: sq.length, near: sq.filter(([i, j]) => Math.abs(i - k[0]) <= 2 && Math.abs(j - k[1]) <= 2).length, /* blocks (home + garden ring) never overlap */
       bad: sq.filter(([i, j]) => { const A = areaAt(i * GS, j * GS); return !A || A.id === 'h0' || FARM_AREAS.includes(A.id); }).length, sq }; })()`);
   console.log('lotFreeAll ms:', await J(`(() => { LR.key = ''; const t = performance.now(); lotFreeAll('mason'); return Math.round(performance.now() - t); })()`));
   console.log('free plots:', r.n, 'next to the knitter:', r.near, 'on camp/farm:', r.bad);
-  if (r.n < 8) bad.push('too few free plots: ' + r.n); if (r.near) bad.push('a ring in the knitter\'s yard'); if (r.bad) bad.push('a ring on the camp square or the farm');
+  if (r.n < 3) bad.push('too few free plots: ' + r.n); if (r.near) bad.push('a plot whose garden overlaps the knitter\'s'); if (r.bad) bad.push('a ring on the camp square or the farm');
   /* pick the plot furthest from the old lane */
   const pick = r.sq.sort((a, c) => Math.hypot(c[0] - 4, c[1] - 1) - Math.hypot(a[0] - 4, a[1] - 1))[0]; console.log('pick', pick);
   await run(`lotPick('mason', ${pick[0]}, ${pick[1]})`); /* the mason walks over from the waiting yard (plan.js); the house sign shows once there */

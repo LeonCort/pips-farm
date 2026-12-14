@@ -136,6 +136,7 @@ function planDrop() { [PL.g, PL.ghost].forEach((g) => { if (!g) return; sc.remov
 const PLAN_MAT = { free: new T.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.32, depthTest: false, depthWrite: false }),
   dim: new T.MeshBasicMaterial({ color: '#1e2a20', transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, fog: false }),
   line: new T.LineBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.55, depthTest: false }),
+  line2: new T.LineBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 1, depthTest: false }), /* the area squares (12 m): a friend's whole block */
   sel: new T.MeshBasicMaterial({ color: '#ffd23c', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }),
   dot: new T.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }) };
 /* ---- homes that stand or are placed, with their yards (Leon 2026-12-14: "show previously placed locations, and while the
@@ -148,10 +149,9 @@ function planHomes(except) {
   const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push({ id: 'deco:' + k, r: [i, j, D.w, D.d, D.yard] }));
   return out;
 }
-/* the cells round a home that are its yard: within `yard` steps of it, outside the home itself */
+/* the cells round a home that are its garden: the whole ring of `yard` cells round it, corners too (lotBlock in lots.js) */
 function planYardCells(r) {
-  const out = [], [i, j, w, d, y] = r; for (let a = i - y; a < i + w + y; a++) for (let b = j - y; b < j + d + y; b++) { if (a >= i && a < i + w && b >= j && b < j + d) continue;
-    const sx = a < i ? i - a : a >= i + w ? a - i - w + 1 : 0, sz = b < j ? j - b : b >= j + d ? b - j - d + 1 : 0; if (sx + sz <= y) out.push([a, b]); }
+  const out = [], [i, j, w, d] = r, B = lotBlock(r); for (let a = B[0]; a <= B[2]; a++) for (let b = B[1]; b <= B[3]; b++) if (!(a >= i && a < i + w && b >= j && b < j + d)) out.push([a, b]);
   return out;
 }
 const PLAN_CM = {};
@@ -174,10 +174,14 @@ function planGrid() {
   AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const ax = A.i * GS - GS / 2, az = A.j * GS - GS / 2, n = Math.round(3 * GS / C);
     for (let k = 0; k <= n; k++) { pts.push(ax + k * C, y, az, ax + k * C, y, az + 3 * GS); pts.push(ax, y, az + k * C, ax + 3 * GS, y, az + k * C); } });
   const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); const ln = new T.LineSegments(lg, PLAN_MAT.line); ln.renderOrder = 51; g.add(ln);
+  const p2 = []; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const ax = A.i * GS - GS / 2, az = A.j * GS - GS / 2, L = 3 * GS; for (const d of [-0.06, 0.06]) p2.push(ax + d, y, az, ax + d, y, az + L, ax + L + d, y, az, ax + L + d, y, az + L, ax, y, az + d, ax + L, y, az + d, ax, y, az + L + d, ax + L, y, az + L + d); });
+  const lg2 = new T.BufferGeometry(); lg2.setAttribute('position', new T.Float32BufferAttribute(p2, 3)); const ln2 = new T.LineSegments(lg2, PLAN_MAT.line2); ln2.renderOrder = 51; g.add(ln2); /* the area squares drawn bolder */
   PL.free = PL.sel === 'deco' ? lotFreeAll('deco') : lotFreeAll(PL.sel);
-  const q = new T.PlaneGeometry(S.w * C - 0.5, S.d * C - 0.5); q.rotateX(-Math.PI / 2);
-  /* every owned home cell that is not a free plot start is dimmed, so the free plots stand out */
-  const cov = {}; PL.free.forEach(([i, j]) => { for (let a = 0; a < S.w; a++) for (let b = 0; b < S.d; b++) cov[(i + a) + ',' + (j + b)] = 1; });
+  /* a free plot is shown as its whole block (home + garden: what the friend will own) when blocks line up with the areas;
+     otherwise as the home's own cells (blocks that may start on any cell would overlap on screen) */
+  const blk = (S.snap | 0) > 1, bw = blk ? S.w + 2 * S.yard : S.w, bdp = blk ? S.d + 2 * S.yard : S.d, q = new T.PlaneGeometry(bw * C - 0.5, bdp * C - 0.5); q.rotateX(-Math.PI / 2);
+  /* every owned home cell that is not part of a free plot is dimmed, so the free plots stand out */
+  const cov = {}; PL.free.forEach(([i, j]) => { const o = blk ? S.yard : 0; for (let a = -o; a < S.w + o; a++) for (let b = -o; b < S.d + o; b++) cov[(i + a) + ',' + (j + b)] = 1; });
   const dq = new T.PlaneGeometry(C, C); dq.rotateX(-Math.PI / 2);
   AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
     for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) if (!cov[i + ',' + j]) { const m = new T.Mesh(dq, PLAN_MAT.dim); m.position.set(i * C, y - 0.01, j * C); m.renderOrder = 49; g.add(m); } });
@@ -208,7 +212,7 @@ function planTap(px, py) {
   cam.updateMatrixWorld(); const v = new T.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), rc = new T.Raycaster(); rc.setFromCamera(v, cam);
   const o = rc.ray.origin, d = rc.ray.direction; if (Math.abs(d.y) < 1e-4) return; const t = (0.3 - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
   const S = lotSize(PL.sel), C = LOT.cell; let best = null, bd = 1e9;
-  PL.free.forEach(([i, j]) => { const cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C; if (Math.abs(x - cx) <= S.w * C / 2 && Math.abs(z - cz) <= S.d * C / 2) { const e = Math.hypot(x - cx, z - cz); if (e < bd) { bd = e; best = [i, j]; } } });
+  PL.free.forEach(([i, j]) => { const cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C; if (Math.abs(x - cx) <= (S.w / 2 + S.yard) * C && Math.abs(z - cz) <= (S.d / 2 + S.yard) * C) { /* anywhere on its block */ const e = Math.hypot(x - cx, z - cz); if (e < bd) { bd = e; best = [i, j]; } } });
   if (!best) { Snd.play('pop', { gain: 0.2, f: 220 }); return; }
   PL.cell = best; planGhost(); planUiSync(); Snd.play('pop', { gain: 0.4, f: 720 });
 }
