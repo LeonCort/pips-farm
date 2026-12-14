@@ -101,6 +101,7 @@ node tests/deco.js                          # island: decor on free plots (buy a
 node tests/trial.js                         # island: ?try=<state> test states (who waits for a plot) + the picker
 node tests/plan.js                          # island: waiting yard + overhead plan view (tap a free plot, house preview, tick places)
 node tests/market.js                        # island: market day on the village green every 7th morning
+node tests/still.js                         # island: gathering waits until Pip stands still (keys, stick, tap walk past a tree)
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks
 node tests/edit.js                          # island map editor (?edit=1): stamp, scatter, erase, move, undo, export
@@ -206,6 +207,7 @@ loading until PR #89 fixed it.
 - Every upgrade is visible in the world (on Pip, the pet, the camp).
 - Sealed places open a **bespoke wonder section** (hidden world) with the discovery sound (`Snd.play('secret')`) and a
   "found it!" moment (`foundIt` / `goldGive` in `src/isle/gold.js`). See `src/isle/secret.js` for how they plug in.
+- Pip only gathers once standing still by a tree, rock or bush (`STILL_T`, `isleSteering` in `src/isle/isle.js`); walking past never starts a swing.
 - Heavy tools (picks on stone) swing slow and heavy (`HEAVY` in `src/isle/isle.js`); no quick jabs.
 - New upgrade spots on the island open their card with `bldOpen(keys, [x, z])` (`src/isle/build.js`) so it closes when
   Pip walks away.
