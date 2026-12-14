@@ -13,7 +13,14 @@ function terrainField(x0,z0,nx,nz,step,sample) {
     return s+t<=1 ? values[k]*(1-s-t)+b*s+c*t :
       values[k+pitch+1]*(s+t-1)+b*(1-t)+c*(1-s);
   }
-  return {x0,z0,nx,nz,step,values,at};
+  // Sample a foot-sized patch across both axes. Testing just the rise along
+  // a step lets a diagonal approach zigzag up a cliff. Use the same physical
+  // footprint on coarse and fine grids, independent of the frame interval.
+  function walkable(x,z,grade=1){
+    const r=.2, dx=at(x+r,z)-at(x-r,z), dz=at(x,z+r)-at(x,z-r);
+    return dx*dx+dz*dz<=4*r*r*grade*grade;
+  }
+  return {x0,z0,nx,nz,step,values,at,walkable};
 }
 
 function terrainEdge(x,z) {

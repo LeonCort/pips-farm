@@ -12,7 +12,8 @@ function northwestMap(){
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
   const trail=[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
-  const east=[[0,28],[12,28],[20,28],[26,25],[32,22],[32,8],[35,4],[36,-4]];
+  const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
+  const east=[[0,28],...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   function path(x,z){
     let d=100;
     for(const line of [trail,east]) for(let i=1;i<line.length;i++){
@@ -73,6 +74,20 @@ function northwestMap(){
       const x=-5.72+1.44*hash(i,8),z=spring(x)+.94*(hash(i,3)-.5);
       piece(stoneForm(.05+.065*hash(i,4),114+i,true).scale(1,.51,1).translate(x,at(x,z),z),'#be9c72','stone');
     }
+    // Broken outcrops just beyond the lip. Follow the measured contour,
+    // leaving gaps and keeping the high side clear for feet and shadows.
+    const summit=m.pennant.parent.position;
+    for(let j=0;j<12;j++){
+      const z=summit.z-2.8+j*.47+.12*hash(j,12);
+      for(let x=summit.x;x<mid;x+=.12){
+        if(m.wall(x,z) || at(x,z)<3) break;
+        if(m.field.walkable(x,z)) continue;
+        const r=.18+.19*hash(j,31);
+        piece(stoneForm(r,850+j,false).scale(1.13,.77,1.24).translate(x+.12,at(x+.12,z)-.045,z),
+          j%3?'#ae8863':'#d2ad81','stone');
+        break;
+      }
+    }
     const used=[];
     for(let i=0;i<165 && used.length<64;i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
@@ -89,5 +104,5 @@ function northwestMap(){
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,spring,source,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east};
+  return {span,mid,lo,hi,spring,source,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
