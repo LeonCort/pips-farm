@@ -16,6 +16,8 @@ const LOTS = { rings: [], key: '', t: 0, who: null };
    deco) wins over its kind (friend, pet, deco). Placing is in plan.js (the overhead view). */
 const LOT = {
   cell: GS,
+  path: 0.55, /* a door path's width (2026-12-14: was 0.36, too thin to see) */
+  main: 0.85, /* a main road's width: from each big bridge and the docks into the streets (lotMain) */
   size: {
     friend: { w: 1, d: 1, yard: 1, body: [1.4, 0.95] },
     pet: { w: 1, d: 1, yard: 1, body: [1.4, 0.95] },
@@ -44,8 +46,8 @@ function lotPut(id, x, z, pts) {
   if (pts) lotRoad(id, pts);
 }
 function lotRoad(id, pts) {
-  const H = HOUSES[id]; if (H.roads) return H.roads; if (!pts) { const R = lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 30, lotSize(id).body); if (!R) return null; pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); if (lotsS()[id]) lotsS()[id][2] = pts; }
-  const R = { pts }; H.roads = []; for (let k = 1; k < R.pts.length; k++) { const a = R.pts[k - 1], b = R.pts[k]; H.roads.push([a[0], a[1], b[0], b[1], 0.36, 1]); }
+  const H = HOUSES[id]; if (H.roads) return H.roads; if (!pts) { const R = lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 30, lotSize(id).body) || lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 60, lotSize(id).body); if (!R) return null; pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); if (lotsS()[id]) lotsS()[id][2] = pts; }
+  const R = { pts }; H.roads = []; for (let k = 1; k < R.pts.length; k++) { const a = R.pts[k - 1], b = R.pts[k]; H.roads.push([a[0], a[1], b[0], b[1], LOT.path, 1]); }
   H.roads.forEach((r) => ISLAND.roads.push(r)); return H.roads;
 }
 /* ---------- paths that find their own way (step 3) ----------
@@ -93,6 +95,10 @@ function lotRoute(hx, hz, taken, streets, maxLen, body) {
   let P = []; for (let k = s0; k >= 0; k = F.from[k]) { if (mine(k)) { P = null; break; } P.push(k); if (G.goal[k]) break; }
   if (!P) { const L = lotSearch(G, s0, mine); if (L.end < 0 || L.dist[L.end] > lim) return null; P = []; for (let k = L.end; k >= 0; k = L.from[k]) P.push(k); P.reverse(); }
   P = P.map((k) => [G.x0 + (k % G.nx) * G.S, G.z0 + ((k / G.nx) | 0) * G.S]); P[0] = d;
+  return lotPull(G, P);
+}
+/* a grid path pulled tight (straight wherever it can be) and its corners rounded once */
+function lotPull(G, P) {
   const T2 = [P[0]]; let i = 0; while (i < P.length - 1) { let j = P.length - 1; while (j > i + 1 && !lotLineOk(G, P[i], P[j])) j--; T2.push(P[j]); i = j; }
   let pts = T2; if (pts.length > 2) { const C = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1];
       if (k > 0) C.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (k < pts.length - 2) C.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
@@ -158,3 +164,39 @@ function lotsBuilt(id) {
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; R.forEach((r) => { x0 = Math.min(x0, r[0], r[2]); x1 = Math.max(x1, r[0], r[2]); z0 = Math.min(z0, r[1], r[3]); z1 = Math.max(z1, r[1], r[3]); });
   jobAdd(lookRepaintJob([x0 - 2, z0 - 2, x1 + 2, z1 + 2]));
 }
+
+/* ---------- main roads (Leon 2026-12-14: "a main path for the major bridges, and have the home paths connect to those
+   and expand upon them, so it makes a larger community") ----------
+   Every bridge that starts on home land (and the farm boat's dock) gets a cobbled road from its foot to the nearest
+   street, once that piece of home land is Pip's. It is routed like a door path (round homes, water and the camp), and
+   home paths then join it, so the village grows along it. Saved as state.isle.mainRoads[key] = points. */
+const MAINR = { t: 0, fail: {} };
+function lotHeads() {
+  const out = [], push = (key, a, o) => { const L = Math.hypot(a[0] - o[0], a[1] - o[1]) || 1, x = a[0] + (a[0] - o[0]) / L * 1.6, z = a[1] + (a[1] - o[1]) / L * 1.6, A = areaAt(x, z);
+    if (A && A.id[0] === 'h' && !A.cave) out.push({ key, x, z, area: A.id }); };
+  AREAS.concat(SHORTS).forEach((A) => { const B = A.bridge; if (!B) return; const e0 = [B.x0, B.z0], e1 = [B.x1, B.z1]; push('b:' + A.id, e0, e1); push('b2:' + A.id, e1, e0); });
+  Object.keys(DOCKS).forEach((k) => { const D = DOCKS[k]; if (!D.out) return; push('d:' + k, [D.x, D.z], [D.x + D.out[0], D.z + D.out[1]]); });
+  return out.filter((h) => !(h.key[0] === 'b' && h.key[1] === '2' && out.some((q) => q.key === 'b:' + h.key.slice(3))));
+}
+function lotPathFrom(px, pz, maxLen) {
+  const G = lotGrid(lotTaken(), lotStreets()); let si = Math.round((px - G.x0) / G.S), sj = Math.round((pz - G.z0) / G.S); if (si < 0 || sj < 0 || si >= G.nx || sj >= G.nz) return null;
+  let s0 = sj * G.nx + si; if (G.block[s0]) { let best = -1, bd = 1e9; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const A = si + a, B = sj + b; if (A < 0 || B < 0 || A >= G.nx || B >= G.nz) continue; const k = B * G.nx + A; if (!G.block[k] && a * a + b * b < bd) { bd = a * a + b * b; best = k; } } if (best < 0) return null; s0 = best; }
+  const F = G.field; if (G.goal[s0] || F.dist[s0] > maxLen / G.S || F.dist[s0] < 3) return null; /* already on a street (or next to one) */
+  let P = []; for (let k = s0; k >= 0; k = F.from[k]) { P.push(k); if (G.goal[k]) break; }
+  P = P.map((k) => [G.x0 + (k % G.nx) * G.S, G.z0 + ((k / G.nx) | 0) * G.S]); return lotPull(G, P);
+}
+function lotMainLay(pts) { const R = []; for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k]; R.push([a[0], a[1], b[0], b[1], LOT.main, 2]); } R.forEach((r) => ISLAND.roads.push(r)); return R; }
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s.isle; if (I && I.map === MAP_V && I.mainRoads) Object.keys(I.mainRoads).forEach((k) => lotMainLay(I.mainRoads[k])); } catch (e) {} /* before the first paint */
+function lotMainStep(dt) {
+  if (!state.isle || inCave || rising) return; MAINR.t -= dt; if (MAINR.t > 0) return; MAINR.t = 1.2;
+  const M = state.isle.mainRoads || (state.isle.mainRoads = {}), ak = Object.keys(HAS).length;
+  for (const h of lotHeads()) { if (M[h.key] || !HAS[h.area] || MAINR.fail[h.key] === ak) continue;
+    const R = lotPathFrom(h.x, h.z, 45); if (!R) { MAINR.fail[h.key] = ak; continue; }
+    const pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); M[h.key] = pts; const L = lotMainLay(pts); save();
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; L.forEach((r) => { x0 = Math.min(x0, r[0], r[2]); x1 = Math.max(x1, r[0], r[2]); z0 = Math.min(z0, r[1], r[3]); z1 = Math.max(z1, r[1], r[3]); });
+    for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (L.some((r) => segD(n.x, n.z, r[0], r[1], r[2], r[3]) < 1.0)) { sc.remove(n.g); nodes.splice(k, 1); } } /* trees and stones make way */
+    jobAdd(lookRepaintJob([x0 - 2, z0 - 2, x1 + 2, z1 + 2])); return; } /* one road a tick */
+}
+ISLE_STEPS.push(lotMainStep);
+/* nothing grows back on a main road */
+ISLE_KEEPS.push((a, x, z) => { const M = state.isle && state.isle.mainRoads; if (!M || a.id[0] !== 'h') return false; return Object.keys(M).some((k) => M[k].some((p, i) => i && segD(x, z, M[k][i - 1][0], M[k][i - 1][1], p[0], p[1]) < 1.0)); });

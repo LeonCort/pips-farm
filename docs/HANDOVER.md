@@ -169,6 +169,9 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    without a home wait in the waiting yard (`WAIT_AT`, `planSlot`); the ring there opens the plan view (`planOpen`), which
    lifts the camera (world.js `buyCam` -> `planCam`, flat world, no haze), lays the grid and lights the free plots for the
    chosen one. Sizes: `LOT.cell` (metres per cell) and `LOT.size[kind or id]` = { w, d, yard, body } in lots.js.
+   **Main roads** (`lots.js` lotMain*, 2026-12-14): each bridge foot on home land and the camp dock gets a cobbled road
+   (`LOT.main` wide) to the nearest street once that land is owned (`lotHeads`, saved in `state.isle.mainRoads`); door
+   paths (`LOT.path` wide) join the streets and these roads. The plan view also shows placed homes and their yards.
    **Decor** (`deco.js`): `DECO_KIND` (flowers, pond, grove, picnic, statue) are cards `BLD['deco_<k>']` on the town
    ring. Buying sets `state.isle.decoPlacing`, so the next plot ring places that piece (`lotWho` returns 'deco');
    pieces are saved as [kind, i, j] in `state.isle.deco`. After `loopAllDone` every piece is free (sandbox).

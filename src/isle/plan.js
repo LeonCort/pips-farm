@@ -30,9 +30,9 @@ function planSlot(id) {
 function planFace(id) {
   if (PL.faces[id]) return PL.faces[id];
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  if (LOOP_FOLK[id] && typeof ordFace === 'function') x.drawImage(ordFace(id).image, 0, 0, 128, 128);
+  if ((LOOP_FOLK[id] || (typeof VILLAGERS !== 'undefined' && VILLAGERS.some((v) => v.id === id))) && typeof ordFace === 'function') x.drawImage(ordFace(id).image, 0, 0, 128, 128);
   else { x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#6e4426'; x.stroke();
-    if (id === 'deco') isleIcon(x, (DECO_KIND[state.isle.decoPlacing] || {}).pic || 'flower', 64, 66, 1.7); else planPetFace(x, id.slice(4)); }
+    if (id === 'deco' || id.slice(0, 5) === 'deco:') isleIcon(x, (DECO_KIND[id === 'deco' ? state.isle.decoPlacing : id.slice(5)] || {}).pic || 'flower', 64, 66, 1.7); else planPetFace(x, id.slice(4)); }
   return (PL.faces[id] = c);
 }
 /* a pet's face, drawn round: the cat orange with pointed ears, the wolf grey with long ones, the bear brown and round */
@@ -132,12 +132,41 @@ function planFrame(dt) {
   if (PL.selMesh) PL.selMesh.material.opacity = 0.55 + Math.sin(PL.t * 5) * 0.2;
   const W = planWho(); if (!W.length) { planClose(); return; } if (!W.includes(PL.sel)) { PL.sel = W[0]; PL.cell = null; planGrid(); planUi(); }
 }
-function planDrop() { [PL.g, PL.ghost].forEach((g) => { if (!g) return; sc.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map !== PL.faceTex) o.material.dispose(); }); }); PL.g = PL.ghost = PL.selMesh = null; }
+function planDrop() { [PL.g, PL.ghost].forEach((g) => { if (!g) return; sc.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map !== PL.faceTex) o.material.dispose(); }); }); PL.g = PL.ghost = PL.selMesh = PL.selYard = null; }
 const PLAN_MAT = { free: new T.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.32, depthTest: false, depthWrite: false }),
   dim: new T.MeshBasicMaterial({ color: '#1e2a20', transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, fog: false }),
   line: new T.LineBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.55, depthTest: false }),
   sel: new T.MeshBasicMaterial({ color: '#ffd23c', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }),
   dot: new T.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }) };
+/* ---- homes that stand or are placed, with their yards (Leon 2026-12-14: "show previously placed locations, and while the
+   building may only be 1 by 1, its yard and its expansion should also be shown") ---- */
+const PLAN_COL = { cat: '#f0a04b', wolf: '#9aa3ad', bear: '#9a6a42', deco: '#8fbf5a' };
+function planCol(id) { if (LOOP_FOLK[id]) return LOOP_FOLK[id].roof[0]; if (id.slice(0, 4) === 'pet_') return PLAN_COL[id.slice(4)] || '#c9a77e'; if (id.slice(0, 5) === 'deco:') return PLAN_COL.deco; return '#c98a5a'; }
+function planHomes(except) {
+  const F = folk(), L = lotsS(), out = [];
+  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push({ id, r: [c[0], c[1], S.w, S.d, S.yard] }); } });
+  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push({ id: 'deco:' + k, r: [i, j, D.w, D.d, D.yard] }));
+  return out;
+}
+/* the cells round a home that are its yard: within `yard` steps of it, outside the home itself */
+function planYardCells(r) {
+  const out = [], [i, j, w, d, y] = r; for (let a = i - y; a < i + w + y; a++) for (let b = j - y; b < j + d + y; b++) { if (a >= i && a < i + w && b >= j && b < j + d) continue;
+    const sx = a < i ? i - a : a >= i + w ? a - i - w + 1 : 0, sz = b < j ? j - b : b >= j + d ? b - j - d + 1 : 0; if (sx + sz <= y) out.push([a, b]); }
+  return out;
+}
+const PLAN_CM = {};
+const planCM = (col, op) => PLAN_CM[col + op] || (PLAN_CM[col + op] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthTest: false, depthWrite: false, fog: false }));
+const planLM = (col) => PLAN_CM['l' + col] || (PLAN_CM['l' + col] = new T.LineBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthTest: false, fog: false }));
+/* one home on the grid: its cells filled in its colour, its yard paler with a border round each yard cell, a face on top */
+function planMark(g, r, col, face, y, ord) {
+  const C = LOT.cell, fq = new T.PlaneGeometry(r[2] * C - 0.25, r[3] * C - 0.25); fq.rotateX(-Math.PI / 2);
+  const m = new T.Mesh(fq, planCM(col, 0.62)); m.position.set((r[0] + (r[2] - 1) / 2) * C, y + 0.02, (r[1] + (r[3] - 1) / 2) * C); m.renderOrder = ord + 1; g.add(m);
+  const yq = new T.PlaneGeometry(C - 0.25, C - 0.25), h = C / 2 - 0.35, pts = []; yq.rotateX(-Math.PI / 2);
+  planYardCells(r).forEach(([a, b]) => { const ym = new T.Mesh(yq, planCM(col, 0.24)); ym.position.set(a * C, y + 0.01, b * C); ym.renderOrder = ord; g.add(ym);
+    const cx = a * C, cz = b * C, sq = [[-h, -h], [h, -h], [h, h], [-h, h]]; for (let k = 0; k < 4; k++) { const p0 = sq[k], p1 = sq[(k + 1) % 4]; for (let u = 0; u < 1; u += 0.25) pts.push(cx + p0[0] + (p1[0] - p0[0]) * u, y + 0.03, cz + p0[1] + (p1[1] - p0[1]) * u, cx + p0[0] + (p1[0] - p0[0]) * (u + 0.14), y + 0.03, cz + p0[1] + (p1[1] - p0[1]) * (u + 0.14)); } });
+  if (pts.length) { const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); const ln = new T.LineSegments(lg, planLM(col)); ln.renderOrder = ord + 2; g.add(ln); } /* a dashed edge on each yard cell */
+  if (face) { const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(planFace(face)), depthTest: false, transparent: true, fog: false, toneMapped: false })); const s = Math.min(r[2], r[3]) * C * 0.55; sp.scale.set(s, s, 1); sp.position.set(m.position.x, y + 1.0, m.position.z); sp.renderOrder = ord + 3; g.add(sp); }
+}
 /* the grid over the home land, the free plots for who is chosen, and the chosen plot with its house */
 function planGrid() {
   planDrop(); const g = PL.g = new T.Group(); g.renderOrder = 50; sc.add(g);
@@ -153,6 +182,7 @@ function planGrid() {
   AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
     for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) if (!cov[i + ',' + j]) { const m = new T.Mesh(dq, PLAN_MAT.dim); m.position.set(i * C, y - 0.01, j * C); m.renderOrder = 49; g.add(m); } });
   PL.free.forEach(([i, j]) => { const m = new T.Mesh(q, PLAN_MAT.free); m.position.set((i + (S.w - 1) / 2) * C, y, (j + (S.d - 1) / 2) * C); m.renderOrder = 50; g.add(m); });
+  planHomes(PL.sel).forEach((H) => planMark(g, H.r, planCol(H.id), H.id, y + 0.02, 52)); /* who already lives here, and their yards */
   if (PL.cell) planGhost();
   planUiSync();
 }
@@ -160,7 +190,8 @@ function planGrid() {
 function planGhost() {
   if (PL.ghost) { sc.remove(PL.ghost); PL.ghost = null; } if (PL.selMesh) { PL.g.remove(PL.selMesh); PL.selMesh = null; }
   const [i, j] = PL.cell, S = lotSize(PL.sel), C = LOT.cell, [x, z] = lotAt(i, j, S), cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C;
-  const q = new T.PlaneGeometry(S.w * C - 0.3, S.d * C - 0.3); q.rotateX(-Math.PI / 2); PL.selMesh = new T.Mesh(q, PLAN_MAT.sel.clone()); PL.selMesh.position.set(cx, 0.31, cz); PL.selMesh.renderOrder = 52; PL.g.add(PL.selMesh);
+  if (PL.selYard) { PL.g.remove(PL.selYard); PL.selYard = null; } PL.selYard = new T.Group(); PL.selYard.renderOrder = 56; PL.g.add(PL.selYard); planMark(PL.selYard, [i, j, S.w, S.d, S.yard], '#ffd23c', null, 0.36, 56); /* the yard it will keep free */
+  const q = new T.PlaneGeometry(S.w * C - 0.3, S.d * C - 0.3); q.rotateX(-Math.PI / 2); PL.selMesh = new T.Mesh(q, PLAN_MAT.sel.clone()); PL.selMesh.position.set(cx, 0.42, cz); PL.selMesh.renderOrder = 59; PL.g.add(PL.selMesh);
   const g = PL.ghost = new T.Group(); g.renderOrder = 60; g.position.set(x, 0, z); sc.add(g); /* drawn after the grid group (renderOrder 50) */
   const D = LOOP_FOLK[PL.sel], col = D ? D.roof[0] : PL.sel === 'deco' ? '#8fbf5a' : '#c9a77e', bw = S.body[0] * 1.6, bd = S.body[1] * 1.7, bh = PL.sel === 'deco' ? 0.5 : lotKind(PL.sel) === 'pet' ? 0.7 : 1.0;
   const wm = new T.MeshBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false }), rm = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, fog: false });
