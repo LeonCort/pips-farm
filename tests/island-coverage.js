@@ -1144,6 +1144,18 @@ for(const flat of [true,false]){
 while(jobBusy())jobRun(JOBS.q.shift());
 assert(started);
 assert.equal(GFX_NAMES[gfxLv], requestedLevel);
+// Exercise the real campaign frame as well as terrain. The game loop
+// catches frame exceptions, so call its render path directly in this test.
+gfxApply();
+state.clock=.29*DAY;
+state.wx.k='clear';
+nightAmt=0;
+cam.position.set(0,10,9);
+cam.lookAt(0,0,0);
+fxFrame(1/60);
+assert.equal(glints.visible,!gfxLow);
+assert.equal(renderer.offscreen,requestedLevel==='ultra');
+assert.equal(renderer.target,null);
 assert(islandCoats, 'Material profiles must be enabled during coverage');
 const check=()=>{
  const {counts,gaps,effects}=isleTest().finishes();

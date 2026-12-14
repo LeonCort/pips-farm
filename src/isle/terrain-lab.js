@@ -101,7 +101,7 @@ function terrainGrass(scene,meadow,layer,col) {
   // Allocate the largest window once. Range changes only compact its seeds.
   GR.L=34;
   grBuild(gfxLv===2?32:16);
-  const mesh=GR.mesh,g=mesh.geometry,u=GR.u,mat=islandSpecial(mesh.material,'grass');
+  const mesh=GR.mesh,g=mesh.geometry,u=GR.u,mat=mesh.material;
   const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
   g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
   const base=mat.onBeforeCompile;

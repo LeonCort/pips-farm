@@ -356,7 +356,7 @@ function islandGrassSetup() {
   const build=grBuild;
   grBuild=function(density) {
     build(density);
-    const mat=GR.mesh.material, compile=mat.onBeforeCompile;
+    const mat=islandSpecial(GR.mesh.material,'grass'), compile=mat.onBeforeCompile;
     // Taper and arc the existing three blades, keeping their seeds and indices.
     const pos=GR.mesh.geometry.attributes.position;
     if(pos && pos.count===15) for(let blade=0;blade<3;blade++) {
