@@ -220,11 +220,13 @@ function terrainScene(meadow) {
   const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
   const verts=[],colors=[],indices=[];
   for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
-    const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
+    const far=meadow.world && i%3;
+    const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
+    if(meadow.world && (meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
     if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
     if(meadow.discovery && meadow.headwater(x,z)) continue;
-    if(meadow.terraces && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
+    if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
@@ -282,7 +284,8 @@ function terrainLab() {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const discovery=terrainMode==='discovery'?terrainDiscovery():null;
+  const world=terrainMode==='northwest'?northwestMap():null;
+  const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
   const deckMap=discovery || reach;
   const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
@@ -360,7 +363,7 @@ function terrainLab() {
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         if(discovery) pip.rotation.y=Math.PI;
-        const spot=discovery?{valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        const spot=discovery?{...(world?{east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
@@ -753,8 +756,9 @@ function terrainLab() {
       const v=i?q:p, m=shadows[i];
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
-        m.position.y=deckMap.deckY(v.z)+.022;
-        dir.set(0,.24,deckMap.deckY(v.z-.12)-deckMap.deckY(v.z+.12)).normalize();
+        m.position.y=deckMap.deckY(v.z,v.x)+.022;
+        if(world && v.x>10) dir.set(deckMap.deckY(v.z,v.x-.12)-deckMap.deckY(v.z,v.x+.12),.24,0).normalize();
+        else dir.set(0,.24,deckMap.deckY(v.z-.12,v.x)-deckMap.deckY(v.z+.12,v.x)).normalize();
         m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
       }
       if(terraces && terraces.below(v)){m.position.y=v.y+.03;m.quaternion.identity();continue;}
@@ -786,8 +790,13 @@ function terrainLab() {
     }
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
-      const d=discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
-      cam.position.set(sx()*d*.68,d,sz()*d*.68);cam.lookAt(0,1,discovery?2.3:0);scene.fog.near=d;scene.fog.far=d+35;
+      const d=world?Math.max(76,70/aspect):discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
+      if(world){
+        cam.position.set(world.mid,d,world.mid+d*.18);cam.lookAt(world.mid,1,world.mid+2);
+        scene.fog.near=d+12;scene.fog.far=d+55;
+      }else{
+        cam.position.set(sx()*d*.68,d,sz()*d*.68);cam.lookAt(0,1,discovery?2.3:0);scene.fog.near=d;scene.fog.far=d+35;
+      }
     } else {
       // Keep north fixed. Orbit up around Pip rather than exposing the
       // underside of the hill or changing the direction of touch controls.

@@ -86,7 +86,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='northwest'?'?terrain=northwest&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -123,7 +123,35 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='discovery' ? `
+const test = process.argv[3]==='northwest' ? `
+const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+assert.equal(m.world.span,8*GS);
+assert(!m.deck.visible && !m.eastDeck.visible && m.mouth.visible && !m.interior.visible);
+assert(Number.isNaN(m.travel(new T.Vector3(13.6,2,28),16,28)));
+assert(m.wall(0,2.79) && !m.wall(-5,2.79));
+for(const portrait of [true,false]){
+ wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+ lab.home();lab.play.onclick();
+ let cave=false,roof=false,bridge=false;
+ for(let i=0;i<3800;i++){
+   lab.tick(.02);
+   if(m.below(foot)) cave=m.interior.visible && !m.mouth.visible;
+   if(foot.y>4.7 && foot.x>4 && foot.z< -4) roof=m.mouth.visible;
+   if(m.onDeck(foot.x,foot.z) && foot.x>10) bridge=true;
+ }
+ assert(cave && roof && bridge && m.eastDeck.visible && Math.hypot(foot.x-36,foot.z+4)<.12,JSON.stringify({foot,cave,roof,bridge}));
+ for(const point of [...m.points].reverse()){
+   lab.goal.copy(point);advance(200);
+   assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+ }
+ lab.skyBtn.onclick();
+}
+console.log('Northwest passed',requestedLevel);
+` : process.argv[3]==='discovery' ? `
 const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);

@@ -16,7 +16,7 @@ const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(lo
 const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
-const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery';
+const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
 const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */

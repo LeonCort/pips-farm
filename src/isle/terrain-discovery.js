@@ -1,18 +1,29 @@
 // Discovery Island, 14 Dec 2026. Combine the two-floor cave, beach and
 // river prototypes in one walk without introducing campaign state.
-function terrainDiscovery(){
-  const m=terrainTerraces(true),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
+function terrainDiscovery(world=null){
+  const m=terrainTerraces(true,world),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
   const {dress,travel,tick,field}=m;
   const trail=[[0,11],[0,7.56],[4.8,7.56],[0,7.56],[0,5.25],[-5,5.25],[-5,.18],
     [-5,-4.8],[-5,-8.25],[2,-8.25],[4.4,-7.7],[4.4,-4.85]];
   const passage=[[0,.24],[2,.24],[2,-3.6],[3.1,-5.7]];
   m.points=[...trail,...trail.slice(4,-1).reverse(),...passage,...passage.slice(0,-1).reverse(),[0,5.25]]
     .map(([x,z])=>new T.Vector3(x,0,z));
+  m.world=world;
+  if(world){
+    const approach=world.trail.map(([x,z])=>new T.Vector3(x,0,z));
+    const east=world.east.map(([x,z])=>new T.Vector3(x,0,z));
+    m.points=[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
+  }
   m.discovery=true;
-  m.onDeck=(x,z)=>m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
-  m.deckY=z=>bridge.height((z-mid)*bridge.end/half);
+  const east=(x,z)=>world && Math.abs(x-world.mid)<=2.7 && Math.abs(z-28)<=bridge.rail;
+  m.onDeck=(x,z)=>m.deck.visible && (east(x,z) || Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail);
+  m.deckY=(z,x)=>east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
     const from=m.onDeck(v.x,v.z);
+    if(world && m.deck.visible && Math.abs(x-world.mid)<2.7){
+      if(east(x,z)) return from || Math.abs(v.x-world.mid)>=2.7?m.deckY(z,x):NaN;
+      if(Math.abs(z-28)<1.29) return NaN;
+    }
     if(m.onDeck(x,z)) return from || Math.abs(v.z-mid)>=half?m.deckY(z):NaN;
     if(m.deck.visible && Math.abs(z-mid)<half && Math.abs(x)<1.29) return NaN;
     return travel(v,x,z);
@@ -20,12 +31,14 @@ function terrainDiscovery(){
   m.tick=(p,q,time,dt)=>{
     if(!m.deck.visible && p.y>4.7 && Math.hypot(p.x-4.4,p.z+4.85)<1.1){
       m.deck.visible=true;
+      if(world) m.eastDeck.visible=true;
       m.pennant.material.color.set('#66ecac');
     }
     tick(p,q,time,dt);
   };
   m.dress=(scene,piece,place)=>{
     dress(scene,piece,place);
+    if(world) world.dress(scene,piece,place,m);
     const deck=m.deck=bridge.build(scene).mesh;
     deck.rotation.y=-Math.PI/2;deck.scale.x=half/bridge.end;deck.position.z=mid;deck.visible=false;
     // The red pennants pair the missing span with the summit flag.
@@ -36,7 +49,7 @@ function terrainDiscovery(){
       piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }
     for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
-      const tree=propTree(z>9?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
+      const tree=propTree(z>9 && !world?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
@@ -72,9 +85,10 @@ function terrainDiscovery(){
       const {x,z}=hit;
       let y=field.at(x,z);
       if(inside && z< -1.32) y=m.floor(x,z);
-      else if(m.onDeck(x,z)) y=m.deckY(z);
+      else if(m.onDeck(x,z)) y=m.deckY(z,x);
+      else if(world && world.bank(x,z)<.31) y=Math.max(y,world.surface(x,z));
       else if(m.headwater(x,z)) y=Math.max(y,m.water+terrainLevelY(x>0?4:2));
-      else if(z>-.9 && z<5.2) y=Math.max(y,m.water);
+      else if((!world || Math.abs(x)<8) && z>-.9 && z<5.2) y=Math.max(y,m.water);
       return hit.y+curveDrop(x,z)-y;
     }
     for(let t=.06;t<90;t+=.06){

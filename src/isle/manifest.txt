@@ -128,6 +128,7 @@ terrain-sight.js
 terrain-compare.js
 terrain-terraces.js
 terrain-reach.js
+terrain-northwest.js
 terrain-discovery.js
 terrain-lab.js
 start.js

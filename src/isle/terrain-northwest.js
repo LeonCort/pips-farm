@@ -1,0 +1,84 @@
+// North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
+// Progress is a crossing that connects entire regions, never a tile mask.
+function northwestMap(){
+  const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
+  const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
+    Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
+  const channel=x=>2.79+.26*Math.sin(.94*x)+smooth(6,23,x)*(11.6+2.35*Math.sin(x*.39));
+  const split=z=>mid+
+    smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
+  const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
+  const bank=(x,z)=>Math.min(Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
+  const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
+  const trail=[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
+  const east=[[0,28],[12,28],[20,28],[26,25],[32,22],[32,8],[35,4],[36,-4]];
+  function path(x,z){
+    let d=100;
+    for(const line of [trail,east]) for(let i=1;i<line.length;i++){
+      const a=line[i-1],b=line[i];
+      d=Math.min(d,segD(x,z,a[0],a[1],b[0],b[1]));
+    }
+    return d;
+  }
+  // Beyond the falls the river bends east and joins a second channel.
+  // Lower both the bed and water at the beaches to meet the sea.
+  const surface=(x,z)=>1.91-2.17*shore(x,z);
+  function shape(x,z,y){
+    const d=bank(x,z),s=shore(x,z);
+    if(x>9 || z>5.4 || x< -9){
+      const hill=Math.hypot((x-36)/9,(z+4)/9);
+      const knoll=Math.hypot((x-32)/7,(z-33)/6);
+      const high=1.5*(1-smooth(.34,1,hill))+.83*(1-smooth(.3,1,knoll));
+      y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
+      const wade=1-smooth(.8,1.36,ford(x));
+      y+=.29*(1-wade)*smooth(-.06,.2,d)*(1-smooth(.2,.52,d));
+      const bed=1.75-.91*(1-wade)*(1-smooth(-.52,0,d));
+      y+=(bed-y)*(1-smooth(-.13,.37,d));
+    }
+    return y+(Math.min(y-2.17,.03)-y)*s;
+  }
+  function dress(scene,piece,place,m){
+    const at=m.field.at;
+    // One trimmed surface avoids a double layer where the streams meet.
+    const g=new T.PlaneGeometry(1,1,256,256),p=g.attributes.position,colors=[],ix=[];
+    for(let j=0;j<=256;j++) for(let i=0;i<=256;i++){
+      const x=lo+i*.25,z=lo+j*.25,k=j*257+i,d=bank(x,z);
+      p.setXYZ(k,x,surface(x,z),z);
+      const c=new T.Color('#115a78').lerp(new T.Color('#8ddcd0'),.1+.36*smooth(-1.3,.12,d));
+      colors.push(c.r,c.g,c.b);
+      if(i<256 && j<256 && bank(x+.125,z+.125)<.38 && edge(x,z)<.2)
+        ix.push(k,k+257,k+1,k+257,k+258,k+1);
+    }
+    g.setIndex(ix);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+    const river=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity:.72,side:T.DoubleSide}));
+    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);
+    const bridge=terrainBridge(2.025),deck=bridge.build(scene).mesh;
+    deck.scale.x=2.7/bridge.end;deck.position.set(mid,0,28);deck.visible=false;
+    m.eastDeck=deck;
+    for(const x of [13.3,18.7]) for(const z of [26.88,29.12]){
+      piece(new T.CylinderGeometry(.085,.12,1,8).translate(x,2.4,z),'#885434','wood');
+      piece(new T.CylinderGeometry(.13,.13,.14,8).translate(x,2.73,z),'#dc432b','cloth');
+    }
+    for(let i=0;i<42;i++){
+      const x=32+1.42*(hash(i,6)-.5),z=channel(x)+(hash(i,43)-.5)*width(x)*2;
+      piece(stoneForm(.067+.073*hash(i,1),211+i,true).scale(1,.51,1).translate(x,at(x,z),z),'#c6aa81','stone');
+    }
+    const used=[];
+    for(let i=0;i<165 && used.length<64;i++){
+      const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
+      if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
+         used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
+      used.push([x,z]);
+      const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
+      tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
+    }
+    for(let i=0;i<210;i++){
+      const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
+      if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
+      const r=.13+hash(i,22)*.39;
+      piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
+    }
+  }
+  return {span,mid,lo,hi,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east};
+}
