@@ -141,6 +141,22 @@ for(const a of AREAS) if(a.secret && !HAS[a.id]){
 while(jobBusy())jobRun(JOBS.q.shift());
 const counts=check();
 for(const name of ['ice','water','glass','gemstone','petal','snow','shell','gold','fur','grass'])assert(counts[name]>0,name);
+// Test the production builders even if a future map has no pines or palms.
+for(const kind of ['pine','palm']) for(const tier of [1,2,3]){
+ const before=leafs.length, tree=propTree(kind,37,tier);
+ assert.deepEqual(islandFinishAudit(tree).gaps,[]);
+ const crown=leafs[before];
+ assert.equal(crown.material.userData.islandFinish,'leaf');
+ const a=crown.geometry.attributes;
+ assert(a.position.count>0 && a.position.count%3===0);
+ for(const key of ['position','normal','color']){
+   assert.equal(a[key].count,a.position.count);
+   assert(a[key].array.every(Number.isFinite));
+ }
+ assert(!!(kind==='pine' ? crown.userData.pine : crown.userData.keep));
+ leafs.length=before;
+ tree.traverse(o=>{if(o.isMesh)o.geometry.dispose()});
+}
 const sample = new T.Mesh(new T.BoxGeometry(),MAT);
 assert.equal(islandFinishAudit(sample).gaps.length,1);
 sample.material=islandMixed();
