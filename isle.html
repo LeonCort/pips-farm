@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213223122">
+<meta name="app-ver" content="20261214064510">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -18344,42 +18344,54 @@ if(islandCinema) {
   cinema.bank=islandBank();
   cinema.lamps=campLanterns();
 }
-/* ---------- Sun Lagoon's sand (Leon 2026-12-13, the Sun Lagoon art pass) ----------
+/* ---------- the island's sand (Leon 2026-12-13, the Sun Lagoon art pass; every island's beaches 2026-12-14) ----------
    The lagoon's islets were one flat pale yellow (BIOME_TINT lagoon at 0.9). Now the sand reads at the game's distance:
    warm pale dry sand inland, a muted, more compact ochre band toward the rim, and a narrow darker wet edge where the waves
    reach (the low cliff under every islet counts as wet). The Rock Pools stay cooler and stonier: only damp rims round
    their ponds and shores. Broad wind ripples and fine grains sit on the dry sand; the fine detail fades with distance
    and is skipped on Low.
-   How: the islets' ground is flat (hAt is 0 on all land), so height cannot say how far in from the water a point is.
-   A small texture over the lagoon (SAND.box) holds, per 1/6 m: R metres in from the drawn coast (drawSdf), G lagoon sand,
-   B rock pools (both blurred over a metre so biomes meet softly). It is painted again a few rows a frame (jobAdd)
-   whenever an area rises, and the ground shader reads it. Only the island's own ground material is patched (from this
-   game file, never the engine), and only on the cinema render path: ?render=classic keeps the old look for comparison,
-   and so does ?art=previous. Nothing outside the box (Coral Beach, the Mangroves' green, the farm, the zoo) changes. */
-const SAND = { box: [-20, 15, 40, 62], ppm: 6, tex: null, key: '', job: null, u: { uSandDet: { value: null }, uSand: { value: null }, uSandBox: { value: new T.Vector4() }, uSandLv: { value: 2 } } };
+   2026-12-14 (Leon: "you only did it for the bottom island"): the same sand now lies on every beach in the world. Coral
+   Beach is sand all over, like the lagoon. Every other island's sandy rim (the strip and the slope down to the water on
+   the home island, the Meadow, the orchard, the Ember island's black sand) gets the same bands, ripples, relief, pebbles
+   and shells; the muddy and stony shores (Marsh, Mangroves, Stone, Clay) get the Rock Pools' damp, pebbly look. Snow and
+   the caves keep theirs. Only ground whose own colour is sand takes it (not the grass behind a beach, not snow).
+   How: the islands' ground is flat (hAt is 0 on all land), so height cannot say how far in from the water a point is.
+   A texture over the whole world (SAND.box, the ground's own size) holds, per quarter metre: R metres in from the drawn
+   coast (drawSdf), G sand, B stony shore (both blurred over a metre so biomes meet softly; on islands that are not all
+   sand they fade out a couple of metres in from the coast). It is painted again a few rows a frame (jobAdd) whenever
+   land rises, and the ground shader reads it. Only the island's own ground material is patched (from this game file,
+   never the engine), and only on the cinema render path: ?render=classic keeps the old look for comparison, and so does
+   ?art=previous. The farm and the zoo do not load this file. */
+/* per biome: [sand, stony shore, all over (1) or only near the coast (0)] */
+const SAND_KIND = { lagoon: [1, 0, 1], coral: [1, 0, 1], pools: [0, 1, 1], home: [1, 0, 0], rocks: [1, 0, 0], berry: [1, 0, 0], meadow: [1, 0, 0], orchard: [1, 0, 0],
+  ember: [1, 0, 0], ash: [1, 0, 0], marsh: [0, 1, 0], mangrove: [0, 1, 0], stone: [0, 1, 0], clay: [0, 1, 0] };
+const SAND = { box: [GRX0, GRZ0, GRW, GRH], ppm: 4, tex: null, key: '', job: null, u: { uSandDet: { value: null }, uSand: { value: null }, uSandBox: { value: new T.Vector4() }, uSandLv: { value: 2 } } };
 const sandOn = islandCinema && new URLSearchParams(location.search).get('art') !== 'previous';
 function sandPaintJob() {
   const [x0, z0, w, h] = SAND.box, W = Math.round(w * SAND.ppm), H = Math.round(h * SAND.ppm), D = SAND.tex.image.data;
-  const G = new Float32Array(W * H), B = new Float32Array(W * H);
+  const G = new Float32Array(W * H), B = new Float32Array(W * H), F = new Float32Array(W * H);
   return (function* () {
     for (let j = 0; j < H; j++) {
       for (let i = 0; i < W; i++) {
         const x = x0 + (i + 0.5) / SAND.ppm, z = z0 + (j + 0.5) / SAND.ppm, o = j * W + i, d = drawSdf(x, z);
         D[o * 4] = Math.round(clamp(0.25 - d / 4, 0, 1) * 255); /* coast at 0.25, 3 m in at 1, 1 m out at 0 */
+        if (d > 1.5) { G[o] = B[o] = F[o] = 0; continue; } /* open sea */
         let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square (as ISLAND.tint) */
-        G[o] = a && a.biome === 'lagoon' ? 1 : 0; B[o] = a && a.biome === 'pools' ? 1 : 0;
+        const K = a && !a.cave && SAND_KIND[a.biome]; if (!K) { G[o] = B[o] = F[o] = 0; continue; }
+        const f = K[2] ? 1 : clamp((d + 2.4) / 1.4, 0, 1); /* not a sand island: the sand fades out between 1 and 2.4 m in from the coast */
+        G[o] = K[0] * f; B[o] = K[1] * f; F[o] = K[2];
       }
       if (j % 24 === 23) yield;
     }
     /* soften the biome edges over about a metre: a box blur along rows, then along columns */
     const r = SAND.ppm >> 1, tmp = new Float32Array(W * H);
-    for (const C of [G, B]) {
+    for (const C of [G, B, F]) {
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const q = i + k; if (q >= 0 && q < W) { s += C[j * W + q]; n++; } } tmp[j * W + i] = s / n; }
       yield;
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { let s = 0, n = 0; for (let k = -r; k <= r; k++) { const q = j + k; if (q >= 0 && q < H) { s += tmp[q * W + i]; n++; } } C[j * W + i] = s / n; }
       yield;
     }
-    for (let o = 0; o < W * H; o++) { D[o * 4 + 1] = Math.round(G[o] * 255); D[o * 4 + 2] = Math.round(B[o] * 255); D[o * 4 + 3] = 255; }
+    for (let o = 0; o < W * H; o++) { D[o * 4 + 1] = Math.round(G[o] * 255); D[o * 4 + 2] = Math.round(B[o] * 255); D[o * 4 + 3] = Math.round(F[o] * 255); }
     SAND.tex.needsUpdate = true; SAND.job = null;
   })();
 }
@@ -18437,14 +18449,21 @@ if (sandOn) {
       {
         vec2 suv = (vGw - uSandBox.xy) / uSandBox.zw;
         vec4 sm = texture2D(uSand, clamp(suv, 0., 1.)) * step(0., suv.x) * step(suv.x, 1.) * step(0., suv.y) * step(suv.y, 1.);
-        float lagS = sm.g, poolS = sm.b, sw = max(lagS, poolS) * smoothstep(-.8, -.5, vSandY);
+        /* only ground whose own colour is sand or shore: not grass (green over red), not snow (bright and grey) */
+        float sGrass = smoothstep(.025, .16, vColor.g - vColor.r), sSnow = smoothstep(.72, .85, dot(vColor, vec3(.3, .55, .15))) * (1. - smoothstep(.06, .14, vColor.r - vColor.b));
+        float lagS = sm.g, poolS = sm.b, sw = max(lagS, poolS) * smoothstep(-.8, -.5, vSandY) * (1. - sGrass) * (1. - sSnow);
         if (sw > .004) {
           float inl = (sm.r - .25) * 4.;                    /* metres in from the water's edge; below 0 on the cliff */
           vec4 broad = texture2D(uPigment, vGw * .031);      /* r: 8 m swathes, g: 2 m, b: half a metre */
           float edgeW = .3 + .45 * broad.g;                 /* the wet edge is wider in some coves than others */
           float bandW = .7 + 1.1 * broad.r;
-          float wet = max(1. - smoothstep(edgeW * .45, edgeW, inl), smoothstep(-.03, -.32, vSandY));
-          float compact = 1. - smoothstep(edgeW, edgeW + bandW, inl);
+          /* a sand island (the lagoon, Coral Beach) is low: its wet edge and compact band follow the coast. Elsewhere the beach is
+             a strip on top of a bank: it stays dry and pale up there and only the foot of the bank, at the waterline, is wet */
+          float full = sm.a;
+          float wet = mix(smoothstep(-.17, -.42, vSandY), max(1. - smoothstep(edgeW * .45, edgeW, inl), smoothstep(-.03, -.32, vSandY)), full);
+          float compact = (1. - smoothstep(edgeW, edgeW + bandW, inl)) * mix(.3 + .25 * smoothstep(-.05, -.25, vSandY), 1., full);
+          /* steep banks: the painted relief and pebbles would stretch down them, so they fade out there */
+          float flatG = smoothstep(.55, .9, (vec4(normalize(vNormal), 0.) * viewMatrix).y);
           vec3 base = diffuseColor.rgb;
           /* dry: pale and warm, broad soft swathes */
           vec3 dry = base * mix(vec3(.965, .955, .93), vec3(1.035, 1.02, .975), broad.b * .6 + broad.r * .4);
@@ -18464,7 +18483,7 @@ if (sandOn) {
           c *= 1. + (fine.a - .5) * near * (.085 - .035 * wet) + (fine.b - .5) * near * .05;
           /* the sand's surface up close: lumps, dents, grains, pebbles and shell bits set into it (two scales, turned, so the
              tile does not repeat), fading out by 30 m. Wet sand is smoother; pebbles gather toward the waterline and patchily inland */
-          float rel = uSandLv > .5 ? 1. - smoothstep(16., 32., length(vViewPosition)) : 0.;
+          float rel = (uSandLv > .5 ? 1. - smoothstep(16., 32., length(vViewPosition)) : 0.) * mix(.25, 1., flatG);
           vec4 d1 = texture2D(uSandDet, vGw / 1.2), d2 = texture2D(uSandDet, mat2(.8, -.6, .6, .8) * vGw / 2.7 + .37);
           vec2 dn = (d1.rg - .5) * 2. + (d2.rg - .5) * 1.4;
           c *= 1. + ((d1.b - .5) * (1. - d1.a) * .5 + (d2.b - .5) * (1. - d2.a) * .3) * rel;
@@ -18472,7 +18491,7 @@ if (sandOn) {
           float pk1 = d1.a * smoothstep(.55, .85, clu.g * .8 + broad.b * .3 + .35 * compact + .3 * wet + .4 * poolS), pk2 = d2.a * smoothstep(.62, .9, clu.r * .7 + broad.g * .3 + .3 * wet + .3 * poolS);
           vec3 tn1 = d1.b > .72 ? base * vec3(1.06, .98, 1.) + .04 : base * mix(vec3(.5, .52, .56), vec3(.78, .62, .48), smoothstep(.15, .6, d1.b));
           vec3 tn2 = d2.b > .72 ? base * vec3(1.06, .98, 1.) + .04 : base * mix(vec3(.46, .48, .52), vec3(.74, .6, .47), smoothstep(.15, .6, d2.b));
-          c = mix(c, tn1 * mix(1., .72, wet), pk1 * rel); c = mix(c, tn2 * mix(1., .72, wet), pk2 * rel);
+          c = mix(c, tn1 * mix(1., .72, wet), pk1 * rel * flatG); c = mix(c, tn2 * mix(1., .72, wet), pk2 * rel * flatG);
           dn *= mix(1., .45, wet * (1. - max(pk1, pk2)));
           /* the Rock Pools: cooler grey-green ground kept, damp dark rims, a few lighter salt-dry stones */
           vec3 pc = base * mix(vec3(.93, .96, .98), vec3(1.), broad.g) * (1. + (fine.b - .5) * .16 * (uSandLv > .5 ? 1. : 0.));
@@ -18488,7 +18507,7 @@ if (sandOn) {
   gm.needsUpdate = true;
   jobRun(sandPaintJob()); SAND.key = sandKey();
 }
-function sandKey() { return AREAS.filter((a) => a.id[0] === 'l' && HAS[a.id]).map((a) => a.id).join() + (HAS.h2 ? 'h' : ''); }
+function sandKey() { let n = 0, h = 0; for (let k = 0; k < AREAS.length; k++) if (HAS[AREAS[k].id]) { n++; h = (h * 31 + k) % 1000003; } return n + ':' + h; } /* which land has risen */
 /* every frame: the detail level, and a fresh paint (spread over frames) when an islet has risen */
 function sandStep() {
   if (!sandOn) return;
@@ -18531,11 +18550,11 @@ function sandNearScatter(w, px, pz) {
   for (let i = Math.floor((px - R) / C); i <= Math.ceil((px + R) / C); i++) for (let j = Math.floor((pz - R) / C); j <= Math.ceil((pz + R) / C); j++) {
     const h0 = hash(i * 37 + 11, j * 53 + 7); if (h0 > 0.42) continue;
     const x = (i + hash(i, j + 7331)) * C, z = (j + hash(i + 7332, j)) * C; if (Math.hypot(x - px, z - pz) > R) continue;
-    const A = areaAt(x, z); if (!A || A.secret || A.blow || !HAS[A.id] || (A.biome !== 'lagoon' && A.biome !== 'pools')) continue;
-    const d = drawSdf(x, z); if (d > -0.15) continue;
+    const A = areaAt(x, z), K = A && SAND_KIND[A.biome]; if (!K || A.secret || A.blow || A.cave || !HAS[A.id]) continue;
+    const d = drawSdf(x, z); if (d > -0.15 || (!K[2] && d < -0.5)) continue; /* islands that are not all sand: only their beach strip */
     /* drifts: a 3 m patch noise decides what lives here */
-    const ci = Math.floor(x / 3), cj = Math.floor(z / 3), patch = hash(ci * 13 + 5, cj * 17 + 3), pools = A.biome === 'pools';
-    if (d < -1.6 && !pools && patch > 0.55 && h0 < 0.2) { if (!shoreOk(A, x, z, d)) continue;
+    const ci = Math.floor(x / 3), cj = Math.floor(z / 3), patch = hash(ci * 13 + 5, cj * 17 + 3), pools = !!K[1];
+    if (d < -1.6 && K[2] && !pools && patch > 0.55 && h0 < 0.2) { if (!shoreOk(A, x, z, d)) continue;
       for (let k = 0; k < 3; k++) { const u = x + (hash(i + k, j + 7330) - 0.5) * 0.5, v = z + (hash(i, j + k + 7329) - 0.5) * 0.5, s = (0.34 + hash(i + k, j + 7334) * 0.26) * (k ? 0.75 : 1);
         sandNearPut(w.grass, w, u, hAt(u, v), v, hash(i + k, j + 7335) * 6.283, s, s * (0.8 + hash(i + k, j + 7336) * 0.5), s); } continue; }
     const shore = d > -1.4, dense = shore || pools || patch > 0.6; if (!dense && h0 > 0.12) continue;
@@ -18550,8 +18569,8 @@ function sandNearScatter(w, px, pz) {
   for (const m of ms) m.instanceMatrix.needsUpdate = true;
 }
 function sandNearStep() {
-  const [x0, z0, bw, bh] = SAND.box, px = pip.position.x, pz = pip.position.z;
-  const on = sandOn && gfxLv > 0 && !inHouse && !inBarn && !inStore && !inCave && px > x0 - 10 && px < x0 + bw + 10 && pz > z0 - 10 && pz < z0 + bh + 10;
+  const px = pip.position.x, pz = pip.position.z;
+  const on = sandOn && gfxLv > 0 && !inHouse && !inBarn && !inStore && !inCave;
   if (!on) { if (sandNearW) for (const m of sandNearW.all) m.visible = false; return; }
   if (!sandNearW) { sandNearW = sandNearInit(); sandNearW.all = [...sandNearW.pebs, sandNearW.shell, sandNearW.grass]; }
   const w = sandNearW; for (const m of w.all) m.visible = true;
