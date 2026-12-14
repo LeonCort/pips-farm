@@ -586,8 +586,8 @@ function terrainLab() {
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
-      if(!fixed && !flat && !(span && span.above(p))) for(let lane=-1;lane<=1;lane++) {
-        const x=p.x+lane*.78*sz(), z=p.z-lane*.78*sx(), y=at(x,z);
+      if(!fixed && !flat && !(span && span.above(p)) && !(valley && valley.above(p))) for(let lane=-1;lane<=1;lane++) {
+        const x=p.x+lane*.78*sz(), z=p.z-lane*.78*sx(), y=valley?Math.max(p.y,at(x,z)):at(x,z);
         for(let dz=.25;dz<=back;dz+=.25) {
           const t=dz/back;
           const h=at(x+(focus.x-x)*t+sx()*dz,z+sz()*dz);

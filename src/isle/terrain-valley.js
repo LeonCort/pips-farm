@@ -3,7 +3,15 @@
 function terrainValley(params){
   const cx=-10,base=2.38,span=terrainBridge(base),ledge={x:cx-3.85,z:3,end:cx-.92};
   const lakeY=.43,lx=9,lz=4.5;
-  const radius=(x,z)=>Math.hypot((x-lx)/4,(z-lz)/3.48);
+  // Keep the walkable western shelf broad. Vary the opposite shore and
+  // carry its outline through the bed, reeds, gravel and depth guard.
+  function shore(a){
+    return 1+smooth(-.7,.7,Math.cos(a))*(.13*Math.sin(3*a+.4)+.065*Math.cos(5*a));
+  }
+  function radius(x,z){
+    const u=(x-lx)/4,v=(z-lz)/3.48;
+    return Math.hypot(u,v)/shore(Math.atan2(v,u));
+  }
   const wall=(x,z)=>Math.abs(x-cx)-3.08-.18*Math.sin(z*1.35);
   const end=z=>1-smooth(4.6,8.65,z);
   function shape(x,z,y){
@@ -67,7 +75,7 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={lake:[6.36,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    const spot={lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
     if(spot) p.set(spot[0],field.at(...spot),spot[1]);
   }
   function dress(piece,place){
@@ -93,19 +101,19 @@ function terrainValley(params){
         .translate(x,field.at(x,z)+.1+k*.22,z),k===2?'#f2ba57':'#af9073','stone');
     }
     for(let i=0;i<80;i++){
-      const a=i*2.4,r=.7+.28*hash(i,6),x=lx+4*r*Math.cos(a),z=lz+3.48*r*Math.sin(a);
+      const a=i*2.4,r=shore(a)*(.7+.28*hash(i,6)),x=lx+4*r*Math.cos(a),z=lz+3.48*r*Math.sin(a);
       piece(stoneForm(.05+.09*hash(i,7),450+i,true).scale(1,.54,1).translate(x,field.at(x,z),z),
         i%2?'#8f8271':'#c4ab80','stone');
     }
     for(let i=0;i<17;i++){
-      const a=i*.32-2.2,x=lx+4.24*Math.cos(a),z=lz+3.75*Math.sin(a);
+      const a=i*.32-2.2,x=lx+4.24*shore(a)*Math.cos(a),z=lz+3.75*shore(a)*Math.sin(a);
       for(let j=0;j<5;j++) piece(new T.ConeGeometry(.052,.51+.29*hash(i,j),5)
         .rotateZ(.35-.17*j).translate(x+j*.065,field.at(x,z)+.23,z),'#548846','grass');
     }
   }
   function build(scene){
     const high=span.build(scene);high.mesh.position.x=cx;
-    const geo=new T.CircleGeometry(1,80,0,Math.PI*2).rotateX(-Math.PI/2).scale(4.32,1,3.76);
+    const geo=new T.CircleGeometry(1,80,0,Math.PI*2).rotateX(-Math.PI/2).scale(4.95,1,4.35);
     const water=new T.Mesh(geo,islandTint('water',{color:'#258896',transparent:true,opacity:.57}));
     water.position.set(lx,lakeY,lz);water.receiveShadow=true;scene.add(water);
     // The shallow shelf shows through the same surface as the dark lake bed.
@@ -124,9 +132,17 @@ function terrainValley(params){
       const pearl=new T.Mesh(new T.OctahedronGeometry(.2),islandTint('gemstone',{color:'#ffc13a',emissive:0x9a4105}));
       pearl.position.set(x,lakeY+.26,z);scene.add(pearl);pearls.push(pearl);
     }
-    const rings=[.59,.42].map(r=>{
+    const rings=[.46,.39].map(r=>{
       const g=new T.TorusGeometry(r,.135,9,32).rotateX(-Math.PI/2);
-      const ring=new T.Mesh(g,islandTint('cloth',{color:'#ff752b'}));ring.visible=false;scene.add(ring);return ring;
+      const pos=g.attributes.position,colors=[],c=new T.Color();
+      for(let j=0;j<pos.count;j++){
+        const a=Math.atan2(pos.getZ(j),pos.getX(j));
+        c.set(Math.cos(4*a)>.66?'#fff5ce':'#ff6826');
+        colors.push(c.r,c.g,c.b);
+      }
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      const ring=new T.Mesh(g,islandTint('cloth',{vertexColors:true}));
+      ring.visible=false;scene.add(ring);return ring;
     });
     function tick(p,q,cam,t,dt){
       high.reveal(local.copy(p).setX(p.x-cx),cam,dt);
@@ -134,7 +150,13 @@ function terrainValley(params){
       for(let i=0;i<2;i++){
         const v=i?q:p;
         rings[i].visible=equipped && radius(v.x,v.z)<.97;
-        rings[i].position.set(v.x,lakeY+.15,v.z);
+        const bob=reduced?0:.026*Math.sin(3*t+i);
+        rings[i].position.set(v.x,lakeY+.13+bob,v.z);
+        if(!i && rings[i].visible){
+          const buoyancy=1-smooth(.62,.95,radius(v.x,v.z));
+          pb.position.y=bob-.33*buoyancy;
+          for(const limb of limbs) if(!limb.arm) limb.g.rotation.x=-.76*buoyancy;
+        }
       }
       for(const m of pearls){
         if(!m.visible) continue;
