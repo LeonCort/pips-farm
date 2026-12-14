@@ -1,8 +1,23 @@
 // One set of landmarks, three ways to specify where Pip can travel.
 // The logical levels are relative to the starting meadow. Sea is below it.
+// Rise study uses C's original plan and footprint. All heights are relative
+// to the meadow, so a change of rise also moves the pond bed and its surface.
+const terrainRiseOptions=[
+  {id:'1',label:'+1',steps:[1,1,1]},
+  {id:'1.5',label:'+1,5',steps:[1.5,1.5,1.5]},
+  {id:'2',label:'+2',steps:[2,2,2]},
+  {id:'mixed',label:'Mix',steps:[1,1,2]}
+];
 function terrainCompare(layout){
-  const hybrid=layout==='hybrid',tiered=hybrid || layout==='tiers';
+  const study=terrainRiseOptions.find(o=>o.id===layout);
+  const hybrid=!!study || layout==='hybrid',tiered=hybrid || layout==='tiers';
   const rises=[{x:-1.75,z:6},{x:2,z:0},{x:-1.5,z:-6}];
+  let level=0;
+  rises.forEach((r,i)=>{
+    r.base=level;r.height=study?study.steps[i]:2;
+    level+=r.height;
+  });
+  const pondLevel=rises[2].base;
   const walk=[[0,10],[-1.75,8.35],[-1.75,3.65],[2,2.4],[2,-2.4],[-1.5,-3.65],[-1.5,-8.4],[.65,-9.6]];
   const points=walk.map(([x,z])=>new T.Vector3(x,0,z));
   const edge=(x,z)=>Math.max(Math.abs(x)-9.8+.41*Math.sin(.82*z)+.27*Math.cos(z*1.52),
@@ -28,7 +43,7 @@ function terrainCompare(layout){
         // spread into the meadow at both ends of the incline.
         const side=hybrid?smooth(1,1.82,offset):smooth(1.13,1.68,offset);
         const rise=hybrid?smooth(-.59,.59,along+.09*Math.sin(x*3+r.z)*side):wall;
-        y+=2*(ramp+(rise-ramp)*side);
+        y+=r.height*(ramp+(rise-ramp)*side);
       }else{
         const run=2.28-smooth(1.14,3.2,offset)*(.97+.42*Math.cos(x*1.26+r.z));
         y+=2*smooth(-run,run,along);
@@ -48,7 +63,7 @@ function terrainCompare(layout){
       y+=relief*smooth(.85,2.4,distance(x,z))*smooth(1.4,2.25,tent(x,z))*smooth(1.08,1.55,pond)
         *smooth(.62,1.62,Math.min(...rises.map(r=>Math.abs(z-rim(r,x)))));
     }
-    if(pond<1.04) y=3.12+(y-3.12)*smooth(.62,1.04,pond);
+    if(pond<1.04) y+=(pondLevel-.88-y)*(1-smooth(.62,1.04,pond));
     return y+(-1.65-y)*smooth(-1.3,.55,edge(x,z));
   }
   const field=hybrid?terrainField(-12,-16,192,256,.125,sample):terrainField(-22,-22,176,176,.25,sample),at=field.at;
@@ -82,7 +97,7 @@ function terrainCompare(layout){
       .lerp(trail,worn).lerp(sand,shore).multiplyScalar(.89+.14*n+.09*Math.sin(x*1.5+z*.55));
     if(lake(x,z)<1.07) {c.set('#527f70');return 3;}
     if(e< -1.32 && Math.abs(along)<1.96 && side>1){
-      const h=(y-(6-r.z)/3)*.5;
+      const h=(y-r.base)/r.height;
       const exposed=smooth(.008,.11,h)*(1-smooth(.82,.94,h))*smooth(1.04,1.47,side);
       const rib=Math.sin(6*x+.67*Math.sin(3*x)+r.z);
       if(exposed>0){
@@ -124,7 +139,7 @@ function terrainCompare(layout){
     const t=new T.Group();propTent(t,1.25,.84,1.8,true);place(t,-4.35,3.1,1.4).rotation.y=.39;
     const pond=new T.Mesh(new T.CircleGeometry(1,56).rotateX(-Math.PI/2).scale(1.86,1,1.33),
       islandTint('water',{color:'#1eacc6',transparent:true,opacity:.77}));
-    pond.position.set(4.9,3.85,-3.06);pond.receiveShadow=true;scene.add(pond);
+    pond.position.set(4.9,pondLevel-.15,-3.06);pond.receiveShadow=true;scene.add(pond);
     for(let i=0;i<27;i++){
       const a=i*2*Math.PI/27,x=4.9+1.79*Math.cos(a),z=-3.06+1.28*Math.sin(a);
       piece(stoneForm(.09+.11*hash(i,8),301+i,true).scale(1,.74,1).translate(x,at(x,z),z),'#958771','stone');
@@ -193,21 +208,25 @@ function terrainCompare(layout){
 function terrainCompareUI(initial,switchLayout){
   const panel=document.createElement('div'),target=document.createElement('div');
   panel.id='terrainCompare';target.className='routeGoal';
-  const layouts=['free','tiers','hybrid'];
+  const study=terrainRiseOptions.some(o=>o.id===initial);
+  const layouts=study?terrainRiseOptions.map(o=>o.id):['free','tiers','hybrid'];
+  let levels;
   const tabs=layouts.map((layout,i)=>{
     const button=document.createElement('button');
-    button.type='button';button.textContent=['A · Fri','B · Nivåer','C · Natur'][i];
+    button.type='button';button.textContent=study?terrainRiseOptions[i].label:['A · Fri','B · Nivåer','C · Natur'][i];
     button.onclick=()=>select(layout);
     panel.appendChild(button);return button;
   });
   function select(layout){
     switchLayout(layout);
+    const profile=terrainRiseOptions.find(o=>o.id===layout);
+    if(profile) levels=profile.steps.reduce((s,n)=>[...s,s[s.length-1]+n],[0]).join('  →  ').replace(/\./g,',');
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(layouts[i]===layout)));
   }
   panel.appendChild(target);document.body.appendChild(panel);select(initial);
   function update(p,blocked){
     const reached=Math.hypot(p.x-.65,p.z+9.6)<1.02;
-    const label=blocked?'Rött visar hinder':reached?'★  Framme!':'Hitta den röda flaggan';
+    const label=blocked?'Rött visar hinder':reached?'★  Framme!':levels || 'Hitta den röda flaggan';
     if(target.textContent!==label) target.textContent=label;
   }
   return {select,update};

@@ -280,7 +280,8 @@ function terrainLab() {
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const terraces=terrainMode==='terraces'?terrainTerraces():null;
   const compare=terrainMode==='compare', canyon=!!terraces || compare || !!span || terrainMode==='canyon' || !!river;
-  let meadow=terraces || (compare?terrainCompare(params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
+  const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
+  let meadow=terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
