@@ -63,8 +63,9 @@ function terrainSight(scene,ground){
     }
   }
   function include(o){
-    if(!o.isMesh || o.name==='Ocean') return;
-    o.material=Array.isArray(o.material)?o.material.map(m=>attach(m,o===ground)):attach(o.material,o===ground);
+    if(!o.isMesh) return;
+    const floor=o===ground || o.name==='Ocean';
+    o.material=Array.isArray(o.material)?o.material.map(m=>attach(m,floor)):attach(o.material,floor);
   }
   scene.traverse(include);
   function update(p,dx,dz,enabled){

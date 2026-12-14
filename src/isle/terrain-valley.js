@@ -29,7 +29,9 @@ function terrainValley(params){
   }
   // The cutouts terminate under dry land. A separate local sheet fills the lake.
   function sea(){
-    const geo=new T.PlaneGeometry(44,44,44,44).rotateX(-Math.PI/2);
+    // Match the land grid and its diagonal so the ocean stays underneath
+    // the foreground bank even when the camera is inside a deep hollow.
+    const geo=new T.PlaneGeometry(44,44,field.nx,field.nz).rotateX(-Math.PI/2);
     const pos=geo.attributes.position,ix=geo.index.array,out=[];
     for(let i=0;i<ix.length;i+=3){
       const x=(pos.getX(ix[i])+pos.getX(ix[i+1])+pos.getX(ix[i+2]))/3;
@@ -42,8 +44,8 @@ function terrainValley(params){
     // Stretch just the outer skirt to the horizon.
     for(let i=0;i<pos.count;i++){
       const x=pos.getX(i),z=pos.getZ(i);
-      if(Math.abs(x)>21.5) pos.setX(i,Math.sign(x)*100);
-      if(Math.abs(z)>21.5) pos.setZ(i,Math.sign(z)*100);
+      if(Math.abs(x)>21.9) pos.setX(i,Math.sign(x)*100);
+      if(Math.abs(z)>21.9) pos.setZ(i,Math.sign(z)*100);
     }
     geo.setIndex(out);return geo;
   }
