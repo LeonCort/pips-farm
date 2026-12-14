@@ -857,7 +857,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214101902">
+<meta name="app-ver" content="20261214102724">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1213,7 +1213,7 @@ const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(lo
 const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
-const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge';
+const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls';
 const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
@@ -20253,7 +20253,7 @@ function terrainMeadow(flat) {
 
 // Leon, 14 Dec: a safe lookout, a deliberate shortcut and a walk home.
 // The north saddle unites both rims with the floor. Keep the floor above sea.
-function terrainCanyon(span=null) {
+function terrainCanyon(span=null,stream=null) {
   const edge=terrainEdge;
   const points=span?span.points:new T.CatmullRomCurve3([[-6,8],[-5,4],[-5.7,0],[-6,-6],
     [-5,-10],[-2.5,-11],[0,-9],[.6,-4],[0,0],[-1.3,3]].map(([x,z])=>new T.Vector3(x,0,z))).getPoints(84);
@@ -20277,7 +20277,8 @@ function terrainCanyon(span=null) {
     const top=x<0?4.3:span?4.7:5.7+.6*Math.sin(z*.54);
     const y=.72-1.6*smooth(-2.2,1.3,e)+(1-smooth(-5,-2.2,e))*
       (rim*top+.13*Math.cos(x*1.1)*Math.sin(z*.73));
-    return span?span.approach(x,z,y):y;
+    const land=span?span.approach(x,z,y):y;
+    return stream?stream.bed(x,z,land):land;
   });
   // Reject the whole swept footprint, including sideways motion and obstacle
   // pushes. Only the authored jump may cross this band, in one direction.
@@ -20285,14 +20286,14 @@ function terrainCanyon(span=null) {
     const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.12));
     for(let i=1;i<=n;i++) {
       const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
-      if(edge(a,b)>-.55 || (b>-9.5 && Math.abs(wall(a,b))<.82)) return false;
+      if((stream && stream.blocked(a,b)) || edge(a,b)>-.55 || (b>-9.5 && Math.abs(wall(a,b))<.82)) return false;
       const h=field.at(a,b);
       for(let j=-1;j<=1;j+=2)
         if(Math.abs(field.at(a+j*.32,b)-h)>.34 || Math.abs(field.at(a,b+j*.32)-h)>.34) return false;
     }
     return true;
   }
-  return {field,edge,points,distance,face,clear,ledge,span,wall};
+  return {field,edge,points,distance,face,clear,ledge,span,wall,stream};
 }
 /* Leon, 14 Dec: two walks at the same XZ. The deck connects at the ends
    only. Underneath, keep the canyon's own collisions and floor picking. */
@@ -20407,10 +20408,134 @@ function terrainBridge(){
   }
   return {end,rail,width,height,approach,above,travel,points,build,pawTrail};
 }
+/* Leon, 14 Dec. A spring above the lower walk. Carve the bed before meshing
+   so the bank, the walking guard and the water all follow the same bends. */
+function terrainStream(){
+  const start=-4.1, mouth=17, lip=-3.95, drop=-3.04, top=3.54;
+  const center=z=>1.87+.28*Math.sin((z+3)*.65)-.066*Math.max(0,z+3);
+  const width=z=>.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
+  const level=z=>.51-.017*(z-start)-.21*smooth(12,mouth,z);
+  function bank(x,z){
+    return Math.hypot(x-center(z),Math.min(0,z-start-.85))-width(z);
+  }
+  function bed(x,z,y){
+    if(z>mouth || z<start-.5) return y;
+    const d=bank(x,z);
+    const cut=level(z)-.22+.46*smooth(-.32,.32,d);
+    return y+(Math.min(y,cut)-y)*(1-smooth(.06,.33,d));
+  }
+  // The ledge behind the sheet is dry. Keep the floor guard independent of
+  // the bridge above it. The near bank is also the natural end of a tap.
+  function blocked(x,z){return z<mouth && bank(x,z)<.18;}
+  function build(scene,at,piece){
+    const x0=center(drop), pool=level(drop);
+    // The lip projects from the east wall, leaving a pocket beneath it.
+    for(let i=0;i<5;i++){
+      const x=1.46+i*.5;
+      piece(stoneForm(.67,814+i,false).scale(1.05,.48,.94).translate(x,top-.35,lip-.29),
+        i%2?'#845a46':'#97664b','stone');
+      piece(stoneForm(.45,524+i,false).scale(1.18,.32,1).translate(x,top-.08,lip-.45),'#78a949','grass');
+    }
+    // A spring pool connects the curtain to the rock face.
+    piece(new T.SphereGeometry(1,20,8).scale(1.09,.105,.48)
+      .translate(x0+.39,top-.045,lip-.265),'#5dccdc','water');
+    for(let i=0;i<7;i++){
+      const x=1.19+i*.35;
+      piece(stoneForm(.32+.1*hash(i,44),701+i,false).scale(1,.93,1.12)
+        .translate(x,top+.035,lip-.65),'#756347','stone');
+    }
+    for(let i=0;i<64;i++){
+      const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
+      const x=center(z)+side*(width(z)+.055);
+      if(z>14 || (side<0 && z<-.6 && z>-2)) continue;
+      const r=.075+.147*hash(i,223), y=at(x,z);
+      piece(stoneForm(r,854+i,true).scale(1,.75,1.3).translate(x,y,z),i%3?'#8f8372':'#b89f75','stone');
+      if(!gfxLow && i%4===0) for(let j=0;j<3;j++){
+        const a=x+side*(.14+j*.047),b=z+j*.055,h=.32+hash(i+j,92)*.27;
+        piece(new T.ConeGeometry(.055,h,4).rotateZ(.33-j*.3).translate(a,at(a,b)+h*.4,b),'#699a44','grass');
+      }
+    }
+    // A ribbon with a pale rim and a deeper centre. The sloping surface
+    // terminates just below sea level, avoiding coplanar water at the mouth.
+    function ribbon(rows,cols,fall){
+      const geo=new T.PlaneGeometry(1,1,cols,rows), pos=geo.attributes.position;
+      const colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+      const c=new T.Color(),foam=new T.Color('#cff9ec');
+      for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
+        const a=i/cols*2-1,t=j/rows,k=j*(cols+1)+i;
+        if(fall){
+          const z=lip+(drop-lip)*t;
+          pos.setXYZ(k,x0+a*(.57+.07*t)+.026*Math.sin(13*t+4*a),
+            top-(top-pool+.035)*t*t+.035*Math.cos(23*a),z+.04*Math.sin(18*a));
+          c.set('#55cce2').lerp(foam,.18+.38*hash(i,7)+.4*smooth(.82,1,t));
+        } else {
+          const z=start+t*(mouth-start);
+          pos.setXYZ(k,center(z)+a*(width(z)+.11),level(z),z);
+          c.set('#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
+        }
+        colors.setXYZ(k,c.r,c.g,c.b);
+      }
+      geo.setAttribute('color',colors);geo.computeVertexNormals();
+      const m=islandTint('water',{vertexColors:true,side:T.DoubleSide,transparent:fall,opacity:fall ? .86:1,depthWrite:!fall});
+      const mesh=new T.Mesh(geo,m);mesh.receiveShadow=!gfxLow;scene.add(mesh);return mesh;
+    }
+    const river=ribbon(100,8,false), sheet=ribbon(14,18,true);
+    // One dynamic batch for streaks, foam and spray. Low keeps just the flow.
+    const n=gfxLow?34:gfxLv===2?128:76;
+    const geo=new T.BufferGeometry(),buf=new T.BufferAttribute(new Float32Array(n*18),3);
+    geo.setAttribute('position',buf);
+    const glints=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#e4ffff',side:T.DoubleSide,transparent:true,opacity:.8,depthWrite:false}));
+    glints.frustumCulled=false;glints.renderOrder=2;scene.add(glints);
+    function flow(time){
+      for(let i=0;i<n;i++){
+        const a=hash(i,56)*2-1,t=(hash(i,39)+time*(i%3===0 ? .092:1.04))%1;
+        let x,y,z,w,h,d;
+        if(i%3===0){
+          z=drop+t*18;x=center(z)+width(z)*a*.79;y=level(z)+.025;
+          w=.014;h=-.004;d=.12+.21*hash(i,88);
+        } else if(i%3===1){
+          x=x0+a*.53;y=top-(top-pool)*t*t+.045;z=lip+(drop-lip)*t+.09;
+          w=.013+.02*hash(i,15);h=-.13-.32*t;d=.072;
+        } else {
+          x=x0+a*.55;z=drop+.43*t;y=pool+.065+(gfxLow?0:1.34*t*(1-t)*hash(i,4));
+          w=.038+.053*(1-t);h=.052;d=.04;
+        }
+        const k=i*6;
+        buf.setXYZ(k,x-w,y,z);buf.setXYZ(k+1,x+w,y,z);buf.setXYZ(k+2,x+w,y+h,z+d);
+        buf.setXYZ(k+3,x-w,y,z);buf.setXYZ(k+4,x+w,y+h,z+d);buf.setXYZ(k+5,x-w,y+h,z+d);
+      }
+      buf.needsUpdate=true;
+    }
+    flow(0);
+    // A preview-only find. The regular reward manager belongs to the main
+    // scene and writes campaign progress, so keep this discovery local.
+    const gem=new T.Mesh(new T.OctahedronGeometry(.24),islandTint('gemstone',{color:'#ffb53c',emissive:0x874400}));
+    scene.add(gem);
+    const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
+    let found=false,age=0;
+    function tick(p,time,dt){
+      const behind=p.z<lip && p.z>lip-3.1 && Math.abs(p.x-x0)<1.36 && p.y<2;
+      const alpha=behind ? .17:.86;
+      sheet.material.opacity+=(alpha-sheet.material.opacity)*(reduced?1:1-Math.exp(-dt*12));
+      glints.material.opacity=sheet.material.opacity;
+      if(!reduced) flow(time);
+      if(!found && Math.hypot(p.x-gx,p.z-gz)<.68 && p.y<2){
+        found=true;Snd.play('secret');
+      }
+      if(found) age=Math.min(1,age+dt);
+      const rise=reduced?0:Math.sin(age*Math.PI);
+      gem.position.set(gx,gy+.63+1.1*rise+(reduced?0:.095*Math.sin(3*time)),gz);
+      gem.scale.setScalar(1+rise*.75);
+      if(!reduced) gem.rotation.y=time*1.5;
+    }
+    return {tick,sheet,river,found:()=>found};
+  }
+  return {bank,bed,blocked,build,center,level};
+}
 /* Leon, 2026-12-14. An isolated walk from a meadow camp to a summit.
    Reuse Island actors and finishes, but no unlocks, game clock or save handlers. */
 function terrainScene(meadow) {
-  const {field:f,edge,distance,ledge,face}=meadow, scene=new T.Scene();
+  const {field:f,edge,distance,ledge,face,stream}=meadow, scene=new T.Scene();
   scene.background=new T.Color('#bfe9ef');
   scene.fog=new T.Fog('#d4efeb',19,43);
   const light=new T.DirectionalLight('#fff0d6',1.22);
@@ -20437,11 +20562,13 @@ function terrainScene(meadow) {
     // Expose rock where the outer banks become too steep for walking.
     const steep=meadow.span && (Math.abs(f.at(x+.32,z)-f.at(x-.32,z))>.68 ||
       Math.abs(f.at(x,z+.32)-f.at(x,z-.32))>.68);
+    const bank=stream && stream.bank(x,z)<.28;
+    if(bank) c.lerp(sand,.76);
     const rock=ledge && (steep || face(x,z)) && e<-2.2;
     if(rock) {
       c.set('#bb7852').multiplyScalar(.86+.13*Math.sin(pos.getY(i)*5)+.12*n);
     }
-    col.setXYZ(i,c.r,c.g,c.b); layer[i]=rock ? 3 : shore>.5 ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
+    col.setXYZ(i,c.r,c.g,c.b); layer[i]=rock ? 3 : bank || shore>.5 ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
   }
   geo.setAttribute('color',col); geo.computeVertexNormals();
   // Group by finish without splitting the shared normals or height samples.
@@ -20543,6 +20670,7 @@ function terrainScene(meadow) {
   const verts=[],colors=[];
   for(let i=0;i<(gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
+    if(stream && stream.bank(x,z)<.15) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
     if(edge(x,z)>-2.8 || distance(x,z)<.9 || Math.hypot(x+1.7,z-8)<2) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);
@@ -20561,8 +20689,9 @@ function terrainScene(meadow) {
   blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
   const grass=new T.Mesh(blades,islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
+  const falls=stream && stream.build(scene,f.at,piece);
   islandMix(parts,'stone',scene);
-  return {scene,ground,light,fill,obstacles};
+  return {scene,ground,light,fill,obstacles,falls};
 }
 
 function terrainLab() {
@@ -20573,8 +20702,9 @@ function terrainLab() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,gfxLow?1:1.5));
   renderer.shadowMap.enabled=!gfxLow; resize();
   islandSharedFinishes();
-  const span=terrainMode==='bridge'?terrainBridge():null;
-  const canyon=!!span || terrainMode==='canyon', meadow=canyon?terrainCanyon(span):terrainMeadow(flat), {scene,ground,light,fill,obstacles}=terrainScene(meadow);
+  const stream=terrainMode==='falls'?terrainStream():null;
+  const span=(stream || terrainMode==='bridge')?terrainBridge():null;
+  const canyon=!!span || terrainMode==='canyon', meadow=canyon?terrainCanyon(span,stream):terrainMeadow(flat), {scene,ground,light,fill,obstacles,falls}=terrainScene(meadow);
   const crossing=span && span.build(scene);
   const {at}=meadow.field, p=pip.position, pup=dog.g, q=pup.position;
   scene.add(pip,pup); pup.visible=pip.visible=true;
@@ -20608,6 +20738,7 @@ function terrainLab() {
       p.set(start.x,at(start.x,start.z),start.z);
       if(span && last===0 && params.has('cross')) p.set(-5.85,at(-5.85,0),0);
       if(span && last===0 && params.has('below')) p.set(0,at(0,-2),-2);
+      if(stream && last===0 && params.has('pool')) p.set(-.42,at(-.42,-.8),-.8);
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
@@ -20861,6 +20992,7 @@ function terrainLab() {
       cam.lookAt(focus.x,cam.position.y-radius*Math.sin(aim),cam.position.z-radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
+    if(falls) falls.tick(p,elapsed,dt);
     if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!gfxLow&&!reduced;
     if(shower.visible) {
@@ -20881,7 +21013,7 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide};
+  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };

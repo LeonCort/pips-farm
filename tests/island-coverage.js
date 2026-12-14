@@ -84,7 +84,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -121,7 +121,7 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='bridge' ? `
+const test = ['bridge','falls'].includes(process.argv[3]) ? `
 const lab=window.__farmTest.terrain, {field,span}=lab.meadow;
 const foot=pip.position,dogFoot=dog.g.position,deck=lab.crossing.mesh;
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);
@@ -146,6 +146,7 @@ for(const dt of [.05,1/60,1/120]){
   const y=foot.y;
   lab.tick(dt);
   assert(Math.abs(foot.y-y)<.22);
+  if(lab.falls && !span.above(foot)) assert(!lab.meadow.stream.blocked(foot.x,foot.z));
   for(const v of [foot,dogFoot]){
    const above=span.above(v);
    assert(Math.abs(v.y-(above?span.height(v.x):field.at(v.x,v.z)))<.001);
@@ -180,6 +181,22 @@ for(let i=0;i<650 && !(foot.y<2 && Math.abs(foot.z)<.35);i++) lab.tick(.02);
 assert(foot.y<2 && Math.abs(foot.z)<.35);
 assert(deck.material.transparent);
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+if(lab.falls){
+ const {stream}=lab.meadow;
+ assert(!lab.falls.found());
+ for(let z=-3;z<15;z+=.25) assert(field.at(stream.center(z),z)<stream.level(z));
+ lab.goal.set(0,0,-2);advance(90);
+ lab.goal.set(3,0,-2);advance(80);
+ assert(foot.x<1.6 && !stream.blocked(foot.x,foot.z));
+ lab.goal.set(0,0,-5.1);advance(105);
+ lab.goal.set(1.96,0,-5.1);advance(80);
+ assert(lab.falls.found());
+ assert(lab.falls.sheet.material.opacity<.25);
+ lab.goal.set(0,0,-5.1);advance(90);
+ assert(lab.falls.sheet.material.opacity>.8);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ console.log('Stream passed',requestedLevel);
+}
 console.log('Bridge passed',requestedLevel);
 ` : process.argv[3]==='canyon' ? `
 const lab=window.__farmTest.terrain, {field,clear,ledge}=lab.meadow;

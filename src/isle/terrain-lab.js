@@ -1,7 +1,7 @@
 /* Leon, 2026-12-14. An isolated walk from a meadow camp to a summit.
    Reuse Island actors and finishes, but no unlocks, game clock or save handlers. */
 function terrainScene(meadow) {
-  const {field:f,edge,distance,ledge,face}=meadow, scene=new T.Scene();
+  const {field:f,edge,distance,ledge,face,stream}=meadow, scene=new T.Scene();
   scene.background=new T.Color('#bfe9ef');
   scene.fog=new T.Fog('#d4efeb',19,43);
   const light=new T.DirectionalLight('#fff0d6',1.22);
@@ -28,11 +28,13 @@ function terrainScene(meadow) {
     // Expose rock where the outer banks become too steep for walking.
     const steep=meadow.span && (Math.abs(f.at(x+.32,z)-f.at(x-.32,z))>.68 ||
       Math.abs(f.at(x,z+.32)-f.at(x,z-.32))>.68);
+    const bank=stream && stream.bank(x,z)<.28;
+    if(bank) c.lerp(sand,.76);
     const rock=ledge && (steep || face(x,z)) && e<-2.2;
     if(rock) {
       c.set('#bb7852').multiplyScalar(.86+.13*Math.sin(pos.getY(i)*5)+.12*n);
     }
-    col.setXYZ(i,c.r,c.g,c.b); layer[i]=rock ? 3 : shore>.5 ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
+    col.setXYZ(i,c.r,c.g,c.b); layer[i]=rock ? 3 : bank || shore>.5 ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
   }
   geo.setAttribute('color',col); geo.computeVertexNormals();
   // Group by finish without splitting the shared normals or height samples.
@@ -134,6 +136,7 @@ function terrainScene(meadow) {
   const verts=[],colors=[];
   for(let i=0;i<(gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
+    if(stream && stream.bank(x,z)<.15) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
     if(edge(x,z)>-2.8 || distance(x,z)<.9 || Math.hypot(x+1.7,z-8)<2) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);
@@ -152,8 +155,9 @@ function terrainScene(meadow) {
   blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
   const grass=new T.Mesh(blades,islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
+  const falls=stream && stream.build(scene,f.at,piece);
   islandMix(parts,'stone',scene);
-  return {scene,ground,light,fill,obstacles};
+  return {scene,ground,light,fill,obstacles,falls};
 }
 
 function terrainLab() {
@@ -164,8 +168,9 @@ function terrainLab() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,gfxLow?1:1.5));
   renderer.shadowMap.enabled=!gfxLow; resize();
   islandSharedFinishes();
-  const span=terrainMode==='bridge'?terrainBridge():null;
-  const canyon=!!span || terrainMode==='canyon', meadow=canyon?terrainCanyon(span):terrainMeadow(flat), {scene,ground,light,fill,obstacles}=terrainScene(meadow);
+  const stream=terrainMode==='falls'?terrainStream():null;
+  const span=(stream || terrainMode==='bridge')?terrainBridge():null;
+  const canyon=!!span || terrainMode==='canyon', meadow=canyon?terrainCanyon(span,stream):terrainMeadow(flat), {scene,ground,light,fill,obstacles,falls}=terrainScene(meadow);
   const crossing=span && span.build(scene);
   const {at}=meadow.field, p=pip.position, pup=dog.g, q=pup.position;
   scene.add(pip,pup); pup.visible=pip.visible=true;
@@ -199,6 +204,7 @@ function terrainLab() {
       p.set(start.x,at(start.x,start.z),start.z);
       if(span && last===0 && params.has('cross')) p.set(-5.85,at(-5.85,0),0);
       if(span && last===0 && params.has('below')) p.set(0,at(0,-2),-2);
+      if(stream && last===0 && params.has('pool')) p.set(-.42,at(-.42,-.8),-.8);
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
@@ -452,6 +458,7 @@ function terrainLab() {
       cam.lookAt(focus.x,cam.position.y-radius*Math.sin(aim),cam.position.z-radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
+    if(falls) falls.tick(p,elapsed,dt);
     if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!gfxLow&&!reduced;
     if(shower.visible) {
@@ -472,6 +479,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide};
+  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

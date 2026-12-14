@@ -44,3 +44,7 @@ subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'canyon'], cwd=ROOT
 print('Running bridge traversal', flush=True)
 for quality in ('low', 'full', 'ultra'):
     subprocess.run(['node', 'tests/island-coverage.js', quality, 'bridge'], cwd=ROOT, check=True)
+
+print('Running stream and hidden shelf', flush=True)
+for quality in ('low', 'full', 'ultra'):
+    subprocess.run(['node', 'tests/island-coverage.js', quality, 'falls'], cwd=ROOT, check=True)

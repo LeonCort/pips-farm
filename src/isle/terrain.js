@@ -52,7 +52,7 @@ function terrainMeadow(flat) {
 
 // Leon, 14 Dec: a safe lookout, a deliberate shortcut and a walk home.
 // The north saddle unites both rims with the floor. Keep the floor above sea.
-function terrainCanyon(span=null) {
+function terrainCanyon(span=null,stream=null) {
   const edge=terrainEdge;
   const points=span?span.points:new T.CatmullRomCurve3([[-6,8],[-5,4],[-5.7,0],[-6,-6],
     [-5,-10],[-2.5,-11],[0,-9],[.6,-4],[0,0],[-1.3,3]].map(([x,z])=>new T.Vector3(x,0,z))).getPoints(84);
@@ -76,7 +76,8 @@ function terrainCanyon(span=null) {
     const top=x<0?4.3:span?4.7:5.7+.6*Math.sin(z*.54);
     const y=.72-1.6*smooth(-2.2,1.3,e)+(1-smooth(-5,-2.2,e))*
       (rim*top+.13*Math.cos(x*1.1)*Math.sin(z*.73));
-    return span?span.approach(x,z,y):y;
+    const land=span?span.approach(x,z,y):y;
+    return stream?stream.bed(x,z,land):land;
   });
   // Reject the whole swept footprint, including sideways motion and obstacle
   // pushes. Only the authored jump may cross this band, in one direction.
@@ -84,12 +85,12 @@ function terrainCanyon(span=null) {
     const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.12));
     for(let i=1;i<=n;i++) {
       const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
-      if(edge(a,b)>-.55 || (b>-9.5 && Math.abs(wall(a,b))<.82)) return false;
+      if((stream && stream.blocked(a,b)) || edge(a,b)>-.55 || (b>-9.5 && Math.abs(wall(a,b))<.82)) return false;
       const h=field.at(a,b);
       for(let j=-1;j<=1;j+=2)
         if(Math.abs(field.at(a+j*.32,b)-h)>.34 || Math.abs(field.at(a,b+j*.32)-h)>.34) return false;
     }
     return true;
   }
-  return {field,edge,points,distance,face,clear,ledge,span,wall};
+  return {field,edge,points,distance,face,clear,ledge,span,wall,stream};
 }

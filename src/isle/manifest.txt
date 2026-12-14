@@ -120,5 +120,6 @@ step.js
 cursor.js
 terrain.js
 terrain-bridge.js
+terrain-stream.js
 terrain-lab.js
 start.js
