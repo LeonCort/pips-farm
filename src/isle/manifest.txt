@@ -117,4 +117,5 @@ market.js
 step.js
 ../engine/loop-end.js
 cursor.js
+big.js
 start.js

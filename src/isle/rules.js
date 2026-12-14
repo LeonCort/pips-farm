@@ -9,15 +9,24 @@ const SHOW_YARD = { m0: 1, m1: 1 };
 const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given tier */
 /* the whole island from the start (Leon, 2026-11-28: "option to unlock the full island from the get go"): isle.html?open=1,
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
-const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
+/* the big island test (Leon 2026-12-14: "one large island, the home one, unlocked from the start", to find the right size
+   and how full each part must be before the biome islands are planned). isle.html?big=7 (areas per side: 5, 7 or 9) and
+   ?big=7x3 (how full: 1 as today, 2 fuller, 3 lush). A published test page sets window.PIPS_BIG = 1 and picks in big.js.
+   Only the home island is kept; every other island is moved off the map (below, after AREAS). Its own save. */
+const BIG = (() => {
+  if (SHOW) return null; let n = 0, d = 2; const q = /[?&]big=(\d+)(?:x(\d))?/.exec(location.search);
+  if (q) { n = +q[1]; d = +(q[2] || 2); } else if (window.PIPS_BIG) { n = 7; try { const s = JSON.parse(localStorage.getItem('pip-isle-big-as') || '{}'); n = s.n || 7; d = s.d || 2; } catch (e) {} }
+  if (!n) return null; return { n: [5, 7, 9].indexOf(n) >= 0 ? n : 7, d: Math.min(3, Math.max(1, d)) };
+})();
+const ISLE_OPEN = !SHOW && (!!BIG || /[?&]open=1\b/.test(location.search));
 /* a test link that starts Pip at a spot (Leon 2026-12-13: "a link that takes me directly to the position"): isle.html?open=1&at=1.2,24 */
 /* ?grotto=1 with ?open=1: the Whale Grotto (l8) rises at once, for test links of its art (only on the open island's own save) */
 const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(location.search);
 const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+const SAVE_KEY = SHOW ? 'pip-isle-show' : BIG ? 'pip-isle-big' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
-const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
+const MAP_V = BIG ? 'big-' + BIG.n + '-' + BIG.d : 'areas-3'; /* the big island test: another size or fill is another map, so it starts over */ /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
 const GI0 = -18, GWN = 52; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
@@ -127,12 +136,43 @@ const AREAS = [
      sunken bells have rung. A great whale sleeps in its pool (holes); five giant shells on its beach are an organ */
   { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] }
 ];
+/* the big island test (BIG above): every island but home is moved far off the map (so the files that dress them find their
+   area and do nothing that shows), and rings of new areas grow round the 3 x 3 home until it is BIG.n areas across. Each
+   ring part has a biome by where it lies: a forest to the north-west, orchards and meadows north-east, berries and rocks
+   south-east, a sandy beach all along the south, a rocky coast east, mangroves west. Some hold a pond, tall grass, a hive
+   or a chest, so there is something to find in every part. */
+if (BIG) {
+  AREAS.forEach((a) => { if (a.id[0] === 'h' || a.cave) return; a.i += 400; a.secret = 1; a.gone = 1;
+    if (a.bridge) { a.bridge.x0 += 400 * GS; a.bridge.x1 += 400 * GS; } }); /* bridges go with them */
+  const h = (BIG.n - 1) / 2, H = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const biome = (bx, bz) => {
+    const r = Math.max(Math.abs(bx), Math.abs(bz)), t = Math.floor(H(bx, bz) * 4);
+    if (bz === h) return 'lagoon'; /* the south shore: a long beach */
+    if (r === h && h >= 3) return bx === h ? (bz % 2 ? 'pools' : 'rocks') : bx === -h ? 'mangrove' : 'meadow';
+    if (bx <= 0 && bz <= 0) return ['wood', 'wood', 'home', 'wood'][t];
+    if (bx > 0 && bz <= 0) return ['orchard', 'meadow', 'meadow', 'wood'][t];
+    if (bx > 0) return ['berry', 'rocks', 'clay', 'berry'][t];
+    return ['wood', 'home', 'berry', 'wood'][t];
+  };
+  for (let bz = -h; bz <= h; bz++) for (let bx = -h; bx <= h; bx++) {
+    if (Math.abs(bx) <= 1 && Math.abs(bz) <= 1) continue;
+    if (Math.abs(bx) + Math.abs(bz) > 2 * h - 1) continue; /* the corners stay sea, so the island is not a square */
+    const A = { id: 'b' + (bx + h) + '_' + (bz + h), i: -1 + 3 * bx, j: -1 + 3 * bz, biome: biome(bx, bz) }, u = H(bx + 0.5, bz), v = H(bx, bz + 0.5);
+    const green = ['wood', 'home', 'meadow', 'orchard', 'berry'].indexOf(A.biome) >= 0;
+    if (green && u < 0.22) A.ponds = [[(v - 0.5) * 4, -3.0, 1.4 + v * 0.6]];
+    if ((A.biome === 'meadow' || A.biome === 'orchard') && v > 0.45) A.tall = [[-4.6, -1.2 + v, 4.6, 1.4 + v]];
+    if (A.biome === 'meadow' || A.biome === 'orchard') A.finds = [['hive', (u - 0.5) * 7, 3.6]];
+    if (A.biome === 'lagoon') A.finds = [['clam', (u - 0.5) * 8, 3.8], ['clam', (v - 0.5) * 8, 4.4]];
+    if (H(bz, bx) > 0.7) A.chest = { coin: 4 + Math.round(u * 8), berry: 3 };
+    AREAS.push(A);
+  }
+}
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
    The stone island: the mine and its lift are the first way there; after that a bridge runs to the west meadow. */
 /* the Bee Queen's walled garden in the far corner of the meadow (garden.js): the wall's box, the gate's place along the east wall, the hive and the chest inside */
 const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -44.9, z1: -41.5, gate: -43.2, hive: [-15.6, -43.2], chest: [-12.6, -44.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
-const SHORTS = [{ id: 'sm', need: ['s1', 'm1'], bridge: { x0: -34.6, z0: -28.2, x1: -17.4, z1: -28.2 } }]; /* 2026-12-13: the islands moved apart, so the shortcut is a long bridge from the stone's second square */
+const SHORTS = BIG ? [] : [{ id: 'sm', need: ['s1', 'm1'], bridge: { x0: -34.6, z0: -28.2, x1: -17.4, z1: -28.2 } }]; /* 2026-12-13: the islands moved apart, so the shortcut is a long bridge from the stone's second square */
 /* the special finds (finds.js): what each find node gives, how many, and the tool level it needs */
 const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost', 'shell'];
 const FIND_NODE = { hive: { t: 'honey', n: 1, tier: 1 }, copper: { t: 'copper', n: 2, tier: 1 }, iron: { t: 'iron', n: 2, tier: 2 }, glow: { t: 'glow', n: 1, tier: 3 }, reeds: { t: 'reed', n: 2, tier: 1, hand: 1 }, clam: { t: 'pearl', n: 1, tier: 1, hand: 1 }, cinder: { t: 'ember', n: 1, tier: 3 } };
@@ -160,8 +200,8 @@ const RAFT = { e: [-26.95, 7.6], w: [-29.05, 16.4], x: -26.95, z: 7.6, on: true 
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
-const BIOME_BEACH = { mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_BEACH = { wood: '#8a7a55', mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
+const BIOME_TINT = { wood: ['#3f7d3c', 0.2], mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
@@ -408,6 +448,9 @@ const DOCKS = { camp: { x: -18, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-20.
    the Marsh, across the bay, and nose in at the end of the quay on the camp's west shore, between the camp's dock and the
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
 const CARGO = { on: 0, z: -1.0, x0: -17.7, x1: -20.5, berth: [-21.45, -1.0], pile: { x: -18.55, z: -1.0 }, lane: [[-23.4, -1.0], [-26.5, 0.3], [-32, 3.9], [-41, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
+/* the big island test: the farm boat, the camp's dock and the cargo quay move out to the new west shore */
+if (BIG) { const o = 12 * ((BIG.n - 1) / 2 - 1), L = (a) => a.forEach((q) => { q[0] -= o; });
+  FERRY.x -= o; DOCKS.camp.x -= o; L(DOCKS.camp.lane); CARGO.x0 -= o; CARGO.x1 -= o; CARGO.berth[0] -= o; CARGO.pile.x -= o; L(CARGO.lane); }
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
 const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], gear: [14.0, 1.0], crate: [3.0, -1.25], stump: [2.1, 2.5] }; /* 2026-12-13: the dog's ring by the kennel in the north wood, the gear bench by the smithy (h1) */ /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
