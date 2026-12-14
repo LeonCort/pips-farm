@@ -243,7 +243,7 @@ function terrainScene(meadow) {
   const grass=new T.Mesh(blades,meadow.river?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
   // Register terrain and vegetation before adding water, pickups and actors.
-  const sight=valley?terrainSight(scene,ground):null;
+  const sight=valley?terrainSight(scene,f):null;
   const falls=stream && stream.build(scene,f.at,piece);
   const rocks=islandMix(parts,'stone',scene);
   if(sight) sight.include(rocks);
@@ -406,7 +406,7 @@ function terrainLab() {
   if(hill) pressed(hill,!flat);
   // A review capture uses the real render buffer without the page controls.
   if(params.has('capture')) control('Spara bild','<path d="M4 10H10L12 6H20L22 10H28V26H4Z"/><circle cx="16" cy="18" r="5"/>',()=>{
-    renderer.render(scene,cam);
+    if(sight) sight.draw();else renderer.render(scene,cam);
     const link=document.createElement('a'); link.href=canvas.toDataURL('image/png');
     link.download=flat?'Island-Flat.png':'Island-Hills.png'; link.click();
   });
@@ -430,7 +430,7 @@ function terrainLab() {
         const highHit=inland && (valley.above(p) || p.y>1.8) && ray.intersectObject(inland.high.mesh)[0];
         const deck=highHit || (footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0]);
         const groundHits=ray.intersectObject(ground);
-        let hit=sight?groundHits.find(h=>!sight.obscures(h.point)):groundHits[0];
+        let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
         if(inland){
           // Tap the visible surface, not the bed behind the crystal.
           const lake=ray.intersectObject(inland.water)[0];
@@ -610,7 +610,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(sight) sight.update(p,sx(),sz(),!wide);
+    if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
@@ -624,7 +624,7 @@ function terrainLab() {
       }
       showerGeo.attributes.position.needsUpdate=true;
     }
-    renderer.render(scene,cam);
+    if(sight) sight.draw();else renderer.render(scene,cam);
   }
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {

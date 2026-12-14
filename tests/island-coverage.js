@@ -9,6 +9,7 @@ function element() {
     parentNode: null,
     parentElement: null,
     width: 512,
+    clientWidth: 1024, clientHeight: 768,
     height: 512,
     style: {},
     dataset: {},
@@ -73,6 +74,7 @@ const C = {
           capabilities: { getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
+          render: (scene,camera) => camera.updateMatrixWorld(),
         });
       }
     },
@@ -144,7 +146,9 @@ for(let side=0;side<4;side++){
   const toCamera=cam.position.clone().sub(foot);
   const horizontal=Math.hypot(toCamera.x,toCamera.z);
   const sample=foot.clone().addScaledVector(toCamera,2.9/horizontal);
-  assert(lab.sight.obscures(sample));
+  // The downhill view has no crest. Other views face the ramp or a rim.
+  assert.equal(lab.sight.obscures(sample),side!==2);
+  assert.equal(lab.sight.mix.value>0,side!==2);
   assert(!lab.sight.obscures(sample.clone().setY(foot.y)));
   assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
   const forward=cam.getWorldDirection(new T.Vector3());
