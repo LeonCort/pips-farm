@@ -23,7 +23,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
     r = await J(`({ who: lotWho(), rings: (lotWho() ? lotFreeAll(lotWho()).length : 0), keys: spotKeys('town').filter((k) => k.startsWith('deco')) })`); if (r.who !== 'deco' || !r.rings || r.keys.length) bad.push(kind + ' placing: ' + JSON.stringify(r));
     r = await J(`(() => { const F = lotFreeAll('deco'); F.sort((a, b) => Math.hypot(a[0] * 4 - ${tx}, a[1] * 4 - ${tz}) - Math.hypot(b[0] * 4 - ${tx}, b[1] * 4 - ${tz})); decoPlace(state.isle.decoPlacing, F[0][0], F[0][1]); return F[0]; })()`); placed.push(r);
     await p.waitForTimeout(700); }
-  r = await J(`({ deco: state.isle.deco, who: lotWho(), placing: state.isle.decoPlacing || null, m: DCR.m.filter(Boolean).length, free: lotFreeAll('mason').filter(([i, j]) => state.isle.deco.some(([k, a, c]) => Math.abs(a - i) + Math.abs(c - j) <= 1)).length })`);
+  r = await J(`({ deco: state.isle.deco, who: lotWho(), placing: state.isle.decoPlacing || null, m: DCR.m.filter(Boolean).length, free: lotFreeAll('mason').filter(([i, j]) => state.isle.deco.some(([k, a, c]) => lotClash([i, j, 1, 1, lotG(lotSize('mason'))], [a, c, 1, 1, lotG(LOT.size.deco)]))).length })`);
   console.log('placed:', JSON.stringify(r));
   if (r.deco.length !== 5 || r.who || r.placing || r.m !== 5 || r.free) bad.push('placed: ' + JSON.stringify(r));
   await run(`save()`); await boot('?nolog');

@@ -12,18 +12,21 @@ const LOTS = { rings: [], key: '', t: 0, who: null };
    of the house: we just change the grid spacing, the number of cells and the target value for that house") ----
    cell: metres per grid cell. It is the map's own square (GS, 4 m), the one unit both grids share: an island area is
    3 x 3 cells (12 m), and on the 8 x 8 islands (biome-island thread) a 4 x 4 quarter is 12 x 12 cells.
-   size: how many cells a home takes (w along x, d along z), how many cells of garden ring it all round (yard: a whole
-   square ring, corners too), and the house body's half-size in metres (paths and other homes keep off it).
-   A home and its garden are one block, its own: no two blocks overlap (Leon 2026-12-14: "gardens overlap"). Today a
-   friend's block is 3 x 3 cells = 12 m, exactly one area, so a 4 x 4 quarter holds 4 x 4 homes.
-   snap: blocks start every `snap` cells, lined up with the areas (3: a friend's block is one whole area square, like a
-   town plan; 1: anywhere on the grid). A key for one id (home_x, pet_cat, deco) wins over its kind. Placing: plan.js. */
+   size: how many cells a home takes (w along x, d along z), its garden (garden: cells of it to the [left, top, right,
+   bottom] of the house; top is north, -z, the top of the plan view; or yard: n cells all round), how its block lines up
+   (snap: blocks start every `snap` cells from the areas' corners; 1 = anywhere) and the house body's half-size in metres
+   (paths and other homes keep off it). A home and its garden are one block, its own: no two blocks overlap (Leon
+   2026-12-14: "gardens overlap").
+   Leon 2026-12-14 13:15: a friend's block is 2 x 2 cells (8 m) with the house in the top-right one, so the garden is the
+   other three; two homes can stand close, always one cell (a garden, room for a path) between houses, and the village
+   feels like a village. 12 m areas are 3 cells; an 8 x 8 island's 48 m quarter is 12 cells = 6 blocks across.
+   A key for one id (home_x, pet_cat, deco) wins over its kind. Placing is in plan.js. */
 const LOT = {
   cell: GS,
   path: 0.55, /* a door path's width (2026-12-14: was 0.36, too thin to see) */
   main: 0.85, /* a main road's width: from each big bridge and the docks into the streets (lotMain) */
   size: {
-    friend: { w: 1, d: 1, yard: 1, snap: 3, body: [1.4, 0.95] },
+    friend: { w: 1, d: 1, garden: [1, 0, 0, 1], snap: 1, body: [1.4, 0.95] },
     pet: { w: 1, d: 1, yard: 0, snap: 1, body: [1.4, 0.95] },
     deco: { w: 1, d: 1, yard: 0, snap: 1, body: [1.4, 0.95] }
   }
@@ -32,12 +35,14 @@ const lotKind = (id) => (id === 'deco' || /^deco_/.test(id) ? 'deco' : id.slice(
 const lotSize = (id) => LOT.size[id] || LOT.size[lotKind(id)];
 /* the cell a placed home starts at (its low corner), from where the house stands */
 const lotCell = (x, z, S) => [Math.round((x - 0.4) / LOT.cell - (S.w - 1) / 2), Math.round((z + 0.3) / LOT.cell - (S.d - 1) / 2)];
-/* a home's whole block, garden included, as cells [i0, j0, i1, j1] (inclusive); a and b are [i, j, w, d, yard] */
-const lotBlock = (a) => [a[0] - a[4], a[1] - a[4], a[0] + a[2] - 1 + a[4], a[1] + a[3] - 1 + a[4]];
+/* a size's garden as cells [left, top, right, bottom] of the house */
+const lotG = (S) => S.garden || [S.yard | 0, S.yard | 0, S.yard | 0, S.yard | 0];
+/* a home's whole block, garden included, as cells [i0, j0, i1, j1] (inclusive); a and b are [i, j, w, d, garden] */
+const lotBlock = (a) => { const g = a[4] || [0, 0, 0, 0]; return [a[0] - g[0], a[1] - g[1], a[0] + a[2] - 1 + g[2], a[1] + a[3] - 1 + g[3]]; };
 /* two homes too close: their blocks (home + garden) overlap */
 function lotClash(a, b) { const A = lotBlock(a), B = lotBlock(b); return A[0] <= B[2] && B[0] <= A[2] && A[1] <= B[3] && B[1] <= A[3]; }
 /* blocks line up with the areas when S.snap > 1 (the camp square's first cell is the grid's origin) */
-const lotSnapOk = (i, j, S) => { const n = S.snap | 0; if (n <= 1) return true; const o = Math.round((AREA_BY.h0.i * GS - GS / 2) / LOT.cell + 0.5), md = (v) => ((v % n) + n) % n; return md(i - S.yard - o) === 0 && md(j - S.yard - Math.round((AREA_BY.h0.j * GS - GS / 2) / LOT.cell + 0.5)) === 0; };
+const lotSnapOk = (i, j, S) => { const n = S.snap | 0; if (n <= 1) return true; const o = Math.round((AREA_BY.h0.i * GS - GS / 2) / LOT.cell + 0.5), md = (v) => ((v % n) + n) % n; const g = lotG(S); return md(i - g[0] - o) === 0 && md(j - g[1] - Math.round((AREA_BY.h0.j * GS - GS / 2) / LOT.cell + 0.5)) === 0; };
 const lotsS = () => state.isle.lots || (state.isle.lots = {});
 const lotHome = (x, z) => { const A = areaAt(x, z); return !!A && A.id[0] === 'h' && !A.cave; };
 /* the home streets a path may join: hand-laid streets and the paths of earlier homes (not the islands' trails, not the stairs) */
@@ -118,13 +123,13 @@ try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s
 /* the homes that stand or are placed, as cells [i, j, w, d, yard, body] (one may be left out: the one who is choosing) */
 function lotTaken(except) {
   const F = folk(), L = lotsS(), out = [];
-  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push([c[0], c[1], S.w, S.d, S.yard, S.body]); } });
-  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push([i, j, D.w, D.d, D.yard, D.body])); /* decor (deco.js) */
+  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push([c[0], c[1], S.w, S.d, lotG(S), S.body]); } });
+  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push([i, j, D.w, D.d, lotG(D), D.body])); /* decor (deco.js) */
   return out;
 }
 /* can a home of size S start at cell i, j? (S: lotSize of who is choosing) */
 function lotFree(i, j, taken, S) {
-  S = S || LOT.size.friend; const C = LOT.cell, me = [i, j, S.w, S.d, S.yard];
+  S = S || LOT.size.friend; const C = LOT.cell, me = [i, j, S.w, S.d, lotG(S)];
   if (!lotSnapOk(i, j, S)) return false;
   if (taken.some((t) => lotClash(me, t))) return false; /* another home's block (home + garden) */
   const homeLand = (cx, cz) => { const A = areaAt(cx, cz); return !!A && A.id[0] === 'h' && A.id !== 'h0' && !A.cave && HAS[A.id] && !FARM_AREAS.includes(A.id); };

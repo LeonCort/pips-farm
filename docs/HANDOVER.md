@@ -169,9 +169,9 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    without a home wait in the waiting yard (`WAIT_AT`, `planSlot`); the ring there opens the plan view (`planOpen`), which
    lifts the camera (world.js `buyCam` -> `planCam`, flat world, no haze), lays the grid and lights the free plots for the
    chosen one. Sizes: `LOT.cell` (metres per cell) and `LOT.size[kind or id]` = { w, d, yard, snap, body } in lots.js.
-   A home and its garden ring (`yard` cells all round, corners too) are one block (`lotBlock`); blocks never overlap
-   (`lotClash`). One unit for both grids: a cell is the map's 4 m square, a friend's block is 3 x 3 cells = one 12 m
-   area, and `snap: 3` lines friend blocks up with the areas (an 8 x 8 island's 4 x 4 quarter = 4 x 4 blocks). Pets and
+   A home and its garden (`garden`: cells [left, top, right, bottom] of the house, or `yard` all round) are one block
+   (`lotBlock`, `lotG`); blocks never overlap (`lotClash`). Friends: 2 x 2 cells of 4 m, house top-right (north-east),
+   so two houses always have one cell between them (Leon 2026-12-14). Pets and
    decor take one cell, no garden, anywhere (`snap: 1`). Ground note: `texSub` (engine scene.js) must place the patch at
    (x, y); it once never did, so box repaints (new paths, rising land) landed in the texture's corner.
    **Main roads** (`lots.js` lotMain*, 2026-12-14): each bridge foot on home land and the camp dock gets a cobbled road

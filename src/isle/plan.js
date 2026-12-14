@@ -145,8 +145,8 @@ const PLAN_COL = { cat: '#f0a04b', wolf: '#9aa3ad', bear: '#9a6a42', deco: '#8fb
 function planCol(id) { if (LOOP_FOLK[id]) return LOOP_FOLK[id].roof[0]; if (id.slice(0, 4) === 'pet_') return PLAN_COL[id.slice(4)] || '#c9a77e'; if (id.slice(0, 5) === 'deco:') return PLAN_COL.deco; return '#c98a5a'; }
 function planHomes(except) {
   const F = folk(), L = lotsS(), out = [];
-  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push({ id, r: [c[0], c[1], S.w, S.d, S.yard] }); } });
-  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push({ id: 'deco:' + k, r: [i, j, D.w, D.d, D.yard] }));
+  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push({ id, r: [c[0], c[1], S.w, S.d, lotG(S)] }); } });
+  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push({ id: 'deco:' + k, r: [i, j, D.w, D.d, lotG(D)] }));
   return out;
 }
 /* the cells round a home that are its garden: the whole ring of `yard` cells round it, corners too (lotBlock in lots.js) */
@@ -179,13 +179,13 @@ function planGrid() {
   PL.free = PL.sel === 'deco' ? lotFreeAll('deco') : lotFreeAll(PL.sel);
   /* a free plot is shown as its whole block (home + garden: what the friend will own) when blocks line up with the areas;
      otherwise as the home's own cells (blocks that may start on any cell would overlap on screen) */
-  const blk = (S.snap | 0) > 1, bw = blk ? S.w + 2 * S.yard : S.w, bdp = blk ? S.d + 2 * S.yard : S.d, q = new T.PlaneGeometry(bw * C - 0.5, bdp * C - 0.5); q.rotateX(-Math.PI / 2);
+  const blk = (S.snap | 0) > 1, G = lotG(S), bw = blk ? S.w + G[0] + G[2] : S.w, bdp = blk ? S.d + G[1] + G[3] : S.d, q = new T.PlaneGeometry(bw * C - 0.5, bdp * C - 0.5); q.rotateX(-Math.PI / 2);
   /* every owned home cell that is not part of a free plot is dimmed, so the free plots stand out */
-  const cov = {}; PL.free.forEach(([i, j]) => { const o = blk ? S.yard : 0; for (let a = -o; a < S.w + o; a++) for (let b = -o; b < S.d + o; b++) cov[(i + a) + ',' + (j + b)] = 1; });
+  const cov = {}; PL.free.forEach(([i, j]) => { const o = blk ? G : [0, 0, 0, 0]; for (let a = -o[0]; a < S.w + o[2]; a++) for (let b = -o[1]; b < S.d + o[3]; b++) cov[(i + a) + ',' + (j + b)] = 1; });
   const dq = new T.PlaneGeometry(C, C); dq.rotateX(-Math.PI / 2);
   AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
     for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) if (!cov[i + ',' + j]) { const m = new T.Mesh(dq, PLAN_MAT.dim); m.position.set(i * C, y - 0.01, j * C); m.renderOrder = 49; g.add(m); } });
-  PL.free.forEach(([i, j]) => { const m = new T.Mesh(q, PLAN_MAT.free); m.position.set((i + (S.w - 1) / 2) * C, y, (j + (S.d - 1) / 2) * C); m.renderOrder = 50; g.add(m); });
+  PL.free.forEach(([i, j]) => { const m = new T.Mesh(q, PLAN_MAT.free); m.position.set((i + (S.w - 1) / 2 + (blk ? (G[2] - G[0]) / 2 : 0)) * C, y, (j + (S.d - 1) / 2 + (blk ? (G[3] - G[1]) / 2 : 0)) * C); m.renderOrder = 50; g.add(m); });
   planHomes(PL.sel).forEach((H) => planMark(g, H.r, planCol(H.id), H.id, y + 0.02, 52)); /* who already lives here, and their yards */
   if (PL.cell) planGhost();
   planUiSync();
@@ -194,7 +194,7 @@ function planGrid() {
 function planGhost() {
   if (PL.ghost) { sc.remove(PL.ghost); PL.ghost = null; } if (PL.selMesh) { PL.g.remove(PL.selMesh); PL.selMesh = null; }
   const [i, j] = PL.cell, S = lotSize(PL.sel), C = LOT.cell, [x, z] = lotAt(i, j, S), cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C;
-  if (PL.selYard) { PL.g.remove(PL.selYard); PL.selYard = null; } PL.selYard = new T.Group(); PL.selYard.renderOrder = 56; PL.g.add(PL.selYard); planMark(PL.selYard, [i, j, S.w, S.d, S.yard], '#ffd23c', null, 0.36, 56); /* the yard it will keep free */
+  if (PL.selYard) { PL.g.remove(PL.selYard); PL.selYard = null; } PL.selYard = new T.Group(); PL.selYard.renderOrder = 56; PL.g.add(PL.selYard); planMark(PL.selYard, [i, j, S.w, S.d, lotG(S)], '#ffd23c', null, 0.36, 56); /* the yard it will keep free */
   const q = new T.PlaneGeometry(S.w * C - 0.3, S.d * C - 0.3); q.rotateX(-Math.PI / 2); PL.selMesh = new T.Mesh(q, PLAN_MAT.sel.clone()); PL.selMesh.position.set(cx, 0.42, cz); PL.selMesh.renderOrder = 59; PL.g.add(PL.selMesh);
   const g = PL.ghost = new T.Group(); g.renderOrder = 60; g.position.set(x, 0, z); sc.add(g); /* drawn after the grid group (renderOrder 50) */
   const D = LOOP_FOLK[PL.sel], col = D ? D.roof[0] : PL.sel === 'deco' ? '#8fbf5a' : '#c9a77e', bw = S.body[0] * 1.6, bd = S.body[1] * 1.7, bh = PL.sel === 'deco' ? 0.5 : lotKind(PL.sel) === 'pet' ? 0.7 : 1.0;
@@ -211,8 +211,8 @@ function planGhost() {
 function planTap(px, py) {
   cam.updateMatrixWorld(); const v = new T.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), rc = new T.Raycaster(); rc.setFromCamera(v, cam);
   const o = rc.ray.origin, d = rc.ray.direction; if (Math.abs(d.y) < 1e-4) return; const t = (0.3 - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
-  const S = lotSize(PL.sel), C = LOT.cell; let best = null, bd = 1e9;
-  PL.free.forEach(([i, j]) => { const cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C; if (Math.abs(x - cx) <= (S.w / 2 + S.yard) * C && Math.abs(z - cz) <= (S.d / 2 + S.yard) * C) { /* anywhere on its block */ const e = Math.hypot(x - cx, z - cz); if (e < bd) { bd = e; best = [i, j]; } } });
+  const S = lotSize(PL.sel), C = LOT.cell, G = (S.snap | 0) > 1 ? lotG(S) : [0, 0, 0, 0]; let best = null, bd = 1e9; /* blocks that line up: a tap anywhere on one; otherwise on the house's own cell */
+  PL.free.forEach(([i, j]) => { const cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C; if (x - cx >= -(S.w / 2 + G[0]) * C && x - cx <= (S.w / 2 + G[2]) * C && z - cz >= -(S.d / 2 + G[1]) * C && z - cz <= (S.d / 2 + G[3]) * C) { const e = Math.hypot(x - cx, z - cz); if (e < bd) { bd = e; best = [i, j]; } } });
   if (!best) { Snd.play('pop', { gain: 0.2, f: 220 }); return; }
   PL.cell = best; planGhost(); planUiSync(); Snd.play('pop', { gain: 0.4, f: 720 });
 }
