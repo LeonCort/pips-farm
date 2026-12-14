@@ -78,6 +78,18 @@ forward visibility. Apply a limited lift where needed and cut away an occluder
 only while it blocks the route. Keep rotation and comparison controls in the
 lab. Match taps to the rendered curvature and active floor.
 
+Keep the shoulder visible in the fixed camera before adding any camera motion.
+In Northwest, the summit outcrops follow the first blocked grade east of the
+flag. Thin grass just before the limit and use the terrain stone finish on
+the exposed slope. Leave the walking side clear. Check both day and rain.
+
+Northwest registers tree bounds once at placement. The camera checks the
+line to Pip against the trunk position and crown width. Only obstructing
+trees use translucent copies. A fully obstructing crown clears while its trunk
+remains visible. Collision circles stay in place, and the
+original materials return when the sightline clears or overview opens.
+Keep this registration limited to trees if adding other obstacles to place().
+
 Open isle.html?terrain=northwest&nolog=1 and try the following views.
 
 | Query to append | Check |

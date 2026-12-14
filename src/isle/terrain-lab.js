@@ -49,6 +49,42 @@ function terrainPlants(scene,meadow){
 
 /* Leon, 2026-12-14. An isolated walk from a meadow camp to a summit.
    Reuse Island actors and finishes, but no unlocks, game clock or save handlers. */
+function terrainTreeView(trees,p,eye,overview,dt){
+  const dz=eye.z-p.z,rate=1-Math.exp(-dt*14);
+  for(const tree of trees){
+    const t=dz>.01?(tree.z-p.z)/dz:0;
+    let target=1;
+    if(!overview && t>0 && t<1){
+      const y=p.y+.65+(eye.y-p.y-.65)*t;
+      const d=Math.abs(tree.x-p.x-(eye.x-p.x)*t);
+      if(y>tree.g.position.y-.42 && y<tree.top+.24)
+        target=smooth(tree.radius*.6,tree.radius+.21,d);
+    }
+    if(target===1 && tree.alpha===1) continue;
+    if(!tree.parts){
+      tree.parts=[];
+      tree.g.traverse(o=>{
+        if(!o.isMesh) return;
+        const base=o.material, veil=base.clone();
+        veil.onBeforeCompile=base.onBeforeCompile;
+        veil.customProgramCacheKey=base.customProgramCacheKey;
+        veil.transparent=true;veil.depthWrite=true;
+        tree.parts.push({o,base,veil,crown:o.userData.y0!==undefined});
+      });
+    }
+    tree.alpha+=(target-tree.alpha)*rate;
+    if(target===1 && tree.alpha>.995) tree.alpha=1;
+    if(target===0 && tree.alpha<.01) tree.alpha=0;
+    for(const part of tree.parts){
+      // Many overlapping leaf layers stay opaque even at low alpha.
+      // Clear those layers fully, but keep the collision trunk visible.
+      part.o.visible=!part.crown || tree.alpha>0;
+      part.veil.opacity=(part.crown?tree.alpha:.34+.66*tree.alpha)*part.base.opacity;
+      part.o.material=tree.alpha===1?part.base:part.veil;
+    }
+  }
+}
+
 function terrainScene(meadow) {
   const {field:f,edge,distance,ledge,face,stream,valley,comparison}=meadow, scene=new T.Scene();
   scene.background=new T.Color('#bfe9ef');
@@ -120,9 +156,17 @@ function terrainScene(meadow) {
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
   const obstacles=[];
+  // Northwest trees are separate props. Keep their collision circles fixed
+  // and fade only the tree between the camera and Pip. Never edit cached coats.
+  const trees=[];
+  if(meadow.world) meadow.trees=trees;
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
+    if(meadow.world && r){
+      const box=new T.Box3().setFromObject(g);
+      trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
+    }
     return g;
   }
   if(comparison) sea.position.y=-.8;
@@ -222,7 +266,7 @@ function terrainScene(meadow) {
   for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const far=meadow.world && i%3;
     const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
-    if(meadow.world && (meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
+    if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
     if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
     if(meadow.discovery && meadow.headwater(x,z)) continue;
@@ -846,6 +890,7 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';

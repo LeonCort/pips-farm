@@ -133,6 +133,31 @@ assert.equal(m.world.span,8*GS);
 assert(!m.deck.visible && !m.eastDeck.visible && m.mouth.visible && !m.interior.visible);
 assert(Number.isNaN(m.travel(new T.Vector3(13.6,2,28),16,28)));
 assert(m.wall(0,2.79) && !m.wall(-5,2.79));
+// Block the sightline with a real prop. Restore the exact cached materials
+// in overview and verify the slope from both sides of the camera.
+{
+const tree=m.trees.find(t=>t.top-t.g.position.y>1.8);
+assert(tree);
+const standing=new T.Vector3(tree.x,tree.g.position.y,tree.z-1);
+const eye=standing.clone().add(new T.Vector3(0,4,8));
+terrainTreeView([tree],standing,eye,false,.05);
+assert(tree.parts.length && tree.alpha<.7);
+for(const {o,base,veil} of tree.parts){
+ assert(o.material===veil && veil!==base);
+ assert.equal(veil.onBeforeCompile,base.onBeforeCompile);
+ assert(veil.opacity<base.opacity);
+}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+for(let i=0;i<12;i++) terrainTreeView([tree],standing,eye,false,.05);
+assert(tree.parts.some(v=>v.crown && !v.o.visible));
+assert(tree.parts.some(v=>!v.crown && v.o.visible && v.veil.opacity>.3));
+for(let i=0;i<12;i++) terrainTreeView([tree],standing,eye,true,.05);
+assert(tree.alpha===1 && tree.parts.every(v=>v.o.visible && v.o.material===v.base));
+standing.z+=2;
+terrainTreeView([tree],standing,eye,false,.05);
+assert.equal(tree.alpha,1);
+assert(!m.trees.some(t=>Math.abs(t.z+4.75)<1.9 && t.x>6 && t.x<8.5));
+}
 // A diagonal climb can have a small rise per step on a steep face.
 for(const step of [.125,.2]){
  const plane=terrainField(-1,-1,16,16,step,(x,z)=>.8*x+.8*z);

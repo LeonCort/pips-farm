@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214150612">
+<meta name="app-ver" content="20261214162915">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -22818,6 +22818,13 @@ function terrainTerraces(discovery=false,world=null){
       c.set('#195567').lerp(new T.Color('#967f59'),smooth(1,1.76,y)).multiplyScalar(.84+.23*n);
       return 2;
     }
+    // Give exposed shoulders a warm stone face right at the walking limit.
+    // Keep the banks, fords and authored ramps on their existing finishes.
+    if(world && y>2.25 && track<.1 && !field.walkable(x,z,.85)){
+      const cliff=!field.walkable(x,z);
+      c.lerp(new T.Color(cliff?'#ae7958':'#d7ad71').multiplyScalar(.92+.16*n),cliff?.94:.62);
+      return 3;
+    }
     const face=(!world || x<10) && Math.abs(a)<.62 && Math.abs(x+5)>1.1,side=a>.36 && Math.abs(b)<.63 && Math.abs(z+8.25)>1.12;
     if((face || side) && e< -1.32){
       const h=face?(y-2)/(tier*(1+ramp(b,z+8.25))):(y-2-tier)/tier;
@@ -22832,7 +22839,7 @@ function terrainTerraces(discovery=false,world=null){
   let interior,upper,steps,clock,pennant,mouth;
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
-    for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
+    for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],world?[5.7,-10.8]:[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
       if(world && headwater(x,z)) continue;
       const t=propTree(x>0?'pine':'tree',Math.floor(745+x*4+z),1);
       t.scale.setScalar(.78+.27*hash(x,z));place(t,x,z,.56);
@@ -22863,7 +22870,7 @@ function terrainTerraces(discovery=false,world=null){
       plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
       for(let i=0;i<n*4 && plants.count<n;i++){
         const x=18*hash(i,type.length)-9,z=20*hash(i,type.charCodeAt(1))-11;
-        if(wall(x,z)|| (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
+        if(wall(x,z)|| (world && !field.walkable(x,z,.85)) || (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
       scene.add(plants);
@@ -23384,6 +23391,20 @@ function northwestMap(){
       const x=-5.72+1.44*hash(i,8),z=spring(x)+.94*(hash(i,3)-.5);
       piece(stoneForm(.05+.065*hash(i,4),114+i,true).scale(1,.51,1).translate(x,at(x,z),z),'#be9c72','stone');
     }
+    // Broken outcrops just beyond the lip. Follow the measured contour,
+    // leaving gaps and keeping the high side clear for feet and shadows.
+    const summit=m.pennant.parent.position;
+    for(let j=0;j<12;j++){
+      const z=summit.z-2.8+j*.47+.12*hash(j,12);
+      for(let x=summit.x;x<mid;x+=.12){
+        if(m.wall(x,z) || at(x,z)<3) break;
+        if(m.field.walkable(x,z)) continue;
+        const r=.18+.19*hash(j,31);
+        piece(stoneForm(r,850+j,false).scale(1.13,.77,1.24).translate(x+.12,at(x+.12,z)-.045,z),
+          j%3?'#ae8863':'#d2ad81','stone');
+        break;
+      }
+    }
     const used=[];
     for(let i=0;i<165 && used.length<64;i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
@@ -23452,7 +23473,7 @@ function terrainDiscovery(world=null){
       piece(new T.CylinderGeometry(.113,.113,.09,8).translate(x,2.91,z),'#ecaf4f','brass');
       piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }
-    for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
+    for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],world?[6.9,-12,1.2]:[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
       if(world && m.headwater(x,z)) continue;
       const tree=propTree(z>9 && !world?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
       tree.scale.setScalar(k);place(tree,x,z,.51);
@@ -23555,6 +23576,42 @@ function terrainPlants(scene,meadow){
 
 /* Leon, 2026-12-14. An isolated walk from a meadow camp to a summit.
    Reuse Island actors and finishes, but no unlocks, game clock or save handlers. */
+function terrainTreeView(trees,p,eye,overview,dt){
+  const dz=eye.z-p.z,rate=1-Math.exp(-dt*14);
+  for(const tree of trees){
+    const t=dz>.01?(tree.z-p.z)/dz:0;
+    let target=1;
+    if(!overview && t>0 && t<1){
+      const y=p.y+.65+(eye.y-p.y-.65)*t;
+      const d=Math.abs(tree.x-p.x-(eye.x-p.x)*t);
+      if(y>tree.g.position.y-.42 && y<tree.top+.24)
+        target=smooth(tree.radius*.6,tree.radius+.21,d);
+    }
+    if(target===1 && tree.alpha===1) continue;
+    if(!tree.parts){
+      tree.parts=[];
+      tree.g.traverse(o=>{
+        if(!o.isMesh) return;
+        const base=o.material, veil=base.clone();
+        veil.onBeforeCompile=base.onBeforeCompile;
+        veil.customProgramCacheKey=base.customProgramCacheKey;
+        veil.transparent=true;veil.depthWrite=true;
+        tree.parts.push({o,base,veil,crown:o.userData.y0!==undefined});
+      });
+    }
+    tree.alpha+=(target-tree.alpha)*rate;
+    if(target===1 && tree.alpha>.995) tree.alpha=1;
+    if(target===0 && tree.alpha<.01) tree.alpha=0;
+    for(const part of tree.parts){
+      // Many overlapping leaf layers stay opaque even at low alpha.
+      // Clear those layers fully, but keep the collision trunk visible.
+      part.o.visible=!part.crown || tree.alpha>0;
+      part.veil.opacity=(part.crown?tree.alpha:.34+.66*tree.alpha)*part.base.opacity;
+      part.o.material=tree.alpha===1?part.base:part.veil;
+    }
+  }
+}
+
 function terrainScene(meadow) {
   const {field:f,edge,distance,ledge,face,stream,valley,comparison}=meadow, scene=new T.Scene();
   scene.background=new T.Color('#bfe9ef');
@@ -23626,9 +23683,17 @@ function terrainScene(meadow) {
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
   const obstacles=[];
+  // Northwest trees are separate props. Keep their collision circles fixed
+  // and fade only the tree between the camera and Pip. Never edit cached coats.
+  const trees=[];
+  if(meadow.world) meadow.trees=trees;
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
+    if(meadow.world && r){
+      const box=new T.Box3().setFromObject(g);
+      trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
+    }
     return g;
   }
   if(comparison) sea.position.y=-.8;
@@ -23728,7 +23793,7 @@ function terrainScene(meadow) {
   for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const far=meadow.world && i%3;
     const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
-    if(meadow.world && (meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
+    if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
     if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
     if(meadow.discovery && meadow.headwater(x,z)) continue;
@@ -24352,6 +24417,7 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
