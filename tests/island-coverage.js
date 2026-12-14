@@ -129,6 +129,10 @@ function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 for(const tiered of [false,true]){
  lab.compareUI.select(tiered);lab.home();
  assert.equal(lab.meadow.tiered,tiered);
+ lab.compareUI.eye.onclick();
+ assert(lab.meadow.mask.visible && lab.meadow.mask.geometry.attributes.position.count>0);
+ lab.compareUI.eye.onclick();
+ assert(!lab.meadow.mask.visible);
  assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  assert.equal(GFX_NAMES[gfxLv],requestedLevel);
  assert.equal(fpsCap,60);
@@ -138,6 +142,7 @@ for(const tiered of [false,true]){
    assert(!clear(-6,z+2.25,-6,z-2.25));
  }
  assert(!clear(4.9,-1.2,4.9,-3));
+ assert.equal(clear(-.35,8.2,-.35,3.8),!tiered);
  assert.equal(field.at(-4.25,3),2);
  if(tiered){
    for(const [z,y] of [[9,0],[3,2],[-3,4],[-9,6]]) assert.equal(field.at(0,z),y);

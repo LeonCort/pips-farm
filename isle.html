@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214123804">
+<meta name="app-ver" content="20261214124159">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -21415,7 +21415,7 @@ function terrainCompare(tiered){
   }
   // Fade edge variation to zero near each named passage.
   function rim(r,x){
-    return r.z+smooth(1.3,3.7,Math.abs(x-r.x))*(.31*Math.sin(x*1.35+r.z)+.22*Math.cos(x*.86));
+    return r.z+(!tiered?.77*Math.sin(x*.77+r.z)*smooth(1.35,4,Math.abs(x-r.x)):0)+smooth(1.3,3.7,Math.abs(x-r.x))*(.31*Math.sin(x*1.35+r.z)+.22*Math.cos(x*.86));
   }
   function sample(x,z){
     let y=0;
@@ -21473,17 +21473,36 @@ function terrainCompare(tiered){
       tree.scale.setScalar(.68+.28*hash(i,65));place(tree,x,z,.59).rotation.y=i*1.92;
     });
     for(const r of rises){
-      for(let j=0;j<39;j++){
-        const x=-8.55+j*.45,z=rim(r,x);
-        if(Math.abs(x-r.x)<1.72 || edge(x,z)>-1.68) continue;
-        if(!tiered && !wall(x,z)) continue;
-        const low=at(x,z+.62),high=at(x,z-.62);
-        for(let k=0;k<2;k++){
-          const h=(high-low)*.5;
-          piece(stoneForm(.47,310+2*j+k,false).scale(.97,h*1.52,.88)
-            .translate(x,low+h*(.48+k),z+.14),k?'#b47f59':'#986248','stone');
+      if(tiered){
+        // Keep a continuous turf lip over exposed strata. The opening at each
+        // ramp is cut from the same rim as the collision boundary.
+        const base=2*rises.indexOf(r);
+        function band(left,right,profile,color,finish){
+          const n=Math.ceil((right-left)/.36),geo=new T.PlaneGeometry(1,1,n,profile.length-1);
+          const pos=geo.attributes.position;
+          for(let j=0;j<=n;j++){
+            const x=left+(right-left)*j/n,relief=.08*hash(j,base+33);
+            profile.forEach(([h,d],k)=>{
+              const z=rim(r,x)+d+relief;
+              pos.setXYZ(k*(n+1)+j,x,base+h+.035*Math.sin(x*3.1+base),z);
+            });
+          }
+          geo.computeVertexNormals();
+          piece(geo,color,finish);
         }
-        piece(stoneForm(.41,450+j,false).scale(1.05,.38,.96).translate(x,high-.05,z-.09),'#84ae48','grass');
+        for(const [a,b] of [[-8,r.x-1.6],[r.x+1.6,8]]){
+          band(a,b,[[1.94,.18],[1.68,.26],[.57,.34],[.32,.42],[-.12,.47]],
+            (x,y)=>new T.Color(y-base<.55?'#a36749':'#d49463').multiplyScalar(.92+.07*Math.sin(x*5)+.07*(y-base)),'stone');
+          band(a,b,[[1.98,-.45],[2.04,.04],[2,.26],[1.86,.34],[1.76,.18]],'#88b949','grass');
+        }
+      }
+      for(let j=0;j<25;j++){
+        const x=-8+j*.66+.24*hash(j,r.z),z=rim(r,x);
+        if(Math.abs(x-r.x)<1.86 || edge(x,z)>-1.82 || !wall(x,z)) continue;
+        if(tiered && hash(j,43+r.z)<.67) continue;
+        const size=.21+.29*hash(j,16+r.z),front=z+(tiered?.44:.24);
+        piece(stoneForm(size,310+j,false).scale(1.32,tiered?.67:1.55,.91)
+          .translate(x,at(x,front),front),j%2?'#a88366':'#95715a','stone');
       }
       for(const sign of [-1,1]) for(const dir of [-1,1]){
         const x=r.x+sign*1.27,z=r.z+dir*2.08,y=at(x,z);
@@ -21521,12 +21540,31 @@ function terrainCompareUI(initial,switchLayout){
     tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===tiered)));
   }
   panel.appendChild(target);document.body.appendChild(panel);select(initial);
-  function update(p){
+  function update(p,blocked){
     const reached=Math.hypot(p.x-.65,p.z+9.6)<1.02;
-    const label=reached?'★  Framme!':'Hitta den röda flaggan';
+    const label=blocked?'Rött visar hinder':reached?'★  Framme!':'Hitta den röda flaggan';
     if(target.textContent!==label) target.textContent=label;
   }
   return {select,update};
+}
+
+// Diagnostic only. Sample the live movement rules, including prop footprints.
+function terrainBlockedOverlay(meadow,obstacles){
+  const vertices=[],step=.125;
+  function vertex(x,z){vertices.push(x,meadow.field.at(x,z)+.04,z);}
+  for(let x=-10;x<10;x+=step) for(let z=-14;z<14;z+=step){
+    const u=x+step/2,v=z+step/2;
+    if(meadow.edge(u,v)>.1) continue;
+    if(!meadow.wall(u,v) && obstacles.every(([a,b,r])=>Math.hypot(u-a,v-b)>=r)) continue;
+    vertex(x,z);vertex(x,z+step);vertex(x+step,z);
+    vertex(x+step,z);vertex(x,z+step);vertex(x+step,z+step);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  const mask=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xff2542,transparent:true,
+    opacity:.53,depthTest:false,depthWrite:false,side:T.DoubleSide}));
+  mask.renderOrder=100;
+  return mask;
 }
 // The main island uses a flat road mask. Here the height mesh already
 // separates trail and lawn, so sample its meadow paint directly in world space.
@@ -21939,10 +21977,21 @@ function terrainLab() {
       pressed(widthBtn,river.broad);
     }
   }
-  let compareUI=null;
+  let compareUI=null,blocked=false;
   if(compare){
     nearBtn.style.display='none';
     const worlds=new Map([[meadow.tiered,{meadow,scene,ground,light,fill,obstacles}]]);
+    function showBlocked(){
+      if(blocked && !meadow.mask){
+        meadow.mask=terrainBlockedOverlay(meadow,obstacles);
+        scene.add(meadow.mask);
+      }
+      if(meadow.mask) meadow.mask.visible=blocked;
+    }
+    const eye=control('Visa hinder','<path d="M2 16Q16 -3 30 16Q16 35 2 16Z"/><circle cx="16" cy="16" r="5"/>',()=>{
+      blocked=!blocked;pressed(eye,blocked);showBlocked();
+    });
+    pressed(eye,false);
     function switchLayout(tiered){
       if(tiered===meadow.tiered) return;
       if(!worlds.has(tiered)){
@@ -21968,9 +22017,10 @@ function terrainLab() {
         }
         actor.y=at(actor.x,actor.z);
       }
-      focus.copy(p);goal.copy(p);weather();
+      focus.copy(p);goal.copy(p);weather();showBlocked();
     }
     compareUI=terrainCompareUI(meadow.tiered,switchLayout);
+    compareUI.eye=eye;
   }
   if(valley && !params.has('dev')){
     for(const button of [nearBtn,turn,view]) button.style.display='none';
@@ -22126,7 +22176,7 @@ function terrainLab() {
     elapsed+=dt;
     if(river || compare) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
-    if(compareUI) compareUI.update(p);
+    if(compareUI) compareUI.update(p,blocked);
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
     for(const l of limbs) l.g.rotation.x=swing*(l.arm ? .45:.6)*l.s;

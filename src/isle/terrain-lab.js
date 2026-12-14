@@ -409,10 +409,21 @@ function terrainLab() {
       pressed(widthBtn,river.broad);
     }
   }
-  let compareUI=null;
+  let compareUI=null,blocked=false;
   if(compare){
     nearBtn.style.display='none';
     const worlds=new Map([[meadow.tiered,{meadow,scene,ground,light,fill,obstacles}]]);
+    function showBlocked(){
+      if(blocked && !meadow.mask){
+        meadow.mask=terrainBlockedOverlay(meadow,obstacles);
+        scene.add(meadow.mask);
+      }
+      if(meadow.mask) meadow.mask.visible=blocked;
+    }
+    const eye=control('Visa hinder','<path d="M2 16Q16 -3 30 16Q16 35 2 16Z"/><circle cx="16" cy="16" r="5"/>',()=>{
+      blocked=!blocked;pressed(eye,blocked);showBlocked();
+    });
+    pressed(eye,false);
     function switchLayout(tiered){
       if(tiered===meadow.tiered) return;
       if(!worlds.has(tiered)){
@@ -438,9 +449,10 @@ function terrainLab() {
         }
         actor.y=at(actor.x,actor.z);
       }
-      focus.copy(p);goal.copy(p);weather();
+      focus.copy(p);goal.copy(p);weather();showBlocked();
     }
     compareUI=terrainCompareUI(meadow.tiered,switchLayout);
+    compareUI.eye=eye;
   }
   if(valley && !params.has('dev')){
     for(const button of [nearBtn,turn,view]) button.style.display='none';
@@ -596,7 +608,7 @@ function terrainLab() {
     elapsed+=dt;
     if(river || compare) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
-    if(compareUI) compareUI.update(p);
+    if(compareUI) compareUI.update(p,blocked);
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
     for(const l of limbs) l.g.rotation.x=swing*(l.arm ? .45:.6)*l.s;
