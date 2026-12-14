@@ -25526,8 +25526,7 @@ function wakeMode() {
       if (e.type === 'pointerup' && Math.hypot(pointer.dx, pointer.dz) < 9) {
         const r = canvas.getBoundingClientRect();
         ndc.set(2 * (e.clientX - r.left) / r.width - 1, 1 - 2 * (e.clientY - r.top) / r.height); ray.setFromCamera(ndc, cam);
-        const hit = ray.intersectObject(M.ground)[0];
-        if (hit) goal.set(hit.point.x, 0, hit.point.z);
+        tapAt(ray);
       }
       pointer = null;
     }
@@ -25628,6 +25627,7 @@ function wakeMode() {
   }
   function tickWork(dt) {
     ctx = context();
+    tickTap();
     if (actHeld && ctx && ctx.act === 'grab' && swingT < 0) act(); // holding keeps picking up, one thing at a time
     if (swingT >= 0) {
       const dur = swingKind === 'grab' ? 0.32 : 0.42, k = Math.min(1, swingT / dur);
@@ -25669,6 +25669,50 @@ function wakeMode() {
         else if ((b.regrow -= dt) <= 0 && Math.hypot(b.x - p.x, b.z - p.z) > 2.5) { b.cut = 0; b.g.visible = true; b.g.scale.setScalar(1); b.ob[2] = b.r + 0.22; }
       }
     }
+  }
+  /* ---------- touch a thing to use it (Leon, 2026-12-14 20:35) ----------
+     A tap on a tree, boulder, loose twig/pebble or the next build spot walks Pip next to it and does
+     the action there, picking the tool that fits (axe for a tree once Pip has one, else hands). One tap
+     = one action, like one press of the button. A tap on bare ground just walks. */
+  let pending = null, tapPay = false;
+  function tapPick(r) {
+    const objs = [], who = new Map();
+    const add = (g, v) => { objs.push(g); who.set(g, v); };
+    for (const t of trees) if (t.live && !t.cut && t.g.visible) add(t.g, { kind: 'tree', o: t });
+    for (const b of boulders) if (!b.cut) add(b.g, { kind: 'rock', o: b });
+    for (const it of loose) if (it.fly < 0) add(it.g, { kind: 'loose', o: it });
+    const s = nextSite(); if (s && bub[s.id]) { add(bub[s.id].ring, { kind: 'site', o: s }); add(bub[s.id].sp, { kind: 'site', o: s }); }
+    const hits = r.intersectObjects(objs, true);
+    for (const h of hits) { let g = h.object; while (g && !who.has(g)) g = g.parent; if (g) return who.get(g); }
+    // Small things are hard to hit exactly: take the closest one near where the finger landed.
+    const gh = r.intersectObject(M.ground)[0]; if (!gh) return null;
+    const x = gh.point.x, z = gh.point.z; let best = null, bd = 0.9;
+    for (const it of loose) if (it.fly < 0) { const d = Math.hypot(it.x - x, it.z - z); if (d < bd) { bd = d; best = { kind: 'loose', o: it }; } }
+    if (!best && s && Math.hypot(s.at[0] - x, s.at[1] - z) < 1.6) best = { kind: 'site', o: s };
+    return best || { kind: 'ground', x, z };
+  }
+  function reachOf(t) { return t.kind === 'tree' ? t.o.ob[2] + 0.55 : t.kind === 'rock' ? t.o.r + 0.6 : t.kind === 'site' ? 0.9 : 0.6; }
+  function tapAt(r) {
+    const t = tapPick(r); pending = null; tapPay = false;
+    if (!t) return;
+    if (t.kind === 'ground') { goal.set(t.x, 0, t.z); return; }
+    const o = t.o, ox = t.kind === 'site' ? o.at[0] : o.x, oz = t.kind === 'site' ? o.at[1] : o.z, d = Math.hypot(p.x - ox, p.z - oz) || 1, rr = reachOf(t);
+    pending = { t, ox, oz };
+    if (d > rr) goal.set(ox + (p.x - ox) / d * rr, 0, oz + (p.z - oz) / d * rr); else goal.copy(p);
+  }
+  function tickTap() {
+    if (!pending) return;
+    if (held.size || (pointer && Math.hypot(pointer.dx, pointer.dz) > 8)) { pending = null; tapPay = false; return; }
+    const { t, ox, oz } = pending, d = Math.hypot(p.x - ox, p.z - oz);
+    if (d > reachOf(t) + 0.45) { if (Math.hypot(goal.x - p.x, goal.z - p.z) < 0.05) pending = null; return; }
+    if (swingT >= 0) return;
+    pending = null; goal.copy(p);
+    const o = t.o;
+    if (t.kind === 'site') { tapPay = true; return; }
+    if (t.kind === 'loose') { if (o.fly >= 0) return; setTool('hand'); ctx = { act: 'grab', it: o }; }
+    else if (t.kind === 'tree') { if (o.cut) return; if (built.axe) { setTool('axe'); ctx = { act: 'chop', it: o }; } else if (!built.bridge) { setTool('hand'); ctx = { act: 'shake', it: o, wait: o.cool > 0 }; } else return; }
+    else if (t.kind === 'rock') { if (o.cut) return; if (built.hammer) { setTool('hammer'); ctx = { act: 'crack', it: o }; } else if (!built.bridge) { setTool('hand'); ctx = { act: 'pry', it: o, wait: o.cool > 0 }; } else return; }
+    act();
   }
   /* the tool bar (bottom left) and the action button (bottom right, also Space) */
   const tbar = document.createElement('div'); tbar.id = 'wakeTools'; tbar.className = 'wk'; document.body.appendChild(tbar);
@@ -25732,10 +25776,12 @@ function wakeMode() {
     const b = bub[s.id], [x, z] = s.at, d = Math.hypot(p.x - x, p.z - z);
     b.sp.scale.setScalar(1.55 + (b.can ? 0.12 * Math.abs(Math.sin(performance.now() / 260)) : 0));
     b.ring.material.color.set(b.can ? '#9ff07a' : '#fff3c4');
-    if (d > 1.6 || !(actHeld || api.hold)) { payT = 0; return; }
+    if (d > 1.6) tapPay = false;
+    if (d > 1.6 || !(actHeld || api.hold || tapPay)) { payT = 0; return; }
     payT -= dt; if (payT > 0) return;
     const pd = paid[s.id] = paid[s.id] || {};
     const k = WAKE_RES.find((r) => s.cost[r] && (pd[r] || 0) < s.cost[r] && inv[r] > 0);
+    if (!k) tapPay = false;
     if (k) {
       inv[k]--; pd[k] = (pd[k] || 0) + 1; dirty = 1; payT = 0.12;
       const g = looseMesh(k, 9 + flying.length); scene.add(g);
@@ -25815,7 +25861,7 @@ function wakeMode() {
     if (now - last >= 1000 / fpsCap - 0.6) { tick(Math.min(0.05, (now - last) / 1000)); last = now; if (window.PipsBoot) window.PipsBoot.frame(); }
     requestAnimationFrame(frameWake);
   }
-  if (window.__farmTest) window.__farmTest.wake = Object.assign(api, { M, S, inv, built, paid, trees, boulders, loose, obstacles, tick, goal, scene, save, get p() { return p; }, sites: WAKE_SITES, act: () => act(), cx: () => ctx, setTool: (k) => setTool(k), tl: () => tool, give: (k, n) => gain(k, n), tp: (x, z) => { p.set(x, at(x, z), z); goal.copy(p); focus.copy(p); } });
+  if (window.__farmTest) window.__farmTest.wake = Object.assign(api, { M, S, inv, built, paid, trees, boulders, loose, obstacles, tick, goal, scene, save, get p() { return p; }, sites: WAKE_SITES, act: () => act(), cx: () => ctx, tapWorld: (x, y, z) => { cam.updateMatrixWorld(); v3.set(x, y, z).project(cam); ndc.set(v3.x, v3.y); ray.setFromCamera(ndc, cam); tapAt(ray); }, pend: () => pending, setTool: (k) => setTool(k), tl: () => tool, give: (k, n) => gain(k, n), tp: (x, z) => { p.set(x, at(x, z), z); goal.copy(p); focus.copy(p); } });
   last = performance.now(); requestAnimationFrame(frameWake);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };
