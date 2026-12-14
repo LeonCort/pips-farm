@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213223122">
+<meta name="app-ver" content="20261214063236">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -5160,6 +5160,7 @@ function caveBuild() { mineBuild(); }
 function mineLake() {
   const e = mineS().lake ? 1 : CV.drain, s = e * e * (3 - 2 * e), K = MINE_LAKE; if (!CV.water) return;
   CV.water.visible = e < 1; CV.water.position.y = 0.18 - s * 0.1; CV.water.scale.setScalar(Math.max(0.05, 1 - s * 0.82)); CV.water.material.opacity = 0.78 * (1 - s * s);
+  if (stonePass) stonePlace(stoneLake, K.x, CV.water.position.y, K.z, K.r * CV.water.scale.x, 1 - s);
   CV.spires.scale.set(1, 0.035 + 0.965 * s, 1); CV.hint.visible = e === 0; CV.pit.visible = e > 0.55; CV.pit.scale.setScalar(Math.min(1, Math.max(0.01, (e - 0.55) / 0.3)));
   CV.glint.scale.setScalar(1 - s * 0.45);
 }
@@ -15172,6 +15173,7 @@ SECRET_FILL.l8 = (A, fresh) => {
   { const ft = wgFallTex(), mk = (w, h, x, z, op, rep) => { const t = ft.clone(); t.needsUpdate = true; t.repeat.set(rep, h / 2.2); const pq = new T.PlaneGeometry(w, h, 8, 10), PP = pq.attributes.position; for (let i = 0; i < PP.count; i++) { const px = PP.getX(i), v = 0.5 - PP.getY(i) / h, bow = 1 - Math.pow(px / (w / 2), 2); PP.setX(i, px * (0.75 + v * 0.5)); PP.setZ(i, bow * 0.22 + v * v * 0.55); } const m = new T.Mesh(pq, wgBasic({ map: t, color: '#ffffff', opacity: op, side: T.DoubleSide })); m.position.set(x, h / 2 - 0.25, z); m.renderOrder = 3; g.add(m); return m; };
     WG.falls = [mk(1.25, 3.1, -5.0, -1.72, 0.85, 1), mk(0.9, 3.0, -4.95, -1.68, 0.5, 0.7)];
     q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    if (art && stonePass) { const f = WG.falls[0]; stonePlace(stoneFall, A.cx + f.position.x, 0, A.cz + f.position.z, f.geometry.parameters.width * .55, 1); }
     WG.mist = [0, 1, 2].map((k) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: '#eafcff', transparent: true, opacity: 0.5, depthWrite: false })); sp.position.set(-5.0 + k * 0.3, 0.3, -1.5); sp.scale.setScalar(1.4); g.add(sp); return sp; }); }
   /* corals and sea plants along the walls, every one set by hand */
   [[-4.6, -3.9, 1.2, 0], [-2.2, -4.2, 0.9, 3], [-0.5, -4.2, 0.8, 1], [3.0, -4.3, 0.9, 4], [4.6, -3.6, 1.2, 2], [4.75, -2.3, 1.0, 5], [4.8, 2.0, 1.1, 6], [4.6, 4.7, 0.9, 0], [2.6, 4.9, 0.7, 3]].forEach(([x, z, s, c], k) => sgBranch(L, x, 0.05, z, s, C[c], 9100 + k * 10));
@@ -18558,6 +18560,82 @@ function sandNearStep() {
   const x = Math.round(px), z = Math.round(pz);
   if (x !== w.x || z !== w.z || gfxLv !== w.lv || SAND.key !== w.key) { sandNearScatter(w, x, z); Object.assign(w, { x, z, lv: gfxLv, key: SAND.key }); }
 }
+/* Island rock, bounce and moisture (Leon, 2026-12-14). Keep the old caves at ?stone=previous.
+   No extra meshes or lights. Build each boulder in its own coordinates before the caller
+   stretches it into a wall, shelf or pebble and merges it with its neighbours. */
+const stonePass = new URLSearchParams(location.search).get('stone') !== 'previous';
+function stoneForm(r, seed, shore) {
+  /* Five uneven courses around a tilted split face. The narrow top bevel catches sky light.
+     Keep one shared vertex per corner until expansion so the seeded seams always meet. */
+  const n = shore ? 10 : 8, p = new Float32Array((5*n+2)*3), ix = [];
+  const phase = hash(seed, 81)*6.28, slope = .24*hash(seed, 82)-.12, lean = .26*hash(seed, 83)-.13;
+  const cut = .69 + .22*hash(seed, 84), crown = .49 + .19*hash(seed, 85);
+  const heights = [-.91,-.56,.12,.68,.91], widths = [.68,.96,1,.87,crown];
+  for (let j=0; j<n; j++) {
+    const a = (j+.26*hash(seed,j+90))*Math.PI*2/n, k = .91+.16*hash(seed,j+103);
+    const x = Math.min(cut,Math.cos(a)*k), z = Math.sin(a)*k, seam = .25*(hash(seed,j+115)-.5);
+    for (let b=0; b<5; b++) {
+      const i = b*n+j, next = b*n+(j+1)%n, y = heights[b];
+      const w = widths[b]*(.96+.08*hash(seed,i+130));
+      p[i*3] = r*(x*w+lean*y);
+      p[i*3+1] = r*(y+x*slope+seam*(b===2 ? 1 : .35));
+      p[i*3+2] = r*z*w;
+      if (b<4) ix.push(i,i+n,next, next,i+n,next+n);
+    }
+    const t = (j+1)%n;
+    ix.push(5*n,j,t,5*n+1,4*n+t,4*n+j);
+  }
+  p[15*n+1] = -.96*r; p[15*n+3] = lean*r; p[15*n+4] = .96*r;
+  const q = new T.BufferGeometry();
+  q.setAttribute('position',new T.BufferAttribute(p,3)); q.setIndex(ix);
+  q.rotateY(phase);
+  return q.toNonIndexed();
+}
+
+/* One local source per material. Radius is the water footprint, reach is the spray above it.
+   Tint and strength describe indirect light. A dry emitter can use stoneBounce alone. */
+function stoneSource(tint, reach) {
+  return { uStonePool:{ value:new T.Vector4(0,0,0,0) }, uStoneTint:{ value:new T.Color(tint) },
+    uStoneReach:{ value:reach }, uStoneGain:{ value:0 } };
+}
+const stoneLake = stoneSource('#4bbfff',.58), stoneFall = stoneSource('#51e7ce',1.45);
+function stonePlace(src,x,y,z,r,gain) {
+  src.uStonePool.value.set(x,y,z,r);
+  src.uStoneGain.value = gain;
+}
+/* Diffuse return is strongest on faces turned towards the reflecting surface.
+   Preserve cool crystal light even when the soil is warm. */
+function stoneBounce(light, tint, weight) {
+  return 'totalEmissiveRadiance += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+}
+function stoneDamp(sh, src) {
+  if (!stonePass) return;
+  const nm = '#include <normal_fragment_maps>', em = '#include <emissivemap_fragment>';
+  if (!sh.fragmentShader.includes(nm) || !sh.fragmentShader.includes(em)) throw Error('Island wet stone shader changed');
+  Object.assign(sh.uniforms,src);
+  sh.fragmentShader = 'uniform vec4 uStonePool; uniform vec3 uStoneTint; uniform float uStoneGain, uStoneReach;\n' +
+    sh.fragmentShader.replace(nm, `
+      float stoneReturn = 0.;
+      if (uGrotLv > .5 && uStoneGain > .001) {
+        vec3 delta = vGrotW - uStonePool.xyz;
+        float edge = length(delta.xz) - uStonePool.w;
+        if (edge < 1.65 && delta.y < uStoneReach * 1.6) {
+          float grain = texture2D(uPigment, vGrotW.xz * .38 + delta.y * .17).g - .5;
+          float film = (1. - smoothstep(.02,.85,edge + grain*.4)) *
+            (1. - smoothstep(.05,uStoneReach,delta.y + grain*.24)) * uStoneGain;
+          diffuseColor.rgb *= mix(vec3(1.),vec3(.58,.71,.77),film);
+          roughnessFactor = mix(roughnessFactor,min(.19,roughnessFactor),film);
+          stoneReturn = uStoneGain * (1.-smoothstep(.0,1.65,edge)) *
+            (1.-smoothstep(.0,uStoneReach*1.6,delta.y)) * (.68 + grain*.25);
+        }
+      }
+      `+nm).replace(em,em+`
+      if (stoneReturn > 0.) {
+        vec3 side = uStonePool.xyz - vGrotW;
+        float face = max(0.,dot(inverseTransformDirection(normal,viewMatrix),side/max(.01,length(side))));
+        ${stoneBounce('uStoneTint','1.','stoneReturn * (.32 + .68 * face)')}
+      }`);
+}
 /* ---------- the Whale Grotto's surfaces (Leon 2026-12-13, the Sun Lagoon art pass, step 2: the cave) ----------
    The Grotto (l8, whale.js) was built from flat-painted pieces: a floor of dark blue triangles under a net of caustics,
    and faceted rocks. Beside the remastered island it read as plastic. Two materials now carry the look, the way the
@@ -18651,6 +18729,7 @@ function grotFloorMat() {
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(grotTilt.x, 0., grotTilt.y));\n' + nm)
       .replace(em, em + '\ntotalEmissiveRadiance += vec3(.25, .95, .85) * grotGlow * 1.6 + vec3(.02, .08, .09) * grotWet * .6;');
+    stoneDamp(sh, stoneFall);
   }));
 }
 /* the rock */
@@ -18687,11 +18766,17 @@ function grotRockMat(mine) {
         grotTiltR = (vec3(a.g - .5, (b.r - .5) * .6, a.b - .5) * .55 + vec3(0., cos(p.y * 7.5 + a.r * 5.) * .2 * strat, 0.)) * rel;
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * grotTiltR);\n' + nm);
+    stoneDamp(sh, mine ? stoneLake : stoneFall);
     if (mine) mineLightPatch(sh, 1); /* lantern and crystal light (mineart.js) */
   }));
 }
 /* a lumpier rock than wgRock's: more faces and bigger dents, painted plain (the shader does the colour) */
 function grotRock(L, x, z, r, h, sd) {
+  if (stonePass) {
+    const stone = stoneForm(r, sd, true), tint = new T.Color(WG_ROCK[sd % 4]).multiplyScalar(1.12);
+    stone.scale(1, h / (1.6*r), 1); stone.translate(x, h*.3, z);
+    L.push(fac(stone, () => tint, sd)); return;
+  }
   const q = ico(r, 2, sd, r * 0.16); q.scale(1, h / (1.6 * r), 1); q.rotateY(hash(sd, 2) * 6);
   const P = q.attributes.position; /* broad dents, so the outline is not a plain egg */
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.12 * Math.sin(vx * 4.1 / r + sd) * Math.cos(vz * 3.7 / r + vy * 2.3 / r);
@@ -18756,7 +18841,7 @@ const MINE_GLOW = (rock, flat, gain) => `
         totalEmissiveRadiance += diffuseColor.rgb * mGl * ${(gain || 1).toFixed(2)};
         ${flat ? '' : `/* light off the floor: what the lamps throw on the earth comes back up, warm, onto sides and undersides near it */
         float mTop = smoothstep(-.35, .85, mWn.y);
-        totalEmissiveRadiance += diffuseColor.rgb * mGf * vec3(.8, .52, .3) * .5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y));`}
+        ${stoneBounce('mGf', stonePass ? 'uMineLevel < .5 ? vec3(.8,.52,.3) : mix(vec3(.94,.64,.41),vec3(.66,.79,1.),smoothstep(.0,.25,mGf.b-mGf.r))' : 'vec3(.8,.52,.3)', '.5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y))')}`}
         ${rock ? `/* the cave's own dim air, from above: tops read lighter than sides, undersides sink away */
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.26, .265, .35) * (.18 + .82 * mTop) * uMineAir;` : ''}
       }`;
@@ -18811,6 +18896,7 @@ function mineFloorMat() {
       }`)
       .replace(nm, '/* the floor is level: start from straight up, so its big triangles do not show as facets */\nnormal = normalize(mat3(viewMatrix) * vec3(mTilt.x, 1., mTilt.y));\n' + nm);
     mineLightPatch(sh, 0, 1);
+    stoneDamp(sh, stoneLake);
   }));
 }
 /* crystals: brighter at the rims (they catch the light through their faces), a slow breath, and a glint that runs over
@@ -18879,6 +18965,7 @@ function mineLanternArt(L, GL, x, y, z, sd) {
 function mineHalo() { if (MART.halo) return MART.halo; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return (MART.halo = new T.CanvasTexture(c)); }
 /* a wall boulder: few, large faces left flat (no smoothing), so it reads as cut planes with lit tops, like the reference */
 function mineBoulder(r, sd) {
+  if (stonePass) return stoneForm(r, sd, false);
   const q = ico(r, 1, sd, r * 0.13), P = q.attributes.position;
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.1 * Math.sin(vx * 3.7 / r + sd) * Math.cos(vz * 3.1 / r + vy * 2.1 / r); P.setXYZ(i, vx * k, vy, vz * k); }
   return q;

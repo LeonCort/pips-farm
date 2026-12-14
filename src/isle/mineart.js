@@ -24,7 +24,7 @@ const MINE_GLOW = (rock, flat, gain) => `
         totalEmissiveRadiance += diffuseColor.rgb * mGl * ${(gain || 1).toFixed(2)};
         ${flat ? '' : `/* light off the floor: what the lamps throw on the earth comes back up, warm, onto sides and undersides near it */
         float mTop = smoothstep(-.35, .85, mWn.y);
-        totalEmissiveRadiance += diffuseColor.rgb * mGf * vec3(.8, .52, .3) * .5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y));`}
+        ${stoneBounce('mGf', stonePass ? 'uMineLevel < .5 ? vec3(.8,.52,.3) : mix(vec3(.94,.64,.41),vec3(.66,.79,1.),smoothstep(.0,.25,mGf.b-mGf.r))' : 'vec3(.8,.52,.3)', '.5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y))')}`}
         ${rock ? `/* the cave's own dim air, from above: tops read lighter than sides, undersides sink away */
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.26, .265, .35) * (.18 + .82 * mTop) * uMineAir;` : ''}
       }`;
@@ -79,6 +79,7 @@ function mineFloorMat() {
       }`)
       .replace(nm, '/* the floor is level: start from straight up, so its big triangles do not show as facets */\nnormal = normalize(mat3(viewMatrix) * vec3(mTilt.x, 1., mTilt.y));\n' + nm);
     mineLightPatch(sh, 0, 1);
+    stoneDamp(sh, stoneLake);
   }));
 }
 /* crystals: brighter at the rims (they catch the light through their faces), a slow breath, and a glint that runs over
@@ -147,6 +148,7 @@ function mineLanternArt(L, GL, x, y, z, sd) {
 function mineHalo() { if (MART.halo) return MART.halo; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return (MART.halo = new T.CanvasTexture(c)); }
 /* a wall boulder: few, large faces left flat (no smoothing), so it reads as cut planes with lit tops, like the reference */
 function mineBoulder(r, sd) {
+  if (stonePass) return stoneForm(r, sd, false);
   const q = ico(r, 1, sd, r * 0.13), P = q.attributes.position;
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.1 * Math.sin(vx * 3.7 / r + sd) * Math.cos(vz * 3.1 / r + vy * 2.1 / r); P.setXYZ(i, vx * k, vy, vz * k); }
   return q;

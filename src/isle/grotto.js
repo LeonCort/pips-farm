@@ -91,6 +91,7 @@ function grotFloorMat() {
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(grotTilt.x, 0., grotTilt.y));\n' + nm)
       .replace(em, em + '\ntotalEmissiveRadiance += vec3(.25, .95, .85) * grotGlow * 1.6 + vec3(.02, .08, .09) * grotWet * .6;');
+    stoneDamp(sh, stoneFall);
   }));
 }
 /* the rock */
@@ -127,11 +128,17 @@ function grotRockMat(mine) {
         grotTiltR = (vec3(a.g - .5, (b.r - .5) * .6, a.b - .5) * .55 + vec3(0., cos(p.y * 7.5 + a.r * 5.) * .2 * strat, 0.)) * rel;
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * grotTiltR);\n' + nm);
+    stoneDamp(sh, mine ? stoneLake : stoneFall);
     if (mine) mineLightPatch(sh, 1); /* lantern and crystal light (mineart.js) */
   }));
 }
 /* a lumpier rock than wgRock's: more faces and bigger dents, painted plain (the shader does the colour) */
 function grotRock(L, x, z, r, h, sd) {
+  if (stonePass) {
+    const stone = stoneForm(r, sd, true), tint = new T.Color(WG_ROCK[sd % 4]).multiplyScalar(1.12);
+    stone.scale(1, h / (1.6*r), 1); stone.translate(x, h*.3, z);
+    L.push(fac(stone, () => tint, sd)); return;
+  }
   const q = ico(r, 2, sd, r * 0.16); q.scale(1, h / (1.6 * r), 1); q.rotateY(hash(sd, 2) * 6);
   const P = q.attributes.position; /* broad dents, so the outline is not a plain egg */
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.12 * Math.sin(vx * 4.1 / r + sd) * Math.cos(vz * 3.7 / r + vy * 2.3 / r);
