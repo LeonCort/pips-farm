@@ -23,7 +23,12 @@ function northwestMap(){
   }
   // Beyond the falls the river bends east and joins a second channel.
   // Lower both the bed and water at the beaches to meet the sea.
-  const surface=(x,z)=>1.91-2.17*shore(x,z);
+  const surface=(x,z)=>1.91-2.19*shore(x,z);
+  const spring=x=>-5.63+.52*Math.sin(1.43*x);
+  function source(x,z){
+    const u=clamp(x,-7.12,-2);
+    return Math.min(Math.hypot(x-u,z-spring(u))-.58,Math.hypot(x+7.12,z-spring(-7.12))-.94);
+  }
   function shape(x,z,y){
     const d=bank(x,z),s=shore(x,z);
     if(x>9 || z>5.4 || x< -9){
@@ -64,6 +69,10 @@ function northwestMap(){
       const x=32+1.42*(hash(i,6)-.5),z=channel(x)+(hash(i,43)-.5)*width(x)*2;
       piece(stoneForm(.067+.073*hash(i,1),211+i,true).scale(1,.51,1).translate(x,at(x,z),z),'#c6aa81','stone');
     }
+    for(let i=0;i<38;i++){
+      const x=-5.72+1.44*hash(i,8),z=spring(x)+.94*(hash(i,3)-.5);
+      piece(stoneForm(.05+.065*hash(i,4),114+i,true).scale(1,.51,1).translate(x,at(x,z),z),'#be9c72','stone');
+    }
     const used=[];
     for(let i=0;i<165 && used.length<64;i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
@@ -80,5 +89,5 @@ function northwestMap(){
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east};
+  return {span,mid,lo,hi,spring,source,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east};
 }

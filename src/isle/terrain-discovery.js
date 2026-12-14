@@ -49,6 +49,7 @@ function terrainDiscovery(world=null){
       piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }
     for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
+      if(world && m.headwater(x,z)) continue;
       const tree=propTree(z>9 && !world?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }

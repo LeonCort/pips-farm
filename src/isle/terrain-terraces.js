@@ -15,7 +15,8 @@ function terrainTerraces(discovery=false,world=null){
   const rim=x=>front+.26*Math.sin(1.7*x)*smooth(1,2.1,Math.min(Math.abs(x+5),Math.abs(x+2),Math.abs(x-2)));
   const divide=z=>.15+.23*Math.cos(z*1.6)*smooth(1,2.1,Math.abs(z+8.25));
   function feeder(f,x,z){
-    return Math.hypot(x-f.x,Math.max(0,-5-z))-(f.w+.12*Math.sin(2*(z-front)));
+    const d=Math.hypot(x-f.x,Math.max(0,-5-z))-(f.w+.12*Math.sin(2*(z-front)));
+    return world && f===falls[0]?Math.min(d,world.source(x,z)):d;
   }
   const headwater=(x,z)=>z<front && feeder(falls[+(x>0)],x,z)<.24;
   function distance(x,z){
@@ -38,6 +39,8 @@ function terrainTerraces(discovery=false,world=null){
     y+=ramp(a,x+5)*tier*(1+ramp(b,z+8.25))*(world?1-smooth(7,11,x):1);
     y+=(discovery?.075:.15)*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
     const stream=feeder(f,x,z);
+    if(world && x<0 && z<front-.92 && stream<.48)
+      y+=(2+tier-y)*(1-smooth(.22,.48,stream));
     if(z<front+.56 && stream<.38){
       // Carve the headwater into the plateau and let the sheet meet its lip.
       y-=(discovery?.25:.52)*(1-smooth(-.21,.33,stream))*smooth(-.27,.39,a);
@@ -119,6 +122,7 @@ function terrainTerraces(discovery=false,world=null){
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
     for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
+      if(world && headwater(x,z)) continue;
       const t=propTree(x>0?'pine':'tree',Math.floor(745+x*4+z),1);
       t.scale.setScalar(.78+.27*hash(x,z));place(t,x,z,.56);
     }
@@ -222,13 +226,15 @@ function terrainTerraces(discovery=false,world=null){
       const lining=[];
       for(let i=0;i<=12;i++){
         const angle=i*Math.PI/12;
-        lining.push(fac(stoneForm(.36,116+i,false).scale(1.05,1.08,1.52)
-          .translate(2+1.33*Math.cos(angle),3.03+1.13*Math.sin(angle),-2.28),i%2?'#635169':'#786476',i));
+        lining.push(fac(stoneForm(.36,116+i,false).scale(1.05,1.08,1.08)
+          .translate(2+1.33*Math.cos(angle),3.03+1.13*Math.sin(angle),-2.38),i%2?'#635169':'#786476',i));
       }
       for(const sign of [-1,1]) for(let i=0;i<3;i++){
         lining.push(fac(stoneForm(.44,521+i,false).scale(1,1,1.5).translate(2+sign*1.35,2.05+.39*i,-2.16),'#68566b',i));
         const gem=new T.Mesh(new T.OctahedronGeometry(.13),islandTint('gemstone',{color:'#65f6ed',emissive:0x16859e}));
-        gem.scale.y=1.6+i*.46;gem.position.set(2+sign*(.42+.18*i),2.16+.1*i,-2.72);portal.add(gem);
+        const gx=2+sign*(.41+.19*i);
+        lining.push(fac(stoneForm(.31,621+i,true).scale(1,.8,1.2).translate(gx,1.99,-2.69),'#423958',i));
+        gem.scale.y=1.5+i*.35;gem.position.set(gx,2.17+.045*i,-2.69);portal.add(gem);
       }
       islandMix(lining,'stone',portal);
       mouth=portal;
@@ -269,6 +275,7 @@ function terrainTerraces(discovery=false,world=null){
 }
 
 function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world){
+  const bow=(f,t)=>discovery && f===falls[1]?.55*Math.sin(Math.PI*t):0;
   const sheets=[],foam=new T.Color('#d5fff2');
   function ribbon(parent,n,m,sample,fall=false){
     const g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position;
@@ -296,7 +303,13 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
   });
   for(const f of falls){
     const top=water+f.h,lip=front-.51,drop=front+1.18;
-    ribbon(f===falls[1]?upper:scene,14,32,(u,v)=>{
+    if(world && f===falls[0]){
+      ribbon(scene,70,42,(u,v)=>{
+        const x=-8.57+u*7.69,z=-7.55+(lip+7.55)*v;
+        const d=Math.min(world.source(x,z),Math.hypot(x-f.x,Math.max(0,-5-z))-f.w);
+        return [x,top,z,new T.Color('#247d93'),.51*(1-smooth(.16,.33,d))];
+      });
+    }else ribbon(f===falls[1]?upper:scene,14,32,(u,v)=>{
       const z=-6.32+(lip+6.32)*v,a=2*u-1;
       return [f.x+a*(f.w+.21+.12*Math.sin(2*(z-front))),top,z,
         new T.Color('#1987a2').lerp(foam,.44*Math.pow(Math.abs(a),4)),.86];
@@ -304,13 +317,13 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
     ribbon(scene,20,34,(u,v)=>{
       const a=2*u-1,z=front+.49+(channel(f.x)-width(f.x)-.53-front)*v;
       const span=Math.max(.58*f.w+.11*Math.cos(3*z), (f.w+.35)*Math.sqrt(Math.max(0,1-Math.pow((z-front-1.11)/1.02,2))));
-      return [f.x+a*(span+.24),water+.002,z,new T.Color('#208ba1').lerp(foam,.4*Math.pow(Math.abs(a),4)+.3*(1-v)),.68];
+      return [f.x+a*(span+.24),water+.002,z,new T.Color('#208ba1').lerp(foam,.4*Math.pow(Math.abs(a),4)+.3*(1-v)),world?.68*(1-smooth(.77,1,v)):.68];
     });
     const sheet=ribbon(scene,32,28,(u,t)=>{
       const a=2*u-1,x=f.x+a*(f.w-.08+.09*t);
       const c=new T.Color('#4abed8').lerp(foam,.22+.38*hash(Math.round(u*32),11)+.34*smooth(.78,1,t));
-      const veil=discovery && f===falls[1]?.23+.69*smooth(.42,.93,Math.abs(a)):.91;
-      return [x,top+.018-(f.h+.04)*t*t,lip+(drop-lip)*t+.023*Math.sin(21*a),c,veil];
+      const veil=discovery && f===falls[1]?.31+.58*smooth(.4,.96,Math.abs(a)):.91;
+      return [x,top+.018-(f.h+.04)*t*t,lip+(drop-lip)*t+bow(f,t)+.023*Math.sin(21*a),c,veil];
     },true);
     sheets.push(sheet);
   }
@@ -328,7 +341,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
         x=t*15.3-7.65;z=channel(x)+a*width(x)*.85;y=water+.018;
         w=.046+.125*hash(i,11);d=.018;h=0;
       }else if(mode===1){
-        x=f.x+a*(f.w-.1);y=water+f.h*(1-t*t)+.014;z=front-.45+1.69*t;
+        x=f.x+a*(f.w-.1);y=water+f.h*(1-t*t)+.014;z=front-.45+1.69*t+bow(f,t);
         w=open && f===falls[1]?0:.012;h=-.045-.26*t;d=.05;
       }else{
         x=f.x+a*f.w;z=front+1.12+.55*t;y=water+.036+1.44*t*(1-t)*hash(i,34);
