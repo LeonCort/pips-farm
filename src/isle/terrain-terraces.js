@@ -220,7 +220,7 @@ function terrainTerraces(discovery=false,world=null){
     if(discovery){
       // The cliff itself frames a shaded recess. Keep the mouth visible
       // from the far bank, without a separate arch or exterior gem markers.
-      const recess=new T.PlaneGeometry(3.6,3.8,12,12);
+      const recess=new T.PlaneGeometry(2.94,3.04,12,12);
       const points=recess.attributes.position;
       const shades=[];
       for(let i=0;i<points.count;i++){
@@ -230,7 +230,7 @@ function terrainTerraces(discovery=false,world=null){
       }
       recess.setAttribute('color',new T.Float32BufferAttribute(shades,3));
       mouth=new T.Mesh(recess,islandTint('stone',{vertexColors:true}));
-      mouth.position.set(2,2.83,-3.18);scene.add(mouth);
+      mouth.position.set(2,2.46,-3.18);scene.add(mouth);
     }
     const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world);
     clock=stream.tick;
@@ -311,7 +311,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
     ribbon(scene,20,34,(u,v)=>{
       const a=2*u-1,z=front+.49+(channel(f.x)-width(f.x)-.53-front)*v;
       const span=Math.max(.58*f.w+.11*Math.cos(3*z), (f.w+.35)*Math.sqrt(Math.max(0,1-Math.pow((z-front-1.11)/1.02,2))));
-      return [f.x+a*(span+.24),water+.002,z,new T.Color('#208ba1').lerp(foam,.4*Math.pow(Math.abs(a),4)+.3*(1-v)),world?.68*(1-smooth(.77,1,v)):.68];
+      return [f.x+a*(span+.24),water+.002,z,new T.Color('#208ba1').lerp(foam,.4*Math.pow(Math.abs(a),4)+.3*(1-v)),world?.68*(1-smooth(.97,1,v)):.68];
     });
     const sheet=ribbon(scene,32,28,(u,t)=>{
       const a=2*u-1,x=f.x+a*(f.w-.08+.09*t);
