@@ -228,7 +228,7 @@ function terrainScene(meadow) {
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
     if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
-    if(meadow.reach && (Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
+    if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);
     if(lush){
       const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
@@ -350,6 +350,8 @@ function terrainLab() {
       }
       if(reach){
         pip.rotation.y=Math.PI;
+        if(last===0 && params.get('start')==='pool') p.set(5.17,at(5.17,-3.35),-3.35);
+        if(last===0 && params.get('start')==='ford') p.set(5.36,at(5.36,-8.32),-8.32);
         if(last===0 && params.get('start')==='bend') p.set(-3.06,at(-3.06,6.65),6.65);
       }
       if(valley && last===0) valley.spawn(p);

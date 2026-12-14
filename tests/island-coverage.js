@@ -161,6 +161,20 @@ for(const portrait of [true,false]){
  wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
  lab.home();lab.play.onclick();advance(360);
  assert(Math.hypot(foot.x-3.5,foot.z+9.6,foot.y-1.5)<.12,JSON.stringify(foot));
+ for(const x of [6.55,8,6.55,3.5]){
+   lab.goal.set(x,0,-9.6);advance(90);
+   assert(Math.abs(foot.x-x)<.06,JSON.stringify(foot));
+   if(x===6.55){
+     assert(m.upper-foot.y>.1 && m.upper-foot.y<.18);
+     const target=new T.Vector3(x,m.upper-curveDrop(x,foot.z),foot.z);
+     const hit=m.pick(new T.Ray(cam.position.clone(),target.clone().sub(cam.position).normalize()));
+     assert(hit && Math.abs(hit.z-foot.z)<.005);
+     lab.goal.set(x,0,-5);advance(90);
+     assert(foot.z< -7.43 && foot.z> -7.53,JSON.stringify(foot));
+     lab.goal.set(x,0,-9.6);advance(90);
+   }
+ }
+ assert(m.wall(6.55,-5));
  for(const point of [...m.points].reverse()){
    lab.goal.copy(point);advance(130);
    assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));

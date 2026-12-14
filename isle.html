@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214133958">
+<meta name="app-ver" content="20261214134426">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -22029,21 +22029,36 @@ function terrainReach(){
   const edge=(x,z)=>Math.max(Math.abs(x)-12.8+.28*Math.sin(z),Math.abs(z)-13.5+.34*Math.cos(x));
   const {bank,along,line}=terrainChannel([[-6,16],[-6.9,11],[-5.65,7],[-6.08,4.2],
     [-4.25,1.18],[-1.45,.04],[0,0],[1.45,-.03],[4.62,-1.23],[7.9,.45],[10.45,1.29],[15,-.8]]);
-  const lip=x=>-6.58+.32*Math.sin(x*1.64)*smooth(1.2,2.4,Math.abs(x-1.6));
+  // Level the short spillway and let the rest of the cliff meander.
+  const crest=-7.16,upper=rise-.065,footZ=crest+.94;
+  const lip=x=>{
+    const natural=-6.58+.32*Math.sin(x*1.64)*smooth(1.2,2.4,Math.abs(x-1.6));
+    return crest+.44+(natural-crest-.44)*smooth(.85,1.7,Math.abs(x-6.55));
+  };
   const hill=(x,z)=>Math.min(lip(x)-z,x+.8-.28*Math.cos(z*1.25));
-  const brook=(x,z)=>Math.hypot(x-6.55+.13*Math.sin(z*1.5),Math.max(0,-9.6-z))-.66;
+  const center=z=>6.55-.13*Math.sin(z*1.5)*smooth(0,1,Math.max(crest-z,z-footZ));
+  const brook=(x,z)=>Math.hypot(x-center(z),Math.max(0,-9.6-z))-.66;
+  const wetBank=(x,z)=>z<0 && brook(x,z)<.29;
+  const fallY=t=>upper-(upper-water+.025)*smooth(0,1,t);
+  const fallZ=t=>crest+(footZ-crest)*t;
   const points=[[0,3.8],[0,-3.23],[1.6,-4.35],[1.6,-9],[3.5,-9.6]].map(([x,z])=>new T.Vector3(x,0,z));
   const distance=(x,z)=>Math.min(segD(x,z,0,4.2,0,-3.23),segD(x,z,0,-3.23,1.6,-4.35),
     segD(x,z,1.6,-4.35,1.6,-9),segD(x,z,1.6,-9,3.5,-9.6));
   function sample(x,z){
     const d=hill(x,z),side=Math.abs(x-1.6),a=smooth(1,1.8,side);
     let y=rise*((1-a)*smooth(-2,2,d)+a*smooth(-.44,.44,d));
-    y+=.09*Math.sin(x*1.23+z*.75)*smooth(1.25,2.65,distance(x,z))*smooth(.55,1.4,Math.abs(d));
+    const noise=.09*Math.sin(x*1.23+z*.75)*smooth(1.25,2.65,distance(x,z))*smooth(.55,1.4,Math.abs(d));
+    y+=noise*(z<0?smooth(.2,.6,brook(x,z)):1);
     const b=bank(x,z);
     // A flat grassy shoulder, rolled turf lip and a short exposed bank.
     const turf=.092*(1-smooth(.11,.35,b));
     y=(y+turf)*smooth(-.04,.105,b)-.65*(1-smooth(-.18,.075,b))-.63*(1-smooth(-.68,-.14,b));
-    if(z<0) y-=.62*(1-smooth(-.21,.18,brook(x,z)))*smooth(-.33,.16,b);
+    if(z<0){
+      const r=brook(x,z),drop=smooth(crest,crest+.88,z);
+      // A gently sloped ford, then a deeper pool below the drop.
+      const depth=.215*(1-smooth(-.32,.19,r))*(1-drop)+.74*(1-smooth(-.21,.18,r))*drop;
+      y-=depth*smooth(-.33,.16,b);
+    }
     return y+(-1.36-y)*smooth(-1.22,.58,edge(x,z));
   }
   const field=terrainField(-14,-15,224,240,.125,sample);
@@ -22052,7 +22067,7 @@ function terrainReach(){
   const onDeck=(x,z)=>open && Math.abs(z)<=length && Math.abs(x)<=bridge.rail;
   const deckY=z=>bridge.height(z*bridge.end/length);
   function wall(x,z){
-    if(edge(x,z)>-1.45 || bank(x,z)<.31 || (z<0 && brook(x,z)<.29)) return true;
+    if(edge(x,z)>-1.45 || bank(x,z)<.31 || (wetBank(x,z) && z>crest-.28)) return true;
     const side=Math.abs(x-1.6);
     return side>1 && Math.abs(hill(x,z))<(side<1.84?2.03:.64);
   }
@@ -22076,6 +22091,11 @@ function terrainReach(){
       c.lerp(clay,1-smooth(.005,.095,b));
       if(b<-.26) c.set('#153e50');
       return b<0?1:0;
+    }
+    if(z<=crest && brook(x,z)<.19){
+      const gravel=smooth(.008,.095,rise-y);
+      c.lerp(new T.Color('#af895e').multiplyScalar(.82+.24*n),gravel);
+      return gravel>.5?2:0;
     }
     if(z<0 && brook(x,z)<.09){
       c.lerp(new T.Color(y<-.63?'#175370':'#c48455'),1-smooth(-.13,-.008,y));
@@ -22107,12 +22127,17 @@ function terrainReach(){
       m.count=0;m.frustumCulled=false;m.receiveShadow=true;
       for(let i=0;i<5*n && m.count<n;i++){
         const x=hash(i,name.length)*21-10.5,z=hash(i,name.charCodeAt(1))*20-11;
-        if(wall(x,z)||distance(x,z)<1.48 || Math.sin(x*1.38+z*.87)<.1) continue;
+        if(wall(x,z)||wetBank(x,z)||distance(x,z)<1.48 || Math.sin(x*1.38+z*.87)<.1) continue;
         woodlandPlace(m,pose,x,field.at(x,z),z,i*2,.68+.58*hash(i,71));
       }
       scene.add(m);
     }
-    // A continuous deep channel. The tributary is recessed at both levels.
+    // Submerged pebbles show the bottom through the same blue water.
+    for(let i=0;i<39;i++){
+      const z=crest-.36-2.23*hash(i,29),x=center(z)+.98*(hash(i,17)-.5);
+      piece(stoneForm(.045+.078*hash(i,27),240+i,true).scale(1.2,.53,1).translate(x,field.at(x,z),z),
+        i%2?'#a58264':'#e0c596','stone');
+    }
     function sheet(cols,rows,sample,opacity){
       const g=new T.PlaneGeometry(1,1,cols,rows),p=g.attributes.position,colors=[];
       for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
@@ -22133,12 +22158,14 @@ function terrainReach(){
       const b=Math.min(bank(x,z),z<0?brook(x,z):10);
       return [x,water,z,.018+.16*smooth(-1.65,-.04,b)+.025*Math.cos(x*1.1-z*.8)];
     },.94);
-    sheet(12,40,(u,v)=>{
-      const z=-10.35+v*3.48;
-      return [6.55-.13*Math.sin(1.5*z)+(u-.5)*1.57,water+rise,z,.045+.26*Math.abs(u-.5)];
-    },.89);
-    sheet(24,18,(u,v)=>[6.55+(u-.5)*1.18,water+rise+.02-(rise+.04)*v*v,-6.87+v*1.07,
-      .45+.27*hash(Math.round(u*24),12)+.24*smooth(.74,1,v)],.94);
+    sheet(20,40,(u,v)=>{
+      const z=-10.56+v*(crest+10.56);
+      return [center(z)+(u-.5)*1.92,upper,z,.045+.18*Math.abs(u-.5)];
+    },.46);
+    // Share the surface height and seam with the ford. Tuck the sides
+    // of the cascade into the cut so no daylight shows behind the water.
+    sheet(24,22,(u,v)=>[6.55+(u-.5)*(1.42-.39*smooth(0,.35,v)),fallY(v),fallZ(v),
+      .1+smooth(0,.35,v)*(.35+.27*hash(Math.round(u*24),12)+.24*smooth(.74,1,v))],.89);
     const n=gfxLow?36:100,g=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(n*6),3);
     g.setAttribute('position',p);
     const sparkles=new T.LineSegments(g,new T.LineBasicMaterial({color:'#e4ffff',transparent:true,opacity:.7}));
@@ -22152,7 +22179,12 @@ function terrainReach(){
           along(t*.98,offset,a);along(t*.98+.004,offset,b);
           p.setXYZ(i*2,a.x,water+.014,a.z);p.setXYZ(i*2+1,b.x,water+.014,b.z);
         }else{
-          const x=6.55+1.12*(hash(i,3)-.5),y=water+rise*(1-t*t),z=-6.82+1.07*t;
+          if(i%6===0){
+            const z=-9.82+2.56*t,x=center(z)+.86*(hash(i,3)-.5);
+            p.setXYZ(i*2,x,upper+.012,z);p.setXYZ(i*2+1,x+.064,upper+.012,z+.026);
+            continue;
+          }
+          const x=6.55+.96*(hash(i,3)-.5),y=fallY(t)+.01,z=fallZ(t)+.012;
           p.setXYZ(i*2,x,y,z);p.setXYZ(i*2+1,x,y-.14*t,z+.044);
         }
       }
@@ -22167,7 +22199,7 @@ function terrainReach(){
     function gap(t){
       ray.at(t,hit);
       const {x,z}=hit;
-      const y=onDeck(x,z)?deckY(z):Math.max(water,field.at(x,z));
+      const y=onDeck(x,z)?deckY(z):Math.max(z<=crest && wetBank(x,z)?upper:water,field.at(x,z));
       return hit.y+curveDrop(x,z)-y;
     }
     for(let t=.05;t<90;t+=.05){
@@ -22184,7 +22216,7 @@ function terrainReach(){
     return null;
   }
   function unlock(){open=true;deck.visible=true;}
-  return {reach:true,hybrid:true,bank,line,pick,field,points,edge,distance,wall,travel,paint,dress,onDeck,deckY,unlock,
+  return {reach:true,hybrid:true,wetBank,upper,bank,line,pick,field,points,edge,distance,wall,travel,paint,dress,onDeck,deckY,unlock,
     get deck(){return deck;},get open(){return open;},tick:t=>flow(t)};
 }
 // The main island uses a flat road mask. Here the height mesh already
@@ -22417,7 +22449,7 @@ function terrainScene(meadow) {
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
     if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
-    if(meadow.reach && (Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
+    if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);
     if(lush){
       const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
@@ -22539,6 +22571,8 @@ function terrainLab() {
       }
       if(reach){
         pip.rotation.y=Math.PI;
+        if(last===0 && params.get('start')==='pool') p.set(5.17,at(5.17,-3.35),-3.35);
+        if(last===0 && params.get('start')==='ford') p.set(5.36,at(5.36,-8.32),-8.32);
         if(last===0 && params.get('start')==='bend') p.set(-3.06,at(-3.06,6.65),6.65);
       }
       if(valley && last===0) valley.spawn(p);
