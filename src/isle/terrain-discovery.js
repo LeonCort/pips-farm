@@ -3,13 +3,17 @@
 function terrainDiscovery(world=null){
   const m=terrainTerraces(true,world),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
   const {dress,travel,tick,field}=m;
-  const trail=[[0,11],[0,7.56],[4.8,7.56],[0,7.56],[0,5.25],[-5,5.25],[-5,.18],
+  // Share crossing approaches with the walking tour. Both directions must
+  // enter a bridge at an end and stay inside the same movement guards.
+  const westFord=[[-5,5.25],[-5,.18]], caveBridge=[[0,5.25],[0,.24]];
+  const trail=[[0,11],[0,7.56],[4.8,7.56],[0,7.56],caveBridge[0],...westFord,
     [-5,-4.8],[-5,-8.25],[2,-8.25],[4.4,-7.7],[4.4,-4.85]];
-  const passage=[[0,.24],[2,.24],[2,-3.6],[3.1,-5.7]];
+  const passage=[caveBridge[1],[2,.24],[2,-3.6],[3.1,-5.7]];
   m.points=[...trail,...trail.slice(4,-1).reverse(),...passage,...passage.slice(0,-1).reverse(),[0,5.25]]
     .map(([x,z])=>new T.Vector3(x,0,z));
   m.world=world;
   if(world){
+    m.crossings=[westFord,caveBridge,world.eastBridge,world.eastFord];
     const approach=world.trail.map(([x,z])=>new T.Vector3(x,0,z));
     const east=world.east.map(([x,z])=>new T.Vector3(x,0,z));
     m.points=[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
