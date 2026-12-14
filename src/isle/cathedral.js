@@ -22,9 +22,9 @@ SECRET_FILL.cave7 = (A) => {
   { q = new T.PlaneGeometry(12, 11.6, 48, 46); q.rotateX(-Math.PI / 2); q.translate(X, 0, Z + 0.2); const P = q.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, 0.05 + hash(Math.round(P.getX(i) * 4), Math.round(P.getZ(i) * 4), 78) * 0.012);
     const pale = new T.Color('#9a9ad8'), deep = new T.Color('#34315c'); const m = new T.Mesh(cvPaint(q, (x, y, z, i) => { const dx = x - CATH.pool[0], dz = z - CATH.pool[1], d = Math.hypot(dx, dz), a = Math.atan2(dz, dx), c = tone('#565683', i, 0.5);
       const ray = Math.abs(Math.sin(a * 4)) < 0.16 && d > 2.5 && d < 4.6, ring = Math.abs(d - 2.75) < 0.2 || Math.abs(d - 4.6) < 0.14; if (ray || ring) c.lerp(pale, 0.55); else if (d < 2.4) c.lerp(deep, 0.7);
-      const s = mineSdf(x, z, true); if (s > -0.9) c.multiplyScalar(0.7 + 0.3 * clamp(-s / 0.9, 0, 1)); return c; }), MAT); m.receiveShadow = true; g.add(m); }
+      const s = mineSdf(x, z, true); if (s > -0.9) c.multiplyScalar(0.7 + 0.3 * clamp(-s / 0.9, 0, 1)); return c; }), islandScatterFinish('stone')); m.receiveShadow = true; g.add(m); }
   /* dark rock all round, so that no sea shows at the edges of the picture */
-  { q = new T.PlaneGeometry(60, 34, 6, 4); q.rotateX(-Math.PI / 2); q.translate(X, 0.046, Z + 3.5); const dk = new T.Color('#0d0b1c'); g.add(new T.Mesh(cvPaint(q, () => dk), MAT)); }
+  { q = new T.PlaneGeometry(60, 34, 6, 4); q.rotateX(-Math.PI / 2); q.translate(X, 0.046, Z + 3.5); const dk = new T.Color('#0d0b1c'); g.add(new T.Mesh(cvPaint(q, () => dk), islandScatterFinish('stone'))); }
   /* the rim: dark rock, and out of it the giant crystals: as tall as houses at the back, lower to the sides, small in front where we look in */
   mineRocks(L, F, -6.2, 6.3, 123.0, 133.9, (x, z) => Math.abs(x - X) < 1.3 && z > 132.4);
   const RA = [], RB = [], PA = ['#b9c8ff', '#7f96f0', '#9fb4ff', '#e6ecff'], PB = ['#ffc4e0', '#e88cc0', '#d8b0f4', '#fff0f8'];
@@ -40,7 +40,7 @@ SECRET_FILL.cave7 = (A) => {
   { const [px, pz, pr] = CATH.pool, c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), gr = x.createRadialGradient(128, 128, 10, 128, 128, 128); gr.addColorStop(0, '#3c5c9c'); gr.addColorStop(0.5, '#1c2a5c'); gr.addColorStop(1, '#0e1436'); x.fillStyle = gr; x.fillRect(0, 0, 256, 256);
     [[70, 40, '#ffd9ea'], [186, 40, '#fff0c0'], [78, 196, '#d8f6ff'], [180, 196, '#ece2ff'], [112, 22, '#dfe6ff'], [146, 18, '#ffffff'], [128, 128, '#ffffff']].forEach(([a, b, col], k) => { const g2 = x.createRadialGradient(a, b, 1, a, b, k === 6 ? 46 : 30); g2.addColorStop(0, col); g2.addColorStop(1, 'rgba(255,255,255,0)'); x.globalAlpha = k === 6 ? 0.35 : 0.5; x.fillStyle = g2; x.beginPath(); x.ellipse(a, b, k === 6 ? 46 : 12, k === 6 ? 46 : 30, 0, 0, 7); x.fill(); });
     x.globalAlpha = 0.8; x.fillStyle = '#ffffff'; for (let k = 0; k < 40; k++) x.fillRect(128 + (hash(k, 5300) - 0.5) * 220, 128 + (hash(k, 5301) - 0.5) * 220, 1.6, 1.6);
-    q = new T.CircleGeometry(pr, 40); q.rotateX(-Math.PI / 2); CA.pool = new T.Mesh(q, new T.MeshStandardMaterial({ map: new T.CanvasTexture(c), roughness: 0.1, metalness: 0.25, emissive: new T.Color('#2a3c7a'), emissiveIntensity: 0.5 })); CA.pool.position.set(px, 0.09, pz); g.add(CA.pool);
+    q = new T.CircleGeometry(pr, 40); q.rotateX(-Math.PI / 2); CA.pool = new T.Mesh(q, islandSpecial(new T.MeshStandardMaterial({ map: new T.CanvasTexture(c), roughness: 0.1, metalness: 0.25, emissive: new T.Color('#2a3c7a'), emissiveIntensity: 0.5 }),'water')); CA.pool.position.set(px, 0.09, pz); g.add(CA.pool);
     q = new T.TorusGeometry(pr + 0.08, 0.13, 5, 36); q.rotateX(Math.PI / 2); q.scale(1, 0.45, 1); q.translate(px, 0.09, pz); L.push(fac(cvQ(q), (cx, cy, cz, i) => tone(i % 5 ? '#c9c9ee' : '#e6e6ff', i, 0.4), 5310));
     for (let k = 0; k < 3; k++) { q = new T.RingGeometry(0.2, 0.26, 24); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#dff0ff', transparent: true, opacity: 0, depthWrite: false })); m.position.y = 0.12; g.add(m); CA.rip.push({ m, t: 9 }); }
     CA.pillar = cathShaft(px, pz, 1.5, 7.5, '#dfe9ff', 0.07); g.add(CA.pillar); g.add(cathShaft(-2.2, 123.9, 0.8, 7, '#cfd8ff', 0.06)); g.add(cathShaft(2.6, 124.1, 0.7, 7, '#ffe0f0', 0.05));
@@ -60,7 +60,7 @@ SECRET_FILL.cave7 = (A) => {
   /* what grows here: the mine's best crystals, two star crystals, and a chest between the back crystals */
   [['crystal', -4.3, 128.0, 3], ['crystal', 4.4, 128.2, 3], ['crystal', 1.9, 124.3, 3], ['crystal', -2.0, 124.2, 3], ['glow', -4.1, 130.9], ['glow', 4.0, 131.2]].forEach(([k, x, z, t], n) => mineNode(k, x, z, 5500 + n, t));
   if (!state.isle.chests.cath) mineChest(0, 123.9, { coin: 132, glow: 2, crystal: 10 }, 'cath');
-  const m = merged(L.map(cvQ), MAT, g); m.castShadow = true; m.receiveShadow = true; if (F.length) merged(F, MAT, g).castShadow = false;
+  const m = merged(L.map(cvQ), islandScatterFinish('stone'), g); m.castShadow = true; m.receiveShadow = true; if (F.length) merged(F, islandScatterFinish('stone'), g).castShadow = false;
   CA.n = S.lit ? 4 : Math.min(4, S.n || 0);
 };
 function cathStep(dt) {

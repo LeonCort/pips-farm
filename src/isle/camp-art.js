@@ -44,15 +44,15 @@ function makeCampArt() {
   const bunting = ['#ff664d','#ffcb45','#39b9b2','#fff0b0','#ef7770'];
   function garland(x,z,w,h) {
     for(const dx of [-w/2,w/2]){
-      add(new T.CylinderGeometry(.036,.054,h,7),'#825339',x+dx,h/2,z);
-      add(new T.SphereGeometry(.078,7,5),'#ffc04c',x+dx,h+.03,z);
+      add(new T.CylinderGeometry(.036,.054,h,7),'#825339',x+dx,h/2,z); islandTag(pieces,pieces.length-1,'wood');
+      add(new T.SphereGeometry(.078,7,5),'#ffc04c',x+dx,h+.03,z); islandTag(pieces,pieces.length-1,'brass');
     }
     const at = t => h-.29*Math.sin(Math.PI*t);
     for(let i=0;i<10;i++){
       const a=at(i/10), b=at((i+1)/10), mid=x+w*((i+.5)/10-.5);
       const turn=Math.atan2(b-a,w/10);
-      add(new T.CylinderGeometry(.015,.015,Math.hypot(w/10,b-a)+.01,5).rotateZ(turn-Math.PI/2),'#704633',mid,(a+b)/2,z);
-      add(new T.ConeGeometry(.15,.295,4).rotateX(Math.PI).scale(1,1,.19).translate(0,-.15,0).rotateZ(turn),bunting[i%5],mid,(a+b)/2,z);
+      add(new T.CylinderGeometry(.015,.015,Math.hypot(w/10,b-a)+.01,5).rotateZ(turn-Math.PI/2),'#704633',mid,(a+b)/2,z); islandTag(pieces,pieces.length-1,'rope');
+      add(new T.ConeGeometry(.15,.295,4).rotateX(Math.PI).scale(1,1,.19).translate(0,-.15,0).rotateZ(turn),bunting[i%5],mid,(a+b)/2,z); islandTag(pieces,pieces.length-1,'cloth');
     }
   }
   garland(-2.51,-4.55,3.54,1.98);
@@ -70,6 +70,7 @@ function makeCampArt() {
         ['#389362','#80bf3b','#509d33','#accf41'][j],x-.1*Math.cos(a),.105,z+.1*Math.sin(a));
     }
     add(new T.CylinderGeometry(.015,.02,h,4),'#498438',x,h/2,z);
+    const petals=pieces.length;
     const color=['#fff9dc','#ff887a','#ffd447','#fffbeb','#b89aff'][k%5];
     for(let j=0;j<5;j++){
       const a=j*tau/5+k;
@@ -77,6 +78,7 @@ function makeCampArt() {
         x+.075*Math.cos(a),h-.042*Math.sin(a),z+.066*Math.sin(a));
     }
     add(new T.IcosahedronGeometry(.052),'#ffb317',x,h+.033,z+.018);
+    islandTag(pieces,petals,'petal');
   }
   // Break the outer seam in short patches, leaving entrances and compass tips clear.
   for(let i=0;i<16;i++){
@@ -86,13 +88,15 @@ function makeCampArt() {
       const angle=a+.11*(hash(i,k+905)-.5);
       const [x,,z]=polar(angle,r+.09*(hash(k,i+321)-.5),0);
       const h=.07+.09*hash(i,k+144);
-      if(k<2) add(new T.IcosahedronGeometry(.05,0).scale(1.28,.55,.86).rotateY(angle),
+      if(k<2) { add(new T.IcosahedronGeometry(.05,0).scale(1.28,.55,.86).rotateY(angle),
         k?'#b69b76':'#98735a',x,hAt(x,z)+.017,z);
+        islandTag(pieces,pieces.length-1,'stone'); }
       else add(new T.OctahedronGeometry(1).scale(.025,h,.013).rotateZ(.25+.55*hash(k,i)).rotateY(angle+1.57),
         ['#6b963f','#8fa741','#507b34'][k%3],x,hAt(x,z)+.36*h,z);
     }
   }
   // Worn flagstones in the dirt beyond the circular mosaic.
+  const stones=pieces.length;
   for(const [a,count] of [[0,6],[Math.PI,5],[Math.PI/2,4]]) {
     for(let i=0;i<count;i++) {
       const d=2.2+i*.45, offset=(i%2 ? -.11 : .11);
@@ -104,6 +108,7 @@ function makeCampArt() {
         ['#e8c599','#d9af83','#e5bf91'][i%3],x,soil+.021,z);
     }
   }
+  islandTag(pieces,stones,'stone');
   beds.forEach(([x,z],i)=>bloom(x,z,i));
   stop();
   beds.forEach(([x,z],i)=>{
@@ -111,7 +116,7 @@ function makeCampArt() {
     bloom(x-.17,z-.12,i+3);
   });
   stop();
-  const mesh=merged(pieces,MAT);
+  const mesh=islandMix(pieces,'leaf');
   mesh.castShadow=false;
   const geo=mesh.geometry;
   mesh.name="Camp compass";

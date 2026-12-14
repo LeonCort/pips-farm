@@ -13,6 +13,7 @@ rules.js
 ../engine/kit.js
 foundation.js
 surfaces.js
+finishes.js
 palm.js
 craft.js
 ../engine/icons.js
@@ -106,6 +107,7 @@ risefx.js
 cinema.js
 sand.js
 grotto.js
+mineart.js
 camp.js
 plot.js
 market.js

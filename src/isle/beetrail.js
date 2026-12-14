@@ -24,14 +24,14 @@ function beePatchMake(A) {
   q = new T.CylinderGeometry(0.018, 0.02, 0.42, 5); q.translate(0, 0.21, 0); L.push(fac(q, () => new T.Color('#4f8a3a'), 7540));
   for (let k = 0; k < 6; k++) { q = new T.SphereGeometry(0.07, 6, 4); q.scale(1.4, 0.35, 0.8); q.translate(0.08, 0.44, 0); q.rotateY(k / 6 * 6.28); L.push(fac(q, () => new T.Color('#ffc21e'), 7541 + k)); }
   q = new T.SphereGeometry(0.055, 7, 5); q.translate(0, 0.46, 0); L.push(fac(q, () => new T.Color('#8a4a22'), 7550));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lookFoot(at[0], at[1], 0.6, 0.6);
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('wood'), g); lookFoot(at[0], at[1], 0.6, 0.6);
   return { id: A.id, x: at[0], z: at[1], g };
 }
 /* a bee: a striped body, a head, two wings that flap */
 function beeModel() {
   const g = new T.Group(), L = []; let q = new T.SphereGeometry(0.11, 10, 8); q.scale(1.35, 1, 1); L.push(fac(q, (cx) => new T.Color(Math.floor((cx + 0.15) / 0.06) % 2 ? '#2b2420' : '#ffc21e'), 7560));
   q = new T.SphereGeometry(0.07, 8, 6); q.translate(0.15, 0.02, 0); L.push(fac(q, () => new T.Color('#2b2420'), 7561));
-  merged(L, MAT, g); const wm = new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.8, side: T.DoubleSide }), W = [];
+  merged(L, islandScatterFinish('fur'), g); const wm = new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.8, side: T.DoubleSide }), W = [];
   [-1, 1].forEach((s) => { const w = new T.Mesh(new T.CircleGeometry(0.09, 8), wm); w.scale.set(1.3, 0.7, 1); w.rotation.x = Math.PI / 2; w.position.set(-0.02, 0.1, s * 0.08); g.add(w); W.push(w); });
   g.userData.w = W; g.scale.setScalar(1.25); sc.add(g); return g;
 }

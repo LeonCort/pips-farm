@@ -35,7 +35,7 @@ const GROT_CELL = `
 `;
 function grotMat(base, fn) {
   if (!grotOn()) return MAT;
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness, metalness: 0 });
+  const m = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness, metalness: 0 }),'stone');
   m.onBeforeCompile = function (sh, r) { grotChain(sh, r); grotVert(sh); fn(sh); };
   m.customProgramCacheKey = () => base.key; return m;
 }
@@ -82,7 +82,7 @@ function grotFloorMat() {
         /* the floor near the pool: wetter, darker */
         grotWet = max(grotWet, smoothstep(.03, -.2, vGrotW.y));
         diffuseColor.rgb = mix(diffuseColor.rgb, col, .92);
-        roughnessFactor = mix(.78 - .25 * und - .2 * dome, .14, grotWet);
+        roughnessFactor = mix(${islandCoats ? 'roughnessFactor - .02' : '.78'} - .25 * und - .2 * dome, .14, grotWet);
         /* glowing algae: specks in the joints that breathe slowly */
         float sp = step(.93, grotHash(floor(w * 22.))) * max(crack, pit) * smoothstep(.35, .7, pg.r);
         grotGlow = sp * (.55 + .45 * sin(uGrotT * 1.3 + grotHash(floor(w * 22.) + 3.) * 6.28));
@@ -94,10 +94,13 @@ function grotFloorMat() {
   }));
 }
 /* the rock */
-function grotRockMat() {
+function grotRockMat(mine) {
   if (!grotOn()) return MAT;
-  if (GROT.rock) return GROT.rock;
-  return (GROT.rock = grotMat({ roughness: 0.88, key: 'grotRock' }, (sh) => {
+  const slot = mine ? 'rockMine' : 'rock';
+  if (GROT[slot]) return GROT[slot];
+  /* the mine's dry rock (mine = 1): dust on the ledges instead of algae, violet veins instead of sea-green */
+  const ledge = mine ? 'col * 1.55 + vec3(.03, .03, .05)' : 'vec3(.2, .34, .26)', veinC = mine ? 'vec3(.62, .45, .95)' : 'vec3(.5, .9, .88)', wet = mine ? '.5' : '.35', strata = mine ? '.05' : '.16';
+  return (GROT[slot] = grotMat({ roughness: 0.88, key: mine ? 'grotRockMine' : 'grotRock' }, (sh) => {
     const nm = '#include <normal_fragment_maps>', rm = '#include <roughnessmap_fragment>';
     if (sh.fragmentShader.indexOf(nm) < 0 || sh.fragmentShader.indexOf(rm) < 0) { console.warn('grotto: rock shader changed, left plain'); return; }
     sh.fragmentShader = GROT_HEAD + sh.fragmentShader
@@ -110,19 +113,21 @@ function grotRockMat() {
         float band = sin(p.y * 7.5 + (p.x - p.z) * .9 + a.r * 5.);
         float strat = smoothstep(.55, .95, band);
         vec3 wn = inverseTransformDirection(normalize(vNormal), viewMatrix);
-        vec3 col = diffuseColor.rgb * (.78 + .38 * a.g + .14 * b.b) * (1. - .16 * strat);
+        vec3 col = diffuseColor.rgb * (.78 + .38 * a.g + .14 * b.b) * (1. - ${strata} * strat);
         col = mix(col, col * vec3(1.35, 1.3, 1.22), smoothstep(.25, .9, p.y / 3.2) * .45 * (.5 + .5 * a.b)); /* pale, dry above */
         float foot = 1. - smoothstep(.1, .7, p.y);              /* the wet foot */
-        col *= 1. - .35 * foot;
+        col *= 1. - ${wet} * foot;
         float up = smoothstep(.55, .85, wn.y) * smoothstep(.45, .7, a.r);
-        col = mix(col, vec3(.2, .34, .26) * (.8 + .4 * b.a), up * .55);    /* a little green on the ledges */
+        col = mix(col, ${ledge} * (.8 + .4 * b.a), up * .55);    /* a little green (mine: dust) on the ledges */
         float vein = smoothstep(.975, .995, 1. - abs(sin((p.x * 1.7 + p.y * 2.3 - p.z) * 3. + b.r * 6.)));
-        col = mix(col, vec3(.5, .9, .88), vein * .35 * smoothstep(.4, .6, a.b));
+        col = mix(col, ${veinC}, vein * ${mine ? '.12' : '.35'} * smoothstep(.4, .6, a.b));
+        ${mine ? 'col = mix(col, vec3(.2, .27, .15) * (.8 + .5 * b.a), smoothstep(.6, .9, wn.y) * smoothstep(.58, .72, a.g) * .6); /* moss on a few tops */' : ''}
         diffuseColor.rgb = col;
-        roughnessFactor = mix(.9 - .25 * strat, .28, foot * .85);
+        roughnessFactor = mix(${islandCoats ? 'roughnessFactor + .1' : '.9'} - .25 * strat, .28, foot * ${mine ? '.2' : '.85'});
         grotTiltR = (vec3(a.g - .5, (b.r - .5) * .6, a.b - .5) * .55 + vec3(0., cos(p.y * 7.5 + a.r * 5.) * .2 * strat, 0.)) * rel;
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * grotTiltR);\n' + nm);
+    if (mine) mineLightPatch(sh, 1); /* lantern and crystal light (mineart.js) */
   }));
 }
 /* a lumpier rock than wgRock's: more faces and bigger dents, painted plain (the shader does the colour) */

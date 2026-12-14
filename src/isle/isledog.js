@@ -42,7 +42,7 @@ function dogBagSync() {
     dogBagG = new T.Group(); const L = [];
     [-1, 1].forEach((s) => { const q = new T.BoxGeometry(0.1, 0.17, 0.22); q.translate(s * 0.2, 0.36, -0.06); L.push(fac(q, '#b5562f', 1501)); const f = new T.BoxGeometry(0.11, 0.06, 0.23); f.translate(s * 0.2, 0.44, -0.06); L.push(fac(f, '#8a3f22', 1502)); });
     const st = new T.BoxGeometry(0.42, 0.03, 0.06); st.translate(0, 0.585, -0.06); L.push(fac(st, '#8a3f22', 1503));
-    merged(L, MAT, dogBagG);
+    merged(L, islandScatterFinish('leather'), dogBagG);
   }
   const want = dogLv() >= 5 && state.pet !== 'none';
   if (want && dogBagG.parent !== (dog.body || dog.g)) (dog.body || dog.g).add(dogBagG);
@@ -223,7 +223,7 @@ function dogStepIsle(dt) {
 function digDone() {
   const s = DG.spot, A = DG.area; state.isle.dug[A.id] = 1; save();
   DG.mode = null; DG.spot = null; DG.cool = 2;
-  const h = new T.Mesh(new T.CircleGeometry(0.32, 14), new T.MeshLambertMaterial({ color: '#5a3a22' })); h.rotation.x = -Math.PI / 2; h.position.set(s.x, 0.025, s.z); h.scale.y = 0.75; sc.add(h); DG.holes.push(h);
+  const h = new T.Mesh(new T.CircleGeometry(0.32, 14), islandTint('soil',{ color: '#5a3a22' })); h.rotation.x = -Math.PI / 2; h.position.set(s.x, 0.025, s.z); h.scale.y = 0.75; sc.add(h); DG.holes.push(h);
   { const f = dogLv() >= 5 && DIG_FIND[A.biome]; /* trick 5, the saddlebags: the island's own find comes up too */
     if (f) { state.isle.store[f] = (state.isle.store[f] || 0) + 1; invDirty = true; const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex(f, 1), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(s.x, 1.5, s.z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 }); } }
   digLoot(A).forEach((t, k) => { const m = itemModel(t), a = Math.random() * 6.28; m.position.set(s.x, 0.4, s.z); sc.add(m); drops.push({ m, t, vx: Math.cos(a) * 1.3, vz: Math.sin(a) * 1.3, vy: 3.8 + k * 0.25 + Math.random(), land: 0, wait: 0.3 }); });
@@ -231,7 +231,7 @@ function digDone() {
 }
 function dogBubble(t) { if (DG.bub) sc.remove(DG.bub); DG.bub = isleSprite(isleBubble(t), 0.7); DG.bub.t = 2.2; sc.add(DG.bub); }
 /* little clods of earth thrown up behind the dog */
-const dirtGeo = new T.IcosahedronGeometry(0.05, 0), dirtMat = new T.MeshLambertMaterial({ color: '#7a5030' });
+const dirtGeo = new T.IcosahedronGeometry(0.05, 0), dirtMat = islandTint('soil',{ color: '#7a5030' });
 function dirtPuff(x, z) {
   for (let k = 0; k < 3; k++) { const m = new T.Mesh(dirtGeo, dirtMat); m.position.set(x + (Math.random() - 0.5) * 0.2, 0.1, z + 0.1); m.userData.v = new T.Vector3((Math.random() - 0.5) * 1.6, 2 + Math.random() * 1.5, 1 + Math.random() * 1.2); sc.add(m); DG.dirt.push(m); }
   Snd.play('tock', { gain: 0.12, f: 180 + Math.random() * 60 });
