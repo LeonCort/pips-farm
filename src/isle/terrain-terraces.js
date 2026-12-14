@@ -132,7 +132,11 @@ function terrainTerraces(){
     interior=new T.Group();scene.add(interior);
     const caveBed=new T.PlaneGeometry(6.6,6.8,24,32).rotateX(-Math.PI/2).translate(2.83,0,-4.64);
     const cp=caveBed.attributes.position;
-    for(let i=0;i<cp.count;i++) cp.setY(i,floor(cp.getX(i),cp.getZ(i))-.008);
+    for(let i=0;i<cp.count;i++){
+      const z=cp.getZ(i),x=cp.getX(i),neck=smooth(-3.23,-1.7,z);
+      const u=x+neck*(2+(x-2.83)*.31-x);
+      cp.setXYZ(i,u,floor(u,z)-.008,z-.07*Math.sin(5*x)*neck);
+    }
     caveBed.computeVertexNormals();
     interior.add(new T.Mesh(caveBed,islandTint('stone',{color:'#392d4b'})));
     const rocks=[];
@@ -160,6 +164,10 @@ function terrainTerraces(){
       if(z>-3.85 && x>1 && x<3.12) continue;
       const h=.55+hash(i,31)*.72;
       rocks.push(fac(stoneForm(.61,811+i,false).scale(1,h*1.8,1).translate(x,2+h*.37,z),i%2?'#74617a':'#534964',i));
+    }
+    for(const sign of [-1,1]) for(let i=0;i<6;i++){
+      const x=2+sign*(1.22+.14*i),z=-1.85-.24*i;
+      rocks.push(fac(stoneForm(.52,740+i,false).scale(1,1.3,1).translate(x,2.02,z),'#594662',i));
     }
     for(let i=0;i<64;i++){
       const x=.3+hash(i,8)*5.1,z=-7.55+hash(i,9)*5.58;
@@ -191,7 +199,7 @@ function terrainTerraces(){
           #include <clipping_planes_fragment>
           vec2 chamber=(vTerrace.xz-vec2(2.85,-5.25))/vec2(2.68,2.5);
           vec2 throat=abs(vTerrace.xz-vec2(2.,-2.78))/vec2(1.12,1.62);
-          if(uChamber>.5 && vTerrace.y>1.99 && (length(chamber)<1. || max(throat.x,throat.y)<1. || (abs(chamber.x)<1. && vTerrace.z> -5.3 && vTerrace.z< -1.76))) discard;
+          if(uChamber>.5 && vTerrace.y>1.99 && (length(chamber)<1. || max(throat.x,throat.y)<1. || (abs(vTerrace.x-mix(2.85,2.,smooth(-3.23,-1.7,vTerrace.z)))<mix(2.68,.96,smooth(-3.23,-1.7,vTerrace.z)) && vTerrace.z> -5.3 && vTerrace.z< -1.76))) discard;
         `);
       };
     }

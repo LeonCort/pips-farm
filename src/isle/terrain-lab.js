@@ -294,7 +294,13 @@ function terrainLab() {
     const m=new T.Mesh(blobGeo,blobMat); m.scale.setScalar(i ? .73:.97); scene.add(m); return m;
   });
   const held=new Set();
-  let vista=!!terraces && params.has('vista');
+  let vista=!!terraces && params.has('vista') && !params.has('wide');
+  let postcard=null;
+  function followTerraces(){
+    if(!vista) return;
+    vista=false;
+    if(postcard) postcard.setAttribute('aria-pressed','false');
+  }
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
   if(valley || compare || terraces) {close=false;zoom=0;}
@@ -320,6 +326,7 @@ function terrainLab() {
   const trail=canyon?Array.from({length:64},()=>new T.Vector3()):null;
   let tail=0,count=0;
   function home() {
+    if(postcard) followTerraces();
     if(falls && falls.steps) falls.steps.reset();
     p.set(0,at(0,8),8); pip.rotation.y=-.35;
     q.set(1,at(1,7.7),7.7); pup.rotation.y=-.5;
@@ -384,8 +391,7 @@ function terrainLab() {
     close=wide||!close; wide=false; pressed(view,false);pressed(nearBtn,close);
   });
   pressed(nearBtn,close&&!wide);
-  let postcard=null;
-  const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{vista=false;if(postcard) pressed(postcard,false);wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
+  const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
   const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
   pressed(skyBtn,rain);
@@ -439,7 +445,7 @@ function terrainLab() {
     let index=({river:2,falls:3,path:4,cave:6,summit:7})[params.get('start')]||0;
     title.setAttribute('aria-label','Nästa plats');
     title.onclick=()=>{
-      stopTour();held.clear();pointer=null;tail=count=0;
+      followTerraces();stopTour();held.clear();pointer=null;tail=count=0;
       const [x,z,name]=stops[index=(index+1)%stops.length];
       p.set(x,name==='Grotta'?2:at(x,z),z);q.set(x,name==='Grotta'?2:at(x,z+.45),z+.45);
       goal.copy(p);focus.copy(p);
@@ -655,6 +661,7 @@ function terrainLab() {
     elapsed+=dt;
     if(river || compare || terraces) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
+    if(moving && vista) followTerraces();
     if(terraces){terraces.tick(p,q,elapsed,dt);terraces.status();}
     if(compareUI) compareUI.update(p,blocked);
     pipWalk=moving?pipWalk+dt:0;
