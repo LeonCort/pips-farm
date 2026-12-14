@@ -226,6 +226,70 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
    lab.home();foot.set(x,m.field.at(x,z),z);pupFoot.copy(foot);
    lab.focus.copy(foot);lab.goal.copy(foot);
  }
+ // Compare the actual terrain material hooks and the campaign-owned inputs.
+ {
+   const ocean=lab.scene.children.find(o=>o.name==='Ocean');
+   const land=lab.scene.children.find(o=>o.geometry?.attributes.bankFilm);
+   assert.equal(!!lab.patch,!gfxLow);
+   assert.equal(!!land.geometry.attributes.beach,!gfxLow);
+   if(lab.patch){
+     function compile(m,kind){
+       const sh={...T.ShaderLib[kind],uniforms:{}};
+       m.onBeforeCompile(sh);
+       return sh;
+     }
+     const turf=compile(land.material[0],'standard');
+     assert.equal(turf.uniforms.uTurf,cinema.turf);
+     assert.equal(turf.uniforms.uSandDet,SAND.u.uSandDet);
+     assert(turf.fragmentShader.includes('sandTilt') && turf.fragmentShader.includes('turfTilt'));
+     const waves=compile(ocean.material,'standard');
+     assert(waves.vertexShader.includes('seaPhase') && waves.fragmentShader.includes('float foam'));
+     assert.notEqual(waves.uniforms.uShore,SEA.shore);
+     const shore=waves.uniforms.uShore.value.image;
+     assert(shore.width<SEA.N && shore.width===shore.height);
+     assert(waves.fragmentShader.includes('uSeaFoam * sht.g'));
+     assert(waves.vertexShader.includes('swell * vec4('));
+     const swell=ocean.geometry.attributes.swell;
+     assert(swell.array.includes(0) && swell.array.includes(1));
+     const box=waves.uniforms.uSurfBox.value;
+     function foamAt(x,z){
+       const i=Math.floor(((x-box.x)/box.z+.5)*shore.width);
+       const j=Math.floor(((z-box.y)/box.z+.5)*shore.height);
+       return shore.data[4*(j*shore.width+i)+1];
+     }
+     assert.equal(foamAt(32,22),0);
+     assert(foamAt(32,-15)>220);
+     assert(foamAt(-14,m.world.channel(-14))<80);
+     assert.equal(waves.uniforms.uSeaLag.value,0);
+     const clock=SEA.t.value, start=waves.uniforms.uSeaT.value;
+     const mesh=lab.patch.mesh, g=mesh.geometry, grass=compile(mesh.material,'lambert');
+     assert(grass.vertexShader.includes('aRoot.w') && grass.vertexShader.includes('meadowCrest(groot)'));
+     assert(!grass.vertexShader.includes('texture2D(gMask'));
+     assert(grass.vertexShader.includes('float endDist=') && grass.vertexShader.includes('float gh = uGH'));
+     const counts={};
+     stand(32,22);
+     for(let i=0;i<3;i++){
+       advance(1);
+       const size=lab.patch.size;
+       assert.equal(GR.u.uGFade.value.y,GR_SIZES[size][1]);
+       counts[size]=g.instanceCount;
+       const roots=g.attributes.aRoot,seeds=g.attributes.aI;
+       for(let j=0;j<g.instanceCount;j+=31){
+         const x=seeds.getX(j)+GR.L*Math.round((foot.x-seeds.getX(j))/GR.L);
+         const z=seeds.getY(j)+GR.L*Math.round((foot.z-seeds.getY(j))/GR.L);
+         assert(Math.abs(roots.getW(j)+.018-m.field.at(x,z))<.001);
+         assert(m.world.bank(x,z)>0 && m.distance(x,z)>.35);
+       }
+       const version=roots.version;advance(1);assert.equal(roots.version,version);
+       lab.grassBtn.onclick();
+     }
+     assert(counts[17]>0 && counts[24]>counts[17] && counts[34]>counts[24],JSON.stringify(counts));
+     console.log('Terrain grass clumps',counts);
+     assert.equal(SEA.t.value,clock);
+     assert(waves.uniforms.uSeaT.value>start);
+     stand(0,5.25);advance(1);
+   }
+ }
  // Exercise Three's real light matrix even with the renderer stubbed.
  const sun=lab.scene.children.find(o=>o.isDirectionalLight);
  assert.equal(sun.castShadow,requestedLevel!=='low');

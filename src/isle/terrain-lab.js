@@ -85,6 +85,122 @@ function terrainTreeView(trees,p,eye,overview,dt){
   }
 }
 
+// The lab has its own loop. Feed the campaign clump shader roots from the
+// height mesh. No global road texture, flat plaza exclusion or second grass pass.
+function terrainGrass(scene,meadow,layer,col) {
+  const f=meadow.field, stride=f.nx+1, mask=new Uint8Array(layer.length);
+  for(let i=0;i<layer.length;i++){
+    if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
+    const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
+    if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
+       meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
+    if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
+    if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
+    mask[i]=1;
+  }
+  // Allocate the largest window once. Range changes only compact its seeds.
+  GR.L=34;
+  grBuild(gfxLv===2?32:16);
+  const mesh=GR.mesh,g=mesh.geometry,u=GR.u,mat=islandSpecial(mesh.material,'grass');
+  const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
+  g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
+  const base=mat.onBeforeCompile;
+  mat.customProgramCacheKey=()=> 'islandTurfSlope';
+  mat.onBeforeCompile=sh=>{
+    base(sh);
+    const src=sh.vertexShader, start=src.indexOf('vec2 guv ='),end=src.indexOf('float endDist=',start);
+    if(start<0 || end<0) throw Error('Terrain grass root shader changed');
+    sh.vertexShader='attribute vec4 aRoot;\n'+src.slice(0,start)+`
+      vec3 patchPaint=texture2D(uPigment,groot*.076).rgb;
+      float growth=meadowGrowth(patchPaint),gd=1.;
+      `+src.slice(end);
+    sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
+    sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
+  };
+  mesh.name='Meadow';scene.add(mesh);
+  const update=islandGrassWindow((x,z,k)=>{
+    const i=Math.floor((x-f.x0)/f.step),j=Math.floor((z-f.z0)/f.step);
+    if(i<0 || j<0 || i>=f.nx || j>=f.nz) return false;
+    const n=i+j*stride;
+    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])) return false;
+    roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
+    return true;
+  });
+  const sizes=Object.keys(GR_SIZES).map(Number);
+  let size=grSize;
+  function select(n){
+    size=n;
+    u.uGFade.value.fromArray(GR_SIZES[n]);
+  }
+  select(size);
+  function frame(p,q,elapsed,hidden){
+    mesh.visible=!hidden;
+    if(hidden) return;
+    u.uGFocus.value.copy(p);
+    u.uGH.value=.27;
+    u.uGT.value=reduced?0:elapsed;
+    u.uGWind.value.set(.82,.57).multiplyScalar(reduced?0:.42);
+    GR.push[0].set(p.x,p.z,.55,1);GR.push[1].set(q.x,q.z,.4,1);
+    update();
+  }
+  return {mesh,frame,get size(){return size;},next(){select(sizes[(sizes.indexOf(size)+1)%sizes.length]);}};
+}
+
+// The beach descends over [-1.3, .5] in terrainTerraces. Its zero-height
+// sand meets the sea about .8 m inside the contour. Keep both passes aligned.
+function terrainShore(meadow,x,z){
+  return meadow.edge(x,z)+.8;
+}
+
+// The campaign owns the wave shader. Only coast data and time belong to this map.
+function terrainOcean(mesh,meadow){
+  // Sample just the map and its shallow shelf. Outside it clamped texels
+  // are deep water. The campaign shore map also includes all future regions.
+  const f=meadow.field,span=Math.max(f.nx,f.nz)*f.step+2*(SEA.far+2);
+  const cx=f.x0+f.nx*f.step*.5,cz=f.z0+f.nz*f.step*.5;
+  const n=Math.ceil(span*4), pixels=new Uint8Array(n*n*4);
+  function outlet(x,z,d){
+    return meadow.world && d<2 ? (1-smooth(-.2,.7,meadow.world.bank(x,z)))*(1-smooth(0,2,d)) : 0;
+  }
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    const x=cx+((i+.5)/n-.5)*span,z=cz+((j+.5)/n-.5)*span;
+    const d=terrainShore(meadow,x,z),k=4*(j*n+i);
+    pixels[k]=Math.round(255*clamp(d/SEA.far,0,1));
+    pixels[k+1]=Math.round(255*clamp(1+d*.65,0,1)*(1-outlet(x,z,d)));
+  }
+  // Fade the offshore displacement before it can poke through a ford.
+  const pos=mesh.geometry.attributes.position,swell=new Float32Array(pos.count);
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),d=terrainShore(meadow,x,z);
+    swell[i]=smooth(-1.3,1.9,d)*(1-outlet(x,z,d));
+  }
+  mesh.geometry.setAttribute('swell',new T.BufferAttribute(swell,1));
+  const map=new T.DataTexture(pixels,n,n,T.RGBAFormat);
+  map.minFilter=map.magFilter=T.LinearFilter;map.needsUpdate=true;
+  const uniforms={uShore:{value:map},uSeaT:{value:0},uSeaAmp:{value:1},uSeaChop:{value:0},
+    uSeaLag:{value:0},uSeaHole:{value:new T.Vector4()},uSeaFoam:{value:1},uSeaSpec:{value:1}};
+  const m=mesh.material;
+  m.customProgramCacheKey=()=> 'terrainReef';
+  m.onBeforeCompile=(sh,r)=>{
+    water.material.onBeforeCompile(sh,r);
+    if(!sh.uniforms.uShore || !sh.uniforms.uSeaT) throw Error('Campaign waves unavailable');
+    Object.assign(sh.uniforms,uniforms);
+    sh.uniforms.uSurfBox={value:new T.Vector3(cx,cz,span)};
+    sh.vertexShader='attribute float swell;\n'+islandPatch(sh.vertexShader,
+      'vec4 seaAmp = vec4(', 'vec4 seaAmp = swell * vec4(');
+    sh.fragmentShader='uniform vec3 uSurfBox;\n'+islandPatch(sh.fragmentShader,
+      'p / '+SEAW.toFixed(1)+' + 0.5','(p-uSurfBox.xy)/uSurfBox.z + .5');
+    sh.fragmentShader=islandPatch(sh.fragmentShader,'* uSeaFoam *','* uSeaFoam * sht.g *');
+  };
+  mesh.receiveShadow=true;
+  return dt=>{
+    if(!reduced) uniforms.uSeaT.value+=dt;
+    const day=cinema.light.value.x;
+    uniforms.uSeaSpec.value=.1+.9*day;
+    uniforms.uSeaChop.value=(gfxLv===2?1:.7)*(.48+.52*day);
+  };
+}
+
 function terrainScene(meadow) {
   const {field:f,edge,distance,ledge,face,stream,valley,comparison}=meadow, scene=new T.Scene();
   scene.background=new T.Color('#bfe9ef');
@@ -149,12 +265,15 @@ function terrainScene(meadow) {
   for(let i=0;i<ix.length;i+=3) bins[layer[ix[i]]].push(ix[i],ix[i+1],ix[i+2]);
   let start=0;
   bins.forEach((b,i)=>{geo.addGroup(start,b.length,i);ix.set(b,start);start+=b.length;});
+  const detailed=meadow.terraces && islandCinema && islandCoats && !gfxLow &&
+    new URLSearchParams(location.search).get('surfaces')!=='previous';
   const names=['grass','soil','sand','stone'];
-  const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
+  const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
-  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery)?160:1,(meadow.reach || meadow.discovery)?160:1).rotateX(-Math.PI/2),
+  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
+  const ocean=detailed?terrainOcean(sea,meadow):null;
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
   // and fade only the tree between the camera and Pip. Never edit cached coats.
@@ -261,52 +380,57 @@ function terrainScene(meadow) {
   }
   // Small clumps share one batch. Sample the ground individually on slopes.
   if(meadow.river && !gfxLow) terrainPlants(scene,meadow);
-  const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
-  const verts=[],colors=[],indices=[];
-  for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
-    const far=meadow.world && i%3;
-    const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
-    if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
-    if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
-    if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
-    if(meadow.discovery && meadow.headwater(x,z)) continue;
-    if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
-    if(stream && stream.bank(x,z)<.15) continue;
-    if(meadow.river && meadow.river.approach(x,z)) continue;
-    if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
-    if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
-    if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
-    const y=f.at(x,z), h=.09+.19*hash(i,121);
-    if(lush){
-      const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
-      for(let k=0;k<3;k++){
-        const a=i+k*2.1,dx=Math.sin(a)*.033,dz=Math.cos(a)*.033;
-        const u=x+dz,v=z-dx,t=size*(1-k*.13);
-        const j=verts.length/3;
-        verts.push(u-dx,y-.025,v-dz,u+dx,y-.025,v+dz,
-          u-dx*.65+dz,y+t*.58,v-dz*.65-dx,u+dx*.65+dz,y+t*.58,v+dz*.65-dx,
-          u+dz*3,y+t,v-dx*3);
-        indices.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4);
-        colors.push(.15,.32,.045,.15,.32,.045,.31,.57,.11,.31,.57,.11,.67,.87,.31);
+  const patch=detailed?terrainGrass(scene,meadow,layer,col):null;
+  const grass=patch?patch.mesh:staticGrass();
+  function staticGrass(){
+    const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
+    const verts=[],colors=[],indices=[];
+    for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
+      const far=meadow.world && i%3;
+      const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
+      if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
+      if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
+      if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
+      if(meadow.discovery && meadow.headwater(x,z)) continue;
+      if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
+      if(stream && stream.bank(x,z)<.15) continue;
+      if(meadow.river && meadow.river.approach(x,z)) continue;
+      if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
+      if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
+      if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
+      const y=f.at(x,z), h=.09+.19*hash(i,121);
+      if(lush){
+        const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
+        for(let k=0;k<3;k++){
+          const a=i+k*2.1,dx=Math.sin(a)*.033,dz=Math.cos(a)*.033;
+          const u=x+dz,v=z-dx,t=size*(1-k*.13);
+          const j=verts.length/3;
+          verts.push(u-dx,y-.025,v-dz,u+dx,y-.025,v+dz,
+            u-dx*.65+dz,y+t*.58,v-dz*.65-dx,u+dx*.65+dz,y+t*.58,v+dz*.65-dx,
+            u+dz*3,y+t,v-dx*3);
+          indices.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4);
+          colors.push(.15,.32,.045,.15,.32,.045,.31,.57,.11,.31,.57,.11,.67,.87,.31);
+        }
+        continue;
       }
-      continue;
+      for(let k=0;k<3;k++){
+        const a=i+k*2.1,dx=Math.sin(a)*.045,dz=Math.cos(a)*.045;
+        verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
+        colors.push(.23,.48,.12,.27,.54,.11,.73,.85,.25);
+      }
+      if(i%39===0) {
+        piece(new T.SphereGeometry(.086,5,3).scale(1,.66,1).translate(x,y+h*.81,z),
+          ['#fff6df','#ffca42','#ff8869'][i%5%3],'petal');
+      }
     }
-    for(let k=0;k<3;k++){
-      const a=i+k*2.1,dx=Math.sin(a)*.045,dz=Math.cos(a)*.045;
-      verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
-      colors.push(.23,.48,.12,.27,.54,.11,.73,.85,.25);
-    }
-    if(i%39===0) {
-      piece(new T.SphereGeometry(.086,5,3).scale(1,.66,1).translate(x,y+h*.81,z),
-        ['#fff6df','#ffca42','#ff8869'][i%5%3],'petal');
-    }
+    const blades=new T.BufferGeometry();
+    if(lush) blades.setIndex(indices);
+    blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+    blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
+    const grass=new T.Mesh(blades,(comparison || meadow.river)?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
+    grass.receiveShadow=true; scene.add(grass);
+    return grass;
   }
-  const blades=new T.BufferGeometry();
-  if(lush) blades.setIndex(indices);
-  blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
-  blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
-  const grass=new T.Mesh(blades,(comparison || meadow.river)?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
-  grass.receiveShadow=true; scene.add(grass);
   if(meadow.terraces) meadow.install(ground,grass);
   // Register terrain and vegetation before adding water, pickups and actors.
   const sight=valley?terrainSight(scene,f):null;
@@ -317,7 +441,7 @@ function terrainScene(meadow) {
     meadow.optics.receive(rocks,true);
   }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
-  return {scene,ground,sea,light,fill,obstacles,falls,sight};
+  return {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean};
 }
 
 // Inspect a fixed time without ticking the campaign, its seasons or its saves.
@@ -373,7 +497,7 @@ function terrainLab() {
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
-  let {scene,ground,sea,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean}=terrainScene(meadow);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
@@ -451,7 +575,7 @@ function terrainLab() {
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         if(discovery) pip.rotation.y=Math.PI;
-        const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[35,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
@@ -510,6 +634,15 @@ function terrainLab() {
     };
     timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();weather();label();});
     timeBtn.className='terrainTime';label();
+  }
+  let grassBtn=null;
+  if(patch){
+    const label=()=>{
+      grassBtn.textContent='Gräs '+patch.size;
+      grassBtn.setAttribute('aria-label','Gräsyta '+patch.size+' × '+patch.size+' meter');
+    };
+    grassBtn=control('Gräs','',()=>{patch.next();label();});
+    grassBtn.className='terrainTime terrainGrass';label();
   }
   function labUrl() {
     const url=new URL(location.href); url.searchParams.set('terrain',flat?'1':'flat');
@@ -976,8 +1109,11 @@ function terrainLab() {
       } else if(discovery){
         const cave=p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
         const hollow=1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
-        const need=Math.max(.39*cave,.18*hollow);
-        lift+=(need-lift)*(1-Math.exp(-dt*9));
+        // The north beach drops two metres directly behind the camera.
+        // Look over its bank without tilting inland views or river crossings.
+        const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift);
+        lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
         // Clear a ridge immediately, then ease back down to avoid crest jitter.
@@ -997,6 +1133,8 @@ function terrainLab() {
       scene.fog.near=24;scene.fog.far=56;
     }
     if(atmosphere) atmosphere.frame(dt);
+    if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p));
+    if(ocean) ocean(dt);
     if(trackSun){
       if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
       else trackSun(focus,sunlight);
@@ -1032,6 +1170,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

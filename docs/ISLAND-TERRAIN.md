@@ -187,6 +187,35 @@ shader with separate uniforms. Low uses a solid horizon colour. Each switch
 starts from the clear palette and updates fog, water reflections, Pip's lamp
 and the shadow direction together. Keep the campaign clock and saves untouched.
 
+## Grass and coastline on the height mesh
+
+For Northwest, Discovery and Twin Falls, use Full or Ultra and compare
+`&surfaces=previous` from the same spawn. Low retains the lightweight terrain.
+Try `&start=east` for the meadow and `&start=beach` for the north coast in Northwest.
+
+* **Ground** uses the campaign's mipmapped turf. Red keeps the painted stroke,
+  green and blue encode its face direction. The hillside reads them in the same
+  lookup to break up direct sunlight. The campaign's red channel is unchanged.
+* **3D grass** uses the campaign clump, seed window, fade, wind and bending.
+  Gräs starts at the saved patch width. Cycle 17, 24 and 34 m locally without
+  changing campaign settings. Outer fade limits are 7.8, 11 and 16 m.
+  The terrain supplies height and tint from the existing grid. Skip cells
+  touching a path, steep cliff, beach or stream. Hide the patch in overview
+  and inside the cave. Keep the CPU window and shader fade in sync.
+* **Beaches** use the campaign sand texture and shader with the terrain's
+  own beach weights and water level. Wind ridges, shell fragments, pebbles,
+  wet sand and rain share the same response. Do not copy the flat map's
+  lagoon coordinates. The separate campaign scatter of 3D shells stays there.
+* **Ocean** uses the campaign wave and reef shader. A local shore map stores
+  distance and foam coverage. Swell fades near land, and foam recedes at
+  river outlets. A separate clock honours reduced motion. Leave campaign
+  shoreline updates, lagoon masks and pit cutouts alone.
+
+The 64 m test map uses a 336 × 336 shore map. The bounds include the shelf
+and follow the terrain grid. Recheck the contour offset if the beach profile
+or sea level changes. The counts in the visibility benchmark below predate
+the moving grass patch and are a baseline only.
+
 ## Rendering audit and shared paths
 
 The lab starts from a fresh state in `src/isle/start.js` and runs its own

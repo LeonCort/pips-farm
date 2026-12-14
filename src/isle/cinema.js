@@ -180,11 +180,11 @@ function islandTurf() {
     const dx=x<24?n:x>n-24?-n:0, dy=y<24?n:y>n-24?-n:0;
     for(const a of dx?[0,dx]:[0]) for(const b of dy?[0,dy]:[0]) {
       c.save(); c.translate(x+a,y+b);
-      c.fillStyle='rgba(12,12,12,.42)';
+      c.fillStyle='rgba(12,128,128,.42)';
       c.beginPath(); c.ellipse(0,0,size*.55,size*.21,0,0,Math.PI*2); c.fill();
       for(let j=-1;j<=1;j++) {
         const h=size*(1-.33*Math.abs(j)), tip=lean+j*size*.48;
-        c.fillStyle=j===0?'#dcdcdc':j<0?'#606060':'#acacac';
+        c.fillStyle=j===0?'#dc8044':j<0?'#60269c':'#acda96';
         c.beginPath(); c.moveTo(j*3-2,0); c.quadraticCurveTo(j*4-2,-h*.5,tip,-h);
         c.quadraticCurveTo(j*4+3,-h*.48,j*3+2,0); c.fill();
       }
@@ -202,9 +202,9 @@ function islandTurf() {
         c.save(); c.translate(x+dx,y+dy); c.rotate(a);
         for(let l=0;l<3;l++) {
           c.rotate(Math.PI*2/3);
-          c.fillStyle='#414141';
+          c.fillStyle='#418080';
           c.beginPath(); c.arc(0,size,size,0,Math.PI*2); c.fill();
-          c.fillStyle=['#bcbcbc','#989898','#d4d4d4'][l];
+          c.fillStyle=['#bc5187','#989ad2','#d4bb45'][l];
           c.beginPath(); c.arc(0,size*1.25,size*.82,0,Math.PI*2); c.fill();
         }
         c.restore();
@@ -398,17 +398,23 @@ function islandGrassSetup() {
     mat.customProgramCacheKey=()=>'islandTurf';
   };
   const world=fxWorld;
-  let previous, seeds, cx, cz, version;
-  fxWorld=function(dt) {
-    world(dt);
+  const update=islandGrassWindow();
+  fxWorld=function(dt){world(dt);update();};
+}
+
+// Both scenes wrap the same seeds. Terraces supply height and colour per root
+// instead of using the campaign's flat road and building mask.
+function islandGrassWindow(root){
+  let previous, seeds, cx, cz, version, range;
+  return function updateGrass() {
     if(!GR.mesh || !GR.mesh.visible) return;
     const g=GR.mesh.geometry, a=g.attributes.aI, focus=GR.u.uGFocus.value;
     const x=Math.round(focus.x*2)*.5, z=Math.round(focus.z*2)*.5;
     if(previous!==g) {
       previous=g; seeds=a.array.slice(); a.setUsage(T.DynamicDrawUsage); version=-1;
     }
-    if(cx===x && cz===z && version===GR.tex.version) return;
-    cx=x; cz=z; version=GR.tex.version;
+    if(cx===x && cz===z && version===GR.tex.version && range===GR.u.uGFade.value.y) return;
+    range=GR.u.uGFade.value.y; cx=x; cz=z; version=GR.tex.version;
     const L=GR.L, W=GR.W, H=GR.H, data=GR.tex.image.data, reach=GR.u.uGFade.value.y+.42;
     let count=0;
     for(let i=0;i<seeds.length;i+=4) {
@@ -418,15 +424,23 @@ function islandGrassSetup() {
       const limit=Math.min(reach,6.22+12.8*(rank-Math.floor(rank)));
       if(dx*dx+dz*dz>limit*limit) continue;
       const wx=x+dx, wz=z+dz;
-      const u=Math.floor((wx-GRX0)*W/GRW-.5), v=Math.floor((wz-GRZ0)*H/GRH-.5);
-      if(u<0 || v<0 || u>=W-1 || v>=H-1) continue;
-      const k=(u+v*W)*4+3;
-      if(!(data[k] || data[k+4] || data[k+4*W] || data[k+4*W+4])) continue;
-      if(wx*wx+wz*wz<3.86) continue;
+      if(root){
+        if(!root(wx,wz,count)) continue;
+      }else{
+        const u=Math.floor((wx-GRX0)*W/GRW-.5), v=Math.floor((wz-GRZ0)*H/GRH-.5);
+        if(u<0 || v<0 || u>=W-1 || v>=H-1) continue;
+        const k=(u+v*W)*4+3;
+        if(!(data[k] || data[k+4] || data[k+4*W] || data[k+4*W+4])) continue;
+        if(wx*wx+wz*wz<3.86) continue;
+      }
       const j=4*count++;
       for(let b=0;b<4;b++) a.array[j+b]=seeds[i+b];
     }
     g.instanceCount=count;
+    if(root && count){
+      const attr=g.attributes.aRoot;
+      attr.updateRange.count=count*4;attr.needsUpdate=true;
+    }
     if(count) { a.updateRange.count=count*4; a.needsUpdate=true; }
   };
 }

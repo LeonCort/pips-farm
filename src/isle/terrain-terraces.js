@@ -249,7 +249,10 @@ function terrainTerraces(discovery=false,world=null){
     steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && ford(x)<.9?1:0);
   }
   function install(ground,grass){
-    for(const m of [...ground.material,grass.material]){
+    // Instanced roots use world positions and are hidden on cave entry.
+    const materials=ground.material.slice();
+    if(!grass.geometry.isInstancedBufferGeometry) materials.push(grass.material);
+    for(const m of materials){
       const original=m.onBeforeCompile,key=m.customProgramCacheKey();
       m.customProgramCacheKey=()=>key+(discovery?'-portal':'-cave');
       m.onBeforeCompile=sh=>{

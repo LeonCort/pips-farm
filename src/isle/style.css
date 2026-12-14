@@ -56,3 +56,6 @@ body.terrainLab > :not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):
   width:auto;aspect-ratio:auto;min-height:44px;padding:0 16px;
   border-radius:24px;font:700 15px Fredoka,system-ui,sans-serif;
 }
+
+#terrainControls:has(.terrainGrass) button.terrainTime {left:calc(50% + 4px);right:auto;white-space:nowrap}
+#terrainControls:has(.terrainGrass) button.terrainGrass {left:auto;right:calc(50% + 4px)}
