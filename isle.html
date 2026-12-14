@@ -863,7 +863,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214113913">
+<meta name="app-ver" content="20261214114119">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -21010,15 +21010,20 @@ function terrainSight(scene,field){
       compile.call(this,sh,renderer);
       sh.uniforms.uSight=origin;
       sh.uniforms.uFacing=axis;
-      const header='uniform vec4 uSight; uniform vec2 uFacing; varying vec2 vBlock;\n';
+      const header='uniform vec4 uSight; uniform vec2 uFacing; varying vec3 vBlock;\n';
       sh.vertexShader=header+sh.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec3 relSight=(mvPosition.xyz-(viewMatrix*vec4(uSight.xyz,1.)).xyz)*mat3(viewMatrix);
-        vBlock=vec2(dot(relSight.xz,uFacing),relSight.y);
+        vBlock=vec3(dot(relSight.xz,uFacing),relSight.y,dot(relSight.xz,vec2(-uFacing.y,uFacing.x)));
       `);
       sh.fragmentShader=header+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
-        if(uSight.w>0. && vBlock.x>.38 && vBlock.y>.22+.18*vBlock.x) discard;
+        float cutDist=min(vBlock.x-.56-.48*abs(vBlock.z),vBlock.y-.29-.23*vBlock.x);
+        if(uSight.w>0. && cutDist>0.) discard;
+      `).replace('#include <dithering_fragment>',`
+        #include <dithering_fragment>
+        // Feather the visible ramp into the unchanged view at the clip boundary.
+        if(uSight.w>0.) gl_FragColor.a*=smoothstep(0.,.48,-cutDist);
       `);
     };
     return m;
@@ -21057,8 +21062,8 @@ function terrainSight(scene,field){
         vec4 view=texture2D(uView,vUV);
         // Wide, softly feathered opening. Avoid a hard circular silhouette.
         vec2 q=abs(vUV*2.-1.);
-        float edge=dot(q*q,q*q);
-        float coverage=(1.-smoothstep(.085,.97,edge))*smoothstep(.05,.97,view.a);
+        float edge=.65*dot(q,q)+.35*dot(q*q,q*q);
+        float coverage=(1.-smoothstep(.12,.98,edge))*smoothstep(.05,.97,view.a);
         gl_FragColor=vec4(view.rgb,coverage*uMix);
       }`
   }));
@@ -21084,7 +21089,7 @@ function terrainSight(scene,field){
     if(!mix.value) return;
     const o=origin.value;
     centre.set(o.x,o.y+.66,o.z).project(cam);
-    const w=1.04/cam.aspect,h=.84;
+    const w=1.18/cam.aspect,h=.84;
     windowNdc.set(centre.x,centre.y,w,h);
     // Crop projection only. Never change the walking camera or its lens.
     crop.position.copy(cam.position);crop.quaternion.copy(cam.quaternion);
@@ -21094,7 +21099,7 @@ function terrainSight(scene,field){
     if(!target){
       renderer.getDrawingBufferSize(size);
       const n=Math.min(gfxLow?384:gfxLv===2?1024:768,Math.max(256,size.y||512));
-      target=new T.WebGLRenderTarget(Math.ceil(n*1.04),Math.ceil(n*h));
+      target=new T.WebGLRenderTarget(Math.ceil(n*1.18),Math.ceil(n*h));
       texture.value=target.texture;
     }
     const bg=scene.background,alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
@@ -21115,10 +21120,11 @@ function terrainSight(scene,field){
   // Match the composited view when selecting ground through a ridge.
   function obscures(v){
     const o=origin.value,a=axis.value,d=(v.x-o.x)*a.x+(v.z-o.z)*a.y;
-    if(!mix.value || d<=.38 || v.y-o.y<=.22+.18*d) return false;
+    const side=Math.abs((v.z-o.z)*a.x-(v.x-o.x)*a.y);
+    if(!mix.value || d<=.56+.48*side || v.y-o.y<=.29+.23*d) return false;
     centre.copy(v).project(cam);
     const x=(centre.x-windowNdc.x)/windowNdc.z,y=(centre.y-windowNdc.y)/windowNdc.w;
-    return mix.value*(1-smooth(.085,.97,x**4+y**4))>.5;
+    return mix.value*(1-smooth(.12,.98,.65*(x*x+y*y)+.35*(x**4+y**4)))>.5;
   }
   return {include,update,obscures,weather,draw,mix};
 }

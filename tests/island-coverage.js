@@ -139,6 +139,16 @@ assert(!oceanAt(-5,5) && !oceanAt(-14,0) && oceanAt(0,16));
 assert(lab.turn);
 valleyStart(-10,5.08);
 const savedSide=lab.meadow.river.side;
+const drawScene=renderer.render;
+let passes=0;
+renderer.render=(s,c)=>{
+ drawScene(s,c);
+ if(s!==lab.scene || c===cam) return;
+ passes++;
+ // In the cropped pass the point above Pip's feet stays at its optical centre.
+ const centre=foot.clone();centre.y+=.66;centre.project(c);
+ assert(Math.abs(centre.x)<.0001 && Math.abs(centre.y)<.0001);
+};
 for(let side=0;side<4;side++){
  if(side) lab.turn.onclick();
  for(let preset=0;preset<2;preset++){
@@ -153,10 +163,14 @@ for(let side=0;side<4;side++){
   assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
   const forward=cam.getWorldDirection(new T.Vector3());
   assert(Math.abs(Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180)<.082);
+  const previous=passes;
   lab.view.onclick();advance(1);assert(!lab.sight.obscures(sample));
+  assert.equal(passes,previous);
   lab.view.onclick();advance(1);
  }
 }
+assert(passes>0);
+renderer.render=drawScene;
 lab.meadow.river.side=savedSide;
 lab.play.onclick();
 let high=false,low=false;
