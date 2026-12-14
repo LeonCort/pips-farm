@@ -156,16 +156,17 @@ for(let side=0;side<4;side++){
   const toCamera=cam.position.clone().sub(foot);
   const horizontal=Math.hypot(toCamera.x,toCamera.z);
   const sample=foot.clone().addScaledVector(toCamera,2.9/horizontal);
-  // The downhill view has no crest. Other views face the ramp or a rim.
-  assert.equal(lab.sight.obscures(sample),side!==2);
-  assert.equal(lab.sight.mix.value>0,side!==2);
+  // The lift clears the ramp. Only the two steep rims still need a cutout.
+  assert.equal(lab.sight.obscures(sample),side===1 || side===3);
+  assert.equal(lab.sight.mix.value>0,side===1 || side===3);
   assert(!lab.sight.obscures(sample.clone().setY(foot.y)));
   assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
   const forward=cam.getWorldDirection(new T.Vector3());
   const tilt=Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0);
-  assert(tilt>=-.001 && tilt<=4*Math.PI/180+.001);
+  assert(tilt>=-.001 && tilt<=10*Math.PI/180+.001);
   if(side===2) assert(Math.abs(tilt)<.001);
-  if(side===1 || side===3) assert(tilt>.01);
+  if(side===1 || side===3) assert(tilt>9.9*Math.PI/180);
+  if(side===0) assert(tilt>.08);
   const previous=passes;
   lab.view.onclick();advance(1);assert(!lab.sight.obscures(sample));
   assert.equal(passes,previous);
@@ -179,6 +180,13 @@ for(let side=0;side<4;side++){
 }
 assert(passes>0);
 renderer.render=drawScene;
+// Look across the waterfall with a tall ridge beside Pip, outside the sightline.
+valleyStart(.18,-4.75);
+for(let preset=0;preset<2;preset++){
+ lab.nearBtn.onclick();advance(100);
+ assert.equal(lab.sight.mix.value,0);
+ assert(Math.abs(Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0))<.001);
+}
 lab.meadow.river.side=savedSide;
 lab.play.onclick();
 let high=false,low=false;

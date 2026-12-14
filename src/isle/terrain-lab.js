@@ -121,9 +121,10 @@ function terrainScene(meadow) {
     place(tent,ledge?-8.2:-3,7.3,1.36).rotation.y=.52;
     place(fire,ledge?-7.7:-1.74,8.65,.55);
   }
-  const parts=[];
+  const parts=[],cliffParts=[];
   function piece(q,color,coat) {
     const i=parts.length; parts.push(fac(q,color,75+i)); islandTag(parts,i,coat);
+    if(valley && coat==='stone') cliffParts.push(parts[i]);
   }
   if(ledge) {
     if(meadow.span) {
@@ -246,7 +247,7 @@ function terrainScene(meadow) {
   const sight=valley?terrainSight(scene,f):null;
   const falls=stream && stream.build(scene,f.at,piece);
   const rocks=islandMix(parts,'stone',scene);
-  if(sight) sight.include(rocks);
+  if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
   return {scene,ground,light,fill,obstacles,falls,sight};
 }
 
@@ -276,7 +277,13 @@ function terrainLab() {
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
   const fixed=params.get('camera')==='fixed';
-  const valleyTilt=fixed || reduced || params.get('tilt')==='0' ? 0 : 4*Math.PI/180;
+  const valleyTilt=fixed || reduced || params.get('tilt')==='0' ? 0 : 10*Math.PI/180;
+  const baseEye=new T.Vector3();
+  const meter=valley && params.has('meter') ? document.createElement('output') : null;
+  if(meter){
+    meter.style.cssText='position:fixed;right:14px;top:15px;z-index:9999;pointer-events:none;background:#241c18cc;color:white;padding:8px 13px;border-radius:20px;font:bold 14px system-ui';
+    document.body.appendChild(meter);
+  }
   let last=0, elapsed=0;
   // A local shower shows wet ground and the dry return without affecting game weather.
   const drops=new Float32Array((gfxLow?0:450)*6);
@@ -575,7 +582,6 @@ function terrainLab() {
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
     focus.lerp(p,1-Math.exp(-dt*9));
-    const rise=sight?sight.update(p,sx(),sz(),!wide,dt):0;
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
     const fov=wide?49:canyon?36:48;
@@ -605,9 +611,8 @@ function terrainLab() {
       // Near a parallel wall an outer probe can hit the rim even when
       // the trail is open. Preserve forward visibility in the gorge.
       if(sight){
-        // Share the cutout probes. Ignore small bumps and let the cutout
-        // handle steep walls so the view ahead stays in frame.
-        const target=valleyTilt*smooth(.25,1.65,rise);
+        baseEye.set(focus.x+sx()*back,focus.y+up,focus.z+sz()*back);
+        const target=valleyTilt*sight.obstruction(p,baseEye);
         lift+=(target-lift)*(1-Math.exp(-dt*(target>lift?4:2.6)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
@@ -619,6 +624,11 @@ function terrainLab() {
       const aim=canyon?rad-.08*zoom+lift:angle-(.186-.065*zoom);
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
+    }
+    if(sight) sight.update(p,sx(),sz(),!wide,dt);
+    if(meter){
+      const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
+      if(meter.textContent!==label) meter.textContent=label;
     }
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);

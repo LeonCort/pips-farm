@@ -74,21 +74,48 @@ function terrainSight(scene,field){
   }));
   quad.frustumCulled=false;overlay.add(quad);
   let target=null;
+  // Static cliff pieces are already in world space. Test their boxes before
+  // touching any triangles. Ignore grass, markers, the waterfall and actors.
+  const cliffs=[],ray=new T.Ray(),hit=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3();
+  function cliff(g){
+    g.computeBoundingBox();
+    if(g.boundingBox.max.y-g.boundingBox.min.y>.36) cliffs.push({box:g.boundingBox,pos:g.attributes.position});
+  }
+  function blocked(p,eye,height){
+    ray.origin.copy(p).y+=height;
+    ray.direction.subVectors(eye,ray.origin);
+    const length=ray.direction.length();
+    ray.direction.divideScalar(length);
+    const far=length-cam.near;
+    for(let d=.55;d<far;d+=.10){
+      ray.at(d,hit);
+      if(field.at(hit.x,hit.z)>hit.y) return true;
+    }
+    for(const g of cliffs){
+      if(g.box.min.y>eye.y || g.box.max.y<ray.origin.y || !ray.intersectsBox(g.box)) continue;
+      const pos=g.pos;
+      for(let i=0;i<pos.count;i+=3){
+        if(!ray.intersectTriangle(a.fromBufferAttribute(pos,i),b.fromBufferAttribute(pos,i+1),
+          c.fromBufferAttribute(pos,i+2),false,hit)) continue;
+        const d=hit.distanceTo(ray.origin);
+        if(d>.55 && d<far) return true;
+      }
+    }
+    return false;
+  }
+  // Measure from the unassisted preset so the lift cannot cancel its own trigger.
+  function obstruction(p,eye){
+    if(blocked(p,eye,.85)) return 1;
+    return blocked(p,eye,.21) ? .55 : 0;
+  }
   function update(p,dx,dz,enabled,dt){
     origin.value.set(p.x,p.y,p.z,0);
     axis.value.set(dx,dz);
-    if(!enabled){mix.value=0;return 0;}
-    // Only spend a second pass near a rising bank. Include margin for the
-    // stones on its crest, and blend before the sightline reaches Pip.
-    let rise=0;
-    for(let d=.6;d<8;d+=.3) for(let lane=-1;lane<=1;lane++){
-      const h=field.at(p.x+d*dx+lane*dz,p.z+d*dz-lane*dx);
-      rise=Math.max(rise,h-p.y-.46*d);
-    }
-    const amount=.96*smooth(.06,.68,rise);
+    if(!enabled){mix.value=0;return;}
+    // Only reveal what the raised camera still cannot see.
+    const amount=obstruction(p,cam.position) ? .96 : 0;
     mix.value+=(amount-mix.value)*(reduced?1:1-Math.exp(-dt*(amount>mix.value?24:11)));
     if(mix.value<.003 && amount===0) mix.value=0;
-    return rise;
   }
   function draw(){
     renderer.render(scene,cam);
@@ -132,5 +159,5 @@ function terrainSight(scene,field){
     const x=(centre.x-windowNdc.x)/windowNdc.z,y=(centre.y-windowNdc.y)/windowNdc.w;
     return mix.value*(1-smooth(.12,.98,.65*(x*x+y*y)+.35*(x**4+y**4)))>.5;
   }
-  return {include,update,obscures,weather,draw,mix};
+  return {include,cliff,obstruction,update,obscures,weather,draw,mix};
 }
