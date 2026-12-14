@@ -5,7 +5,7 @@
    (the smith makes them: people.js). A weaker tool bounces off, and a bubble shows the tool it needs. A better tool hits
    harder, pulls the drops in from further away, and the crystal tools hit the thing next to it too.
    Things grow back after Pip has slept in the tent, not on a timer. */
-const BIOME_TIER = { wood: 1, mangrove: 1, lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
+const BIOME_TIER = { wood: 1, mangrove: 1, lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, field: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
 const TIER_MUL = [1, 1, 1.5, 2, 2.5]; /* how big the pile is (Leon 2026-11-28: was 1, 2.5, 5, 10, and each island went faster than the last) */
 const HIT_MUL = [1, 1, 1.25, 1.5, 1.75]; /* how many more hits it takes, with the right tool */
 const HAND = { bush: 1, planks: 1, shroom: 1 }; /* always open: picked by hand, or a door's old boards */
@@ -73,7 +73,7 @@ function sleepGrow() {
     if (n.kind === 'tree' && n.stump) n.stump.visible = false;
     if (n.kind === 'bush' && n.berries) { n.berries.visible = true; berrySize(n, 0.02); } });
 }
-function tierWake() { bakeWake(); dogWake(); villageWake(); hamWake(); giftWake(); ordWake(); plotWake(); nodes.forEach((n) => { if (n.kind !== 'planks' && (n.st === 'gone' || n.st === 'grow' || n.st === 'fall')) nodeGrown(n); }); }
+function tierWake() { bakeWake(); dogWake(); villageWake(); hamWake(); giftWake(); ordWake(); plotWake(); fieldWake(); nodes.forEach((n) => { if (n.kind !== 'planks' && (n.st === 'gone' || n.st === 'grow' || n.st === 'fall')) nodeGrown(n); }); }
 /* old saves: gems are crystals now; hay, clay, ore and pies are gone */
 function tierMigrate(I) {
   const S = I.store; if (S.gem) S.crystal = (S.crystal || 0) + S.gem;

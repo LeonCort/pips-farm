@@ -16,8 +16,8 @@
    leaves it bare. Frost flowers (the find 'frost': rules.js FIND_NODE.frostflower) get their model and picture here.
    state.isle.hollow = { open: the wall is paid, m: [the three mirrors' steps, 0 = right], melt: the sun stone is
    free, sun: the gift is found }. */
-const HW = { cx: 52, cz: -44, R: 4.5, wall: { x: 45.25, z: -44, w: 1.5, d: 4.8 }, braz: [[42.4, -42.9], [44.0, -45.75], [44.0, -42.25]], sign: [43.15, -44.2],
-  out: [25.2, -26.9], vent: [-2.1, 2.9], dais: [0.3, 0.2], mir: [[-2.8, -1.9], [2.7, -1.6], [1.2, 3.1]], k0: [4, 5, 3], src: [-0.22, -0.46],
+const HW = { cx: 52, cz: -56, R: 4.5, wall: { x: 45.25, z: -56, w: 1.5, d: 4.8 }, braz: [[42.4, -54.9], [44.0, -57.75], [44.0, -54.25]], sign: [43.15, -56.2],
+  out: [25.2, -38.9], vent: [-2.1, 2.9], dais: [0.3, 0.2], mir: [[-2.8, -1.9], [2.7, -1.6], [1.2, 3.1]], k0: [4, 5, 3], src: [-0.22, -0.46],
   pond: [3.1, 0.7, 1.2], tree: [-1.3, -3.5], chest: [0.9, -3.75], bush: [[-2.7, -3.1], [3.7, -0.9], [2.6, 3.3]],
   frost: [[-4.05, -1.6], [-3.8, 1.8], [-5.0, -4.3], [-4.3, -5.2], [-5.1, 4.5], [-4.2, 5.3]] };
 const HL = { g: null, out: null, wallG: null, seq: null, braz: [], mir: [], beams: [], rings: [], vents: [], flies: [], solid: [], thaw: 0, steam: 0, drip: 0, pop: 0, lit: -1 };
@@ -60,9 +60,9 @@ function hollowFrostMat() { if (!HL.frostMat) { HL.frostMat = islandSpecial(new 
 function hollowLake() { if (HL.lake === undefined) { const A = AREA_BY.w0, D = A && A.ice; HL.lake = D ? [A.cx + D.dx, A.cz + D.dz, D.nx / 2, D.nz / 2] : null; } return HL.lake; }
 function hollowTrails() { if (!HL.trails) { HL.trails = []; TRAILS.forEach((L) => { if (L[0][0] < 21 || L[0][1] > -13) return; for (let k = 0; k + 1 < L.length; k++) HL.trails.push([L[k][0], L[k][1], L[k + 1][0], L[k + 1][1]]); }); } return HL.trails; }
 function hollowWarm(x, z) {
-  if (x < 21 || z > -25 || !HAS.w5 || (rising && rising.area === 'w5')) return 0; /* it rises as snow, and turns green when the hollow stands */
+  if (x < 21 || z > -37 || !HAS.w5 || (rising && rising.area === 'w5')) return 0; /* it rises as snow, and turns green when the hollow stands */
   let w = 1 - sstep(4.75, 5.45, Math.hypot(x - HW.cx, z - HW.cz)); if (w >= 1) return 1;
-  w = Math.max(w, 1 - sstep(0.85, 1.5, segD(x, z, 44.3, -44, 48, -44)), 1 - sstep(0.95, 1.6, Math.hypot(x - HW.out[0], z - HW.out[1])));
+  w = Math.max(w, 1 - sstep(0.85, 1.5, segD(x, z, 44.3, -56, 48, -56)), 1 - sstep(0.95, 1.6, Math.hypot(x - HW.out[0], z - HW.out[1])));
   const th = HL.thaw; if (th <= 0 || w >= 1) return w;
   let d = 9; for (const s of hollowTrails()) { if (x < Math.min(s[0], s[2]) - 2 || x > Math.max(s[0], s[2]) + 2 || z < Math.min(s[1], s[3]) - 2 || z > Math.max(s[1], s[3]) + 2) continue; d = Math.min(d, segD(x, z, s[0], s[1], s[2], s[3])); }
   w = Math.max(w, (1 - sstep(0.75 * th, 0.75 * th + 0.6, d)) * Math.min(1, th * 1.5));
@@ -74,7 +74,7 @@ function hollowWarm(x, z) {
 /* paint the winter island's ground again (when the hollow opens, on load, and as the thaw spreads) */
 function hollowPaint() {
   const p = ground.geometry.attributes.position, col = ground.geometry.attributes.color;
-  if (!HL.gi) { HL.gi = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (x > 21 && x < 59.5 && z < -25 && z > -59) HL.gi.push(i); } }
+  if (!HL.gi) { HL.gi = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (x > 21 && x < 59.5 && z < -37 && z > -71) HL.gi.push(i); } }
   for (const i of HL.gi) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = groundCol(x, y, z, vkey(x, y, z)); col.setXYZ(i, c.r, c.g, c.b); }
   col.needsUpdate = true; if (typeof GR !== 'undefined' && GR.tex) GR.t = Math.min(GR.t, 0.5);
 }
@@ -106,7 +106,7 @@ function hollowFlower(L, x, z, col, h, sd) {
 const HL_COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0', '#ff8a5c', '#ef6f6c', '#8fd0f0'];
 
 /* ---- outside: the ice wall on w3's east shore, its braziers and the far vent's keep ---- */
-ISLE_KEEPS.push((a, x, z) => (a.id === 'w3' && x > 41.2 && z > -47.2 && z < -38.4) || (a.id === 'w0' && Math.hypot(x - HW.out[0], z - HW.out[1]) < 1.7));
+ISLE_KEEPS.push((a, x, z) => (a.id === 'w3' && x > 41.2 && z > -59.2 && z < -50.4) || (a.id === 'w0' && Math.hypot(x - HW.out[0], z - HW.out[1]) < 1.7));
 ISLE_KEYS.push({ id: 'hollow', ok: () => !!HAS.w3 && !!HL.out && !hollowS().open, x: HW.sign[0], z: HW.sign[1], cost: { ember: 3, log: 20 }, open: () => hollowPay() });
 function hollowOutside(anim) {
   hollowMats(); const S = hollowS(), g = HL.out = new T.Group(); sc.add(g); const L = [], IC2 = [], W = HW.wall; let q;

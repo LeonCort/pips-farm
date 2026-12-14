@@ -14,8 +14,8 @@ const heronS = () => state.isle.heron || (state.isle.heron = {});
 const HERON_NOTE = [261.6, 329.6, 392, 440, 523.3], HERON_ORDER = [0, 2, 1, 3, 4], HERON_TUNE = [0, 2, 4, 2, 3, 4, 3, 1, 0, 2, 4];
 const HERON_FROG = [[1.6, '#4f9a3c'], [1.45, '#86c44a'], [1.3, '#3fae8c'], [1.15, '#c9d44a'], [1.0, '#e9903c']];
 const HERON_IN = 0.5; /* how near a pad's middle Pip must come for its frog to count */
-const HERON_BAY = [-39.7, 39.9], HERON_Y = -0.22; /* the middle of the frogs' bay; how high a giant pad's top lies (2026-12-02: up from -0.33, so the sea's swell on full and ultra no longer washes over the pads) */
-const heronSide = (x, z) => (z > 30.4 && z < 44 && x > -47 && x < -33 ? 1 : 0); /* 1: on the isle's side of the lake */
+const HERON_BAY = [-51.7, 39.9], HERON_Y = -0.22; /* the middle of the frogs' bay; how high a giant pad's top lies (2026-12-02: up from -0.33, so the sea's swell on full and ultra no longer washes over the pads) */
+const heronSide = (x, z) => (z > 30.4 && z < 44 && x > -59 && x < -45 ? 1 : 0); /* 1: on the isle's side of the lake */
 ISLE_ICON.heron = (x) => { const blob = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
   x.beginPath(); x.moveTo(-5, 8); x.lineTo(-5, 22); x.moveTo(1, 8); x.lineTo(2, 22); x.lineWidth = 2.6; x.stroke(); x.lineWidth = 3;
   x.beginPath(); x.ellipse(-4, 2, 14, 8.5, -0.3, 0, 7); blob('#8d9fb2');
@@ -125,7 +125,7 @@ const heronSpot = (k) => (k ? HERON.land : HERON.shore), heronFace = (k) => (k ?
 function heronStand(k, snap) { const p = heronSpot(k), B = HR.bird; HR.at = k; B.g.position.set(p[0], 0, p[1]); if (snap) { HR.rot = heronFace(k); B.g.rotation.y = HR.rot; } }
 /* the way over the lake: out from the marsh shore, east along the lake, round the isle and its tree, in over the west arm */
 function heronPath(to) {
-  const C = [[HERON.shore[0], 0, HERON.shore[1]], [-36.6, 0.45, 30.6], [-34.4, 1.1, 32.2], [-33.2, 1.5, 35.4], [-33.7, 1.35, 39.4], [-36.4, 1.1, 42.9], [-40, 0.95, 43.6], [-43.6, 1.05, 42.7], [-46.6, 1.2, 39.8], [-46.9, 1.0, 36.8], [-45.8, 0.45, 35.2], [HERON.land[0], 0, HERON.land[1]]].map((p) => new T.Vector3(p[0], p[1], p[2]));
+  const C = [[HERON.shore[0], 0, HERON.shore[1]], [-48.6, 0.45, 30.6], [-46.4, 1.1, 32.2], [-45.2, 1.5, 35.4], [-45.7, 1.35, 39.4], [-48.4, 1.1, 42.9], [-52, 0.95, 43.6], [-55.6, 1.05, 42.7], [-58.6, 1.2, 39.8], [-58.9, 1.0, 36.8], [-57.8, 0.45, 35.2], [HERON.land[0], 0, HERON.land[1]]].map((p) => new T.Vector3(p[0], p[1], p[2]));
   const P = new T.CatmullRomCurve3(C, false, 'centripetal').getSpacedPoints(64).map((v) => [v.x, Math.max(0, v.y), v.z]); P[0][1] = 0; P[P.length - 1][1] = 0; return to ? P : P.reverse();
 }
 const HERON_SEAT = 0.98;
@@ -203,8 +203,8 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
     const r = 0.17 + R(k, 4) * 0.17; heronSmallPad(W, x, z, r, 8200 + k); if (R(k, 5) > 0.52) heronBloom(W, R(k, 6) > 0.5 ? 'pink' : 'white', 0.75 + R(k, 7) * 0.25, 0.2 + R(k, 8) * 0.1, x + 0.03, -0.4, z, 8300 + k * 60); }
   heronMesh(W, g, false);
   /* the rim: cattails standing in the shallows and on the banks, sedge and little flowers on the grass, mossy stones */
-  const clear = (x, z, r) => [HERON.ring1, HERON.land, [tx, tz + 1.1], [-35.3, 38.3], [-35.3, 39.15]].every((p) => Math.hypot(x - p[0], z - p[1]) > (r || 0.9)) && HERON.pads.every((p) => Math.hypot(x - p[0], z - p[1]) > p[2] + 0.35) && HERON_REEDS.every((p) => Math.hypot(x - p[0], z - p[1]) > 0.9);
-  n = 0; for (let k = 0; k < 700 && n < 64; k++) { const x = -34.3 + R(k, 11) * 12.6, z = 32.4 + R(k, 12) * 10, d = gSdf(x, z); if (d > 0.22 || d < -0.5 || !clear(x, z)) continue; if (d > -0.12 && z < 34.4 && Math.abs(x - tx) < 1.6) continue; n++; heronCattail(L, x, z, 8500 + k * 3, 2 + Math.floor(R(k, 13) * 3)); }
+  const clear = (x, z, r) => [HERON.ring1, HERON.land, [tx, tz + 1.1], [-47.3, 38.3], [-47.3, 39.15]].every((p) => Math.hypot(x - p[0], z - p[1]) > (r || 0.9)) && HERON.pads.every((p) => Math.hypot(x - p[0], z - p[1]) > p[2] + 0.35) && HERON_REEDS.every((p) => Math.hypot(x - p[0], z - p[1]) > 0.9);
+  n = 0; for (let k = 0; k < 700 && n < 64; k++) { const x = -58.3 + R(k, 11) * 12.6, z = 32.4 + R(k, 12) * 10, d = gSdf(x, z); if (d > 0.22 || d < -0.5 || !clear(x, z)) continue; if (d > -0.12 && z < 34.4 && Math.abs(x - tx) < 1.6) continue; n++; heronCattail(L, x, z, 8500 + k * 3, 2 + Math.floor(R(k, 13) * 3)); }
   for (let k = 0; k < 150; k++) { const x = -34 + R(k, 21) * 12, z = 32.6 + R(k, 22) * 9.4; if (gSdf(x, z) > -0.3 || !clear(x, z, 0.6) || Math.hypot(x - tx, z - tz) < 1.5) continue; heronSedge(L, x, z, 8900 + k * 5, k % 4 ? '#4f8a45' : '#6aa04e');
     if (k % 5 === 0) { const h = 0.2 + R(k, 23) * 0.12; q = new T.CylinderGeometry(0.012, 0.015, h, 3); q.translate(x + 0.2, h / 2, z + 0.1); L.push(fac(q, '#5d8a48', 9000)); q = ico(0.06, 0, 9001 + k); q.scale(1, 0.55, 1); q.translate(x + 0.2, h + 0.02, z + 0.1); L.push(fac(q, () => new T.Color(['#fff6e4', '#f6c1d0', '#ffe07a'][k % 3]), 9001 + k)); } }
   [[-30.2, 35.3, 0.3], [-29.3, 35.75, 0.26], [-26.6, 35.9, 0.3], [-25.4, 35.2, 0.24], [-31.9, 36.6, 0.28], [-24.2, 36.9, 0.3], [-32.9, 36.2, 0.4], [-23.0, 36.4, 0.36], [-33.1, 39.6, 0.3], [-24.4, 40.1, 0.26], [-26.0, 34.0, 0.34], [-30.3, 33.9, 0.3]].forEach(([x, z, r], k) => { q = ico(r, 1, 9100 + k, r * 0.14); q.scale(1.25, 0.5, 1); q.rotateY(R(k, 31) * 6); q.translate(x, r * 0.12, z); L.push(fac(q, (cx, cy, cz, i) => (cy > r * 0.3 && hash(i, 9100 + k) > 0.45 ? tone('#7f9a5e', i, 0.4) : shadeY('#9a968a', cy, 0, r * 0.5, i + k, 0.4)), 9100 + k)); });
@@ -223,11 +223,11 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
   for (let k = 0; k < 5; k++) { q = new T.RingGeometry(0.86, 1, 28); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#f2fff6', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; sc.add(m); HR.rip.push({ m, t: 9 }); }
   /* reeds to gather, and a chest on the east arm */
   HERON_REEDS.forEach(([x, z], k) => { const nd = makeNode('reeds', x, z, 9400 + k); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } });
-  if (!state.isle.chests.r5) makeChest(-35.3, 38.3, { coin: 45, reed: 4, pearl: 1 }, 'r5');
+  if (!state.isle.chests.r5) makeChest(-47.3, 38.3, { coin: 45, reed: 4, pearl: 1 }, 'r5');
   nightLamp(tx, tz + 1.5, 9.5); GR.t = 0;
   if (fresh) { tree.scale.setScalar(0.01); HR.grow = 0.001; HR.pan = Math.max(HR.pan, 0.001); HR.frogs.forEach((f) => { f.hop = 0.6 + f.s * 0.2; }); }
 };
-const HERON_REEDS = [[-44.7, 38.5], [-44.4, 40.5], [-35.2, 34.9], [-35.5, 40.9]], HERON_LILY = [HERON.tree[0] + 0.05, HERON.tree[1] + 1.0];
+const HERON_REEDS = [[-56.7, 38.5], [-56.4, 40.5], [-47.2, 34.9], [-47.5, 40.9]], HERON_LILY = [HERON.tree[0] + 0.05, HERON.tree[1] + 1.0];
 function heronLilySet(o) { if (Math.abs(o - HR.lilyO) < 0.004) return; HR.lilyO = o; const L = []; heronBloom(L, 'moon', o, 0.8, HERON_LILY[0], 0.06, HERON_LILY[1], 9320); if (o > 0.6) L.forEach((p) => { const c = p.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * 1.0, c.getY(i) * 0.93, c.getZ(i) * 0.72); }); const old = HR.lily.geometry; HR.lily.geometry = heronFlat(L); old.dispose(); }
 function heronRipple(x, z, s) { const r = HR.rip.find((q) => q.t > 1) || HR.rip[0]; if (!r) return; r.t = 0; r.s = s || 1; r.m.position.set(x, -0.33, z); r.m.visible = true; }
 /* a frog sings its note: the croak, and a bell over it so the tune can be heard */
@@ -332,9 +332,9 @@ function heronStep(dt) {
   heronMarshStep(dt);
   if (!HAS.r5) return;
   /* the marsh's south bank ends in a drop now: not to its very edge */
-  if (!SC.ride && !HR.busy && p.x > -46.2 && p.x < -33.8 && p.z > 29.76 && p.z <= 30.05) p.z = 29.76;
+  if (!SC.ride && !HR.busy && p.x > -58.2 && p.x < -45.8 && p.z > 29.76 && p.z <= 30.05) p.z = 29.76;
   if (!HR.g) return;
-  const near = side === 1 || Math.hypot(p.x + 40, p.z - 36) < 16;
+  const near = side === 1 || Math.hypot(p.x + 52, p.z - 36) < 16;
   /* out on a pad Pip stands lower, at the water */
   if (side && !SC.ride && !HR.busy) { const d = gSdf(p.x, p.z), pd = HERON.pads.reduce((m, q) => Math.min(m, Math.hypot(p.x - q[0], p.z - q[1]) - q[2]), 9), w = sstep(-0.2, 0.1, pd), y = HERON_Y * sstep(-0.12, 0.26, d) - 0.33 * w * sstep(-0.12, 0.26, d); p.y = y; /* off the pads, in the bay's shallows, Pip wades a little deeper */ if (d > 0.2) { if (!HR.wet) { HR.wet = 1; heronRipple(p.x, p.z, 0.9); Snd.play('pop', { gain: 0.16, f: 300 }, 0, 250); } } else HR.wet = 0; }
   HR.rip.forEach((r) => { if (r.t > 1) { r.m.visible = false; return; } r.t += dt * 1.1; r.m.scale.setScalar(r.s * (0.5 + r.t * 1.1)); r.m.material.opacity = 0.5 * (1 - r.t); });

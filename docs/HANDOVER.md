@@ -110,15 +110,17 @@ answers those contract names (mostly "none"). Engine code often probes optional 
   `owned(i, j)`, `drawn(i, j)`, `areaAt(x, z)`, `gSdf...` (signed distance to the coast) are the basic queries.
   Coasts wander (coves and capes) instead of following square edges.
 - Area id prefixes: `h` home (h0 start camp in the middle, h1 smithy, h2 bakery, h3 village green + mine stairs; since
-  2026-12-13 home is 3×3 areas: h4 north-west corner, h5 north wood with the Meadow bridge, h6 wild grove, h7 west shore
-  with the docks, farm boat and cargo quay, h8 reed edge with the Marsh bridge), `m` Meadow,
+  2026-12-13 evening home is 4×4 areas (map `areas-4`): the shore areas sit on the new edge (h5 north gate with the Meadow
+  bridge, h7 west shore with the docks, farm boat and cargo quay, h8 reed edge with the Marsh bridge), h9 north wood with
+  the kennel, h6 and h10 the north-east woods, h11 inner west, h12 inner south-west, and the farm quarter in the north-west:
+  `FARM_AREAS` = h4 (home plot) + fields hf1–hf3, biome `field` (open land); the Stone shortcut lands in hf3), `m` Meadow,
   `s` Stone isle, `w` Winter, `r` Marsh, `c` Coral, `e` Ember, `l` Sun Lagoon, `cave…` the mine (rooms under the sea).
   Hidden worlds: `m5 s5 w5 r5 c5 e5 l8 cave7` (plus mine rooms `cave`…`cave6` that open in sequence).
 - Saves: `SAVE_KEY` is `pip-isle-v2` (real game), `pip-isle-open` (`?open=1`, whole island, also every tool and
-  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-3'`: a save with another map version
-  starts over, so bump it only when the map really changes (areas-2 saves are moved over in `rules.js`, given h4–h8).
+  gear piece), `pip-isle-show` (`?show=1`, asset yard). `MAP_V = 'areas-4'`: a save with another map version
+  starts over, so bump it only when the map really changes (areas-2 and areas-3 saves are moved over in `rules.js`: given h4–h8, then h9/h11/h12 for each of h5/h7/h8).
 - 2026-12-13 the islands north (Meadow, Winter) moved 12 m north and west (Stone, Marsh) 12 m west, to make room for the
-  bigger home. Anything placed by world position on those islands carries the shift; Coral, Ember, Sun Lagoon, the mine stayed. `?new=1` wipes the save. `fresh()` is the new-save shape.
+  bigger home, and the same evening again by 12 m each (areas-4). Anything placed by world position on those islands carries the shift; Coral, Ember, Sun Lagoon, the mine stayed. `?new=1` wipes the save. `fresh()` is the new-save shape.
 
 ### 5.2 The loop
 
@@ -139,10 +141,45 @@ answers those contract names (mostly "none"). Engine code often probes optional 
    the farm boat's dock for h7. The cat, wolf and bear sleep in m0, w0, r0 until found. Saves without `camp` keep
    everything. Hide a new camp piece with `campShow(k)`; test: `tests/camp.js`.
    No axe until the stump bench (`campNoAxe`, `campShake` in `nodeHit`): trees give 3 sticks a day by hand.
-   The kennel stands in h5, the board in h3, the gear bench by the smithy (h1), the wheelbarrow in h2; each shows
+   The kennel stands in h9, the board in h3, the gear bench by the smithy (h1), the wheelbarrow in h2; each shows
    with its land. **Home plot** (`plot.js`, h4): six lots (`PLOT_LOTS`), each a `lot<n><kind>` BLD card (`zero: true`
    = starts unbuilt); kinds in `PLOT_KIND` (bed, flowers, hive) pay every morning (`plotWake` in `tierWake`).
    A new "way" for the home is one more `PLOT_KIND` entry.
+   **Plot grid** (`lots.js`): friends' houses go on 4 m plots (the map squares). While a friend waits for a house
+   (folk 2) the free plots show rope rings; picking one saves `state.isle.lots[id] = [x, z, path]` and moves
+   `HOUSES[id]` in place, so everything reading HOUSES follows. The four plots beside a home are its yard. Door paths
+   are routed (`lotGrid` + `lotSearch`: a 0.5 m grid, one search outwards from every street per grid, older paths
+   cheaper so homes share lanes), pulled tight, corners rounded, and laid as kind-1 roads when the house is built; a
+   plot only glows if its door is within 18 m of a street. The path is saved, so it is in the first ground paint.
+   Stations (forge, oven) are not on the grid yet.
+   **Home upgrades** (`homes.js`): `BLD['home_<id>']` levels 1-4 (cottage, two floors, island touch), a ring by each
+   built house (`SPOT_AT['home_<id>']`, moved by `homeSpotMove`; `spotSync` moves rings whose SPOT_AT changed).
+   `loopHouse` reads `homeLv` and calls `homeParts`; a level rebuilds the house and gives the friend a heart.
+   **Town upgrades** (`town.js`): `BLD.town_*` (lamps x3, braziers, benches, fountain) on a ring by the board
+   (`SPOT_AT.town`). Spots are worked out from the home streets when bought (`townFree`) and saved in
+   `state.isle.town`, so they never move afterwards.
+   **Pet homes** (`pethomes.js`): once the cat, wolf or bear is found, `lotWho` (after the friends) returns
+   `pet_<kind>` and the plots glow with a paw; the pick creates `HOUSES['pet_<kind>']`, a ring there builds
+   `BLD['pet_<kind>']` (cat house, log den, bear shelter), its path is laid like a home's. The dog keeps its kennel.
+   **Farm fields** (`fields.js`): each owned field (hf1-hf3) has four rows (`FROWS`, 8 plants each), a ring at each
+   row's east end (`SPOT_AT.row<n>`, cards `BLD['row<n><crop>']`). Crops in `CROP` (carrot, bush, sunflower,
+   pumpkin: days, seed cost, give). `fieldWake` (in `tierWake`) grows a stage per sleep; walking along a ripe row
+   picks it. The whole field is kept clear of trees (ISLE_KEEPS). A new crop is one more `CROP` entry plus an icon.
+   **Placing homes** (`plan.js`, 2026-12-14): no rings on free plots any more. Friends (folk 2, no plot) and found pets
+   without a home wait in the waiting yard (`WAIT_AT`, `planSlot`); the ring there opens the plan view (`planOpen`), which
+   lifts the camera (world.js `buyCam` -> `planCam`, flat world, no haze), lays the grid and lights the free plots for the
+   chosen one. Sizes: `LOT.cell` (metres per cell) and `LOT.size[kind or id]` = { w, d, yard, snap, body } in lots.js.
+   A home and its garden (`garden`: cells [left, top, right, bottom] of the house, or `yard` all round) are one block
+   (`lotBlock`, `lotG`); blocks never overlap (`lotClash`). Friends: 2 x 2 cells of 4 m, house top-right (north-east),
+   so two houses always have one cell between them (Leon 2026-12-14). Pets and
+   decor take one cell, no garden, anywhere (`snap: 1`). Ground note: `texSub` (engine scene.js) must place the patch at
+   (x, y); it once never did, so box repaints (new paths, rising land) landed in the texture's corner.
+   **Main roads** (`lots.js` lotMain*, 2026-12-14): each bridge foot on home land and the camp dock gets a cobbled road
+   (`LOT.main` wide) to the nearest street once that land is owned (`lotHeads`, saved in `state.isle.mainRoads`); door
+   paths (`LOT.path` wide) join the streets and these roads. The plan view also shows placed homes and their yards.
+   **Decor** (`deco.js`): `DECO_KIND` (flowers, pond, grove, picnic, statue) are cards `BLD['deco_<k>']` on the town
+   ring. Buying sets `state.isle.decoPlacing`, so the next plot ring places that piece (`lotWho` returns 'deco');
+   pieces are saved as [kind, i, j] in `state.isle.deco`. After `loopAllDone` every piece is free (sandbox).
    **Market day** (`market.js`): a stall at `MARKET_AT` on the village green opens every 7th morning; its trade cards
    (`mklog` etc., `max: 999`, repeatable) swap spare materials for coins. Seasons stay per island (`zones.js`).
 5. **Friends and wonders** (`loop.js`, `people.js`, `bakery.js`, `village.js`, `hamlets.js`, `walkhome.js`):
@@ -215,6 +252,14 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `lanes.js` | boat courses keep clear of land, bridges and docks |
 | `market.js` | the market stall (h3): shut with a 7-dot sign, open on day 7, trades pay coins |
 | `plot.js` | the home plot in h4: lot cards, a berry bed, gathering, ready again after a sleep |
+| `lots.js` | the plot grid: free 4 m plots glow while a friend waits for a house, pick moves the house, building lays its door path |
+| `homes.js` | home upgrades: ring only by built houses, four levels, hearts, ring follows a moved house, picture build/homes.png |
+| `town.js` | town upgrades: cards once a friend lives here, pieces on land and off roads, more lanterns per level, reload |
+| `pethomes.js` | pet homes: no rings before a pet is found, paw rings, build, path, reload, picture build/pethomes.png |
+| `fields.js` | farm fields: ploughed when owned, cards by unlock, sow, grow a stage per sleep, pick by walking, sow again; picture build/fields.png |
+| `deco.js` | decor on the plot grid (flower bed, pond, grove, picnic, statue): bought at the town ring, placed on a free plot like a home, saved in state.isle.deco; free after the ending |
+| `trial.js` | test states: isle.html?try=<state> (or PIPS_TRY=1 on a published page) sets up a ready-made moment on its own save pip-isle-try, with a picker bottom left |
+| `plan.js` | waiting yard (WAIT_AT on h0: everyone without a home stands there) + overhead plan view (grid over the home land, free plots lit, faces to pick who, tap a plot for a house preview and its dotted path, tick places); grid numbers live in `LOT` (lots.js) |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |
