@@ -787,9 +787,10 @@ function terrainLab() {
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
     if(vista && reach){
-      const d=aspect<1?12:9.1;
-      cam.position.set(0,4.45,3.8+d);cam.lookAt(0,1.43,3.8);
-      scene.fog.near=15;scene.fog.far=33;
+      const portrait=aspect<1,d=portrait?12:9.1;
+      cam.position.set(portrait?-1.35:0,portrait?5.85:4.45,3.8+d);
+      cam.lookAt(0,portrait?1.67:1.43,3.8);
+      scene.fog.near=portrait?23:19;scene.fog.far=portrait?40:36;
     }else if(vista && !terraces.below(p)){
       // Fixed developer vista. Return to the regular camera for cave exploration.
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);

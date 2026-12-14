@@ -35,14 +35,16 @@ function terrainReach(){
   }
   function travel(v,x,z){
     if(onDeck(x,z)) return onDeck(v.x,v.z) || Math.abs(v.z)>=length ? deckY(z):NaN;
-    if(open && Math.abs(z)<length && Math.abs(x)<1.36) return NaN;
+    // If unlocked beside a bridge post, let the player back away.
+    if(open && Math.abs(z)<length && Math.abs(x)<1.36 &&
+       (onDeck(v.x,v.z) || Math.abs(z)<=Math.abs(v.z) && Math.abs(x)<=Math.abs(v.x))) return NaN;
     return wall(x,z)?NaN:field.at(x,z);
   }
   function paint(c,pos,i,x,z,e,n){
     const b=bank(x,z),d=hill(x,z),y=pos.getY(i);
-    const path=(1-smooth(.34,.86,distance(x,z)+.08*Math.sin(z*4)+.065*n))*smooth(3.55,5.25,-z);
+    const path=(1-smooth(.31,.82,distance(x,z)+.08*Math.sin(z*4)+.065*n))*smooth(3.55,5.25,-z);
     c.set('#75ae40').lerp(new T.Color('#acc74f'),.46+.22*Math.sin(1.34*x+z*.73)+.16*Math.cos(z*1.61-x*.9))
-      .lerp(new T.Color('#c99554'),path).multiplyScalar(.92+.09*n);
+      .lerp(new T.Color('#b57a40'),path).multiplyScalar(.92+.09*n);
     if(b<.11 || (z<0 && brook(x,z)<.09)){
       c.lerp(new T.Color(y<-.63?'#175370':'#c48455'),1-smooth(-.13,-.008,y));
       return y<-.63?2:1;
@@ -50,7 +52,7 @@ function terrainReach(){
     const h=y/rise;
     if(Math.abs(d)<.62 && Math.abs(x-1.6)>1.05){
       const rock=smooth(.008,.1,h)*(1-smooth(.82,.95,h))*smooth(1.04,1.5,Math.abs(x-1.6));
-      c.lerp(new T.Color('#cc8956').multiplyScalar(.69+.33*h+.13*Math.sin(x*5+z)+.11*n),rock);
+      c.lerp(new T.Color('#bc7248').multiplyScalar(.63+.27*h+.13*Math.sin(x*5+z)+.11*n),rock);
       if(rock>.45) return 3;
     }
     return path>.5?1:0;
@@ -58,9 +60,9 @@ function terrainReach(){
   function dress(scene,piece,place){
     deck=bridge.build(scene).mesh;
     deck.rotation.y=-Math.PI/2;deck.scale.x=length/bridge.end;deck.visible=false;
-    const trees=[[-4.7,4.2,1.18],[4.68,5.45,1.18],[-2.25,7.53,1.03],[2.46,8.2,1.22],
-      [-7,6,1.35],[7.6,4.7,1.2],[-8,-5.7,1.23],[-5.48,-6.8,1.44],[-3.92,-9.8,1.23],
-      [-7.3,-10.65,1.24],[3.94,-3.42,1.24],[8.46,-3.88,1.1],[5.3,-11.2,1.16],[9.12,-9,1.31]];
+    const trees=[[-4.14,4.12,1.29],[4.68,5.45,1.18],[-2.25,7.53,1.03],[2.46,8.2,1.22],
+      [-7,6,1.35],[7.6,4.7,1.2],[-8,-5.7,1.23],[-5.48,-6.8,1.66],[-3.24,-9.8,1.5],
+      [-7.3,-10.65,1.24],[3.17,-3.51,1.39],[8.46,-3.88,1.1],[5.3,-11.2,1.16],[9.12,-9,1.31]];
     trees.forEach(([x,z,size],i)=>{
       const t=propTree('tree',861+i,1);t.scale.setScalar(size);
       place(t,x,z,.49*size).rotation.y=i*1.41;
@@ -83,21 +85,24 @@ function terrainReach(){
       for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
         const [x,y,z,tint]=sample(i/cols,j/rows);
         p.setXYZ(j*(cols+1)+i,x,y,z);
-        const c=new T.Color('#246d88').lerp(new T.Color('#c0ede1'),tint);
+        const c=new T.Color('#164766').lerp(new T.Color('#bfebe1'),tint);
         colors.push(c.r,c.g,c.b);
       }
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
-      const mesh=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity,side:T.DoubleSide}));
+      const material=islandTint('water',{vertexColors:true,transparent:true,opacity,side:T.DoubleSide});
+      const mesh=new T.Mesh(g,material);
       mesh.receiveShadow=!gfxLow;scene.add(mesh);
     }
     sheet(180,18,(u,v)=>{
       const x=24.6*u-12.3,a=v*2-1;
-      return [x,water,bend(x)+a*(width(x)+.16),.08+.22*a*a+.046*Math.sin(4*a+x*.82)];
+      return [x,water,bend(x)+a*(width(x)+.16),.045+.15*a*a+.034*Math.sin(4*a+x*.82)];
     },.89);
     for(const high of [false,true]) sheet(10,48,(u,v)=>{
-      const z=high?-10.35+v*3.48:-5.86+v*5.2;
-      return [6.55-.13*Math.sin(1.5*z)+(u-.5)*1.57,water+(high?rise:.003),z,.12+.46*Math.abs(u-.5)];
-    },.88);
+      const z=high?-10.35+v*3.48:-5.86+v*4.86;
+      const x=6.55-.13*Math.sin(1.5*z)+(u-.5)*1.57;
+      const merge=high?0:1-smooth(-.015,.36,bank(x,z));
+      return [x,water+(high?rise:.005-.025*merge),z,.055+.29*Math.abs(u-.5)];
+    },.89);
     sheet(24,18,(u,v)=>[6.55+(u-.5)*1.18,water+rise+.02-(rise+.04)*v*v,-6.87+v*1.07,
       .45+.27*hash(Math.round(u*24),12)+.24*smooth(.74,1,v)],.94);
     const n=gfxLow?36:100,g=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(n*6),3);
