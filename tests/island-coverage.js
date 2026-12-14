@@ -86,7 +86,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]:process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -132,7 +132,7 @@ function orient(preset){
  wrap.clientHeight=preset?844:390;
  resize();
  advance(100);
- assert.equal(cam.fov,preset?42:36);
+ assert.equal(cam.fov,36);
 }
 function valleyWalk(x,z,n){lab.goal.set(x,0,z);advance(n);}
 function valleyStart(x,z){lab.home();foot.set(x,field.at(x,z),z);lab.goal.copy(foot);dog.g.position.copy(foot);advance(2);}
@@ -169,7 +169,7 @@ for(let side=0;side<4;side++){
   assert(!lab.sight.obscures(sample.clone().setY(foot.y)));
   assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
   const forward=cam.getWorldDirection(new T.Vector3());
-  const tilt=Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0);
+  const tilt=Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180;
   assert(tilt>=-.001 && tilt<=10*Math.PI/180+.001);
   if(side===2) assert(Math.abs(tilt)<.001);
   if(side===1 || side===3) assert(tilt>9.9*Math.PI/180);
@@ -180,7 +180,7 @@ for(let side=0;side<4;side++){
   lab.view.onclick();advance(1);
   if(side===1 || side===3){
    // Leaving overview starts a gentle lift, even beside a high wall.
-   const first=Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0);
+   const first=Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180;
    assert(first>0 && first<tilt*.12);
   }
  }
@@ -192,7 +192,11 @@ valleyStart(.18,-4.75);
 for(let preset=0;preset<2;preset++){
  orient(preset);
  assert.equal(lab.sight.mix.value,0);
- assert(Math.abs(Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0))<.001);
+ const dist=CURVE_ALT.dist*(preset?1.15:1),rad=CURVE_ALT.pitch*Math.PI/180;
+ const eye=cam.position.clone().sub(foot);
+ assert(Math.abs(eye.y-(.4+dist*Math.sin(rad)))<.001);
+ assert(Math.abs(Math.hypot(eye.x,eye.z)-(dist*Math.cos(rad)-CURVE_ALT.ahead))<.001);
+ assert(Math.abs(Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180)<.001);
 }
 lab.meadow.river.side=savedSide;
 for(let preset=0;preset<2;preset++){
@@ -204,14 +208,41 @@ for(let preset=0;preset<2;preset++){
  valleyWalk(1.86,-9.6,110);
  assert(foot.z< -9.5 && dog.g.position.z< -8 && !roof.visible && lab.falls.found());
  assert.equal(lab.sight.mix.value,0);
+ const lowPoint=foot.clone();
+ valleyWalk(-.64,-9.6,60);assert(foot.x<-.55);
+ valleyWalk(1.86,-9.6,60);
  valleyWalk(3.4,-9,45);assert(v.cave.pool(foot.x,foot.z)>1.08);
- valleyWalk(1.86,-9.6,45);valleyWalk(1.86,-13,70);assert(foot.z> -11.2);
+ valleyWalk(1.86,-9.6,45);valleyWalk(1.86,-14,70);assert(foot.z< -12.6 && foot.z> -13.3);
  valleyWalk(1.86,-4.92,130);valleyWalk(-.32,-4.92,75);valleyWalk(-.32,-3.35,60);
  assert(roof.visible && !roof.material.transparent && lab.falls.sheet.material.opacity>.84);
  assert(!v.cave.inside(foot.x,foot.z) && foot.x<0 && foot.z> -3.4);
+ // The entire route between layers is walkable without a teleport.
+ for(const [x,z] of [[-.87,3],[4,3],[6,1],[9.5,-2.5],[9.5,-10],[1.86,-9.6]]){
+   valleyWalk(x,z,180);
+
+   assert(Math.hypot(foot.x-x,foot.z-z)<.09);
+ }
+ assert(v.cave.onTop(foot) && v.cave.onTop(dog.g.position) && roof.visible && !roof.material.transparent);
+ assert(Math.hypot(lowPoint.x-foot.x,lowPoint.z-foot.z)<.06 && foot.y-lowPoint.y>5.5);
+ assert.equal(lab.sight.mix.value,0);
+ const pick=new T.Raycaster(cam.position,foot.clone().sub(cam.position).normalize()).intersectObject(roof)[0];
+ assert(pick && pick.point.distanceTo(foot)<.05);
+ valleyWalk(1.86,-5,90);assert(v.cave.onTop(foot) && foot.z< -6.8);
+ valleyWalk(1.86,-9.6,90);valleyWalk(9.5,-10,150);valleyWalk(9.5,-2,185);
+ assert(foot.z> -2.1 && foot.y<1 && !v.cave.onTop(foot));
+
 }
 
 lab.play.onclick();
+if(location.search.includes('start=mountain')){
+ let entered=false;
+ for(let i=0;i<1300;i++){
+   lab.tick(.02);
+   if(v.cave.below(foot) && foot.z< -11.8) entered=true;
+ }
+ console.log('Mountain',foot,entered);
+ assert(entered && v.cave.onTop(foot) && Math.hypot(foot.x-1.86,foot.z+9.6)<.13);
+} else {
 let high=false,low=false;
 for(let i=0;i<1650;i++){
  lab.tick(.02);
@@ -232,6 +263,7 @@ assert(Math.abs(foot.x-9)<.1 && foot.y>.3 && field.at(9,4.5)<-1);
 assert(!lab.inland.pearls[3].visible && lab.inland.rings[0].visible);
 lab.floatBtn.onclick();advance(3);assert(lab.inland.rings[0].visible);
 valleyWalk(3.9,4.5,110);lab.floatBtn.onclick();valleyWalk(9,4.5,120);assert(foot.x<6.4);
+}
 console.log('Valley passed',requestedLevel);
 ` : process.argv[3]==='river' ? `
 const lab=window.__farmTest.terrain, {field,river:r,stream,clear}=lab.meadow;

@@ -98,7 +98,9 @@ function terrainScene(meadow) {
     }
     const hollow=valley && z< -5.3 && valley.cave.edge(x,z)<1.34;
     if(hollow) c.set('#695872').lerp(slate,smooth(.66,1.22,valley.cave.edge(x,z))).multiplyScalar(.83+.19*n);
-    col.setXYZ(i,c.r,c.g,c.b); layer[i]=hollow || rock ? 3 : bank || shore>.5 || (valley && valley.radius(x,z)<1.13) ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
+    const trail=valley && valley.cave.ramp(x,z);
+    if(trail) c.set('#dfb477').multiplyScalar(.92+n*.14);
+    col.setXYZ(i,c.r,c.g,c.b); layer[i]=trail ? 1 : hollow || rock ? 3 : bank || shore>.5 || (valley && valley.radius(x,z)<1.13) ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
   }
   geo.setAttribute('color',col); geo.computeVertexNormals();
   // Group by finish without splitting the shared normals or height samples.
@@ -209,7 +211,7 @@ function terrainScene(meadow) {
   const verts=[],colors=[],indices=[];
   for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
-    if(valley && (valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
+    if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
@@ -278,8 +280,7 @@ function terrainLab() {
   const held=new Set();
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
-  const autoFrame=valley && !params.has('camera');
-  if(autoFrame) zoom=+(close=aspect>=1);
+  if(valley) {close=false;zoom=0;}
   const fixed=params.get('camera')==='fixed';
   const valleyTilt=fixed || reduced || params.get('tilt')==='0' ? 0 : 10*Math.PI/180;
   const baseEye=new T.Vector3();
@@ -320,6 +321,7 @@ function terrainLab() {
       }
       if(valley && last===0) valley.spawn(p);
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
+      if(valley && valley.cave.onTop(p)) q.set(p.x,valley.cave.top.at(p.x,p.z+.42),p.z+.42);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
     }
@@ -403,7 +405,7 @@ function terrainLab() {
   }
   if(valley && !params.has('dev')){
     for(const button of [nearBtn,turn,view]) button.style.display='none';
-  } else if(autoFrame) nearBtn.style.display='none';
+  } else if(valley) nearBtn.style.display='none';
   const floatBtn=valley?control('Simring','<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path d="M8 8L12 12M20 20L24 24M8 24L12 20M20 12L24 8"/>',()=>{
     pressed(floatBtn,valley.toggle(p,q));
   }):null;
@@ -444,6 +446,11 @@ function terrainLab() {
         // A floor tap always stays on the lower trail, even through faded planks.
         const highHit=inland && (valley.above(p) || p.y>1.8) && ray.intersectObject(inland.high.mesh)[0];
         const deck=highHit || (footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0]);
+        // The same screen ray can cross both floors. Only the active one accepts taps.
+        if(inland && valley.cave.onTop(p)){
+          const top=ray.intersectObject(inland.chamber.roof)[0];
+          if(top){goal.copy(top.point);pointer=null;return;}
+        }
         const groundHits=ray.intersectObject(ground);
         let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
         if(inland){
@@ -568,7 +575,7 @@ function terrainLab() {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(valley && (valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
+      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
         const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
         q.copy(next);tail=(tail+1)%64; count--;
       }
@@ -578,6 +585,12 @@ function terrainLab() {
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       m.position.copy(v);
+      if(valley && valley.cave.onTop(v)){
+        const sample=valley.cave.top.at;
+        m.position.y+=.022;
+        dir.set(sample(v.x-.12,v.z)-sample(v.x+.12,v.z),.24,sample(v.x,v.z-.12)-sample(v.x,v.z+.12)).normalize();
+        m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
+      }
       if((valley && (valley.above(v)||valley.radius(v.x,v.z)<1)) || (river && river.onDeck(v.x,v.z))){m.position.y+=.022;m.quaternion.identity();continue;}
       if(span && span.above(v)) {
         m.position.y+=.022;
@@ -588,12 +601,10 @@ function terrainLab() {
       dir.set(at(v.x-.12,v.z)-at(v.x+.12,v.z),.24,at(v.x,v.z-.12)-at(v.x,v.z+.12)).normalize();
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
-    focus.lerp(p,1-Math.exp(-dt*9));
+    focus.lerp(p,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
-    if(autoFrame) close=aspect>=1;
-    const portrait=autoFrame && !close;
-    const fov=wide?49:portrait?42:canyon?36:48;
+    const fov=wide?49:canyon?36:48;
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=(valley?34:23)*Math.max(1,1/aspect);
@@ -601,8 +612,9 @@ function terrainLab() {
     } else {
       // Keep north fixed. Orbit up around Pip rather than exposing the
       // underside of the hill or changing the direction of touch controls.
-      zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(portrait?1.02:aspect<1?1.15:1);
+      // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
+      if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
+      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -645,7 +657,7 @@ function terrainLab() {
     }
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
-    shower.visible=rain&&!gfxLow && !(valley && valley.cave.inside(p.x,p.z))&&!reduced;
+    shower.visible=rain&&!gfxLow && !(valley && valley.cave.below(p))&&!reduced;
     if(shower.visible) {
       for(let i=0;i<drops.length;i+=6) {
         const x=p.x+hash(i,85)*22-11,z=p.z+hash(i,88)*20-11;

@@ -168,7 +168,7 @@ function terrainStream(config=null){
     const steps=shallows.length && !reduced ? terrainWakes(scene,level,(z,x)=>bank(x,z)<0?ford(z):0):null;
     function tick(p,time,dt,dogFoot){
       if(steps) steps.tick(p,dogFoot,dt);
-      const within=cave && cave.inside(p.x,p.z);
+      const within=cave && cave.below(p);
       const behind=within || p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
       const target=behind ? .025:1;
       cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));

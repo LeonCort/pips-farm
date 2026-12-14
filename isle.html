@@ -863,7 +863,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214121003">
+<meta name="app-ver" content="20261214122459">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -20584,7 +20584,7 @@ function terrainStream(config=null){
     const steps=shallows.length && !reduced ? terrainWakes(scene,level,(z,x)=>bank(x,z)<0?ford(z):0):null;
     function tick(p,time,dt,dogFoot){
       if(steps) steps.tick(p,dogFoot,dt);
-      const within=cave && cave.inside(p.x,p.z);
+      const within=cave && cave.below(p);
       const behind=within || p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
       const target=behind ? .025:1;
       cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));
@@ -20747,7 +20747,7 @@ function terrainRiver(params,shape=null){
     // left opening clear so the player can find the space behind the sheet.
     for(let i=0;i<13;i++){
       const x=source+(i-6)*.92,z=-6.32+.14*Math.sin(i);
-      if(shape && Math.abs(x-source)<1.76) continue;
+      if(shape && (Math.abs(x-source)<1.76 || x>6.7)) continue;
       const h=shape?Math.max(3.42,field.at(x,z-1)):field.at(x,z-1);
       for(let j=0;j<3;j++){
         const r=.77+.14*hash(i,j);
@@ -20762,7 +20762,7 @@ function terrainRiver(params,shape=null){
         ['#89664e','#996d50','#b47a51','#bf905f'][j],'stone');
     }
     for(const [x,z] of [[-3,-8],[-1,-9],[5,-8],[6,-10],[8,-6],[-5,-4],[9,4],[-7,6]]){
-      if(shape && z< -6 && x>=-1 && x<=6) continue;
+      if(shape && z<= -6) continue;
       if(shape && (x===9 || x===-7)) continue;
       const tree=propTree('pine',Math.floor(560+x*3+z),1);
       tree.scale.setScalar(.68+.33*hash(x,z));place(tree,x,z,.59);
@@ -20814,12 +20814,46 @@ function terrainRiver(params,shape=null){
 // The walkable grid continues through the throat. A separate cap restores the ridge.
 function terrainHollow(cx,front){
   const u=x=>x-cx, d=z=>front-z;
-  const room=(x,z)=>Math.hypot((u(x)-.27)/2.86,(d(z)-3.46)/2.38);
+  const room=(x,z)=>Math.hypot((u(x)-.27)/4.15,(d(z)-4.62)/3.62);
   const pool=(x,z)=>Math.hypot((u(x)-1.51)/.94,(d(z)-3.52)/.97);
-  const neck=(x,z)=>Math.max(Math.abs(u(x))/1.06, (d(z)-1.6)/.65);
+  const neck=(x,z)=>Math.max(Math.abs(u(x))/1.06, (d(z)-1.94)/.78);
   const edge=(x,z)=>Math.min(neck(x,z),room(x,z));
   const inside=(x,z)=>d(z)>0 && edge(x,z)<1.02;
   const approach=(x,z)=>d(z)>-.99 && d(z)<.15 && Math.abs(u(x))<1.46;
+  // The climb is the only link between valley and summit. Both height grids
+  // use the island's quarter-metre diagonal, including where they meet.
+  const top=terrainField(-4.5,-16,66,56,.25,()=>0);
+  const ramp=(x,z)=>(z<=-2.25 && z>=-10.95 && Math.abs(x-9.5)<.93) ||
+    (x>7.5 && x<9.5 && Math.abs(z+10)<.74);
+  const summit=(x,z)=>Math.hypot((u(x)-.27)/3.94,(d(z)-4.62)/3.23);
+  const upper=(x,z)=>summit(x,z)<.94 ||
+    (x>4.1 && x<9.5 && Math.abs(z+10)<1.02) ||
+    (Math.abs(x-9.5)<1.08 && z<=-3 && z> -11.02);
+  const onTop=v=>upper(v.x,v.z) && Math.abs(v.y-top.at(v.x,v.z))<.24;
+  const below=v=>inside(v.x,v.z) && !onTop(v);
+  function traverse(v,x,z){
+    const from=onTop(v),to=upper(x,z);
+    if(!from && !to){
+      if(z< -3 && x>7.3 && x<11.95 && z> -13.6 && top.at(x,z)>1.08) return NaN;
+      return null;
+    }
+    if(!from && below(v)) return null;
+    if(from && to) return top.at(x,z);
+    if(Math.abs(x-9.5)<1.09 && Math.abs(z+3)<.24 && Math.abs(v.z+3)<.24)
+      return to?top.at(x,z):null;
+    return NaN;
+  }
+  function mountain(x,z,y){
+    // Ease up the eastern shoulder, then follow the contour west to the crest.
+    const blend=smooth(-4.5,-2.86,x)*(1-smooth(10.68,12,x))*smooth(-16,-14,z);
+    const climb=smooth(2.85,10,-z);
+    const west=1-smooth(6,8.35,x);
+    const height=4.88+1.63*(1-smooth(1.7,9.5,x))+.12*Math.sin(z*1.7+x*.91);
+    const amount=blend*((1-west)*climb+west*smooth(5.65,7.77,-z));
+    const surface=y+(height-y)*amount;
+    if(z>=-16) top.values[Math.round((z+16)*4)*(top.nx+1)+Math.round((x+4.5)*4)]=surface;
+    return carve(x,z,surface);
+  }
   function travel(v,x,z){
     // Crossing the mountain boundary is only possible through the mouth.
     if(!inside(v.x,v.z) && !inside(x,z)) return null;
@@ -20841,20 +20875,60 @@ function terrainHollow(cx,front){
     function rock(list,x,y,z,w,h,b,color,kind){
       add(list,stoneForm(1,831+list.length,false).scale(w,h,b).translate(cx+x,y,front-z),color,kind);
     }
-    // Overlapping slate slabs, with a continuous moss crown above the entrance.
-    for(let i=0;i<8;i++){
-      const depth=.97+i*.77, width=i===0?1.69:3.58;
-      rock(lid,.22,3.54,depth,width,.81,1.15,'#79605b');
-      rock(lid,.22,4.03,depth,width,.48,1.12,'#8eaf4c','grass');
+    // Cover the carved triangles with an independently pickable upper surface.
+    const geo=new T.PlaneGeometry(16.5,14,top.nx,top.nz).rotateX(-Math.PI/2);
+    const pos=geo.attributes.position,colors=[],ix=geo.index.array,faces=[];
+    const paint=new T.Color(),soil=new T.Color('#e6b76d');
+    for(let i=0;i<pos.count;i++){
+      const x=top.x0+i%(top.nx+1)*top.step,z=top.z0+Math.floor(i/(top.nx+1))*top.step;
+      pos.setXYZ(i,x,top.values[i]+.009,z);
+      const path=segD(x,z,1.86,-9.6,9.5,-10);
+      paint.set('#8bc550').lerp(soil,1-smooth(.39,.89,path))
+        .multiplyScalar(.86+.09*Math.sin(x*2+z)+.18*hash(i,55));
+      colors.push(paint.r,paint.g,paint.b);
     }
+    for(let i=0;i<ix.length;i+=3){
+      const x=pos.getX(ix[i]),z=pos.getZ(ix[i]);
+      if(z<=-6.75 && z>=-15.5 && x>=-4 && x<=8.25) faces.push(ix[i],ix[i+1],ix[i+2]);
+    }
+    geo.setIndex(faces);geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+    const roof=new T.Mesh(geo,islandTint('grass',{vertexColors:true}));scene.add(roof);
+    roof.castShadow=roof.receiveShadow=!gfxLow;
+    // Split the grass lip with a gap where the approach reaches the summit.
+    for(let i=0;i<52;i++){
+      const a=i*Math.PI/26,x=.27+3.99*Math.cos(a),z=4.62+3.38*Math.sin(a);
+      if(x>2.65 && Math.abs(front-z+10)<1.36) continue;
+      const h=top.at(cx+x,front-z),r=.22+.26*hash(i,32);
+      rock(lid,x,h-.05,z,r,.79*r,r*1.2,i%3?'#a4816c':'#896652');
+      if(i%3===0) rock(lid,x,h+r*.55,z,r*.82,.095,r,'#92ba47','grass');
+    }
+    for(let i=0;i<76;i++){
+      const a=i*2.4,r=.42+.42*hash(i,33),x=.27+3.8*r*Math.cos(a),z=4.62+3.16*r*Math.sin(a);
+      if(x>-.6 && Math.abs(z-4.4)<.94) continue;
+      const h=top.at(cx+x,front-z);
+      for(let j=0;j<3;j++)
+        add(lid,new T.ConeGeometry(.056,.18+.14*hash(i,j),4).rotateZ(j*.45-.45)
+          .translate(cx+x+.06*j,h+.084,front-z),'#589940','grass');
+      if(i%3===1) rock(lid,x,h+.19,z,.086,.07,.085,i%2?'#fff5b4':'#ffd36a','petal');
+    }
+    // A small pennant marks the point directly over the crystal trail.
+    const flagY=top.at(cx,-10.65);
+    add(lid,new T.CylinderGeometry(.047,.064,1.94,8).translate(cx,flagY+.96,-10.65),'#885334','wood');
+    add(lid,new T.SphereGeometry(.09,8,6).translate(cx,flagY+1.94,-10.65),'#f8bb43','brass');
+    for(let j=0;j<8;j++) add(lid,new T.BoxGeometry(.111,.57-.058*j,.052)
+      .translate(cx+.08+j*.102,flagY+1.53,-10.65+.08*Math.sin(j*.72)),j<2?'#ffcd55':'#f26338','cloth');
+    // Keep this overhang below the walkable crown.
+    rock(lid,.08,3.38,.67,1.93,.62,.94,'#826153');
+    for(let i=-1;i<=1;i++)
+      rock(lid,i*1.14,3.85,1.18,.98,.79,.78,i?'#886656':'#987565');
     for(const sign of [-1,1]){
       for(let j=0;j<3;j++)
         rock(walls,sign*1.52,.85+j*.76,.69,.52,.65,.82,['#604956','#785767','#936e58'][j]);
       for(let j=0;j<4;j++)
         rock(walls,sign*1.14,.73+j*.19,1.58,.26,.45,.53,'#56475e');
     }
-    for(let i=0;i<26;i++){
-      const angle=i*Math.PI*2/26, x=.27+2.94*Math.cos(angle),z=3.46+2.47*Math.sin(angle);
+    for(let i=0;i<40;i++){
+      const angle=i*Math.PI*2/40, x=.27+4.29*Math.cos(angle),z=4.62+3.76*Math.sin(angle);
       if(z<1.98 && Math.abs(x)<1.42) continue;
       const h=z<2.1?.53:.87+.36*hash(i,6);
       for(let j=0;j<3;j++)
@@ -20872,7 +20946,7 @@ function terrainHollow(cx,front){
       rock(walls,x,at(cx+x,front-z)+.015,z,.21,.048,.15,i%2?'#d59d68':'#edd29b');
     }
     for(let i=0;i<31;i++){
-      const angle=i*2.39,x=.27+2.42*Math.cos(angle),z=3.46+1.93*Math.sin(angle);
+      const angle=i*2.39,x=.27+3.65*Math.cos(angle),z=4.62+3.08*Math.sin(angle);
       if(z<2.22 || x>.51 && z<4.7) continue;
       const r=.055+.21*hash(i,46);
       rock(walls,x,.37,z,r,.79*r,r*1.14,i%3?'#443954':'#58627c');
@@ -20881,7 +20955,7 @@ function terrainHollow(cx,front){
       const a=i*Math.PI/9;
       rock(walls,1.51+.96*Math.cos(a),.34,3.52+.99*Math.sin(a),.15,.095,.15,'#508590');
     }
-    for(const [x,z] of [[-.83,.37],[-1.88,3.36],[1.84,4.83],[-.96,5.08],[2.46,2.55]]){
+    for(const [x,z] of [[-.83,.37],[-3.13,4.15],[2.82,6.52],[-1.32,7.29],[3.57,3.42],[-2.25,2.7],[.37,7.66]]){
       for(let i=-1;i<=1;i++){
         const h=(i===0?.73:.45)*(z<1?.56:1);
         add(gems,new T.OctahedronGeometry(1).scale(.115,h,.13).rotateZ(-i*.37)
@@ -20891,9 +20965,13 @@ function terrainHollow(cx,front){
     islandMix(walls,'stone',scene);
     const crystals=islandMix(gems,'gemstone',scene);
     crystals.material=islandTint('gemstone',{vertexColors:true,emissive:0x146e78});
-    const roof=islandMix(lid,'stone',scene),solid=roof.material,fade=solid.clone();
-    fade.onBeforeCompile=solid.onBeforeCompile;fade.customProgramCacheKey=solid.customProgramCacheKey;
-    fade.transparent=true;fade.depthWrite=false;
+    const trim=islandMix(lid,'stone',scene);
+    const cover=[roof,trim].map(mesh=>{
+      const solid=mesh.material,fade=solid.clone();
+      fade.onBeforeCompile=solid.onBeforeCompile;fade.customProgramCacheKey=solid.customProgramCacheKey;
+      fade.transparent=true;fade.depthWrite=false;
+      return {mesh,solid,fade};
+    });
     const pond=new T.Mesh(new T.CircleGeometry(1,44).rotateX(-Math.PI/2).scale(.95,1,.98),
       islandTint('water',{color:'#1096aa',transparent:true,opacity:.81}));
     pond.position.set(cx+1.51,.279,front-3.52);scene.add(pond);
@@ -20915,15 +20993,17 @@ function terrainHollow(cx,front){
       scene.fog.far+=(distance+5.25-scene.fog.far)*amount;
     }
     function tick(p,dt){
-      const target=inside(p.x,p.z)?1:approach(p.x,p.z)?smooth(-.81,-.12,d(p.z))*(1-smooth(.87,1.4,Math.abs(u(p.x)))):0;
+      const target=below(p)?1:approach(p.x,p.z)?smooth(-.81,-.12,d(p.z))*(1-smooth(.87,1.4,Math.abs(u(p.x)))):0;
       open+=(target-open)*(reduced?1:1-Math.exp(-dt*11));
       if(Math.abs(target-open)<.005) open=target;
-      roof.visible=open<1;roof.material=open===0?solid:fade;fade.opacity=1-open;
+      for(const {mesh,solid,fade} of cover){
+        mesh.visible=open<1;mesh.material=open===0?solid:fade;fade.opacity=1-open;
+      }
       light.intensity=open*2.35;
     }
     return {tick,shade,roof,pond,crystals};
   }
-  return {inside,approach,edge,pool,carve,travel,build};
+  return {top,onTop,below,ramp,traverse,mountain,inside,approach,edge,pool,carve,travel,build};
 }
 /* A continuous walk across the river, lake shelf, high bridge and dry gorge.
    All Y coordinates use ocean level as zero, including the two inland basins. */
@@ -20943,7 +21023,7 @@ function terrainValley(params){
   const wall=(x,z)=>Math.abs(x-cx)-3.08-.18*Math.sin(z*1.35);
   const end=z=>1-smooth(4.6,8.65,z);
   function shape(x,z,y){
-    if(z< -5.3 && x> -2.6 && x<6.4) return cave.carve(x,z,y);
+    if(z< -2 && x>=-4.5 && x<=12) return cave.mountain(x,z,y);
     const r=radius(x,z);
     if(r<1.17){
       const bed=-1.42+1.73*smooth(.37,.68,r)+.23*smooth(.91,1.08,r);
@@ -20981,14 +21061,17 @@ function terrainValley(params){
   const route=[[-.6,-.7],[-.87,3],[3.75,3],[6.36,3],[5.84,4.5],[6.42,6.1],[6,8.94],
     [4,9],[-3.4,9],[-4.3,5],[-4.32,0],[-15.72,0],[-15.72,1.8],[-14.2,5],
     [-13.84,8],[-13.84,8.84],[-10,9.14],[-10,5],[-10,0],[-10,-3.45]];
-  const points=route.map(([x,z])=>new T.Vector3(x,0,z));
+  const mountainRoute=[[-.32,-3.35],[-.32,-4.92],[1.86,-4.92],[1.86,-9.6],
+    [-.42,-10.65],[1.86,-12.1],[1.86,-9.6],[1.86,-4.92],[-.32,-4.92],[-.32,-3.35],
+    [-.87,3],[4,3],[6,1],[9.5,-2.5],[9.5,-10],[1.86,-9.6]];
+  const points=(params.get('start')==='mountain'?mountainRoute:route).map(([x,z])=>new T.Vector3(x,0,z));
   function distance(x,z){
     let d=Infinity;
     for(let i=1;i<route.length;i++){
       if(i===11 && Math.abs(x-cx)<3) continue;
       d=Math.min(d,segD(x,z,...route[i-1],...route[i]));
     }
-    return d;
+    return Math.min(d,segD(x,z,4,3,6,1),segD(x,z,6,1,9.5,-2.5));
   }
   const config=new URLSearchParams('crossing=mixed');
   config.set('side',params.get('side')||'north');
@@ -21001,6 +21084,8 @@ function terrainValley(params){
   let equipped=false;
   const deep=(x,z)=>radius(x,z)<.69;
   function travel(v,x,z){
+    const upper=cave.traverse(v,x,z);
+    if(upper!==null) return upper;
     const passage=cave.travel(v,x,z);
     if(passage!==null) return passage===true ? field.at(x,z) : NaN;
     if(above(v)){
@@ -21016,8 +21101,8 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={cave:[-.32,-3.35],mouth:[1.86,-4.96],hollow:[1.86,-8.7],falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
-    if(spot) p.set(spot[0],field.at(...spot),spot[1]);
+    const spot={summit:[1.86,-9.6],climb:[9.5,-2.5],mountain:[-.32,-3.35],cave:[-.32,-3.35],mouth:[1.86,-4.96],hollow:[1.86,-8.7],falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    if(spot) p.set(spot[0],start==='summit'?cave.top.at(...spot):field.at(...spot),spot[1]);
   }
   function dress(piece,place){
     for(const side of [-1,1]) for(let i=0;i<28;i++){
@@ -21035,6 +21120,12 @@ function terrainValley(params){
     for(const [x,z] of [[-15,-4],[-14.7,-2.5],[-16,3],[-15.7,5],[-5.7,4.5],[-5.5,-3],[-8,10],[-7,11],[11,-1],[13,1],[14,5],[11,9],[8,10]]){
       const tree=propTree('pine',Math.floor(600+x*2+z),1);
       tree.scale.setScalar(.68+.33*hash(x,z));place(tree,x,z,.55);
+    }
+    // Trail markers continue around the turn above the eastern climb.
+    for(const [x,z] of [[7.68,-2.18],[10.45,-4.3],[8.49,-7.3],[10.39,-10.64]]){
+      const y=field.at(x,z);
+      for(let j=0;j<3;j++) piece(stoneForm(.29-.055*j,962+j,false)
+        .scale(1,.52,1).translate(x,y+.09+j*.205,z),j===2?'#f2ba57':'#9a7354','stone');
     }
     // Three cairns lead back up the walkable gradient.
     for(const [x,z] of [[-11.4,5],[-11.4,7],[-11.4,8.85]]){
@@ -21381,7 +21472,9 @@ function terrainScene(meadow) {
     }
     const hollow=valley && z< -5.3 && valley.cave.edge(x,z)<1.34;
     if(hollow) c.set('#695872').lerp(slate,smooth(.66,1.22,valley.cave.edge(x,z))).multiplyScalar(.83+.19*n);
-    col.setXYZ(i,c.r,c.g,c.b); layer[i]=hollow || rock ? 3 : bank || shore>.5 || (valley && valley.radius(x,z)<1.13) ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
+    const trail=valley && valley.cave.ramp(x,z);
+    if(trail) c.set('#dfb477').multiplyScalar(.92+n*.14);
+    col.setXYZ(i,c.r,c.g,c.b); layer[i]=trail ? 1 : hollow || rock ? 3 : bank || shore>.5 || (valley && valley.radius(x,z)<1.13) ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
   }
   geo.setAttribute('color',col); geo.computeVertexNormals();
   // Group by finish without splitting the shared normals or height samples.
@@ -21492,7 +21585,7 @@ function terrainScene(meadow) {
   const verts=[],colors=[],indices=[];
   for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
-    if(valley && (valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
+    if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
@@ -21561,8 +21654,7 @@ function terrainLab() {
   const held=new Set();
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
-  const autoFrame=valley && !params.has('camera');
-  if(autoFrame) zoom=+(close=aspect>=1);
+  if(valley) {close=false;zoom=0;}
   const fixed=params.get('camera')==='fixed';
   const valleyTilt=fixed || reduced || params.get('tilt')==='0' ? 0 : 10*Math.PI/180;
   const baseEye=new T.Vector3();
@@ -21603,6 +21695,7 @@ function terrainLab() {
       }
       if(valley && last===0) valley.spawn(p);
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
+      if(valley && valley.cave.onTop(p)) q.set(p.x,valley.cave.top.at(p.x,p.z+.42),p.z+.42);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
     }
@@ -21686,7 +21779,7 @@ function terrainLab() {
   }
   if(valley && !params.has('dev')){
     for(const button of [nearBtn,turn,view]) button.style.display='none';
-  } else if(autoFrame) nearBtn.style.display='none';
+  } else if(valley) nearBtn.style.display='none';
   const floatBtn=valley?control('Simring','<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path d="M8 8L12 12M20 20L24 24M8 24L12 20M20 12L24 8"/>',()=>{
     pressed(floatBtn,valley.toggle(p,q));
   }):null;
@@ -21727,6 +21820,11 @@ function terrainLab() {
         // A floor tap always stays on the lower trail, even through faded planks.
         const highHit=inland && (valley.above(p) || p.y>1.8) && ray.intersectObject(inland.high.mesh)[0];
         const deck=highHit || (footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0]);
+        // The same screen ray can cross both floors. Only the active one accepts taps.
+        if(inland && valley.cave.onTop(p)){
+          const top=ray.intersectObject(inland.chamber.roof)[0];
+          if(top){goal.copy(top.point);pointer=null;return;}
+        }
         const groundHits=ray.intersectObject(ground);
         let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
         if(inland){
@@ -21851,7 +21949,7 @@ function terrainLab() {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(valley && (valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
+      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
         const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
         q.copy(next);tail=(tail+1)%64; count--;
       }
@@ -21861,6 +21959,12 @@ function terrainLab() {
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       m.position.copy(v);
+      if(valley && valley.cave.onTop(v)){
+        const sample=valley.cave.top.at;
+        m.position.y+=.022;
+        dir.set(sample(v.x-.12,v.z)-sample(v.x+.12,v.z),.24,sample(v.x,v.z-.12)-sample(v.x,v.z+.12)).normalize();
+        m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
+      }
       if((valley && (valley.above(v)||valley.radius(v.x,v.z)<1)) || (river && river.onDeck(v.x,v.z))){m.position.y+=.022;m.quaternion.identity();continue;}
       if(span && span.above(v)) {
         m.position.y+=.022;
@@ -21871,12 +21975,10 @@ function terrainLab() {
       dir.set(at(v.x-.12,v.z)-at(v.x+.12,v.z),.24,at(v.x,v.z-.12)-at(v.x,v.z+.12)).normalize();
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
-    focus.lerp(p,1-Math.exp(-dt*9));
+    focus.lerp(p,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
-    if(autoFrame) close=aspect>=1;
-    const portrait=autoFrame && !close;
-    const fov=wide?49:portrait?42:canyon?36:48;
+    const fov=wide?49:canyon?36:48;
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=(valley?34:23)*Math.max(1,1/aspect);
@@ -21884,8 +21986,9 @@ function terrainLab() {
     } else {
       // Keep north fixed. Orbit up around Pip rather than exposing the
       // underside of the hill or changing the direction of touch controls.
-      zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(portrait?1.02:aspect<1?1.15:1);
+      // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
+      if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
+      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -21928,7 +22031,7 @@ function terrainLab() {
     }
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
-    shower.visible=rain&&!gfxLow && !(valley && valley.cave.inside(p.x,p.z))&&!reduced;
+    shower.visible=rain&&!gfxLow && !(valley && valley.cave.below(p))&&!reduced;
     if(shower.visible) {
       for(let i=0;i<drops.length;i+=6) {
         const x=p.x+hash(i,85)*22-11,z=p.z+hash(i,88)*20-11;

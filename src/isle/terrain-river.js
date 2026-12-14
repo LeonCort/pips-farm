@@ -83,7 +83,7 @@ function terrainRiver(params,shape=null){
     // left opening clear so the player can find the space behind the sheet.
     for(let i=0;i<13;i++){
       const x=source+(i-6)*.92,z=-6.32+.14*Math.sin(i);
-      if(shape && Math.abs(x-source)<1.76) continue;
+      if(shape && (Math.abs(x-source)<1.76 || x>6.7)) continue;
       const h=shape?Math.max(3.42,field.at(x,z-1)):field.at(x,z-1);
       for(let j=0;j<3;j++){
         const r=.77+.14*hash(i,j);
@@ -98,7 +98,7 @@ function terrainRiver(params,shape=null){
         ['#89664e','#996d50','#b47a51','#bf905f'][j],'stone');
     }
     for(const [x,z] of [[-3,-8],[-1,-9],[5,-8],[6,-10],[8,-6],[-5,-4],[9,4],[-7,6]]){
-      if(shape && z< -6 && x>=-1 && x<=6) continue;
+      if(shape && z<= -6) continue;
       if(shape && (x===9 || x===-7)) continue;
       const tree=propTree('pine',Math.floor(560+x*3+z),1);
       tree.scale.setScalar(.68+.33*hash(x,z));place(tree,x,z,.59);

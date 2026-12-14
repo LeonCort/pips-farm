@@ -16,7 +16,7 @@ function terrainValley(params){
   const wall=(x,z)=>Math.abs(x-cx)-3.08-.18*Math.sin(z*1.35);
   const end=z=>1-smooth(4.6,8.65,z);
   function shape(x,z,y){
-    if(z< -5.3 && x> -2.6 && x<6.4) return cave.carve(x,z,y);
+    if(z< -2 && x>=-4.5 && x<=12) return cave.mountain(x,z,y);
     const r=radius(x,z);
     if(r<1.17){
       const bed=-1.42+1.73*smooth(.37,.68,r)+.23*smooth(.91,1.08,r);
@@ -54,14 +54,17 @@ function terrainValley(params){
   const route=[[-.6,-.7],[-.87,3],[3.75,3],[6.36,3],[5.84,4.5],[6.42,6.1],[6,8.94],
     [4,9],[-3.4,9],[-4.3,5],[-4.32,0],[-15.72,0],[-15.72,1.8],[-14.2,5],
     [-13.84,8],[-13.84,8.84],[-10,9.14],[-10,5],[-10,0],[-10,-3.45]];
-  const points=route.map(([x,z])=>new T.Vector3(x,0,z));
+  const mountainRoute=[[-.32,-3.35],[-.32,-4.92],[1.86,-4.92],[1.86,-9.6],
+    [-.42,-10.65],[1.86,-12.1],[1.86,-9.6],[1.86,-4.92],[-.32,-4.92],[-.32,-3.35],
+    [-.87,3],[4,3],[6,1],[9.5,-2.5],[9.5,-10],[1.86,-9.6]];
+  const points=(params.get('start')==='mountain'?mountainRoute:route).map(([x,z])=>new T.Vector3(x,0,z));
   function distance(x,z){
     let d=Infinity;
     for(let i=1;i<route.length;i++){
       if(i===11 && Math.abs(x-cx)<3) continue;
       d=Math.min(d,segD(x,z,...route[i-1],...route[i]));
     }
-    return d;
+    return Math.min(d,segD(x,z,4,3,6,1),segD(x,z,6,1,9.5,-2.5));
   }
   const config=new URLSearchParams('crossing=mixed');
   config.set('side',params.get('side')||'north');
@@ -74,6 +77,8 @@ function terrainValley(params){
   let equipped=false;
   const deep=(x,z)=>radius(x,z)<.69;
   function travel(v,x,z){
+    const upper=cave.traverse(v,x,z);
+    if(upper!==null) return upper;
     const passage=cave.travel(v,x,z);
     if(passage!==null) return passage===true ? field.at(x,z) : NaN;
     if(above(v)){
@@ -89,8 +94,8 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={cave:[-.32,-3.35],mouth:[1.86,-4.96],hollow:[1.86,-8.7],falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
-    if(spot) p.set(spot[0],field.at(...spot),spot[1]);
+    const spot={summit:[1.86,-9.6],climb:[9.5,-2.5],mountain:[-.32,-3.35],cave:[-.32,-3.35],mouth:[1.86,-4.96],hollow:[1.86,-8.7],falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    if(spot) p.set(spot[0],start==='summit'?cave.top.at(...spot):field.at(...spot),spot[1]);
   }
   function dress(piece,place){
     for(const side of [-1,1]) for(let i=0;i<28;i++){
@@ -108,6 +113,12 @@ function terrainValley(params){
     for(const [x,z] of [[-15,-4],[-14.7,-2.5],[-16,3],[-15.7,5],[-5.7,4.5],[-5.5,-3],[-8,10],[-7,11],[11,-1],[13,1],[14,5],[11,9],[8,10]]){
       const tree=propTree('pine',Math.floor(600+x*2+z),1);
       tree.scale.setScalar(.68+.33*hash(x,z));place(tree,x,z,.55);
+    }
+    // Trail markers continue around the turn above the eastern climb.
+    for(const [x,z] of [[7.68,-2.18],[10.45,-4.3],[8.49,-7.3],[10.39,-10.64]]){
+      const y=field.at(x,z);
+      for(let j=0;j<3;j++) piece(stoneForm(.29-.055*j,962+j,false)
+        .scale(1,.52,1).translate(x,y+.09+j*.205,z),j===2?'#f2ba57':'#9a7354','stone');
     }
     // Three cairns lead back up the walkable gradient.
     for(const [x,z] of [[-11.4,5],[-11.4,7],[-11.4,8.85]]){
