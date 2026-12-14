@@ -223,6 +223,7 @@ function terrainScene(meadow) {
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
     if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
+    if(meadow.discovery && meadow.headwater(x,z)) continue;
     if(meadow.terraces && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
@@ -785,8 +786,8 @@ function terrainLab() {
     }
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
-      const d=(valley?34:23)*Math.max(1,1/aspect);
-      cam.position.set(sx()*d*.68,d,sz()*d*.68);cam.lookAt(0,1,0);scene.fog.near=d;scene.fog.far=d+35;
+      const d=discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
+      cam.position.set(sx()*d*.68,d,sz()*d*.68);cam.lookAt(0,1,discovery?2.3:0);scene.fog.near=d;scene.fog.far=d+35;
     } else {
       // Keep north fixed. Orbit up around Pip rather than exposing the
       // underside of the hill or changing the direction of touch controls.

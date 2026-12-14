@@ -40,15 +40,22 @@ function terrainDiscovery(){
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
-    for(let i=0;i<9;i++){
-      const cx=-19+4.9*i,cz=-17.4-2*hash(i,8),height=6+5*hash(i,14);
+    for(let i=0;i<8;i++){
+      const cx=-23+6.6*i,cz=-23-6*hash(i,8),height=5+7*hash(i,14);
+      const width=6.7+3.1*hash(i,23),lean=6*hash(i,84)-3;
       const g=new T.PlaneGeometry(1,1,24,10),p=g.attributes.position;
       for(let j=0;j<=10;j++) for(let k=0;k<=24;k++){
-        const a=-k*Math.PI/12,t=j/10,r=5.8*Math.pow(t,.68)*(1+.09*Math.sin(5*a+i)+.06*Math.cos(3*a+4*t));
-        p.setXYZ(j*25+k,cx+r*Math.cos(a)+1.2*(1-t),height-(height+1.6)*t,cz+r*Math.sin(a));
+        const a=-k*Math.PI/12,t=j/10,r=width*Math.pow(t,.52)*(1+.09*Math.sin(5*a+i)+.06*Math.cos(3*a+4*t));
+        p.setXYZ(j*25+k,cx+r*Math.cos(a)+lean*(1-t),height-(height+1.6)*t,cz+.72*r*Math.sin(a));
       }
       g.computeVertexNormals();
-      piece(g,(x,y,z)=>new T.Color('#366c62').lerp(new T.Color('#92b88a'),smooth(0,height,y)),'stone');
+      piece(g,(x,y,z)=>new T.Color('#325b65').lerp(new T.Color('#779e9a'),smooth(0,height,y)),'stone');
+    }
+    // A small echo of the cave crystals is visible through the falling water.
+    for(const side of [-1,1]) for(let i=0;i<3;i++){
+      const x=2+side*(.83+i*.12),z=-.86+i*.16;
+      piece(new T.OctahedronGeometry(.11).scale(1,2.1-.4*i,1).rotateZ(side*.25)
+        .translate(x,field.at(x,z)+.15,z),'#54e6de','gemstone');
     }
     for(let i=0;i<35;i++){
       const a=i*2.4,x=5.05+1.52*Math.cos(a),z=7.56+1.17*Math.sin(a);
@@ -66,6 +73,7 @@ function terrainDiscovery(){
       let y=field.at(x,z);
       if(inside && z< -1.32) y=m.floor(x,z);
       else if(m.onDeck(x,z)) y=m.deckY(z);
+      else if(m.headwater(x,z)) y=Math.max(y,m.water+terrainLevelY(x>0?4:2));
       else if(z>-.9 && z<5.2) y=Math.max(y,m.water);
       return hit.y+curveDrop(x,z)-y;
     }

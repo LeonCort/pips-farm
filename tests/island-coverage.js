@@ -147,6 +147,11 @@ for(const portrait of [true,false]){
  for(const point of [...m.points].reverse()){
    lab.goal.copy(point);advance(150);
    assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+   if(point.z===-5.7 || point.z===7.56 || point.z===-4.85){
+     const target=foot.clone();target.y-=curveDrop(foot.x,foot.z);
+     const hit=m.pick(new T.Ray(cam.position.clone(),target.sub(cam.position).normalize()),foot);
+     assert(hit && Math.hypot(hit.x-foot.x,hit.z-foot.z)<.01,JSON.stringify({hit,foot}));
+   }
  }
  lab.skyBtn.onclick();
 }

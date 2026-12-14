@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214135533">
+<meta name="app-ver" content="20261214135807">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -21722,6 +21722,7 @@ function terrainTerraces(discovery=false){
   function feeder(f,x,z){
     return Math.hypot(x-f.x,Math.max(0,-5-z))-(f.w+.12*Math.sin(2*(z-front)));
   }
+  const headwater=(x,z)=>z<front && feeder(falls[+(x>0)],x,z)<.24;
   function distance(x,z){
     return Math.min(discovery?segD(x,z,0,7.56,4.8,7.56):100,segD(x,z,0,10,0,.24),segD(x,z,0,5.25,-5,5.25),segD(x,z,-5,5.25,-5,-8.25),
       segD(x,z,-5,-8.25,2,-8.25),segD(x,z,2,-8.25,4.4,-7.7),segD(x,z,4.4,-7.7,4.4,-4.85),
@@ -21736,7 +21737,8 @@ function terrainTerraces(discovery=false){
       // The meadow sits above sea level, so the hollow can drop one
       // complete tier without the ocean intersecting its floor.
       const hollow=Math.hypot((x-4.8)/3.65,(z-7.56)/2.16);
-      y+=(2-tier-y)*(1-smooth(.34,1,hollow));
+      const rim=.74*(1-smooth(.78,1.14,hollow))*smooth(.4,.78,hollow)*smooth(3.1,4.7,x);
+      y+=rim+(2-tier-y)*(1-smooth(.34,1,hollow));
     }
     y+=ramp(a,x+5)*tier*(1+ramp(b,z+8.25));
     y+=(discovery?.075:.15)*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
@@ -21750,9 +21752,9 @@ function terrainTerraces(discovery=false){
       const side=Math.abs(x-f.x)-(.58*f.w+.11*Math.cos(3*z));
       const d=Math.min(bank(x,z),z<channel(x)?Math.min(pool-1,side):100);
       const shallow=Math.max(1-smooth(.79,1.65,ford(x)+.13*Math.sin(5*z+x)+.09*Math.sin(8*x-3*z)),x>0?1-smooth(.5,1.2,z):0);
-      if(discovery && z>1 && z<5.4){
+      if(discovery && z>1){
         const lip=(1-smooth(.06,.46,d))*smooth(-.02,.16,d);
-        y+=.29*lip*(1-shallow)*smooth(1.05,1.66,Math.abs(x));
+        y+=.29*lip*(1-shallow);
       }
       const bed=water-.16-.87*(1-shallow)*(1-smooth(-.59,0,d));
       y+=(bed-y)*(1-smooth(-.14,.36,d))*smooth(front+.42,front+.76,z);
@@ -21839,7 +21841,7 @@ function terrainTerraces(discovery=false){
       plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
       for(let i=0;i<n*4 && plants.count<n;i++){
         const x=18*hash(i,type.length)-9,z=20*hash(i,type.charCodeAt(1))-11;
-        if(wall(x,z)|| (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
+        if(wall(x,z)|| (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
       scene.add(plants);
@@ -21930,7 +21932,7 @@ function terrainTerraces(discovery=false){
     if(steps) steps.tick(p,q,dt);
     clock(time,open);
   }
-  return {terraces:true,hybrid:true,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
+  return {terraces:true,hybrid:true,headwater,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
     get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
@@ -22298,15 +22300,22 @@ function terrainDiscovery(){
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
-    for(let i=0;i<9;i++){
-      const cx=-19+4.9*i,cz=-17.4-2*hash(i,8),height=6+5*hash(i,14);
+    for(let i=0;i<8;i++){
+      const cx=-23+6.6*i,cz=-23-6*hash(i,8),height=5+7*hash(i,14);
+      const width=6.7+3.1*hash(i,23),lean=6*hash(i,84)-3;
       const g=new T.PlaneGeometry(1,1,24,10),p=g.attributes.position;
       for(let j=0;j<=10;j++) for(let k=0;k<=24;k++){
-        const a=-k*Math.PI/12,t=j/10,r=5.8*Math.pow(t,.68)*(1+.09*Math.sin(5*a+i)+.06*Math.cos(3*a+4*t));
-        p.setXYZ(j*25+k,cx+r*Math.cos(a)+1.2*(1-t),height-(height+1.6)*t,cz+r*Math.sin(a));
+        const a=-k*Math.PI/12,t=j/10,r=width*Math.pow(t,.52)*(1+.09*Math.sin(5*a+i)+.06*Math.cos(3*a+4*t));
+        p.setXYZ(j*25+k,cx+r*Math.cos(a)+lean*(1-t),height-(height+1.6)*t,cz+.72*r*Math.sin(a));
       }
       g.computeVertexNormals();
-      piece(g,(x,y,z)=>new T.Color('#366c62').lerp(new T.Color('#92b88a'),smooth(0,height,y)),'stone');
+      piece(g,(x,y,z)=>new T.Color('#325b65').lerp(new T.Color('#779e9a'),smooth(0,height,y)),'stone');
+    }
+    // A small echo of the cave crystals is visible through the falling water.
+    for(const side of [-1,1]) for(let i=0;i<3;i++){
+      const x=2+side*(.83+i*.12),z=-.86+i*.16;
+      piece(new T.OctahedronGeometry(.11).scale(1,2.1-.4*i,1).rotateZ(side*.25)
+        .translate(x,field.at(x,z)+.15,z),'#54e6de','gemstone');
     }
     for(let i=0;i<35;i++){
       const a=i*2.4,x=5.05+1.52*Math.cos(a),z=7.56+1.17*Math.sin(a);
@@ -22324,6 +22333,7 @@ function terrainDiscovery(){
       let y=field.at(x,z);
       if(inside && z< -1.32) y=m.floor(x,z);
       else if(m.onDeck(x,z)) y=m.deckY(z);
+      else if(m.headwater(x,z)) y=Math.max(y,m.water+terrainLevelY(x>0?4:2));
       else if(z>-.9 && z<5.2) y=Math.max(y,m.water);
       return hit.y+curveDrop(x,z)-y;
     }
@@ -22566,6 +22576,7 @@ function terrainScene(meadow) {
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
     if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
+    if(meadow.discovery && meadow.headwater(x,z)) continue;
     if(meadow.terraces && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
@@ -23128,8 +23139,8 @@ function terrainLab() {
     }
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
-      const d=(valley?34:23)*Math.max(1,1/aspect);
-      cam.position.set(sx()*d*.68,d,sz()*d*.68);cam.lookAt(0,1,0);scene.fog.near=d;scene.fog.far=d+35;
+      const d=discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
+      cam.position.set(sx()*d*.68,d,sz()*d*.68);cam.lookAt(0,1,discovery?2.3:0);scene.fog.near=d;scene.fog.far=d+35;
     } else {
       // Keep north fixed. Orbit up around Pip rather than exposing the
       // underside of the hill or changing the direction of touch controls.

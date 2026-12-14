@@ -17,6 +17,7 @@ function terrainTerraces(discovery=false){
   function feeder(f,x,z){
     return Math.hypot(x-f.x,Math.max(0,-5-z))-(f.w+.12*Math.sin(2*(z-front)));
   }
+  const headwater=(x,z)=>z<front && feeder(falls[+(x>0)],x,z)<.24;
   function distance(x,z){
     return Math.min(discovery?segD(x,z,0,7.56,4.8,7.56):100,segD(x,z,0,10,0,.24),segD(x,z,0,5.25,-5,5.25),segD(x,z,-5,5.25,-5,-8.25),
       segD(x,z,-5,-8.25,2,-8.25),segD(x,z,2,-8.25,4.4,-7.7),segD(x,z,4.4,-7.7,4.4,-4.85),
@@ -31,7 +32,8 @@ function terrainTerraces(discovery=false){
       // The meadow sits above sea level, so the hollow can drop one
       // complete tier without the ocean intersecting its floor.
       const hollow=Math.hypot((x-4.8)/3.65,(z-7.56)/2.16);
-      y+=(2-tier-y)*(1-smooth(.34,1,hollow));
+      const rim=.74*(1-smooth(.78,1.14,hollow))*smooth(.4,.78,hollow)*smooth(3.1,4.7,x);
+      y+=rim+(2-tier-y)*(1-smooth(.34,1,hollow));
     }
     y+=ramp(a,x+5)*tier*(1+ramp(b,z+8.25));
     y+=(discovery?.075:.15)*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
@@ -45,9 +47,9 @@ function terrainTerraces(discovery=false){
       const side=Math.abs(x-f.x)-(.58*f.w+.11*Math.cos(3*z));
       const d=Math.min(bank(x,z),z<channel(x)?Math.min(pool-1,side):100);
       const shallow=Math.max(1-smooth(.79,1.65,ford(x)+.13*Math.sin(5*z+x)+.09*Math.sin(8*x-3*z)),x>0?1-smooth(.5,1.2,z):0);
-      if(discovery && z>1 && z<5.4){
+      if(discovery && z>1){
         const lip=(1-smooth(.06,.46,d))*smooth(-.02,.16,d);
-        y+=.29*lip*(1-shallow)*smooth(1.05,1.66,Math.abs(x));
+        y+=.29*lip*(1-shallow);
       }
       const bed=water-.16-.87*(1-shallow)*(1-smooth(-.59,0,d));
       y+=(bed-y)*(1-smooth(-.14,.36,d))*smooth(front+.42,front+.76,z);
@@ -134,7 +136,7 @@ function terrainTerraces(discovery=false){
       plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
       for(let i=0;i<n*4 && plants.count<n;i++){
         const x=18*hash(i,type.length)-9,z=20*hash(i,type.charCodeAt(1))-11;
-        if(wall(x,z)|| (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
+        if(wall(x,z)|| (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
       scene.add(plants);
@@ -225,7 +227,7 @@ function terrainTerraces(discovery=false){
     if(steps) steps.tick(p,q,dt);
     clock(time,open);
   }
-  return {terraces:true,hybrid:true,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
+  return {terraces:true,hybrid:true,headwater,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
     get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
