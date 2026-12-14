@@ -33,6 +33,10 @@ Consequences:
 
 ## Island materials (required for every contributor)
 
+Read the [Island visual roadmap](docs/ISLAND-VISUAL-ROADMAP.md) before changing visuals, shared engine
+interfaces or map assets. Coordinate gameplay state and placement with the gameplay stream. Keep asset
+builders reusable across maps and defer terrain elevation until the planned map reset.
+
 If your branch predates [PR #106](https://github.com/LeonCort/pips-farm/pull/106), check its status and
 coordinate with that work before editing Island visuals. Bring the system into your branch before shipping.
 After integrating parallel changes, rebuild and rerun the audits on the combined result.
