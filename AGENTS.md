@@ -196,6 +196,9 @@ loading until PR #89 fixed it.
 - New upgrade spots on the island open their card with `bldOpen(keys, [x, z])` (`src/isle/build.js`) so it closes when
   Pip walks away.
 - Keep the start square (`h0`) sparse; decor goes on the streets and the village green.
+- **Village placement** (homes for friends, pets, decor): the player places every home from the waiting yard's plan
+  view; one 4 m grid; a friend's home is a 2 x 2 block with the house top-right, blocks never overlap; every house gets
+  a door path. Full rules: [docs/VILLAGE-PLACEMENT.md](docs/VILLAGE-PLACEMENT.md). Sizes only in `LOT` (`src/isle/lots.js`).
 - It must run smoothly on an iPad: watch draw calls and triangles, merge meshes, spread heavy work over frames
   (`jobAdd` in `src/isle/jobs.js`).
 
