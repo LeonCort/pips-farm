@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214080309">
+<meta name="app-ver" content="20261214100321">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2291,7 +2291,7 @@ const islandFinishes={
   cloth:islandProfile(islandPaint,{rough:.91,fibre:1,depth:.39,contrast:.68,grain:2,absorb:.23,gloss:.06}),
   wood:islandProfile(islandPaint,{rough:.63,depth:.57,contrast:1.75,grain:0,absorb:.22,gloss:.24}),
   metal:islandProfile(islandPaint,{rough:.28,metal:.67,depth:.32,contrast:.64,grain:3,absorb:.02,gloss:.09}),
-  stone:islandProfile(islandPaint,{rough:.8,depth:.61,contrast:1.32,grain:1,absorb:.26,gloss:.46})
+  stone:islandProfile(islandPaint,{rough:.8,depth:.61,contrast:1.32,grain:1,absorb:.26,gloss:.46,saturatedRough:.19})
 };
 const islandProfiles={...islandFinishes,paint:islandPaint,
   bark:islandProfile(islandFinishes.wood,{rough:.86,depth:.84,scale:.71,gloss:.19}),
@@ -2812,10 +2812,10 @@ function palmBuild(s, tier, W, C, SH) {
   for (let f = 0; f < nF; f++) {
     const age = f < 3 ? 0 : f < nF - 2 ? 1 : 2; /* 0 young, 1 middle, 2 old */
     const a = (age === 0 ? f * 2.1 : f * 2.39996) + hash(s, f + 51) * 0.5 + ph, ux = Math.cos(a), uz = Math.sin(a);
-    const L = (age === 0 ? 0.62 : age === 1 ? 1.02 : 0.92) * (0.88 + hash(s, f + 52) * 0.26), e0 = age === 0 ? 1.05 : age === 1 ? 0.62 + hash(s, f + 53) * 0.3 : 0.05 + hash(s, f + 53) * 0.15;
-    const droop = age === 0 ? 0.25 : age === 1 ? 0.95 : 1.25, twist = (hash(s, f + 54) - 0.5) * 0.5;
+    const L = (age === 0 ? 0.62 : age === 1 ? 1.14 : 0.95) * (0.88 + hash(s, f + 52) * 0.26), e0 = age === 0 ? 1.05 : age === 1 ? 0.62 + hash(s, f + 53) * 0.3 : 0.05 + hash(s, f + 53) * 0.15;
+    const droop = age === 0 ? 0.25 : age === 1 ? 1.15 : 1.28, twist = (hash(s, f + 54) - 0.5) * 0.5;
     const rach = (t) => { const r = L * t * Math.cos(e0), y = L * (Math.sin(e0) * t - droop * t * t * 0.62); return [top[0] + ux * r, top[1] + 0.02 + y, top[2] + uz * r]; };
-    const nL = low ? 6 : 12, wid = (age === 0 ? 0.18 : 0.29) * L;
+    const nL = low ? 6 : 12, wid = (age === 0 ? 0.18 : 0.32) * L;
     const baseCol = age === 0 ? youngC : age === 2 ? oldC : green, tipCol = age === 2 ? oldTip : tipC;
     for (let k = 0; k < nL; k++) {
       const t0 = 0.14 + 0.86 * k / nL, t1 = 0.14 + 0.86 * (k + 0.92) / nL, tm = (t0 + t1) / 2;
@@ -2827,11 +2827,14 @@ function palmBuild(s, tier, W, C, SH) {
         const fold = (age === 0 ? 0.55 : 0.4) * len, sag = (0.35 + 0.3 * tm) * len;
         /* the tip of the leaflet: out to the side, forward along the frond, down past the fold (the ridge stays up) */
         const fw = 0.5 * len * Math.cos(twist), Tp = [M[0] + sx * len + ux * fw, M[1] - sag, M[2] + sz * len + uz * fw];
-        const Md = [(A[0] + Tp[0]) / 2 + sx * 0.012, (A[1] + Tp[1]) / 2 + fold * 0.18, (A[2] + Tp[2]) / 2 + sz * 0.012]; /* the crease along the leaflet */
+        // A broad shoulder and a tapered tip. Match winding on both sides of the stem.
+        const Md = [B[0]+(Tp[0]-A[0])*.58, B[1]+(Tp[1]-A[1])*.58+fold*.36, B[2]+(Tp[2]-A[2])*.58];
         const q = clamp(tm * 1.1 + (hash(f, k + 7) - 0.5) * 0.2, 0, 1);
         c1.copy(baseCol).lerp(tipCol, q * q * (age === 0 ? 0.45 : 0.62)); c1.multiplyScalar(0.9 + 0.18 * hash(s + f, k + side)); const top1 = c1.clone();
         c2.copy(under).lerp(baseCol, 0.18 + 0.2 * q); const bot = c2.clone();
-        tri(A, Md, Tp, top1, bot); tri(Md, B, Tp, top1.clone().multiplyScalar(0.9), bot);
+        const ridge = top1.clone().multiplyScalar(.87);
+        if (side > 0) { tri(A, Tp, Md, top1, bot); tri(A, Md, B, ridge, bot); }
+        else { tri(A, Md, Tp, top1, bot); tri(A, B, Md, ridge, bot); }
       }
       /* the rachis itself: a thin folded ridge */
       const Rw = 0.012 * (1 - tm * 0.7); tri([A[0] - uz * Rw, A[1], A[2] + ux * Rw], [B[0], B[1] + 0.008, B[2]], [A[0] + uz * Rw, A[1], A[2] - ux * Rw], c1.copy(baseCol).multiplyScalar(0.85).clone(), under.clone());
@@ -5478,6 +5481,7 @@ function caveBuild() { mineBuild(); }
 function mineLake() {
   const e = mineS().lake ? 1 : CV.drain, s = e * e * (3 - 2 * e), K = MINE_LAKE; if (!CV.water) return;
   CV.water.visible = e < 1; CV.water.position.y = 0.18 - s * 0.1; CV.water.scale.setScalar(Math.max(0.05, 1 - s * 0.82)); CV.water.material.opacity = 0.78 * (1 - s * s);
+  if (stonePass) stonePlace(stoneLake, K.x, CV.water.position.y, K.z, K.r * CV.water.scale.x, 1 - s);
   CV.spires.scale.set(1, 0.035 + 0.965 * s, 1); CV.hint.visible = e === 0; CV.pit.visible = e > 0.55; CV.pit.scale.setScalar(Math.min(1, Math.max(0.01, (e - 0.55) / 0.3)));
   CV.glint.scale.setScalar(1 - s * 0.45);
 }
@@ -12312,10 +12316,16 @@ const mesaTop = (m) => m.y0 + m.h;
 const mesaIn = (m, x, z, pad) => Math.abs(x - m.x) < m.w / 2 + pad && Math.abs(z - m.z) < m.d / 2 + pad;
 function mesaModel(m, fresh) {
   const g = new T.Group(); g.position.set(m.x, m.y0, m.z); sc.add(g); const L = [], sd = m.sd || (m.sd = 3400 + MS.list.length * 40); let q;
-  /* the table: a block with a rough rim, banded sides and a pale flat top */
-  q = new T.BoxGeometry(m.w, m.h, m.d, Math.max(2, Math.round(m.w / 0.9)), 2, Math.max(2, Math.round(m.d / 0.9))); q.translate(0, m.h / 2, 0);
-  { const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = hash(Math.round(x * 7) + Math.round(z * 13) * 31, sd + Math.round(y * 5)); if (y < m.h - 0.01) { const out = 0.1 + k * 0.16 * (y < 0.01 ? 1.6 : 1); if (Math.abs(Math.abs(x) - m.w / 2) < 0.01) P.setX(i, x + Math.sign(x) * out); if (Math.abs(Math.abs(z) - m.d / 2) < 0.01) P.setZ(i, z + Math.sign(z) * out); } } }
-  L.push(fac(q, (cx, cy, cz, i) => (cy > m.h - 0.02 ? tone(hash(i, sd) > 0.75 ? '#a3ad92' : '#aeab9b', i, 0.4) : shadeY(Math.floor(cy / 0.32 + hash(i, 3) * 0.6) % 2 ? '#b9b2a2' : '#cfc8b8', cy, -0.4, m.h, i, 0.4)), sd));
+  if (stoneOutdoor) {
+    const coast = m.blow || m.A.biome === 'lagoon';
+    L.push(rockFormation({family:coast?'coast':'cliff', seed:sd, w:m.w, d:m.d, h:m.h,
+      strata:coast?2:3, weathering:coast ? .95:.48}));
+  } else {
+    /* the table: a block with a rough rim, banded sides and a pale flat top */
+    q = new T.BoxGeometry(m.w, m.h, m.d, Math.max(2, Math.round(m.w / 0.9)), 2, Math.max(2, Math.round(m.d / 0.9))); q.translate(0, m.h / 2, 0);
+    { const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = hash(Math.round(x * 7) + Math.round(z * 13) * 31, sd + Math.round(y * 5)); if (y < m.h - 0.01) { const out = 0.1 + k * 0.16 * (y < 0.01 ? 1.6 : 1); if (Math.abs(Math.abs(x) - m.w / 2) < 0.01) P.setX(i, x + Math.sign(x) * out); if (Math.abs(Math.abs(z) - m.d / 2) < 0.01) P.setZ(i, z + Math.sign(z) * out); } } }
+    L.push(fac(q, (cx, cy, cz, i) => (cy > m.h - 0.02 ? tone(hash(i, sd) > 0.75 ? '#a3ad92' : '#aeab9b', i, 0.4) : shadeY(Math.floor(cy / 0.32 + hash(i, 3) * 0.6) % 2 ? '#b9b2a2' : '#cfc8b8', cy, -0.4, m.h, i, 0.4)), sd));
+  }
   /* on top: a pale rim of slabs, pebbles and patches of moss, so it is not a bare lid */
   for (let k = 0; k < 14; k++) { const ex = k % 2, t = (hash(k, sd + 30) - 0.5), px = ex ? Math.sign(hash(k, sd + 31) - 0.5) * (m.w / 2 - 0.14) : t * m.w * 0.94, pz = ex ? t * m.d * 0.94 : Math.sign(hash(k, sd + 32) - 0.5) * (m.d / 2 - 0.14);
     if (pz > 0 && Math.abs(px - m.lx) < 0.6) continue; q = ico(0.2 + hash(k, sd + 33) * 0.14, 0, sd + 34 + k); q.scale(1.3, 0.35, 1.1); q.translate(px, m.h + 0.03, pz); L.push(fac(q, (cx, cy, cz, i) => tone('#c9c3b2', i + k, 0.4), sd + 34 + k)); }
@@ -15531,7 +15541,15 @@ SECRET_FILL.l8 = (A, fresh) => {
   /* the waterfall: down the western rock into the pool */
   { const ft = wgFallTex(), mk = (w, h, x, z, op, rep) => { const t = ft.clone(); t.needsUpdate = true; t.repeat.set(rep, h / 2.2); const pq = new T.PlaneGeometry(w, h, 8, 10), PP = pq.attributes.position; for (let i = 0; i < PP.count; i++) { const px = PP.getX(i), v = 0.5 - PP.getY(i) / h, bow = 1 - Math.pow(px / (w / 2), 2); PP.setX(i, px * (0.75 + v * 0.5)); PP.setZ(i, bow * 0.22 + v * v * 0.55); } const m = new T.Mesh(pq, wgBasic({ map: t, color: '#ffffff', opacity: op, side: T.DoubleSide })); m.position.set(x, h / 2 - 0.25, z); m.renderOrder = 3; g.add(m); return m; };
     WG.falls = [mk(1.25, 3.1, -5.0, -1.72, 0.85, 1), mk(0.9, 3.0, -4.95, -1.68, 0.5, 0.7)];
-    q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    if (art && stoneOutdoor) {
+      const f=WG.falls[0], width=f.geometry.parameters.width;
+      const lip=rockFormation({family:'waterfall',seed:9090,w:width*1.25,d:.96,h:.42,strata:2,weathering:1});
+      lip.translate(f.position.x-.1, f.position.y+f.geometry.parameters.height/2-.01, f.position.z-.28);
+      R.push(lip);
+    } else {
+      q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    }
+    if (art && stonePass) { const f = WG.falls[0]; stonePlace(stoneFall, A.cx + f.position.x, 0, A.cz + f.position.z, f.geometry.parameters.width * .55, 1); }
     WG.mist = [0, 1, 2].map((k) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: '#eafcff', transparent: true, opacity: 0.5, depthWrite: false })); sp.position.set(-5.0 + k * 0.3, 0.3, -1.5); sp.scale.setScalar(1.4); g.add(sp); return sp; }); }
   /* corals and sea plants along the walls, every one set by hand */
   [[-4.6, -3.9, 1.2, 0], [-2.2, -4.2, 0.9, 3], [-0.5, -4.2, 0.8, 1], [3.0, -4.3, 0.9, 4], [4.6, -3.6, 1.2, 2], [4.75, -2.3, 1.0, 5], [4.8, 2.0, 1.1, 6], [4.6, 4.7, 0.9, 0], [2.6, 4.9, 0.7, 3]].forEach(([x, z, s, c], k) => sgBranch(L, x, 0.05, z, s, C[c], 9100 + k * 10));
@@ -16431,6 +16449,25 @@ function layeredCrown(list,x,y,z,r,seed,squash) {
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3)); list.push(geo);
 }
+// Tapered, folded sprays share the crown draw and seasonal recolouring.
+function pineWhorl(parts,r,y,phase,seed) {
+  const pos=[];
+  for(let i=0;i<8;i++){
+    const a=phase+i*Math.PI/4+.14*hash(seed,i), dx=Math.cos(a), dz=Math.sin(a);
+    const length=r*(.91+.28*hash(i,seed+20)), drop=.07+.14*hash(seed+30,i);
+    function at(t,w,h){
+      const u=t*length, v=w*r;
+      return [u*dx-v*dz,y+.32*(1-t)-drop*t*t+h,u*dz+v*dx];
+    }
+    for(const side of [-1,0,1]){
+      const root=at(.12,0,.01), ridge=at(.68,.21*side,.035), tip=at(side ? .86 : 1.04,.34*side,side?-.05:.025);
+      const left=at(.65,.21*side-.17,-.07), right=at(.65,.21*side+.17,-.07);
+      pos.push(...root,...right,...ridge,...ridge,...right,...tip,...root,...ridge,...left,...left,...ridge,...tip);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); parts.push(geo);
+}
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
@@ -16461,7 +16498,13 @@ function propTree(kind, s, tier) {
     pine = 1; const n = tier >= 2 ? 6 : 5, th = 0.5; W.push(prTrunk(th + 0.1, 0.11, 0.06, 0.05, s, 0.02));
     for (let i = 0; i < n; i++) { const R = 0.74 - i * (0.56 / n), yb = 0.36 + i * 0.3, h = 0.52, ph = hash(s, i) * 6, lob = (a) => 0.5 + 0.5 * Math.cos(7 * a * 6.2832 + ph);
       const fn = (r1, dy, r2) => (a, b0) => { const b = r1 + ((r2 || 1) - r1) * b0, t = a * 6.2832, l = lob(a), r = R * Math.pow(1 - b, 0.85) * (0.83 + 0.35 * l * (1 - b)); return [Math.cos(t) * r, yb + h * b - 0.13 * l * (1 - b) * (1 - b) + dy, Math.sin(t) * r]; };
-      const q = prGrid([], fn(0, 0), 28, 3, [0, 1, 0], '#ffffff', s + i); C.push(q);
+      const branch = islandCinema && !gfxLow;
+      const q = prGrid([], fn(0, 0), branch ? 14 : 28, branch ? 2 : 3, [0, 1, 0], '#ffffff', s + i);
+      if (branch) {
+        q.scale(.78,1,.78);
+        pineWhorl(C,R,yb,ph,s+i);
+      }
+      C.push(q);
       if (tier >= 3 && !ISLAND.snowFx) prGrid(W, fn(0.04, 0.022, 0.5), 28, 1, [0, 1, 0], (cx, cy, cz, k) => tone('#f2f6f8', k, 0.2), s + 50 + i); }
     const q = new T.ConeGeometry(0.07, 0.3, 6); q.translate(0, 0.36 + (n - 1) * 0.3 + 0.52 + 0.08, 0); C.push(q);
     base = s % 2 ? PAL.pine : PAL.forest; y0 = 0.3; y1 = 0.36 + n * 0.3 + 0.4;
@@ -18961,6 +19004,151 @@ function sandNearStep() {
   const x = Math.round(px), z = Math.round(pz);
   if (x !== w.x || z !== w.z || gfxLv !== w.lv || SAND.key !== w.key) { sandNearScatter(w, x, z); Object.assign(w, { x, z, lv: gfxLv, key: SAND.key }); }
 }
+/* Island rock, bounce and moisture (Leon, 2026-12-14). Keep the old caves at ?stone=previous.
+   No extra meshes or lights. Build each boulder in its own coordinates before the caller
+   stretches it into a wall, shelf or pebble and merges it with its neighbours. */
+const stonePass = new URLSearchParams(location.search).get('stone') !== 'previous';
+function stoneForm(r, seed, shore) {
+  /* Five uneven courses around a tilted split face. The narrow top bevel catches sky light.
+     Keep one shared vertex per corner until expansion so the seeded seams always meet. */
+  const n = shore ? 10 : 8, p = new Float32Array((5*n+2)*3);
+  const phase = hash(seed, 81)*6.28, slope = .24*hash(seed, 82)-.12, lean = .26*hash(seed, 83)-.13;
+  const cut = .69 + .22*hash(seed, 84), crown = .49 + .19*hash(seed, 85);
+  const heights = [-.91,-.56,.12,.68,.91], widths = [.68,.96,1,.87,crown];
+  for (let j=0; j<n; j++) {
+    const a = (j+.26*hash(seed,j+90))*Math.PI*2/n, k = .91+.16*hash(seed,j+103);
+    const x = Math.min(cut,Math.cos(a)*k), z = Math.sin(a)*k, seam = .25*(hash(seed,j+115)-.5);
+    for (let b=0; b<5; b++) {
+      const i = b*n+j, y = heights[b];
+      const w = widths[b]*(.96+.08*hash(seed,i+130));
+      p[i*3] = r*(x*w+lean*y);
+      p[i*3+1] = r*(y+x*slope+seam*(b===2 ? 1 : .35));
+      p[i*3+2] = r*z*w;
+    }
+  }
+  p[15*n+1] = -.96*r; p[15*n+3] = lean*r; p[15*n+4] = .96*r;
+  return stoneLoft(p,n,5,phase);
+}
+
+/* Both the cave and outdoor pieces use counterclockwise XZ rings, bottom up,
+   then two cap centres. Share edges until fac() needs independent face colours. */
+function stoneLoft(p,n,rows,phase) {
+  const ix=[], end=rows*n, top=end-n;
+  for(let j=0;j<n;j++){
+    const t=(j+1)%n;
+    for(let b=0;b<rows-1;b++){
+      const i=b*n+j, next=b*n+t;
+      ix.push(i,i+n,next, next,i+n,next+n);
+    }
+    ix.push(end,j,t,end+1,top+t,top+j);
+  }
+  const q = new T.BufferGeometry();
+  q.setAttribute('position',new T.BufferAttribute(p,3)); q.setIndex(ix);
+  if(phase) q.rotateY(phase);
+  return q.toNonIndexed();
+}
+
+/* One local source per material. Radius is the water footprint, reach is the spray above it.
+   Tint and strength describe indirect light. A dry emitter can use stoneBounce alone. */
+function stoneSource(tint, reach) {
+  return { uStonePool:{ value:new T.Vector4(0,0,0,0) }, uStoneTint:{ value:new T.Color(tint) },
+    uStoneReach:{ value:reach }, uStoneGain:{ value:0 } };
+}
+const stoneLake = stoneSource('#4bbfff',.58), stoneFall = stoneSource('#51e7ce',1.45);
+function stonePlace(src,x,y,z,r,gain) {
+  src.uStonePool.value.set(x,y,z,r);
+  src.uStoneGain.value = gain;
+}
+/* Diffuse return is strongest on faces turned towards the reflecting surface.
+   Preserve cool crystal light even when the soil is warm. */
+function stoneBounce(light, tint, weight) {
+  return 'totalEmissiveRadiance += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+}
+function stoneDamp(sh, src) {
+  if (!stonePass) return;
+  const nm = '#include <normal_fragment_maps>', em = '#include <emissivemap_fragment>';
+  if (!sh.fragmentShader.includes(nm) || !sh.fragmentShader.includes(em)) throw Error('Island wet stone shader changed');
+  // Persistent spray can saturate stone even when the island rain film is dry.
+  const saturated = islandCoats ? islandProfiles.stone.saturatedRough : .19;
+  Object.assign(sh.uniforms,src);
+  sh.fragmentShader = 'uniform vec4 uStonePool; uniform vec3 uStoneTint; uniform float uStoneGain, uStoneReach;\n' +
+    sh.fragmentShader.replace(nm, `
+      float stoneReturn = 0.;
+      if (uGrotLv > .5 && uStoneGain > .001) {
+        vec3 delta = vGrotW - uStonePool.xyz;
+        float edge = length(delta.xz) - uStonePool.w;
+        if (edge < 1.65 && delta.y < uStoneReach * 1.6) {
+          float grain = texture2D(uPigment, vGrotW.xz * .38 + delta.y * .17).g - .5;
+          float film = (1. - smoothstep(.02,.85,edge + grain*.4)) *
+            (1. - smoothstep(.05,uStoneReach,delta.y + grain*.24)) * uStoneGain;
+          diffuseColor.rgb *= mix(vec3(1.),vec3(.58,.71,.77),film);
+          roughnessFactor = mix(roughnessFactor,min(${saturated.toFixed(3)},roughnessFactor),film);
+          stoneReturn = uStoneGain * (1.-smoothstep(.0,1.65,edge)) *
+            (1.-smoothstep(.0,uStoneReach*1.6,delta.y)) * (.68 + grain*.25);
+        }
+      }
+      `+nm).replace(em,em+`
+      if (stoneReturn > 0.) {
+        vec3 side = uStonePool.xyz - vGrotW;
+        float face = max(0.,dot(inverseTransformDirection(normal,viewMatrix),side/max(.01,length(side))));
+        ${stoneBounce('uStoneTint','1.','stoneReturn * (.32 + .68 * face)')}
+      }`);
+}
+/* Reusable outdoor stone (Leon, 2026-12-14). Gameplay supplies the footprint.
+   Local origin is the centre of the base. The cap stays level for landings.
+   Existing batches own the finish, shadows and weather. No per-frame work. */
+const stoneOutdoor = stonePass && islandFinish.surfaces && new URLSearchParams(location.search).get('art') !== 'previous';
+const stoneBeds = {
+  cliff:     ['#756657','#b49a7e','#d2b798','#c7bca4'],
+  coast:     ['#50656b','#879b94','#c4c6a9','#ddd2ae'],
+  mountain:  ['#534f59','#817b80','#aba6a0','#cec8bc'],
+  waterfall: ['#303c55','#485771','#677887','#748a91']
+};
+function rockFormation({family,seed,w,d,h,strata=3,weathering=.65,low=gfxLow}) {
+  const peak=family==='mountain', lip=family==='waterfall';
+  const wear=clamp(weathering,0,1), beds=clamp(Math.round(strata),1,5);
+  // A pair of rings at each bedding plane forms a recessed seam and a sunlit sill.
+  // Low keeps the outer silhouette and omits the second ring at each seam.
+  const rings=[[0,.94],[.09,1]];
+  for(let k=1;k<beds;k++){
+    const t=.1+.78*k/beds;
+    rings.push([t,.91-.045*wear]);
+    if(!low) rings.push([t+.045,.995]);
+  }
+  rings.push([.9,1],[1,peak ? .74:lip ? .81:.975]);
+  const steps=low?4:8, n=4*steps, rows=rings.length, p=new Float32Array(3*(rows*n+2));
+  const tilt=(hash(seed,320)-.5)*.11;
+  for(let j=0;j<n;j++){
+    const side=Math.floor(j/steps), u=j%steps, key=j*8/steps;
+    const a=2*(u+(u ? .42*(hash(seed,key+21)-.5) : 0))/steps-1;
+    const x=[a,1,-a,-1][side], z=[-1,a,1,-a][side];
+    const split=hash(seed,key+61), seam=(hash(seed,key+112)-.5)*.066+x*tilt;
+    const cut=u===0 ? (peak ? .24:.07+.07*wear) : (.025+.12*wear)*split*split;
+    for(let b=0;b<rows;b++){
+      const [t,r]=rings[b], top=b===rows-1;
+      const y=t+seam*Math.sin(Math.PI*t);
+      const radius=top&&!peak&&!lip ? r-(u===0 ? .025:0) :
+        r*(1-cut-.035*hash(seed,150+b*32+key))*(peak?1-.83*y:1);
+      const i=3*(b*n+j);
+      p[i]=w*.5*(x*radius+(peak ? .23*y:0));
+      p[i+1]=h*y;
+      p[i+2]=d*.5*z*radius;
+    }
+  }
+  p[p.length-2]=h;
+  if(peak) p[p.length-3]=w*.115;
+  const colors=stoneBeds[family];
+  const geo=fac(stoneLoft(p,n,rows,0),(x,y,z,i)=>{
+    const row=Math.floor(i/2)%rows, t=y/h;
+    const cap=row===rows-1, ledge=row>=2 && !(row%2) && !low;
+    const shade=cap ? (t>.5?3:0) : row===0 ? 0 : ledge || row===rows-2 ? 2 : 1;
+    const c=tone(colors[shade],seed+i,.46);
+    if(!cap) c.multiplyScalar(.78+.27*t+.08*Math.sin(6*x/w+4*z/d+seed));
+    return c;
+  },seed);
+  geo.userData.coat='stone';
+  return geo;
+}
 /* ---------- the Whale Grotto's surfaces (Leon 2026-12-13, the Sun Lagoon art pass, step 2: the cave) ----------
    The Grotto (l8, whale.js) was built from flat-painted pieces: a floor of dark blue triangles under a net of caustics,
    and faceted rocks. Beside the remastered island it read as plastic. Two materials now carry the look, the way the
@@ -19054,6 +19242,7 @@ function grotFloorMat() {
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(grotTilt.x, 0., grotTilt.y));\n' + nm)
       .replace(em, em + '\ntotalEmissiveRadiance += vec3(.25, .95, .85) * grotGlow * 1.6 + vec3(.02, .08, .09) * grotWet * .6;');
+    stoneDamp(sh, stoneFall);
   }));
 }
 /* the rock */
@@ -19090,11 +19279,17 @@ function grotRockMat(mine) {
         grotTiltR = (vec3(a.g - .5, (b.r - .5) * .6, a.b - .5) * .55 + vec3(0., cos(p.y * 7.5 + a.r * 5.) * .2 * strat, 0.)) * rel;
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * grotTiltR);\n' + nm);
+    stoneDamp(sh, mine ? stoneLake : stoneFall);
     if (mine) mineLightPatch(sh, 1); /* lantern and crystal light (mineart.js) */
   }));
 }
 /* a lumpier rock than wgRock's: more faces and bigger dents, painted plain (the shader does the colour) */
 function grotRock(L, x, z, r, h, sd) {
+  if (stonePass) {
+    const stone = stoneForm(r, sd, true), tint = new T.Color(WG_ROCK[sd % 4]).multiplyScalar(1.12);
+    stone.scale(1, h / (1.6*r), 1); stone.translate(x, h*.3, z);
+    L.push(fac(stone, () => tint, sd)); return;
+  }
   const q = ico(r, 2, sd, r * 0.16); q.scale(1, h / (1.6 * r), 1); q.rotateY(hash(sd, 2) * 6);
   const P = q.attributes.position; /* broad dents, so the outline is not a plain egg */
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.12 * Math.sin(vx * 4.1 / r + sd) * Math.cos(vz * 3.7 / r + vy * 2.3 / r);
@@ -19159,7 +19354,7 @@ const MINE_GLOW = (rock, flat, gain) => `
         totalEmissiveRadiance += diffuseColor.rgb * mGl * ${(gain || 1).toFixed(2)};
         ${flat ? '' : `/* light off the floor: what the lamps throw on the earth comes back up, warm, onto sides and undersides near it */
         float mTop = smoothstep(-.35, .85, mWn.y);
-        totalEmissiveRadiance += diffuseColor.rgb * mGf * vec3(.8, .52, .3) * .5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y));`}
+        ${stoneBounce('mGf', stonePass ? 'uMineLevel < .5 ? vec3(.8,.52,.3) : mix(vec3(.94,.64,.41),vec3(.66,.79,1.),smoothstep(.0,.25,mGf.b-mGf.r))' : 'vec3(.8,.52,.3)', '.5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y))')}`}
         ${rock ? `/* the cave's own dim air, from above: tops read lighter than sides, undersides sink away */
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.26, .265, .35) * (.18 + .82 * mTop) * uMineAir;` : ''}
       }`;
@@ -19214,6 +19409,7 @@ function mineFloorMat() {
       }`)
       .replace(nm, '/* the floor is level: start from straight up, so its big triangles do not show as facets */\nnormal = normalize(mat3(viewMatrix) * vec3(mTilt.x, 1., mTilt.y));\n' + nm);
     mineLightPatch(sh, 0, 1);
+    stoneDamp(sh, stoneLake);
   }));
 }
 /* crystals: brighter at the rims (they catch the light through their faces), a slow breath, and a glint that runs over
@@ -19282,6 +19478,7 @@ function mineLanternArt(L, GL, x, y, z, sd) {
 function mineHalo() { if (MART.halo) return MART.halo; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return (MART.halo = new T.CanvasTexture(c)); }
 /* a wall boulder: few, large faces left flat (no smoothing), so it reads as cut planes with lit tops, like the reference */
 function mineBoulder(r, sd) {
+  if (stonePass) return stoneForm(r, sd, false);
   const q = ico(r, 1, sd, r * 0.13), P = q.attributes.position;
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.1 * Math.sin(vx * 3.7 / r + sd) * Math.cos(vz * 3.1 / r + vy * 2.1 / r); P.setXYZ(i, vx * k, vy, vz * k); }
   return q;
@@ -20279,7 +20476,8 @@ function peSet(on) {
 if (ISLE_EDIT) {
   avNew = false; /* no first-time wardrobe in the editor */
   /* a draft that matches the file (after Leon's PR is merged) is done: drop it */
-  Object.keys(PLACE_DRAFT).forEach((id) => { if (PLACE[id] && JSON.stringify(PLACE_DRAFT[id]) === JSON.stringify(PLACE[id])) delete PLACE_DRAFT[id]; }); peSave();
+  let dropped = 0; Object.keys(PLACE_DRAFT).forEach((id) => { if (PLACE[id] && JSON.stringify(PLACE_DRAFT[id]) === JSON.stringify(PLACE[id])) { delete PLACE_DRAFT[id]; dropped++; } });
+  if (dropped) peSave(); /* write only when something changed: a blind write here could wipe a draft another tab just saved (seen in tests/edit.js) */
   window.addEventListener('pointerdown', peDown, true); window.addEventListener('pointermove', peMove, true); window.addEventListener('pointerup', peUp, true);
   window.addEventListener('wheel', peWheel, { capture: true, passive: false });
   window.addEventListener('keydown', (e) => peKey(e, true), true); window.addEventListener('keyup', (e) => peKey(e, false), true);

@@ -94,7 +94,7 @@ const islandFinishes={
   cloth:islandProfile(islandPaint,{rough:.91,fibre:1,depth:.39,contrast:.68,grain:2,absorb:.23,gloss:.06}),
   wood:islandProfile(islandPaint,{rough:.63,depth:.57,contrast:1.75,grain:0,absorb:.22,gloss:.24}),
   metal:islandProfile(islandPaint,{rough:.28,metal:.67,depth:.32,contrast:.64,grain:3,absorb:.02,gloss:.09}),
-  stone:islandProfile(islandPaint,{rough:.8,depth:.61,contrast:1.32,grain:1,absorb:.26,gloss:.46})
+  stone:islandProfile(islandPaint,{rough:.8,depth:.61,contrast:1.32,grain:1,absorb:.26,gloss:.46,saturatedRough:.19})
 };
 const islandProfiles={...islandFinishes,paint:islandPaint,
   bark:islandProfile(islandFinishes.wood,{rough:.86,depth:.84,scale:.71,gloss:.19}),

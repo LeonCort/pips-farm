@@ -339,6 +339,7 @@ function caveBuild() { mineBuild(); }
 function mineLake() {
   const e = mineS().lake ? 1 : CV.drain, s = e * e * (3 - 2 * e), K = MINE_LAKE; if (!CV.water) return;
   CV.water.visible = e < 1; CV.water.position.y = 0.18 - s * 0.1; CV.water.scale.setScalar(Math.max(0.05, 1 - s * 0.82)); CV.water.material.opacity = 0.78 * (1 - s * s);
+  if (stonePass) stonePlace(stoneLake, K.x, CV.water.position.y, K.z, K.r * CV.water.scale.x, 1 - s);
   CV.spires.scale.set(1, 0.035 + 0.965 * s, 1); CV.hint.visible = e === 0; CV.pit.visible = e > 0.55; CV.pit.scale.setScalar(Math.min(1, Math.max(0.01, (e - 0.55) / 0.3)));
   CV.glint.scale.setScalar(1 - s * 0.45);
 }

@@ -259,7 +259,15 @@ SECRET_FILL.l8 = (A, fresh) => {
   /* the waterfall: down the western rock into the pool */
   { const ft = wgFallTex(), mk = (w, h, x, z, op, rep) => { const t = ft.clone(); t.needsUpdate = true; t.repeat.set(rep, h / 2.2); const pq = new T.PlaneGeometry(w, h, 8, 10), PP = pq.attributes.position; for (let i = 0; i < PP.count; i++) { const px = PP.getX(i), v = 0.5 - PP.getY(i) / h, bow = 1 - Math.pow(px / (w / 2), 2); PP.setX(i, px * (0.75 + v * 0.5)); PP.setZ(i, bow * 0.22 + v * v * 0.55); } const m = new T.Mesh(pq, wgBasic({ map: t, color: '#ffffff', opacity: op, side: T.DoubleSide })); m.position.set(x, h / 2 - 0.25, z); m.renderOrder = 3; g.add(m); return m; };
     WG.falls = [mk(1.25, 3.1, -5.0, -1.72, 0.85, 1), mk(0.9, 3.0, -4.95, -1.68, 0.5, 0.7)];
-    q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    if (art && stoneOutdoor) {
+      const f=WG.falls[0], width=f.geometry.parameters.width;
+      const lip=rockFormation({family:'waterfall',seed:9090,w:width*1.25,d:.96,h:.42,strata:2,weathering:1});
+      lip.translate(f.position.x-.1, f.position.y+f.geometry.parameters.height/2-.01, f.position.z-.28);
+      R.push(lip);
+    } else {
+      q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    }
+    if (art && stonePass) { const f = WG.falls[0]; stonePlace(stoneFall, A.cx + f.position.x, 0, A.cz + f.position.z, f.geometry.parameters.width * .55, 1); }
     WG.mist = [0, 1, 2].map((k) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: '#eafcff', transparent: true, opacity: 0.5, depthWrite: false })); sp.position.set(-5.0 + k * 0.3, 0.3, -1.5); sp.scale.setScalar(1.4); g.add(sp); return sp; }); }
   /* corals and sea plants along the walls, every one set by hand */
   [[-4.6, -3.9, 1.2, 0], [-2.2, -4.2, 0.9, 3], [-0.5, -4.2, 0.8, 1], [3.0, -4.3, 0.9, 4], [4.6, -3.6, 1.2, 2], [4.75, -2.3, 1.0, 5], [4.8, 2.0, 1.1, 6], [4.6, 4.7, 0.9, 0], [2.6, 4.9, 0.7, 3]].forEach(([x, z, s, c], k) => sgBranch(L, x, 0.05, z, s, C[c], 9100 + k * 10));

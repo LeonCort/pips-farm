@@ -296,6 +296,25 @@ function layeredCrown(list,x,y,z,r,seed,squash) {
   const geo=new T.BufferGeometry();
   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3)); list.push(geo);
 }
+// Tapered, folded sprays share the crown draw and seasonal recolouring.
+function pineWhorl(parts,r,y,phase,seed) {
+  const pos=[];
+  for(let i=0;i<8;i++){
+    const a=phase+i*Math.PI/4+.14*hash(seed,i), dx=Math.cos(a), dz=Math.sin(a);
+    const length=r*(.91+.28*hash(i,seed+20)), drop=.07+.14*hash(seed+30,i);
+    function at(t,w,h){
+      const u=t*length, v=w*r;
+      return [u*dx-v*dz,y+.32*(1-t)-drop*t*t+h,u*dz+v*dx];
+    }
+    for(const side of [-1,0,1]){
+      const root=at(.12,0,.01), ridge=at(.68,.21*side,.035), tip=at(side ? .86 : 1.04,.34*side,side?-.05:.025);
+      const left=at(.65,.21*side-.17,-.07), right=at(.65,.21*side+.17,-.07);
+      pos.push(...root,...right,...ridge,...ridge,...right,...tip,...root,...ridge,...left,...left,...ridge,...tip);
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3)); parts.push(geo);
+}
 function propTree(kind, s, tier) {
   const g = new T.Group(), W = [], C = [], up = new T.Vector3(0, 1, 0), dv = new T.Vector3(), qt = new T.Quaternion(), mt = new T.Matrix4();
   let base, y0, y1, pine = 0;
@@ -326,7 +345,13 @@ function propTree(kind, s, tier) {
     pine = 1; const n = tier >= 2 ? 6 : 5, th = 0.5; W.push(prTrunk(th + 0.1, 0.11, 0.06, 0.05, s, 0.02));
     for (let i = 0; i < n; i++) { const R = 0.74 - i * (0.56 / n), yb = 0.36 + i * 0.3, h = 0.52, ph = hash(s, i) * 6, lob = (a) => 0.5 + 0.5 * Math.cos(7 * a * 6.2832 + ph);
       const fn = (r1, dy, r2) => (a, b0) => { const b = r1 + ((r2 || 1) - r1) * b0, t = a * 6.2832, l = lob(a), r = R * Math.pow(1 - b, 0.85) * (0.83 + 0.35 * l * (1 - b)); return [Math.cos(t) * r, yb + h * b - 0.13 * l * (1 - b) * (1 - b) + dy, Math.sin(t) * r]; };
-      const q = prGrid([], fn(0, 0), 28, 3, [0, 1, 0], '#ffffff', s + i); C.push(q);
+      const branch = islandCinema && !gfxLow;
+      const q = prGrid([], fn(0, 0), branch ? 14 : 28, branch ? 2 : 3, [0, 1, 0], '#ffffff', s + i);
+      if (branch) {
+        q.scale(.78,1,.78);
+        pineWhorl(C,R,yb,ph,s+i);
+      }
+      C.push(q);
       if (tier >= 3 && !ISLAND.snowFx) prGrid(W, fn(0.04, 0.022, 0.5), 28, 1, [0, 1, 0], (cx, cy, cz, k) => tone('#f2f6f8', k, 0.2), s + 50 + i); }
     const q = new T.ConeGeometry(0.07, 0.3, 6); q.translate(0, 0.36 + (n - 1) * 0.3 + 0.52 + 0.08, 0); C.push(q);
     base = s % 2 ? PAL.pine : PAL.forest; y0 = 0.3; y1 = 0.36 + n * 0.3 + 0.4;

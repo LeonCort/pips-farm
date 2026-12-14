@@ -108,6 +108,8 @@ upbub.js
 risefx.js
 cinema.js
 sand.js
+stone.js
+formations.js
 grotto.js
 mineart.js
 camp.js
