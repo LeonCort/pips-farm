@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214134426">
+<meta name="app-ver" content="20261214134610">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -22024,6 +22024,11 @@ function terrainChannel(knots){
   return {bank,along,line};
 }
 
+// Use local differences so that raising an entire reach preserves its rule.
+function terrainCanWade(bankY,surfaceY,bedY){
+  return bankY-surfaceY<=.12 && surfaceY-bedY<=.2;
+}
+
 function terrainReach(){
   const rise=terrainLevelY(2),water=-.51;
   const edge=(x,z)=>Math.max(Math.abs(x)-12.8+.28*Math.sin(z),Math.abs(z)-13.5+.34*Math.cos(x));
@@ -22067,7 +22072,14 @@ function terrainReach(){
   const onDeck=(x,z)=>open && Math.abs(z)<=length && Math.abs(x)<=bridge.rail;
   const deckY=z=>bridge.height(z*bridge.end/length);
   function wall(x,z){
-    if(edge(x,z)>-1.45 || bank(x,z)<.31 || (wetBank(x,z) && z>crest-.28)) return true;
+    if(edge(x,z)>-1.45) return true;
+    if(bank(x,z)<.31 && !terrainCanWade(0,water,field.at(x,z))) return true;
+    if(wetBank(x,z)){
+      // Reserve a body radius before the lip even in ankle-deep water.
+      if(z>crest-.28 && z<footZ) return true;
+      const top=z<=crest;
+      if(!terrainCanWade(top?rise:0,top?upper:water,field.at(x,z))) return true;
+    }
     const side=Math.abs(x-1.6);
     return side>1 && Math.abs(hill(x,z))<(side<1.84?2.03:.64);
   }
@@ -22096,6 +22108,10 @@ function terrainReach(){
       const gravel=smooth(.008,.095,rise-y);
       c.lerp(new T.Color('#af895e').multiplyScalar(.82+.24*n),gravel);
       return gravel>.5?2:0;
+    }
+    if(z>crest && z<footZ && brook(x,z)<.25){
+      c.lerp(new T.Color('#a86e4e').multiplyScalar(.96+.15*n),smooth(.02,.24,rise-y));
+      return y<rise-.14?3:0;
     }
     if(z<0 && brook(x,z)<.09){
       c.lerp(new T.Color(y<-.63?'#175370':'#c48455'),1-smooth(-.13,-.008,y));
@@ -22132,6 +22148,12 @@ function terrainReach(){
       }
       scene.add(m);
     }
+    // Frame the drop with larger stones, leaving the ford unobstructed.
+    for(const side of [-1,1]) for(let i=0;i<3;i++){
+      const x=6.55+side*(.66+i*.21),z=crest-.11-.085*i;
+      piece(stoneForm(.235-i*.04,431+i+side*7,true).scale(1,.79,1.12).translate(x,field.at(x,z),z),
+        i===1?'#9c795c':'#bb9975','stone');
+    }
     // Submerged pebbles show the bottom through the same blue water.
     for(let i=0;i<39;i++){
       const z=crest-.36-2.23*hash(i,29),x=center(z)+.98*(hash(i,17)-.5);
@@ -22161,11 +22183,11 @@ function terrainReach(){
     sheet(20,40,(u,v)=>{
       const z=-10.56+v*(crest+10.56);
       return [center(z)+(u-.5)*1.92,upper,z,.045+.18*Math.abs(u-.5)];
-    },.46);
+    },.56);
     // Share the surface height and seam with the ford. Tuck the sides
     // of the cascade into the cut so no daylight shows behind the water.
     sheet(24,22,(u,v)=>[6.55+(u-.5)*(1.42-.39*smooth(0,.35,v)),fallY(v),fallZ(v),
-      .1+smooth(0,.35,v)*(.35+.27*hash(Math.round(u*24),12)+.24*smooth(.74,1,v))],.89);
+      .045+smooth(0,.35,v)*(.35+.27*hash(Math.round(u*24),12)+.24*smooth(.74,1,v))],.89);
     const n=gfxLow?36:100,g=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(n*6),3);
     g.setAttribute('position',p);
     const sparkles=new T.LineSegments(g,new T.LineBasicMaterial({color:'#e4ffff',transparent:true,opacity:.7}));
@@ -22581,6 +22603,7 @@ function terrainLab() {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
+      if(reach && last===0 && params.get('start')==='pool') q.set(4.62,at(4.62,-3.96),-3.96);
       if(reach && last===0 && params.get('start')==='bend') q.set(-2.39,at(-2.39,7.2),7.2);
       if(terraces && terraces.below(p)) q.set(p.x,2,p.z+.46);
       if(valley && valley.cave.onTop(p)) q.set(p.x,valley.cave.top.at(p.x,p.z+.42),p.z+.42);

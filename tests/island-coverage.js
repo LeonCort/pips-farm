@@ -127,6 +127,11 @@ const test = process.argv[3]==='reach' ? `
 const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 assert.equal(terrainLevelY(2),1.5);
+for(const y of [-1.5,0,1.5,3]){
+  assert(terrainCanWade(y,y-.065,y-.215));
+  assert(!terrainCanWade(y,y-.51,y-.6));
+  assert(!terrainCanWade(y,y-.065,y-.47));
+}
 assert.equal(m.open,false);
 assert.equal(m.deck.visible,false);
 assert.equal(fpsCap,60);assert.equal(GFX_NAMES[gfxLv],requestedLevel);
