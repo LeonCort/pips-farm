@@ -41,6 +41,8 @@ sky.material = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: 
       }
       gl_FragColor = vec4(col, 1.0);
     }` });
+// Cache the installed cloud shader, after it replaces the initial gradient.
+const skyFrag = sky.material.fragmentShader;
 const SKY_COVER = { clear: 0.3, windy: 0.45, rain: 0.85, heavy: 0.97, mist: 0.75, snow: 0.85 }, SEASON_COVER = { spring: 0.08, summer: -0.08, autumn: 0.15, winter: 0.12 };
 let skyCover = 0.35;
 const _sk = new T.Vector3();
@@ -53,7 +55,7 @@ const SUN_BALL = (() => {
   const disk = mk([[0, 255, 252, 230, 1], [0.38, 255, 238, 176, 1], [0.44, 255, 214, 130, 0.75], [0.56, 255, 190, 110, 0.28], [0.8, 255, 170, 90, 0.08], [1, 255, 160, 80, 0]], 16);
   return { disk, d: 90, v: new T.Vector3() };
 })();
-function sunBall() {
+function sunBall(SUN_OFF,nightAmt) {
   const s = SUN_BALL.disk, f = dayFrac(), day = f < 0.64, h = Math.hypot(SUN_OFF.x, SUN_OFF.z) || 1;
   if (inHouse) { s.visible = false; return; }
   const el = Math.atan2(SUN_OFF.y, h) * 180 / Math.PI; /* 18 at the horizon, up to 55 */
@@ -76,6 +78,9 @@ function skyHorizon(sky, uniforms) {
   uniforms.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
 }
 function skyFrame(dt) {
+  skyDomeFrame(dt,sky,SKYU,sun,SUN_OFF,nightAmt,time);
+}
+function skyDomeFrame(dt,sky,SKYU,sun,direction,nightAmt,time) {
   skyHorizon(sky, SKYU);
   const k = state.wx && state.wx.k, want = clamp((SKY_COVER[k] == null ? 0.35 : SKY_COVER[k]) + (SEASON_COVER[season] || 0), 0.1, 1);
   skyCover += (want - skyCover) * Math.min(1, dt * 0.15); SKYU.uCover.value = skyCover;
@@ -83,7 +88,7 @@ function skyFrame(dt) {
   if (!reduced) { SKYU.uWind.value.x += Math.cos(ang) * w * dt; SKYU.uWind.value.y += Math.sin(ang) * w * dt; }
   SKYU.uNight.value = nightAmt; SKYU.uT.value = time;
   SKYU.uSun.value.copy(_sk.copy(sun.position).sub(sun.target.position)).normalize();
-  sunBall();
+  sunBall(direction,nightAmt);
 }
 
 if (window.__farmTest) window.__sunBall = () => { const s = SUN_BALL.disk, v = s.position.clone().project(cam); return { vis: s.visible, op: +s.material.opacity.toFixed(2), ndc: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(3)], pos: s.position.toArray().map((q) => +q.toFixed(1)), drop: +curveDrop(s.position.x, s.position.z).toFixed(1) }; };

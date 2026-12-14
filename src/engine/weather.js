@@ -128,19 +128,12 @@ function weatherStep(dt) {
   mistAmt += ((k === 'mist' ? 1 : 0) - mistAmt) * Math.min(1, dt * 0.25);
   if (!(windAmt >= 0)) windAmt = 0.12; if (!isFinite(wxAng)) wxAng = 0; /* a weather kind without a wind value, or no direction yet, must not turn the wind (and with it the 3D grass) into NaN */
   windAmt += ((WX_WIND[k] == null ? 0.12 : WX_WIND[k]) - windAmt) * Math.min(1, dt * 0.35);
-  /* wind: a slowly turning direction and soft gusts */
-  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
-  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
-  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+  weatherWind(dt,wx,time);
   if (!reduced && out) sway();
   gustStep(dt, windAmt > 0.45 && out && !reduced && !raining());
   /* light: grey under rain, pale and soft in snow and mist, never brighter than the night */
   skyOvercast(sky.material.uniforms, sun, hemi, rainAmt, nightAmt, sc.background);
-  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
-  if (pale > 0.005) {
-    const q = pale * (1 - 0.85 * nightAmt); sc.background.lerp(PALE, q); sky.material.uniforms.hor.value.lerp(PALE, q); sky.material.uniforms.top.value.lerp(PALE_TOP, q);
-    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
-  }
+  skyPale(sky.material.uniforms,sun,sc.background,nightAmt,snowAmt,mistAmt);
   sc.fog.color.copy(sc.background);
   /* fog: autumn, early mornings, rain, snow and mist */
   const f = dayFrac(), fogT = clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
@@ -211,4 +204,17 @@ function skyOvercast(uniforms, sun, hemi, rainAmt, nightAmt, background) {
     _wc.copy(GREY_TOP).multiplyScalar(nf); uniforms.top.value.lerp(_wc, q);
     sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
   }
+}
+function skyPale(uniforms,sun,background,nightAmt,snowAmt,mistAmt) {
+  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
+  if (pale > 0.005) {
+    const q = pale * (1 - 0.85 * nightAmt); background.lerp(PALE, q); uniforms.hor.value.lerp(PALE, q); uniforms.top.value.lerp(PALE_TOP, q);
+    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
+  }
+}
+function weatherWind(dt,wx,time) {
+  /* wind: a slowly turning direction and soft gusts */
+  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
+  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
+  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
 }

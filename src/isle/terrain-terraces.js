@@ -50,12 +50,9 @@ function terrainTerraces(discovery=false,world=null){
       const side=Math.abs(x-f.x)-(.58*f.w+.11*Math.cos(3*z));
       const d=Math.min(bank(x,z),z<channel(x)?Math.min(pool-1,side):100);
       const shallow=Math.max(1-smooth(.79,1.65,ford(x)+.13*Math.sin(5*z+x)+.09*Math.sin(8*x-3*z)),x>0?1-smooth(.5,1.2,z):0);
-      if(discovery && z>1){
-        const lip=(1-smooth(.06,.46,d))*smooth(-.02,.16,d);
-        y+=.29*lip*(1-shallow);
-      }
       const bed=water-.16-.87*(1-shallow)*(1-smooth(-.59,0,d));
-      y+=(bed-y)*(1-smooth(-.14,.36,d))*smooth(front+.42,front+.76,z);
+      const cut=discovery ? riverBankHeight(y,d,shallow,water) : y+(bed-y)*(1-smooth(-.14,.36,d));
+      y+=(cut-y)*smooth(front+.42,front+.76,z);
     }
     if(world) y=world.shape(x,z,y);
     return y+(-1.28-y)*smooth(-1.3,.5,e);
@@ -102,8 +99,8 @@ function terrainTerraces(discovery=false,world=null){
         c.lerp(new T.Color('#bda274'),1-smooth(-.2,.35,d));
         return 2;
       }
-      c.lerp(new T.Color('#b46c3c'),1-smooth(-.04,.21,d));
-      if(d<-.34) c.set('#154863');
+      c.lerp(new T.Color('#ae8758'),1-smooth(-.14,.48,d))
+        .lerp(new T.Color('#245d67'),1-smooth(-.86,-.04,d));
       return d<.12?1:0;
     }
     if(((!world || Math.abs(x)<9 && e< -5) && z<5.2 && z>front+.45 && y<1.96) || (a>.4 && feeder(f,x,z)<.14)){

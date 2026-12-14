@@ -452,30 +452,46 @@ function terrainAtmosphere(scene,light,fill,direction,initial){
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
   const u=dome?dome.material.uniforms:T.UniformsUtils.clone(SKYU);
   if(dome){dome.renderOrder=sky.renderOrder;scene.add(dome);}
-  function apply(raining){
-    const f=stops[index][2],rain=+raining;
-    const night=skyPalette(f,u,light,fill);
+  // The lab boots fresh() with its own save key. The campaign dev bar
+  // and the quick presets drive the same clock, including pause/resume.
+  timeHold=true;
+  state.clock=stops[index][2]*DAY;
+  scene.add(shafts,motes);
+  if(dome) scene.add(SUN_BALL.disk);
+  function apply(overview=false,inside=false,t=0){
+    const f=dayFrac(),night=skyPalette(f,u,light,fill);
     sunArc(f,direction);
     light.position.copy(light.target.position).addScaledVector(direction,1.6);
     scene.background.copy(u.hor.value);
-    skyOvercast(u,light,fill,rain,night,scene.background);
-    islandOutdoorLight(light,fill,u.hor.value,true,night,rain,0);
-    scene.background.copy(u.hor.value);
-    scene.fog.color.copy(scene.background);
+    skyOvercast(u,light,fill,rainAmt,night,scene.background);
+    skyPale(u,light,scene.background,night,0,mistAmt);
+    islandOutdoorLight(light,fill,u.hor.value,true,night,rainAmt,0);
+    islandAir(scene,u.hor.value,fogAmt,overview);
     islandSkyInputs(direction,light.color,u.top.value,u.hor.value);
-    cinema.light.value.set((1-night)*(1-.68*rain),0,0,+!gfxLow);
+    const day=(1-night)*(1-.68*rainAmt);
+    cinema.light.value.set(day,0,reduced?0:t,+!inside);
+    if(islandCinema){
+      islandKeyFill(light,fill,day,f,night,!inside,0);
+      if(!inside) cinemaAir(scene,light,fill,day,overview);
+    }
     pipLamp.intensity=night*1.1;
-    u.uCover.value=SKY_COVER[raining?'rain':'clear'];
-    u.uNight.value=night;
-    u.uSun.value.copy(direction).normalize();
+    fxLightAt(1,f,state.wx.k,inside,night);
+    return night;
   }
-  function frame(dt){
-    if(!dome) return;
-    skyHorizon(dome,u);
-    if(!reduced){u.uWind.value.x+=dt*.012;u.uT.value+=dt;}
+  function frame(dt,focus,overview,inside,t,heightAt){
+    if(!timeHold) state.clock=(state.clock+dt*clockRate())%DAY;
+    if(!gfxLow){dynStep(dt);fxResolution(fxUse('sharp'));}
+    weatherWind(dt,state.wx,t);
+    meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside?0:.3+.7*WIND.g);
+    const night=apply(overview,inside,t);
+    if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
+    fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
   }
   return {apply,frame,get name(){return stops[index][0];},
-    get label(){return stops[index][1];},next(){index=(index+1)%stops.length;}};
+    get label(){
+      const f=dayFrac();
+      return stops[f<.075?3:f<.53?0:f<.68?1:2][1];
+    },next(){index=(index+1)%stops.length;state.clock=stops[index][2]*DAY;timeHold=true;}};
 }
 
 function terrainLab() {
@@ -483,8 +499,7 @@ function terrainLab() {
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,gfxLow?1:1.5));
-  renderer.shadowMap.enabled=!gfxLow; resize();
+  renderer.shadowMap.enabled=!gfxLow; gfxApply();
   islandSharedFinishes();
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
@@ -592,7 +607,11 @@ function terrainLab() {
   const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time')):null;
   function weather() {
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
-    if(atmosphere) return atmosphere.apply(rain);
+    if(atmosphere){
+      wxSet(rain?'heavy':'clear',90,true);
+      rainAmt=+rain;fogAmt=.85*rainAmt;mistAmt=0;windAmt=WX_WIND[state.wx.k];
+      return atmosphere.apply();
+    }
     if(sight) sight.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
@@ -626,14 +645,25 @@ function terrainLab() {
   pressed(view,wide);
   const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
   pressed(skyBtn,rain);
-  let timeBtn=null;
+  let timeBtn=null,updateTimeLabel;
   if(atmosphere){
     const label=()=>{
       timeBtn.textContent=atmosphere.label;
       timeBtn.setAttribute('aria-label','Byt tid på dygnet, nu '+atmosphere.label);
     };
-    timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();weather();label();});
+    updateTimeLabel=label;
+    timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();label();});
     timeBtn.className='terrainTime';label();
+    document.body.classList.add('terrainSky');
+    const dev=document.createElement('button');
+    dev.id='terrainDev';dev.type='button';dev.textContent='DEV';
+    dev.setAttribute('aria-label','Visa utvecklarverktygen');
+    dev.onclick=()=>m2Dev(true);
+    document.body.appendChild(dev);
+    wxBtn.addEventListener('click',()=>{
+      rain=rainAmt>0;pressed(skyBtn,rain);
+      islandWeather(gfxLow?0:rainAmt,!gfxLow);
+    });
   }
   let grassBtn=null;
   if(patch){
@@ -801,7 +831,8 @@ function terrainLab() {
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
   function drawScene(){
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    if(atmosphere) fxCompose(scene,light,focus);
+    else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
     islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
@@ -1002,10 +1033,14 @@ function terrainLab() {
     if(pointer || held.size) goal.copy(p);
     return true;
   }
+  const beamHeight=(x,z)=>{
+    const y=at(x,z);
+    return meadow.edge(x,z)<-2 && y>1.91 ? y : NaN;
+  };
   function tick(dt) {
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
-    if(river || compare || terraces || reach) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
+    if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
     if(moving && vista) followTerraces();
     if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
@@ -1132,7 +1167,10 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
-    if(atmosphere) atmosphere.frame(dt);
+    if(atmosphere) {
+      atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
+    }
     if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p));
     if(ocean) ocean(dt);
     if(trackSun){
@@ -1162,6 +1200,10 @@ function terrainLab() {
       showerGeo.attributes.position.needsUpdate=true;
     }
     drawLab();
+    if(atmosphere){
+      const fps=fpsTick();
+      if(fps!=null) M2.fps=fps;
+    }
   }
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {

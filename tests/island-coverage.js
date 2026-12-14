@@ -73,6 +73,9 @@ const C = {
       constructor() {
         return Object.assign(element(), {
           shadowMap: {},
+          info: { reset(){},render:{calls:0,triangles:0} },
+          getDrawingBufferSize: v=>v.set(1024,768),
+          setRenderTarget(target){ this.target=target; if(target) this.offscreen=true; },
           capabilities: { isWebGL2:true, getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
@@ -142,6 +145,22 @@ for(const v of [foot,dog.g.position]){
   console.log('Beach',v,d);assert(d>.55);
 }
 assert.equal(m.world.span,8*GS);
+// Sample many grid phases. A narrow raised crest used to drop by over
+// 15 cm within one cell, producing a serrated edge at oblique angles.
+for(let i=-100;i<=80;i++){
+  const d=i/100, y=riverBankHeight(2,d,0,1.91);
+  assert(y-riverBankHeight(2,d+.2,0,1.91)<.04);
+}
+assert.equal(riverBankHeight(2,-1.2,1,1.91),1.75);
+assert(sky.material.fragmentShader.includes('uCover'));
+assert(sky.material.fragmentShader.includes(gfxLow?'i < 3':'i < 5'));
+assert.equal(shafts.parent,lab.scene);
+assert.equal(motes.parent,lab.scene);
+const clockStart=state.clock;
+timeHold=false;advance(1);assert(state.clock>clockStart);
+state.clock=clockStart;timeHold=true;advance(1);
+assert.equal(state.clock,clockStart);
+assert.equal(CLOUDU.uCloudK.value,requestedLevel==='ultra'?.5:0);
 {
 const enabled=requestedLevel!=='low';
 assert.equal(!!m.optics,enabled);
@@ -303,7 +322,7 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
  const sun=lab.scene.children.find(o=>o.isDirectionalLight);
  assert.equal(sun.castShadow,requestedLevel!=='low');
  // The lab samples the real solar arc without advancing the campaign clock.
- const direction=new T.Vector3(), clockBefore=state.clock, mainSun=SUN_OFF.clone();
+ const direction=new T.Vector3(), mainSun=SUN_OFF.clone();
  const mainSky=SKYU.hor.value.clone(), dayColour=lab.scene.background.clone();
  const dome=lab.scene.children.find(o=>o.isMesh && o.geometry===sky.geometry);
  assert.equal(!!dome,!gfxLow);
@@ -319,11 +338,17 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
    assert.equal(clear.equals(dayColour),name==='day');
    lab.skyBtn.onclick();advance(1);
    assert(sun.intensity<power && !lab.scene.background.equals(clear));
-   assert(lab.scene.fog.color.equals(lab.scene.background));
+   const haze=lab.scene.background.clone().lerp(cinema.haze,.48*cinema.light.value.x).lerp(islandStudio.uHorizon.value,.22);
+   assert(lab.scene.fog.color.equals(haze));
+   assert.equal(FX.k.sun,0);
+   assert.equal(renderer.target,null);
+   assert.equal(!!renderer.offscreen,requestedLevel==='ultra');
+   assert.equal(fxUse('grade'),requestedLevel==='ultra');
+   if(fxUse('grade')) assert.equal(fxComp.uniforms.uGrade.value,1);
    assert(islandStudio.uKeyDir.value.distanceTo(direction)<1e-6);
    lab.skyBtn.onclick();advance(1);
    assert.equal(sun.intensity,power);assert(lab.scene.background.equals(clear));
-   assert.equal(state.clock,clockBefore);assert(SUN_OFF.equals(mainSun) && SKYU.hor.value.equals(mainSky));
+   assert(Math.abs(dayFrac()-f)<1e-6);assert(SUN_OFF.equals(mainSun) && SKYU.hor.value.equals(mainSky));
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  }
  if(sun.castShadow){

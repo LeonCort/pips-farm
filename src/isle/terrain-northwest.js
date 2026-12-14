@@ -1,5 +1,13 @@
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
+// One monotone cross-section through the waterline. The old raised lip
+// was narrower than a grid diagonal and aliased into a row of teeth.
+function riverBankHeight(y,d,shallow,level){
+  const deep=1-shallow;
+  const bed=level-.16-.91*deep*(1-smooth(-1.04,.12,d));
+  const shoulder=.065*deep*smooth(-.2,.45,d)*(1-smooth(.45,1.05,d));
+  return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
+}
 function northwestMap(){
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
@@ -38,9 +46,7 @@ function northwestMap(){
       const high=1.5*(1-smooth(.34,1,hill))+.83*(1-smooth(.3,1,knoll));
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       const wade=1-smooth(.8,1.36,ford(x));
-      y+=.29*(1-wade)*smooth(-.06,.2,d)*(1-smooth(.2,.52,d));
-      const bed=1.75-.91*(1-wade)*(1-smooth(-.52,0,d));
-      y+=(bed-y)*(1-smooth(-.13,.37,d));
+      y=riverBankHeight(y,d,wade,1.91);
     }
     return y+(Math.min(y-2.17,.03)-y)*s;
   }

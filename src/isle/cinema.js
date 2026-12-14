@@ -331,12 +331,16 @@ function cinemaStep() {
   islandLightStep(day,outside);
   if(!outside) return;
   if(!cinema.check || time>=cinema.check) { cinema.contacts(); cinema.check=time+.25; }
+  cinemaAir(sc,sun,hemi,day);
+}
+function cinemaAir(sc,sun,hemi,day,overview=false){
   hemi.color.lerp(cinema.air,.58*day);
   hemi.groundColor.lerp(cinema.bounce,.55*day);
   hemi.intensity*=1-.19*day;
   sun.intensity*=1+.17*day;
   sc.fog.color.lerp(cinema.haze,.48*day);
   if(islandFinish.lighting) sc.fog.color.lerp(islandStudio.uHorizon.value,.22);
+  if(overview) return;
   sc.fog.near=Math.min(sc.fog.near,aspect<1?18:12.5);
   sc.fog.far=Math.min(sc.fog.far,49);
 }

@@ -181,11 +181,25 @@ repeatable captures use `time=day` (default), `dusk`, `night` or `dawn`.
 Toggle the drop independently. Check the same bank before and after rain.
 Shadows should keep their direction and the clear palette should return.
 
-Northwest, Discovery and Twin Falls sample the campaign's sun path, sky keys,
-overcast and outdoor lighting at fixed times. Full and Ultra reuse the cloud
-shader with separate uniforms. Low uses a solid horizon colour. Each switch
-starts from the clear palette and updates fog, water reflections, Pip's lamp
-and the shadow direction together. Keep the campaign clock and saves untouched.
+Northwest, Discovery and Twin Falls use the Island DEV bar. Open DEV for
+sun path, weather, the clock slider and pause. Both FPS displays count drawn
+frames. The lab starts paused on a fresh clock with a separate save key.
+The sun direction preference is shared. The drop jumps between dry and heavy
+rain. Use the weather control for light rain, heavy rain, mist, wind or clear.
+
+Both loops call gfxApply, islandOutdoorLight, islandKeyFill, cinemaAir,
+fxLightAt, fxAmbient and fxCompose. Ultra uses the Island grade, rays, bloom
+and cloud shade. Full honors the player’s effect preferences. Low skips
+post-processing. Full and Ultra share the sky shader, shafts, motes and
+adaptive resolution. Terrain supplies the ground heights and shadow window.
+Overview keeps its longer visibility range. Older geometry-only fixtures
+still use their direct renderer. Campaign props, seasons, drifting pollen,
+ambient occlusion baked for the flat map and drying remain scene-specific.
+
+At the east ford and west crossing compare the submerged slope and silhouette.
+riverBankHeight spreads the crest across multiple samples. The riverbed blends
+from earth to blue-green with signed distance. Keep the 20 cm grid and test
+the two wading routes and deep-water limits after changing the profile.
 
 ## Grass and coastline on the height mesh
 

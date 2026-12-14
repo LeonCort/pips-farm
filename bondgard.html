@@ -828,7 +828,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214193033">
+<meta name="app-ver" content="20261214195258">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1589,6 +1589,7 @@ function fpsTick() {
   if (now - fpsT0 < 500) return; const fps = fpsN * 1000 / (now - fpsT0); fpsN = 0; fpsT0 = now;
   if (fpsShow && devOn) { const ri = renderer.info.render; fpsEl.textContent = Math.round(fps) + ' fps  (low ' + Math.round(fpsMin) + ')  cap ' + fpsCap + '\n' + ri.calls + ' draws  ' + Math.round(ri.triangles / 1000) + 'k tris'; fpsEl.classList.toggle('bad', fps < fpsCap * 0.8); }
   fpsMin = 1e9;
+  return Math.round(fps);
 }
 { const row = document.querySelector('#curvePan .row'); if (row) { const l = document.createElement('label'); l.style.cssText = 'margin:0;flex:1'; l.innerHTML = '<input type="checkbox" data-fps> FPS'; row.insertBefore(l, row.children[1]); const c = l.querySelector('input'); c.checked = fpsShow; c.addEventListener('change', () => { fpsShow = c.checked; fpsEl.hidden = !(fpsShow && devOn); try { localStorage.setItem('pips-fpsmeter', fpsShow ? '1' : '0'); } catch (e) {} }); } }
 /* the camera switch in the settings menu: the game's own view, or the second view (CURVE_ALT) */
@@ -4515,19 +4516,12 @@ function weatherStep(dt) {
   mistAmt += ((k === 'mist' ? 1 : 0) - mistAmt) * Math.min(1, dt * 0.25);
   if (!(windAmt >= 0)) windAmt = 0.12; if (!isFinite(wxAng)) wxAng = 0; /* a weather kind without a wind value, or no direction yet, must not turn the wind (and with it the 3D grass) into NaN */
   windAmt += ((WX_WIND[k] == null ? 0.12 : WX_WIND[k]) - windAmt) * Math.min(1, dt * 0.35);
-  /* wind: a slowly turning direction and soft gusts */
-  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
-  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
-  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+  weatherWind(dt,wx,time);
   if (!reduced && out) sway();
   gustStep(dt, windAmt > 0.45 && out && !reduced && !raining());
   /* light: grey under rain, pale and soft in snow and mist, never brighter than the night */
   skyOvercast(sky.material.uniforms, sun, hemi, rainAmt, nightAmt, sc.background);
-  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
-  if (pale > 0.005) {
-    const q = pale * (1 - 0.85 * nightAmt); sc.background.lerp(PALE, q); sky.material.uniforms.hor.value.lerp(PALE, q); sky.material.uniforms.top.value.lerp(PALE_TOP, q);
-    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
-  }
+  skyPale(sky.material.uniforms,sun,sc.background,nightAmt,snowAmt,mistAmt);
   sc.fog.color.copy(sc.background);
   /* fog: autumn, early mornings, rain, snow and mist */
   const f = dayFrac(), fogT = clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
@@ -4598,6 +4592,19 @@ function skyOvercast(uniforms, sun, hemi, rainAmt, nightAmt, background) {
     _wc.copy(GREY_TOP).multiplyScalar(nf); uniforms.top.value.lerp(_wc, q);
     sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
   }
+}
+function skyPale(uniforms,sun,background,nightAmt,snowAmt,mistAmt) {
+  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
+  if (pale > 0.005) {
+    const q = pale * (1 - 0.85 * nightAmt); background.lerp(PALE, q); uniforms.hor.value.lerp(PALE, q); uniforms.top.value.lerp(PALE_TOP, q);
+    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
+  }
+}
+function weatherWind(dt,wx,time) {
+  /* wind: a slowly turning direction and soft gusts */
+  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
+  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
+  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
 }
 /* ---------- rain look: painted mud puddles with ripples, wet ground, splashes, roof drips, slanted streaks, and Pip's rain gear ----------
    Cost budget (iPad): five extra draw calls in rain and no per-frame texture uploads.
@@ -12085,7 +12092,6 @@ if (window.__farmTest) window.__sbx = { on: SANDBOX, need: () => sbxNeed(), size
 let gfxLv = 1, gfxLow = false, gfxPicked = false; /* gfxLv: 0 light, 1 full, 2 ultra */
 const GFX_NAMES = ['low', 'full', 'ultra'], GFX_ULTRA = { detail: 400, fogNear: 150, fogFar: 300, wxFog: 0.28 };
 try { const v = localStorage.getItem('pips-gfx'), i = GFX_NAMES.indexOf(v); if (i >= 0) { gfxLv = i; gfxLow = i === 0; gfxPicked = localStorage.getItem('pips-gfx-by') === 'hand'; } } catch (e) {}
-const skyFrag = sky.material.fragmentShader;
 function gfxApply() {
   const dpr = window.devicePixelRatio || 1;
   renderer.setPixelRatio(Math.min(dpr, gfxLow || fpsCap === 20 ? 1 : 1.5)); resize();
@@ -12193,6 +12199,8 @@ sky.material = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: 
       }
       gl_FragColor = vec4(col, 1.0);
     }` });
+// Cache the installed cloud shader, after it replaces the initial gradient.
+const skyFrag = sky.material.fragmentShader;
 const SKY_COVER = { clear: 0.3, windy: 0.45, rain: 0.85, heavy: 0.97, mist: 0.75, snow: 0.85 }, SEASON_COVER = { spring: 0.08, summer: -0.08, autumn: 0.15, winter: 0.12 };
 let skyCover = 0.35;
 const _sk = new T.Vector3();
@@ -12205,7 +12213,7 @@ const SUN_BALL = (() => {
   const disk = mk([[0, 255, 252, 230, 1], [0.38, 255, 238, 176, 1], [0.44, 255, 214, 130, 0.75], [0.56, 255, 190, 110, 0.28], [0.8, 255, 170, 90, 0.08], [1, 255, 160, 80, 0]], 16);
   return { disk, d: 90, v: new T.Vector3() };
 })();
-function sunBall() {
+function sunBall(SUN_OFF,nightAmt) {
   const s = SUN_BALL.disk, f = dayFrac(), day = f < 0.64, h = Math.hypot(SUN_OFF.x, SUN_OFF.z) || 1;
   if (inHouse) { s.visible = false; return; }
   const el = Math.atan2(SUN_OFF.y, h) * 180 / Math.PI; /* 18 at the horizon, up to 55 */
@@ -12228,6 +12236,9 @@ function skyHorizon(sky, uniforms) {
   uniforms.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
 }
 function skyFrame(dt) {
+  skyDomeFrame(dt,sky,SKYU,sun,SUN_OFF,nightAmt,time);
+}
+function skyDomeFrame(dt,sky,SKYU,sun,direction,nightAmt,time) {
   skyHorizon(sky, SKYU);
   const k = state.wx && state.wx.k, want = clamp((SKY_COVER[k] == null ? 0.35 : SKY_COVER[k]) + (SEASON_COVER[season] || 0), 0.1, 1);
   skyCover += (want - skyCover) * Math.min(1, dt * 0.15); SKYU.uCover.value = skyCover;
@@ -12235,7 +12246,7 @@ function skyFrame(dt) {
   if (!reduced) { SKYU.uWind.value.x += Math.cos(ang) * w * dt; SKYU.uWind.value.y += Math.sin(ang) * w * dt; }
   SKYU.uNight.value = nightAmt; SKYU.uT.value = time;
   SKYU.uSun.value.copy(_sk.copy(sun.position).sub(sun.target.position)).normalize();
-  sunBall();
+  sunBall(direction,nightAmt);
 }
 
 if (window.__farmTest) window.__sunBall = () => { const s = SUN_BALL.disk, v = s.position.clone().project(cam); return { vis: s.visible, op: +s.material.opacity.toFixed(2), ndc: [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(3)], pos: s.position.toArray().map((q) => +q.toFixed(1)), drop: +curveDrop(s.position.x, s.position.z).toFixed(1) }; };
@@ -12323,8 +12334,11 @@ function fxTargets() {
 const FX_CLEAR = { clear: 1, windy: 0.9, snow: 0.45, mist: 0.3, rain: 0.12, heavy: 0 };
 const _fv1 = new T.Vector3(), _fv2 = new T.Vector3();
 function fxLight(dt) {
-  const f = dayFrac(), wk = state.wx && state.wx.k, clear = FX_CLEAR[wk] == null ? 1 : FX_CLEAR[wk];
   const inside = inHouse || inBarn || (typeof inStore !== 'undefined' && inStore);
+  fxLightAt(dt,dayFrac(),state.wx && state.wx.k,inside,nightAmt);
+}
+function fxLightAt(dt,f,wk,inside,nightAmt) {
+  const clear = FX_CLEAR[wk] == null ? 1 : FX_CLEAR[wk];
   const gold = clamp((smoothstep(0.4, 0.58, f) * (1 - smoothstep(0.63, 0.69, f)) + (1 - smoothstep(0.02, 0.1, f)) + smoothstep(0.94, 0.99, f)), 0, 1);
   const sunK = clamp((1 - nightAmt * 1.25) * clear, 0, 1) * (inside ? 0 : 1);
   const ease = Math.min(1, dt * 1.5);
@@ -12337,7 +12351,7 @@ function smoothstep(a, b, x) { const t = clamp((x - a) / (b - a), 0, 1); return 
    The sun moves now: when it is ahead of the camera the rays come from where it really is, and when it is ahead but high
    above the screen they fade out (the source far above smeared a soft bright column onto the sea) */
 const _fv3 = new T.Vector3(); let fxRayK = 1;
-function fxSource() {
+function fxSource(sun,camFocus) {
   _fv1.copy(camFocus).project(cam); _fv2.copy(sun.position).sub(sun.target.position).normalize().multiplyScalar(2).add(camFocus).project(cam);
   let dx = _fv2.x - _fv1.x; dx = clamp(dx * 3, -1, 1);
   const sd = _fv3.copy(sun.position).sub(sun.target.position).normalize(), fw = cam.getWorldDirection(_fv2);
@@ -12372,14 +12386,14 @@ const shMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
       gl_FragColor = vec4(uCol * across * streak * along * breathe * vFade * uOp, 1.0); }` });
 const shafts = new T.Mesh(shGeo, shMat); shafts.frustumCulled = false; shafts.renderOrder = 3; shafts.visible = false; sc.add(shafts);
 let shCell = '';
-function shPlace() {
+function shPlace(camFocus,heightAt) {
   const cx = Math.round(camFocus.x / SH_CELL), cz = Math.round(camFocus.z / SH_CELL), key = cx + ',' + cz; if (key === shCell) return; shCell = key;
   const aC = shGeo.attributes.aC.array, aW = shGeo.attributes.aW.array; let n = 0;
   for (let dz = -5; dz <= 2 && n < SH_N; dz++) for (let dx = -4; dx <= 4 && n < SH_N; dx++) {
     const gx = cx + dx, gz = cz + dz, h = hash(gx * 13.1 + gz * 71.7, 5.3); if (h > 0.36) continue;
-    const x = (gx + hash(gx, gz + 0.5) - 0.5) * SH_CELL, z = (gz + hash(gz, gx + 1.5) - 0.5) * SH_CELL; if (isleD(x, z) > 0.82) continue; /* well inland: beams by the shore lay soft patches on the sea */
+    const x = (gx + hash(gx, gz + 0.5) - 0.5) * SH_CELL, z = (gz + hash(gz, gx + 1.5) - 0.5) * SH_CELL; const y = heightAt ? heightAt(x,z) : 0; if (heightAt ? !Number.isFinite(y) : isleD(x, z) > 0.82) continue; /* well inland: beams by the shore lay soft patches on the sea */
     const wdt = 0.8 + hash(gx, gz + 7.1) * 1.3, len = 7 + hash(gx + 3.3, gz) * 5, seed = hash(gx + 9.9, gz + 2.2);
-    for (let j = 0; j < 4; j++) { const o = (n * 4 + j) * 3; aC[o] = x; aC[o + 1] = 0; aC[o + 2] = z; aW[o] = wdt; aW[o + 1] = len; aW[o + 2] = seed; } n++;
+    for (let j = 0; j < 4; j++) { const o = (n * 4 + j) * 3; aC[o] = x; aC[o + 1] = y; aC[o + 2] = z; aW[o] = wdt; aW[o + 1] = len; aW[o + 2] = seed; } n++;
   }
   for (let i = n; i < SH_N; i++) for (let j = 0; j < 4; j++) { const o = (i * 4 + j) * 3; aW[o] = 0; aW[o + 1] = 0; }
   shGeo.attributes.aC.needsUpdate = true; shGeo.attributes.aW.needsUpdate = true;
@@ -12396,7 +12410,7 @@ const moMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
     void main(){ const vec3 B = vec3(22.0, 3.6, 18.0);
       vec3 d = position * B + vec3(sin(uT * 0.3 + aS * 30.0) * 0.6 + uWind.x, sin(uT * 0.21 + aS * 17.0) * 0.35 + uT * 0.04 * (aS - 0.3), cos(uT * 0.27 + aS * 23.0) * 0.6 + uWind.y);
       vec3 c = uFocus + vec3(0.0, 0.0, -2.5);
-      vec3 w = vec3(c.x + (fract((d.x - c.x) / B.x + 0.5) - 0.5) * B.x, 0.25 + mod(d.y, B.y), c.z + (fract((d.z - c.z) / B.z + 0.5) - 0.5) * B.z);
+      vec3 w = vec3(c.x + (fract((d.x - c.x) / B.x + 0.5) - 0.5) * B.x, uFocus.y + 0.25 + mod(d.y, B.y), c.z + (fract((d.z - c.z) / B.z + 0.5) - 0.5) * B.z);
       vec3 e = abs(w - c) / (B * 0.5); float edge = 1.0 - smoothstep(0.7, 1.0, max(e.x, e.z));
       w.y -= worldCurveDrop(w);
       vec4 mv = viewMatrix * vec4(w, 1.0);
@@ -12426,8 +12440,11 @@ function dynStep(dt) {
   if (avg > want * 1.12 && DYN.k > 0.75) { DYN.k -= 0.125; DYN.hold = 3; if (DYN.lastUp) DYN.upWait = Math.min(60, DYN.upWait * 2); DYN.lastUp = false; }
   else if (avg < want * 1.03 && DYN.k < 1) { DYN.k += 0.125; DYN.hold = DYN.upWait; DYN.lastUp = true; }
 }
-function fxSharp(on) {
+function fxResolution(on) {
   const top = Math.min(window.devicePixelRatio || 1, on ? (FX.retinaLimit || 2) : fpsCap === 20 ? 1 : 1.5), pr = Math.max(Math.min(1, top), Math.round(top * DYN.k * 8) / 8); if (Math.abs(renderer.getPixelRatio() - pr) > 0.01) { renderer.setPixelRatio(pr); resize(); }
+}
+function fxSharp(on) {
+  fxResolution(on);
   const sm = on ? Math.max(fxBaseShadow, 1280) : fxBaseShadow; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
 }
 
@@ -12643,15 +12660,14 @@ if (ground && ground.material) { const gm = ground.material, ob = gm.onBeforeCom
   gm.needsUpdate = true; }
 
 /* ----- every frame ----- */
-function fxWorld(dt) {
-  const k = FX.k, out = !inHouse && !inBarn && !(typeof inStore !== 'undefined' && inStore), top = cam.position.y > 22;
+function fxAmbient(dt,k,out,top,sun,camFocus,time,skyCover,heightAt) {
   /* shafts */
   /* the beams only read as beams when the sun is behind or beside the camera; with the sun ahead (it moves now) they are
      seen end-on as soft bright blobs, and by moonlight they are not wanted at all */
   const shSd = _fv1.copy(sun.position).sub(sun.target.position).setY(0).normalize(), shFw = cam.getWorldDirection(_fv2).setY(0).normalize();
   const shK = k.sun * smoothstep(0.55, 0.9, k.sun) * (1 - smoothstep(-0.25, 0.3, shSd.dot(shFw)));
   const shOn = fxUse('shafts') && out && !top && shK > 0.02; shafts.visible = shOn;
-  if (shOn) { shPlace(); const u = shMat.uniforms; u.uL.value.copy(sun.position).sub(sun.target.position).normalize(); u.uFocus.value.copy(camFocus); u.uT.value = reduced ? 0 : time;
+  if (shOn) { shPlace(camFocus,heightAt); const u = shMat.uniforms; u.uL.value.copy(sun.position).sub(sun.target.position).normalize(); u.uFocus.value.copy(camFocus); u.uT.value = reduced ? 0 : time;
     u.uOp.value = shK * (0.18 + 0.12 * k.gold); u.uCol.value.copy(sun.color).lerp(_fxc.set('#ffd9a0'), 0.4); }
   /* motes */
   const moOn = fxUse('motes') && out && !top && k.sun > 0.55; /* not by moonlight: lone bright specks at night */ motes.visible = moOn;
@@ -12661,6 +12677,10 @@ function fxWorld(dt) {
   const clK = fxUse('clouds') && out ? k.sun : 0; CLOUDU.uCloudK.value = clK * 0.5;
   if (clK > 0) { const cv = typeof skyCover === 'number' ? skyCover : 0.35; CLOUDU.uCloudThr.value = 0.66 - cv * 0.32; const w = 0.004 + 0.012 * (typeof windAmt === 'number' ? windAmt : 0), ang = typeof wxAng === 'number' ? wxAng : 0.6;
     if (!reduced) { CLOUDU.uCloudOff.value.x -= Math.cos(ang) * w * dt; CLOUDU.uCloudOff.value.y -= Math.sin(ang) * w * dt; } }
+}
+function fxWorld(dt) {
+  const k = FX.k, out = !inHouse && !inBarn && !(typeof inStore !== 'undefined' && inStore), top = cam.position.y > 22;
+  fxAmbient(dt,k,out,top,sun,camFocus,time,skyCover);
   /* glints */
   const glOn = fxUse('glints') && out && !top && k.sun > 0.3; glints.visible = glOn;
   if (glOn) { const u = glMat.uniforms; u.uT.value = reduced ? 0 : time; u.uOp.value = k.sun * (0.9 + 0.5 * k.gold); u.uScale.value = moMat.uniforms.uScale.value || 400; if (!moOn) u.uScale.value = fxSize.y > 0 ? fxSize.y * 0.5 / Math.tan(cam.fov * Math.PI / 360) : 400; u.uFocus.value.copy(camFocus);
@@ -12694,19 +12714,22 @@ function fxWorld(dt) {
 const _fxc = new T.Color();
 function fxRender(dt) {
   dynStep(dt); fxLight(dt); fxSharp(fxUse('sharp')); fxWorld(dt);
+  fxCompose(sc,sun,camFocus);
+}
+function fxCompose(sc,sun,camFocus) {
   renderer.info.autoReset = false; renderer.info.reset();
   const post = fxUse('rays') || fxUse('bloom') || fxUse('grade');
   if (!post) { renderer.setRenderTarget(null); renderer.render(sc, cam); return; }
   fxTargets(); renderer.setRenderTarget(fxMain); renderer.render(sc, cam);
   const k = FX.k, rays = fxUse('rays') && k.sun > 0.02, bloom = fxUse('bloom'), qw = fxA.width, qh = fxA.height;
   if (rays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
-  if (rays) { fxSource(); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
+  if (rays) { fxSource(sun,camFocus); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
   if (bloom) { const u = fxBlur.uniforms; for (let i = 0; i < 2; i++) { const s = 1 + i * 1.6; u.tS.value = fxA.texture; u.uDir.value.set(s / qw, 0); fxPass(fxBlur, fxB); u.tS.value = fxB.texture; u.uDir.value.set(0, s / qh); fxPass(fxBlur, fxA); } }
   const c = fxComp.uniforms; c.tS.value = fxMain.texture; c.tB.value = fxA.texture; c.tR.value = fxR.texture;
   c.uBloom.value = bloom ? (0.8 + 0.1 * k.night + 0.25 * k.gold) * 0.6 : 0; c.uRays.value = rays ? k.sun * smoothstep(0.4, 0.8, k.sun) * fxRayK * (2.2 + 0.8 * k.gold) * 0.55 : 0;
   c.uRayCol.value.copy(sun.color).lerp(_fxc.set('#fff0d0'), 0.35);
   c.uGrade.value = fxUse('grade') ? 1 : 0; c.uGold.value = fxUse('grade') ? k.gold * 0.55 : 0; c.uAsp.value = fxSize.x / fxSize.y;
-  if (!rays) fxSource();
+  if (!rays) fxSource(sun,camFocus);
   fxPass(fxComp, null);
 }
 

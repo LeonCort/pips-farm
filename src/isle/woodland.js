@@ -252,12 +252,7 @@ function islandOutdoorLight(sun,hemi,horizon,open,nightAmt,rainAmt,snowAmt) {
 function woodlandStep() {
   const open=!inHouse && !inBarn && !inStore && !inCave;
   islandOutdoorLight(sun,hemi,sky.material.uniforms.hor.value,open,nightAmt,rainAmt,snowAmt);
-  if(open) {
-    sc.background.copy(sky.material.uniforms.hor.value);
-    sc.fog.color.copy(sc.background);
-    sc.fog.near=Math.min(sc.fog.near,(aspect<1?21:15)*(1-.35*fogAmt));
-    sc.fog.far=Math.min(sc.fog.far,72-21*fogAmt);
-  }
+  if(open) islandAir(sc,sky.material.uniforms.hor.value,fogAmt);
   const enabled=open && gfxLv>0;
   if(!woodland && !enabled) return;
   if(!woodland) { woodland=woodlandInit(); groveAir(woodland); }
@@ -272,4 +267,11 @@ function woodlandStep() {
   }
   if(gfxLv===2) groveStep(w);
   else w.lights.visible=w.mist.visible=false;
+}
+function islandAir(sc,horizon,fogAmt,overview=false) {
+  sc.background.copy(horizon);
+  sc.fog.color.copy(sc.background);
+  if(overview) return;
+  sc.fog.near=Math.min(sc.fog.near,(aspect<1?21:15)*(1-.35*fogAmt));
+  sc.fog.far=Math.min(sc.fog.far,72-21*fogAmt);
 }

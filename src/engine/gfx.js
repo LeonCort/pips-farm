@@ -8,7 +8,6 @@
 let gfxLv = 1, gfxLow = false, gfxPicked = false; /* gfxLv: 0 light, 1 full, 2 ultra */
 const GFX_NAMES = ['low', 'full', 'ultra'], GFX_ULTRA = { detail: 400, fogNear: 150, fogFar: 300, wxFog: 0.28 };
 try { const v = localStorage.getItem('pips-gfx'), i = GFX_NAMES.indexOf(v); if (i >= 0) { gfxLv = i; gfxLow = i === 0; gfxPicked = localStorage.getItem('pips-gfx-by') === 'hand'; } } catch (e) {}
-const skyFrag = sky.material.fragmentShader;
 function gfxApply() {
   const dpr = window.devicePixelRatio || 1;
   renderer.setPixelRatio(Math.min(dpr, gfxLow || fpsCap === 20 ? 1 : 1.5)); resize();
