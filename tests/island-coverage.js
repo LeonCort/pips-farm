@@ -177,7 +177,28 @@ assert.equal(motes.parent,lab.scene);
    assert.equal(pollen.visible,!gfxLow && !reduced && (s==='spring'||s==='summer'));
    assert.equal(snowPts.visible,!gfxLow && s==='winter');
    assert.equal(SNX.u.uSnow.value,+(s==='winter'));
+   assert.equal(SNX.mesh.visible,s==='winter' && !gfxLow);
    if(s==='winter'){
+     assert.equal(SNX.mesh.parent,lab.scene);
+     if(!gfxLow){
+       const home=foot.clone();
+       foot.set(32,m.field.at(32,22),22);
+       snxWindow(foot,m.field);
+       const g=SNX.mesh.geometry,{position:p,snowPack:h}=g.attributes;
+       assert(g.index.count/3<=(gfxLv===2?20000:9800));
+       let peak=0;
+       for(let i=0;i<p.count;i++){
+         assert(Math.abs(p.getY(i)-m.field.at(p.getX(i),p.getZ(i)))<.00003);
+         peak=Math.max(peak,h.getX(i));
+       }
+       assert(peak>.25);
+       const version=p.version;
+       snxTracks(.02,foot,m.field);
+       assert(SNX.trail.some(v=>v>240));
+       snxWindow(foot,m.field);
+       assert.equal(p.version,version);
+       foot.copy(home);
+     }
      assert(snxAt(4.8,7.56),'snow must cover the inland hollow');
      assert.equal(snxAt(32,m.world.channel(32)),false);
      assert(m.riverMesh.material.userData.noSnow);
@@ -1211,6 +1232,21 @@ for(const a of AREAS) if(a.secret && !HAS[a.id]){
 }
 while(jobBusy())jobRun(JOBS.q.shift());
 const counts=check();
+{
+ snxMap();
+ const a=AREA_BY.w0;
+ snxWindow(new T.Vector3(a.cx,0,a.cz));
+ const {position:p,snowPack:h}=SNX.mesh.geometry.attributes;
+ let drifts=0,sea=0;
+ for(let i=0;i<p.count;i++){
+   if(drawSdf(p.getX(i),p.getZ(i))>=0){
+     assert.equal(h.getX(i),0);
+     sea++;
+   }
+   if(h.getX(i)>.25) drifts++;
+ }
+ assert(sea>0 && drifts>0);
+}
 for(const name of ['ice','water','glass','gemstone','petal','snow','shell','gold','fur','grass'])assert(counts[name]>0,name);
 // The mountain is a detached kit piece until gameplay places a summit.
 assert(stoneOutdoor);

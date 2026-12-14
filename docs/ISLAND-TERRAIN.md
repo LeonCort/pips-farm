@@ -202,8 +202,20 @@ Use the season button inside DEV, or append `&season=spring`, `summer`,
 spring. Island still chooses its season by location. The lab uses the same
 weather defaults, crowns, wind, fog, seasonal drift and snowfall. Terrain
 supplies a snow mask over land, thins it along paths and leaves water clear.
-The campaign’s deformable deep-snow sheet and footprints need a different
-height source and are not placed on slopes.
+Both scenes use the same local snow grid and wrapping track texture.
+Terrain samples field heights on the terrain lattice. The campaign uses
+its level land surface and clips the depth mask against drawSdf, including
+the coast beyond the last square and the pond cutouts. Its existing warmth
+and doorway exclusions still apply.
+
+Drifts are world-anchored groups of rounded lobes. Rebuild the grid only
+when the snapped centre, resolution or mask changes. Compress the same
+surface underfoot and light the trail edges from the track gradient.
+The grass and sand pigment texture supplies grain and crystal highlights.
+Reduced motion freezes the glints. Northwest uses 9,800 triangles on Full
+and 20,000 on Ultra. Low keeps the coating alone there and retains tracks
+in the campaign. Check winter at the east start, walk over a drift, then
+cycle back to spring and check that grass returns.
 
 The Farm pollen draw is shared by Island outdoors in clear spring and summer
 conditions. Terrain samples the height grid under each mote. Low skips

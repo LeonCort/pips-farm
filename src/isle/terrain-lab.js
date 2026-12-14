@@ -469,7 +469,12 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       const river=meadow.bank(x,z)<.35 ? smooth(water-.04,water+.08,y) : 1;
       const coast=shore>-5 ? smooth(meadow.sea,meadow.sea+.28,y) : 1;
       const trail=.62+.38*smooth(.28,.92,meadow.distance(x,z));
-      map[4*(j*W+i)]=Math.round(255*river*coast*trail);
+      const k=4*(j*W+i);
+      map[k]=Math.round(255*river*coast*trail);
+      const bank=smooth(.16,.68,meadow.bank(x,z)),beach=1-smooth(-2.2,-1.3,shore);
+      const shoulder=smooth(.38,1.18,meadow.distance(x,z));
+      map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
+        Math.round(255*river*coast*beach*bank*(.23+.77*shoulder)) : 0;
     }
     tex.needsUpdate=true;snowReady=true;
   }
@@ -489,6 +494,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
     grass.visible=!winter;
     if(winter && !snowReady) snowMask();
+    if(!winter) {SNX.lx=null;pip.userData.snP=dog.g.userData.snP=null;}
     previewWeather(ZONE_WX[s][0],true);
   }
   function frame(dt,scene,focus,t,inside,overview,night){
@@ -497,6 +503,11 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     const film=!inside && !gfxLow ? wet : 0;
     if(film!==islandFilm.value.x || islandFilm.value.y!==+!gfxLow) islandWeather(film,!gfxLow);
     SNX.u.uSnow.value=+(season==='winter' && !inside);
+    SNX.mesh.visible=season==='winter' && out;
+    if(SNX.mesh.visible){
+      snxWindow(pip.position,f);
+      snxTracks(dt,pip.position,f);
+    }
     islandSeasonAir(dt,focus,t,out,night,dayFrac()>.68 && dayFrac()<.95,f.at);
     falling.position.y=snowPts.position.y=focus.y;
     seasonalDrift(dt,focus,t,out);
@@ -518,7 +529,7 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
   // and the quick presets drive the same clock, including pause/resume.
   timeHold=true;
   state.clock=stops[index][2]*DAY;
-  scene.add(shafts,motes,pollen,falling,snowPts);
+  scene.add(shafts,motes,pollen,falling,snowPts,SNX.mesh);
   if(dome) scene.add(SUN_BALL.disk);
   function apply(overview=false,inside=false,t=0){
     const f=dayFrac(),night=skyPalette(f,u,light,fill);
