@@ -52,6 +52,7 @@ node tests/town.js                          # island: town upgrades by the board
 node tests/pethomes.js                      # island: pet homes on plots (paw rings once found, build, path, reload)
 node tests/fields.js                        # island: farm fields (rows ploughed, sow, grow per sleep, pick by walking)
 node tests/deco.js                          # island: decor on free plots (buy at the town ring, place on a plot, free after the ending)
+node tests/trial.js                         # island: ?try=<state> test states (who waits for a plot) + the picker
 node tests/market.js                        # island: market day on the village green every 7th morning
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks

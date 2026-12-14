@@ -246,6 +246,7 @@ All are Node + Playwright against `build/test-*.html` (build first). Playwright 
 | `pethomes.js` | pet homes: no rings before a pet is found, paw rings, build, path, reload, picture build/pethomes.png |
 | `fields.js` | farm fields: ploughed when owned, cards by unlock, sow, grow a stage per sleep, pick by walking, sow again; picture build/fields.png |
 | `deco.js` | decor on the plot grid (flower bed, pond, grove, picnic, statue): bought at the town ring, placed on a free plot like a home, saved in state.isle.deco; free after the ending |
+| `trial.js` | test states: isle.html?try=<state> (or PIPS_TRY=1 on a published page) sets up a ready-made moment on its own save pip-isle-try, with a picker bottom left |
 | `camp.js` | a new island's opening: sleeping dog, lean-to, fire, yard, kennel one by one; board, dock, animals in nature |
 | `mine.js`, `lagoon.js`, `frogs.js`, `maptodo.js` | island features; screenshots to `build/` |
 | `radio.js`, `compare.js`, `logsend.js` | farm radio, farm record/diff on a fake clock, log sending |

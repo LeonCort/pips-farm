@@ -114,6 +114,7 @@ grotto.js
 camp.js
 plot.js
 fields.js
+trial.js
 market.js
 ../engine/input.js
 ../engine/loop.js

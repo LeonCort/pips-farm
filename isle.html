@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261213223802">
+<meta name="app-ver" content="20261214062623">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1202,7 +1202,11 @@ const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
 /* ?grotto=1 with ?open=1: the Whale Grotto (l8) rises at once, for test links of its art (only on the open island's own save) */
 const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(location.search);
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+/* ?try=<state>: a test link that starts from a ready-made moment (trial.js), on its own save, so the real island is never touched */
+/* PIPS_TRY = 1: a published test page that cannot take a question mark keeps the picked state in localStorage instead */
+const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try=([a-z0-9]+)/.exec(location.search); let t = m ? m[1] : null;
+  try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
+const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
@@ -1368,6 +1372,8 @@ const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_A
 const HAS = {}; /* areas owned */
 /* ?new=1 starts a new island (for testing) */
 try { if (/[?&]new=1/.test(location.search)) localStorage.removeItem(SAVE_KEY); } catch (e) {}
+/* a ?try save made for another state starts over, so each state is set up on a clean island (trial.js) */
+try { if (ISLE_TRY) { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && (!s.isle || s.isle.tryAs !== ISLE_TRY)) localStorage.removeItem(SAVE_KEY); } } catch (e) {}
 /* 2026-12-13 the home grew to 3 x 3 squares and the islands to the north and west moved out (areas-3). A save made on the
    areas-2 map keeps everything it has; it is given the five new home squares, since the Meadow and Marsh bridges now start on them. */
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -19583,6 +19589,57 @@ ISLE_ICON.bush = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke
 ISLE_ICON.sunflower = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.rect(-2, 2, 4, 20); f('#4f7d34'); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; x.beginPath(); x.ellipse(Math.cos(a) * 11, -6 + Math.sin(a) * 11, 6, 3, a, 0, 7); f('#f6c42a'); } x.beginPath(); x.arc(0, -6, 7, 0, 7); f('#6e4426'); };
 ISLE_ICON.pumpkin = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.ellipse(0, 6, 19, 14, 0, 0, 7); f('#ee8a2c'); x.beginPath(); x.ellipse(0, 6, 7, 14, 0, 0, 7); x.stroke(); x.beginPath(); x.rect(-2, -14, 5, 8); f('#6e4426'); };
 if (!ISLE_ICON.moon) ISLE_ICON.moon = (x) => { x.beginPath(); x.arc(0, 0, 18, 0.6, 5.7); x.arc(8, -2, 14, 5.3, 1.0, true); x.closePath(); x.fillStyle = '#f6e7a8'; x.fill(); x.stroke(); };
+/* ---------- Test states: isle.html?try=<state> (Leon 2026-12-14) ----------
+   "Give me the option to change different states of having different animals being ready to be placed first, so I can
+   quickly verify each state." A ?try link starts on its own save (pip-isle-try, rules.js), sets the island up as the
+   state says (the camp built, the whole home owned, plenty of materials, then who is waiting for a plot), saves and
+   reloads once, so what loads is an ordinary save. A small picker at the top switches state or starts it over. */
+const TRY_BASE = (I) => { Object.assign(I.bld, { tent: 1, fire: 1, crate: 1, kennel: 1, stump: 1 }); I.camp.dog = 1; I.camp.pets = {};
+  ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'h10', 'h11', 'h12'].forEach((id) => { I.areas[id] = 1; });
+  const F = folk(); F.smith = 3; F.baker = 3; Object.assign(I.tools, { pick: 1, bag: 1 });
+  Object.assign(I.store, { log: 400, stone: 300, berry: 150, coin: 400, crystal: 20, honey: 10 }); };
+const TRY_WAIT = (ids) => { const F = folk(); ids.forEach((id) => { F[id] = 2; }); };
+const TRY_PETS = (ks) => { const P = state.isle.camp.pets; ks.forEach((k) => { P[k] = 1; }); };
+const TRY_STATES = [
+  ['start', 'Brand new island (empty beach)', null],
+  ['mason', 'Friend: mason (fox) waits for a plot', () => TRY_WAIT(['mason'])],
+  ['friends', 'Three friends wait (mason, knitter, miner)', () => TRY_WAIT(['mason', 'knitter', 'miner'])],
+  ['cat', 'Pet: cat found, waits for a home', () => TRY_PETS(['cat'])],
+  ['wolf', 'Pet: wolf found, waits for a den', () => TRY_PETS(['wolf'])],
+  ['bear', 'Pet: bear found, waits for a home', () => TRY_PETS(['bear'])],
+  ['pets', 'All three pets wait (cat, wolf, bear)', () => TRY_PETS(['cat', 'wolf', 'bear'])],
+  ['mixed', 'Friend + pets wait (friends go first)', () => { TRY_WAIT(['knitter']); TRY_PETS(['cat', 'bear']); }],
+  ['homes', 'Friends housed: home and town upgrades', () => { const F = folk(); ['knitter', 'fisher'].forEach((id) => { F[id] = 3; }); }],
+  ['farm', 'Farm fields owned, ready to sow', () => { ['hf1', 'hf2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; }); }],
+  ['decor', 'Decor on plots (buy at the town ring)', () => { ['hf1', 'hf2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; }); }],
+  ['ending', 'After the ending: everything free', () => { const F = folk(); Object.keys(LOOP_FOLK).forEach((id) => { F[id] = 3; }); Object.keys(LOOP_MON).forEach((m) => { mons()[m] = 1; }); ['hf1', 'hf2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; }); }]
+];
+const TRY = { t: 0, ui: null };
+function tryStep() {
+  if (!ISLE_TRY) return;
+  if (!TRY.ui) tryUi();
+  if (state.isle.tryAs === ISLE_TRY || TRY.t < 0) return;
+  if ((TRY.t += 1) < 20) return; /* a few frames in, so the island and its friends exist */
+  TRY.t = -1; const S = TRY_STATES.find((q) => q[0] === ISLE_TRY);
+  if (S && S[2]) { TRY_BASE(state.isle); S[2](); }
+  state.isle.tryAs = ISLE_TRY; save();
+  location.reload();
+}
+function tryUi() {
+  const d = TRY.ui = document.createElement('div');
+  d.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:9999;background:rgba(40,30,20,.82);color:#fff;font:13px system-ui,sans-serif;padding:6px 8px;border-radius:10px;display:flex;gap:6px;align-items:center';
+  const sel = document.createElement('select'); sel.style.cssText = 'font:13px system-ui,sans-serif;max-width:62vw';
+  TRY_STATES.forEach(([k, label]) => { const o = document.createElement('option'); o.value = k; o.textContent = label; if (k === ISLE_TRY) o.selected = true; sel.appendChild(o); });
+  sel.onchange = () => { tryGo(sel.value); };
+  const again = document.createElement('button'); again.textContent = 'Start over'; again.style.cssText = 'font:13px system-ui,sans-serif;background:#f3e3c3;color:#3a2a1a;border:0;border-radius:6px;padding:3px 8px';
+  again.onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} tryGo(ISLE_TRY); };
+  ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach((ev) => d.addEventListener(ev, (e) => e.stopPropagation()));
+  d.append('Test state', sel, again); document.body.appendChild(d);
+}
+/* a ?try link goes to the same address with the new state; a published page (PIPS_TRY) keeps it in localStorage and reloads */
+function tryGo(k) { try { localStorage.setItem('pip-isle-try-as', k); } catch (e) {}
+  if (/[?&]try=/.test(location.search)) location.replace(location.pathname + location.search.replace(/([?&]try=)[a-z0-9]+/, '$1' + k)); else location.reload(); }
+ISLE_STEPS.push(tryStep);
 /* ---------- market day (Leon 2026-12-13: piles of wood and stone with nothing to spend them on; a 5-6 hour game) ----------
    A stall on the village green (h3). Every seventh morning it opens: a striped awning, baskets, and a trader's cards
    in its rope ring that swap a heap of spare things for coins (logs, stones, berries, honey, flowers' coins come from
