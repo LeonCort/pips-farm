@@ -66,7 +66,10 @@ function terrainDiscovery(world=null){
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
     for(let i=0;i<8;i++){
-      const cx=-23+6.6*i,cz=-23-6*hash(i,8),height=5+7*hash(i,14);
+      // Taper the eastern end beyond the northwest beach. The last cone
+      // used to fill the corner of the play camera with a dark stone face.
+      const end=world?smooth(4,7,i):0;
+      const cx=-23+6.6*i-6*end,cz=-23-6*hash(i,8)-14*end,height=(5+7*hash(i,14))*(1-.38*end);
       const width=6.7+3.1*hash(i,23),lean=6*hash(i,84)-3;
       const g=new T.PlaneGeometry(1,1,24,10),p=g.attributes.position;
       for(let j=0;j<=10;j++) for(let k=0;k<=24;k++){
