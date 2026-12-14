@@ -154,9 +154,7 @@ function rainStep(dt, out) {
   const k = state.wx.k, ice = season === 'winter', rainOn = raining();
   wxBtn.hidden = !devOn;
   /* puddles fill while it rains and dry slowly after; the ground darkens fast and dries over a minute */
-  wet = rainOn ? Math.min(1, wet + dt * 0.04 * (k === 'heavy' ? 1.6 : 1)) : Math.max(0, wet - dt / 100);
-  RS.gw = rainOn ? Math.min(1, RS.gw + dt * 0.12 * (0.5 + rainAmt)) : Math.max(0, RS.gw - dt / 60);
-  WETU.value = ice ? 0 : RS.gw * (out ? 1 : 0);
+  surfaceMoisture(dt,out,ice,rainOn,k);
   pudMesh.visible = wet > 0.02 && out; pudU.uWet.value = wet; pudU.uRain.value = Math.min(1, rainAmt * 1.6); pudU.uIce.value = ice ? 1 : 0;
   if (pudMesh.visible) { pudU.uT.value = reduced ? time * 0.4 : time; pudU.uHor.value.copy(sky.material.uniforms.hor.value); pudU.uTop.value.copy(sky.material.uniforms.top.value); }
   /* splashing through a puddle */
@@ -219,6 +217,27 @@ function rainLate() {
 const wxBtn = (() => { const b = document.createElement('button'); b.id = 'wxBtn'; b.type = 'button'; b.textContent = '🌧'; b.setAttribute('aria-label', 'Byt väder');
   b.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left,0px));top:calc(50% + 92px);width:48px;height:48px;border-radius:50%;border:3px solid #22303c;background:#fffaf0;font-size:22px;line-height:1;box-shadow:0 4px 0 rgba(34,48,60,.25);z-index:30;padding:0';
   const order = ['clear', 'rain', 'heavy', 'mist', 'windy'];
-  b.addEventListener('click', (e) => { e.stopPropagation(); const i = order.indexOf(state.wx.k), k = order[(i + 1) % order.length]; wxSet(k, k === 'clear' ? 120 : 90); delete state.wx.nx; /* dev testing: jump straight to the new weather instead of a slow fade */ rainAmt = k === 'heavy' ? 1 : k === 'rain' ? 0.55 : 0; mistAmt = k === 'mist' ? 1 : 0; windAmt = WX_WIND[k]; fogAmt = clamp((k === 'mist' ? 0.4 : 0) + rainAmt * 0.85, 0, 1); if (raining()) { wet = Math.max(wet, 0.8); RS.gw = 1; } b.textContent = { clear: '🌧', rain: '⛈', heavy: '🌫', mist: '💨', windy: '☀️' }[k]; });
+  b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const choices=seasonNow()==='winter' ? ['clear','snow','mist','windy'] : order;
+    previewWeather(choices[(choices.indexOf(state.wx.k)+1)%choices.length]);
+  });
   ['pointerdown', 'touchstart'].forEach((ev) => b.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
   b.hidden = true; document.body.appendChild(b); return b; })();
+
+function surfaceMoisture(dt,out,ice,rainOn,k){
+  wet = rainOn ? Math.min(1, wet + dt * 0.04 * (k === 'heavy' ? 1.6 : 1)) : Math.max(0, wet - dt / 100);
+  RS.gw = rainOn ? Math.min(1, RS.gw + dt * 0.12 * (0.5 + rainAmt)) : Math.max(0, RS.gw - dt / 60);
+  WETU.value = ice ? 0 : RS.gw * (out ? 1 : 0);
+}
+
+function previewWeather(kind,quiet=false){
+  wxSet(kind,kind==='clear'?120:90,quiet);
+  delete state.wx.nx;
+  const k=state.wx.k;
+  rainAmt=k==='heavy'?1:k==='rain'?.55:0;
+  snowAmt=+(k==='snow'); mistAmt=+(k==='mist'); windAmt=WX_WIND[k];
+  fogAmt=weatherFog(dayFrac(),true);
+  if(raining()){ wet=Math.max(wet,.8); RS.gw=1; }
+  wxBtn.textContent={clear:'🌧',rain:'⛈',heavy:'🌫',snow:'🌫',mist:'💨',windy:'☀️'}[k];
+}

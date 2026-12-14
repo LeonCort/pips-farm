@@ -72,7 +72,10 @@ const C = {
     WebGLRenderer: class {
       constructor() {
         return Object.assign(element(), {
-          shadowMap: {},
+          shadowMap: {}, offscreen:false,
+          info: { reset(){},render:{calls:0,triangles:0} },
+          getDrawingBufferSize: v=>v.set(1024,768),
+          setRenderTarget(target){ this.target=target; if(target) this.offscreen=true; },
           capabilities: { isWebGL2:true, getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
@@ -88,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='northwest'?'?terrain=northwest&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -132,7 +135,105 @@ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);
 assert.equal(fpsCap,60);
 // The compact Northwest fixture predates the 12-square region design.
+assert.equal(foot.x,33.5);
+assert.equal(foot.z,-12);
+advance(2);
+for(const v of [foot,dog.g.position]){
+  assert(m.field.walkable(v.x,v.z));
+  assert(!m.wall(v.x,v.z));
+  const d=Math.min(...m.trees.map(t=>Math.hypot(v.x-t.x,v.z-t.z)));
+  console.log('Beach',v,d);assert(d>.55);
+}
 assert.equal(m.world.span,8*GS);
+// Sample many grid phases. A narrow raised crest used to drop by over
+// 15 cm within one cell, producing a serrated edge at oblique angles.
+for(let i=-100;i<=80;i++){
+  const d=i/100, y=riverBankHeight(2,d,0,1.91);
+  assert(y-riverBankHeight(2,d+.2,0,1.91)<.04);
+}
+assert.equal(riverBankHeight(2,-1.2,1,1.91),1.75);
+assert(sky.material.fragmentShader.includes('uCover'));
+assert(sky.material.fragmentShader.includes(gfxLow?'i < 3':'i < 5'));
+assert.equal(shafts.parent,lab.scene);
+assert.equal(motes.parent,lab.scene);
+{
+ const land=lab.scene.children.find(o=>o.geometry?.attributes.bankFilm);
+ const col=land.geometry.attributes.color, spring=col.array.slice();
+ assert.equal(ISL.seasonAt(),'spring');
+ assert.equal(pollen.parent,lab.scene);
+ assert.equal(pollen.visible,!gfxLow && !reduced);
+ assert.equal(AO.on,!gfxLow);
+ if(!gfxLow){
+   assert(AO.list.some(r=>r.ao.some(v=>v<.8)));
+   assert(!AO.list.some(r=>r.c===col));
+ }
+ const count=AO.list.length, stamp=state.clock;
+ for(const s of ['summer','autumn','winter','spring']){
+   lab.seasonBtn.onclick();advance(1);
+   assert.equal(season,s);assert.equal(zoneSeason,s);
+   assert.equal(state.wx.k,ZONE_WX[s][0]);assert.equal(state.clock,stamp);
+   assert.equal(lab.seasonBtn.textContent,SEASON_SV[s]);
+   assert.equal(fallMat.size,FALL[s].size);
+   assert.equal(pollen.visible,!gfxLow && !reduced && (s==='spring'||s==='summer'));
+   assert.equal(snowPts.visible,!gfxLow && s==='winter');
+   assert.equal(SNX.u.uSnow.value,+(s==='winter'));
+   assert.equal(SNX.mesh.visible,s==='winter' && !gfxLow);
+   if(s==='winter'){
+     assert.equal(SNX.mesh.parent,lab.scene);
+     if(!gfxLow){
+       const home=foot.clone();
+       foot.set(32,m.field.at(32,22),22);
+       snxWindow(foot,m.field);
+       const g=SNX.mesh.geometry,{position:p,snowPack:h}=g.attributes;
+       assert.equal(SNX.lu.uSlRange.value,gfxLv===2?10:7);
+       assert(g.index.count/3<=(gfxLv===2?24200:12800));
+       let peak=0;
+       for(let i=0;i<p.count;i++){
+         assert(Math.abs(p.getY(i)-m.field.at(p.getX(i),p.getZ(i)))<.00003);
+         peak=Math.max(peak,h.getX(i));
+       }
+       assert(peak>.25);
+       const version=p.version;
+       snxTracks(.02,foot,m.field);
+       assert(SNX.trail.some(v=>v>240));
+       snxWindow(foot,m.field);
+       assert.equal(p.version,version);
+       // Crossing the snap threshold must not move a bank or its fade.
+       const centre=(p.count-1)/2, x=p.getX(centre), z=p.getZ(centre);
+       const depth=h.getX(centre), fade=h.getY(centre);
+       foot.x+=1.6;
+       snxWindow(foot,m.field);
+       assert(p.version>version);
+       const same=centre-Math.round(1.6/m.field.step);
+       assert.equal(p.getX(same),x);
+       assert.equal(p.getZ(same),z);
+       assert(Math.abs(h.getX(same)-depth)<1e-5);
+       assert(Math.abs(h.getY(same)-fade)<1e-5);
+       foot.copy(home);
+     }
+     assert(snxAt(4.8,7.56),'snow must cover the inland hollow');
+     assert.equal(snxAt(32,m.world.channel(32)),false);
+     assert(m.riverMesh.material.userData.noSnow);
+     if(lab.patch) assert(!lab.patch.mesh.visible);
+   }
+   if(s==='autumn') assert(col.array.some((v,i)=>v!==spring[i]));
+   assert.equal(AO.list.length,count);assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ }
+ assert.deepEqual(col.array,spring);
+ lab.skyBtn.onclick();advance(1);
+ const soaked=wet;
+ assert(soaked>=.8 && rainAmt===1 && !pollen.visible);
+ lab.skyBtn.onclick();advance(1);
+ assert(!rainAmt && wet>0 && wet<soaked);
+ assert.equal(islandFilm.value.x,gfxLow?0:wet);
+ surfaceMoisture(101,true,false,false,'clear');advance(1);
+ assert.equal(wet,0);assert.equal(islandFilm.value.x,0);
+}
+const clockStart=state.clock;
+timeHold=false;advance(1);assert(state.clock>clockStart);
+state.clock=clockStart;timeHold=true;advance(1);
+assert.equal(state.clock,clockStart);
+assert.equal(CLOUDU.uCloudK.value,requestedLevel==='ultra'?.5:0);
 {
 const enabled=requestedLevel!=='low';
 assert.equal(!!m.optics,enabled);
@@ -226,11 +327,105 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
    lab.home();foot.set(x,m.field.at(x,z),z);pupFoot.copy(foot);
    lab.focus.copy(foot);lab.goal.copy(foot);
  }
+ // Compare the actual terrain material hooks and the campaign-owned inputs.
+ {
+   const ocean=lab.scene.children.find(o=>o.name==='Ocean');
+   const land=lab.scene.children.find(o=>o.geometry?.attributes.bankFilm);
+   assert.equal(!!lab.patch,!gfxLow);
+   assert.equal(!!land.geometry.attributes.beach,!gfxLow);
+   if(lab.patch){
+     function compile(m,kind){
+       const sh={...T.ShaderLib[kind],uniforms:{}};
+       m.onBeforeCompile(sh);
+       return sh;
+     }
+     const turf=compile(land.material[0],'standard');
+     assert.equal(turf.uniforms.uTurf,cinema.turf);
+     assert.equal(turf.uniforms.uSandDet,SAND.u.uSandDet);
+     assert(turf.fragmentShader.includes('sandTilt') && turf.fragmentShader.includes('turfTilt'));
+     const waves=compile(ocean.material,'standard');
+     assert(waves.vertexShader.includes('seaPhase') && waves.fragmentShader.includes('float foam'));
+     assert.notEqual(waves.uniforms.uShore,SEA.shore);
+     const shore=waves.uniforms.uShore.value.image;
+     assert(shore.width<SEA.N && shore.width===shore.height);
+     assert(waves.fragmentShader.includes('uSeaFoam * sht.g'));
+     assert(waves.vertexShader.includes('swell * vec4('));
+     const swell=ocean.geometry.attributes.swell;
+     assert(swell.array.includes(0) && swell.array.includes(1));
+     const box=waves.uniforms.uSurfBox.value;
+     function foamAt(x,z){
+       const i=Math.floor(((x-box.x)/box.z+.5)*shore.width);
+       const j=Math.floor(((z-box.y)/box.z+.5)*shore.height);
+       return shore.data[4*(j*shore.width+i)+1];
+     }
+     assert.equal(foamAt(32,22),0);
+     assert(foamAt(32,-15)>220);
+     assert(foamAt(-14,m.world.channel(-14))<80);
+     assert.equal(waves.uniforms.uSeaLag.value,0);
+     const clock=SEA.t.value, start=waves.uniforms.uSeaT.value;
+     const mesh=lab.patch.mesh, g=mesh.geometry, grass=compile(mesh.material,'lambert');
+     assert(grass.vertexShader.includes('aRoot.w') && grass.vertexShader.includes('meadowCrest(groot)'));
+     assert(!grass.vertexShader.includes('texture2D(gMask'));
+     assert(grass.vertexShader.includes('float endDist=') && grass.vertexShader.includes('float gh = uGH'));
+     const counts={};
+     stand(32,22);
+     for(let i=0;i<3;i++){
+       advance(1);
+       const size=lab.patch.size;
+       assert.equal(GR.u.uGFade.value.y,GR_SIZES[size][1]);
+       counts[size]=g.instanceCount;
+       const roots=g.attributes.aRoot,seeds=g.attributes.aI;
+       for(let j=0;j<g.instanceCount;j+=31){
+         const x=seeds.getX(j)+GR.L*Math.round((foot.x-seeds.getX(j))/GR.L);
+         const z=seeds.getY(j)+GR.L*Math.round((foot.z-seeds.getY(j))/GR.L);
+         assert(Math.abs(roots.getW(j)+.018-m.field.at(x,z))<.001);
+         assert(m.world.bank(x,z)>0 && m.distance(x,z)>.35);
+       }
+       const version=roots.version;advance(1);assert.equal(roots.version,version);
+       lab.grassBtn.onclick();
+     }
+     assert(counts[17]>0 && counts[24]>counts[17] && counts[34]>counts[24],JSON.stringify(counts));
+     console.log('Terrain grass clumps',counts);
+     assert.equal(SEA.t.value,clock);
+     assert(waves.uniforms.uSeaT.value>start);
+     stand(0,5.25);advance(1);
+   }
+ }
  // Exercise Three's real light matrix even with the renderer stubbed.
  const sun=lab.scene.children.find(o=>o.isDirectionalLight);
  assert.equal(sun.castShadow,requestedLevel!=='low');
+ // The lab samples the real solar arc without advancing the campaign clock.
+ const direction=new T.Vector3(), mainSun=SUN_OFF.clone();
+ const mainSky=SKYU.hor.value.clone(), dayColour=lab.scene.background.clone();
+ const dome=lab.scene.children.find(o=>o.isMesh && o.geometry===sky.geometry);
+ assert.equal(!!dome,!gfxLow);
+ if(dome) assert.notEqual(dome.material.uniforms.hor,SKYU.hor);
+ for(const [name,f] of [['dusk',.62],['night',.8],['dawn',.025],['day',.29]]){
+   lab.timeBtn.onclick();advance(1);assert.equal(lab.atmosphere.name,name);
+   sunArc(f,direction);direction.normalize();
+   assert(islandStudio.uKeyDir.value.distanceTo(direction)<1e-6);
+   assert(sun.position.clone().sub(sun.target.position).normalize().distanceTo(direction)<1e-6);
+   const clear=lab.scene.background.clone(), power=sun.intensity;
+   assert.equal(pipLamp.intensity>1,name==='night');
+   assert.equal(cinema.light.value.x===0,name==='night');
+   assert.equal(clear.equals(dayColour),name==='day');
+   lab.skyBtn.onclick();advance(1);
+   assert(sun.intensity<power && !lab.scene.background.equals(clear));
+   const haze=lab.scene.background.clone().lerp(cinema.haze,.48*cinema.light.value.x).lerp(islandStudio.uHorizon.value,.22);
+   assert(lab.scene.fog.color.equals(haze));
+   assert.equal(FX.k.sun,0);
+   assert.equal(renderer.target,null);
+   assert.equal(!!renderer.offscreen,requestedLevel==='ultra');
+   assert.equal(fxUse('grade'),requestedLevel==='ultra');
+   if(fxUse('grade')) assert.equal(fxComp.uniforms.uGrade.value,1);
+   assert(islandStudio.uKeyDir.value.distanceTo(direction)<1e-6);
+   lab.skyBtn.onclick();advance(1);
+   assert.equal(sun.intensity,power);assert(lab.scene.background.equals(clear));
+   assert(Math.abs(dayFrac()-f)<1e-6);assert(SUN_OFF.equals(mainSun) && SKYU.hor.value.equals(mainSky));
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ }
  if(sun.castShadow){
-   const shadow=sun.shadow, direction=new T.Vector3(-14,20,7).normalize();
+   const shadow=sun.shadow;
    assert.equal(shadow.mapSize.x,requestedLevel==='ultra'?2048:1024);
    function project(point){
      sun.updateMatrixWorld();shadow.updateMatrices(sun);
@@ -1022,6 +1217,18 @@ for(const flat of [true,false]){
 while(jobBusy())jobRun(JOBS.q.shift());
 assert(started);
 assert.equal(GFX_NAMES[gfxLv], requestedLevel);
+// Exercise the real campaign frame as well as terrain. The game loop
+// catches frame exceptions, so call its render path directly in this test.
+gfxApply();
+state.clock=.29*DAY;
+state.wx.k='clear';
+nightAmt=0;
+cam.position.set(0,10,9);
+cam.lookAt(0,0,0);
+fxFrame(1/60);
+assert.equal(glints.visible,!gfxLow);
+assert.equal(renderer.offscreen,requestedLevel==='ultra');
+assert.equal(renderer.target,null);
 assert(islandCoats, 'Material profiles must be enabled during coverage');
 const check=()=>{
  const {counts,gaps,effects}=isleTest().finishes();
@@ -1037,6 +1244,22 @@ for(const a of AREAS) if(a.secret && !HAS[a.id]){
 }
 while(jobBusy())jobRun(JOBS.q.shift());
 const counts=check();
+{
+ snxMap();
+ const a=AREA_BY.w0;
+ snxWindow(new T.Vector3(a.cx,0,a.cz));
+ assert.equal(SNX.lu.uSlRange.value,gfxLv===2?12:15);
+ const {position:p,snowPack:h}=SNX.mesh.geometry.attributes;
+ let drifts=0,sea=0;
+ for(let i=0;i<p.count;i++){
+   if(drawSdf(p.getX(i),p.getZ(i))>=0){
+     assert.equal(h.getX(i),0);
+     sea++;
+   }
+   if(h.getX(i)>.25) drifts++;
+ }
+ assert(sea>0 && drifts>0);
+}
 for(const name of ['ice','water','glass','gemstone','petal','snow','shell','gold','fur','grass'])assert(counts[name]>0,name);
 // The mountain is a detached kit piece until gameplay places a summit.
 assert(stoneOutdoor);

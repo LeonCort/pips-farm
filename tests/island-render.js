@@ -30,7 +30,7 @@ console.log('Curved terrain visibility and shared geometry passed');
 const focus=new T.Vector3(), mask=new Uint8Array(32*32*4).fill(255);
 const GR={L:34,u:{uGFocus:{value:focus},uGFade:{value:new T.Vector2(12,16)}},
   tex:{image:{data:mask},version:1}};
-Object.assign(env,{GR,GRX0:-16,GRZ0:-16,GRW:32,GRH:32,fxWorld(){},grBuild(){
+Object.assign(env,{islandSpecial:(mat,name)=>{assert.equal(name,'grass');return mat;},GR,GRX0:-16,GRZ0:-16,GRW:32,GRH:32,fxWorld(){},grBuild(){
   const geometry=new T.InstancedBufferGeometry();
   geometry.setAttribute('aI',new T.InstancedBufferAttribute(new Float32Array([
     0,0,0,1, 3,0,0,1, 10,0,0,1, 10,0,.05,1]),4));

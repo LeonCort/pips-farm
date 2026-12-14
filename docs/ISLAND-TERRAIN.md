@@ -173,6 +173,98 @@ Check `&start=east`, `&start=west` and the southern trail in daylight.
 Switch to overview and back, then toggle rain. Look at nearby cast shadows
 and the direction of light on faces. Verify coverage again when resizing.
 
+## Time of day in the terrain lab
+
+Open `isle.html?terrain=northwest&start=river&quality=ultra&time=dusk&nolog=1`.
+Use the time button to cycle through Dag, Skymning, Natt and Gryning. For
+repeatable captures use `time=day` (default), `dusk`, `night` or `dawn`.
+Toggle the drop independently. Check the same bank before and after rain.
+Shadows should keep their direction and the clear palette should return.
+
+Northwest, Discovery and Twin Falls use the Island DEV bar. Open DEV for
+sun path, weather, the clock slider and pause. Both FPS displays count drawn
+frames. The lab starts paused on a fresh clock with a separate save key.
+The sun direction preference is shared. The drop starts or stops heavy rain, or snowfall in winter. The DEV weather
+button cycles the campaign weather choices for the current season.
+
+Both loops call gfxApply, islandOutdoorLight, islandKeyFill, cinemaAir,
+fxLightAt, fxAmbient and fxCompose. Ultra uses the Island grade, rays, bloom
+and cloud shade. Full honors the player’s effect preferences. Low skips
+post-processing. Full and Ultra share the sky shader, shafts, motes and
+adaptive resolution. Terrain supplies the ground heights and shadow window.
+Overview keeps its longer visibility range. Older geometry-only fixtures
+still use their direct renderer. Campaign props and progression stay separate.
+
+### Seasonal review
+
+Use the season button inside DEV, or append `&season=spring`, `summer`,
+`autumn` or `winter` to hold the scene in one biome season. The default is
+spring. Island still chooses its season by location. The lab uses the same
+weather defaults, crowns, wind, fog, seasonal drift and snowfall. Terrain
+supplies a snow mask over land, thins it along paths and leaves water clear.
+Both scenes use the same local snow grid and wrapping track texture.
+Terrain samples field heights on the terrain lattice. The campaign uses
+its level land surface and clips the depth mask against drawSdf, including
+the coast beyond the last square and the pond cutouts. Its existing warmth
+and doorway exclusions still apply.
+
+Long banks follow a fixed wind direction with broad stretches of powder.
+The fade starts at a varying distance and ends at 7 m on Full and 10 m on
+Ultra in Northwest. Campaign ranges are 15 m on Low and Full and 12 m on
+Ultra. The extra metre of geometry accommodates snapping. Rebuild the grid only
+when the snapped centre, resolution or mask changes. Compress the same
+surface underfoot and light the trail edges from the track gradient.
+The grass and sand pigment texture supplies grain and crystal highlights.
+Reduced motion freezes the glints. Northwest uses 12,800 triangles on Full
+and 24,200 on Ultra. Low keeps the coating alone there and retains tracks
+in the campaign. Check winter at the east start, walk over a drift, then
+cycle back to spring and check that grass returns.
+
+The Farm pollen draw is shared by Island outdoors in clear spring and summer
+conditions. Terrain samples the height grid under each mote. Low skips
+pollen and airborne seasonal particles in the lab. The shared AO pass samples
+terrain height once per eligible static prop vertex. Exclude moving actors,
+repainted crowns, and the ground itself. No additional AO draw is needed.
+
+After rain stops direct water highlights recover immediately. The ground
+response fades over 60 simulation seconds and the material film dries at
+one percentage point per second. Fixed river contact stays damp. The time
+pause holds the sun while moisture and particles continue to update.
+
+At the east ford and west crossing compare the submerged slope and silhouette.
+riverBankHeight spreads the crest across multiple samples. The riverbed blends
+from earth to blue-green with signed distance. Keep the 20 cm grid and test
+the two wading routes and deep-water limits after changing the profile.
+
+## Grass and coastline on the height mesh
+
+For Northwest, Discovery and Twin Falls, use Full or Ultra and compare
+`&surfaces=previous` from the same spawn. Low retains the lightweight terrain.
+Try `&start=east` for the meadow and `&start=beach` for the north coast in Northwest.
+
+* **Ground** uses the campaign's mipmapped turf. Red keeps the painted stroke,
+  green and blue encode its face direction. The hillside reads them in the same
+  lookup to break up direct sunlight. The campaign's red channel is unchanged.
+* **3D grass** uses the campaign clump, seed window, fade, wind and bending.
+  Gräs starts at the saved patch width. Cycle 17, 24 and 34 m locally without
+  changing campaign settings. Outer fade limits are 7.8, 11 and 16 m.
+  The terrain supplies height and tint from the existing grid. Skip cells
+  touching a path, steep cliff, beach or stream. Hide the patch in overview
+  and inside the cave. Keep the CPU window and shader fade in sync.
+* **Beaches** use the campaign sand texture and shader with the terrain's
+  own beach weights and water level. Wind ridges, shell fragments, pebbles,
+  wet sand and rain share the same response. Do not copy the flat map's
+  lagoon coordinates. The separate campaign scatter of 3D shells stays there.
+* **Ocean** uses the campaign wave and reef shader. A local shore map stores
+  distance and foam coverage. Swell fades near land, and foam recedes at
+  river outlets. A separate clock honours reduced motion. Leave campaign
+  shoreline updates, lagoon masks and pit cutouts alone.
+
+The 64 m test map uses a 336 × 336 shore map. The bounds include the shelf
+and follow the terrain grid. Recheck the contour offset if the beach profile
+or sea level changes. The counts in the visibility benchmark below predate
+the moving grass patch and are a baseline only.
+
 ## Rendering audit and shared paths
 
 The lab starts from a fresh state in `src/isle/start.js` and runs its own
@@ -183,7 +275,7 @@ starts and the local rain switch in the lab.
 | System | Existing implementation | Shared behavior and remaining differences |
 | --- | --- | --- |
 | Sun | `engine/scene.js`, `engine/loop-end.js` | `sunTracker` moves the light and its target. Farm, Zoo and Island keep the solar arc's absolute altitude and the curve camera's forward shift. Northwest opts into a texel-aligned window and supplies its overview bounds. |
-| Sky and rain | `isle/foundation.js` | Both loops publish direction, tint, zenith and horizon through `islandSkyInputs` and use `islandWeather` for the wet film. The campaign owns time, drying, seasons and indoor state. The lab selects dry or rainy conditions. |
+| Sky and rain | `isle/foundation.js` | Both loops publish direction, tint, zenith and horizon through `islandSkyInputs` and use `islandWeather` for the wet film. Both loops use surfaceMoisture. The lab selects a biome season independently of the campaign save. |
 | Contact and bounce | `isle/stone.js` | `stoneFilm` and `stoneBounce` generate the shared finish response. The grotto samples a draining pool per pixel and retains its emissive contribution. Fixed outdoor banks bake proximity and facing per vertex and use indirect diffuse light. |
 | Water shapes | `engine/sea.js`, `isle/terrain-water-light.js` | The ocean uses the editable shore texture and lagoon mask. Rivers use signed channel distances, impact points and curtain opacity. Keep these shape inputs separate. Both use the Island finish and pigment resources. |
 | Visibility | `isle/cinema.js` | `islandTiles` and `islandTilePass` serve both the campaign and Northwest. Keep this adapter in Island while it depends on Island rendering rules. |
