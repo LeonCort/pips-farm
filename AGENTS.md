@@ -107,6 +107,9 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 
 Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
 Use `terrain=flat` for the same layout without hills. Tap ground or drag to walk, or use WASD.
+The preview defaults to Ultra at 60 FPS. Use quality=low or quality=full for comparisons.
+The magnifier toggles close and follow views. Add &ridge=1 to start behind the hill,
+&camera=fixed to disable automatic lift, or &camera=follow for the longer view.
 The tent resets, play walks the trail, corners toggle overview, the drop toggles wet weather and
 the peaks switch relief. Add `&capture=1` for a frame download button. Changes belong in
 `src/isle/terrain.js` (height grid and sample map) and `src/isle/terrain-lab.js` (preview).

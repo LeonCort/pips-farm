@@ -84,7 +84,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='terrain' ? '?terrain=1' : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -124,6 +124,8 @@ const src = fs
 const test = process.argv[3]==='terrain' ? `
 const lab=window.__farmTest.terrain;
 assert(started && lab);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
 lab.tick(.016);
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 lab.play.onclick();
@@ -136,6 +138,30 @@ console.log("Summit",pip.position, dog.g.position);
 assert(pip.position.y>5 && dog.g.position.y>4.5);
 lab.view.onclick();lab.skyBtn.onclick();lab.tick(.016);lab.home();
 assert(pip.position.z===8);
+lab.view.onclick();
+const foot=pip.position, groundAt=lab.meadow.field.at;
+lab.tick(.02);
+const closeDistance=cam.position.distanceTo(foot);
+lab.nearBtn.onclick();
+for(let i=0;i<60;i++) lab.tick(.02);
+assert(cam.position.distanceTo(foot)>closeDistance*1.4);
+lab.nearBtn.onclick();
+for(let i=0;i<60;i++) lab.tick(.02);
+let blocked=0;
+for(let x=-3;x<=3;x++) for(let z=-15;z<=-11;z+=.5) {
+  foot.set(x,groundAt(x,z),z);lab.focus.copy(foot);lab.goal.copy(foot);
+  lab.tick(.016);
+  for(let dx of [-.65,0,.65]) {
+    const y=groundAt(x+dx,z);
+    for(let i=1;i<=60;i++) {
+      const t=i/60;
+      if(groundAt(x+dx*(1-t),z+7.05*t)>y+4.25*t) blocked++;
+      assert(groundAt(x+dx*(1-t),z+(cam.position.z-z)*t)<=y+(cam.position.y-y)*t+.002);
+    }
+  }
+}
+assert(blocked>0);
+console.log('Ridge visibility passed',requestedLevel,blocked);
 // Exercise the detached terrain preview with the same production materials.
 for(const flat of [true,false]){
  const meadow=terrainMeadow(flat), {scene,ground}=terrainScene(meadow);

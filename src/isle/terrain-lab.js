@@ -103,7 +103,7 @@ function terrainScene(meadow) {
 function terrainLab() {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
-  if(lv>=0) gfxLv=lv;
+  gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,gfxLow?1:1.5));
   renderer.shadowMap.enabled=!gfxLow; resize();
@@ -117,6 +117,8 @@ function terrainLab() {
   });
   const held=new Set();
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
+  let close=params.get('camera')!=='follow', lift=0, zoom=+close;
+  const fixed=params.get('camera')==='fixed';
   let last=0, elapsed=0;
   // A local shower shows wet ground and the dry return without affecting game weather.
   const drops=new Float32Array((gfxLow?0:450)*6);
@@ -127,7 +129,10 @@ function terrainLab() {
   function home() {
     p.set(0,at(0,8),8); pip.rotation.y=-.35;
     q.set(1,at(1,7.7),7.7); pup.rotation.y=-.5;
-    focus.copy(p); goal.copy(p); tour=-1;
+    if(params.has('ridge') && tour===-1 && last===0) {
+      p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
+    }
+    lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
   function weather() {
@@ -159,7 +164,11 @@ function terrainLab() {
     else { home(); tour=1; }
     pressed(play,tour>=0);
   });
-  const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{wide=!wide;pressed(view,wide);});
+  const nearBtn=control('Nära Pip','<circle cx="13" cy="13" r="8"/><path d="M19 19L27 27M9 13H17M13 9V17"/>',()=>{
+    close=wide||!close; wide=false; pressed(view,false);pressed(nearBtn,close);
+  });
+  pressed(nearBtn,close&&!wide);
+  const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
   const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
   pressed(skyBtn,rain);
@@ -168,6 +177,7 @@ function terrainLab() {
     for(const [k,on] of [['wide',wide],['rain',rain]]) {
       if(on) url.searchParams.set(k,'1'); else url.searchParams.delete(k);
     }
+    if(!fixed) url.searchParams.set('camera',close?'close':'follow');
     return url.href;
   }
   const hill=control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
@@ -256,13 +266,35 @@ function terrainLab() {
     }
     focus.lerp(p,1-Math.exp(-dt*9));
     const k=aspect<1?1.26:1;
-    cam.fov=wide?49:48; cam.updateProjectionMatrix();
+    const fov=wide?49:48;
+    if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=23*Math.max(1,1/aspect);
       cam.position.set(0,d,d*.68);cam.lookAt(0,1,0);scene.fog.near=d;scene.fog.far=d+35;
     } else {
-      cam.position.set(focus.x,focus.y+8.8*k,focus.z+10.5*k);
-      cam.lookAt(focus.x,focus.y+1.15,focus.z-3.1*k);
+      // Keep north fixed. Orbit up around Pip rather than exposing the
+      // underside of the hill or changing the direction of touch controls.
+      zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
+      const back=(10.5-3.45*zoom)*k, up=(8.8-4.55*zoom)*k;
+      const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
+      // Protect the trail on both sides of Pip. Probe from the actual feet
+      // (not the lagged focus) and leave headroom for the next walking step.
+      let slope=0;
+      if(!fixed && !flat) for(let lane=-1;lane<=1;lane++) {
+        const x=p.x+lane*.78, y=at(x,p.z);
+        for(let dz=.25;dz<=back;dz+=.25) {
+          const t=dz/back;
+          const h=at(x+(focus.x-x)*t,p.z+dz);
+          slope=Math.max(slope,(h-y)/dz);
+        }
+      }
+      const need=Math.max(0,Math.atan(slope+.13)-pitch);
+      // Clear a ridge immediately, then ease back down to avoid crest jitter.
+      lift=Math.max(need,lift+(need-lift)*(1-Math.exp(-dt*3)));
+      const angle=pitch+lift;
+      cam.position.set(focus.x,focus.y+radius*Math.sin(angle),focus.z+radius*Math.cos(angle));
+      const aim=angle-(.186-.065*zoom);
+      cam.lookAt(focus.x,cam.position.y-radius*Math.sin(aim),cam.position.z-radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
     shower.visible=rain&&!gfxLow&&!reduced;
@@ -284,6 +316,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view};
+  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
