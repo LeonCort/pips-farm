@@ -380,7 +380,9 @@ function terrainLab() {
   // send the dog across a wall at a hairpin. Keep a reusable ring of steps.
   const trail=canyon?Array.from({length:64},()=>new T.Vector3()):null;
   let tail=0,count=0;
+  const tapSteps=[];
   function home() {
+    tapSteps.length=0;
     if(postcard) followTerraces();
     if(falls && falls.steps) falls.steps.reset();
     p.set(0,at(0,8),8); pip.rotation.y=-.35;
@@ -407,7 +409,7 @@ function terrainLab() {
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         if(discovery) pip.rotation.y=Math.PI;
-        const spot=discovery?{...(world?{slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
@@ -621,7 +623,50 @@ function terrainLab() {
     const link=document.createElement('a'); link.href=canvas.toDataURL('image/png');
     link.download=flat?'Island-Flat.png':'Island-Hills.png'; link.click();
   });
-  function stopTour(){ if(tour>=0) {tour=-1;pressed(play,false);} }
+  // Plan only on taps. A short list of authored crossings keeps the cost
+  // bounded on tablets and avoids solving a whole island for the player.
+  function tapWalk(hit){
+    tapSteps.length=0;
+    goal.copy(hit);
+    if(!world || meadow.below(p)) return;
+    const distance=Math.hypot(hit.x-p.x,hit.z-p.z);
+    if(distance>16 || distance<.1) return;
+    const probe=p.clone();
+    function leg(x,z){
+      const x0=probe.x,z0=probe.z,dx=x-x0,dz=z-z0;
+      for(const [ox,oz,r] of obstacles){
+        if(segD(ox,oz,x0,z0,x,z)<r-.001) return false;
+      }
+      const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
+      for(let i=1;i<=n;i++){
+        const u=x0+dx*i/n,v=z0+dz*i/n,y=meadow.travel(probe,u,v);
+        if(!Number.isFinite(y)) return false;
+        probe.set(u,y,v);
+        if(meadow.below(probe)) return false;
+      }
+      return true;
+    }
+    // Preserve direct movement on land, on open decks and into the cave.
+    if(leg(hit.x,hit.z) || meadow.below(probe) || world.bank(hit.x,hit.z)<0) return;
+    let best=distance+12,first,last;
+    for(const pair of meadow.crossings){
+      for(let i=0;i<2;i++){
+        const a=pair[i],b=pair[1-i],dx=b[0]-a[0],dz=b[1]-a[1];
+        // Only connect opposite banks, never detour for a tap in the water.
+        const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+        if((p.x-mx)*dx+(p.z-mz)*dz>=0 || (hit.x-mx)*dx+(hit.z-mz)*dz<=0) continue;
+        const cost=Math.hypot(a[0]-p.x,a[1]-p.z)+Math.hypot(dx,dz)+Math.hypot(hit.x-b[0],hit.z-b[1]);
+        if(cost>=best) continue;
+        probe.copy(p);
+        if(!leg(...a) || !leg(...b) || !leg(hit.x,hit.z)) continue;
+        first=a;last=b;best=cost;
+      }
+    }
+    if(!first) return;
+    tapSteps.push(goal.clone(),new T.Vector3(last[0],0,last[1]));
+    goal.set(first[0],0,first[1]);
+  }
+  function stopTour(){ tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
     if(e.type==='pointerdown' && !pointer) {
@@ -647,7 +692,7 @@ function terrainLab() {
         }
         if(discovery){
           const hit=discovery.pick(ray.ray,p);
-          if(hit) goal.copy(hit);
+          if(hit) tapWalk(hit);
           pointer=null;return;
         }
         if(terraces && terraces.below(p)){
@@ -713,6 +758,7 @@ function terrainLab() {
     let dx=down('d','arrowright')-down('a','arrowleft'), dz=down('s','arrowdown')-down('w','arrowup');
     if(pointer && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
     if(dx||dz) {
+      tapSteps.length=0;
       if(river){const a=dx;dx=a*sz()+dz*sx();dz=dz*sz()-a*sx();}
       goal.copy(p);
     }
@@ -721,6 +767,7 @@ function terrainLab() {
         goal.copy(meadow.points[tour]);
         if(Math.hypot(goal.x-p.x,goal.z-p.z)<.1 && ++tour===meadow.points.length) stopTour();
       }
+      while(tapSteps.length && Math.hypot(goal.x-p.x,goal.z-p.z)<.025) goal.copy(tapSteps.pop());
       dx=goal.x-p.x; dz=goal.z-p.z;
     }
     const l=Math.hypot(dx,dz); if(l<.015) return false;
@@ -742,7 +789,7 @@ function terrainLab() {
         surface=travel.travel(p,u,p.z);
         if(Number.isFinite(surface) && Math.abs(u-p.x)>.0001) v=p.z;
         else {u=p.x;surface=travel.travel(p,u,v);}
-        if(!Number.isFinite(surface)){goal.copy(p);return false;}
+        if(!Number.isFinite(surface)){tapSteps.length=0;goal.copy(p);return false;}
       }
     } else if(span) {
       surface=span.travel(p,u,v,meadow);
@@ -757,7 +804,7 @@ function terrainLab() {
       else if(meadow.clear(p.x,p.z,u,p.z)) v=p.z;
       else {goal.copy(p);return false;}
     }
-    if(meadow.edge(u,v)>-.4 || Math.hypot(u-p.x,v-p.z)<.0001) {goal.copy(p);return false;}
+    if(meadow.edge(u,v)>-.4 || Math.hypot(u-p.x,v-p.z)<.0001) {tapSteps.length=0;goal.copy(p);return false;}
     pip.rotation.y=Math.atan2(u-p.x,v-p.z);
     p.set(u,travel?surface:river?river.surface(u,v):span?surface:at(u,v),v);
     if(pointer || held.size) goal.copy(p);
@@ -921,6 +968,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

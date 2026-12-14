@@ -12,7 +12,8 @@ function northwestMap(){
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
   const trail=[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
-  const east=[[0,28],[12,28],[20,28],[26,25],[32,22],[32,8],[35,4],[36,-4]];
+  const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
+  const east=[[0,28],...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   function path(x,z){
     let d=100;
     for(const line of [trail,east]) for(let i=1;i<line.length;i++){
@@ -103,5 +104,5 @@ function northwestMap(){
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,spring,source,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east};
+  return {span,mid,lo,hi,spring,source,edge,channel,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

@@ -5,6 +5,8 @@ const fs = require('fs'),
   T = require('../three.min.js');
 function element() {
   const E = {
+    captured: {},
+    addEventListener(type,fn,capture){ if(capture===true) this.captured[type]=fn; },
     toDataURL: () => '',
     parentNode: null,
     parentElement: null,
@@ -183,6 +185,56 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
  for(let i=0;i<2*hz;i++) lab.tick(1/hz);
  assert(Math.abs(foot.x-6)<.02);
 }
+// The same tap must use the ford both ways. Test interruption separately
+// from goal placement, since the guided tour never uses pointer routing.
+{
+ function stand(x,z){
+   lab.home();foot.set(x,m.field.at(x,z),z);pupFoot.copy(foot);
+   lab.focus.copy(foot);lab.goal.copy(foot);
+ }
+ const north=new T.Vector3(-3.4,2,.24),south=new T.Vector3(-3.4,2,5.25);
+ // Project the curved far bank into the actual camera, then exercise the
+ // registered pointer handlers, including the capture release after a tap.
+ for(const portrait of [true,false]){
+   wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+   stand(south.x,south.z);lab.focus.copy(foot);advance(3);
+   const screen=north.clone();
+   screen.y=m.field.at(screen.x,screen.z)-curveDrop(screen.x,screen.z);
+   screen.project(cam);
+   assert(Math.abs(screen.x)<1 && Math.abs(screen.y)<1);
+   const event={pointerId:5,clientX:(1+screen.x)*256,clientY:(1-screen.y)*256,stopImmediatePropagation(){}};
+   for(const type of ['pointerdown','pointerup','lostpointercapture']) wrap.captured[type]({...event,type});
+   advance(200);
+   assert(Math.hypot(foot.x-north.x,foot.z-north.z)<.04,JSON.stringify({foot,screen}));
+ }
+ for(const hz of [20,60,120]){
+   stand(south.x,south.z);
+   for(const dest of [north,south]){
+     lab.tapWalk(dest);
+     let ford=false,dogFord=false;
+     for(let i=0;i<4*hz;i++){
+       lab.tick(1/hz);
+       for(const v of [foot,pupFoot]){
+         if(m.world.bank(v.x,v.z)<0){
+           assert(m.world.ford(v.x)<.87 && !m.wall(v.x,v.z));
+           if(v===foot)ford=true;else dogFord=true;
+         }
+       }
+     }
+     assert(ford && dogFord && Math.hypot(foot.x-dest.x,foot.z-dest.z)<.03,JSON.stringify({hz,foot,dest}));
+   }
+ }
+ stand(south.x,south.z);lab.tapWalk(north);advance(6);
+ lab.tapWalk(south);advance(200);assert(foot.z>5.2 && foot.x>-3.45);
+ lab.tapWalk(north);advance(6);lab.held.add('s');advance(5);lab.held.clear();advance(200);
+ assert(foot.z>5.4 && foot.x>-4);
+ stand(0,5.25);lab.tapWalk(new T.Vector3(0,2,.24));advance(250);
+ assert(foot.z>4 && !m.deck.visible);
+ stand(12,28);lab.tapWalk(new T.Vector3(20,2,28));advance(200);
+ assert(foot.x<14.2 && !m.eastDeck.visible);
+ stand(south.x,south.z);lab.tapWalk(new T.Vector3(-3.4,2,2.79));advance(200);
+ assert(foot.x===south.x && foot.z>3.7);
+}
 for(const portrait of [true,false]){
  wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
  lab.home();lab.play.onclick();
@@ -199,6 +251,14 @@ for(const portrait of [true,false]){
    assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
  }
  lab.skyBtn.onclick();
+}
+// Now approach both open bridges from the side. Check entry and exit.
+for(const [x,z,u,v] of [[1.8,6,0,.24],[12,30,20,27],[20,27,12,30]]){
+ foot.set(x,m.field.at(x,z),z);pupFoot.copy(foot);lab.goal.copy(foot);
+ lab.tapWalk(new T.Vector3(u,2,v));
+ let crossed=false;
+ for(let i=0;i<310;i++){lab.tick(.02);if(m.onDeck(foot.x,foot.z))crossed=true;}
+ assert(crossed && Math.hypot(foot.x-u,foot.z-v)<.04,JSON.stringify({foot,x,z,u,v}));
 }
 console.log('Northwest passed',requestedLevel);
 ` : process.argv[3]==='discovery' ? `
