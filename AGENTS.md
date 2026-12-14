@@ -81,6 +81,7 @@ any material API changes.
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
+node tests/island-coverage.js ultra river ford wide # ford/bridge/deep, normal/wide, low/full/ultra
 node tests/island-coverage.js ultra falls   # both levels, dry shelf, channel and bank (also low and full)
 node tests/island-coverage.js ultra bridge  # deck and lower trail, guardrails, paw guide and fade
 node tests/island-coverage.js ultra canyon  # cliff guard, dog, jump and return route (also low and full)
@@ -109,6 +110,11 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
 
 Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
+Use `terrain=river` to test the mountain source from four directions with `side=north|east|south|west`.
+Set `crossing=ford|bridge|deep`, `width=normal|wide` and `bank=1` for direct entry. The turn button
+rotates the view and inputs together. The crossing and width buttons reload the selected combination.
+The channel profile in `src/isle/terrain-stream.js` drives the water, bed and banks. Deck geometry,
+approaches and crossing limits share the dimensions in `src/isle/terrain-river.js`.
 Use `terrain=falls` for the stream and optional discovery in `src/isle/terrain-stream.js`. Add `&pool=1` for the bank or `&shelf=1` for the hidden shelf.
 Use `terrain=bridge` to walk over and under the same span. Add `&cross=1` or `&below=1` for direct entry.
 The paw shows the two ramps. The play button walks across the bridge, down and underneath it.

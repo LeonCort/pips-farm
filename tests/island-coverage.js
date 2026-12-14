@@ -84,7 +84,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -121,7 +121,60 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = ['bridge','falls'].includes(process.argv[3]) ? `
+const test = process.argv[3]==='river' ? `
+const lab=window.__farmTest.terrain, {field,river:r,stream,clear}=lab.meadow;
+const foot=pip.position,dogFoot=dog.g.position;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+advance(2);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const origin=foot.clone();
+for(let i=0;i<4;i++){
+ const before=cam.position.clone();
+ lab.turn.onclick();advance(3);
+ assert(cam.position.distanceTo(before)>5);
+ assert(foot.distanceTo(origin)<.001);
+ lab.held.add('d');advance(2);lab.held.clear();
+ assert(foot.clone().sub(origin).applyQuaternion(cam.quaternion.clone().invert()).x>0);
+ lab.home();advance(3);
+}
+lab.play.onclick();advance(285);
+console.log('River tour',r.kind,r.broad,foot,dogFoot);
+if(r.kind==='deep'){
+ assert(foot.x<r.left && foot.z>7);
+ lab.goal.set(r.left-.83,0,r.station);advance(110);
+} else {
+ assert(foot.x>r.right && dogFoot.x>r.right-.5);
+ lab.goal.set(r.mid,0,r.station);advance(100);
+ assert(Math.abs(foot.x-r.mid)<.03);
+ if(r.deck){
+  assert(foot.y>stream.level(foot.z)+.28);
+  lab.scene.updateMatrixWorld(true);
+  const ray=new T.Raycaster(new T.Vector3(r.mid,12,r.station),new T.Vector3(0,-1,0));
+  assert(Math.abs(ray.intersectObject(lab.footbridge)[0].point.y-foot.y)<.01);
+ } else {
+  assert(foot.y<stream.level(foot.z) && foot.y>stream.level(foot.z)-.16);
+ }
+ lab.held.add('s');advance(40);lab.held.clear();
+ assert(Math.abs(foot.z-r.station)<.85);
+ lab.goal.set(r.mid,0,r.station);advance(24);
+ lab.goal.set(r.left-.83,0,r.station);advance(105);
+ assert(foot.x<r.left);
+}
+assert(!clear(r.left-1,6,r.right+1,6));
+assert.equal(clear(r.left-1,r.station,r.right+1,r.station),r.kind!=='deep');
+if(r.kind==='deep'){
+ lab.goal.set(r.right+1,0,r.station);advance(110);
+ assert(foot.x<r.mid && !stream.blocked(foot.x,foot.z));
+}
+lab.home();lab.goal.set(0,0,-5.1);advance(95);
+lab.goal.set(1.96,0,-5.1);advance(80);
+assert(lab.falls.found());
+lab.skyBtn.onclick();lab.nearBtn.onclick();advance(20);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+console.log('River passed',requestedLevel,r.kind,r.broad);
+` : ['bridge','falls'].includes(process.argv[3]) ? `
 const lab=window.__farmTest.terrain, {field,span}=lab.meadow;
 const foot=pip.position,dogFoot=dog.g.position,deck=lab.crossing.mesh;
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);

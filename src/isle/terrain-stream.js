@@ -1,9 +1,10 @@
 /* Leon, 14 Dec. A spring above the lower walk. Carve the bed before meshing
    so the bank, the walking guard and the water all follow the same bends. */
-function terrainStream(){
+function terrainStream(config=null){
   const start=-4.1, mouth=17, lip=-3.95, drop=-3.04, top=3.54;
   const center=z=>1.87+.28*Math.sin((z+3)*.65)-.066*Math.max(0,z+3);
-  const width=z=>.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
+  const ford=z=>config && config.kind==='ford' ? 1-smooth(.83,1.44,Math.abs(z-config.station)):0;
+  const width=z=> (config ? (.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z):0)+.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
   const level=z=>.51-.017*(z-start)-.21*smooth(12,mouth,z);
   function bank(x,z){
     return Math.hypot(x-center(z),Math.min(0,z-start-.85))-width(z);
@@ -11,17 +12,31 @@ function terrainStream(){
   function bed(x,z,y){
     if(z>mouth || z<start-.5) return y;
     const d=bank(x,z);
-    const cut=level(z)-.22+.46*smooth(-.32,.32,d);
+    const cut=level(z)-.22+.13*ford(z)+.46*smooth(-.32,.32,d);
     return y+(Math.min(y,cut)-y)*(1-smooth(.06,.33,d));
   }
   // The ledge behind the sheet is dry. Keep the floor guard independent of
   // the bridge above it. The near bank is also the natural end of a tap.
-  function blocked(x,z){return z<mouth && bank(x,z)<.18;}
+  function blocked(x,z){return z<mouth && bank(x,z)<.18 && ford(z)<1;}
   function build(scene,at,piece){
     const x0=center(drop), pool=level(drop);
     const shelf=[];
     function cap(g,color,kind){
       const i=shelf.length;shelf.push(fac(g,color,450+i));islandTag(shelf,i,kind);
+    }
+    if(config){
+      // A continuous stone throat connects the spring to the ridge on all
+      // four sides. The opening below remains tall enough to walk through.
+      for(let j=0;j<3;j++){
+        const z=lip-.69-j*.79;
+        cap(stoneForm(1.05,192+j,false).scale(1.56,.40,.96).translate(x0+.14,top-.38,z),'#98775c','stone');
+        cap(new T.SphereGeometry(1,16,6).scale(.64,.094,.87).translate(x0+.08,top+.035,z),'#55bdd2','water');
+        for(const side of [-1,1]){
+          const x=x0+.15+side*(.98+.09*hash(j,8));
+          cap(stoneForm(.67,390+j*2+side,false).scale(1,.58,1.14).translate(x,top-.055,z),'#987458','stone');
+          cap(stoneForm(.56,701+j*2+side,false).scale(1,.33,1.1).translate(x,top+.19,z),'#81b64f','grass');
+        }
+      }
     }
     // The lip projects from the east wall, leaving a pocket beneath it.
     for(let i=0;i<5;i++){
@@ -33,7 +48,7 @@ function terrainStream(){
     // A spring pool connects the curtain to the rock face.
     cap(new T.SphereGeometry(1,20,8).scale(1.14,.11,.59)
       .translate(x0+.39,top-.04,lip-.305),'#5dccdc','water');
-    for(let i=0;i<7;i++){
+    for(let i=0;!config && i<7;i++){
       const x=1.19+i*.35;
       cap(stoneForm(.32+.1*hash(i,44),701+i,false).scale(1,.93,1.12)
         .translate(x,top+.035,lip-.65),'#756347','stone');
@@ -47,6 +62,7 @@ function terrainStream(){
     for(let i=0;i<64;i++){
       const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
       const x=center(z)+side*(width(z)+.055);
+      if(config && config.kind!=='deep' && Math.abs(z-config.station)<1.25) continue;
       if(z>14 || (side<0 && z<-.6 && z>-2)) continue;
       const r=.075+.147*hash(i,223), y=at(x,z);
       piece(stoneForm(r,854+i,true).scale(1,.75,1.3).translate(x,y,z),i%3?'#8f8372':'#b89f75','stone');
@@ -71,7 +87,8 @@ function terrainStream(){
         } else {
           const z=start+t*(mouth-start);
           pos.setXYZ(k,center(z)+a*(width(z)+.11),level(z),z);
-          c.set('#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
+          c.set(config?'#076685':'#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
+          if(ford(z)>0) c.lerp(foam,.68*ford(z));
         }
         colors.setXYZ(k,c.r,c.g,c.b);
       }
@@ -79,7 +96,7 @@ function terrainStream(){
       const m=islandTint('water',{vertexColors:true,side:T.DoubleSide,transparent:fall,opacity:fall ? .86:1,depthWrite:!fall});
       const mesh=new T.Mesh(geo,m);mesh.receiveShadow=!gfxLow;scene.add(mesh);return mesh;
     }
-    const river=ribbon(100,8,false), sheet=ribbon(14,18,true);
+    const river=ribbon(config?160:100,8,false), sheet=ribbon(14,18,true);
     // One dynamic batch for streaks, foam and spray. Low keeps just the flow.
     const n=gfxLow?34:gfxLv===2?128:76;
     const geo=new T.BufferGeometry(),buf=new T.BufferAttribute(new Float32Array(n*18),3);
@@ -134,5 +151,5 @@ function terrainStream(){
     }
     return {tick,sheet,river,roof,found:()=>found};
   }
-  return {bank,bed,blocked,build,center,level};
+  return {bank,bed,blocked,build,center,level,width};
 }
