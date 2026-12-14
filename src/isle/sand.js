@@ -20,6 +20,9 @@
 const SAND_KIND = { lagoon: [1, 0, 1], coral: [1, 0, 1], pools: [0, 1, 1], home: [1, 0, 0], rocks: [1, 0, 0], berry: [1, 0, 0], meadow: [1, 0, 0], orchard: [1, 0, 0],
   ember: [1, 0, 0], ash: [1, 0, 0], marsh: [0, 1, 0], mangrove: [0, 1, 0], stone: [0, 1, 0], clay: [0, 1, 0] };
 const SAND = { box: [GRX0, GRZ0, GRW, GRH], ppm: 4, tex: null, key: '', job: null, u: { uSandDet: { value: null }, uSand: { value: null }, uSandBox: { value: new T.Vector4() }, uSandLv: { value: 2 } } };
+/* the ground's sand takes its numbers from the island finishes: [roughness, gloss when wet, darkening when rained on] */
+const SAND_F = (() => { const f = (n, r, g, a) => { const P = islandCoats && islandProfiles[n]; return [P ? P.rough : r, P ? P.gloss : g, P ? P.absorb : a].map((v) => v.toFixed(3)).join(', '); };
+  return { sand: f('sand', 0.95, 0.39, 0.26), soil: f('soil', 0.96, 0.37, 0.36) }; })();
 const sandOn = islandCinema && new URLSearchParams(location.search).get('art') !== 'previous';
 function sandPaintJob() {
   const [x0, z0, w, h] = SAND.box, W = Math.round(w * SAND.ppm), H = Math.round(h * SAND.ppm), D = SAND.tex.image.data;
@@ -92,13 +95,13 @@ if (sandOn) {
   SAND.u.uSand.value = SAND.tex; SAND.u.uSandDet.value = sandDetailTex(); SAND.u.uSandBox.value.set(x0, z0, w, h);
   const gm = ground.material, prev = gm.onBeforeCompile;
   gm.onBeforeCompile = (sh, r) => {
-    prev(sh, r); Object.assign(sh.uniforms, SAND.u);
+    prev(sh, r); Object.assign(sh.uniforms, SAND.u); sh.uniforms.uSandFilm = islandCoats ? islandFilm : { value: new T.Vector2(0, 0) };
     const at = '#include <roughnessmap_fragment>';
     if (sh.fragmentShader.indexOf(at) < 0 || sh.fragmentShader.indexOf('uniform sampler2D uPigment') < 0 || sh.fragmentShader.indexOf('varying vec2 vGw') < 0) { console.warn('sand: ground shader changed, lagoon sand left as it was'); return; }
     sh.vertexShader = 'varying float vSandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvSandY = position.y;');
     const nm = '#include <normal_fragment_maps>';
     if (sh.fragmentShader.indexOf(nm) < 0) { console.warn('sand: ground shader changed (normals)'); return; }
-    sh.fragmentShader = 'uniform sampler2D uSand, uSandDet; uniform vec4 uSandBox; uniform float uSandLv; varying float vSandY;\n' + sh.fragmentShader.replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(sandTilt.x, 0., sandTilt.y));\n' + nm).replace(at, at + `
+    sh.fragmentShader = 'uniform sampler2D uSand, uSandDet; uniform vec4 uSandBox; uniform float uSandLv; uniform vec2 uSandFilm; varying float vSandY;\n' + sh.fragmentShader.replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(sandTilt.x, 0., sandTilt.y));\n' + nm).replace(at, at + `
       vec2 sandTilt = vec2(0.);
       {
         vec2 suv = (vGw - uSandBox.xy) / uSandBox.zw;
@@ -152,7 +155,11 @@ if (sandOn) {
           pc = mix(pc, pc * vec3(.6, .62, .62), wet * .85);
           c = mix(c, pc, poolS / max(sw, .001));
           diffuseColor.rgb = mix(base, c, sw);
-          roughnessFactor = mix(roughnessFactor, mix(${islandCoats ? islandProfiles.sand.rough : .95}, ${islandCoats ? (islandProfiles.sand.rough-islandProfiles.sand.gloss).toFixed(3) : .56}, wet), sw);
+          /* the island finishes (foundation.js): sand on the beaches, soil on the stony and muddy shores; waves wet the edge
+             (wet), and rain (uSandFilm, the finishes' shared wetness) glosses and darkens it all as it does every other surface */
+          vec3 sF = mix(vec3(${SAND_F.sand}), vec3(${SAND_F.soil}), poolS / max(sw, .001)); /* rough, rain gloss, rain darkening */
+          diffuseColor.rgb *= 1. - sw * uSandFilm.x * sF.z * (1. - wet);
+          roughnessFactor = mix(roughnessFactor, max(.14, mix(sF.x, sF.x - sF.y, max(wet, uSandFilm.x))), sw);
           /* the ripples catch the low sun a little (normal tilt, not on Low) */
           if (uSandLv > .5) sandTilt = vec2(dir.x, dir.y) * cos(dot(vGw, dir) * 8.2 + broad.g * 7.) * (1. - compact) * lagS * sw * .1 + dn * rel * sw * .5;
         }
@@ -178,8 +185,11 @@ let sandNearW = null;
 function sandNearInit() {
   /* no instance colours (three r128 keeps one program per material and crashes when instanced meshes on it differ in
      that); the pebbles come in three baked tones instead */
-  const mat = islandSpecial(MAT.clone(),'stone'), mat2 = islandSpecial(MAT.clone(),'leaf');
-  const shellMat = islandCoats ? islandSpecial(MAT.clone(),'shell') : mat; mat2.side = T.DoubleSide;
+  /* own material clones, each with its island finish (pebbles stone, shells shell, tufts grass), and listed with the
+     scatter materials so rain glosses and darkens them like the rest (islandWeather); their own names keep
+     islandScatterFinish from handing them to other meshes */
+  const fin = (n) => { const m = islandSpecial(MAT.clone(), n); if (islandCoats) islandScatterMats.push({ m, p: islandProfiles[n], name: 'sand-' + n }); return m; };
+  const mat = fin('stone'), mat2 = fin('grass'), shellMat = islandCoats ? fin('shell') : mat; mat2.side = T.DoubleSide;
   const mk = (geo, n, cap) => { const m = new T.InstancedMesh(geo, n === 'grass' ? mat2 : n === 'shell' ? shellMat : mat, cap); m.name = 'Sand ' + n; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = n !== 'grass';
     m.instanceMatrix.setUsage(T.DynamicDrawUsage); sc.add(m); return m; };
   const peb = ico(1, 1, 7301, 0.1); peb.scale(1.2, 0.55, 1); peb.translate(0, 0.12, 0);
