@@ -162,11 +162,19 @@ for(let side=0;side<4;side++){
   assert(!lab.sight.obscures(sample.clone().setY(foot.y)));
   assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
   const forward=cam.getWorldDirection(new T.Vector3());
-  assert(Math.abs(Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180)<.082);
+  const tilt=Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0);
+  assert(tilt>=-.001 && tilt<=4*Math.PI/180+.001);
+  if(side===2) assert(Math.abs(tilt)<.001);
+  if(side===1 || side===3) assert(tilt>.01);
   const previous=passes;
   lab.view.onclick();advance(1);assert(!lab.sight.obscures(sample));
   assert.equal(passes,previous);
   lab.view.onclick();advance(1);
+  if(side===1 || side===3){
+   // Leaving overview starts a gentle lift, even beside a high wall.
+   const first=Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0);
+   assert(first>0 && first<tilt*.12);
+  }
  }
 }
 assert(passes>0);

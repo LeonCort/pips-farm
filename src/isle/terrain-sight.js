@@ -77,7 +77,7 @@ function terrainSight(scene,field){
   function update(p,dx,dz,enabled,dt){
     origin.value.set(p.x,p.y,p.z,0);
     axis.value.set(dx,dz);
-    if(!enabled){mix.value=0;return;}
+    if(!enabled){mix.value=0;return 0;}
     // Only spend a second pass near a rising bank. Include margin for the
     // stones on its crest, and blend before the sightline reaches Pip.
     let rise=0;
@@ -88,6 +88,7 @@ function terrainSight(scene,field){
     const amount=.96*smooth(.06,.68,rise);
     mix.value+=(amount-mix.value)*(reduced?1:1-Math.exp(-dt*(amount>mix.value?24:11)));
     if(mix.value<.003 && amount===0) mix.value=0;
+    return rise;
   }
   function draw(){
     renderer.render(scene,cam);

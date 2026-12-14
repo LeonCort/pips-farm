@@ -276,6 +276,7 @@ function terrainLab() {
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
   const fixed=params.get('camera')==='fixed';
+  const valleyTilt=fixed || reduced || params.get('tilt')==='0' ? 0 : 4*Math.PI/180;
   let last=0, elapsed=0;
   // A local shower shows wet ground and the dry return without affecting game weather.
   const drops=new Float32Array((gfxLow?0:450)*6);
@@ -574,6 +575,8 @@ function terrainLab() {
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
     focus.lerp(p,1-Math.exp(-dt*9));
+    const rise=sight?sight.update(p,sx(),sz(),!wide,dt):0;
+    if(wide) lift=0;
     const k=aspect<1?1.26:1;
     const fov=wide?49:canyon?36:48;
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
@@ -601,16 +604,22 @@ function terrainLab() {
       }
       // Near a parallel wall an outer probe can hit the rim even when
       // the trail is open. Preserve forward visibility in the gorge.
-      const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
-      // Clear a ridge immediately, then ease back down to avoid crest jitter.
-      lift=Math.max(need,lift+(need-lift)*(1-Math.exp(-dt*3)));
+      if(sight){
+        // Share the cutout probes. Ignore small bumps and let the cutout
+        // handle steep walls so the view ahead stays in frame.
+        const target=valleyTilt*smooth(.25,1.65,rise);
+        lift+=(target-lift)*(1-Math.exp(-dt*(target>lift?4:2.6)));
+      } else {
+        const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
+        // Clear a ridge immediately, then ease back down to avoid crest jitter.
+        lift=Math.max(need,lift+(need-lift)*(1-Math.exp(-dt*3)));
+      }
       const angle=pitch+lift;
       cam.position.set(focus.x+sx()*radius*Math.cos(angle),focus.y+radius*Math.sin(angle),focus.z+sz()*radius*Math.cos(angle));
       const aim=canyon?rad-.08*zoom+lift:angle-(.186-.065*zoom);
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
