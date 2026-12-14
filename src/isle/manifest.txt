@@ -129,4 +129,17 @@ step.js
 ../engine/loop-end.js
 cursor.js
 edit.js
+terrain.js
+terrain-bridge.js
+terrain-stream.js
+terrain-river.js
+terrain-hollow.js
+terrain-valley.js
+terrain-sight.js
+terrain-compare.js
+terrain-terraces.js
+terrain-reach.js
+terrain-northwest.js
+terrain-discovery.js
+terrain-lab.js
 start.js
