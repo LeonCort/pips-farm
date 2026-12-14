@@ -29,7 +29,7 @@ body #edPanel .sw:not(.on) {background:var(--camp-ivory);border-color:#996445}
 body #scene .vig {background:radial-gradient(ellipse at 50% 49%,transparent 53%,rgba(16,71,77,.15) 100%)}
 /* Picture controls for the isolated terrain test. */
 #valleyGems {position:fixed;top:calc(14px + env(safe-area-inset-top));left:16px;z-index:20;pointer-events:none;color:#ffdc76;background:#44342ae6;border:2px solid #fff3cc;border-radius:22px;padding:7px 15px;font:bold 17px system-ui}
-body.terrainLab > :not(#valleyGems):not(#scene):not(#boot):not(#terrainControls) { display:none!important }
+body.terrainLab > :not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -41,4 +41,12 @@ body.terrainLab > :not(#valleyGems):not(#scene):not(#boot):not(#terrainControls)
 @media(max-width:440px){
   #terrainControls.riverControls {display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
   #terrainControls.riverControls button:nth-child(n) {width:44px}
+}
+#terrainCompare {position:fixed;z-index:20;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:3px;padding:4px;background:var(--camp-ivory);border-radius:28px;box-shadow:var(--camp-edge)}
+#terrainCompare button {background:none;border:none;border-radius:22px;font:700 15px system-ui;color:#654833;padding:11px 16px;touch-action:manipulation}
+#terrainCompare button[aria-pressed=true] {color:white;background:#23776d}
+#terrainCompare .routeGoal {position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);background:#44342ae6;color:#fff4ce;font:650 13px system-ui;border-radius:16px;padding:5px 13px;pointer-events:none}
+@media (max-height:500px){
+  #terrainCompare {left:calc(10px + env(safe-area-inset-left));transform:none}
+  #terrainCompare .routeGoal {left:0;transform:none}
 }

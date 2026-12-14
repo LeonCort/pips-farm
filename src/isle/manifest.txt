@@ -125,5 +125,6 @@ terrain-river.js
 terrain-hollow.js
 terrain-valley.js
 terrain-sight.js
+terrain-compare.js
 terrain-lab.js
 start.js
