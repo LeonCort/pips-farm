@@ -21,7 +21,7 @@ function wonderBloom(A, anim) {
     const st = new T.CylinderGeometry(0.012, 0.015, h, 3); st.translate(x, h / 2, z); L.push(fac(st, '#5d8a3a', 8100));
     const pe = ico(0.085, 1, 8200 + k); pe.scale(1, 0.34, 1); pe.rotateX(0.35); pe.translate(x, h, z); L.push(fac(pe, col, 8200 + k));
     const ce = ico(0.034, 0, 8300 + k); ce.translate(x, h + 0.028, z + 0.014); L.push(fac(ce, col === '#f6d24a' ? '#e58a2c' : '#f6d24a', 8300)); }
-  const g = new T.Group(); sc.add(g); const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (m && m.isMesh) { m.castShadow = false; m.receiveShadow = true; }
+  const g = new T.Group(); sc.add(g); const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('stone'), g); if (m && m.isMesh) { m.castShadow = false; m.receiveShadow = true; }
   WD.bloom[A.id] = g; if (anim) { g.scale.y = 0.01; WD.pop.push({ g, p: 0.001 }); }
 }
 function wonderStep(dt) {

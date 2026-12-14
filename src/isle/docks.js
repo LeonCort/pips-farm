@@ -32,9 +32,9 @@ function dockMake(id) {
   for (let k = 0; k < 2; k++) [-0.52, 0.52].forEach((dz, j) => { q = new T.CylinderGeometry(0.07, 0.08, 1.3, 7); q.translate(-0.35 - k * 1.1, -0.3, dz); L.push(fac(q, (cx, cy) => shadeY(PAL.trunk, cy, -1, 0.4, k + j, 0.4), 5310 + k * 2 + j)); });
   /* a mooring post with a rope coil at the end, and a sign post with the boat picture on the shore */
   q = new T.CylinderGeometry(0.09, 0.1, 0.5, 8); q.translate(-1.5, 0.4, -0.45); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0.1, 0.7, 3, 0.4), 5320));
-  q = new T.TorusGeometry(0.12, 0.035, 5, 10); q.rotateX(Math.PI / 2); q.translate(-1.5, 0.42, -0.45); L.push(fac(q.toNonIndexed(), () => new T.Color('#e6d3a8'), 5321));
+  q = new T.TorusGeometry(0.12, 0.035, 5, 10); q.rotateX(Math.PI / 2); q.translate(-1.5, 0.42, -0.45); L.push(fac(q.toNonIndexed(), () => new T.Color('#e6d3a8'), 5321)); islandTag(L,L.length-1,'rope');
   q = new T.CylinderGeometry(0.05, 0.06, 1.25, 6); q.translate(0.75, 0.62, -0.8); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0, 1.3, 2, 0.4), 5322));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  islandMix(L,'boards', g);
   const W = (l, s) => [D.x + ox * l - oz * s, D.z + oz * l + ox * s];
   const sgn = new T.Sprite(new T.SpriteMaterial({ map: isleBubble('travel'), transparent: true })); sgn.scale.set(0.95, 0.95, 1); { const p = W(-0.75, 0.8); sgn.position.set(p[0], 1.75, p[1]); } sc.add(sgn);
   const rp = W(DK.L - 0.6, 0), ring = ropeRing(0.4, 0.54); ring.rotation.x = -Math.PI / 2; ring.position.set(rp[0], 0.175, rp[1]); sc.add(ring);

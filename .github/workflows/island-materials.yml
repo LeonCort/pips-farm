@@ -1,0 +1,29 @@
+name: Island materials
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  materials:
+    name: Built pages and Island material coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check committed pages, finish inheritance and Ultra coverage
+        run: python3 tools/check.py
+      - name: Check Low coverage
+        run: node tests/island-coverage.js low
+      - name: Check Full coverage
+        run: node tests/island-coverage.js full

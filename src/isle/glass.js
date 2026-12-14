@@ -32,9 +32,9 @@ const glTurn = (a, b) => GL_M.makeRotationFromQuaternion(GL_Q.setFromUnitVectors
 const GL_SAND = new T.Color('#100f17');
 { const t0 = ISLAND.tint; ISLAND.tint = (x, z, c) => { t0(x, z, c); if (x > 46 && z > 34 && x < 59.5 && z < 47.5) c.lerp(GL_SAND, (0.88 + hash(Math.round(x * 3), Math.round(z * 3)) * 0.09) * clamp((x - 46) / 0.9, 0, 1) * clamp((z - 34) / 0.9, 0, 1)); }; }
 /* glass: one see-through material for all of it; every face also glows a little in its own colour (GL.u: more at night) */
-function glGlow(m, u) { m.onBeforeCompile = (sh) => { sh.uniforms.uGlGlow = u; sh.fragmentShader = 'uniform float uGlGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * uGlGlow;'); }; m.userData = { noSnow: 1 }; return m; }
-const glassMat = glGlow(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.8 }), GL.u);
-const glBirdMat = glGlow(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), GL.ub);
+function glGlow(m, u) { m.onBeforeCompile = (sh) => { sh.uniforms.uGlGlow = u; sh.fragmentShader = 'uniform float uGlGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * uGlGlow;'); }; m.userData.noSnow = 1; return m; }
+const glassMat = glGlow(islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.8 }),'glass'), GL.u);
+const glBirdMat = glGlow(islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }),'ceramic'), GL.ub);
 ISLE_ICON.balloon = (x) => { const cols = ['#ffb238', '#ff7fa8', '#3fd6b0', '#a77bff', '#fff1cf'];
   x.save(); x.beginPath(); x.moveTo(-6, 6); x.bezierCurveTo(-26, -6, -18, -28, 0, -28); x.bezierCurveTo(18, -28, 26, -6, 6, 6); x.closePath(); x.fillStyle = cols[0]; x.fill(); x.clip();
   for (let k = 0; k < 5; k++) for (let j = 0; j < 4; j++) { x.fillStyle = cols[(k * 2 + j * 3) % 5]; x.fillRect(-22 + k * 9, -28 + j * 9, 9, 9); } x.restore();
@@ -132,12 +132,12 @@ function glBalloon() {
   q = new T.CylinderGeometry(0.31, 0.25, 0.2, 10, 1, true); q.translate(0, 1.66, 0); L.push(glPaint(nq(q), (cx, cy, cz, i) => tone(i % 4 < 2 ? '#fff1cf' : '#f2683c', i, 0.2)));
   q = new T.SphereGeometry(0.84, 10, 7); { const A = q.attributes.position; for (let i = 0; i < A.count; i++) { const y = A.getY(i); if (y < 0) { const k = 1 - (-y / 0.84) * 0.62; A.setX(i, A.getX(i) * k); A.setZ(i, A.getZ(i) * k); A.setY(i, y * 1.12); } } } q.translate(0, 2.52, 0);
   { const pal = ['#ffb238', '#ff7fa8', '#3fd6b0', '#a77bff', '#fff1cf', '#f2683c', '#7fc4ef']; L.push(glPaint(q, (cx, cy, cz) => { const s = Math.floor((Math.atan2(cz, cx) + Math.PI) / 6.2832 * 10 - 0.001), r = Math.floor((cy - 1.5) / 0.27); return tone(pal[Math.floor(hash(s * 7.3 + r * 13.1, 11710) * pal.length)], s + r * 10, 0.25); })); }
-  const m = merged(L.map(nq), MAT, g); m.castShadow = true; g.userData.flame = kitFlame(g, 0, 1.46, 0, 0.85); return g;
+  const m = merged(L.map(nq), islandScatterFinish('stone'), g); m.castShadow = true; g.userData.flame = kitFlame(g, 0, 1.46, 0, 0.85); return g;
 }
 /* ---- the river, the far trees and the bird's rock: there as soon as the ash field is Pip's ---- */
 function glassOut() {
   if (GL.out || !EM.lavaTex) return; const g = GL.out = new T.Group(); sc.add(g); const L = [], G = [], R = EMBER.river, A = AREA_BY.e5, nq = (p) => (p.index ? p.toNonIndexed() : p); let q;
-  const lm = new T.MeshBasicMaterial({ map: EM.lavaTex, side: T.DoubleSide }); lm.userData = { noSnow: 1 };
+  const lm = new T.MeshBasicMaterial({ map: EM.lavaTex, side: T.DoubleSide }); lm.userData.noSnow = 1;
   const pts = emberPath(R.pts), pos = [], uv = [], idx = [];
   pts.forEach((p, k) => { const a = pts[Math.max(0, k - 1)], b = pts[Math.min(pts.length - 1, k + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, w = R.w * (0.96 + Math.sin(k * 0.45) * 0.06), y = p[1] > 46.3 ? 0.075 - (p[1] - 46.3) * 2.3 : 0.075;
     pos.push(p[0] + nx * w, y, p[1] + nz * w, p[0] - nx * w, y, p[1] - nz * w); uv.push(0, k * 0.1, 1, k * 0.1); if (k) { const o = k * 2; idx.push(o - 2, o - 1, o, o, o - 1, o + 1); }
@@ -149,16 +149,16 @@ function glassOut() {
   pts.forEach((p, k) => { if (k % 4 === 0 && p[1] < 46) lookFoot(p[0], p[1], 1.0, 1.0); if (k % 8 === 0 && p[1] < 46.2) nightLamp(p[0], p[1], 3.6); });
   /* the stepping stones and the set stone under them (hidden until the frost flowers go in) */
   { const cool = !!(glassS().cool || HAS.e5); R.cool = cool ? 1 : 0; const w = R.b[0] - R.a[0] - 0.1, cg = new T.PlaneGeometry(w, 1.7); cg.rotateX(-Math.PI / 2); cg.translate(w / 2, 0, 0);
-    GL.crust = new T.Mesh(cg, new T.MeshBasicMaterial({ map: glCrustTex(), transparent: true, depthWrite: false })); GL.crust.material.userData = { noSnow: 1 }; GL.crust.position.set(R.a[0] + 0.05, 0.085, 41); GL.crust.visible = cool; g.add(GL.crust);
+    GL.crust = new T.Mesh(cg, new T.MeshBasicMaterial({ map: glCrustTex(), transparent: true, depthWrite: false })); GL.crust.material.userData.noSnow = 1; GL.crust.position.set(R.a[0] + 0.05, 0.085, 41); GL.crust.visible = cool; g.add(GL.crust);
     for (let k = 0; k < 5; k++) { const s = new T.Group(), x = 44.4 + k * 0.425, z = 41 + (k % 2 ? 0.17 : -0.17); q = new T.CylinderGeometry(0.35, 0.4, 0.15, 8); jit(q, 0.025, 11080 + k); q.rotateY(hash(k, 11081) * 6);
-      const sm = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(cy > 0.04 ? (i % 4 === 0 ? '#5d5753' : '#4a4441') : '#2c2725', i + k, 0.3), 11080 + k), MAT); sm.castShadow = true; sm.receiveShadow = true; sm.position.y = 0.1; s.add(sm);
+      const sm = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(cy > 0.04 ? (i % 4 === 0 ? '#5d5753' : '#4a4441') : '#2c2725', i + k, 0.3), 11080 + k), islandScatterFinish('stone')); sm.castShadow = true; sm.receiveShadow = true; sm.position.y = 0.1; s.add(sm);
       const gm = new T.Mesh(new T.CircleGeometry(0.47, 8), new T.MeshBasicMaterial({ color: '#ff8a2a' })); gm.rotation.x = -Math.PI / 2; gm.position.y = 0.092; s.add(gm); s.position.set(x, 0, z); s.visible = cool; g.add(s); GL.stones.push(s); } }
   /* the fire bird's rock on the near bank */
   glRock(L, GLASS.rock[0], GLASS.rock[1], 0.42, 11090, 0.95); lookFoot(GLASS.rock[0], GLASS.rock[1], 0.5, 0.5); GL.solid.push([GLASS.rock[0], GLASS.rock[1], 0.34]);
   /* black rocks out in the sea, a tree of glass on each: all that can be seen of the forest until it rises */
   GLASS.far.forEach(([dx, dz, h, ci], k) => { const x = A.cx + dx, z = A.cz + dz; q = new T.CylinderGeometry(0.5, 0.95, 2.9, 7, 3); jit(q, 0.1, 11100 + k); q.translate(x, -1.12, z); L.push(fac(nq(q), (cx, cy, cz, i) => tone(i % 7 === 0 ? '#5a4f7a' : i % 4 === 0 ? '#3a3350' : '#221f2a', i, 0.4), 11100 + k));
     glTree(G, x, z, h, GL_COL[ci], 11120 + k * 40, 0.28); GL.solid.push([x, z, 0.5]); });
-  const m = merged(L.map(nq), MAT, g); m.castShadow = true; m.receiveShadow = true; const gm = merged(G, glassMat, g); gm.castShadow = false; gm.receiveShadow = false; glSparks(g);
+  const m = merged(L.map(nq), islandScatterFinish('stone'), g); m.castShadow = true; m.receiveShadow = true; const gm = merged(G, glassMat, g); gm.castShadow = false; gm.receiveShadow = false; glSparks(g);
   /* the heat over the river */
   { const tex = glHazeTex(); for (let k = 0; k < 7; k++) { const p = pts[4 + k * 5], sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, opacity: 0.14, depthWrite: false, blending: T.AdditiveBlending })); sp.center.set(0.5, 0); sp.position.set(p[0] + (k % 2 ? 0.25 : -0.2), 0.1, p[1]); g.add(sp); GL.haze.push(sp); } }
 }
@@ -168,7 +168,7 @@ SECRET_FILL.e5 = (A, fresh) => {
   GLASS.far.forEach(([dx, dz, h, ci]) => P.push([X + dx, Z + dz, h, ci]));
   GLASS.trees.forEach(([dx, dz, h, ci], k) => { const x = X + dx, z = Z + dz; if (landSdf(x, z) > -0.3) return; glTree(G, x, z, h, GL_COL[ci], 11200 + k * 40); GL.solid.push([x, z, 0.2 + h * 0.03]); lookFoot(x, z, 0.5, 0.5, 0.3); P.push([x, z, h, ci]); });
   /* the pools of warm glass, each in a rim of black rock */
-  [[GLASS.pool[0], GLASS.pool[1], GLASS.pool[2]], [-3.1, -3.3, 0.5], [1.7, 2.3, 0.62]].forEach(([dx, dz, r], k) => { const x = X + dx, z = Z + dz, m = new T.Mesh(new T.CircleGeometry(r, 22), new T.MeshBasicMaterial({ map: glPoolTex() })); m.material.userData = { noSnow: 1 }; m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); g.add(m); GL.pools.push({ m, x, z, r });
+  [[GLASS.pool[0], GLASS.pool[1], GLASS.pool[2]], [-3.1, -3.3, 0.5], [1.7, 2.3, 0.62]].forEach(([dx, dz, r], k) => { const x = X + dx, z = Z + dz, m = new T.Mesh(new T.CircleGeometry(r, 22), new T.MeshBasicMaterial({ map: glPoolTex() })); m.material.userData.noSnow = 1; m.rotation.x = -Math.PI / 2; m.position.set(x, 0.06, z); g.add(m); GL.pools.push({ m, x, z, r });
     const n = Math.round(r * 13); for (let j = 0; j < n; j++) { const a = j / n * 6.283 + hash(j, 11300 + k), rr = 0.11 + hash(j, 11310 + k) * 0.1; q = ico(rr, 0, 11320 + j + k * 40); q.scale(1.4, 0.6, 1); q.rotateY(-a); q.translate(x + Math.cos(a) * (r + 0.05), 0.03, z + Math.sin(a) * (r + 0.05)); L.push(fac(q, (cx, cy, cz, i) => tone(i % 5 === 0 ? '#4a4266' : '#262230', i + j, 0.4), 11320 + j)); }
     GL.solid.push([x, z, r - 0.02]); nightLamp(x, z, r * 3 + 2.5); });
   /* black rocks, big and small, and splinters of glass in the sand */
@@ -184,20 +184,20 @@ SECRET_FILL.e5 = (A, fresh) => {
     q = new T.LatheGeometry([[0.05, -0.2], [0.16, -0.24], [0.25, -0.46], [0.3, -0.78], [0.41, -1.04], [0.5, -1.16]].map(([r, y]) => new T.Vector2(r * s, y * s - 0.02)), 9); B.push(glPaint(q, (cx, cy, cz, i) => glC(col, -0.05 + clamp(-cy - 0.2, 0, 1) * 0.3 + (i % 2) * 0.1, 11540 + i)));
     q = new T.CylinderGeometry(0.012, 0.012, 0.24, 3); q.translate(0, -0.1, 0); B.push(glPaint(nq(q), () => glC(col, 0.5, 1))); q = new T.CylinderGeometry(0.01, 0.01, 0.8 * s, 3); q.translate(0, -0.2 - 0.4 * s, 0); B.push(glPaint(nq(q), () => glC(col, 0.5, 1)));
     q = new T.OctahedronGeometry(0.085, 1); q.translate(0, -1.08 * s, 0); B.push(glPaint(q, (cx, cy, cz, i) => glC('#fff0b0', (i % 3) * 0.2, i)));
-    const bm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.9, side: T.DoubleSide, emissive: new T.Color(col), emissiveIntensity: 0.1 }); bm.userData = { noSnow: 1 }; const m = merged(B, bm, b); m.castShadow = false; m.receiveShadow = false;
+    const bm = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.9, side: T.DoubleSide, emissive: new T.Color(col), emissiveIntensity: 0.1 }),'glass'); bm.userData.noSnow = 1; const m = merged(B, bm, b); m.castShadow = false; m.receiveShadow = false;
     const bx = X + GLASS.pool[0], bz = Z + GLASS.pool[1], from = new T.Vector3(x, 1.75, z), to = new T.Vector3(bx, 1.3, bz), len = from.distanceTo(to); q = new T.CylinderGeometry(0.035, 0.06, 1, 5, 1, true); q.translate(0, 0.5, 0);
     const beam = new T.Mesh(q, new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6, depthWrite: false, blending: T.AdditiveBlending })); beam.position.copy(from); beam.quaternion.setFromUnitVectors(GL_UP, to.clone().sub(from).normalize()); beam.visible = false; beam.userData.len = len; g.add(beam); GL.beams.push(beam);
     GL.bells.push({ b, m: bm, x, z, note, sw: 0, lit: 0, fl: 0, in: false }); });
   /* glass flowers that chime as Pip passes */
   GLASS.flowers.forEach(([dx, dz, ci], k) => { const x = X + dx, z = Z + dz; if (landSdf(x, z) > -0.3) return; const F = [], f = new T.Group(); glFlower(F, 0, 0, 0.5 + hash(k, 11560) * 0.22, GL_COL[ci], 11570 + k * 9); const m = merged(F, glassMat, f); m.castShadow = false; m.receiveShadow = false; f.position.set(x, 0, z); g.add(f); GL.flw.push({ f, x, z, sw: 0, in: false, note: ['G6', 'A6', 'B6', 'D7', 'E7'][k % 5] }); });
-  const mesh = merged(L.map(nq), MAT, g); mesh.castShadow = true; mesh.receiveShadow = true; const gm = merged(G, glassMat, g); gm.castShadow = false; gm.receiveShadow = false; glSparks(g);
+  const mesh = merged(L.map(nq), islandScatterFinish('stone'), g); mesh.castShadow = true; mesh.receiveShadow = true; const gm = merged(G, glassMat, g); gm.castShadow = false; gm.receiveShadow = false; glSparks(g);
   /* the coloured light the trees throw on the sand: soft patches that drift and breathe (one mesh, moved by hand each frame) */
   { const list = []; P.forEach(([x, z, h, ci], k) => { for (let j = 0; j < 3; j++) { const a = 0.5 + j * 1.9 + hash(k, 11600 + j) * 1.2, d = 0.5 + h * (0.12 + j * 0.07), px = x + Math.cos(a) * d + 0.3, pz = z + Math.sin(a) * d * 0.8 + 0.35; if (landSdf(px, pz) > -0.25) continue; list.push({ x: px, z: pz, s: 0.38 + h * 0.07 + hash(k, 11610 + j) * 0.2, ph: hash(k, 11620 + j) * 6.283, c: new T.Color(GL_COL[(ci + (j === 2 ? 1 : 0)) % 4]) }); } });
     GLASS.bells.forEach(([dx, dz], k) => list.push({ x: X + dx + 0.1, z: Z + dz + 0.25, s: 0.6, ph: k * 1.3, c: new T.Color(GL_COL[k]), bell: k }));
     const n = list.length, pos = new Float32Array(n * 12), uv = new Float32Array(n * 8), col = new Float32Array(n * 12), idx = [];
     list.forEach((p, k) => { uv.set([0, 0, 1, 0, 1, 1, 0, 1], k * 8); for (let j = 0; j < 4; j++) col.set([p.c.r, p.c.g, p.c.b], k * 12 + j * 3); idx.push(k * 4, k * 4 + 2, k * 4 + 1, k * 4, k * 4 + 3, k * 4 + 2); });
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(pos, 3)); geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); geo.setAttribute('color', new T.BufferAttribute(col, 3)); geo.setIndex(idx);
-    const pm = new T.Mesh(geo, new T.MeshBasicMaterial({ map: glBlobTex(), vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); pm.material.userData = { noSnow: 1 }; pm.frustumCulled = false; pm.renderOrder = 1; g.add(pm); GL.pat = { m: pm, list }; glassPatches(); }
+    const pm = new T.Mesh(geo, new T.MeshBasicMaterial({ map: glBlobTex(), vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); pm.material.userData.noSnow = 1; pm.frustumCulled = false; pm.renderOrder = 1; g.add(pm); GL.pat = { m: pm, list }; glassPatches(); }
   /* the golden heart, waiting under the middle pool */
   GL.heart = new T.Mesh(goldGeo('glass'), goldMat); GL.heart.scale.setScalar(1.35); GL.heart.position.set(X + GLASS.pool[0], -0.5, Z + GLASS.pool[1]); GL.heart.visible = false; g.add(GL.heart);
   nightLamp(X, Z, 8.5); [[-4, -4], [4, -4], [4.2, 3.6], [-4.2, 2.4]].forEach(([dx, dz]) => nightLamp(X + dx, Z + dz, 5));

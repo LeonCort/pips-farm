@@ -50,6 +50,8 @@ function stoneDamp(sh, src) {
   if (!stonePass) return;
   const nm = '#include <normal_fragment_maps>', em = '#include <emissivemap_fragment>';
   if (!sh.fragmentShader.includes(nm) || !sh.fragmentShader.includes(em)) throw Error('Island wet stone shader changed');
+  // Persistent spray can saturate stone even when the island rain film is dry.
+  const saturated = islandCoats ? islandProfiles.stone.saturatedRough : .19;
   Object.assign(sh.uniforms,src);
   sh.fragmentShader = 'uniform vec4 uStonePool; uniform vec3 uStoneTint; uniform float uStoneGain, uStoneReach;\n' +
     sh.fragmentShader.replace(nm, `
@@ -62,7 +64,7 @@ function stoneDamp(sh, src) {
           float film = (1. - smoothstep(.02,.85,edge + grain*.4)) *
             (1. - smoothstep(.05,uStoneReach,delta.y + grain*.24)) * uStoneGain;
           diffuseColor.rgb *= mix(vec3(1.),vec3(.58,.71,.77),film);
-          roughnessFactor = mix(roughnessFactor,min(.19,roughnessFactor),film);
+          roughnessFactor = mix(roughnessFactor,min(${saturated.toFixed(3)},roughnessFactor),film);
           stoneReturn = uStoneGain * (1.-smoothstep(.0,1.65,edge)) *
             (1.-smoothstep(.0,uStoneReach*1.6,delta.y)) * (.68 + grain*.25);
         }

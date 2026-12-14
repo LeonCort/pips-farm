@@ -32,3 +32,17 @@ for (const d of [0,.25,.5,.75,1]) {
   assert.equal(pos.w,K.r*env.CV.water.scale.x); assert.equal(src.uStoneGain.value,1-d*d*(3-2*d));
 }
 console.log('200 closed rocks and five lake levels passed');
+
+// Both water sources share the stone profile while their uniforms stay independent.
+env.islandCoats=true;
+env.islandProfiles={stone:{saturatedRough:.213}};
+for(const name of ['stoneLake','stoneFall']){
+  const sh={uniforms:{},fragmentShader:T.ShaderLib.standard.fragmentShader};
+  const source=run(name);
+  env.stoneDamp(sh,source);
+  assert.strictEqual(sh.uniforms.uStonePool,source.uStonePool);
+  assert(sh.fragmentShader.includes('min(0.213,roughnessFactor)'));
+  assert(sh.fragmentShader.includes('uGrotLv > .5'));
+}
+assert.notStrictEqual(run('stoneLake').uStonePool,run('stoneFall').uStonePool);
+assert.throws(()=>env.stoneDamp({fragmentShader:''},src),/shader changed/);

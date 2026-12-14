@@ -73,7 +73,7 @@ function mineFloorMat() {
         vec3 col = mix(earth, stone, slab) * (1. - .14 * rim) * (1. - .25 * ring);
         col = mix(col, pcol, peb);
         diffuseColor.rgb = col;
-        roughnessFactor = mix(.92, .7, slab) - .25 * dome;
+        roughnessFactor = mix(${islandCoats ? 'roughnessFactor + .12' : '.92'}, .7, slab) - .25 * dome;
         mTilt = ((pf.rg - .5) * .13 + (pg.ba - .5) * .21) * rel + (pf.ba - .5) * dome * .8 * rel + (pg.rg - .5) * slab * .15 * rel;
         } else diffuseColor.rgb = earth;
       }`)
@@ -86,7 +86,7 @@ function mineFloorMat() {
    the facets as the camera moves */
 function mineCrystal(m, cuts) {
   if (!mineArtOn() || !m || m.onBeforeCompile.mineArt) return m;
-  m.userData.mineArt = 1; m.roughness = 0.32; m.metalness = 0.05;
+  m.userData.mineArt = 1; m.roughness = 0.32; m.metalness = 0.05; islandSpecial(m,'gemstone');
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
@@ -230,7 +230,7 @@ function mineArtMerge(g) {
   if (CV.wood && CV.wood.length) { const m = merged(CV.wood.map(cvQ), mineMatLit(islandMaterial('wood'), 'wood'), g); islandUV(m.geometry, 0.9); m.castShadow = m.receiveShadow = true; }
   if (CV.iron && CV.iron.length) { const m = merged(CV.iron.map(cvQ), mineMatLit(islandMaterial('metal'), 'metal'), g); islandUV(m.geometry, 0.6); m.castShadow = true; m.receiveShadow = true; }
   if (CV.rope && CV.rope.length) { const m = merged(CV.rope.map(cvQ), mineMatLit(islandMaterial('cloth'), 'cloth'), g); islandUV(m.geometry, 2.2); m.castShadow = false; m.receiveShadow = true; }
-  if (CV.fern && CV.fern.length) { const m = merged(CV.fern, mineMatLit(MAT, 'fern', T.DoubleSide), g); m.castShadow = false; m.receiveShadow = true; }
+  if (CV.fern && CV.fern.length) { const m = merged(CV.fern, mineMatLit(islandScatterFinish('leaf'), 'fern', T.DoubleSide), g); m.castShadow = false; m.receiveShadow = true; }
   if (CV.rockA && CV.rockA.length) { const m = merged(CV.rockA.map(cvQ), grotRockMat(1), g); m.castShadow = m.receiveShadow = true; }
   /* nothing of the sea or the island shows past the walls: black rock under and around everything */
   { const q = new T.PlaneGeometry(76, 60, 38, 30); q.rotateX(-Math.PI / 2); q.translate(0, 0.02, 112); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#0a0810', fog: false })); g.add(m); }

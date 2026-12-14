@@ -26,7 +26,7 @@ ISLE_ICON.heron = (x) => { const blob = (f) => { x.fillStyle = f; x.fill(); x.st
 
 /* ---- small builders ---- */
 const heronFlat = (L) => merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, new T.Group()).geometry;
-function heronMesh(L, parent, shadow) { const m = new T.Mesh(heronFlat(L), MAT); m.castShadow = !!shadow; m.receiveShadow = true; parent.add(m); return m; }
+function heronMesh(L, parent, shadow, finish='fur') { const m = new T.Mesh(heronFlat(L), islandScatterFinish(finish)); m.castShadow = !!shadow; m.receiveShadow = true; parent.add(m); return m; }
 function heronLimb(a, b, r0, r1, n) { const d = new T.Vector3().subVectors(b, a), len = d.length(), q = new T.CylinderGeometry(r1, r0, len, n || 6).toNonIndexed(); q.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()))); q.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return q; }
 let heronGlowTex = null;
 function heronGlow() { if (heronGlowTex) return heronGlowTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 1, 32, 32, 31);
@@ -113,8 +113,8 @@ function heronShoreBuild() {
   const g = HR.shore = new T.Group(); sc.add(g); const L = [], [bx, bz] = HERON.bud;
   heronPad(L, bx, bz, 0.95, 7300, -0.36);
   [[-0.9, 1.1, 0.26], [0.2, 1.9, 0.3], [-0.5, 2.7, 0.22], [0.9, 1.0, 0.2], [1.5, 0.3, 0.28], [-1.6, 0.2, 0.24], [0.7, 3.2, 0.18], [-1.4, 2.0, 0.17], [2.3, 1.3, 0.2], [-2.5, 0.9, 0.22]].forEach(([dx, dz, r], k) => { heronSmallPad(L, bx + dx, bz + dz, r, 7310 + k); if (k % 3 === 0) heronBloom(L, k % 2 ? 'white' : 'pink', 0.9, 0.22, bx + dx + 0.03, -0.4, bz + dz, 7330 + k * 60); });
-  heronMesh(L, g, false);
-  HR.budM = new T.Mesh(new T.BufferGeometry(), MAT); HR.budM.castShadow = true; HR.budM.receiveShadow = false; g.add(HR.budM); HR.budO = -1; heronBudSet(heronS().open ? 1 : 0);
+  heronMesh(L, g, false,'leaf');
+  HR.budM = new T.Mesh(new T.BufferGeometry(), islandScatterFinish('petal')); HR.budM.castShadow = true; HR.budM.receiveShadow = false; g.add(HR.budM); HR.budO = -1; heronBudSet(heronS().open ? 1 : 0);
   const B = HR.bird = heronModel(); sc.add(B.g); heronStand(0, true); heronPose(B, 0, 0, 0);
   lookFoot(HERON.shore[0], HERON.shore[1], 0.45, 0.45);
   HR.rings = [0, 1].map((k) => { const p = k ? HERON.ring1 : HERON.ring0, r = ringMake({ x: p[0], z: p[1], icon: 'heron', ok: () => HAS.r5 && !rising && HR.at === k && !HR.busy && !SC.ride && !HR.openT, go: () => heronRide(1 - k) }); r.ring.rotation.x = -Math.PI / 2; return r; });
@@ -163,12 +163,12 @@ function heronWillow(g) {
   const ends = [];
   for (let k = 0; k < 7; k++) { const a = k / 7 * 6.2832 + 0.3, c = Math.cos(a), s = Math.sin(a), r1 = 0.75 + hash(k, 7541) * 0.2, p0 = V(0, 2.6 + (k % 2) * 0.2, 0), p1 = V(c * r1, 3.4 + hash(k, 7542) * 0.3, s * r1), p2 = V(c * 1.65, 4.0 + hash(k, 7543) * 0.25, s * 1.65), p3 = V(c * 2.35, 4.05 + hash(k, 7544) * 0.2, s * 2.35);
     L.push(fac(heronLimb(p0, p1, 0.2, 0.14, 6), bark(7550 + k), 7550 + k)); L.push(fac(heronLimb(p1, p2, 0.14, 0.09, 5), bark(7560 + k), 7560 + k)); L.push(fac(heronLimb(p2, p3, 0.09, 0.05, 5), bark(7570 + k), 7570 + k)); ends.push(p2, p3); }
-  heronMesh(L, g, true).name = 'trunk';
+  heronMesh(L, g, true,'bark').name = 'trunk';
   /* the crown */
   const C = [], leaf = (sd, lo) => (cx, cy, cz, i) => leafY(['#8fbf5a', '#a3cc66', '#7fb052', '#b4d57a'][sd % 4], cy, lo, lo + 1.5, i, 0.5);
   [[0, 5.0, 0, 1.15], [0.8, 4.75, 0.3, 0.95], [-0.7, 4.7, 0.5, 0.95], [-0.3, 4.75, -0.8, 1.0], [0.6, 4.6, -0.7, 0.9]].forEach(([x, y, z, r], k) => { q = ico(r, 1, 7600 + k, 0.1); q.scale(1, 0.62, 1); q.translate(x, y, z); C.push(fac(q, leaf(k, y - 0.6), 7600 + k)); });
   for (let k = 0; k < 9; k++) { const a = k / 9 * 6.2832, r = 0.8 + hash(k, 7611) * 0.2; q = ico(r, 1, 7620 + k, 0.1); q.scale(1, 0.55, 1); q.translate(Math.cos(a) * 1.6, 4.3 + hash(k, 7612) * 0.25, Math.sin(a) * 1.6); C.push(fac(q, leaf(k + 1, 3.8), 7620 + k)); }
-  heronMesh(C, g, true);
+  heronMesh(C, g, true,'leaf');
   /* the curtains: strands of long leaves, shorter to the south, where the bay and the golden lily are */
   const SL = [[], [], [], [], [], []], SP = [[], [], [], [], [], []], PY = 4.3;
   const strand = (a, r, y0, len, sd) => { const sec = Math.floor(((a % 6.2832) + 6.2832) % 6.2832 / 6.2832 * 6), n = Math.max(2, Math.round(len / 0.5)), seg = len / n; let x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -189,7 +189,7 @@ function heronFrog(k) {
     q = ico(0.1, 0, sd + 4); q.scale(0.8, 0.6, 1.5); q.rotateY(e * 0.5); q.translate(e * 0.17, 0.075, -0.09); L.push(fac(q, (cx, cy, cz, i) => shadeY(col, cy, 0, 0.2, i, 0.3), sd + 4));
     q = ico(0.06, 0, sd + 5); q.scale(1.1, 0.3, 1.7); q.rotateY(e * -0.5); q.translate(e * 0.23, 0.02, 0.03); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.3).multiplyScalar(0.85), sd + 5));
     q = new T.CylinderGeometry(0.03, 0.026, 0.14, 5); q.rotateZ(e * 0.3); q.translate(e * 0.115, 0.07, 0.2); L.push(fac(q, col, sd + 6)); q = ico(0.045, 0, sd + 7); q.scale(1.2, 0.3, 1.5); q.translate(e * 0.135, 0.015, 0.25); L.push(fac(q, (cx, cy, cz, i) => tone(col, i, 0.3).multiplyScalar(0.85), sd + 7)); });
-  heronMesh(L, b, true); const sac = new T.Mesh(new T.SphereGeometry(0.09, 8, 6), new T.MeshStandardMaterial({ color: '#fff3b8', roughness: 0.6 })); sac.position.set(0, 0.115, 0.235); sac.scale.setScalar(0.4); b.add(sac);
+  heronMesh(L, b, true,'skin'); const sac = new T.Mesh(new T.SphereGeometry(0.09, 8, 6), islandSpecial(new T.MeshStandardMaterial({ color: '#fff3b8', roughness: 0.6 }),'skin')); sac.position.set(0, 0.115, 0.235); sac.scale.setScalar(0.4); b.add(sac);
   const glow = new T.Sprite(new T.SpriteMaterial({ map: heronGlow(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })); glow.position.set(0, 0.42, 0); glow.scale.setScalar(1.1); g.add(glow);
   g.scale.setScalar(s); return { g, b, sac, glow, s, croak: 0, hop: 0, lit: 0 };
 }
@@ -213,7 +213,7 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
   heronMesh(L, g, true);
   /* the tree, and the golden moon lily at its roots (a bud until the choir has sung) */
   const tree = HR.tree = new T.Group(); tree.position.set(tx, 0, tz); g.add(tree); heronWillow(tree); LOOK.solid.push([tx, tz, 0.5]); lookFoot(tx, tz, 2.3, 2.3, 0.3);
-  HR.lily = new T.Mesh(new T.BufferGeometry(), MAT); HR.lily.castShadow = true; HR.lily.receiveShadow = false; g.add(HR.lily); HR.lilyO = -1; heronLilySet(heronS().choir ? 1 : 0);
+  HR.lily = new T.Mesh(new T.BufferGeometry(), islandScatterFinish('leaf')); HR.lily.castShadow = true; HR.lily.receiveShadow = false; g.add(HR.lily); HR.lilyO = -1; heronLilySet(heronS().choir ? 1 : 0);
   { const P = []; [[-0.35, 0.25], [0.4, 0.2], [0.05, 0.5]].forEach(([dx, dz], k) => { q = new T.CylinderGeometry(0.3, 0.3, 0.025, 9, 1, false, k * 2, 5.6); q.translate(HERON_LILY[0] + dx, 0.03 + k * 0.012, HERON_LILY[1] + dz); P.push(fac(q, (cx, cy, cz, i) => tone('#5fae5a', i + k, 0.4), 9300 + k)); }); heronMesh(P, g, false); }
   HR.lilyGlow = new T.Sprite(new T.SpriteMaterial({ map: heronGlow(), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 })); HR.lilyGlow.position.set(HERON_LILY[0], 0.5, HERON_LILY[1]); HR.lilyGlow.scale.setScalar(2.4); g.add(HR.lilyGlow);
   /* the frogs, biggest in the west: each sits on the far side of its pad and looks out at us */
@@ -292,7 +292,7 @@ function heronMarshLilies(A, fresh) {
     const s = 0.5 + hash(k, base + 3) * 0.22; [[0, 0, 0.5], [0.6, 0.25, 0.3], [-0.4, 0.5, 0.26]].forEach(([dx, dz, r], j) => heronSmallPad(L, x + dx, z + dz, r, base + k * 5 + j)); heronBloom(L, 'moon', 0.85 + hash(k, base + 4) * 0.15, s, x, -0.4, z, base + 3000 + k * 60);
     for (let j = 0; j < 4; j++) P.push(x + (hash(k, j + 5) - 0.5) * 1.5, 0.1 + hash(k, j + 6) * 1.1, z + (hash(k, j + 7) - 0.5) * 1.5); }
   if (!n) return { none: 1 };
-  const g = new T.Group(); sc.add(g); heronMesh(L, g, false); const pts = heronPoints(P, 0.2); g.add(pts);
+  const g = new T.Group(); sc.add(g); heronMesh(L, g, false,'leaf'); const pts = heronPoints(P, 0.2); g.add(pts);
   spots.forEach((q, k) => { if (k % 3 === 0) nightLamp(q[0], q[1], 2.9); });
   if (fresh) { g.position.y = -0.6; burst(spots[0][0], 0.4, spots[0][1], 8); Snd.play('sparkle', { gain: 0.35 }, 0, 600); }
   return { g, pts, base: P.slice(), up: fresh ? 0.001 : 0 };

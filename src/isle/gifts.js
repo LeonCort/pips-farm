@@ -32,7 +32,7 @@ function giftMake(id, anim) {
   [[0.1, 0.475, 0.535], [0.535, 0.475, 0.1]].forEach(([w, h, d], n) => { q = new T.BoxGeometry(w, h, d); q.translate(0, 0.2375, 0); L.push(fac(q, '#fff0c8', 8830 + n)); });
   [-1, 1].forEach((s, n) => { q = new T.SphereGeometry(0.085, 8, 6); q.scale(1.3, 0.8, 0.7); q.rotateZ(s * 0.5); q.translate(s * 0.1, 0.53, 0); L.push(fac(q, '#ffd76a', 8840 + n)); });
   q = new T.SphereGeometry(0.05, 7, 5); q.translate(0, 0.5, 0); L.push(fac(q, '#f4b23a', 8845));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g).castShadow = true;
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('cloth'), g).castShadow = true;
   const tag = isleSprite(giftTag(id), 0.62); tag.position.set(0, 1.12, 0); g.add(tag);
   const B = GF.box[id] = { id, g, tag, pop: anim ? -0.5 - k * 0.3 : 1, out: 0 }; if (anim) g.visible = false; return B;
 }
