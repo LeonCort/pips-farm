@@ -11,9 +11,9 @@
     opts.forEach(([v, t]) => { const b = document.createElement('button'); b.textContent = t;
       b.style.cssText = 'border:0;border-radius:9px;padding:6px 9px;font:600 13px system-ui;cursor:pointer;min-height:32px;' + (v === cur ? 'background:#2f7d5b;color:#fff' : 'background:#e9e4d6;color:#333');
       b.onclick = (e) => { e.stopPropagation(); pick(v); }; r.appendChild(b); }); el.appendChild(r); };
-  const go = (n, d) => { try { localStorage.setItem('pip-isle-big-as', JSON.stringify({ n, d })); } catch (e) {}
+  const go = (n, d) => { try { localStorage.setItem('pip-isle-big-as2', JSON.stringify({ n, d })); } catch (e) {}
     if (/[?&]big=/.test(location.search)) location.search = location.search.replace(/big=[\dx]+/, 'big=' + n + 'x' + d); else location.reload(); };
-  row('Size', [[5, '5×5'], [7, '7×7'], [9, '9×9']], BIG.n, (n) => go(n, BIG.d));
+  row('Size', [[5, '5×5'], [7, '7×7'], [8, '8×8'], [9, '9×9']], BIG.n, (n) => go(n, BIG.d));
   row('Fill', [[1, 'today'], [2, 'fuller'], [3, 'lush']], BIG.d, (d) => go(BIG.n, d));
   const info = document.createElement('div'); info.style.cssText = 'font-weight:500;color:#444;font-size:12px'; el.appendChild(info);
   const show = () => { const m = BIG.n * 3 * GS, s = typeof speed === 'function' && typeof state !== 'undefined' && state ? speed() : 3.2; info.textContent = m + ' m across · run across ≈ ' + Math.round(m / s) + ' s'; };
