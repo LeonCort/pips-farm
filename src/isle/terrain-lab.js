@@ -113,7 +113,8 @@ function terrainScene(meadow) {
   for(let i=0;i<ix.length;i+=3) bins[layer[ix[i]]].push(ix[i],ix[i+1],ix[i+2]);
   let start=0;
   bins.forEach((b,i)=>{geo.addGroup(start,b.length,i);ix.set(b,start);start+=b.length;});
-  const ground=new T.Mesh(geo,['grass','soil','sand','stone'].map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
+  const names=['grass','soil','sand','stone'];
+  const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));

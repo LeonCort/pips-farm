@@ -231,3 +231,56 @@ function terrainBlockedOverlay(meadow,obstacles){
   mask.renderOrder=100;
   return mask;
 }
+
+// Interpolate the named finishes through each triangle. A whole-triangle
+// wetness switch leaves a sawtooth edge where dirt runs into wet grass.
+function terrainHillsideMaterials(geo,layer,names){
+  const film=new Float32Array(layer.length*4);
+  if(islandCoats){
+    for(let i=0;i<layer.length;i++){
+      const p=islandProfiles[names[layer[i]]];
+      film.set([p.rough,p.gloss,p.absorb,layer[i]===3?1:0],4*i);
+    }
+    geo.setAttribute('bankFilm',new T.BufferAttribute(film,4));
+  }
+  return names.map(name=>{
+    if(!islandCoats) return islandScatterFinish(name);
+    const m=islandSpecial(MAT.clone(),name);
+    m.color.setScalar(1);
+    m.customProgramCacheKey=()=> 'hillside-bank';
+    m.onBeforeCompile=sh=>{
+      sh.uniforms.uRainFilm=islandFilm;
+      const vary='varying vec4 vBank; varying vec3 vHill;\n';
+      sh.vertexShader=vary+'attribute vec4 bankFilm;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vBank=bankFilm; vHill=position;');
+      sh.fragmentShader=vary+'uniform vec2 uRainFilm;\n'+sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=vBank.x-uRainFilm.x*vBank.y;')
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          diffuseColor.rgb*=1.-uRainFilm.x*vBank.z;
+        `);
+      if(!islandCinema) return;
+      sh.uniforms.uTurf=cinema.turf;
+      sh.uniforms.uPigment=cinema.pigment;
+      sh.fragmentShader=meadowSurface()+'uniform sampler2D uTurf;\n'+sh.fragmentShader
+        .replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 wash=texture2D(uPigment,vHill.xz*.08).rgb;
+          float tuft=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).r-.5;
+          float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
+          diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
+          // Sample in the plane of the bank to keep grain round on steep cuts.
+          vec2 uvBank=vec2(vHill.x+.25*vHill.z,vHill.y);
+          vec3 grain=texture2D(uPigment,uvBank*vec2(.21,.32)).rgb;
+          float chips=texture2D(uTurf,uvBank*.32).r-.5;
+          float seam=vHill.y+.07*sin(vHill.x*2.7)+.09*(grain.g-.5)+.028*chips;
+          float bed=fract(seam*1.5);
+          float panel=fract(vHill.x*1.36+.19*sin(3.*vHill.x)+.14*grain.b+.035*vHill.y);
+          float shade=1.09+.22*chips+.32*(grain.r-.5)+.105*bed
+            -.16*(1.-smoothstep(.0,.09,bed))-.115*(1.-smoothstep(.0,.075,panel));
+          diffuseColor.rgb*=mix(vec3(1.),vec3(shade,shade*.97,shade*.91),vBank.w);
+        `);
+    };
+    return m;
+  });
+}
