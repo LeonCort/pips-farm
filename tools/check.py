@@ -34,3 +34,34 @@ if bad:
 for test in ('island-finishes', 'stone', 'island-coverage'):
     print('Running', test, flush=True)
     subprocess.run(['node', 'tests/' + test + '.js'], cwd=ROOT, check=True)
+
+print('Running terrain preview', flush=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terrain'], cwd=ROOT, check=True)
+
+print('Running canyon traversal', flush=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'canyon'], cwd=ROOT, check=True)
+
+print('Running bridge traversal', flush=True)
+for quality in ('low', 'full', 'ultra'):
+    subprocess.run(['node', 'tests/island-coverage.js', quality, 'bridge'], cwd=ROOT, check=True)
+
+print('Running stream and hidden shelf', flush=True)
+for quality in ('low', 'full', 'ultra'):
+    subprocess.run(['node', 'tests/island-coverage.js', quality, 'falls'], cwd=ROOT, check=True)
+
+print('River crossing variants', flush=True)
+for crossing in ('mixed', 'ford', 'bridge', 'deep'):
+    for width in ('normal', 'wide'):
+        subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'river', crossing, width], cwd=ROOT, check=True)
+
+print('Valley route, ocean cutouts and lake access', flush=True)
+for quality in ('low', 'full', 'ultra'):
+    subprocess.run(['node', 'tests/island-coverage.js', quality, 'valley'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'valley', 'mountain'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'compare'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terraces'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'rises'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'reach'], cwd=ROOT, check=True)
+print('Discovery and northwest region routes', flush=True)
+for terrain in ('discovery', 'northwest'):
+    subprocess.run(['node', 'tests/island-coverage.js', 'ultra', terrain], cwd=ROOT, check=True)

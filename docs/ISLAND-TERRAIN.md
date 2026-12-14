@@ -1,0 +1,91 @@
+# Island terrain and traversal
+
+Use these rules when designing new maps. The examples run in the terrain lab.
+Campaign progression, placement and save migration remain separate. See
+[Village placement](VILLAGE-PLACEMENT.md) for lot and door-path rules.
+
+## Draw the routes first
+
+Before building a region, draw the approaches, crossings, blocked edges and
+return paths from above. Mark what Pip can see before each unlock and what
+becomes reachable afterward. Walk the route in both directions. A child should
+be able to predict the next walkable surface before testing it.
+
+The northwest experiment uses four 8 × 8 regions. Each square spans GS = 4
+world units, so one region spans 32 and the full scene spans 64. Use this grid
+for placement. Author the shore, streams and trails across its boundaries.
+Gate a connected area at a visible crossing. Test the coastline for bypasses.
+In this preview the western ford is open from the start. The summit flag opens
+the cave bridge and the eastern crossing together until reload. No campaign
+tile ownership or save data changes.
+
+## Shape and movement
+
+- Use local elevation differences. In the new terrace profiles, two authored
+  units make one 1.5 world-unit tier. Convert with terrainLevelY. A single
+  authored unit is 0.75. Older comparison scenes deliberately use other scales.
+- Join playable tiers with a visible, continuous gradient. Keep the entrance,
+  crest and landing clear. A height difference alone never grants passage.
+- Give blocked edges a distinct soil or stone face and a readable lip. Keep
+  Pip back from drops, including on the summit and at waterfall crests.
+  Mark deliberate one-way descents and provide a return route.
+- Fit lots and doors on level ground. Keep visual variation off foundations,
+  path junctions and deck ends. Sample the same ground triangles for feet,
+  shadows and props. Keep distant scenery outside the reachable area.
+- Choose the highest playable tier by testing sightlines in both orientations.
+  The northwest summit is two tiers above the plain. This is a tested example,
+  not a global cap.
+
+## One river can contain several crossings
+
+| Profile | What the player sees | Passage |
+|---|---|---|
+| Ford | Grass slopes down to visible gravel and submerged pebbles | Walk across the bed |
+| Deep reach | Exposed soil, a pronounced bank and hidden bed | Block entry except at a crossing |
+| Bridge | Approaches line up and the deck touches both banks | Enter from the ends after unlock |
+| Waterfall | Stream flows over the lip and meets the pool | Protect the crest, check the approach separately |
+
+Use one channel profile for the bed, water, collision and vegetation exclusion.
+Keep a continuous water colour. Show depth through the bank shape, surface
+transparency and visible bottom. The current terrainCanWade test allows a bank
+drop up to 0.12 and depth up to 0.20 world units. These are prototype values.
+A waterfall guard, cliff or closed crossing can still block movement. Where
+ground drops below sea level, mask the ocean inside the basin and bury the seam.
+
+## A cave must be visible before entry
+
+Face the opening toward the fixed camera. Check the approach from across the
+river, close to the falls and from each playable bank. Leave a permanent hole
+in the cliff with a shaded recess behind the water. Keep the curtain translucent
+enough to see the void. Avoid a decorative stone ring, exterior crystal arrows
+or an intact wall that disappears when approached.
+
+Track the cave floor and summit separately at the same horizontal coordinates.
+Cut away the roof for the inside view. Preserve the outside shape, collision
+and dry return route. Restore the roof on exit. Check the companion on both
+floors. Keep interior crystals inside the chamber.
+
+## Camera and acceptance checks
+
+Use the fixed wide follow view with portrait and landscape framing. Preserve
+forward visibility. Apply a limited lift where needed and cut away an occluder
+only while it blocks the route. Keep rotation and comparison controls in the
+lab. Match taps to the rendered curvature and active floor.
+
+Open isle.html?terrain=northwest&nolog=1 and try the following views.
+
+| Query to append | Check |
+|---|---|
+| &wide=1 | Whole island, shore connections and readable crossings |
+| &start=river | Unopened bridge and visible cave from the far bank |
+| &start=falls | Unmarked mouth through the curtain before entry |
+| &start=cave | Interior floor, roof cutaway and exit |
+| &start=summit | Walkable roof and bridge unlock |
+| &start=west | Regional crossing before unlock |
+
+Build with `python3 tools/build.py` and run `python3 tools/check.py`.
+Run `node tests/island-coverage.js low northwest` again with full and ultra.
+Inspect daylight and rain in portrait and landscape. The guided walk exercises
+the intended route. Also try it without guidance, walk into blocked edges and
+tap near both ends of each bridge. Measure frame times on target devices
+separately from the 60 FPS cap.
