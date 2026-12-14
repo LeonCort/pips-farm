@@ -58,6 +58,12 @@ look.js
 camp-art.js
 woodland.js
 loop.js
+lots.js
+homes.js
+town.js
+pethomes.js
+deco.js
+plan.js
 hamlets.js
 gifts.js
 orders.js
@@ -112,6 +118,8 @@ grotto.js
 mineart.js
 camp.js
 plot.js
+fields.js
+trial.js
 market.js
 ../engine/input.js
 ../engine/loop.js

@@ -89,9 +89,17 @@ node tests/smoke.js isle.html               # same for the island (zoo.html for 
 node tests/glsl.js [page] [low|full|ultra]  # fails when any shader does not compile (a broken shader often just draws nothing)
 node tests/signs.js                         # island: every buy sign is walkable (slow; pass area ids to limit: c4 m1)
 node tests/lanes.js                         # island: boat courses keep clear of land
-node tests/spread.js                        # island: the 3 x 3 home, old saves moved over, first signs
+node tests/spread.js                        # island: the 4 x 4 home (areas-4), old saves moved over, first signs
 node tests/camp.js                          # island: a new game's camp built one piece at a time (dog first)
 node tests/plot.js                          # island: the home plot in h4 (lots, berry bed, gather, morning)
+node tests/lots.js                          # island: plot grid for friends' houses (free plots, pick, door path, reload)
+node tests/homes.js                         # island: home upgrades (ring, 4 levels, hearts, ring follows a moved house)
+node tests/town.js                          # island: town upgrades by the board (lanterns, braziers, benches, fountain)
+node tests/pethomes.js                      # island: pet homes on plots (paw rings once found, build, path, reload)
+node tests/fields.js                        # island: farm fields (rows ploughed, sow, grow per sleep, pick by walking)
+node tests/deco.js                          # island: decor on free plots (buy at the town ring, place on a plot, free after the ending)
+node tests/trial.js                         # island: ?try=<state> test states (who waits for a plot) + the picker
+node tests/plan.js                          # island: waiting yard + overhead plan view (tap a free plot, house preview, tick places)
 node tests/market.js                        # island: market day on the village green every 7th morning
 node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island feature checks; screenshots go to build/
 node tests/radio.js | logsend.js | compare.js            # farm checks
@@ -188,6 +196,9 @@ loading until PR #89 fixed it.
 - New upgrade spots on the island open their card with `bldOpen(keys, [x, z])` (`src/isle/build.js`) so it closes when
   Pip walks away.
 - Keep the start square (`h0`) sparse; decor goes on the streets and the village green.
+- **Village placement** (homes for friends, pets, decor): the player places every home from the waiting yard's plan
+  view; one 4 m grid; a friend's home is a 2 x 2 block with the house top-right, blocks never overlap; every house gets
+  a door path. Full rules: [docs/VILLAGE-PLACEMENT.md](docs/VILLAGE-PLACEMENT.md). Sizes only in `LOT` (`src/isle/lots.js`).
 - It must run smoothly on an iPad: watch draw calls and triangles, merge meshes, spread heavy work over frames
   (`jobAdd` in `src/isle/jobs.js`).
 

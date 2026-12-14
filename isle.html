@@ -848,7 +848,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214084105">
+<meta name="app-ver" content="20261214130503">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1203,11 +1203,15 @@ const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
 const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(location.search);
 const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+/* ?try=<state>: a test link that starts from a ready-made moment (trial.js), on its own save, so the real island is never touched */
+/* PIPS_TRY = 1: a published test page that cannot take a question mark keeps the picked state in localStorage instead */
+const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try=([a-z0-9]+)/.exec(location.search); let t = m ? m[1] : null;
+  try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
+const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
-const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
+const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
-const GI0 = -18, GWN = 52; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
+const GI0 = -21, GWN = 55; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
 const gIn = (i, j) => i >= GI0 && i < GI0 + GWN && j >= GI0 && j < GI0 + GWN;
 const gCell = (x) => Math.round(x / GS);
@@ -1224,39 +1228,39 @@ const AREAS = [
   /* the home island grew (Leon 2026-12-13: "the starting island, and even the grid size, is too small"): five more squares
      wrap round the start's west and north, so the camp sits in the middle of a 3 x 3 home. The islands to the north and
      west moved 12 m out to make room; Coral, Ember, Sun Lagoon and the mine stayed where they were. */
-  { id: 'h7', i: -4, j: -1, biome: 'rocks', cost: { log: 6, berry: 2 } }, /* the west shore: the docks, the farm boat and the cargo quay */
-  { id: 'h5', i: -1, j: -4, biome: 'home', cost: { log: 12, stone: 6, berry: 4 } }, /* the north wood: the bridge to the Meadow */
+  { id: 'h7', i: -7, j: -1, biome: 'rocks', cost: { log: 10, stone: 4, berry: 3 } }, /* the west shore: the docks, the farm boat and the cargo quay (2026-12-13 areas-4: moved out one area, h11 took its old place) */
+  { id: 'h5', i: -1, j: -7, biome: 'home', cost: { log: 12, stone: 6, berry: 4 } }, /* the north gate: the bridge to the Meadow (areas-4: moved out, h9 took its old place) */
   { id: 'h6', i: 2, j: -4, biome: 'home', cost: { log: 14, stone: 6, berry: 6 } }, /* the wild grove */
-  { id: 'h8', i: -4, j: 2, biome: 'berry', cost: { log: 14, stone: 8, berry: 6 } }, /* the reed edge: the bridge to the Marsh */
-  { id: 'h4', i: -4, j: -4, biome: 'meadow', cost: { log: 16, stone: 8, berry: 8 } }, /* the north-west corner, open land for the home plot later */
-  { id: 'm0', chest: { coin: 8, berry: 6 }, i: -1, j: -8, biome: 'meadow', cost: { log: 18, stone: 10, berry: 6 }, finds: [['hive', -3.6, -2.0], ['hive', 3.7, -3.5], ['hive', 4.3, 4.9]], tall: [[-5.4, 1.5, 5.4, 3.9]], bridge: { from: 'h5', x0: 0, z0: -17.4, x1: 0, z1: -22.6 } },
-  { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.4, 3.4], i: -4, j: -8, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -2.0, -3.4], ['hive', -3.0, 2.6]], tall: [[1.5, -5.4, 3.9, 5.4]] },
-  { id: 'm2', i: 2, j: -9, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2] },
-  { id: 'm3', i: -1, j: -11, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[-5.4, 1.5, 5.4, 3.9]] },
-  { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [3.2, 2.6], i: -4, j: -11, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 3.4, -3.6], ['hive', -3.8, 3.2]], tall: [[3.4, -5.4, 5.4, -1.6]], ponds: [[-1.6, 0.6, 2.0]] },
+  { id: 'h8', i: -7, j: 2, biome: 'berry', cost: { log: 14, stone: 8, berry: 6 } }, /* the reed edge: the bridge to the Marsh (areas-4: moved out, h12 took its old place) */
+  { id: 'h4', i: -4, j: -4, biome: 'field', cost: { log: 16, stone: 8, berry: 8 } }, /* the first farm field (FARM_AREAS), with the home plot (plot.js) */
+  { id: 'm0', chest: { coin: 8, berry: 6 }, i: -1, j: -11, biome: 'meadow', cost: { log: 18, stone: 10, berry: 6 }, finds: [['hive', -3.6, -2.0], ['hive', 3.7, -3.5], ['hive', 4.3, 4.9]], tall: [[-5.4, 1.5, 5.4, 3.9]], bridge: { from: 'h5', x0: 0, z0: -29.4, x1: 0, z1: -34.6 } },
+  { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.4, 3.4], i: -4, j: -11, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -2.0, -3.4], ['hive', -3.0, 2.6]], tall: [[1.5, -5.4, 3.9, 5.4]] },
+  { id: 'm2', i: 2, j: -12, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2] },
+  { id: 'm3', i: -1, j: -14, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[-5.4, 1.5, 5.4, 3.9]] },
+  { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [3.2, 2.6], i: -4, j: -14, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 3.4, -3.6], ['hive', -3.8, 3.2]], tall: [[3.4, -5.4, 5.4, -1.6]], ponds: [[-1.6, 0.6, 2.0]] },
   /* the stone island has no bridge: the only way there is the mine's tunnel under the sea, and the lift at its end (cave.js) */
-  { id: 's0', i: -11, j: -5, biome: 'stone', cost: { log: 28, berry: 14, stone: 16 }, lift: [3.1, -0.3], mesas: [{ id: 's0a', dx: -2.8, dz: -2.6, w: 4.6, d: 4.0, h: 1.3, finds: [['iron', -0.8, -0.3], ['iron', 0.9, 0.1]] }] },
-  { id: 's1', i: -11, j: -8, biome: 'stone', cost: { stone: 30, log: 20, crystal: 4 }, ruin: [0.8, -0.8, 0.3], mesas: [{ id: 's1a', dx: -2.7, dz: 2.6, w: 5.0, d: 4.6, h: 1.3, lx: 1.4, finds: [['iron', 1.2, 0.5]] }, { id: 's1b', par: 's1a', dx: -3.7, dz: 1.9, w: 2.8, d: 2.9, h: 1.2, finds: [['iron', 0, -0.1]] }] },
-  { id: 's2', i: -11, j: -2, biome: 'clay', cost: { stone: 30, log: 20, berry: 12 }, finds: [['iron', -3.2, -2.2]] },
+  { id: 's0', i: -14, j: -11, biome: 'stone', cost: { log: 28, berry: 14, stone: 16 }, lift: [3.1, -0.3], mesas: [{ id: 's0a', dx: -2.8, dz: -2.6, w: 4.6, d: 4.0, h: 1.3, finds: [['iron', -0.8, -0.3], ['iron', 0.9, 0.1]] }] },
+  { id: 's1', i: -14, j: -14, biome: 'stone', cost: { stone: 30, log: 20, crystal: 4 }, ruin: [0.8, -0.8, 0.3], mesas: [{ id: 's1a', dx: -2.7, dz: 2.6, w: 5.0, d: 4.6, h: 1.3, lx: 1.4, finds: [['iron', 1.2, 0.5]] }, { id: 's1b', par: 's1a', dx: -3.7, dz: 1.9, w: 2.8, d: 2.9, h: 1.2, finds: [['iron', 0, -0.1]] }] },
+  { id: 's2', i: -14, j: -8, biome: 'clay', cost: { stone: 30, log: 20, berry: 12 }, finds: [['iron', -3.2, -2.2]] },
   /* the islands grew (Leon, 2026-11-27: every island at least five squares): the stone island runs on west */
-  { id: 's3', chest: { coin: 18, iron: 2 }, chestAt: [-2.6, -0.6], i: -14, j: -5, biome: 'stone', cost: { stone: 40, log: 26, berry: 16, iron: 2 }, mesas: [{ id: 's3a', dx: 2.4, dz: 2.6, w: 4.8, d: 4.2, h: 1.3, finds: [['iron', -0.9, 0.2], ['iron', 1.0, -0.3]] }], finds: [['iron', -3.6, -3.4]] },
-  { id: 's4', chest: { coin: 22, crystal: 5 }, chestAt: [3.6, 2.4], i: -14, j: -8, biome: 'clay', cost: { stone: 50, log: 30, crystal: 6, iron: 3 }, finds: [['iron', 3.0, -2.6], ['iron', -3.4, 2.8]], ponds: [[0.6, 0.8, 1.7]],
+  { id: 's3', chest: { coin: 18, iron: 2 }, chestAt: [-2.6, -0.6], i: -17, j: -11, biome: 'stone', cost: { stone: 40, log: 26, berry: 16, iron: 2 }, mesas: [{ id: 's3a', dx: 2.4, dz: 2.6, w: 4.8, d: 4.2, h: 1.3, finds: [['iron', -0.9, 0.2], ['iron', 1.0, -0.3]] }], finds: [['iron', -3.6, -3.4]] },
+  { id: 's4', chest: { coin: 22, crystal: 5 }, chestAt: [3.6, 2.4], i: -17, j: -14, biome: 'clay', cost: { stone: 50, log: 30, crystal: 6, iron: 3 }, finds: [['iron', 3.0, -2.6], ['iron', -3.4, 2.8]], ponds: [[0.6, 0.8, 1.7]],
     /* the High Table (mesa.js): the tallest rock on the island, its ladder broken. A rope ladder of marsh reed opens it: the island's sealed place, for the visit after the marsh */
     mesas: [{ id: 's4a', dx: -2.9, dz: -2.7, w: 4.8, d: 4.0, h: 2.3, seal: { reed: 6, log: 14 }, chest: [{ coin: 40, iron: 4 }, 1.5, -1.0], finds: [['iron', -0.2, -1.3], ['iron', 1.4, 1.0], ['iron', -0.7, 1.1]] }] }, /* the west end of its top is kept for the giant's kite (sky.js) */
   /* the winter island, east of the orchard, over a bridge */
-  { id: 'w0', i: 6, j: -9, biome: 'snow', cost: { log: 34, berry: 16, stone: 20 }, bridge: { from: 'm2', x0: 17.4, z0: -28, x1: 22.6, z1: -28 },
+  { id: 'w0', i: 6, j: -12, biome: 'snow', cost: { log: 34, berry: 16, stone: 20 }, bridge: { from: 'm2', x0: 17.4, z0: -40, x1: 22.6, z1: -40 },
     ice: { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[0, 2], [6, 2], [3, 0], [3, 5], [0, 3], [1, 4], [4, 3]], gem: [[3, 2]] } },
-  { id: 'w1', i: 6, j: -12, biome: 'snow', cost: { log: 40, stone: 30, crystal: 8 }, ruin: [-2.5, 1.5, 0], finds: [['frostflower', -4.6, -0.4]] },
-  { id: 'w2', chest: { coin: 20, crystal: 6 }, i: 9, j: -9, biome: 'snow', cost: { log: 44, stone: 34, berry: 20, crystal: 4 }, finds: [['frostflower', -4.2, -3.8], ['frostflower', 1.0, -2.2]] },
-  { id: 'w3', chest: { coin: 25, crystal: 8 }, i: 9, j: -12, biome: 'snow', cost: { log: 50, stone: 40, crystal: 10 }, finds: [['frostflower', -4.2, 2.6], ['frostflower', 3.8, -3.8]] },
-  { id: 'w4', chest: { coin: 35, crystal: 12 }, i: 9, j: -15, biome: 'snow', cost: { log: 60, stone: 44, crystal: 12 }, finds: [['frostflower', -4.2, 3.8], ['frostflower', 2.4, -0.6]] },
+  { id: 'w1', i: 6, j: -15, biome: 'snow', cost: { log: 40, stone: 30, crystal: 8 }, ruin: [-2.5, 1.5, 0], finds: [['frostflower', -4.6, -0.4]] },
+  { id: 'w2', chest: { coin: 20, crystal: 6 }, i: 9, j: -12, biome: 'snow', cost: { log: 44, stone: 34, berry: 20, crystal: 4 }, finds: [['frostflower', -4.2, -3.8], ['frostflower', 1.0, -2.2]] },
+  { id: 'w3', chest: { coin: 25, crystal: 8 }, i: 9, j: -15, biome: 'snow', cost: { log: 50, stone: 40, crystal: 10 }, finds: [['frostflower', -4.2, 2.6], ['frostflower', 3.8, -3.8]] },
+  { id: 'w4', chest: { coin: 35, crystal: 12 }, i: 9, j: -18, biome: 'snow', cost: { log: 60, stone: 44, crystal: 12 }, finds: [['frostflower', -4.2, 3.8], ['frostflower', 2.4, -0.6]] },
   /* the marsh island, west of the bakery over a bridge (marsh.js). holes: squares of the block that stay water. A channel
      runs through the first square from north to south: the only way over is the pole raft. The second has a pond. */
-  { id: 'r0', i: -8, j: 2, biome: 'marsh', cost: { log: 30, stone: 18, berry: 14 }, holes: [[1, 0], [1, 1], [1, 2]], finds: [['reeds', -4.7, -3.4], ['reeds', -3.1, -0.4], ['reeds', -4.8, 1.6]], bridge: { from: 'h8', x0: -17.4, z0: 16.6, x1: -22.6, z1: 16.6 } },
-  { id: 'r1', i: -11, j: 2, biome: 'marsh', cost: { log: 36, stone: 24, crystal: 4, reed: 2 }, holes: [[1, 1]], ruin: [4.3, -3.0, 0.1], finds: [['reeds', -2.7, -1.6], ['reeds', 2.8, 1.2], ['reeds', 0.8, 3.0], ['reeds', -1.2, -3.1]] },
-  { id: 'r2', chest: { coin: 18, reed: 3, gear: 'boots' }, chestAt: [3.6, -3.6], i: -11, j: 5, biome: 'marsh', cost: { log: 40, stone: 26, berry: 18 }, holes: [[1, 1]], finds: [['reeds', -2.6, 0.4], ['reeds', 1.2, -2.6], ['reeds', -0.6, 3.6]] },
-  { id: 'r3', chest: { coin: 22, crystal: 4 }, chestAt: [2.8, 0.2], i: -14, j: 2, biome: 'marsh', cost: { log: 46, stone: 30, crystal: 6, reed: 3 }, holes: [[0, 1]], finds: [['reeds', -1.4, -1.8], ['reeds', -1.2, 2.2]] },
-  { id: 'r4', chest: { coin: 28, reed: 4 }, chestAt: [-3.4, -3.4], i: -14, j: 5, biome: 'marsh', cost: { log: 52, stone: 34, reed: 4 }, holes: [[1, 1], [2, 2]], finds: [['reeds', -2.7, 0.2], ['reeds', 0.2, -2.7], ['reeds', 2.6, 1.4], ['reeds', 1.0, 2.8]] },
+  { id: 'r0', i: -11, j: 2, biome: 'marsh', cost: { log: 30, stone: 18, berry: 14 }, holes: [[1, 0], [1, 1], [1, 2]], finds: [['reeds', -4.7, -3.4], ['reeds', -3.1, -0.4], ['reeds', -4.8, 1.6]], bridge: { from: 'h8', x0: -29.4, z0: 16.6, x1: -34.6, z1: 16.6 } },
+  { id: 'r1', i: -14, j: 2, biome: 'marsh', cost: { log: 36, stone: 24, crystal: 4, reed: 2 }, holes: [[1, 1]], ruin: [4.3, -3.0, 0.1], finds: [['reeds', -2.7, -1.6], ['reeds', 2.8, 1.2], ['reeds', 0.8, 3.0], ['reeds', -1.2, -3.1]] },
+  { id: 'r2', chest: { coin: 18, reed: 3, gear: 'boots' }, chestAt: [3.6, -3.6], i: -14, j: 5, biome: 'marsh', cost: { log: 40, stone: 26, berry: 18 }, holes: [[1, 1]], finds: [['reeds', -2.6, 0.4], ['reeds', 1.2, -2.6], ['reeds', -0.6, 3.6]] },
+  { id: 'r3', chest: { coin: 22, crystal: 4 }, chestAt: [2.8, 0.2], i: -17, j: 2, biome: 'marsh', cost: { log: 46, stone: 30, crystal: 6, reed: 3 }, holes: [[0, 1]], finds: [['reeds', -1.4, -1.8], ['reeds', -1.2, 2.2]] },
+  { id: 'r4', chest: { coin: 28, reed: 4 }, chestAt: [-3.4, -3.4], i: -17, j: 5, biome: 'marsh', cost: { log: 52, stone: 34, reed: 4 }, holes: [[1, 1], [2, 2]], finds: [['reeds', -2.7, 0.2], ['reeds', 0.2, -2.7], ['reeds', 2.6, 1.4], ['reeds', 1.0, 2.8]] },
   /* the coral beach, east of the village green over a bridge (coral.js). Its second square is an islet across a strait:
      the way there is a row of stepping stones that the tide covers and bares again (bridge.tide) */
   { id: 'c0', i: 6, j: 2, biome: 'coral', cost: { log: 44, stone: 30, reed: 3 }, finds: [['clam', 3.6, 3.8], ['clam', -3.8, 2.6]], bridge: { from: 'h3', x0: 17.4, z0: 7.5, x1: 22.6, z1: 7.5 } },
@@ -1280,10 +1284,10 @@ const AREAS = [
   { id: 'cave3', i: -4, j: 25, biome: 'cave', cave: 1, secret: 1, finds: [['glow', -0.8, -4.0], ['glow', 3.6, 3.4], ['glow', -3.9, 3.6], ['glow', -3.6, -3.6]] },
   /* the hidden worlds (Leon, 2026-11-28; secret.js): no sign, not on the map, each rises from the sea when its island's sealed
      place is opened with something from another island. ALWAYS add new areas at the end: every area's random layout hangs on its place in this list. */
-  { id: 'm5', i: -4, j: -14, biome: 'meadow', secret: 1 }, /* the Garden of Giant Flowers, behind the Bee Queen's garden (giant.js) */
-  { id: 's5', i: -17, j: -8, biome: 'stone', secret: 1 }, /* the Giant's Sky Garden, west of the High Table (sky.js) */
-  { id: 'w5', i: 12, j: -12, biome: 'snow', season: 'summer', secret: 1 }, /* the Summer Hollow, behind the ice wall (hollow.js) */
-  { id: 'r5', i: -11, j: 8, biome: 'marsh', secret: 1, ponds: [[-5.2, -4.8, 2.3], [-2.6, -4.8, 2.3], [0, -4.8, 2.3], [2.6, -4.8, 2.3], [5.2, -4.8, 2.3], [0.3, 3.9, 3.5]] }, /* Heron Isle and the Firefly Tree, across Lily Lake (heron.js): the first five ponds are the lake between the marsh and the isle, the last is the frogs' bay */
+  { id: 'm5', i: -4, j: -17, biome: 'meadow', secret: 1 }, /* the Garden of Giant Flowers, behind the Bee Queen's garden (giant.js) */
+  { id: 's5', i: -20, j: -14, biome: 'stone', secret: 1 }, /* the Giant's Sky Garden, west of the High Table (sky.js) */
+  { id: 'w5', i: 12, j: -15, biome: 'snow', season: 'summer', secret: 1 }, /* the Summer Hollow, behind the ice wall (hollow.js) */
+  { id: 'r5', i: -14, j: 8, biome: 'marsh', secret: 1, ponds: [[-5.2, -4.8, 2.3], [-2.6, -4.8, 2.3], [0, -4.8, 2.3], [2.6, -4.8, 2.3], [5.2, -4.8, 2.3], [0.3, 3.9, 3.5]] }, /* Heron Isle and the Firefly Tree, across Lily Lake (heron.js): the first five ponds are the lake between the marsh and the isle, the last is the frogs' bay */
   { id: 'c5', i: 12, j: -2, biome: 'coral', secret: 1 }, /* the Sea Garden, under the lagoon (seagarden.js) */
   { id: 'e5', i: 12, j: 9, biome: 'ash', secret: 1 }, /* the Glass Forest, past the great lava river (glass.js) */
   /* the mine grew (Leon, 2026-11-28): a second row of rooms south of the first, all under one hill, and under the lake the
@@ -1313,14 +1317,27 @@ const AREAS = [
   { id: 'l7', chest: { coin: 24, pearl: 2 }, chestAt: [3.4, 3.4], i: -4, j: 13, biome: 'lagoon', cost: { shell: 16, stone: 28, log: 26 }, mesas: [{ id: 'l7a', dx: -1.0, dz: -0.4, w: 3.6, d: 3.4, h: 2.4, lx: 0.6, finds: [] }] },
   /* the Whale Grotto (hidden world, sunlagoon.js): south of the sea cliff, risen once the Coral tide bell and all three
      sunken bells have rung. A great whale sleeps in its pool (holes); five giant shells on its beach are an organ */
-  { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] }
+  { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] },
+  /* the home grew again (Leon 2026-12-13 evening, "F1": a village you lay out yourself and a big farm, Animal Crossing meets
+     Stardew): home is 4 x 4 areas now. A row was added on the north and a column on the west; the shore areas (h5 the
+     Meadow bridge, h7 the docks, h8 the Marsh bridge) moved out to the new edge, and these took their old places. The
+     north-west quarter is the farm: h4 and the three fields hf1-hf3 (FARM_AREAS), bought one by one. The Meadow and Winter
+     moved 12 m north again, the Stone and Marsh 12 m west. */
+  { id: 'h9', i: -1, j: -4, biome: 'home', cost: { log: 10, stone: 4, berry: 3 } }, /* the north wood, with the kennel (was h5's place) */
+  { id: 'h10', i: 2, j: -7, biome: 'home', cost: { log: 18, stone: 10, berry: 8 } }, /* the north-east wood */
+  { id: 'h11', i: -4, j: -1, biome: 'rocks', cost: { log: 6, berry: 2 } }, /* the inner west, on the way to the docks (was h7's place) */
+  { id: 'h12', i: -4, j: 2, biome: 'berry', cost: { log: 12, stone: 6, berry: 5 } }, /* the inner south-west (was h8's place) */
+  { id: 'hf1', i: -7, j: -4, biome: 'field', cost: { log: 18, stone: 10, berry: 10 } }, /* the farm's west field */
+  { id: 'hf2', i: -4, j: -7, biome: 'field', cost: { log: 18, stone: 10, berry: 10 } }, /* the farm's north field */
+  { id: 'hf3', i: -7, j: -7, biome: 'field', cost: { log: 24, stone: 14, berry: 12 } } /* the farm's far corner field: the stone island's shortcut lands here */
 ];
+const FARM_AREAS = ['h4', 'hf1', 'hf2', 'hf3']; /* the farm quarter of home (steps to come: hoe, seeds, water, grow, ship) */
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
    The stone island: the mine and its lift are the first way there; after that a bridge runs to the west meadow. */
 /* the Bee Queen's walled garden in the far corner of the meadow (garden.js): the wall's box, the gate's place along the east wall, the hive and the chest inside */
-const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -44.9, z1: -41.5, gate: -43.2, hive: [-15.6, -43.2], chest: [-12.6, -44.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
-const SHORTS = [{ id: 'sm', need: ['s1', 'm1'], bridge: { x0: -34.6, z0: -28.2, x1: -17.4, z1: -28.2 } }]; /* 2026-12-13: the islands moved apart, so the shortcut is a long bridge from the stone's second square */
+const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -56.9, z1: -53.5, gate: -55.2, hive: [-15.6, -55.2], chest: [-12.6, -56.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
+const SHORTS = [{ id: 'sm', need: ['s2', 'hf3'], bridge: { x0: -46.6, z0: -26.2, x1: -29.4, z1: -26.2 } }]; /* 2026-12-13 (areas-4): the home grew to 4 x 4, so the stone's shortcut lands in the farm's far corner field (hf3) */
 /* the special finds (finds.js): what each find node gives, how many, and the tool level it needs */
 const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost', 'shell'];
 const FIND_NODE = { hive: { t: 'honey', n: 1, tier: 1 }, copper: { t: 'copper', n: 2, tier: 1 }, iron: { t: 'iron', n: 2, tier: 2 }, glow: { t: 'glow', n: 1, tier: 3 }, reeds: { t: 'reed', n: 2, tier: 1, hand: 1 }, clam: { t: 'pearl', n: 1, tier: 1, hand: 1 }, cinder: { t: 'ember', n: 1, tier: 3 } };
@@ -1342,24 +1359,29 @@ const TIDE = { low: true, u: 0 }; /* the coral beach's tide (coral.js): low = th
 FIND_NODE.hive.hand = 1;
 FIND_NODE.frostflower = { t: 'frost', n: 1, tier: 1, hand: 1 }; /* frost flowers in the winter island's snow (hollow.js) */
 /* the marsh raft (marsh.js): where it lies at the east bank and at the west bank, and where it is now (on: lying still, so Pip may step on) */
-const RAFT = { e: [-26.95, 7.6], w: [-29.05, 16.4], x: -26.95, z: 7.6, on: true };
+const RAFT = { e: [-38.95, 7.6], w: [-41.05, 16.4], x: -38.95, z: 7.6, on: true };
 /* a square's chest: a tool (a word) or a treasure (what is inside). Every square holds something worth the price (Leon,
    2026-11-27): a friend, a wonder, a way on, or at least a treasure chest. It stands in the middle unless chestAt says where. */
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
 const BIOME_BEACH = { mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], field: ['#c8d873', 0.3], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
 const HAS = {}; /* areas owned */
 /* ?new=1 starts a new island (for testing) */
 try { if (/[?&]new=1/.test(location.search)) localStorage.removeItem(SAVE_KEY); } catch (e) {}
+/* a ?try save made for another state starts over, so each state is set up on a clean island (trial.js) */
+try { if (ISLE_TRY) { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && (!s.isle || s.isle.tryAs !== ISLE_TRY)) localStorage.removeItem(SAVE_KEY); } } catch (e) {}
 /* 2026-12-13 the home grew to 3 x 3 squares and the islands to the north and west moved out (areas-3). A save made on the
    areas-2 map keeps everything it has; it is given the five new home squares, since the Meadow and Marsh bridges now start on them. */
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-  if (s && s.isle && s.isle.map === 'areas-2') { s.isle.map = MAP_V; s.isle.areas = s.isle.areas || {}; if (Object.keys(s.isle.areas).length > 1) ['h4', 'h5', 'h6', 'h7', 'h8'].forEach((k) => { s.isle.areas[k] = 1; }); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } } catch (e) {}
+  if (s && s.isle && s.isle.map === 'areas-2') { s.isle.map = 'areas-3'; s.isle.areas = s.isle.areas || {}; if (Object.keys(s.isle.areas).length > 1) ['h4', 'h5', 'h6', 'h7', 'h8'].forEach((k) => { s.isle.areas[k] = 1; }); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); }
+  /* 2026-12-13 evening the home grew to 4 x 4 (areas-4): h5, h7 and h8 moved out to the new edge and h9, h11 and h12 took
+     their old places. A save that owned one of them is given both, so nothing it had sinks and its bridges still start on land. */
+  if (s && s.isle && s.isle.map === 'areas-3') { s.isle.map = MAP_V; const A = s.isle.areas = s.isle.areas || {}; [['h5', 'h9'], ['h7', 'h11'], ['h8', 'h12']].forEach(([o, n]) => { if (A[o]) A[n] = 1; }); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } } catch (e) {}
 function areaSquares(a, f) { for (let i = a.i; i < a.i + 3; i++) for (let j = a.j; j < a.j + 3; j++) { if (a.holes && a.holes.some((h) => h[0] === i - a.i && h[1] === j - a.j)) continue; f(i, j); } }
 function areaMark(a) { HAS[a.id] = 1; areaSquares(a, (i, j) => { WALK[gIdx(i, j)] = 1; if (!a.cave) LAND[gIdx(i, j)] = 1; }); if (typeof seaShoreDirty === 'function') seaShoreDirty(); }
 AREAS.forEach((a, k) => { areaSquares(a, (i, j) => { AREA_AT[gIdx(i, j)] = k; if (a.bridge || a.lift) LAND[gIdx(i, j)] = 1; /* the mine is not land: from outside there is only sea there (Leon 2026-11-28: the mine must not be seen from the shores) */ }); });
@@ -1409,10 +1431,10 @@ function gSdfBox(on, x, z) {
    straight line, and its sign stands there), in the mine, and round everything that stands near a shore (COAST.keep). */
 const COAST = { st: 0.5, x0: (GI0 - 0.5) * GS - 2, n: 0, F: null,
   /* things set by hand near a shore that the lists below do not know: [x, z, r] */
-  keep: [[0, 0, 3.4], [54.6, 6.4, 2.6], [-64.6, -28, 8.2]] }; /* the Sky Garden keeps a square rim under its cloud bank (sky.js); the second: the diver's stand on the lagoon shore (seagarden.js) */
+  keep: [[0, 0, 3.4], [54.6, 6.4, 2.6], [-76.6, -52, 8.2]] }; /* the Sky Garden keeps a square rim under its cloud bank (sky.js); the second: the diver's stand on the lagoon shore (seagarden.js) */
 COAST.keep.push([12.8, 45.2, 2.0]); /* Coconut Isle's big palm on its south shore (sunlagoon.js: SL_PALM) */
 for (let k = 0; k <= 6; k++) COAST.keep.push([46 + k * 2, -10, 1.7], [46 + k * 2, 2, 1.7], [58, -10 + k * 2, 1.7]); /* the Sea Garden's reef rim stands on a straight shore */
-for (let k = 0; k < 8; k++) COAST.keep.push([52 + Math.cos(k * 0.7854) * 5.2, -44 + Math.sin(k * 0.7854) * 5.2, 1.5]); COAST.keep.push([47.2, -49, 1.4], [47.2, -39, 1.4]); /* the Summer Hollow's rim and its two west corners (hollow.js) */
+for (let k = 0; k < 8; k++) COAST.keep.push([52 + Math.cos(k * 0.7854) * 5.2, -56 + Math.sin(k * 0.7854) * 5.2, 1.5]); COAST.keep.push([47.2, -61, 1.4], [47.2, -51, 1.4]); /* the Summer Hollow's rim and its two west corners (hollow.js) */
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function coastMake() {
   const st = COAST.st, n = COAST.n = Math.ceil((GWN * GS + 4) / st) + 1, F = COAST.F = new Float32Array(n * n), K = COAST.keep.slice();
@@ -1459,9 +1481,9 @@ const drawSdf = (x, z) => gSdfOf(drawn, x, z);
    waits on the marsh shore and where it lands on the isle (each: the heron, and the ring Pip stands on), the lily bud, the
    Firefly Tree, the giant lily pads Pip can walk on ([x, z, r]; the first five are the frog choir's), and the stretches of
    the isle's coast that must not wander */
-const HERON = { shore: [-37.7, 29.4], ring0: [-36.4, 28.9], bud: [-36.9, 31.2], land: [-44.5, 34.4], ring1: [-43.2, 35.0], tree: [-40, 34.8], bay: [-39.7, 39.9, 4.0],
-  pads: [[-42.43, 39.12, 0.8], [-41.55, 37.44, 0.8], [-39.7, 36.54, 0.8], [-37.94, 37.57, 0.8], [-36.87, 39.09, 0.8], [-42.15, 41.35, 1], [-40.92, 41.55, 1], [-39.7, 41.4, 1], [-38.47, 41.55, 1], [-37.25, 41.35, 1]],
-  keep: [[-46, 31.2, 1.5], [-46, 33, 1.5], [-46, 34.6, 1.4], [-46, 38.6, 1.5], [-46, 40.6, 1.4], [-44.6, 42, 1.4], [-41.4, 42, 1.3], [-39.7, 42, 1.3], [-38, 42, 1.3], [-34, 31.2, 1.5], [-34, 33, 1.5], [-34, 34.9, 1.4], [-34, 38.3, 1.6], [-34, 40.8, 1.4], [-35.4, 42, 1.4]] };
+const HERON = { shore: [-49.7, 29.4], ring0: [-48.4, 28.9], bud: [-48.9, 31.2], land: [-56.5, 34.4], ring1: [-55.2, 35.0], tree: [-52, 34.8], bay: [-51.7, 39.9, 4.0],
+  pads: [[-54.43, 39.12, 0.8], [-53.55, 37.44, 0.8], [-51.7, 36.54, 0.8], [-49.94, 37.57, 0.8], [-48.87, 39.09, 0.8], [-54.15, 41.35, 1], [-52.92, 41.55, 1], [-51.7, 41.4, 1], [-50.47, 41.55, 1], [-49.25, 41.35, 1]],
+  keep: [[-58, 31.2, 1.5], [-58, 33, 1.5], [-58, 34.6, 1.4], [-58, 38.6, 1.5], [-58, 40.6, 1.4], [-56.6, 42, 1.4], [-53.4, 42, 1.3], [-51.7, 42, 1.3], [-50, 42, 1.3], [-46, 31.2, 1.5], [-46, 33, 1.5], [-46, 34.9, 1.4], [-46, 38.3, 1.6], [-46, 40.8, 1.4], [-47.4, 42, 1.4]] };
 COAST.keep.push(...HERON.keep);
 for (let k = 0; k <= 4; k++) COAST.keep.push([-6 + k * 2, 66, 1.7], [2, 66 + k * 2, 1.7], [-6, 62 + k, 1.6]); for (let k = 0; k <= 6; k++) COAST.keep.push([6, 62 + k * 2, 1.7]); COAST.keep.push([4, 74, 1.7], [6, 74, 1.7]); /* the Whale Grotto's shelf (whale.js): rock walls stand along it, its pool is a clean corner */
 /* where Pip may walk: owned areas, and the bridges built to them. m: keep that much further in from the coast (the pets do,
@@ -1476,7 +1498,7 @@ function walkSdf(x, z, m) {
   if (HAS.r0) { d = Math.min(d, segD(x, z, RAFT.e[0] + 1.5, RAFT.e[1], RAFT.e[0] + 0.5, RAFT.e[1]) - 0.6, segD(x, z, RAFT.w[0] - 1.5, RAFT.w[1], RAFT.w[0] - 0.5, RAFT.w[1]) - 0.6); /* the raft's two jetties, and the raft while it lies still */
     if (RAFT.on) d = Math.min(d, Math.hypot(x - RAFT.x, z - RAFT.z) - 0.85); }
   if (HAS.r5 && z > 30) for (const q of HERON.pads) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); /* the giant lily pads round Heron Isle */
-  if (HAS.r5 && z > 35 && z < 42.6 && x > -44.6 && x < -34.8) d = Math.min(d, Math.max(Math.hypot(x - HERON.bay[0], z - HERON.bay[1]) - HERON.bay[2], z - 41.9)); /* the frogs' bay is shallow: Pip wades straight from frog to frog (Leon 2026-12-02: no bad pathing) */
+  if (HAS.r5 && z > 35 && z < 42.6 && x > -56.6 && x < -46.8) d = Math.min(d, Math.max(Math.hypot(x - HERON.bay[0], z - HERON.bay[1]) - HERON.bay[2], z - 41.9)); /* the frogs' bay is shallow: Pip wades straight from frog to frog (Leon 2026-12-02: no bad pathing) */
   if (HAS.e0 && x > 21 && z > 21) d = Math.max(d, -emberLava(x, z) - 0.2, EMBER.cone[2] - Math.hypot(x - EMBER.cone[0], z - EMBER.cone[1]) - 0.2); /* lava and the volcano are no ground to walk on */
   return d;
 }
@@ -1496,7 +1518,7 @@ function wClamp(v, m, sw) {
   if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = f(v.x, v.z, m); } }
   return v;
 }
-const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2432, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
+const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2816, maskH: 2432, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
     /* the settlement fills the whole first island (Leon, 2026-11-25): an east street to the smithy (h1), a south street to the bakery (h2), two cross streets that meet at the village green (h3) */
     [1.9, 0, 6, 0, 0.5, 1], [6, 0, 8.4, 2.2, 0.5, 1], [8.4, 2.2, 16.2, 2.2, 0.5, 1], [0, 1.9, 0, 6, 0.5, 1], [0, 6, 1.2, 8, 0.5, 1], [1.2, 8, 1.2, 16.2, 0.5, 1],
     [7.5, 1.5, 7.5, 11, 0.45, 1], [1.0, 7.5, 16.2, 7.5, 0.45, 1], [7.5, 7.5, 7.51, 7.5, 1.7, 2], [15.3, 2.2, 15.3, -0.7, 0.36, 1], [1.2, 15.1, -1.2, 15.1, 0.36, 1]],
@@ -1505,7 +1527,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
-  gw: 148, gh: 140, gx: -12, gz: 8, /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
+  gw: 172, gh: 164, gx: -24, gz: -4, /* (2026-12-13 areas-4: 24 m more west and north) */ /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };
@@ -1530,17 +1552,17 @@ const BOARD = { x: 10.2, z: 8.4 }; /* the friends board stands on the village gr
    their sign stands, mx/mz: their travel mat), the camp's travel mat by the fire, and where the miner sits in the cave */
 const HOUSES = { mason: { x: 11, z: 4.9 }, knitter: { x: 14, z: 4.9 }, miner: { x: 17, z: 4.9 },
   fisher: { x: 4.2, z: 9.6, area: 'h2' }, diver: { x: 4.2, z: 12.4, area: 'h2' }, glass: { x: 4.2, z: 15.2, area: 'h2' } }; /* the three from the far islands live on the bakery's lane (Leon 2026-11-27: every island holds a friend the ending needs) */
-const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -42, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
-  lighthouse: { x: -43.4, z: -2.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -46, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
+const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -54, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
+  lighthouse: { x: -55.4, z: -26.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -58, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
   /* the far islands' wonders (Leon 2026-11-27): a sluice wheel on the marsh channel, a tide bell on the coral beach, a great hearth by the volcano */
-  sluice: { x: -36.7, z: 24.3, sx: 0.9, sz: 1.8, mx: 0.9, mz: -2.0 }, /* Leon 2026-11-28: out on the marsh's south side by r2's pool, not next to the settlement */ bell: { x: 40.0, z: 9.5, sx: -1.7, sz: 0.9, mx: 0.2, mz: -2.0 } /* Leon 2026-11-28: out on the coral's second square (c2), not by the bridge from the settlement */, hearth: { x: 36.5, z: 28.0, sx: -1.7, sz: 0.3, mx: -1.4, mz: -1.8 } /* Leon 2026-11-28: out on the ember isle's second square (e1) */,
+  sluice: { x: -48.7, z: 24.3, sx: 0.9, sz: 1.8, mx: 0.9, mz: -2.0 }, /* Leon 2026-11-28: out on the marsh's south side by r2's pool, not next to the settlement */ bell: { x: 40.0, z: 9.5, sx: -1.7, sz: 0.9, mx: 0.2, mz: -2.0 } /* Leon 2026-11-28: out on the coral's second square (c2), not by the bridge from the settlement */, hearth: { x: 36.5, z: 28.0, sx: -1.7, sz: 0.3, mx: -1.4, mz: -1.8 } /* Leon 2026-11-28: out on the ember isle's second square (e1) */,
   belfry: { x: 13.0, z: 9.7, sx: -1.9, sz: 1.0, mx: 0, mz: 0 } }; /* the bell tower on the village green: the last wonder, made of one find from every island */
 /* the island villages (hamlets.js): once an island's monument stands, a few houses and neighbours move in beside it.
    Each house is [x, z, turn]; the crate is where the village stacks what it gathers. Nothing grows on these plots. */
 const HAMLET_AT = {
-  windmill: { h: [[-3.8, -43.0], [2.8, -36.4], [3.6, -33.8]], crate: [-1.7, -41.7], more: [[-5.6, -36.6], [10.2, -28.2], [-13.6, -34.6], [-8.8, -44.4]] },
-  lighthouse: { h: [[-36.4, -8.8], [-42.6, -8.6], [-35.8, -6.2]], crate: [-38.6, -5.5], more: [[-41.4, -14.8], [-35.6, -24.2], [-48.6, -21], [-55.6, -22.8]] },
-  tower: { h: [[31.6, -38.6], [25.4, -46.4], [28.6, -38.4]], crate: [29.4, -42.9], more: [[41.6, -29], [40.4, -40.6], [36, -48.4], [41.6, -53]] }
+  windmill: { h: [[-3.8, -55.0], [2.8, -48.4], [3.6, -45.8]], crate: [-1.7, -53.7], more: [[-5.6, -48.6], [10.2, -40.2], [-13.6, -46.6], [-8.8, -56.4]] },
+  lighthouse: { h: [[-48.4, -32.8], [-54.6, -32.6], [-47.8, -30.2]], crate: [-50.6, -29.5], more: [[-53.4, -38.8], [-47.6, -48.2], [-60.6, -45], [-67.6, -46.8]] },
+  tower: { h: [[31.6, -50.6], [25.4, -58.4], [28.6, -50.4]], crate: [29.4, -54.9], more: [[41.6, -41], [40.4, -52.6], [36, -60.4], [41.6, -65]] }
 };
 /* ---------- trails (Leon, 2026-11-27: "creating paths and making it more interesting and explorationable") ----------
    Every island has dirt trails that wind from where Pip arrives, past its wonder, out to its far squares. The village's
@@ -1549,26 +1571,26 @@ const HAMLET_AT = {
    that has risen (ISLAND.roadShow), so a trail that runs off into the sea says: there is more land that way. */
 const TRAILS = [
   /* meadow: the main street from the bridge to the windmill, west to the stone shortcut, east to the winter bridge, a loop through the pond square */
-  [[0, -22.8], [1.4, -25.5], [1.6, -30], [0.4, -34.5], [-1, -38], [-0.5, -39.6]],
-  [[1.2, -31.6], [-3, -32.6], [-7, -31.4], [-11.5, -29.6], [-15, -28], [-16.8, -25]],
-  [[1.6, -30.4], [5.6, -29.4], [9, -30.6], [13, -29.4], [17.2, -28]],
-  [[-1, -38], [-5.5, -38.9], [-8.2, -40.2], [-9.8, -42.4], [-10.9, -43.2]],
-  [[-11.5, -29.6], [-11.6, -33], [-10.9, -36], [-10.7, -38.6], [-8.2, -40.2]],
-  [[-0.5, -39.6], [0.2, -43], [0.4, -45.6]],
+  [[0, -34.8], [1.4, -37.5], [1.6, -42], [0.4, -46.5], [-1, -50], [-0.5, -51.6]],
+  [[1.2, -43.6], [-3, -44.6], [-7, -43.4], [-11.5, -41.6], [-15, -40], [-16.8, -37]],
+  [[1.6, -42.4], [5.6, -41.4], [9, -42.6], [13, -41.4], [17.2, -40]],
+  [[-1, -50], [-5.5, -50.9], [-8.2, -52.2], [-9.8, -54.4], [-10.9, -55.2]],
+  [[-11.5, -41.6], [-11.6, -45], [-10.9, -48], [-10.7, -50.6], [-8.2, -52.2]],
+  [[-0.5, -51.6], [0.2, -55], [0.4, -57.6]],
   /* stone: from the lift south to the lighthouse, north to the ruin, west round the mesas to the far squares */
-  [[-36.9, -14.9], [-38.2, -13.6], [-38, -11.8], [-39.4, -7.6], [-41.4, -4.6]], /* from the mine mouth */
-  [[-38.2, -13.6], [-39.4, -15.2], [-39.4, -17.8], [-38.2, -21], [-37.4, -25.6], [-37.6, -30.6]], /* round the boulder's west side */
-  [[-38, -12], [-42.5, -11.6], [-45.6, -13.4], [-47, -17.4], [-50.6, -18.2], [-52.8, -21.4], [-53.6, -24.2], [-54.8, -27.5]], /* ends at the foot of the High Table's ladder */
-  [[-41.4, -4.6], [-41.2, -1], [-43, 0.6], [-45.6, 0.5]],
+  [[-48.9, -38.9], [-50.2, -37.6], [-50, -35.8], [-51.4, -31.6], [-53.4, -28.6]], /* from the mine mouth */
+  [[-50.2, -37.6], [-51.4, -39.2], [-51.4, -41.8], [-50.2, -45], [-49.4, -49.6], [-49.6, -54.6]], /* round the boulder's west side */
+  [[-50, -36], [-54.5, -35.6], [-57.6, -37.4], [-59, -41.4], [-62.6, -42.2], [-64.8, -45.4], [-65.6, -48.2], [-66.8, -51.5]], /* ends at the foot of the High Table's ladder */
+  [[-53.4, -28.6], [-53.2, -25], [-55, -23.4], [-57.6, -23.5]],
   /* winter: round the frozen lake to the tower, along the south shore to the far squares, and a link between the two */
-  [[23.2, -28.2], [23.4, -33], [23.8, -37.6], [26.4, -40.2], [29.4, -40.2], [32.2, -41.8], [34.5, -43.2], [37.6, -44.2]], [[27.8, -40.2], [27.4, -43.6], [27.6, -45.8], [28.8, -48.4], [29.4, -49.6]],
-  [[23.2, -28.2], [27, -27.3], [32, -27.5], [36, -29], [38.4, -30.8], [37.6, -35], [38, -40], [37.6, -44.2], [38.4, -50.5], [39, -55]],
-  [[37.6, -44.2], [39.4, -45.8], [41.8, -45.5], [43.2, -44.3], [46.6, -44], [49.6, -44]], /* to the ice wall, and on into the Summer Hollow behind it (hollow.js) */
+  [[23.2, -40.2], [23.4, -45], [23.8, -49.6], [26.4, -52.2], [29.4, -52.2], [32.2, -53.8], [34.5, -55.2], [37.6, -56.2]], [[27.8, -52.2], [27.4, -55.6], [27.6, -57.8], [28.8, -60.4], [29.4, -61.6]],
+  [[23.2, -40.2], [27, -39.3], [32, -39.5], [36, -41], [38.4, -42.8], [37.6, -47], [38, -52], [37.6, -56.2], [38.4, -62.5], [39, -67]],
+  [[37.6, -56.2], [39.4, -57.8], [41.8, -57.5], [43.2, -56.3], [46.6, -56], [49.6, -56]], /* to the ice wall, and on into the Summer Hollow behind it (hollow.js) */
   /* marsh: the east bank down to the raft, the west bank past the ruin, and on round the ponds */
-  [[-22.8, 16.4], [-22.8, 13], [-22.8, 9.6], [-24.2, 7.5], [-25.3, 7.6]], [[-23.4, 8.4], [-23.6, 6.4]],
-  [[-30.7, 16.4], [-32, 16.9], [-33.8, 15.6], [-34.2, 12], [-33.9, 9.4], [-35, 7.2], [-40, 7.4], [-44, 8], [-46.5, 8.4], [-51, 7.8], [-55, 7.8]],
-  [[-44, 8], [-44.6, 13], [-44.4, 19], [-44.6, 24], [-43, 28], [-39, 28.6], [-36, 27.5]],
-  [[-46.5, 8.4], [-47, 14], [-48.4, 17], [-48.6, 20.5], [-52, 19.6], [-54, 19.6]],
+  [[-34.8, 16.4], [-34.8, 13], [-34.8, 9.6], [-36.2, 7.5], [-37.3, 7.6]], [[-35.4, 8.4], [-35.6, 6.4]],
+  [[-42.7, 16.4], [-44, 16.9], [-45.8, 15.6], [-46.2, 12], [-45.9, 9.4], [-47, 7.2], [-52, 7.4], [-56, 8], [-58.5, 8.4], [-63, 7.8], [-67, 7.8]],
+  [[-56, 8], [-56.6, 13], [-56.4, 19], [-56.6, 24], [-55, 28], [-51, 28.6], [-48, 27.5]],
+  [[-58.5, 8.4], [-59, 14], [-60.4, 17], [-60.6, 20.5], [-64, 19.6], [-66, 19.6]],
   /* coral: from the bridge to the stepping stones and the ember bridge, east past the bell to the lagoon; the islet's own trail */
   [[22.8, 7.5], [25, 8.2], [27.6, 8], [27.2, 12], [27.8, 16.8]],
   [[31.6, 8.4], [31.8, 6.4]], [[27.6, 8], [32, 8.4], [36, 9.4], [40, 8.8], [42.4, 9.8], [45, 12.6], [47.5, 14.6], [50, 16], [53.2, 16.2]],
@@ -1587,20 +1609,20 @@ Object.values(HAMLET_AT).forEach((A) => A.h.concat(A.more).forEach((h) => { cons
    each on a square further from the wonder. The village's own upgrade ring lies in front of its crate. */
 const HAM_KEY = {};
 Object.keys(HAMLET_AT).forEach((id) => { const A = HAMLET_AT[id]; A.more.forEach((m) => { A.h.push(m); }); HAM_KEY['ham_' + id] = id; });
-const FERRY = { x: -17.15, z: 3.05, pad: -2.45 }; /* the dock where the boat to the farm leaves (ferry.js) */
+const FERRY = { x: -29.15, z: 3.05, pad: -2.45 }; /* the dock where the boat to the farm leaves (ferry.js) */
 /* the docks the island boat sails between (docks.js): where the planks leave the shore, the way they run (out), and the
    way the boat sails off (go: along the shore, the channels between the islands are narrow) */
-const DOCKS = { camp: { x: -18, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-20.3, -6.6], [-23.5, -7.7], [-28.5, -6.8]] }, /* lane: the way out to open water (docks.js; default: straight along go) */ windmill: { x: 0.4, z: -46, out: [0, -1], go: [1, 0] }, lighthouse: { x: -46, z: 0.5, out: [-1, 0], go: [0, -1], lane: [[-50.5, -0.6], [-56, -2.6], [-66, -3.6]] } /* Leon 2026-12-02: no boat course into a dead-end cove; straight out west to open sea */, tower: { x: 29.4, z: -50, out: [0, -1], go: [-1, 0] },
-  sluice: { x: -33.6, z: 27.2, out: [1, 0], go: [0, 1], lane: [[-32.2, 29.6], [-32.2, 39.5], [-30.8, 44], [-30.6, 48]] } /* down the middle of the strait, not along the lagoon's shore */, bell: { x: 40.0, z: 6.3, out: [0, -1], go: [1, 0], lane: [[46, 4.0], [58, 4.0], [64, 4.5]] }, hearth: { x: 36.5, z: 22.0, out: [0, -1], go: [1, 0], lane: [[37.5, 19.6], [50, 20], [62, 20]] } }, DOCK_ON = {};
+const DOCKS = { camp: { x: -30, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-32.3, -6.6], [-35.5, -7.7], [-40.5, -6.8]] }, /* lane: the way out to open water (docks.js; default: straight along go) */ windmill: { x: 0.4, z: -58, out: [0, -1], go: [1, 0] }, lighthouse: { x: -58, z: -23.5, out: [-1, 0], go: [0, -1], lane: [[-62.5, -24.6], [-68, -26.6], [-78, -27.6]] } /* Leon 2026-12-02: no boat course into a dead-end cove; straight out west to open sea */, tower: { x: 29.4, z: -62, out: [0, -1], go: [-1, 0] },
+  sluice: { x: -45.6, z: 27.2, out: [1, 0], go: [0, 1], lane: [[-44.2, 29.6], [-44.2, 39.5], [-42.8, 44], [-42.6, 48]] } /* down the middle of the strait, not along the lagoon's shore */, bell: { x: 40.0, z: 6.3, out: [0, -1], go: [1, 0], lane: [[46, 4.0], [58, 4.0], [64, 4.5]] }, hearth: { x: 36.5, z: 22.0, out: [0, -1], go: [1, 0], lane: [[37.5, 19.6], [50, 20], [62, 20]] } }, DOCK_ON = {};
 /* the shipping lane (cargo.js, Leon 2026-11-28): the villages' cargo boats sail in from the west channel between Stone and
    the Marsh, across the bay, and nose in at the end of the quay on the camp's west shore, between the camp's dock and the
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
-const CARGO = { on: 0, z: -1.0, x0: -17.7, x1: -20.5, berth: [-21.45, -1.0], pile: { x: -18.55, z: -1.0 }, lane: [[-23.4, -1.0], [-26.5, 0.3], [-32, 3.9], [-41, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
+const CARGO = { on: 0, z: -1.0, x0: -29.7, x1: -32.5, berth: [-33.45, -1.0], pile: { x: -30.55, z: -1.0 }, lane: [[-35.4, -1.0], [-38.5, 0.3], [-44, 3.9], [-53, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
 const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], gear: [14.0, 1.0], crate: [3.0, -1.25], stump: [2.1, 2.5] }; /* 2026-12-13: the dog's ring by the kennel in the north wood, the gear bench by the smithy (h1) */ /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
-const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h5) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
+const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h9, was h5 before areas-4) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
 const BARROW = { x: -4.6, z: 11.5 }, MARKET_AT = { x: 6.8, z: 10.6 }; /* MARKET_AT: the market stall on the village green (h3), market.js */
 /* the home plot in h4 (plot.js): six lots inside a fence with a gate to the east; each lot's rope ring stands in front of it */
 const PLOT_LOTS = [[-15, -14], [-12, -14], [-9, -14], [-15, -10], [-12, -10], [-9, -10]], PLOT_BOX = [-16.8, -16.2, -7.2, -7.6];
@@ -1985,7 +2007,7 @@ function texSub(tex, cv, x, y, w, h) {
   const ok = typeof renderer !== 'undefined' && renderer.copyTextureToTexture && tex.version > 0 && renderer.properties.get(tex).__webglTexture;
   if (!ok || w * h > cv.width * cv.height * 0.4) { tex.needsUpdate = true; return; }
   const c = TEXSUB.c || (TEXSUB.c = document.createElement('canvas')); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h);
-  const s = new T.CanvasTexture(c); s.flipY = tex.flipY; renderer.copyTextureToTexture(TEXSUB.v || (TEXSUB.v = new T.Vector2()), s, tex); s.dispose(); }
+  const s = new T.CanvasTexture(c); s.flipY = tex.flipY; renderer.copyTextureToTexture((TEXSUB.v || (TEXSUB.v = new T.Vector2())).set(x, y), s, tex); s.dispose(); } /* the patch goes where it was cut from (2026-12-14: the position was never set, so every patch landed in the corner and new paths never showed) */
 /* the ground's two textures. With R ([x0, z0, x1, z1] in metres) only that box is painted again, on the textures there are
    (the island when land rises): every stroke is placed by its number, so drawing just the ones that reach into the box,
    clipped to it, gives the same picture as painting it all. As a job it stops now and then (yield), so the island can
@@ -3288,7 +3310,7 @@ function houseStep() {}
 function boatStep() {}
 function bedStep() {}
 function storeStep() {} /* the engine hangs its own per-frame work on this one (gfx.js) */
-function buyCam() { return false; }
+function buyCam(dt) { return typeof planCam === 'function' && planCam(dt); } /* the overhead plan view (plan.js) */
 function routeStop() {}
 /* the pet is always outside with Pip on the island (engine/dog.js asks) */
 function petPlace() { return { home: false, away: false, nap: campNap(), goal: dogGoal(), door: () => [pip.position.x - 1, pip.position.z - 0.8] }; }
@@ -3632,6 +3654,7 @@ const LAYOUT = {
   home: (x, z, h, n) => (n > 0.4 ? (h > 0.3 ? 'tree' : null) : n < -0.9 ? (h > 0.35 ? 'bush' : null) : h > 0.86 ? 'rock' : h > 0.55 ? 'tree' : null),
   rocks: (x, z, h, n) => (n > 0.5 ? (h > 0.35 ? 'rock' : null) : n < -0.8 ? (h > 0.4 ? 'bush' : null) : h > 0.55 ? 'tree' : h > 0.4 ? 'rock' : null),
   berry: (x, z, h, n) => (n > 0.3 ? (h > 0.3 ? 'bush' : null) : h > 0.75 ? 'rock' : h > 0.45 ? 'tree' : null),
+  field: (x, z, h, n) => (n > 1.3 ? (h > 0.6 ? 'tree' : null) : h > 0.95 ? 'bush' : h > 0.93 ? 'rock' : null), /* the farm fields (FARM_AREAS): open land, a few trees at the edges */
   meadow: (x, z, h, n) => (n > 1.0 ? (h > 0.35 ? 'tree' : null) : n < -0.9 ? (h > 0.4 ? 'bush' : null) : h > 0.74 ? 'bush' : h > 0.62 ? 'rock' : null),
   orchard: (x, z, h, n) => (n > 0 ? (h > 0.3 ? 'tree' : null) : h > 0.6 ? 'bush' : h > 0.48 ? 'rock' : null),
   stone: (x, z, h, n) => (n > 0.8 ? (h > 0.45 ? 'boulder' : null) : n < -0.9 ? (h > 0.4 ? 'rock' : null) : h > 0.83 ? 'boulder' : h > 0.76 ? 'tree' : h > 0.5 ? 'rock' : null),
@@ -3746,7 +3769,7 @@ function* areaDecorJob(A) {
     const finish=green || b==='marsh' || b==='mangrove' ? 'leaf' : b==='clay' ? 'clay' : b==='snow' ? 'snow' : 'stone';
     const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish(finish)); m.castShadow = false; m.receiveShadow = true; }
 }
-const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
+const campNear = (x, z, r, noHomes) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r, noHomes) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
 const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > 5.55 || Math.abs(z - A.cz) > 5.55; /* keep the dressing off the cliff edge */
 /* the camp in the start area: a campfire and a little tent */
 const campFlame = (() => {
@@ -4550,7 +4573,7 @@ function enSleepStart() {
    (the smith makes them: people.js). A weaker tool bounces off, and a bubble shows the tool it needs. A better tool hits
    harder, pulls the drops in from further away, and the crystal tools hit the thing next to it too.
    Things grow back after Pip has slept in the tent, not on a timer. */
-const BIOME_TIER = { mangrove: 1, lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
+const BIOME_TIER = { mangrove: 1, lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, field: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
 const TIER_MUL = [1, 1, 1.5, 2, 2.5]; /* how big the pile is (Leon 2026-11-28: was 1, 2.5, 5, 10, and each island went faster than the last) */
 const HIT_MUL = [1, 1, 1.25, 1.5, 1.75]; /* how many more hits it takes, with the right tool */
 const HAND = { bush: 1, planks: 1, shroom: 1 }; /* always open: picked by hand, or a door's old boards */
@@ -4618,7 +4641,7 @@ function sleepGrow() {
     if (n.kind === 'tree' && n.stump) n.stump.visible = false;
     if (n.kind === 'bush' && n.berries) { n.berries.visible = true; berrySize(n, 0.02); } });
 }
-function tierWake() { bakeWake(); dogWake(); villageWake(); hamWake(); giftWake(); ordWake(); plotWake(); nodes.forEach((n) => { if (n.kind !== 'planks' && (n.st === 'gone' || n.st === 'grow' || n.st === 'fall')) nodeGrown(n); }); }
+function tierWake() { bakeWake(); dogWake(); villageWake(); hamWake(); giftWake(); ordWake(); plotWake(); fieldWake(); nodes.forEach((n) => { if (n.kind !== 'planks' && (n.st === 'gone' || n.st === 'grow' || n.st === 'fall')) nodeGrown(n); }); }
 /* old saves: gems are crystals now; hay, clay, ore and pies are gone */
 function tierMigrate(I) {
   const S = I.store; if (S.gem) S.crystal = (S.crystal || 0) + S.gem;
@@ -4872,6 +4895,11 @@ function bldEff(k, lv) {
   if (k === 'dog') { dogEff(x, lv); return c; }
   if (k === 'crate' || k === 'kennel' || k === 'stump') { campEff(x, k); return c; }
   if (BLD[k] && BLD[k].plot) { plotEff(x, k); return c; }
+  if (BLD[k] && BLD[k].home) { homeEff(x, k); return c; }
+  if (BLD[k] && BLD[k].town) { townEff(x, k); return c; }
+  if (BLD[k] && BLD[k].field) { fieldEff(x, k); return c; }
+  if (BLD[k] && BLD[k].deco) { isleIcon(x, 'deco_' + BLD[k].deco, 48, 50, 1.2); return c; }
+  if (BLD[k] && BLD[k].pethome) { isleIcon(x, 'paw', 48, 50, 1.1); return c; }
   if (BLD[k] && BLD[k].market) { mkEff(x, k); return c; }
   if (GEAR[k]) { gearEff(x, k); return c; }
   if (TOOL_FORGE[k]) { forgeEff(x, k); return c; }
@@ -4940,6 +4968,11 @@ function bldUp(k) {
   else if (k === 'dog') dogUp();
   else if (k === 'crate' || k === 'kennel' || k === 'stump') {}
   else if (BLD[k].plot) plotBuilt(k);
+  else if (BLD[k].home) homeUp(k);
+  else if (BLD[k].town) townUp(k);
+  else if (BLD[k].pethome) petHomeUp(k);
+  else if (BLD[k].field) fieldSown(k);
+  else if (BLD[k].deco) decoBought(k);
   else if (BLD[k].market) mkSold(k);
   else if (GEAR[k]) gearGot(k);
   else if (HAM_KEY[k]) hamGrow(HAM_KEY[k]);
@@ -11033,13 +11066,14 @@ function loopSpot(id) {
   const D = LOOP_FOLK[id], F = loopF(id), H = HOUSES[id];
   if (F <= 1) { if (D.cave) return [CAVE_FRIEND.x, CAVE_FRIEND.z];
     const R = ruins.find((r) => r.A.id === D.ruin); if (R) { const c = Math.cos(R.rot), s = Math.sin(R.rot); return [R.x + s * 1.75 + c * 0.95, R.z + c * 1.75 - s * 0.95]; } return [0, 0]; }
+  if (F === 2 && typeof planSlot === 'function' && !lotsS()[id]) { LP.folk[id].away = 0; return planSlot(id); } /* no plot yet: wait in the waiting yard (plan.js) */
   if (!HAS[H.area || 'h1']) { LP.folk[id].away = 1; return [-1.2 + Object.keys(LOOP_FOLK).indexOf(id) * 0.7, 1.9]; } /* the street is still under the sea: wait by the fire */
   LP.folk[id].away = 0; return [H.x + 0.95, H.z + 1.45];
 }
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
   const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
@@ -11055,6 +11089,7 @@ function loopHouse(id, anim) {
   if (id === 'knitter') { q = new T.CylinderGeometry(0.22, 0.17, 0.2, 12); q.translate(-1.2, 0.1, 0.55); L.push(fac(q, (cx, cy, cz, i) => tone('#c99158', i, 0.4), seed + 80)); [[-1.27, 0.55, '#e9849e'], [-1.12, 0.5, '#7fbfe0'], [-1.2, 0.64, '#f6d24a']].forEach(([x, z, c], k) => { q = ico(0.09, 1, seed + 82 + k); q.translate(x, 0.24, z); L.push(fac(q, () => new T.Color(c), seed + 82 + k)); }); }
   if (id === 'miner') { q = new T.BoxGeometry(0.5, 0.22, 0.36); q.translate(-1.25, 0.24, 0.5); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.4), seed + 80)); [-0.18, 0.18].forEach((dx, k) => { q = new T.CylinderGeometry(0.11, 0.11, 0.05, 10); q.rotateX(Math.PI / 2); q.translate(-1.25 + dx, 0.11, 0.7); L.push(fac(q, () => new T.Color('#4a3a2e'), seed + 84 + k)); });
     for (let k = 0; k < 4; k++) { q = new T.OctahedronGeometry(0.08, 0); q.scale(1, 1.6, 1); q.translate(-1.4 + k * 0.1, 0.44, 0.5); L.push(fac(q, () => new T.Color(k % 2 ? '#9f7ff0' : '#7fd3ef'), seed + 86 + k)); } }
+  homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
   P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
@@ -11220,7 +11255,7 @@ function loopSignShut(s) {
 function loopWants(want) {
   Object.keys(LOOP_FOLK).forEach((id) => { const P = LP.folk[id], F = loopF(id); if (!P) return;
     if (F === 1 && P.g.visible && !P.wait && !P.move) want.set('p:' + id, { kind: 'person', who: id });
-    if (F === 2 && !P.move && HAS[HOUSES[id].area || 'h1']) want.set('f:' + id, { kind: 'plot', who: id }); });
+    if (F === 2 && !P.move && lotsS()[id] && HAS[HOUSES[id].area || 'h1']) want.set('f:' + id, { kind: 'plot', who: id }); });
   Object.keys(LOOP_MON).forEach((id) => { if (!mons()[id] && LOOP_MON[id].need()) want.set('m:' + id, { kind: 'mon', who: id }); });
 }
 const loopGhost = {};
@@ -11240,20 +11275,20 @@ function loopBuy(s) {
   if (s.pic) sc.remove(s.pic);
   if (s.kind === 'bridge' || s.kind === 'lift') { const k = LOOP_KEY[s.A.id]; if (k && lkeys()[k] === 1) { lkeys()[k] = 2; keyHud(); } return false; }
   if (LOOP_FOLK[id] && s.kind === 'person') { folk()[id] = 2; LP.folk[id].move = { t: 0 }; Snd.play('success', { gain: 0.5, f: 'E6' }); burst(LP.folk[id].g.position.x, 1.5, LP.folk[id].g.position.z, 10); xpGain(10); return true; }
-  if (LOOP_FOLK[id] && s.kind === 'plot') { folk()[id] = 3; loopHouse(id, true); LP.folk[id].hop = 1; Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.4 }, 0.15); xpGain(20);
+  if (LOOP_FOLK[id] && s.kind === 'plot') { folk()[id] = 3; loopHouse(id, true); lotsBuilt(id); LP.folk[id].hop = 1; Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.4 }, 0.15); xpGain(20);
     if (LOOP_FOLK[id].key) keyGive(LOOP_FOLK[id].key, HOUSES[id].x, HOUSES[id].z + 1.4); villageSync(true); return true; }
   if (s.kind === 'mon') { mons()[id] = 1; monMake(id, true); wonderNow(id); matMake('camp'); xpGain(40); Snd.play('success', { gain: 0.55, f: 'C6' }); Snd.play('sparkle', { gain: 0.5 }, 0.2); Snd.play('success', { gain: 0.45, f: 'G6' }, 0.5); save(); return true; }
   return false;
 }
 function loopGoal() {
   const pp = pip.position;
-  for (const id of Object.keys(LOOP_FOLK)) { const P = LP.folk[id]; if (P && loopF(id) === 2 && P.arr > 0 && !P.away) { const H = HOUSES[id]; if (Math.hypot(pp.x - H.x, pp.z - H.z) > 4) return [H.x - 0.9, H.z + 1.55]; } }
+  for (const id of Object.keys(LOOP_FOLK)) { const P = LP.folk[id]; if (P && loopF(id) === 2 && P.arr > 0 && !P.away) { if (!lotsS()[id]) { if (Math.hypot(pp.x - WAIT_AT.x + 2.0, pp.z - WAIT_AT.z - 1.9) > 3) return [WAIT_AT.x - 2.0, WAIT_AT.z + 1.9]; continue; } const H = HOUSES[id]; if (Math.hypot(pp.x - H.x, pp.z - H.z) > 4) return [H.x - 0.9, H.z + 1.55]; } }
   if (LP.gift) return null;
   return null;
 }
 function loopRuinOpen(R) { Object.keys(LOOP_FOLK).forEach((id) => { if (LOOP_FOLK[id].ruin === R.A.id && !loopF(id)) { folk()[id] = 1; LP.folk[id].wait = 2.2; } }); }
 /* the friends' houses and the monuments keep Pip outside */
-function loopNear(x, z, r) { return Object.keys(HOUSES).some((k) => Math.hypot(HOUSES[k].x - x, HOUSES[k].z - z) < r + 0.6) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 0.9) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 0.9) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].mx - x, LOOP_SITES[k].z + LOOP_SITES[k].mz - z) < r * 0.5 + 0.7 || Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].sx - x, LOOP_SITES[k].z + LOOP_SITES[k].sz - z) < r * 0.5 + 0.6) || Math.hypot(TRAVEL_HOME.x - x, TRAVEL_HOME.z - z) < r; }
+function loopNear(x, z, r, noHomes) { return (!noHomes && Object.keys(HOUSES).some((k) => Math.hypot(HOUSES[k].x - x, HOUSES[k].z - z) < r + 0.6)) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 0.9) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 0.9) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].mx - x, LOOP_SITES[k].z + LOOP_SITES[k].mz - z) < r * 0.5 + 0.7 || Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].sx - x, LOOP_SITES[k].z + LOOP_SITES[k].sz - z) < r * 0.5 + 0.6) || Math.hypot(TRAVEL_HOME.x - x, TRAVEL_HOME.z - z) < r; }
 
 function loopInit() {
   const I = state.isle; I.mon = I.mon || {}; I.keys = I.keys || {}; const F = folk();
@@ -11349,6 +11384,815 @@ function loopStep(dt) {
     if (LP.needKey != null && k !== LP.needKey) isleSigns(); LP.needKey = k; }
   keyHud();
 }
+/* ---------- the plot grid (Leon 2026-12-13 evening, step 2 of "your own village and a big farm") ----------
+   Home land is cut into plots (LOT.cell, today the map's 4 m squares). A plot is free when it is home land Pip owns (not
+   the camp square h0, not the farm quarter), all of it land, off the streets and clear of the things that stand on fixed
+   spots. The plots round a home are its yard: no other home may go there. A plot is only free if a path from its door
+   can reach a street without crossing another home; that path is laid (a street of its own) once the house is built.
+   2026-12-14 (Leon): no more rings on every free plot. Whoever waits for a home stands in the waiting yard, and the
+   overhead plan view there (plan.js) shows the grid, the free plots and a preview of the house.
+   state.isle.lots[id] = [x, z]: where that friend's house stands; HOUSES[id] is moved there, so everything that reads
+   HOUSES (the friend's walk, map pins, orders, signs) follows. Stations (forge, oven) are not on the grid yet. */
+const LOTS = { rings: [], key: '', t: 0, who: null };
+/* ---- the grid's numbers, in one place (Leon 2026-12-14: "easy to change the plot size for each house and even the size
+   of the house: we just change the grid spacing, the number of cells and the target value for that house") ----
+   cell: metres per grid cell. It is the map's own square (GS, 4 m), the one unit both grids share: an island area is
+   3 x 3 cells (12 m), and on the 8 x 8 islands (biome-island thread) a 4 x 4 quarter is 12 x 12 cells.
+   size: how many cells a home takes (w along x, d along z), its garden (garden: cells of it to the [left, top, right,
+   bottom] of the house; top is north, -z, the top of the plan view; or yard: n cells all round), how its block lines up
+   (snap: blocks start every `snap` cells from the areas' corners; 1 = anywhere) and the house body's half-size in metres
+   (paths and other homes keep off it). A home and its garden are one block, its own: no two blocks overlap (Leon
+   2026-12-14: "gardens overlap").
+   Leon 2026-12-14 13:15: a friend's block is 2 x 2 cells (8 m) with the house in the top-right one, so the garden is the
+   other three; two homes can stand close, always one cell (a garden, room for a path) between houses, and the village
+   feels like a village. 12 m areas are 3 cells; an 8 x 8 island's 48 m quarter is 12 cells = 6 blocks across.
+   A key for one id (home_x, pet_cat, deco) wins over its kind. Placing is in plan.js. */
+const LOT = {
+  cell: GS,
+  path: 0.55, /* a door path's width (2026-12-14: was 0.36, too thin to see) */
+  main: 0.85, /* a main road's width: from each big bridge and the docks into the streets (lotMain) */
+  size: {
+    friend: { w: 1, d: 1, garden: [1, 0, 0, 1], snap: 1, body: [1.4, 0.95] },
+    pet: { w: 1, d: 1, yard: 0, snap: 1, body: [1.4, 0.95] },
+    deco: { w: 1, d: 1, yard: 0, snap: 1, body: [1.4, 0.95] }
+  }
+};
+const lotKind = (id) => (id === 'deco' || /^deco_/.test(id) ? 'deco' : id.slice(0, 4) === 'pet_' ? 'pet' : 'friend');
+const lotSize = (id) => LOT.size[id] || LOT.size[lotKind(id)];
+/* the cell a placed home starts at (its low corner), from where the house stands */
+const lotCell = (x, z, S) => [Math.round((x - 0.4) / LOT.cell - (S.w - 1) / 2), Math.round((z + 0.3) / LOT.cell - (S.d - 1) / 2)];
+/* a size's garden as cells [left, top, right, bottom] of the house */
+const lotG = (S) => S.garden || [S.yard | 0, S.yard | 0, S.yard | 0, S.yard | 0];
+/* a home's whole block, garden included, as cells [i0, j0, i1, j1] (inclusive); a and b are [i, j, w, d, garden] */
+const lotBlock = (a) => { const g = a[4] || [0, 0, 0, 0]; return [a[0] - g[0], a[1] - g[1], a[0] + a[2] - 1 + g[2], a[1] + a[3] - 1 + g[3]]; };
+/* two homes too close: their blocks (home + garden) overlap */
+function lotClash(a, b) { const A = lotBlock(a), B = lotBlock(b); return A[0] <= B[2] && B[0] <= A[2] && A[1] <= B[3] && B[1] <= A[3]; }
+/* blocks line up with the areas when S.snap > 1 (the camp square's first cell is the grid's origin) */
+const lotSnapOk = (i, j, S) => { const n = S.snap | 0; if (n <= 1) return true; const o = Math.round((AREA_BY.h0.i * GS - GS / 2) / LOT.cell + 0.5), md = (v) => ((v % n) + n) % n; const g = lotG(S); return md(i - g[0] - o) === 0 && md(j - g[1] - Math.round((AREA_BY.h0.j * GS - GS / 2) / LOT.cell + 0.5)) === 0; };
+const lotsS = () => state.isle.lots || (state.isle.lots = {});
+const lotHome = (x, z) => { const A = areaAt(x, z); return !!A && A.id[0] === 'h' && !A.cave; };
+/* the home streets a path may join: hand-laid streets and the paths of earlier homes (not the islands' trails, not the stairs) */
+const lotStreets = () => ISLAND.roads.filter((r) => (r[5] === 1 || r[5] === 2) && !r[6] && r[4] < 1 && lotHome(r[0], r[1]) && lotHome(r[2], r[3]));
+/* a house on a plot sits a little back from the plot's middle, so its sign and door step stay on the plot */
+const lotAt = (i, j, S) => { S = S || LOT.size.friend; return [(i + (S.w - 1) / 2) * LOT.cell + 0.4, (j + (S.d - 1) / 2) * LOT.cell - 0.3]; };
+function lotPut(id, x, z, pts) {
+  const H = HOUSES[id] || (id.slice(0, 4) === 'pet_' ? (HOUSES[id] = { x, z }) : null); if (!H) return; /* a pet's home exists once it has a plot (pethomes.js) */ H.x = x; H.z = z; const A = areaAt(x, z); if (A) H.area = A.id;
+  if (id === 'mason') SPOT_AT.tool3 = [x + 1.35, z + 1.3]; if (id === 'diver') SPOT_AT.tool4 = [x + 1.5, z];
+  if (typeof homeSpotMove === 'function') homeSpotMove(id); if (SPOT_AT[id] && id.slice(0, 4) === 'pet_') SPOT_AT[id] = [x + 0.8, z + 1.4];
+  if (pts) lotRoad(id, pts);
+}
+function lotRoad(id, pts) {
+  const H = HOUSES[id]; if (H.roads) return H.roads; if (!pts) { const R = lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 30, lotSize(id).body) || lotRoute(H.x, H.z, lotTaken(id), lotStreets(), 60, lotSize(id).body); if (!R) return null; pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); if (lotsS()[id]) lotsS()[id][2] = pts; }
+  const R = { pts }; H.roads = []; for (let k = 1; k < R.pts.length; k++) { const a = R.pts[k - 1], b = R.pts[k]; H.roads.push([a[0], a[1], b[0], b[1], LOT.path, 1]); }
+  H.roads.forEach((r) => ISLAND.roads.push(r)); return H.roads;
+}
+/* ---------- paths that find their own way (step 3) ----------
+   A door path is routed on a 0.5 m grid round homes (and their roofs' overhang), the camp's things and the water, to
+   the nearest street. Running along an older path is cheap, so homes in a row share one lane. The route is then pulled
+   tight (straight wherever it can be) and its corners rounded once, and laid as a chain of short streets. */
+const LR = { key: '', g: null };
+function lotGrid(taken, streets) {
+  const key = taken.join(';') + '|' + streets.length + '|' + AREAS.filter((A) => A.id[0] === 'h' && HAS[A.id]).length + '|' + Object.keys(HOUSES).map((id) => HOUSES[id].x + ',' + HOUSES[id].z).join(';') + '|' + JSON.stringify((state.isle && state.isle.camp) || 0); if (LR.key === key) return LR.g;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave) return; x0 = Math.min(x0, A.cx - 7); x1 = Math.max(x1, A.cx + 7); z0 = Math.min(z0, A.cz - 7); z1 = Math.max(z1, A.cz + 7); });
+  const S = 0.5, nx = Math.ceil((x1 - x0) / S) + 1, nz = Math.ceil((z1 - z0) / S) + 1, block = new Uint8Array(nx * nz), cost = new Float32Array(nx * nz), goal = new Uint8Array(nx * nz);
+  const homes = Object.keys(HOUSES).map((id) => [HOUSES[id], lotSize(id).body]), tb = taken.map((t) => { const [x, z] = lotAt(t[0], t[1], { w: t[2], d: t[3] }); return [x, z, t[5] || LOT.size.friend.body]; });
+  for (let b = 0; b < nz; b++) for (let a = 0; a < nx; a++) { const x = x0 + a * S, z = z0 + b * S, k = b * nx + a;
+    if (walkSdf(x, z, 0) > -0.3 || campNear(x, z, 0.9, true) || homes.some(([H, b]) => Math.abs(x - H.x) < b[0] && z - H.z > -b[1] - 0.15 && z - H.z < b[1] - 0.1)
+      || tb.some(([hx, hz, b]) => Math.abs(x - hx) < b[0] && z - hz > -b[1] - 0.15 && z - hz < b[1] - 0.1)) { block[k] = 1; continue; }
+    let on = 0, near = 0; for (const r of streets) { const d = segD(x, z, r[0], r[1], r[2], r[3]); if (d < Math.max(r[4] / 2, 0.3) + 0.06) on = 1; else if (d < 0.7) near = 1; }
+    goal[k] = on; cost[k] = near ? 0.6 : 1; }
+  const G = { x0, z0, S, nx, nz, block, cost, goal }; G.field = lotSearch(G, null, null); LR.key = key; LR.g = G; return G;
+}
+const lotLineOk = (G, a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.2);
+  for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, i = Math.round((x - G.x0) / G.S), j = Math.round((z - G.z0) / G.S);
+    if (i < 0 || j < 0 || i >= G.nx || j >= G.nz || G.block[j * G.nx + i]) return false; } return true; };
+/* a search over the grid. With no start: from every street cell outwards, once per grid, so each plot only looks up how
+   far its door is from a street and walks down the field. With a start (and a house to keep off): door to street. */
+function lotSearch(G, s0, own) {
+  const N = G.nx * G.nz, dist = new Float64Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hk = [], hv = [];
+  const push = (v, k) => { hv.push(v); hk.push(k); let c = hv.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (hv[p] <= hv[c]) break; [hv[p], hv[c]] = [hv[c], hv[p]]; [hk[p], hk[c]] = [hk[c], hk[p]]; c = p; } };
+  const pop = () => { const v = hv[0], k = hk[0], lv = hv.pop(), lk = hk.pop(); if (hv.length) { hv[0] = lv; hk[0] = lk; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c;
+      if (l < hv.length && hv[l] < hv[m]) m = l; if (r < hv.length && hv[r] < hv[m]) m = r; if (m === c) break; [hv[m], hv[c]] = [hv[c], hv[m]]; [hk[m], hk[c]] = [hk[c], hk[m]]; c = m; } } return [v, k]; };
+  const bad = (q) => G.block[q] || (own && own(q));
+  if (s0 == null) { for (let k = 0; k < N; k++) if (G.goal[k] && !G.block[k]) { dist[k] = 0; push(0, k); } } else { dist[s0] = 0; push(0, s0); }
+  let end = -1;
+  while (hv.length) { const [g, k] = pop(); if (g > dist[k]) continue; if (s0 != null && G.goal[k]) { end = k; break; } if (g > 80) break;
+    const a = k % G.nx, b = (k / G.nx) | 0;
+    for (let db = -1; db <= 1; db++) for (let da = -1; da <= 1; da++) { if (!da && !db) continue; const A = a + da, B = b + db; if (A < 0 || B < 0 || A >= G.nx || B >= G.nz) continue;
+      const q = B * G.nx + A; if (bad(q) || (da && db && (bad(b * G.nx + A) || bad(B * G.nx + a)))) continue;
+      const ng = g + (da && db ? 1.414 : 1) * G.cost[s0 == null ? k : q]; if (ng < dist[q]) { dist[q] = ng; from[q] = k; push(ng, q); } } }
+  return { dist, from, end };
+}
+function lotRoute(hx, hz, taken, streets, maxLen, body) {
+  const G = lotGrid(taken, streets), d = [hx - 0.4, hz + (body || LOT.size.friend.body)[1] + 0.3], si = Math.round((d[0] - G.x0) / G.S); let sj = Math.round((d[1] - G.z0) / G.S);
+  if (si < 0 || sj < 0 || si >= G.nx || sj >= G.nz) return null; if (G.block[sj * G.nx + si] && sj + 1 < G.nz) sj++; const s0 = sj * G.nx + si; if (G.block[s0]) return null;
+  const lim = (maxLen || 18) / G.S, F = G.field; if (F.dist[s0] > lim) return null;
+  const b = body || LOT.size.friend.body, mine = (k) => { const x = G.x0 + (k % G.nx) * G.S, z = G.z0 + ((k / G.nx) | 0) * G.S; return Math.abs(x - hx) < b[0] && z - hz > -b[1] - 0.15 && z - hz < b[1] - 0.1; };
+  let P = []; for (let k = s0; k >= 0; k = F.from[k]) { if (mine(k)) { P = null; break; } P.push(k); if (G.goal[k]) break; }
+  if (!P) { const L = lotSearch(G, s0, mine); if (L.end < 0 || L.dist[L.end] > lim) return null; P = []; for (let k = L.end; k >= 0; k = L.from[k]) P.push(k); P.reverse(); }
+  P = P.map((k) => [G.x0 + (k % G.nx) * G.S, G.z0 + ((k / G.nx) | 0) * G.S]); P[0] = d;
+  return lotPull(G, P);
+}
+/* a grid path pulled tight (straight wherever it can be) and its corners rounded once */
+function lotPull(G, P) {
+  const T2 = [P[0]]; let i = 0; while (i < P.length - 1) { let j = P.length - 1; while (j > i + 1 && !lotLineOk(G, P[i], P[j])) j--; T2.push(P[j]); i = j; }
+  let pts = T2; if (pts.length > 2) { const C = [pts[0]]; for (let k = 0; k < pts.length - 1; k++) { const a = pts[k], b = pts[k + 1];
+      if (k > 0) C.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (k < pts.length - 2) C.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); }
+    C.push(pts[pts.length - 1]); if (C.every((p, k) => !k || lotLineOk(G, C[k - 1], p))) pts = C; }
+  let len = 0; for (let k = 1; k < pts.length; k++) len += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+  return { pts, len };
+}
+/* a save's picks are read before the ground is first painted, so the paths of built homes are in the first paint */
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s.isle, L = I && I.lots, F = (I && I.folk) || {};
+  if (L && I.map === MAP_V) Object.keys(L).forEach((id) => { if ((HOUSES[id] || id.slice(0, 4) === 'pet_') && L[id]) lotPut(id, L[id][0], L[id][1], ((F[id] || 0) >= 3 || ((I.bld || {})[id] || 0) >= 1) && L[id][2]); }); } catch (e) {}
+
+/* the homes that stand or are placed, as cells [i, j, w, d, yard, body] (one may be left out: the one who is choosing) */
+function lotTaken(except) {
+  const F = folk(), L = lotsS(), out = [];
+  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push([c[0], c[1], S.w, S.d, lotG(S), S.body]); } });
+  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push([i, j, D.w, D.d, lotG(D), D.body])); /* decor (deco.js) */
+  return out;
+}
+/* can a home of size S start at cell i, j? (S: lotSize of who is choosing) */
+function lotFree(i, j, taken, S) {
+  S = S || LOT.size.friend; const C = LOT.cell, me = [i, j, S.w, S.d, lotG(S)];
+  if (!lotSnapOk(i, j, S)) return false;
+  if (taken.some((t) => lotClash(me, t))) return false; /* another home's block (home + garden) */
+  const homeLand = (cx, cz) => { const A = areaAt(cx, cz); return !!A && A.id[0] === 'h' && A.id !== 'h0' && !A.cave && HAS[A.id] && !FARM_AREAS.includes(A.id); };
+  for (let a = 0; a < S.w; a++) for (let b = 0; b < S.d; b++) { const cx = (i + a) * C, cz = (j + b) * C; if (!homeLand(cx, cz)) return false;
+    const e = C / 2 - 0.3; for (const [dx, dz] of [[0, 0], [-e, -e], [e, -e], [-e, e], [e, e]]) if (walkSdf(cx + dx, cz + dz, 0) > -0.25) return false; } /* all of it land */
+  const B = lotBlock(me); for (let a = B[0]; a <= B[2]; a++) for (let b = B[1]; b <= B[3]; b++) { const cx = a * C, cz = b * C; if (!homeLand(cx, cz) || walkSdf(cx, cz, 0) > -0.25) return false; } /* the garden too: Pip's own home land, not the camp square or the farm */
+  const [x, z] = lotAt(i, j, S), r = Math.max(S.w, S.d) * C / 2, door = S.body[1] + 0.25;
+  if (!areaClear(x, z) || !areaClear(x - 0.4, z + door) || campNear(x, z, r + 0.6)) return false;
+  if (typeof planNear === 'function' && planNear(x, z, r + 1.5)) return false; /* the waiting yard (plan.js) */
+  if (lotStreets().some((q) => segD(x, z, q[0], q[1], q[2], q[3]) < r + q[4])) return false; /* a street runs over it */
+  if (Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 1.4) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 1.4)) return false;
+  if (Math.hypot(ENTR.pit.x - x, (ENTR.pit.z0 + ENTR.pit.z1) / 2 - z) < r + 1.6) return false;
+  if (!lotRoute(x, z, taken, lotStreets(), 18, S.body)) return false; /* the door must find a way to a street, round other homes */
+  return true;
+}
+/* every cell a home for who could start at: [i, j] */
+function lotFreeAll(who) {
+  const taken = lotTaken(who), S = lotSize(who), C = LOT.cell, out = [], seen = {};
+  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
+    for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) { const k = i + ',' + j; if (seen[k]) continue; seen[k] = 1; if (lotFree(i, j, taken, S)) out.push([i, j]); } });
+  return out;
+}
+/* trees and stones on a picked plot (and on its door path) make way */
+function lotClear(x, z, id) {
+  const S = lotSize(id), R = lotRoute(x, z, lotTaken(id), lotStreets(), 30, S.body), P = R ? R.pts : [], h = Math.max(S.w, S.d) * LOT.cell / 2 + 0.1;
+  const onPath = (px, pz) => P.some((p, k) => k && segD(px, pz, P[k - 1][0], P[k - 1][1], p[0], p[1]) < 1.0);
+  for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k];
+    if ((Math.abs(n.x - x) < h && Math.abs(n.z - z) < h) || onPath(n.x, n.z)) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
+}
+/* what grows back stays off homes, yards' middles and door paths */
+ISLE_KEEPS.push((a, x, z) => { if (a.id[0] !== 'h' || !state.isle || !state.isle.lots) return false; const L = state.isle.lots;
+  return Object.keys(L).some((id) => { const H = HOUSES[id]; if (!H || Math.abs(x - H.x) > 3 || Math.abs(z - H.z) > 3) return !!(H && H.roads && H.roads.some((r) => segD(x, z, r[0], r[1], r[2], r[3]) < 0.9)); return true; }); });
+function lotPick(id, i, j) {
+  const [x, z] = lotAt(i, j, lotSize(id)); lotsS()[id] = [x, z]; lotPut(id, x, z, null); lotClear(x, z, id);
+  const k = signs.findIndex((s) => s.key === 'f:' + id); if (k >= 0) { const s = signs[k]; [s.g, s.ring, s.ghost, s.pic].forEach((m) => m && sc.remove(m)); signs.splice(k, 1); }
+  const P = LP.folk[id]; if (P && P.g.visible) { P.move = { t: 1.0 }; P.hop = 1; } /* off from the waiting yard to the new plot on foot (loop.js) */
+  Snd.play('pop', { gain: 0.45, f: 620 }); burst(x, 0.8, z, 12); isleSigns(); save(); LOTS.key = '';
+}
+/* the first one waiting for a home (plan.js has the whole list: friends first, then pets, then a piece of decor) */
+function lotWho() { const W = typeof planWho === 'function' ? planWho() : []; return W[0] || null; }
+/* once the house is built, its door path is laid and the ground painted again round it */
+function lotsBuilt(id) {
+  if (!lotsS()[id]) return; const R = lotRoad(id); if (!R || !R.length) return;
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; R.forEach((r) => { x0 = Math.min(x0, r[0], r[2]); x1 = Math.max(x1, r[0], r[2]); z0 = Math.min(z0, r[1], r[3]); z1 = Math.max(z1, r[1], r[3]); });
+  jobAdd(lookRepaintJob([x0 - 2, z0 - 2, x1 + 2, z1 + 2]));
+}
+
+/* ---------- main roads (Leon 2026-12-14: "a main path for the major bridges, and have the home paths connect to those
+   and expand upon them, so it makes a larger community") ----------
+   Every bridge that starts on home land (and the farm boat's dock) gets a cobbled road from its foot to the nearest
+   street, once that piece of home land is Pip's. It is routed like a door path (round homes, water and the camp), and
+   home paths then join it, so the village grows along it. Saved as state.isle.mainRoads[key] = points. */
+const MAINR = { t: 0, fail: {} };
+function lotHeads() {
+  const out = [], push = (key, a, o) => { const L = Math.hypot(a[0] - o[0], a[1] - o[1]) || 1, x = a[0] + (a[0] - o[0]) / L * 1.6, z = a[1] + (a[1] - o[1]) / L * 1.6, A = areaAt(x, z);
+    if (A && A.id[0] === 'h' && !A.cave) out.push({ key, x, z, area: A.id }); };
+  AREAS.concat(SHORTS).forEach((A) => { const B = A.bridge; if (!B) return; const e0 = [B.x0, B.z0], e1 = [B.x1, B.z1]; push('b:' + A.id, e0, e1); push('b2:' + A.id, e1, e0); });
+  Object.keys(DOCKS).forEach((k) => { const D = DOCKS[k]; if (!D.out) return; push('d:' + k, [D.x, D.z], [D.x + D.out[0], D.z + D.out[1]]); });
+  return out.filter((h) => !(h.key[0] === 'b' && h.key[1] === '2' && out.some((q) => q.key === 'b:' + h.key.slice(3))));
+}
+function lotPathFrom(px, pz, maxLen) {
+  const G = lotGrid(lotTaken(), lotStreets()); let si = Math.round((px - G.x0) / G.S), sj = Math.round((pz - G.z0) / G.S); if (si < 0 || sj < 0 || si >= G.nx || sj >= G.nz) return null;
+  let s0 = sj * G.nx + si; if (G.block[s0]) { let best = -1, bd = 1e9; for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) { const A = si + a, B = sj + b; if (A < 0 || B < 0 || A >= G.nx || B >= G.nz) continue; const k = B * G.nx + A; if (!G.block[k] && a * a + b * b < bd) { bd = a * a + b * b; best = k; } } if (best < 0) return null; s0 = best; }
+  const F = G.field; if (G.goal[s0] || F.dist[s0] > maxLen / G.S || F.dist[s0] < 3) return null; /* already on a street (or next to one) */
+  let P = []; for (let k = s0; k >= 0; k = F.from[k]) { P.push(k); if (G.goal[k]) break; }
+  P = P.map((k) => [G.x0 + (k % G.nx) * G.S, G.z0 + ((k / G.nx) | 0) * G.S]); return lotPull(G, P);
+}
+function lotMainLay(pts) { const R = []; for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k]; R.push([a[0], a[1], b[0], b[1], LOT.main, 2]); } R.forEach((r) => ISLAND.roads.push(r)); return R; }
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'), I = s && s.isle; if (I && I.map === MAP_V && I.mainRoads) Object.keys(I.mainRoads).forEach((k) => lotMainLay(I.mainRoads[k])); } catch (e) {} /* before the first paint */
+function lotMainStep(dt) {
+  if (!state.isle || inCave || rising) return; MAINR.t -= dt; if (MAINR.t > 0) return; MAINR.t = 1.2;
+  const M = state.isle.mainRoads || (state.isle.mainRoads = {}), ak = Object.keys(HAS).length;
+  for (const h of lotHeads()) { if (M[h.key] || !HAS[h.area] || MAINR.fail[h.key] === ak) continue;
+    const R = lotPathFrom(h.x, h.z, 45); if (!R) { MAINR.fail[h.key] = ak; continue; }
+    const pts = R.pts.map((p) => [+p[0].toFixed(2), +p[1].toFixed(2)]); M[h.key] = pts; const L = lotMainLay(pts); save();
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; L.forEach((r) => { x0 = Math.min(x0, r[0], r[2]); x1 = Math.max(x1, r[0], r[2]); z0 = Math.min(z0, r[1], r[3]); z1 = Math.max(z1, r[1], r[3]); });
+    for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (L.some((r) => segD(n.x, n.z, r[0], r[1], r[2], r[3]) < 1.0)) { sc.remove(n.g); nodes.splice(k, 1); } } /* trees and stones make way */
+    jobAdd(lookRepaintJob([x0 - 2, z0 - 2, x1 + 2, z1 + 2])); return; } /* one road a tick */
+}
+ISLE_STEPS.push(lotMainStep);
+/* nothing grows back on a main road */
+ISLE_KEEPS.push((a, x, z) => { const M = state.isle && state.isle.mainRoads; if (!M || a.id[0] !== 'h') return false; return Object.keys(M).some((k) => M[k].some((p, i) => i && segD(x, z, M[k][i - 1][0], M[k][i - 1][1], p[0], p[1]) < 1.0)); });
+/* ---------- home upgrades (Leon 2026-12-13 evening, step 4 of "your own village and a big farm") ----------
+   "the homes of each saved can also be upgraded". Once a friend's house stands, a rope ring by its front corner offers
+   the next look, a level at a time:
+     1 the little house it is built as;
+     2 a cottage: a porch roof over the door, a chimney, a lantern post;
+     3 two floors: the walls go up a storey, with a second window;
+     4 their island's touch: something from the island they were found on (reeds, yarn, crystals, shells, glass, stone).
+   Each level also gives that friend a heart (orders.js), so a friendly home counts toward the home stars.
+   The level is BLD['home_<id>'] (state.isle.bld), so saves need nothing new. loopHouse (loop.js) reads homeLv. */
+const HOME_FIND = { mason: ['iron', 3], knitter: ['honey', 3], miner: ['crystal', 6], fisher: ['reed', 6], diver: ['pearl', 3], glass: ['ember', 2] };
+Object.keys(LOOP_FOLK).forEach((id) => {
+  const [f, n] = HOME_FIND[id];
+  BLD['home_' + id] = { max: 4, cost: [null, null, { log: 20, stone: 10, coin: 8 }, { log: 30, stone: 24, coin: 20 }, { [f]: n, log: 20, coin: 30 }], pic: [null, 'home1', 'home2', 'home3', 'home4'], home: id };
+  SPOT_AT['home_' + id] = [HOUSES[id].x - 1.6, HOUSES[id].z + 1.45];
+});
+const homeLv = (id) => (BLD['home_' + id] ? bldLv('home_' + id) : 1);
+/* the ring by a house (spots.js): only once the house stands, until the top level */
+function homeSpotKeys(sid) {
+  if (sid.slice(0, 5) !== 'home_') return null; const id = sid.slice(5);
+  return (folk()[id] || 0) >= 3 && homeLv(id) < 4 ? [sid] : [];
+}
+/* a house moved to a plot (lots.js lotPut): its ring goes with it */
+function homeSpotMove(id) { const H = HOUSES[id]; if (SPOT_AT['home_' + id]) SPOT_AT['home_' + id] = [H.x - 1.6, H.z + 1.45]; }
+/* a level was bought (build.js bldUp): the house is built again at the new level, and the friend is glad */
+function homeUp(k) {
+  const id = BLD[k].home, P = LP.folk[id]; if (!P) return;
+  if (P.house) { sc.remove(P.house); P.house = null; } loopHouse(id, true); P.hop = 1;
+  if (typeof ordS === 'function') { const O = ordS(), before = ordStars(); O.hearts[id] = Math.min(ORD_HEART_MAX, ordHearts(id) + 1); boardDraw(); ordStarDraw();
+    if (ordStars() > before) { burst(BOARD.x, 2.6, BOARD.z, 18); ORD.pop = 1; } }
+  const H = HOUSES[id]; burst(H.x, 1.6, H.z, 16);
+}
+/* what a level gives, in pictures: a heart for the friend */
+function homeEff(x, k) {
+  x.save(); x.translate(48, 52); x.scale(1.1, 1.1); x.beginPath(); x.moveTo(0, 20); x.bezierCurveTo(-34, -4, -16, -30, 0, -10); x.bezierCurveTo(16, -30, 34, -4, 0, 20); x.closePath();
+  x.fillStyle = '#e8506a'; x.fill(); x.lineWidth = 4; x.strokeStyle = PAL.ink; x.stroke(); x.restore();
+  x.font = 'bold 26px sans-serif'; x.fillStyle = PAL.ink; x.fillText('+1', 58, 88);
+}
+/* the extra pieces of a level (called from loopHouse with its piece list): h is the wall height, y0 the floor */
+function homeParts(id, lv, L, W, Dp, h, y0, seed) {
+  const zf = Dp / 2; let q;
+  if (lv >= 2) {
+    /* a porch roof on two posts over the door, a chimney, a lantern post on the path side */
+    [-0.72, -0.08].forEach((x, k) => { q = new T.CylinderGeometry(0.035, 0.04, 0.78, 6); q.translate(x, y0 + 0.39, zf + 0.42); L.push(fac(q, () => new T.Color('#7a5232'), seed + 300 + k)); });
+    q = new T.BoxGeometry(0.86, 0.05, 0.56); q.rotateX(0.32); q.translate(-0.4, y0 + 0.86, zf + 0.24); L.push(fac(q, (cx, cy, cz, i) => tone(LOOP_FOLK[id].roof[i % 4], i, 0.25), seed + 302));
+    q = new T.BoxGeometry(0.95, 0.06, 0.5); q.translate(-0.4, 0.05, zf + 0.3); L.push(fac(q, (cx, cy, cz, i) => tone('#a99f8c', i, 0.3), seed + 303));
+    q = new T.BoxGeometry(0.24, 0.62, 0.24); q.translate(0.5, y0 + h + 0.52, -0.22); L.push(fac(q, (cx, cy) => shadeY('#a3998a', cy, y0 + h, y0 + h + 0.8, seed, 0.35), seed + 304));
+    q = new T.BoxGeometry(0.3, 0.06, 0.3); q.translate(0.5, y0 + h + 0.85, -0.22); L.push(fac(q, () => new T.Color('#7d7568'), seed + 305));
+    q = new T.CylinderGeometry(0.03, 0.035, 1.1, 6); q.translate(-1.25, 0.55, zf + 0.75); L.push(fac(q, () => new T.Color('#4a3a2c'), seed + 306));
+    q = new T.BoxGeometry(0.16, 0.2, 0.16); q.translate(-1.25, 1.18, zf + 0.75); L.push(fac(q, () => new T.Color('#ffd47a'), seed + 307));
+    q = new T.ConeGeometry(0.14, 0.1, 4); q.rotateY(Math.PI / 4); q.translate(-1.25, 1.33, zf + 0.75); L.push(fac(q, () => new T.Color('#3e3a34'), seed + 308));
+  }
+  if (lv >= 3) {
+    /* the upper floor's window and its flower box (the walls themselves are taller: loopHouse) */
+    [[0.45, 0.32, 0.4], [-0.4, 0.32, 0.4]].forEach(([x, w, hh], k) => { q = new T.BoxGeometry(w + 0.08, hh + 0.08, 0.04); q.translate(x, y0 + 1.25, zf + 0.04); L.push(fac(q, () => new T.Color('#f4ecd8'), seed + 320 + k));
+      q = new T.BoxGeometry(w - 0.04, hh - 0.04, 0.04); q.translate(x, y0 + 1.25, zf + 0.06); L.push(fac(q, () => new T.Color('#ffe07a'), seed + 326 + k)); });
+    q = new T.BoxGeometry(1.5, 0.07, 0.1); q.translate(0, y0 + 0.98, zf + 0.06); L.push(fac(q, () => new T.Color('#6e4426'), seed + 324)); /* the beam between the floors */
+  }
+  if (lv >= 4) {
+    const S = seed + 340;
+    if (id === 'fisher') { /* a reed fence and a rack of drying fish */ for (let k = 0; k < 9; k++) { q = new T.CylinderGeometry(0.02, 0.025, 0.6 + (k % 3) * 0.08, 5); q.translate(1.15 + k * 0.07, 0.3, -0.4 + (k % 2) * 0.03); L.push(fac(q, () => tone('#c9b26a', k, 0.3), S + k)); }
+      q = new T.BoxGeometry(0.9, 0.04, 0.04); q.translate(1.45, 0.75, 0.5); L.push(fac(q, () => new T.Color('#7a5232'), S + 10)); [1.15, 1.75].forEach((x, k) => { q = new T.CylinderGeometry(0.03, 0.03, 0.8, 5); q.translate(x, 0.4, 0.5); L.push(fac(q, () => new T.Color('#7a5232'), S + 11 + k)); });
+      for (let k = 0; k < 3; k++) { q = ico(0.08, 0, S + 14 + k); q.scale(0.6, 1.6, 0.5); q.translate(1.3 + k * 0.15, 0.6, 0.5); L.push(fac(q, () => new T.Color('#9fb3c2'), S + 14 + k)); } }
+    if (id === 'knitter') { /* a washing line of jumpers */ [1.05, 2.05].forEach((x, k) => { q = new T.CylinderGeometry(0.03, 0.03, 1.1, 5); q.translate(x, 0.55, 0.3); L.push(fac(q, () => new T.Color('#7a5232'), S + k)); });
+      q = new T.BoxGeometry(1.0, 0.015, 0.015); q.translate(1.55, 1.05, 0.3); L.push(fac(q, () => new T.Color('#f4ecd8'), S + 3));
+      ['#e9849e', '#7fbfe0', '#f6d24a'].forEach((c, k) => { q = new T.BoxGeometry(0.22, 0.26, 0.03); q.translate(1.25 + k * 0.3, 0.9, 0.3); L.push(fac(q, (cx, cy, cz, i) => tone(c, i, 0.2), S + 4 + k)); }); }
+    if (id === 'miner') { /* glowing crystal lamps at the front corners */ [[-0.95, zf + 0.15], [0.95, zf + 0.15]].forEach(([x, z], k) => { q = new T.CylinderGeometry(0.05, 0.06, 0.5, 6); q.translate(x, 0.25, z); L.push(fac(q, () => new T.Color('#5a4a3a'), S + k));
+      q = new T.OctahedronGeometry(0.11, 0); q.scale(1, 1.7, 1); q.translate(x, 0.66, z); L.push(fac(q, () => new T.Color(k ? '#9f7ff0' : '#7fd3ef'), S + 2 + k)); }); }
+    if (id === 'diver') { /* a shell wreath on the door and an anchor by the wall */ for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283; q = ico(0.04, 0, S + k); q.translate(-0.4 + Math.cos(a) * 0.12, y0 + 0.62 + Math.sin(a) * 0.12, zf + 0.08); L.push(fac(q, () => new T.Color(k % 2 ? '#f6e1d0' : '#f2b5a0'), S + k)); }
+      q = new T.TorusGeometry(0.18, 0.035, 5, 10, Math.PI); q.rotateZ(Math.PI); q.translate(1.2, 0.2, 0.5); L.push(fac(q, () => new T.Color('#5d6670'), S + 10)); q = new T.BoxGeometry(0.05, 0.5, 0.05); q.translate(1.2, 0.32, 0.5); L.push(fac(q, () => new T.Color('#5d6670'), S + 11)); }
+    if (id === 'glass') { /* glass floats on posts that catch the light */ [[-1.0, 0.55], [1.05, 0.55], [1.15, -0.3]].forEach(([x, z], k) => { q = new T.CylinderGeometry(0.025, 0.03, 0.7, 5); q.translate(x, 0.35, z); L.push(fac(q, () => new T.Color('#4a3a2c'), S + k));
+      q = new T.SphereGeometry(0.12, 10, 8); q.translate(x, 0.8, z); L.push(fac(q, () => new T.Color(['#e5823a', '#f2c23c', '#e8506a'][k]), S + 3 + k)); }); }
+    if (id === 'mason') { /* dry-stone walls round the yard's front corners */ [[-1.1, 0.3, 0.5], [1.1, 0.3, 0.5]].forEach(([x, z, w], k) => { for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) { q = new T.BoxGeometry(0.2, 0.14, 0.16); q.translate(x + (k ? 1 : -1) * c * 0.21, 0.07 + r * 0.14, z + 0.2 + (r % 2) * 0.04); L.push(fac(q, (cx, cy, cz, i) => tone('#b7ae9c', i + c + r, 0.35), S + k * 10 + r * 3 + c)); } }); }
+  }
+}
+/* the pictures on the cards and over the ring: the house at each level */
+function homeIcon(x, lv) {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }, tall = lv >= 3 ? 10 : 0;
+  x.beginPath(); x.rect(-16, -2 - tall, 32, 20 + tall); f('#c9a06a');
+  x.beginPath(); x.moveTo(-20, -2 - tall); x.lineTo(0, -18 - tall); x.lineTo(20, -2 - tall); x.closePath(); f('#c9708a');
+  x.beginPath(); x.rect(-11, 4, 8, 14); f('#8a4a32'); x.beginPath(); x.rect(3, 4, 9, 8); f('#ffe07a');
+  if (lv >= 3) { x.beginPath(); x.rect(-4, -9, 8, 6); f('#ffe07a'); }
+  if (lv >= 2) { x.beginPath(); x.rect(8, -16 - tall, 5, 9); f('#a3998a'); x.beginPath(); x.moveTo(-14, 2); x.lineTo(0, -3); x.lineTo(1, 1); x.lineTo(-13, 6); x.closePath(); f('#b5562f'); }
+  if (lv >= 4) { x.fillStyle = '#f6d24a'; [[18, -18], [-20, -14], [22, 6]].forEach(([a, b]) => { x.beginPath(); for (let k = 0; k < 8; k++) { const r = k % 2 ? 2 : 6, an = k / 8 * 6.283; x.lineTo(a + Math.cos(an) * r, b + Math.sin(an) * r); } x.closePath(); x.fill(); x.stroke(); }); }
+}
+[1, 2, 3, 4].forEach((lv) => { ISLE_ICON['home' + lv] = (x) => homeIcon(x, lv); });
+/* ---------- town upgrades (Leon 2026-12-13 evening: "we can have town upgrades, from braziers to lights") ----------
+   A rope ring beside the friends board (village green, h3) offers the town's own upgrades, one card each:
+     lanterns (three levels: more of the streets get lantern posts each time, nearest the fire first),
+     braziers (fire bowls round the campfire plaza and on the green), benches (by the plaza and the green),
+     a fountain (on the green; needs crystals from the mine).
+   Where things go is worked out from the streets themselves (the home streets and every home's path), so it fits
+   whatever village the player has laid out; the spots are saved (state.isle.town) so they never move afterwards.
+   Lanterns and braziers glow at night (village.js night pass + nightLamp). */
+const TOWN_KEYS = ['town_lamps', 'town_braziers', 'town_benches', 'town_fountain'];
+BLD.town_lamps = { max: 3, cost: [null, { log: 10, stone: 6, coin: 10 }, { log: 18, stone: 12, coin: 20 }, { log: 26, stone: 20, crystal: 2, coin: 30 }], pic: [null, 'lantern', 'lantern', 'lantern'], zero: true, town: 1 };
+BLD.town_braziers = { max: 1, cost: [null, { stone: 24, log: 12, coin: 20 }], pic: [null, 'brazier'], zero: true, town: 1 };
+BLD.town_benches = { max: 1, cost: [null, { log: 18, coin: 12 }], pic: [null, 'bench'], zero: true, town: 1 };
+BLD.town_fountain = { max: 1, cost: [null, { stone: 40, crystal: 4, coin: 40 }], pic: [null, 'fountain'], zero: true, town: 1 };
+SPOT_AT.town = [BOARD.x + 1.9, BOARD.z + 0.9];
+const TWN = { g: {}, glow: [], fount: null, t: 0 };
+const townS = () => state.isle.town || (state.isle.town = {});
+/* the ring's cards: once the first friend has a house (the town is a town once someone lives in it) */
+function townSpotKeys(id) {
+  if (id !== 'town') return null; if (!HAS.h3 || !Object.keys(folk()).some((k) => folk()[k] >= 3)) return [];
+  return TOWN_KEYS.filter((k) => bldLv(k) < BLD[k].max).concat(decoKeys()); /* and decor, as often as you like (deco.js) */
+}
+/* is a spot free for a town piece: on land, off every road, clear of the camp's things, houses, trees and other pieces */
+function townFree(x, z, r, mine, lampGap) {
+  if (walkSdf(x, z, 0) > -0.5 || !lotHome(x, z) || campNear(x, z, r + 0.2)) return false;
+  if (Math.hypot(ENTR.pit.x - x, (ENTR.pit.z0 + ENTR.pit.z1) / 2 - z) < r + 2.8) return false; /* the mine's stair */
+  if (AREAS.some((A) => A.ruin && A.id[0] === 'h' && Math.hypot(A.cx + A.ruin[0] - x, A.cz + A.ruin[1] - z) < r + 2.6)) return false; /* a friend's old ruin */
+  if (Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 2.2)) return false; /* the wonders, the bell tower */
+  if (ISLAND.roads.some((q) => segD(x, z, q[0], q[1], q[2], q[3]) < q[4] / 2 + r * 0.6)) return false;
+  if (nodes.some((n) => Math.hypot(n.x - x, n.z - z) < r + 0.35)) return false;
+  const T0 = townS(); for (const k of ['lamps', 'braziers', 'benches']) if ((T0[k] || []).some((p) => Math.hypot(p[0] - x, p[1] - z) < r + (k === 'lamps' && lampGap ? lampGap : 0.9))) return false;
+  if ((mine || []).some((p) => Math.hypot(p[0] - x, p[1] - z) < r + (lampGap || 0.9))) return false;
+  if (T0.fountain && Math.hypot(T0.fountain[0] - x, T0.fountain[1] - z) < r + 1.6) return false;
+  return true;
+}
+/* lantern spots along the home streets: every 5 m, 0.85 m to one side (sides take turns), nearest the fire first */
+function townLampSpots() {
+  const out = [];
+  lotStreets().forEach((q, n) => { const dx = q[2] - q[0], dz = q[3] - q[1], L = Math.hypot(dx, dz); if (L < 2) return; const ux = dx / L, uz = dz / L;
+    for (let t = 2, s = n % 2 ? 1 : -1; t < L - 1; t += 4, s = -s) { const off = q[4] / 2 + 0.6;
+      for (const [dt, ss] of [[0, s], [0, -s], [0.8, s], [0.8, -s], [-0.8, s], [-0.8, -s]]) { const x = q[0] + ux * (t + dt) - uz * off * ss, z = q[1] + uz * (t + dt) + ux * off * ss;
+        if (townFree(x, z, 0.3, out, 3.0)) { out.push([+x.toFixed(2), +z.toFixed(2)]); break; } } } });
+  return out.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+}
+/* a ring of spots round a point (the plaza, the green), the free ones */
+function townRound(cx, cz, rad, n, r, a0) { const out = []; for (let k = 0; k < n; k++) { const a = (a0 || 0) + k / n * 6.283, x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad; if (townFree(x, z, r, out)) out.push([+x.toFixed(2), +z.toFixed(2), +(-a + Math.PI / 2).toFixed(2)]); } return out; }
+/* a level was bought (build.js bldUp): pick the spots (once) and build */
+function townUp(k) {
+  const T0 = townS();
+  if (k === 'town_lamps') { const want = [0, 8, 18, 40][bldLv(k)], have = T0.lamps || [], more = townLampSpots().filter((p) => !have.some((h) => Math.hypot(h[0] - p[0], h[1] - p[1]) < 3.5)); T0.lamps = have.concat(more.slice(0, Math.max(0, want - have.length))); }
+  if (k === 'town_braziers') T0.braziers = townRound(FIRE.x, FIRE.z, 3.3, 8, 0.4, Math.PI / 8).slice(0, 4).concat(townRound(WELL.x, WELL.z, 2.6, 6, 0.4, 0.3).slice(0, 2));
+  if (k === 'town_benches') { const B = townRound(FIRE.x, FIRE.z, 4.4, 10, 0.6, 0.2); if (B.length < 3) B.push(...townRound(FIRE.x, FIRE.z, 5.2, 12, 0.6, 0.5).filter((p) => !B.some((q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1.6))); T0.benches = B.slice(0, 3);
+    T0.benches = T0.benches.concat(townRound(WELL.x, WELL.z, 2.4, 8, 0.6, 1.0).slice(0, 2)); }
+  if (k === 'town_fountain') { let best = null, bd = 1e9; const A = AREA_BY.h3; /* the free spot on the green nearest its middle */
+    for (let x = A.cx - 5; x <= A.cx + 5; x += 0.5) for (let z = A.cz - 5; z <= A.cz + 5; z += 0.5) { const d = Math.hypot(x - A.cx, z - A.cz + 1); if (d < bd && townFree(x, z, 1.3)) { bd = d; best = [x, z]; } } T0.fountain = best; }
+  save(); townBuild(k.slice(5), true);
+}
+/* the meshes of one kind, from the saved spots */
+function townBuild(kind, anim) {
+  const T0 = townS(); if (TWN.g[kind]) { sc.remove(TWN.g[kind]); TWN.glow = TWN.glow.filter((g) => g.kind !== kind); }
+  const g = new T.Group(), L = []; let q; sc.add(g); TWN.g[kind] = g;
+  const glow = (x, y, z, col, s) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: softTex(32, 32), color: col, transparent: true, opacity: 0, depthWrite: false })); sp.position.set(x, y, z); sp.scale.set(s, s, 1); g.add(sp); TWN.glow.push({ sp, kind, fire: kind === 'braziers' }); nightLamp(x, z, 3.4); };
+  if (kind === 'lamps') (T0.lamps || []).forEach(([x, z], n) => {
+    q = new T.CylinderGeometry(0.04, 0.055, 1.35, 6); q.translate(x, 0.675, z); L.push(fac(q, () => new T.Color('#4a3a2c'), 6100 + n));
+    q = new T.BoxGeometry(0.2, 0.24, 0.2); q.translate(x, 1.48, z); L.push(fac(q, () => new T.Color('#ffe6a8'), 6200 + n));
+    q = new T.ConeGeometry(0.19, 0.14, 4); q.rotateY(Math.PI / 4); q.translate(x, 1.67, z); L.push(fac(q, () => new T.Color('#3e454d'), 6300 + n));
+    q = new T.BoxGeometry(0.24, 0.04, 0.24); q.translate(x, 1.35, z); L.push(fac(q, () => new T.Color('#3e454d'), 6400 + n)); glow(x, 1.48, z, '#ffd27a', 1.4); lookFoot(x, z, 0.4, 0.4); });
+  if (kind === 'braziers') (T0.braziers || []).forEach(([x, z], n) => {
+    q = new T.CylinderGeometry(0.1, 0.16, 0.7, 7); q.translate(x, 0.35, z); L.push(fac(q, (cx, cy, cz, i) => tone('#8f877a', i, 0.35), 6500 + n));
+    q = new T.CylinderGeometry(0.34, 0.2, 0.22, 10, 1, true); q.translate(x, 0.8, z); L.push(fac(q, (cx, cy, cz, i) => tone('#5d5650', i, 0.3), 6520 + n));
+    for (let k = 0; k < 3; k++) { q = new T.ConeGeometry(0.13 - k * 0.02, 0.36 - k * 0.06, 6); q.translate(x + Math.cos(k * 2.1) * 0.08, 1.05 + k * 0.03, z + Math.sin(k * 2.1) * 0.08); L.push(fac(q, () => new T.Color(['#ff9a3c', '#ffc84a', '#ff6a2c'][k]), 6540 + n * 3 + k)); }
+    glow(x, 1.05, z, '#ff9a4a', 1.8); lookFoot(x, z, 0.5, 0.5); });
+  if (kind === 'benches') (T0.benches || []).forEach(([x, z, r], n) => { benchMake(x, z, r, L, 6600 + n * 10); lookFoot(x, z, 0.7, 0.5); });
+  if (kind === 'fountain' && T0.fountain) { const [x, z] = T0.fountain;
+    q = new T.CylinderGeometry(1.2, 1.3, 0.28, 20, 1); q.translate(x, 0.14, z); L.push(fac(q, (cx, cy, cz, i) => shadeY(i % 3 ? '#c9c0ae' : '#b7ae9c', cy, 0, 0.3, i, 0.3), 6700));
+    q = new T.TorusGeometry(1.16, 0.13, 6, 24); q.rotateX(Math.PI / 2); q.translate(x, 0.36, z); L.push(fac(q, (cx, cy, cz, i) => tone(i % 4 ? '#d3cab8' : '#bdb3a0', i, 0.35), 6705));
+    q = new T.CircleGeometry(1.08, 24); q.rotateX(-Math.PI / 2); q.translate(x, 0.33, z); L.push(fac(q, (cx, cy, cz, i) => tone('#5fb8cf', i, 0.2), 6701));
+    q = new T.CylinderGeometry(0.16, 0.24, 0.95, 8); q.translate(x, 0.8, z); L.push(fac(q, (cx, cy, cz, i) => tone('#c9c0ae', i, 0.3), 6702));
+    q = new T.CylinderGeometry(0.52, 0.28, 0.18, 14); q.translate(x, 1.25, z); L.push(fac(q, (cx, cy, cz, i) => tone('#bdb3a0', i, 0.3), 6703));
+    q = new T.CircleGeometry(0.44, 14); q.rotateX(-Math.PI / 2); q.translate(x, 1.345, z); L.push(fac(q, () => new T.Color('#7fd0e0'), 6704));
+    for (let k = 0; k < 4; k++) { const a = k / 4 * 6.283 + 0.4; q = new T.CylinderGeometry(0.035, 0.035, 0.75, 5); q.rotateZ(0.9); q.rotateY(-a); q.translate(x + Math.cos(a) * 0.72, 0.95, z + Math.sin(a) * 0.72); L.push(fac(q, () => new T.Color('#d6f4ff'), 6710 + k)); } /* water falling from the top bowl */
+    const jet = new T.Mesh(new T.ConeGeometry(0.09, 0.55, 8, 1, true), new T.MeshBasicMaterial({ color: '#d6f4ff', transparent: true, opacity: 0.75, depthWrite: false })); jet.position.set(x, 1.62, z); g.add(jet); TWN.fount = jet;
+    lookFoot(x, z, 1.5, 1.5); }
+  if (L.length) merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  if (anim) { const at = kind === 'fountain' ? T0.fountain : (T0[kind] || [])[0]; if (at) { burst(at[0], 1.0, at[1], 14); } }
+}
+function townLoad() { ['lamps', 'braziers', 'benches', 'fountain'].forEach((k) => { if (bldLv('town_' + k) > 0) townBuild(k, false); }); }
+function townStep(dt) {
+  if (!state.isle) return; if (!TWN.loaded) { TWN.loaded = 1; townLoad(); }
+  const nt = typeof nightAmt === 'number' ? nightAmt : isNight ? 1 : 0;
+  TWN.glow.forEach((l, k) => { l.sp.material.opacity = l.fire ? 0.25 + nt * 0.6 + (reduced ? 0 : Math.sin(time * 9 + k * 2.3) * 0.08) : nt * (reduced ? 0.8 : 0.72 + Math.sin(time * 3 + k) * 0.08); });
+  if (TWN.fount && !reduced) TWN.fount.scale.y = 1 + Math.sin(time * 6) * 0.08;
+  const F = state.isle.town && state.isle.town.fountain; if (F && TWN.g.fountain) { const dx = pip.position.x - F[0], dz = pip.position.z - F[1], d = Math.hypot(dx, dz); if (d < 1.4 && d > 1e-4) { pip.position.x = F[0] + dx / d * 1.4; pip.position.z = F[1] + dz / d * 1.4; } }
+}
+ISLE_STEPS.push(townStep);
+/* what a town piece does, in pictures: it lights up / warms / seats the village (a star for the home) */
+function townEff(x, k) { isleIcon(x, BLD[k].pic[1], 48, 50, 1.0); }
+ISLE_ICON.lantern = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.rect(-2, -6, 4, 28); f('#4a3a2c'); x.beginPath(); x.rect(-8, -16, 16, 13); f('#ffe07a'); x.beginPath(); x.moveTo(-11, -16); x.lineTo(0, -24); x.lineTo(11, -16); x.closePath(); f('#3e454d'); };
+ISLE_ICON.brazier = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.rect(-4, 2, 8, 18); f('#8f877a'); x.beginPath(); x.moveTo(-16, -4); x.lineTo(16, -4); x.lineTo(10, 4); x.lineTo(-10, 4); x.closePath(); f('#5d5650');
+  x.beginPath(); x.moveTo(-9, -4); x.quadraticCurveTo(-8, -16, 0, -24); x.quadraticCurveTo(8, -16, 9, -4); x.closePath(); f('#ff9a3c'); x.beginPath(); x.moveTo(-4, -4); x.quadraticCurveTo(-3, -11, 0, -15); x.quadraticCurveTo(3, -11, 4, -4); x.closePath(); x.fillStyle = '#ffd84a'; x.fill(); };
+ISLE_ICON.bench = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.rect(-18, -10, 36, 8); f('#b9824c'); x.beginPath(); x.rect(-18, 2, 36, 6); f('#a8774f'); [-14, 10].forEach((a) => { x.beginPath(); x.rect(a, 8, 4, 12); f('#8a5f3c'); }); };
+ISLE_ICON.fountain = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.ellipse(0, 12, 20, 7, 0, 0, 7); f('#c9c0ae'); x.beginPath(); x.ellipse(0, 9, 16, 4, 0, 0, 7); f('#6fc3d6');
+  x.beginPath(); x.rect(-3, -8, 6, 16); f('#c9c0ae'); x.beginPath(); x.ellipse(0, -8, 10, 3, 0, 0, 7); f('#bdb3a0'); x.beginPath(); x.moveTo(0, -10); x.quadraticCurveTo(-10, -26, -14, -6); x.moveTo(0, -10); x.quadraticCurveTo(10, -26, 14, -6); x.strokeStyle = '#7fd0e0'; x.lineWidth = 3; x.stroke(); };
+/* ---------- pet homes (Leon 2026-12-13 evening, step 4 of "your own village and a big farm") ----------
+   "each player can place homes ... for each of the villagers and pets they save". Once the cat, the wolf or the bear has
+   been found and come home, the free plots glow for it just as they do for a friend (lots.js lotWho, with a paw).
+   Standing on one claims the plot; a ring there then offers the pet's home: a cat house up on legs with a round door, a
+   den of logs for the wolf, a big hay-lined shelter for the bear. Once it stands, its path is laid like any home's,
+   and the pet comes back to its door now and then. The dog keeps its kennel (camp.js).
+   Saved as state.isle.lots['pet_<kind>'] (the plot) and state.isle.bld['pet_<kind>'] (built). */
+const PET_HOME = {
+  cat: { cost: { log: 10, berry: 4, coin: 6 } },
+  wolf: { cost: { log: 18, stone: 8, coin: 10 } },
+  bear: { cost: { log: 26, stone: 10, honey: 2, coin: 14 } }
+};
+Object.keys(PET_HOME).forEach((k) => { BLD['pet_' + k] = { max: 1, cost: [null, PET_HOME[k].cost], pic: [null, 'paw'], zero: true, pethome: k }; SPOT_AT['pet_' + k] = HOUSES['pet_' + k] ? [HOUSES['pet_' + k].x + 0.8, HOUSES['pet_' + k].z + 1.4] : [-400, -400]; });
+const PH = { m: {}, loaded: 0, t: 0 };
+/* has this pet been found (camp.js); saves from before the one-by-one camp have every pet at home already */
+const petFound = (k) => (typeof campOn === 'function' && campOn() ? !!((state.isle.camp.pets || {})[k]) : !ISLE_OPEN && !SHOW);
+/* the pet whose plot is still to be chosen (lots.js lotWho asks after the friends) */
+function petHomeWho() { const L = lotsS(); const k = Object.keys(PET_HOME).find((q) => petFound(q) && !L['pet_' + q] && !(typeof CAMP !== 'undefined' && CAMP.home[q] != null)); return k ? 'pet_' + k : null; }
+/* the ring on a claimed plot (spots.js): until the home is built */
+function petHomeSpotKeys(id) { if (id.slice(0, 4) !== 'pet_' || !PET_HOME[id.slice(4)]) return null; return lotsS()[id] && bldLv(id) < 1 ? [id] : []; }
+/* built (build.js bldUp): the home, its path, and the pet comes to see it */
+function petHomeUp(k) {
+  petHomeMesh(k, true); lotsBuilt(k);
+  const d = PETS[BLD[k].pethome], H = HOUSES[k]; if (d && H && !d.asleep) { wanderStart(d, H.x - 0.4, H.z + 1.6); d.hop = 1; petVoice(d.kind, 0.7); }
+}
+function petHomeMesh(id, anim) {
+  const H = HOUSES[id], kind = id.slice(4); if (!H || PH.m[id]) return; const g = new T.Group(), L = []; let q; g.position.set(H.x, 0, H.z); sc.add(g); PH.m[id] = g;
+  const S = 7000 + Object.keys(PET_HOME).indexOf(kind) * 100;
+  if (kind === 'cat') { /* a little house on legs: a plank box, a pointed roof, a round door, a cushion and a ball of yarn */
+    [[-0.45, -0.3], [0.45, -0.3], [-0.45, 0.3], [0.45, 0.3]].forEach(([x, z], k) => { q = new T.CylinderGeometry(0.04, 0.045, 0.4, 6); q.translate(x, 0.2, z); L.push(fac(q, () => new T.Color('#7a5232'), S + k)); });
+    kitPlanks(L, 1.1, 0.7, 0.8, 0.4, S + 10, { cols: ['#e8c9a0', '#dcbc92', '#f0d4ae', '#d2b286'] });
+    kitRoof(L, 1.35, 1.1, 1.05, 0.5, S + 20, { cols: ['#d9703a', '#c9612f', '#e58248', '#b85426'] });
+    q = new T.CircleGeometry(0.2, 16); q.translate(-0.15, 0.68, 0.41); L.push(fac(q, () => new T.Color('#3a2414'), S + 30));
+    q = new T.BoxGeometry(0.5, 0.04, 0.5); q.rotateX(-0.5); q.translate(-0.15, 0.2, 0.6); L.push(fac(q, () => new T.Color('#8a5f3c'), S + 31)); /* a little ramp */
+    q = new T.CylinderGeometry(0.28, 0.3, 0.1, 14); q.translate(0.75, 0.05, 0.55); L.push(fac(q, (cx, cy, cz, i) => tone('#c9708a', i, 0.25), S + 32));
+    q = ico(0.1, 1, S + 33); q.translate(0.85, 0.12, 0.25); L.push(fac(q, () => new T.Color('#7fbfe0'), S + 33)); }
+  if (kind === 'wolf') { /* a den of logs leaning together, with a pelt of moss on top and a bone */
+    for (let k = 0; k < 7; k++) [-1, 1].forEach((sd) => { q = new T.CylinderGeometry(0.08, 0.1, 1.45, 7); q.rotateZ(sd * 0.66); q.translate(sd * 0.4, 0.55, -0.48 + k * 0.155); L.push(fac(q, (cx, cy, cz, i) => tone((k + (sd > 0)) % 3 ? '#7a5232' : '#8a5f3c', i + k, 0.35), S + k * 2 + (sd > 0))); });
+    q = new T.CylinderGeometry(0.11, 0.11, 1.3, 8); q.rotateX(Math.PI / 2); q.translate(0, 1.1, -0.02); L.push(fac(q, (cx, cy, cz, i) => tone('#6e4426', i, 0.3), S + 20)); /* the ridge log */
+    q = ico(0.4, 1, S + 10, 0.08); q.scale(0.75, 0.32, 1.35); q.translate(0, 1.16, -0.15); L.push(fac(q, (cx, cy, cz, i) => tone('#5f8f3c', i, 0.35), S + 10)); /* moss over the ridge */
+    q = new T.CircleGeometry(0.5, 14); q.rotateX(-Math.PI / 2); q.translate(0, 0.02, 0.1); L.push(fac(q, () => new T.Color('#c9b26a'), S + 11));
+    q = new T.CylinderGeometry(0.035, 0.035, 0.32, 5); q.rotateZ(Math.PI / 2); q.translate(0.75, 0.05, 0.7); L.push(fac(q, () => new T.Color('#f4ecd8'), S + 12));
+    [0.6, 0.9].forEach((x, k) => { q = ico(0.05, 0, S + 13 + k); q.translate(x, 0.05, 0.7); L.push(fac(q, () => new T.Color('#f4ecd8'), S + 13 + k)); }); }
+  if (kind === 'bear') { /* a big shelter: stone footing, log walls on three sides, a shingle roof, a hay bed and a honey pot */
+    kitStone(L, 1.9, 0.18, 1.5, 0, 0, 0, S, { ch: 0.12, bl: 0.3 });
+    for (let k = 0; k < 4; k++) { [[-0.85, 0, 0.12, 1.3], [0.85, 0, 0.12, 1.3]].forEach(([x, z, w, d], n) => { q = new T.CylinderGeometry(0.1, 0.1, d, 7); q.rotateX(Math.PI / 2); q.translate(x, 0.3 + k * 0.2, z); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i + k, 0.35), S + 10 + k * 2 + n)); });
+      q = new T.CylinderGeometry(0.1, 0.1, 1.8, 7); q.rotateZ(Math.PI / 2); q.translate(0, 0.3 + k * 0.2, -0.62); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i + k, 0.35), S + 20 + k)); }
+    kitRoof(L, 2.2, 1.8, 1.08, 0.6, S + 30, { cols: ['#8a6a4a', '#7a5c3e', '#9a7856', '#6e5236'] });
+    q = ico(0.5, 1, S + 40, 0.06); q.scale(1.3, 0.3, 0.9); q.translate(0, 0.25, 0.05); L.push(fac(q, (cx, cy, cz, i) => tone('#e0c060', i, 0.3), S + 40));
+    q = new T.CylinderGeometry(0.13, 0.11, 0.22, 10); q.translate(0.95, 0.11, 0.85); L.push(fac(q, () => new T.Color('#c98a3c'), S + 41));
+    q = new T.CylinderGeometry(0.14, 0.14, 0.04, 10); q.translate(0.95, 0.24, 0.85); L.push(fac(q, () => new T.Color('#f2c23c'), S + 42)); }
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lookFoot(H.x, H.z, 0.9, 0.7);
+  if (anim) { g.scale.setScalar(0.01); PH.pop = { g, t: 0 }; burst(H.x, 1.0, H.z, 14); Snd.play('success', { gain: 0.45, f: 'E6' }); }
+}
+function petHomesStep(dt) {
+  if (!state.isle) return; if (!PH.loaded) { PH.loaded = 1; Object.keys(PET_HOME).forEach((k) => { if (bldLv('pet_' + k) >= 1 && HOUSES['pet_' + k]) petHomeMesh('pet_' + k, false); }); }
+  if (PH.pop) { PH.pop.t += dt; const u = Math.min(1, PH.pop.t / 0.5); PH.pop.g.scale.setScalar(Math.max(0.01, u < 1 ? u * 1.12 : 1)); if (u >= 1) PH.pop = null; }
+  /* Pip walks round the homes */
+  const pp = pip.position; Object.keys(PH.m).forEach((id) => { const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z, hx = id === 'pet_bear' ? 1.05 : 0.7, hz = id === 'pet_bear' ? 0.8 : 0.5;
+    if (Math.abs(bx) < hx && Math.abs(bz) < hz) { if (hx - Math.abs(bx) < hz - Math.abs(bz)) pp.x = H.x + Math.sign(bx || 1) * hx; else pp.z = H.z + Math.sign(bz || 1) * hz; } });
+  /* now and then a pet goes home to its door for a while */
+  PH.t -= dt; if (PH.t > 0) return; PH.t = 20 + Math.random() * 20;
+  const ks = Object.keys(PET_HOME).filter((k) => PH.m['pet_' + k] && PETS[k] && !PETS[k].asleep && PETS[k] !== dog); if (!ks.length) return;
+  const k = ks[(Math.random() * ks.length) | 0], H = HOUSES['pet_' + k], w = WANDER.find((q) => q.d === PETS[k]); if (w && w.on && !isNight) { const p = PETS[k].g.position; w.path = (roadPath(p.x, p.z, H.x - 0.4, H.z + 1.5) || []).concat([[H.x - 0.4, H.z + 1.5]]); w.i = 0; }
+}
+ISLE_STEPS.push(petHomesStep);
+/* ---------- decor on the plot grid (Leon 2026-12-13 evening, step 6: "tailor it, build it exactly where you want";
+   "light Minecraft"; free building once the story is done) ----------
+   The town ring by the friends board also offers decor, as many times as the player likes: a flower garden, a pond with
+   lilies, a little orchard, a picnic spot, a stone statue. Buying one turns the free plots into rings with its picture
+   (lots.js, after any friend or pet who is still choosing); standing on one puts it there. Decor takes its plot, so
+   homes and their yards keep their room, and nothing grows back on it. Once every friend is home and every wonder
+   stands (loopAllDone), decor is free: the island is the player's to dress up.
+   Saved as state.isle.deco = [[kind, i, j], ...]; DCR.placing = the kind bought but not yet put down (saved too). */
+const DECO_KIND = {
+  flowers: { cost: { berry: 6, coin: 6 } },
+  pond: { cost: { stone: 16, coin: 12 } },
+  grove: { cost: { log: 12, berry: 8, coin: 10 } },
+  picnic: { cost: { log: 14, coin: 10 } },
+  statue: { cost: { stone: 30, crystal: 2, coin: 20 } }
+};
+const DCR = { m: [], free: null };
+const decoS = () => state.isle.deco || (state.isle.deco = []);
+Object.keys(DECO_KIND).forEach((k) => { BLD['deco_' + k] = { max: 999, cost: [null].concat(Array(999).fill(DECO_KIND[k].cost)), pic: Array(1000).fill('deco_' + k), zero: true, deco: k }; });
+/* the cards (town.js townSpotKeys adds these); free after the ending */
+function decoKeys() {
+  const free = typeof loopAllDone === 'function' && loopAllDone(); if (free !== DCR.free) { DCR.free = free; Object.keys(DECO_KIND).forEach((k) => { BLD['deco_' + k].cost = [null].concat(Array(999).fill(free ? {} : DECO_KIND[k].cost)); }); }
+  return state.isle.decoPlacing ? [] : Object.keys(DECO_KIND).map((k) => 'deco_' + k);
+}
+/* bought (build.js bldUp): now the plots glow for it */
+function decoBought(k) { state.isle.decoPlacing = BLD[k].deco; save(); if (typeof planOpen === 'function') setTimeout(() => planOpen('deco'), 400); } /* placed in the plan view (plan.js) */
+function decoPlace(kind, i, j) {
+  const [x, z] = [i * GS, j * GS]; decoS().push([kind, i, j]); delete state.isle.decoPlacing; save();
+  for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (Math.abs(n.x - x) < 2.1 && Math.abs(n.z - z) < 2.1) { burst(n.x, 0.6, n.z, 6); sc.remove(n.g); nodes.splice(k, 1); } }
+  decoMesh(decoS().length - 1, true); LOTS.key = ''; Snd.play('success', { gain: 0.45, f: 'E6' }); Snd.play('sparkle', { gain: 0.35 }, 0.1);
+}
+/* nothing grows back on decor */
+ISLE_KEEPS.push((a, x, z) => a.id[0] === 'h' && !!state.isle && (state.isle.deco || []).some(([k, i, j]) => Math.abs(x - i * GS) < 2.2 && Math.abs(z - j * GS) < 2.2));
+function decoMesh(n, anim) {
+  const [kind, i, j] = decoS()[n], x = i * GS, z = j * GS, g = new T.Group(), L = []; let q; g.position.set(x, 0, z); sc.add(g); DCR.m[n] = g; const S = 8000 + n * 40;
+  if (kind === 'flowers') { /* a round bed edged with stones, flowers in rings of colour */
+    for (let k = 0; k < 18; k++) { const a = k / 18 * 6.283; q = ico(0.16, 0, S + k); q.scale(1, 0.6, 1); q.translate(Math.cos(a) * 1.45, 0.06, Math.sin(a) * 1.45); L.push(fac(q, (cx, cy, cz, v) => tone('#b7ae9c', v + k, 0.35), S + k)); }
+    q = new T.CircleGeometry(1.35, 20); q.rotateX(-Math.PI / 2); q.translate(0, 0.03, 0); L.push(fac(q, (cx, cy, cz, v) => tone('#6b4a3c', v, 0.25), S + 19));
+    for (let k = 0; k < 26; k++) { const r = k < 8 ? 0.45 : k < 18 ? 0.85 : 1.15, a = k * 2.4, fx = Math.cos(a) * r * (0.8 + (k % 3) * 0.1), fz = Math.sin(a) * r * (0.8 + (k % 3) * 0.1);
+      q = new T.CylinderGeometry(0.015, 0.02, 0.32, 4); q.translate(fx, 0.18, fz); L.push(fac(q, '#4f7d34', S + 20));
+      q = ico(0.1, 1, S + 21 + k); q.scale(1, 0.55, 1); q.translate(fx, 0.36, fz); L.push(fac(q, ['#f29ab8', '#f6d24a', '#e9684a', '#fffbf4', '#b48ad8'][(r * 3 | 0) % 5], S + 21 + (k % 9))); } }
+  if (kind === 'pond') { /* a pond with a stone rim, lily pads and a frog's stone */
+    for (let k = 0; k < 22; k++) { const a = k / 22 * 6.283; q = ico(0.2, 0, S + k); q.scale(1.2, 0.55, 1); q.translate(Math.cos(a) * 1.5, 0.08, Math.sin(a) * 1.3); L.push(fac(q, (cx, cy, cz, v) => tone('#a39b8c', v + k, 0.35), S + k)); }
+    q = new T.CircleGeometry(1.42, 24); q.scale(1, 0.88, 1); q.rotateX(-Math.PI / 2); q.translate(0, 0.07, 0); L.push(fac(q, (cx, cy, cz, v) => tone('#4fa9c4', v, 0.15), S + 23));
+    [[-0.5, 0.3], [0.4, -0.4], [0.6, 0.45]].forEach(([a, b], k) => { q = new T.CircleGeometry(0.22, 10, 0.4, 5.6); q.rotateX(-Math.PI / 2); q.translate(a, 0.09, b); L.push(fac(q, '#5f9a3c', S + 24 + k)); });
+    q = ico(0.08, 1, S + 28); q.translate(0.6, 0.12, 0.45); L.push(fac(q, '#f29ab8', S + 28)); }
+  if (kind === 'grove') { /* three little fruit trees on a patch of clover */
+    [[-0.9, -0.6], [0.95, -0.4], [0, 0.85]].forEach(([a, b], k) => { q = new T.CylinderGeometry(0.07, 0.1, 0.9, 6); q.translate(a, 0.45, b); L.push(fac(q, '#7a5232', S + k));
+      q = ico(0.55, 1, S + 4 + k, 0.06); q.translate(a, 1.15, b); L.push(fac(q, (cx, cy, cz, v) => tone('#5f9a3c', v, 0.35), S + 4 + k));
+      for (let f = 0; f < 5; f++) { const an = f * 1.3 + k; q = ico(0.07, 1, S + 10 + f); q.translate(a + Math.cos(an) * 0.56, 1.0 + (f % 2) * 0.22, b + Math.sin(an) * 0.56); L.push(fac(q, k === 1 ? '#f2c23c' : '#e04a3a', S + 10 + f)); } }); }
+  if (kind === 'picnic') { /* a checked blanket, a basket, a small table and two stools */
+    q = new T.BoxGeometry(1.8, 0.03, 1.4, 6, 1, 5); q.translate(-0.3, 0.02, 0.2); L.push(fac(q, (cx, cy, cz, v) => new T.Color(((Math.floor((cx + 1.2) * 3.3) + Math.floor((cz + 0.5) * 3.3)) % 2) ? '#e04a3a' : '#fff6e4'), S));
+    q = new T.CylinderGeometry(0.2, 0.17, 0.22, 10); q.translate(-0.5, 0.13, 0.3); L.push(fac(q, (cx, cy, cz, v) => tone('#c99158', v, 0.35), S + 1));
+    q = new T.TorusGeometry(0.15, 0.02, 4, 10, Math.PI); q.translate(-0.5, 0.24, 0.3); L.push(fac(q, '#8a5f3c', S + 2));
+    q = new T.CylinderGeometry(0.42, 0.42, 0.06, 12); q.translate(1.0, 0.55, -0.4); L.push(fac(q, '#b9824c', S + 3)); q = new T.CylinderGeometry(0.06, 0.08, 0.55, 6); q.translate(1.0, 0.27, -0.4); L.push(fac(q, '#8a5f3c', S + 4));
+    [[1.6, -0.4], [0.4, -0.4]].forEach(([a, b], k) => { q = new T.CylinderGeometry(0.18, 0.18, 0.06, 10); q.translate(a, 0.32, b); L.push(fac(q, '#a8774f', S + 5 + k)); q = new T.CylinderGeometry(0.05, 0.06, 0.32, 6); q.translate(a, 0.16, b); L.push(fac(q, '#7a5232', S + 7 + k)); });
+    q = ico(0.08, 1, S + 9); q.translate(1.0, 0.65, -0.4); L.push(fac(q, '#e04a3a', S + 9)); }
+  if (kind === 'statue') { /* a stone friend on a plinth: Pip, with the hat */
+    kitStone(L, 0.9, 0.5, 0.9, 0, 0, 0, S, { ch: 0.1, bl: 0.3 });
+    q = new T.SphereGeometry(0.32, 12, 9); q.scale(1, 1.1, 0.9); q.translate(0, 0.86, 0); L.push(fac(q, (cx, cy, cz, v) => tone('#c9c0ae', v, 0.2), S + 1));
+    q = new T.SphereGeometry(0.26, 12, 9); q.translate(0, 1.35, 0); L.push(fac(q, (cx, cy, cz, v) => tone('#d3cab8', v, 0.2), S + 2));
+    q = new T.SphereGeometry(0.27, 12, 8, 0, 6.283, 0, 1.4); q.translate(0, 1.4, 0); L.push(fac(q, (cx, cy, cz, v) => tone('#bdb3a0', v, 0.2), S + 3));
+    q = new T.SphereGeometry(0.07, 8, 6); q.translate(0, 1.7, 0); L.push(fac(q, '#bdb3a0', S + 4));
+    q = new T.CylinderGeometry(0.42, 0.42, 0.04, 14); q.translate(0, 0.52, 0); L.push(fac(q, '#a39b8c', S + 5)); }
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lookFoot(x, z, 1.6, 1.6);
+  if (anim) { g.scale.setScalar(0.01); DCR.pop = { g, t: 0 }; burst(x, 1.0, z, 16); }
+}
+function decoStep(dt) {
+  if (!state.isle) return; if (!DCR.loaded) { DCR.loaded = 1; decoS().forEach((d, n) => decoMesh(n, false)); }
+  if (DCR.pop) { DCR.pop.t += dt; const u = Math.min(1, DCR.pop.t / 0.5); DCR.pop.g.scale.setScalar(Math.max(0.01, u < 1 ? u * 1.12 : 1)); if (u >= 1) DCR.pop = null; }
+  /* Pip walks round the pond, the statue and the trees */
+  const pp = pip.position; decoS().forEach(([kind, i, j]) => { const x = i * GS, z = j * GS, r = kind === 'pond' ? 1.5 : kind === 'statue' ? 0.6 : 0; if (!r) return;
+    const dx = pp.x - x, dz = pp.z - z, d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { pp.x = x + dx / d * r; pp.z = z + dz / d * r; } });
+}
+ISLE_STEPS.push(decoStep);
+['flowers', 'pond', 'grove', 'picnic', 'statue'].forEach((k) => { ISLE_ICON['deco_' + k] = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  if (k === 'flowers') { [[-10, 4, '#f29ab8'], [8, 2, '#f6d24a'], [0, -8, '#e9684a'], [-2, 10, '#b48ad8']].forEach(([a, b, c]) => { for (let q = 0; q < 5; q++) { const an = q / 5 * 6.283; x.beginPath(); x.arc(a + Math.cos(an) * 5, b + Math.sin(an) * 5, 3.5, 0, 7); f(c); } x.beginPath(); x.arc(a, b, 3, 0, 7); f('#fff6e4'); }); }
+  if (k === 'pond') { x.beginPath(); x.ellipse(0, 4, 20, 13, 0, 0, 7); f('#4fa9c4'); x.beginPath(); x.arc(-6, 2, 5, 0.5, 5.8); x.closePath(); f('#5f9a3c'); x.beginPath(); x.arc(8, 8, 4, 0.5, 5.8); x.closePath(); f('#5f9a3c'); }
+  if (k === 'grove') { [[-10, 2], [10, 2], [0, -6]].forEach(([a, b]) => { x.beginPath(); x.rect(a - 2, b + 6, 4, 10); f('#7a5232'); x.beginPath(); x.arc(a, b, 9, 0, 7); f('#5f9a3c'); x.beginPath(); x.arc(a + 3, b + 2, 2.5, 0, 7); f('#e04a3a'); }); }
+  if (k === 'picnic') { x.beginPath(); x.moveTo(-20, 10); x.lineTo(20, 10); x.lineTo(14, -4); x.lineTo(-14, -4); x.closePath(); f('#e04a3a'); x.fillStyle = '#fff6e4'; for (let q = 0; q < 4; q++) x.fillRect(-12 + q * 7, -2 + (q % 2) * 5, 5, 5); x.beginPath(); x.rect(-6, -14, 12, 10); f('#c99158'); }
+  if (k === 'statue') { x.beginPath(); x.rect(-12, 8, 24, 12); f('#b7ae9c'); x.beginPath(); x.ellipse(0, -2, 9, 11, 0, 0, 7); f('#c9c0ae'); x.beginPath(); x.arc(0, -15, 7, 0, 7); f('#d3cab8'); x.beginPath(); x.arc(0, -17, 7.5, Math.PI, 0); x.closePath(); f('#bdb3a0'); }
+}; });
+/* ---------- the waiting yard and the plan view (Leon 2026-12-14) ----------
+   "Every waiting villager, pet or whatever should be in the same position, so we know they are waiting for a home" and
+   "a special view: the camera from overhead, showing the main island with a grid overlaid, the one we have selected,
+   and a preview of the house; select with mouse or touch, then place."
+   - The waiting yard (WAIT_AT, on the camp square h0): a signpost with a house on it. Every friend who has moved home
+     (folk 2) without a plot, every found pet without a home, stand there in a little half ring (planSlot).
+   - The rope ring in front of the post opens the plan view: the camera rises straight over the home island, the fog
+     lifts, the plot grid (lots.js LOT) lies over the land, free plots green. The faces of all who wait sit at the top;
+     the chosen one is lit. Tapping a free plot shows their house there (a see-through house, their face over it, the
+     dotted path from its door to the street). The tick places it; the cross closes the view. Drag moves the view,
+     the wheel or two fingers zoom. Bought decor (deco.js) opens the view at once, with the piece chosen.
+   The sizes come from LOT (lots.js), so a bigger house or plot is one number there; the preview follows. */
+const WAIT_AT = { x: 4.4, z: 3.2 };
+const PL = { on: false, sel: null, cell: null, free: [], ui: null, faces: {}, g: null, ghost: null, cam: null, fog: null, ring: null, post: null, drag: null, ptr: {}, pinch: 0, t: 0, key: '' };
+const planNear = (x, z, r) => Math.hypot(x - WAIT_AT.x, z - WAIT_AT.z) < r;
+/* who waits: friends first, then pets, then a bought piece of decor */
+function planWho() {
+  if (!state.isle) return []; const F = folk(), L = lotsS(), out = [];
+  Object.keys(LOOP_FOLK).forEach((id) => { if ((F[id] || 0) === 2 && LP.folk[id] && !L[id] && !LP.folk[id].house) out.push(id); });
+  if (typeof PET_HOME !== 'undefined') Object.keys(PET_HOME).forEach((k) => { if (petFound(k) && !L['pet_' + k] && !(typeof CAMP !== 'undefined' && CAMP.home[k] != null)) out.push('pet_' + k); });
+  if (state.isle.decoPlacing) out.push('deco');
+  return out;
+}
+/* where each one stands in the yard: a half ring in front of the post, facing the way the camera looks from */
+function planSlot(id) {
+  const W = planWho().filter((q) => q !== 'deco'), k = Math.max(0, W.indexOf(id)), row = Math.floor(k / 5), n = Math.min(5, W.length - row * 5), c = k % 5;
+  return [WAIT_AT.x + 0.1 + (c - (n - 1) / 2) * 1.05 + row * 0.5, WAIT_AT.z + 0.55 + row * 0.95]; /* in a row in front of the post (five to a row) */
+}
+/* the face of who waits: the friend's face, the pet, or the decor piece */
+function planFace(id) {
+  if (PL.faces[id]) return PL.faces[id];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  if ((LOOP_FOLK[id] || (typeof VILLAGERS !== 'undefined' && VILLAGERS.some((v) => v.id === id))) && typeof ordFace === 'function') x.drawImage(ordFace(id).image, 0, 0, 128, 128);
+  else { x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); x.lineWidth = 6; x.strokeStyle = '#6e4426'; x.stroke();
+    if (id === 'deco' || id.slice(0, 5) === 'deco:') isleIcon(x, (DECO_KIND[id === 'deco' ? state.isle.decoPlacing : id.slice(5)] || {}).pic || 'flower', 64, 66, 1.7); else planPetFace(x, id.slice(4)); }
+  return (PL.faces[id] = c);
+}
+/* a pet's face, drawn round: the cat orange with pointed ears, the wolf grey with long ones, the bear brown and round */
+function planPetFace(x, k) {
+  const C = { cat: ['#f0a04b', '#fff1dc'], wolf: ['#9aa3ad', '#eef1f4'], bear: ['#9a6a42', '#e8cfae'] }[k] || ['#c9a77e', '#fff6e4'];
+  x.save(); x.translate(64, 70); x.lineWidth = 5; x.strokeStyle = '#3a2414'; x.lineJoin = 'round';
+  const blob = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
+  if (k === 'bear') [-1, 1].forEach((s) => { x.beginPath(); x.arc(s * 24, -26, 12, 0, 7); blob(C[0]); });
+  else [-1, 1].forEach((s) => { x.beginPath(); x.moveTo(s * 10, -26); x.lineTo(s * (k === 'wolf' ? 26 : 30), k === 'wolf' ? -52 : -46); x.lineTo(s * 32, -12); x.closePath(); blob(C[0]); });
+  x.beginPath(); x.ellipse(0, 0, 34, 30, 0, 0, 7); blob(C[0]);
+  x.beginPath(); x.ellipse(0, 12, k === 'cat' ? 14 : 18, k === 'cat' ? 10 : 13, 0, 0, 7); x.fillStyle = C[1]; x.fill();
+  x.fillStyle = '#3a2414'; [-1, 1].forEach((s) => { x.beginPath(); x.arc(s * 13, -4, 4.5, 0, 7); x.fill(); });
+  x.beginPath(); x.ellipse(0, 7, 5, 3.6, 0, 0, 7); x.fill();
+  if (k === 'cat') { x.lineWidth = 2; [-1, 1].forEach((s) => { [0, 6].forEach((dy) => { x.beginPath(); x.moveTo(s * 16, 8 + dy); x.lineTo(s * 36, 4 + dy * 1.6); x.stroke(); }); }); }
+  x.restore();
+}
+/* the yard's post: two posts, a board with a house and a question mark on it */
+function planPostTex() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 160; const x = c.getContext('2d');
+  x.fillStyle = '#e8c9a0'; x.fillRect(0, 0, 256, 160); x.strokeStyle = '#6e4426'; x.lineWidth = 10; x.strokeRect(5, 5, 246, 150);
+  x.lineJoin = 'round'; x.lineWidth = 7; x.beginPath(); x.moveTo(70, 80); x.lineTo(128, 32); x.lineTo(186, 80); x.lineTo(186, 132); x.lineTo(70, 132); x.closePath(); x.fillStyle = '#fff6e4'; x.fill(); x.stroke();
+  x.beginPath(); x.moveTo(60, 86); x.lineTo(128, 26); x.lineTo(196, 86); x.strokeStyle = '#c9612f'; x.lineWidth = 12; x.stroke();
+  x.fillStyle = '#6e4426'; x.font = 'bold 64px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('?', 128, 98);
+  return new T.CanvasTexture(c);
+}
+function planPost() {
+  const g = new T.Group(), L = []; let q; g.position.set(WAIT_AT.x, 0, WAIT_AT.z - 0.4);
+  [-0.75, 0.75].forEach((px, k) => { q = new T.CylinderGeometry(0.07, 0.08, 1.7, 7); q.translate(px, 0.85, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i + k, 0.3), 7600 + k)); });
+  q = new T.BoxGeometry(1.75, 0.12, 0.12); q.translate(0, 1.66, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.3), 7602));
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  const b = new T.Mesh(new T.PlaneGeometry(1.3, 0.8), new T.MeshLambertMaterial({ map: planPostTex() })); b.position.set(0, 1.12, 0.05); g.add(b);
+  const lb = new T.Mesh(new T.PlaneGeometry(1.3, 0.8), new T.MeshLambertMaterial({ color: '#c9a77e' })); lb.rotation.y = Math.PI; lb.position.set(0, 1.12, 0.04); g.add(lb);
+  sc.add(g); lookFoot(WAIT_AT.x, WAIT_AT.z + 0.4, 1.9, 1.2); return g;
+}
+/* the yard is kept clear: nothing grows back there */
+ISLE_KEEPS.push((a, x, z) => a.id === 'h0' && planNear(x, z, 3.6));
+function planStep(dt) {
+  if (!state.isle || inCave) { if (PL.ring) PL.ring.ring.visible = false; return; }
+  const W = planWho();
+  if (W.length && !PL.post) { PL.post = planPost(); for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (planNear(n.x, n.z, 3.6)) { sc.remove(n.g); nodes.splice(k, 1); } } }
+  if (PL.post && !PL.ring) PL.ring = ringMake({ x: WAIT_AT.x - 2.0, z: WAIT_AT.z + 1.9, icon: 'hut', ok: () => planWho().length > 0 && !PL.on, go: () => planOpen() });
+  if (PL.ring && !PL.ringPic) { PL.ringPic = 1; PL.ring.sp.material.map = new T.CanvasTexture(planRingPic()); PL.ring.sp.material.needsUpdate = true; }
+  /* the friends who wait shuffle to their place when the half ring changes */
+  W.forEach((id) => { const P = LP.folk[id]; if (!P || P.move || !P.g.visible) return; const [sx, sz] = planSlot(id); walkTo(P.g, sx, sz, dt, 1.4); });
+  /* the pets who wait walk to their place in the yard and sit there; once their plot is chosen they stroll again */
+  if (typeof PET_HOME !== 'undefined') Object.keys(PET_HOME).forEach((k) => { const d = PETS[k]; if (!d || d === dog) return; const id = 'pet_' + k, w = WANDER.find((q) => q.d === d);
+    if (W.includes(id)) { if (w && w.on) wanderStop(d); d.g.visible = true; const [sx, sz] = planSlot(id), sp = 1.6 * (PET_SPEED[k] || 1), mv = !walkTo(d.g, sx, sz, dt, sp);
+      petAnim(d, mv, sp, dt, mv ? null : pip.position); d.planWait = 1; }
+    else if (d.planWait) { d.planWait = 0; wanderStart(d); } });
+  if (PL.on) planFrame(dt);
+}
+ISLE_STEPS.push(planStep);
+/* the ring's picture: a house on a grid */
+function planRingPic() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.beginPath(); x.arc(64, 60, 50, 0, 7); x.fillStyle = '#fff6e4'; x.fill(); x.lineWidth = 5; x.strokeStyle = '#6e4426'; x.stroke();
+  x.save(); x.beginPath(); x.arc(64, 60, 44, 0, 7); x.clip(); x.strokeStyle = 'rgba(95,143,60,.8)'; x.lineWidth = 3; for (let k = -2; k <= 2; k++) { x.beginPath(); x.moveTo(64 + k * 20, 10); x.lineTo(64 + k * 20, 110); x.stroke(); x.beginPath(); x.moveTo(14, 60 + k * 20); x.lineTo(114, 60 + k * 20); x.stroke(); } x.restore();
+  x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = '#6e4426'; x.beginPath(); x.moveTo(44, 62); x.lineTo(64, 42); x.lineTo(84, 62); x.lineTo(84, 82); x.lineTo(44, 82); x.closePath(); x.fillStyle = '#e9684a'; x.fill(); x.stroke();
+  return c;
+}
+
+/* ---- the plan view ---- */
+function planBox() { /* the home island's owned land, to frame */
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; x0 = Math.min(x0, A.i * GS - GS / 2); x1 = Math.max(x1, A.i * GS + GS * 2.5); z0 = Math.min(z0, A.j * GS - GS / 2); z1 = Math.max(z1, A.j * GS + GS * 2.5); });
+  return [x0, z0, x1, z1];
+}
+function planOpen(sel) {
+  if (PL.on || inCave) return; const W = planWho(); if (!W.length) return;
+  PL.on = true; PL.sel = sel && W.includes(sel) ? sel : W[0]; PL.cell = null;
+  const [x0, z0, x1, z1] = planBox(), asp = innerWidth / innerHeight, th = Math.tan(cam.fov * Math.PI / 360);
+  PL.cam = { x: (x0 + x1) / 2, z: (z0 + z1) / 2, h: Math.max((z1 - z0) / 2, (x1 - x0) / 2 / asp) / th * 1.06 + 2, k: 0, box: [x0, z0, x1, z1] }; PL.cam.h0 = PL.cam.h;
+  PL.cam.fx = camFocus.x; PL.cam.fz = camFocus.z;
+  if (sc.fog) { PL.fog = [sc.fog.near, sc.fog.far]; }
+  target.copy(pip.position);
+  PL.hid = []; const cv = renderer.domElement, keep = (e) => e === PL.ui || (typeof TRY !== 'undefined' && e === TRY.ui) || e.tagName === 'SCRIPT' || e.tagName === 'STYLE';
+  const walk = (el) => [...el.children].forEach((e) => { if (e === cv || keep(e)) return; if (e.contains(cv)) walk(e); else PL.hid.push(e); }); walk(document.body);
+  PL.hid.forEach((e) => { e.dataset.planVis = e.style.opacity + '|' + e.style.pointerEvents; e.style.opacity = '0'; e.style.pointerEvents = 'none'; }); /* the game's buttons step aside */
+  planUi(); planGrid(); Snd.play('whoosh', { gain: 0.35 });
+}
+function planClose() {
+  if (!PL.on) return; PL.on = false; if (PL.ui) { PL.ui.remove(); PL.ui = null; } planDrop();
+  (PL.hid || []).forEach((e) => { const v = (e.dataset.planVis || '|').split('|'); e.style.opacity = v[0]; e.style.pointerEvents = v[1]; delete e.dataset.planVis; }); PL.hid = null;
+  if (sc.fog && PL.fog) { sc.fog.near = PL.fog[0]; sc.fog.far = PL.fog[1]; } PL.cam = null; Snd.play('pop', { gain: 0.3, f: 520 });
+  if (PL.ring) { PL.ring.armed = false; PL.ring.w = 0; } /* step off the ring before it opens again */
+}
+/* the camera: the engine asks every frame (world.js buyCam) */
+function planCam(dt) {
+  const C = PL.cam; if (!C) return false; C.k = Math.min(1, C.k + dt * 2.2); const e = C.k * C.k * (3 - 2 * C.k);
+  const x = C.fx + (C.x - C.fx) * e, z = C.fz + (C.z - C.fz) * e, h = 11 + (C.h - 11) * e;
+  cam.position.set(x, h, z + 9.5 * (1 - e) + 0.01); cam.lookAt(x, 0, z); cam.far = Math.max(300, h * 3); cam.updateProjectionMatrix();
+  if (sc.fog && PL.fog) { sc.fog.near = PL.fog[0] + (h * 4) * e; sc.fog.far = PL.fog[1] + (h * 6) * e; }
+  if (typeof CURVE !== 'undefined' && CURVE.u) { CURVE.u.strength.value = e > 0.98 ? 0 : CURVE.u.strength.value * (1 - e); CURVE.u.origin.value.set(x, 0, z); if (CURVE.u.horD) CURVE.u.horD.value += h * 6 * e; } /* a flat world and no horizon haze from up here (curve.js) */
+  return true;
+}
+function planFrame(dt) {
+  PL.t += dt; if (PL.ghost) { PL.ghost.children.forEach((m) => { if (m.isSprite) m.position.y = PL.ghostY + Math.sin(PL.t * 3) * 0.12; }); }
+  if (PL.selMesh) PL.selMesh.material.opacity = 0.55 + Math.sin(PL.t * 5) * 0.2;
+  const W = planWho(); if (!W.length) { planClose(); return; } if (!W.includes(PL.sel)) { PL.sel = W[0]; PL.cell = null; planGrid(); planUi(); }
+}
+function planDrop() { [PL.g, PL.ghost].forEach((g) => { if (!g) return; sc.remove(g); g.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.material.map !== PL.faceTex) o.material.dispose(); }); }); PL.g = PL.ghost = PL.selMesh = PL.selYard = null; }
+const PLAN_MAT = { free: new T.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.32, depthTest: false, depthWrite: false }),
+  dim: new T.MeshBasicMaterial({ color: '#1e2a20', transparent: true, opacity: 0.42, depthTest: false, depthWrite: false, fog: false }),
+  line: new T.LineBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.55, depthTest: false }),
+  line2: new T.LineBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 1, depthTest: false }), /* the area squares (12 m): a friend's whole block */
+  sel: new T.MeshBasicMaterial({ color: '#ffd23c', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false }),
+  dot: new T.MeshBasicMaterial({ color: '#fff0c8', transparent: true, opacity: 0.95, depthTest: false, depthWrite: false }) };
+/* ---- homes that stand or are placed, with their yards (Leon 2026-12-14: "show previously placed locations, and while the
+   building may only be 1 by 1, its yard and its expansion should also be shown") ---- */
+const PLAN_COL = { cat: '#f0a04b', wolf: '#9aa3ad', bear: '#9a6a42', deco: '#8fbf5a' };
+function planCol(id) { if (LOOP_FOLK[id]) return LOOP_FOLK[id].roof[0]; if (id.slice(0, 4) === 'pet_') return PLAN_COL[id.slice(4)] || '#c9a77e'; if (id.slice(0, 5) === 'deco:') return PLAN_COL.deco; return '#c98a5a'; }
+function planHomes(except) {
+  const F = folk(), L = lotsS(), out = [];
+  Object.keys(HOUSES).forEach((id) => { if (id === except) return; if ((F[id] || 0) >= 3 || L[id]) { const S = lotSize(id), c = lotCell(HOUSES[id].x, HOUSES[id].z, S); out.push({ id, r: [c[0], c[1], S.w, S.d, lotG(S)] }); } });
+  const D = LOT.size.deco; (state.isle.deco || []).forEach(([k, i, j]) => out.push({ id: 'deco:' + k, r: [i, j, D.w, D.d, lotG(D)] }));
+  return out;
+}
+/* the cells round a home that are its garden: the whole ring of `yard` cells round it, corners too (lotBlock in lots.js) */
+function planYardCells(r) {
+  const out = [], [i, j, w, d] = r, B = lotBlock(r); for (let a = B[0]; a <= B[2]; a++) for (let b = B[1]; b <= B[3]; b++) if (!(a >= i && a < i + w && b >= j && b < j + d)) out.push([a, b]);
+  return out;
+}
+const PLAN_CM = {};
+const planCM = (col, op) => PLAN_CM[col + op] || (PLAN_CM[col + op] = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthTest: false, depthWrite: false, fog: false }));
+const planLM = (col) => PLAN_CM['l' + col] || (PLAN_CM['l' + col] = new T.LineBasicMaterial({ color: col, transparent: true, opacity: 0.95, depthTest: false, fog: false }));
+/* one home on the grid: its cells filled in its colour, its yard paler with a border round each yard cell, a face on top */
+function planMark(g, r, col, face, y, ord) {
+  const C = LOT.cell, fq = new T.PlaneGeometry(r[2] * C - 0.25, r[3] * C - 0.25); fq.rotateX(-Math.PI / 2);
+  const m = new T.Mesh(fq, planCM(col, 0.62)); m.position.set((r[0] + (r[2] - 1) / 2) * C, y + 0.02, (r[1] + (r[3] - 1) / 2) * C); m.renderOrder = ord + 1; g.add(m);
+  const yq = new T.PlaneGeometry(C - 0.25, C - 0.25), h = C / 2 - 0.35, pts = []; yq.rotateX(-Math.PI / 2);
+  planYardCells(r).forEach(([a, b]) => { const ym = new T.Mesh(yq, planCM(col, 0.24)); ym.position.set(a * C, y + 0.01, b * C); ym.renderOrder = ord; g.add(ym);
+    const cx = a * C, cz = b * C, sq = [[-h, -h], [h, -h], [h, h], [-h, h]]; for (let k = 0; k < 4; k++) { const p0 = sq[k], p1 = sq[(k + 1) % 4]; for (let u = 0; u < 1; u += 0.25) pts.push(cx + p0[0] + (p1[0] - p0[0]) * u, y + 0.03, cz + p0[1] + (p1[1] - p0[1]) * u, cx + p0[0] + (p1[0] - p0[0]) * (u + 0.14), y + 0.03, cz + p0[1] + (p1[1] - p0[1]) * (u + 0.14)); } });
+  if (pts.length) { const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); const ln = new T.LineSegments(lg, planLM(col)); ln.renderOrder = ord + 2; g.add(ln); } /* a dashed edge on each yard cell */
+  if (face) { const sp = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(planFace(face)), depthTest: false, transparent: true, fog: false, toneMapped: false })); const s = Math.min(r[2], r[3]) * C * 0.55; sp.scale.set(s, s, 1); sp.position.set(m.position.x, y + 1.0, m.position.z); sp.renderOrder = ord + 3; g.add(sp); }
+}
+/* the grid over the home land, the free plots for who is chosen, and the chosen plot with its house */
+function planGrid() {
+  planDrop(); const g = PL.g = new T.Group(); g.renderOrder = 50; sc.add(g);
+  const C = LOT.cell, S = lotSize(PL.sel), y = 0.3, pts = [];
+  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const ax = A.i * GS - GS / 2, az = A.j * GS - GS / 2, n = Math.round(3 * GS / C);
+    for (let k = 0; k <= n; k++) { pts.push(ax + k * C, y, az, ax + k * C, y, az + 3 * GS); pts.push(ax, y, az + k * C, ax + 3 * GS, y, az + k * C); } });
+  const lg = new T.BufferGeometry(); lg.setAttribute('position', new T.Float32BufferAttribute(pts, 3)); const ln = new T.LineSegments(lg, PLAN_MAT.line); ln.renderOrder = 51; g.add(ln);
+  const p2 = []; AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const ax = A.i * GS - GS / 2, az = A.j * GS - GS / 2, L = 3 * GS; for (const d of [-0.06, 0.06]) p2.push(ax + d, y, az, ax + d, y, az + L, ax + L + d, y, az, ax + L + d, y, az + L, ax, y, az + d, ax + L, y, az + d, ax, y, az + L + d, ax + L, y, az + L + d); });
+  const lg2 = new T.BufferGeometry(); lg2.setAttribute('position', new T.Float32BufferAttribute(p2, 3)); const ln2 = new T.LineSegments(lg2, PLAN_MAT.line2); ln2.renderOrder = 51; g.add(ln2); /* the area squares drawn bolder */
+  PL.free = PL.sel === 'deco' ? lotFreeAll('deco') : lotFreeAll(PL.sel);
+  /* a free plot is shown as its whole block (home + garden: what the friend will own) when blocks line up with the areas;
+     otherwise as the home's own cells (blocks that may start on any cell would overlap on screen) */
+  const blk = (S.snap | 0) > 1, G = lotG(S), bw = blk ? S.w + G[0] + G[2] : S.w, bdp = blk ? S.d + G[1] + G[3] : S.d, q = new T.PlaneGeometry(bw * C - 0.5, bdp * C - 0.5); q.rotateX(-Math.PI / 2);
+  /* every owned home cell that is not part of a free plot is dimmed, so the free plots stand out */
+  const cov = {}; PL.free.forEach(([i, j]) => { const o = blk ? G : [0, 0, 0, 0]; for (let a = -o[0]; a < S.w + o[2]; a++) for (let b = -o[1]; b < S.d + o[3]; b++) cov[(i + a) + ',' + (j + b)] = 1; });
+  const dq = new T.PlaneGeometry(C, C); dq.rotateX(-Math.PI / 2);
+  AREAS.forEach((A) => { if (A.id[0] !== 'h' || A.cave || !HAS[A.id]) return; const i0 = Math.floor((A.i * GS - GS / 2) / C + 0.5), j0 = Math.floor((A.j * GS - GS / 2) / C + 0.5), n = Math.round(3 * GS / C);
+    for (let i = i0; i < i0 + n; i++) for (let j = j0; j < j0 + n; j++) if (!cov[i + ',' + j]) { const m = new T.Mesh(dq, PLAN_MAT.dim); m.position.set(i * C, y - 0.01, j * C); m.renderOrder = 49; g.add(m); } });
+  PL.free.forEach(([i, j]) => { const m = new T.Mesh(q, PLAN_MAT.free); m.position.set((i + (S.w - 1) / 2 + (blk ? (G[2] - G[0]) / 2 : 0)) * C, y, (j + (S.d - 1) / 2 + (blk ? (G[3] - G[1]) / 2 : 0)) * C); m.renderOrder = 50; g.add(m); });
+  planHomes(PL.sel).forEach((H) => planMark(g, H.r, planCol(H.id), H.id, y + 0.02, 52)); /* who already lives here, and their yards */
+  if (PL.cell) planGhost();
+  planUiSync();
+}
+/* the see-through house on the chosen plot, the face of who moves in, and the dotted path from the door */
+function planGhost() {
+  if (PL.ghost) { sc.remove(PL.ghost); PL.ghost = null; } if (PL.selMesh) { PL.g.remove(PL.selMesh); PL.selMesh = null; }
+  const [i, j] = PL.cell, S = lotSize(PL.sel), C = LOT.cell, [x, z] = lotAt(i, j, S), cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C;
+  if (PL.selYard) { PL.g.remove(PL.selYard); PL.selYard = null; } PL.selYard = new T.Group(); PL.selYard.renderOrder = 56; PL.g.add(PL.selYard); planMark(PL.selYard, [i, j, S.w, S.d, lotG(S)], '#ffd23c', null, 0.36, 56); /* the yard it will keep free */
+  const q = new T.PlaneGeometry(S.w * C - 0.3, S.d * C - 0.3); q.rotateX(-Math.PI / 2); PL.selMesh = new T.Mesh(q, PLAN_MAT.sel.clone()); PL.selMesh.position.set(cx, 0.42, cz); PL.selMesh.renderOrder = 59; PL.g.add(PL.selMesh);
+  const g = PL.ghost = new T.Group(); g.renderOrder = 60; g.position.set(x, 0, z); sc.add(g); /* drawn after the grid group (renderOrder 50) */
+  const D = LOOP_FOLK[PL.sel], col = D ? D.roof[0] : PL.sel === 'deco' ? '#8fbf5a' : '#c9a77e', bw = S.body[0] * 1.6, bd = S.body[1] * 1.7, bh = PL.sel === 'deco' ? 0.5 : lotKind(PL.sel) === 'pet' ? 0.7 : 1.0;
+  const wm = new T.MeshBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0.85, depthTest: false, depthWrite: false, fog: false }), rm = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false, fog: false });
+  const body = new T.Mesh(new T.BoxGeometry(bw, bh, bd), wm); body.position.y = bh / 2; body.renderOrder = 53; g.add(body);
+  if (PL.sel !== 'deco') { const R0 = bd * 0.62, rf = new T.CylinderGeometry(R0, R0, bw * 1.08, 3, 1); rf.rotateZ(Math.PI / 2); rf.rotateX(-Math.PI / 2); const r = new T.Mesh(rf, rm); r.position.y = bh + R0 / 2; r.renderOrder = 54; g.add(r);
+    const dr = new T.Mesh(new T.PlaneGeometry(0.34, 0.55), new T.MeshBasicMaterial({ color: '#7a5232', depthTest: false })); dr.position.set(-0.4, 0.28, bd / 2 + 0.01); dr.renderOrder = 55; g.add(dr); }
+  const fc = new T.CanvasTexture(planFace(PL.sel)); PL.faceTex = fc; const sp = new T.Sprite(new T.SpriteMaterial({ map: fc, depthTest: false, transparent: true, fog: false, toneMapped: false })); PL.ghostY = bh + 2.6; sp.position.set(0, PL.ghostY, -1.2); const s = Math.max(1.6, PL.cam ? PL.cam.h * 0.035 : 1.8); sp.scale.set(s, s, 1); sp.renderOrder = 56; g.add(sp);
+  const R = PL.sel === 'deco' ? null : lotRoute(x, z, lotTaken(PL.sel), lotStreets(), 30, S.body);
+  if (R) { const P = R.pts, dg = new T.CircleGeometry(0.16, 10); dg.rotateX(-Math.PI / 2);
+    for (let k = 1; k < P.length; k++) { const a = P[k - 1], b = P[k], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let u = 0; u < L; u += 0.55) { const m = new T.Mesh(dg, PLAN_MAT.dot); m.position.set(a[0] + (b[0] - a[0]) * u / L - x, 0.33, a[1] + (b[1] - a[1]) * u / L - z); m.renderOrder = 55; g.add(m); } } }
+}
+/* a tap on the land: the plot under it, if free, is chosen */
+function planTap(px, py) {
+  cam.updateMatrixWorld(); const v = new T.Vector2(px / innerWidth * 2 - 1, -(py / innerHeight) * 2 + 1), rc = new T.Raycaster(); rc.setFromCamera(v, cam);
+  const o = rc.ray.origin, d = rc.ray.direction; if (Math.abs(d.y) < 1e-4) return; const t = (0.3 - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
+  const S = lotSize(PL.sel), C = LOT.cell, G = (S.snap | 0) > 1 ? lotG(S) : [0, 0, 0, 0]; let best = null, bd = 1e9; /* blocks that line up: a tap anywhere on one; otherwise on the house's own cell */
+  PL.free.forEach(([i, j]) => { const cx = (i + (S.w - 1) / 2) * C, cz = (j + (S.d - 1) / 2) * C; if (x - cx >= -(S.w / 2 + G[0]) * C && x - cx <= (S.w / 2 + G[2]) * C && z - cz >= -(S.d / 2 + G[1]) * C && z - cz <= (S.d / 2 + G[3]) * C) { const e = Math.hypot(x - cx, z - cz); if (e < bd) { bd = e; best = [i, j]; } } });
+  if (!best) { Snd.play('pop', { gain: 0.2, f: 220 }); return; }
+  PL.cell = best; planGhost(); planUiSync(); Snd.play('pop', { gain: 0.4, f: 720 });
+}
+/* the tick: the one chosen gets the plot (friends and pets walk over from the yard; decor appears) */
+function planPlace() {
+  if (!PL.cell) return; const [i, j] = PL.cell, id = PL.sel;
+  if (id === 'deco') decoPlace(state.isle.decoPlacing, i, j); else lotPick(id, i, j);
+  Snd.play('success', { gain: 0.45, f: 'C6' }); PL.cell = null;
+  const W = planWho(); if (!W.length) { setTimeout(planClose, 350); planDrop(); planUiSync(); return; }
+  PL.sel = W[0]; planGrid(); planUi();
+}
+function planPick(id) { if (!planWho().includes(id)) return; PL.sel = id; PL.cell = null; planGrid(); planUi(); Snd.play('pop', { gain: 0.35, f: 600 }); }
+/* ---- the buttons: faces along the top, the tick and the cross at the bottom (pictures only) ---- */
+function planBtn(css, draw, go) {
+  const b = document.createElement('button'); b.style.cssText = 'border:0;padding:0;cursor:pointer;background:none;touch-action:none;' + css; const c = document.createElement('canvas'); c.width = c.height = 128; c.style.cssText = 'width:100%;height:100%;display:block';
+  draw(c.getContext('2d')); b.appendChild(c); b.addEventListener('pointerdown', (e) => { e.stopPropagation(); }); b.addEventListener('click', (e) => { e.stopPropagation(); go(); }); return b;
+}
+function planRound(x, fill, f) { x.beginPath(); x.arc(64, 64, 56, 0, 7); x.fillStyle = fill; x.fill(); x.lineWidth = 7; x.strokeStyle = '#6e4426'; x.stroke(); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#fff6e4'; x.lineWidth = 14; f(x); }
+function planUi() {
+  if (PL.ui) PL.ui.remove(); const u = PL.ui = document.createElement('div');
+  u.style.cssText = 'position:fixed;inset:0;z-index:950;visibility:visible;touch-action:none;user-select:none;-webkit-user-select:none';
+  const top = document.createElement('div'); top.style.cssText = 'position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;gap:10px;padding:8px 12px;border-radius:22px;background:rgba(110,68,38,.55)';
+  planWho().forEach((id) => { const b = planBtn('width:64px;height:64px;border-radius:50%;transition:transform .15s', (x) => x.drawImage(planFace(id), 0, 0), () => planPick(id)); b.dataset.who = id; top.appendChild(b); });
+  u.appendChild(top);
+  const ok = PL.okBtn = planBtn('position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));width:92px;height:92px;transition:opacity .2s,transform .2s', (x) => planRound(x, '#2fa37a', (x) => { x.beginPath(); x.moveTo(36, 66); x.lineTo(56, 86); x.lineTo(94, 44); x.stroke(); }), planPlace);
+  const no = planBtn('position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));width:72px;height:72px', (x) => planRound(x, '#c9612f', (x) => { x.beginPath(); x.moveTo(44, 44); x.lineTo(84, 84); x.moveTo(84, 44); x.lineTo(44, 84); x.stroke(); }), planClose);
+  u.append(ok, no);
+  /* drag to move the view, a tap to choose, wheel or two fingers to zoom */
+  u.addEventListener('pointerdown', (e) => { PL.ptr[e.pointerId] = [e.clientX, e.clientY]; PL.drag = { x: e.clientX, y: e.clientY, moved: 0 }; PL.pinch = 0; try { u.setPointerCapture(e.pointerId); } catch (er) {} });
+  u.addEventListener('pointermove', (e) => { const P = PL.ptr[e.pointerId]; if (!P || !PL.cam) return; const ids = Object.keys(PL.ptr);
+    if (ids.length >= 2) { const [a, b] = ids.map((k) => PL.ptr[k]); const d0 = Math.hypot(a[0] - b[0], a[1] - b[1]); PL.ptr[e.pointerId] = [e.clientX, e.clientY]; const [a2, b2] = ids.map((k) => PL.ptr[k]); const d1 = Math.hypot(a2[0] - b2[0], a2[1] - b2[1]); if (d0 > 0) planZoom(d0 / d1); if (PL.drag) PL.drag.moved = 99; return; }
+    const m = 2 * PL.cam.h * Math.tan(cam.fov * Math.PI / 360) / innerHeight; PL.cam.x -= (e.clientX - P[0]) * m; PL.cam.z -= (e.clientY - P[1]) * m; planClamp(); PL.ptr[e.pointerId] = [e.clientX, e.clientY];
+    if (PL.drag && Math.hypot(e.clientX - PL.drag.x, e.clientY - PL.drag.y) > 8) PL.drag.moved = 99; });
+  const up = (e) => { const was = PL.ptr[e.pointerId]; delete PL.ptr[e.pointerId]; if (was && PL.drag && PL.drag.moved < 8 && !Object.keys(PL.ptr).length) planTap(e.clientX, e.clientY); if (!Object.keys(PL.ptr).length) PL.drag = null; };
+  u.addEventListener('pointerup', up); u.addEventListener('pointercancel', (e) => { delete PL.ptr[e.pointerId]; PL.drag = null; });
+  u.addEventListener('wheel', (e) => { e.preventDefault(); planZoom(e.deltaY > 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+  document.body.appendChild(u); planUiSync();
+}
+function planZoom(f) { if (!PL.cam) return; PL.cam.h = Math.min(PL.cam.h0 * 1.3, Math.max(12, PL.cam.h * f)); }
+function planClamp() { const C = PL.cam, B = C.box; C.x = Math.min(B[2], Math.max(B[0], C.x)); C.z = Math.min(B[3], Math.max(B[1], C.z)); }
+function planUiSync() {
+  if (!PL.ui) return; PL.ui.querySelectorAll('button[data-who]').forEach((b) => { const on = b.dataset.who === PL.sel; b.style.transform = on ? 'scale(1.18)' : 'scale(.9)'; b.style.opacity = on ? '1' : '.7'; b.style.filter = on ? 'drop-shadow(0 0 6px #ffd23c)' : 'none'; });
+  if (PL.okBtn) { PL.okBtn.style.opacity = PL.cell ? '1' : '.35'; PL.okBtn.style.transform = PL.cell ? 'scale(1)' : 'scale(.85)'; }
+}
+addEventListener('keydown', (e) => { if (!PL.on) return; if (e.key === 'Escape') { planClose(); e.stopPropagation(); } else if (e.key === 'Enter' || e.key === ' ') { planPlace(); e.preventDefault(); e.stopPropagation(); } }, true);
 /* ---------- island villages (Leon, 2026-11-25: "the unlocked villages produce the material") ----------
    A finished monument does more than open the travel mat: a small village moves in beside it. Three cottages, two
    neighbours and a crate. Every night the village gathers what its island grows, and in the morning it is in the camp's
@@ -12606,7 +13450,7 @@ ISLE_STEPS.push(secretStep);
    state.isle.giant = { woke: 1 the sunflower is open, done: 1 the comb is found } */
 const GI = { g: null, bells: [], step: 0, hush: 0, sun: null, bud: null, pet: [], comb: null, wake: 0, snail: null, lady: null, bees: [], drops: [], rings: 0, out: null, outPop: 0, call: 0, door: null };
 const giantS = () => state.isle.giant || (state.isle.giant = {});
-const GIANT = { A: 'm5', door: GARDEN.door, sun: [0.4, -1.7], bells: [[-3.1, 1.2, 'C6'], [3.0, -0.3, 'E6'], [1.5, 2.9, 'G6']], chest: [3.7, -2.7], ring: [2.6, 4.6], mill: [1.1, -39.3] };
+const GIANT = { A: 'm5', door: GARDEN.door, sun: [0.4, -1.7], bells: [[-3.1, 1.2, 'C6'], [3.0, -0.3, 'E6'], [1.5, 2.9, 'G6']], chest: [3.7, -2.7], ring: [2.6, 4.6], mill: [1.1, -51.3] };
 const giQ = (q) => (q.index ? q.toNonIndexed() : q);
 ISLE_ICON.bee = (x) => { const b = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
   x.beginPath(); x.ellipse(-7, -12, 9, 6, -0.5, 0, 7); b('#e9f6ff'); x.beginPath(); x.ellipse(7, -12, 9, 6, 0.5, 0, 7); b('#e9f6ff');
@@ -13025,7 +13869,7 @@ function skgAfter(dt) {
       Snd.play('ding', { gain: 0.4, f: 880 }); Snd.play('sparkle', { gain: 0.4 }); burst(Q.x, pp.y + 0.8, Q.z, 6); if (typeof bldBadge === 'function') bldBadge(); save(); } });
   /* the second kite: free now, it sails a long figure of eight over the stone island */
   if (!SKG.kite2) { SKG.kite2 = skgKiteMake('#f6c63c', '#5cc4f4'); SKG.kite2.scale.setScalar(1.25); sc.add(SKG.kite2); }
-  const a = time * 0.16, K = SKG.kite2, x = -32 + Math.sin(a) * 9.5, z = -17 + Math.sin(a * 2) * 11, vx = Math.cos(a) * 9.5, vz = Math.cos(a * 2) * 22;
+  const a = time * 0.16, K = SKG.kite2, x = -56 + Math.sin(a) * 9.5, z = -41 + Math.sin(a * 2) * 11, vx = Math.cos(a) * 9.5, vz = Math.cos(a * 2) * 22;
   K.position.set(x, 2.5 + Math.sin(a * 3) * 0.4, z); K.rotation.y = Math.atan2(vx, vz); K.userData.line.visible = false; skgKitePose(K, 1.4, 0.2, 2);
 }
 function skgStep(dt) {
@@ -13104,8 +13948,8 @@ ISLE_STEPS.push(skgStep);
    leaves it bare. Frost flowers (the find 'frost': rules.js FIND_NODE.frostflower) get their model and picture here.
    state.isle.hollow = { open: the wall is paid, m: [the three mirrors' steps, 0 = right], melt: the sun stone is
    free, sun: the gift is found }. */
-const HW = { cx: 52, cz: -44, R: 4.5, wall: { x: 45.25, z: -44, w: 1.5, d: 4.8 }, braz: [[42.4, -42.9], [44.0, -45.75], [44.0, -42.25]], sign: [43.15, -44.2],
-  out: [25.2, -26.9], vent: [-2.1, 2.9], dais: [0.3, 0.2], mir: [[-2.8, -1.9], [2.7, -1.6], [1.2, 3.1]], k0: [4, 5, 3], src: [-0.22, -0.46],
+const HW = { cx: 52, cz: -56, R: 4.5, wall: { x: 45.25, z: -56, w: 1.5, d: 4.8 }, braz: [[42.4, -54.9], [44.0, -57.75], [44.0, -54.25]], sign: [43.15, -56.2],
+  out: [25.2, -38.9], vent: [-2.1, 2.9], dais: [0.3, 0.2], mir: [[-2.8, -1.9], [2.7, -1.6], [1.2, 3.1]], k0: [4, 5, 3], src: [-0.22, -0.46],
   pond: [3.1, 0.7, 1.2], tree: [-1.3, -3.5], chest: [0.9, -3.75], bush: [[-2.7, -3.1], [3.7, -0.9], [2.6, 3.3]],
   frost: [[-4.05, -1.6], [-3.8, 1.8], [-5.0, -4.3], [-4.3, -5.2], [-5.1, 4.5], [-4.2, 5.3]] };
 const HL = { g: null, out: null, wallG: null, seq: null, braz: [], mir: [], beams: [], rings: [], vents: [], flies: [], solid: [], thaw: 0, steam: 0, drip: 0, pop: 0, lit: -1 };
@@ -13148,9 +13992,9 @@ function hollowFrostMat() { if (!HL.frostMat) { HL.frostMat = islandSpecial(new 
 function hollowLake() { if (HL.lake === undefined) { const A = AREA_BY.w0, D = A && A.ice; HL.lake = D ? [A.cx + D.dx, A.cz + D.dz, D.nx / 2, D.nz / 2] : null; } return HL.lake; }
 function hollowTrails() { if (!HL.trails) { HL.trails = []; TRAILS.forEach((L) => { if (L[0][0] < 21 || L[0][1] > -13) return; for (let k = 0; k + 1 < L.length; k++) HL.trails.push([L[k][0], L[k][1], L[k + 1][0], L[k + 1][1]]); }); } return HL.trails; }
 function hollowWarm(x, z) {
-  if (x < 21 || z > -25 || !HAS.w5 || (rising && rising.area === 'w5')) return 0; /* it rises as snow, and turns green when the hollow stands */
+  if (x < 21 || z > -37 || !HAS.w5 || (rising && rising.area === 'w5')) return 0; /* it rises as snow, and turns green when the hollow stands */
   let w = 1 - sstep(4.75, 5.45, Math.hypot(x - HW.cx, z - HW.cz)); if (w >= 1) return 1;
-  w = Math.max(w, 1 - sstep(0.85, 1.5, segD(x, z, 44.3, -44, 48, -44)), 1 - sstep(0.95, 1.6, Math.hypot(x - HW.out[0], z - HW.out[1])));
+  w = Math.max(w, 1 - sstep(0.85, 1.5, segD(x, z, 44.3, -56, 48, -56)), 1 - sstep(0.95, 1.6, Math.hypot(x - HW.out[0], z - HW.out[1])));
   const th = HL.thaw; if (th <= 0 || w >= 1) return w;
   let d = 9; for (const s of hollowTrails()) { if (x < Math.min(s[0], s[2]) - 2 || x > Math.max(s[0], s[2]) + 2 || z < Math.min(s[1], s[3]) - 2 || z > Math.max(s[1], s[3]) + 2) continue; d = Math.min(d, segD(x, z, s[0], s[1], s[2], s[3])); }
   w = Math.max(w, (1 - sstep(0.75 * th, 0.75 * th + 0.6, d)) * Math.min(1, th * 1.5));
@@ -13162,7 +14006,7 @@ function hollowWarm(x, z) {
 /* paint the winter island's ground again (when the hollow opens, on load, and as the thaw spreads) */
 function hollowPaint() {
   const p = ground.geometry.attributes.position, col = ground.geometry.attributes.color;
-  if (!HL.gi) { HL.gi = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (x > 21 && x < 59.5 && z < -25 && z > -59) HL.gi.push(i); } }
+  if (!HL.gi) { HL.gi = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); if (x > 21 && x < 59.5 && z < -37 && z > -71) HL.gi.push(i); } }
   for (const i of HL.gi) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), c = groundCol(x, y, z, vkey(x, y, z)); col.setXYZ(i, c.r, c.g, c.b); }
   col.needsUpdate = true; if (typeof GR !== 'undefined' && GR.tex) GR.t = Math.min(GR.t, 0.5);
 }
@@ -13194,7 +14038,7 @@ function hollowFlower(L, x, z, col, h, sd) {
 const HL_COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0', '#ff8a5c', '#ef6f6c', '#8fd0f0'];
 
 /* ---- outside: the ice wall on w3's east shore, its braziers and the far vent's keep ---- */
-ISLE_KEEPS.push((a, x, z) => (a.id === 'w3' && x > 41.2 && z > -47.2 && z < -38.4) || (a.id === 'w0' && Math.hypot(x - HW.out[0], z - HW.out[1]) < 1.7));
+ISLE_KEEPS.push((a, x, z) => (a.id === 'w3' && x > 41.2 && z > -59.2 && z < -50.4) || (a.id === 'w0' && Math.hypot(x - HW.out[0], z - HW.out[1]) < 1.7));
 ISLE_KEYS.push({ id: 'hollow', ok: () => !!HAS.w3 && !!HL.out && !hollowS().open, x: HW.sign[0], z: HW.sign[1], cost: { ember: 3, log: 20 }, open: () => hollowPay() });
 function hollowOutside(anim) {
   hollowMats(); const S = hollowS(), g = HL.out = new T.Group(); sc.add(g); const L = [], IC2 = [], W = HW.wall; let q;
@@ -13454,8 +14298,8 @@ const heronS = () => state.isle.heron || (state.isle.heron = {});
 const HERON_NOTE = [261.6, 329.6, 392, 440, 523.3], HERON_ORDER = [0, 2, 1, 3, 4], HERON_TUNE = [0, 2, 4, 2, 3, 4, 3, 1, 0, 2, 4];
 const HERON_FROG = [[1.6, '#4f9a3c'], [1.45, '#86c44a'], [1.3, '#3fae8c'], [1.15, '#c9d44a'], [1.0, '#e9903c']];
 const HERON_IN = 0.5; /* how near a pad's middle Pip must come for its frog to count */
-const HERON_BAY = [-39.7, 39.9], HERON_Y = -0.22; /* the middle of the frogs' bay; how high a giant pad's top lies (2026-12-02: up from -0.33, so the sea's swell on full and ultra no longer washes over the pads) */
-const heronSide = (x, z) => (z > 30.4 && z < 44 && x > -47 && x < -33 ? 1 : 0); /* 1: on the isle's side of the lake */
+const HERON_BAY = [-51.7, 39.9], HERON_Y = -0.22; /* the middle of the frogs' bay; how high a giant pad's top lies (2026-12-02: up from -0.33, so the sea's swell on full and ultra no longer washes over the pads) */
+const heronSide = (x, z) => (z > 30.4 && z < 44 && x > -59 && x < -45 ? 1 : 0); /* 1: on the isle's side of the lake */
 ISLE_ICON.heron = (x) => { const blob = (f) => { x.fillStyle = f; x.fill(); x.stroke(); };
   x.beginPath(); x.moveTo(-5, 8); x.lineTo(-5, 22); x.moveTo(1, 8); x.lineTo(2, 22); x.lineWidth = 2.6; x.stroke(); x.lineWidth = 3;
   x.beginPath(); x.ellipse(-4, 2, 14, 8.5, -0.3, 0, 7); blob('#8d9fb2');
@@ -13565,7 +14409,7 @@ const heronSpot = (k) => (k ? HERON.land : HERON.shore), heronFace = (k) => (k ?
 function heronStand(k, snap) { const p = heronSpot(k), B = HR.bird; HR.at = k; B.g.position.set(p[0], 0, p[1]); if (snap) { HR.rot = heronFace(k); B.g.rotation.y = HR.rot; } }
 /* the way over the lake: out from the marsh shore, east along the lake, round the isle and its tree, in over the west arm */
 function heronPath(to) {
-  const C = [[HERON.shore[0], 0, HERON.shore[1]], [-36.6, 0.45, 30.6], [-34.4, 1.1, 32.2], [-33.2, 1.5, 35.4], [-33.7, 1.35, 39.4], [-36.4, 1.1, 42.9], [-40, 0.95, 43.6], [-43.6, 1.05, 42.7], [-46.6, 1.2, 39.8], [-46.9, 1.0, 36.8], [-45.8, 0.45, 35.2], [HERON.land[0], 0, HERON.land[1]]].map((p) => new T.Vector3(p[0], p[1], p[2]));
+  const C = [[HERON.shore[0], 0, HERON.shore[1]], [-48.6, 0.45, 30.6], [-46.4, 1.1, 32.2], [-45.2, 1.5, 35.4], [-45.7, 1.35, 39.4], [-48.4, 1.1, 42.9], [-52, 0.95, 43.6], [-55.6, 1.05, 42.7], [-58.6, 1.2, 39.8], [-58.9, 1.0, 36.8], [-57.8, 0.45, 35.2], [HERON.land[0], 0, HERON.land[1]]].map((p) => new T.Vector3(p[0], p[1], p[2]));
   const P = new T.CatmullRomCurve3(C, false, 'centripetal').getSpacedPoints(64).map((v) => [v.x, Math.max(0, v.y), v.z]); P[0][1] = 0; P[P.length - 1][1] = 0; return to ? P : P.reverse();
 }
 const HERON_SEAT = 0.98;
@@ -13643,8 +14487,8 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
     const r = 0.17 + R(k, 4) * 0.17; heronSmallPad(W, x, z, r, 8200 + k); if (R(k, 5) > 0.52) heronBloom(W, R(k, 6) > 0.5 ? 'pink' : 'white', 0.75 + R(k, 7) * 0.25, 0.2 + R(k, 8) * 0.1, x + 0.03, -0.4, z, 8300 + k * 60); }
   heronMesh(W, g, false);
   /* the rim: cattails standing in the shallows and on the banks, sedge and little flowers on the grass, mossy stones */
-  const clear = (x, z, r) => [HERON.ring1, HERON.land, [tx, tz + 1.1], [-35.3, 38.3], [-35.3, 39.15]].every((p) => Math.hypot(x - p[0], z - p[1]) > (r || 0.9)) && HERON.pads.every((p) => Math.hypot(x - p[0], z - p[1]) > p[2] + 0.35) && HERON_REEDS.every((p) => Math.hypot(x - p[0], z - p[1]) > 0.9);
-  n = 0; for (let k = 0; k < 700 && n < 64; k++) { const x = -34.3 + R(k, 11) * 12.6, z = 32.4 + R(k, 12) * 10, d = gSdf(x, z); if (d > 0.22 || d < -0.5 || !clear(x, z)) continue; if (d > -0.12 && z < 34.4 && Math.abs(x - tx) < 1.6) continue; n++; heronCattail(L, x, z, 8500 + k * 3, 2 + Math.floor(R(k, 13) * 3)); }
+  const clear = (x, z, r) => [HERON.ring1, HERON.land, [tx, tz + 1.1], [-47.3, 38.3], [-47.3, 39.15]].every((p) => Math.hypot(x - p[0], z - p[1]) > (r || 0.9)) && HERON.pads.every((p) => Math.hypot(x - p[0], z - p[1]) > p[2] + 0.35) && HERON_REEDS.every((p) => Math.hypot(x - p[0], z - p[1]) > 0.9);
+  n = 0; for (let k = 0; k < 700 && n < 64; k++) { const x = -58.3 + R(k, 11) * 12.6, z = 32.4 + R(k, 12) * 10, d = gSdf(x, z); if (d > 0.22 || d < -0.5 || !clear(x, z)) continue; if (d > -0.12 && z < 34.4 && Math.abs(x - tx) < 1.6) continue; n++; heronCattail(L, x, z, 8500 + k * 3, 2 + Math.floor(R(k, 13) * 3)); }
   for (let k = 0; k < 150; k++) { const x = -34 + R(k, 21) * 12, z = 32.6 + R(k, 22) * 9.4; if (gSdf(x, z) > -0.3 || !clear(x, z, 0.6) || Math.hypot(x - tx, z - tz) < 1.5) continue; heronSedge(L, x, z, 8900 + k * 5, k % 4 ? '#4f8a45' : '#6aa04e');
     if (k % 5 === 0) { const h = 0.2 + R(k, 23) * 0.12; q = new T.CylinderGeometry(0.012, 0.015, h, 3); q.translate(x + 0.2, h / 2, z + 0.1); L.push(fac(q, '#5d8a48', 9000)); q = ico(0.06, 0, 9001 + k); q.scale(1, 0.55, 1); q.translate(x + 0.2, h + 0.02, z + 0.1); L.push(fac(q, () => new T.Color(['#fff6e4', '#f6c1d0', '#ffe07a'][k % 3]), 9001 + k)); } }
   [[-30.2, 35.3, 0.3], [-29.3, 35.75, 0.26], [-26.6, 35.9, 0.3], [-25.4, 35.2, 0.24], [-31.9, 36.6, 0.28], [-24.2, 36.9, 0.3], [-32.9, 36.2, 0.4], [-23.0, 36.4, 0.36], [-33.1, 39.6, 0.3], [-24.4, 40.1, 0.26], [-26.0, 34.0, 0.34], [-30.3, 33.9, 0.3]].forEach(([x, z, r], k) => { q = ico(r, 1, 9100 + k, r * 0.14); q.scale(1.25, 0.5, 1); q.rotateY(R(k, 31) * 6); q.translate(x, r * 0.12, z); L.push(fac(q, (cx, cy, cz, i) => (cy > r * 0.3 && hash(i, 9100 + k) > 0.45 ? tone('#7f9a5e', i, 0.4) : shadeY('#9a968a', cy, 0, r * 0.5, i + k, 0.4)), 9100 + k)); });
@@ -13663,11 +14507,11 @@ SECRET_FILL.r5 = function heronFill(A, fresh) {
   for (let k = 0; k < 5; k++) { q = new T.RingGeometry(0.86, 1, 28); q.rotateX(-Math.PI / 2); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#f2fff6', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; sc.add(m); HR.rip.push({ m, t: 9 }); }
   /* reeds to gather, and a chest on the east arm */
   HERON_REEDS.forEach(([x, z], k) => { const nd = makeNode('reeds', x, z, 9400 + k); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } });
-  if (!state.isle.chests.r5) makeChest(-35.3, 38.3, { coin: 45, reed: 4, pearl: 1 }, 'r5');
+  if (!state.isle.chests.r5) makeChest(-47.3, 38.3, { coin: 45, reed: 4, pearl: 1 }, 'r5');
   nightLamp(tx, tz + 1.5, 9.5); GR.t = 0;
   if (fresh) { tree.scale.setScalar(0.01); HR.grow = 0.001; HR.pan = Math.max(HR.pan, 0.001); HR.frogs.forEach((f) => { f.hop = 0.6 + f.s * 0.2; }); }
 };
-const HERON_REEDS = [[-44.7, 38.5], [-44.4, 40.5], [-35.2, 34.9], [-35.5, 40.9]], HERON_LILY = [HERON.tree[0] + 0.05, HERON.tree[1] + 1.0];
+const HERON_REEDS = [[-56.7, 38.5], [-56.4, 40.5], [-47.2, 34.9], [-47.5, 40.9]], HERON_LILY = [HERON.tree[0] + 0.05, HERON.tree[1] + 1.0];
 function heronLilySet(o) { if (Math.abs(o - HR.lilyO) < 0.004) return; HR.lilyO = o; const L = []; heronBloom(L, 'moon', o, 0.8, HERON_LILY[0], 0.06, HERON_LILY[1], 9320); if (o > 0.6) L.forEach((p) => { const c = p.attributes.color; for (let i = 0; i < c.count; i++) c.setXYZ(i, c.getX(i) * 1.0, c.getY(i) * 0.93, c.getZ(i) * 0.72); }); const old = HR.lily.geometry; HR.lily.geometry = heronFlat(L); old.dispose(); }
 function heronRipple(x, z, s) { const r = HR.rip.find((q) => q.t > 1) || HR.rip[0]; if (!r) return; r.t = 0; r.s = s || 1; r.m.position.set(x, -0.33, z); r.m.visible = true; }
 /* a frog sings its note: the croak, and a bell over it so the tune can be heard */
@@ -13772,9 +14616,9 @@ function heronStep(dt) {
   heronMarshStep(dt);
   if (!HAS.r5) return;
   /* the marsh's south bank ends in a drop now: not to its very edge */
-  if (!SC.ride && !HR.busy && p.x > -46.2 && p.x < -33.8 && p.z > 29.76 && p.z <= 30.05) p.z = 29.76;
+  if (!SC.ride && !HR.busy && p.x > -58.2 && p.x < -45.8 && p.z > 29.76 && p.z <= 30.05) p.z = 29.76;
   if (!HR.g) return;
-  const near = side === 1 || Math.hypot(p.x + 40, p.z - 36) < 16;
+  const near = side === 1 || Math.hypot(p.x + 52, p.z - 36) < 16;
   /* out on a pad Pip stands lower, at the water */
   if (side && !SC.ride && !HR.busy) { const d = gSdf(p.x, p.z), pd = HERON.pads.reduce((m, q) => Math.min(m, Math.hypot(p.x - q[0], p.z - q[1]) - q[2]), 9), w = sstep(-0.2, 0.1, pd), y = HERON_Y * sstep(-0.12, 0.26, d) - 0.33 * w * sstep(-0.12, 0.26, d); p.y = y; /* off the pads, in the bay's shallows, Pip wades a little deeper */ if (d > 0.2) { if (!HR.wet) { HR.wet = 1; heronRipple(p.x, p.z, 0.9); Snd.play('pop', { gain: 0.16, f: 300 }, 0, 250); } } else HR.wet = 0; }
   HR.rip.forEach((r) => { if (r.t > 1) { r.m.visible = false; return; } r.t += dt * 1.1; r.m.scale.setScalar(r.s * (0.5 + r.t * 1.1)); r.m.material.opacity = 0.5 * (1 - r.t); });
@@ -16593,7 +17437,7 @@ function propKennel(g) {
      the stairs to the cave, the boat to the farm;
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
-const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -73, z0: -65, w: 134, h: 114 }; /* 2026-12-13: bigger, the islands moved out west and north */
+const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -85, z0: -77, w: 146, h: 126 }; /* 2026-12-13: bigger, the islands moved out west and north (twice: areas-3, then areas-4) */
 const MAP_COL = { mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
 const MAP_RES = { mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
@@ -16952,7 +17796,7 @@ function packInit() {
    is nothing left to buy there. (The smith's anvil and the baker's oven already work this way.) */
 const SPT = { list: [], t: 0, tex: {} };
 function spotNear(x, z, r) { if (Math.hypot(SPOT_AT.gear[0] - 0.75 - x, SPOT_AT.gear[1] - 0.75 - z) < r * 0.6 + 0.5) return true; return Object.keys(SPOT_AT).some((k) => Math.hypot(SPOT_AT[k][0] - x, SPOT_AT[k][1] - z) < r * 0.6); }
-function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
+function spotKeys(id) { const pk = plotSpotKeys(id) || mkSpotKeys(id) || homeSpotKeys(id) || townSpotKeys(id) || petHomeSpotKeys(id) || fieldSpotKeys(id); if (pk) return pk; const ck = campSpotKeys(id); if (ck) return ck; /* the camp's own rings on a new island (camp.js) */ if (TOOL_FORGE[id]) return forgeKeys().indexOf(id) >= 0 ? [id] : []; if (HAM_KEY[id]) return mons()[HAM_KEY[id]] && HAM.v[HAM_KEY[id]] && bldLv(id) < BLD[id].max ? [id] : []; return id === 'gear' ? Object.keys(GEAR).filter((k) => !gearHas(k) && !GEAR[k].found && state.isle.seen && state.isle.seen[k]) : (bldLv(id) < BLD[id].max ? [id] : []); }
 // One cached texture per picture and readiness state. Only the glass is translucent.
 function spotTex(pic, can) {
   const key = pic + (can ? '!' : '');
@@ -17042,7 +17886,8 @@ function spotInit() {
   spotSync();
 }
 function spotSync() {
-  SPT.list.forEach((S) => { S.keys = spotKeys(S.id); const on = S.keys.length > 0; S.ring.visible = S.sp.visible = on; if (!on) return;
+  SPT.list.forEach((S) => { const at = SPOT_AT[S.id]; if (at && (at[0] !== S.x || at[1] !== S.z)) { S.x = at[0]; S.z = at[1]; S.ring.position.set(S.x, 0.035, S.z); S.sp.position.x = S.x; S.sp.position.z = S.z; } /* a house moved to a plot (lots.js) */
+    S.keys = spotKeys(S.id); const on = S.keys.length > 0; S.ring.visible = S.sp.visible = on; if (!on) return;
     S.k = S.keys.find(bldCan) || S.keys[0]; S.can = bldCan(S.k); const tex = spotTex(BLD[S.k].pic[bldLv(S.k) + 1], S.can); if (S.sp.material.map !== tex) { S.sp.material.map = tex; S.sp.material.needsUpdate = true; } });
 }
 function spotStep(dt) {
@@ -17380,7 +18225,7 @@ function showBuild() {
   Object.keys(LP.mon).forEach((id) => { const S = LOOP_SITES[id]; SH.here.push({ name: { harbor: 'Harbour', windmill: 'Windmill', lighthouse: 'Lighthouse', tower: 'Star tower' }[id], x: S.x + S.sx, z: S.z + S.sz + 1.2, tris: showTris(LP.mon[id].g), grp: 'In their real place' }); });
   SH.here.push({ name: 'Camp', x: 0.8, z: 1.4, tris: 0, grp: 'In their real place' }, { name: 'Smithy street', x: 13.5, z: 1.4, tris: 0, grp: 'In their real place' }, { name: 'Village green', x: 7.5, z: 10, tris: 0, grp: 'In their real place' },
     { name: 'Bakery street', x: 0.6, z: 16.2, tris: 0, grp: 'In their real place' }, { name: 'Friends street', x: 13.5, z: 8.6, tris: 0, grp: 'In their real place' }, { name: 'Farm boat dock', x: FERRY.x + 1, z: FERRY.z + 0.8, tris: 0, grp: 'In their real place' },
-    { name: 'Bridge to the meadow', x: 0.9, z: -5.2, tris: 0, grp: 'In their real place' }, { name: 'Stone island', x: -39, z: -14, tris: 0, grp: 'In their real place' }, { name: 'Winter island', x: 27, z: -30, tris: 0, grp: 'In their real place' });
+    { name: 'Bridge to the meadow', x: 0.9, z: -5.2, tris: 0, grp: 'In their real place' }, { name: 'Stone island', x: -51, z: -38, tris: 0, grp: 'In their real place' }, { name: 'Winter island', x: 27, z: -42, tris: 0, grp: 'In their real place' });
   SH.here.unshift({ name: 'Mine: stair cut (home)', x: ENTR.pit.x, z: ENTR.pit.z1 + 1.6, tris: showTris(EN.g), grp: 'In their real place' });
   if (EN.mounds[0]) SH.here.unshift({ name: 'Mine: boulder mouth (stone island)', x: EN.mounds[0].x, z: EN.mounds[0].z + 3.2, tris: showTris(EN.mounds[0].g), grp: 'In their real place' });
   const at = window.PIPS_SHOW_AT; /* a test page may start Pip somewhere else: [x, z] */
@@ -19690,13 +20535,13 @@ function campKeys() {
   if (bldLv('tent') >= 1 && bldLv('stump') < 1) L.push('stump');
   if (bldLv('stump') >= 1) L.push('fire');
   if (bldLv('fire') >= 1 && bldLv('crate') < 1) L.push('crate');
-  if (bldLv('crate') >= 1 && campDog() && HAS.h5) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
+  if (bldLv('crate') >= 1 && campDog() && HAS.h9) L.push(bldLv('kennel') >= 1 ? 'dog' : 'kennel');
   return L;
 }
 /* the rope rings in the camp (spots.js): null = not a camp ring, the usual rule */
 function campSpotKeys(id) {
   if (id === 'gear' && !HAS.h1) return []; /* the gear bench stands by the smithy (h1) */
-  if (id === 'dog' && !HAS.h5) return []; /* the kennel is in the north wood (h5) */
+  if (id === 'dog' && !HAS.h9) return []; /* the kennel is in the north wood (h9; it was h5 before the home grew to 4 x 4) */
   if (!campOn()) return null;
   const lv = bldLv;
   if (id === 'tent') return lv('tent') < BLD.tent.max ? ['tent'] : [];
@@ -19730,7 +20575,7 @@ function campSync() {
   campFlame.g.visible = fire; CAMP.art.forEach((m) => { m.visible = fire; });
   [TENT_RING.pad, TENT_RING.glow].forEach((m) => { m.visible = tent; });
   storeG.g.visible = campShow('crate');
-  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel') && !!HAS.h5;
+  if (CAMP.kennel) CAMP.kennel.visible = campShow('kennel') && !!HAS.h9;
   if (SPT.bench) SPT.bench.visible = campShow('crate') && !!HAS.h1;
   if (LOOK.barrow) LOOK.barrow.visible = !!HAS.h2;
   LOOK.camp.visible = campShow('crate'); /* the chopping block, the barrels and the wheelbarrow of flowers */
@@ -19939,6 +20784,148 @@ function plotStep(dt) {
       burst(x, 0.8, z, 8); Snd.play('pop', { gain: 0.45, f: 600 }); Snd.play('sparkle', { gain: 0.35 }, 0.1); } });
 }
 ISLE_STEPS.push(plotStep);
+/* ---------- the farm fields (Leon 2026-12-13 evening, step 5 of "your own village and a big farm": "a lot bigger
+   piece of the island for farming, more akin to stardew") ----------
+   Each farm field (hf1, hf2, hf3: 12 x 12 m, bought by their signs) is ploughed into four long rows of soil the moment
+   it is Pip's. A rope ring at the east end of each row offers seeds, one picture card per crop:
+     carrots (ready after one sleep), berry bushes (two), sunflowers (two, once the Meadow is open) and pumpkins (three,
+     once the Marsh is open).
+   The plants grow a stage every sleep (tierWake -> fieldWake): sprout, leafy, ripe. A ripe row wears a picture bubble;
+   Pip picks it plant by plant just by walking along the row, and what it gives flies to the counters. Then the row is
+   empty again and its ring offers seeds. Saved as state.isle.fields[n] = { kind, age, got } (got: plants picked, bits). */
+const FIELD_IDS = ['hf1', 'hf2', 'hf3'], FIELD_ROWS = 4, FIELD_N = 8, FIELD_GAP = 1.25;
+const CROP = {
+  carrot: { days: 1, cost: { berry: 3 }, give: ['coin', 1], ok: () => true },
+  bush: { days: 2, cost: { berry: 4, log: 2 }, give: ['berry', 2], ok: () => true },
+  sunflower: { days: 2, cost: { coin: 4, berry: 2 }, give: ['coin', 2], ok: () => !!HAS.m0 },
+  pumpkin: { days: 3, cost: { coin: 6, berry: 4 }, give: ['coin', 3], ok: () => !!HAS.r0 }
+};
+/* the rows: n = field index * 4 + row; each row runs west to east, its ring at the east end */
+const FROWS = [];
+FIELD_IDS.forEach((fid, f) => { const A = AREA_BY[fid]; for (let r = 0; r < FIELD_ROWS; r++) { const z = A.cz - 4.5 + r * 3, x0 = A.cx - 4.4, x1 = x0 + (FIELD_N - 1) * FIELD_GAP, n = f * FIELD_ROWS + r;
+  FROWS.push({ n, fid, z, x0, x1 }); SPOT_AT['row' + n] = [x1 + 1.35, z];
+  Object.keys(CROP).forEach((k) => { BLD['row' + n + k] = { max: 1, cost: [null, CROP[k].cost], pic: [null, k], zero: true, field: { n, kind: k } }; }); } });
+const FLD = { soil: {}, rows: {}, sp: {}, t: 0 };
+const fieldS = () => state.isle.fields || (state.isle.fields = {});
+/* nothing grows back on the rows (isle.js areaClear asks ISLE_KEEPS) */
+const fieldIn = (fid, x, z) => { const A = AREA_BY[fid]; return Math.abs(x - A.cx) < 5.8 && Math.abs(z - A.cz) < 5.8; }; /* the whole field is kept clear: rows and the walks between them */
+ISLE_KEEPS.push((a, x, z) => FIELD_IDS.indexOf(a.id) >= 0 && fieldIn(a.id, x, z));
+/* the cards in a row's ring (spots.js); null = not a row */
+function fieldSpotKeys(id) {
+  if (!/^row\d+$/.test(id)) return null; const R = FROWS[+id.slice(3)]; if (!R || !HAS[R.fid] || fieldS()[R.n]) return [];
+  return Object.keys(CROP).filter((k) => CROP[k].ok()).map((k) => 'row' + R.n + k);
+}
+/* seeds were bought (build.js bldUp): the row is sown */
+function fieldSown(k) {
+  const F = BLD[k].field; fieldS()[F.n] = { kind: F.kind, age: 0, got: 0 }; save(); fieldRow(F.n); const R = FROWS[F.n];
+  for (let i = 0; i < FIELD_N; i++) setTimeout(() => burst(R.x0 + i * FIELD_GAP, 0.3, R.z, 3), i * 60); Snd.play('pop', { gain: 0.4, f: 520 });
+}
+/* a sleep: everything grows a stage */
+function fieldWake() { const S = fieldS(); Object.keys(S).forEach((n) => { S[n].age = Math.min(CROP[S[n].kind].days, S[n].age + 1); }); Object.keys(FLD.rows).forEach((n) => fieldRow(+n)); }
+const fieldRipe = (S) => !!S && S.age >= CROP[S.kind].days;
+/* ---- the meshes: ploughed soil for an owned field, and each row's plants at their stage ---- */
+function fieldSoil(fid) {
+  if (FLD.soil[fid]) return; const L = []; let q;
+  FROWS.filter((R) => R.fid === fid).forEach((R) => { const len = R.x1 - R.x0 + 1.2, cx = (R.x0 + R.x1) / 2;
+    q = new T.BoxGeometry(len, 0.08, 1.0, Math.round(len * 2), 1, 2); q.translate(cx, 0.04, R.z); L.push(fac(q, (x, y, z, i) => tone(i % 5 ? '#6b4a3c' : '#5d3f33', i, 0.3), 3900 + R.n));
+    for (let s = -1; s <= 1; s += 2) { q = new T.BoxGeometry(len, 0.05, 0.12); q.translate(cx, 0.09, R.z + s * 0.32); L.push(fac(q, (x, y, z, i) => tone('#7a5644', i, 0.3), 3920 + R.n)); } /* furrow ridges */
+    lookFoot(cx, R.z, len / 2 + 0.2, 0.7); });
+  const g = new T.Group(); sc.add(g); merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); FLD.soil[fid] = g;
+  for (let k = nodes.length - 1; k >= 0; k--) { const n = nodes[k]; if (fieldIn(fid, n.x, n.z)) { sc.remove(n.g); nodes.splice(k, 1); } }
+}
+function fieldPlant(L, kind, st, x, z, seed) {
+  let q; const leaf = (r, y, c) => { q = ico(r, 1, seed, 0.04); q.scale(1, 0.7, 1); q.translate(x, y, z); L.push(fac(q, (cx, cy, cz, i) => tone(c, i, 0.35), seed)); };
+  if (st === 0) { for (let k = 0; k < 3; k++) { q = new T.ConeGeometry(0.04, 0.2, 4); q.rotateZ((k - 1) * 0.4); q.translate(x + (k - 1) * 0.05, 0.16, z); L.push(fac(q, '#6fae4a', seed + k)); } return; }
+  if (kind === 'carrot') { for (let k = 0; k < 5; k++) { q = new T.ConeGeometry(0.05, 0.42, 4); q.rotateZ((k - 2) * 0.3); q.translate(x + (k - 2) * 0.05, 0.28, z); L.push(fac(q, '#5d9a3a', seed + k)); }
+    if (st >= 2) { q = new T.ConeGeometry(0.09, 0.3, 7); q.rotateX(Math.PI); q.translate(x, 0.1, z); L.push(fac(q, '#ee8a2c', seed + 9)); } }
+  if (kind === 'bush') { leaf(st >= 2 ? 0.32 : 0.22, st >= 2 ? 0.3 : 0.2, '#4f8a3a');
+    if (st >= 2) for (let b = 0; b < 6; b++) { const a = b / 6 * 6.283; q = ico(0.06, 1, seed + b); q.translate(x + Math.cos(a) * 0.24, 0.34 + Math.sin(b * 2.1) * 0.1, z + Math.sin(a) * 0.24); L.push(fac(q, '#d6406a', seed + b)); } }
+  if (kind === 'sunflower') { const h = st >= 2 ? 1.25 : 0.6; q = new T.CylinderGeometry(0.03, 0.04, h, 5); q.translate(x, h / 2, z); L.push(fac(q, '#4f7d34', seed));
+    [0.3, 0.55].forEach((y, k) => { q = ico(0.1, 0, seed + k); q.scale(1.6, 0.3, 0.8); q.translate(x + (k ? 0.1 : -0.1), y * h, z); L.push(fac(q, '#5d9a3a', seed + 2 + k)); });
+    if (st >= 2) { q = new T.CylinderGeometry(0.22, 0.22, 0.05, 12); q.rotateX(Math.PI / 2 - 0.4); q.translate(x, h, z + 0.05); L.push(fac(q, '#f6c42a', seed + 5)); q = new T.CylinderGeometry(0.11, 0.11, 0.06, 10); q.rotateX(Math.PI / 2 - 0.4); q.translate(x, h, z + 0.08); L.push(fac(q, '#6e4426', seed + 6)); } }
+  if (kind === 'pumpkin') { for (let k = 0; k < 3; k++) { q = ico(0.14, 0, seed + k); q.scale(1.3, 0.35, 1.3); q.translate(x + (k - 1) * 0.22, 0.1, z + (k % 2 ? 0.15 : -0.12)); L.push(fac(q, '#4f8a3a', seed + k)); }
+    if (st >= 2) { q = new T.SphereGeometry(0.26, 10, 7); q.scale(1.15, 0.8, 1.15); q.translate(x, 0.21, z); L.push(fac(q, (cx, cy, cz, i) => tone('#ee8a2c', i, 0.25), seed + 7)); q = new T.CylinderGeometry(0.03, 0.04, 0.12, 5); q.translate(x, 0.46, z); L.push(fac(q, '#6e4426', seed + 8)); } }
+}
+/* a row's plants: stage 0 sprouts, 1 leafy, 2 ripe; a picked plant is gone */
+function fieldRow(n) {
+  if (FLD.rows[n]) { sc.remove(FLD.rows[n]); delete FLD.rows[n]; } const S = fieldS()[n], R = FROWS[n]; if (!S || !HAS[R.fid]) return;
+  const C = CROP[S.kind], st = fieldRipe(S) ? 2 : S.age >= Math.ceil(C.days / 2) && S.age > 0 ? 1 : 0, L = [];
+  for (let i = 0; i < FIELD_N; i++) if (!(S.got & (1 << i))) fieldPlant(L, S.kind, st, R.x0 + i * FIELD_GAP, R.z, 3950 + n * 10 + i);
+  const g = new T.Group(); sc.add(g); if (L.length) merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); FLD.rows[n] = g;
+}
+function fieldStep(dt) {
+  if (!state.isle) return; const S = fieldS(), pp = pip.position;
+  FLD.t -= dt; if (FLD.t <= 0) { FLD.t = 0.5; FIELD_IDS.forEach((fid) => { if (HAS[fid] && !FLD.soil[fid]) { fieldSoil(fid); FROWS.forEach((R) => { if (R.fid === fid) fieldRow(R.n); }); } }); }
+  FROWS.forEach((R) => { const s = S[R.n], ripe = fieldRipe(s) && HAS[R.fid];
+    let sp = FLD.sp[R.n]; if (ripe && !sp) { sp = FLD.sp[R.n] = isleSprite(isleBubble(CROP[s.kind].give[0]), 0.75); sp.position.set(R.x1 + 1.35, 1.7, R.z); sc.add(sp); }
+    if (sp) { sp.visible = ripe; if (ripe) sp.position.y = 1.7 + (reduced ? 0 : Math.abs(Math.sin(time * 3 + R.n)) * 0.15); }
+    if (!ripe || enSleep || Math.abs(pp.z - R.z) > 0.8 || pp.x < R.x0 - 0.6 || pp.x > R.x1 + 0.6) return;
+    const i = Math.round((pp.x - R.x0) / FIELD_GAP); if (i < 0 || i >= FIELD_N || (s.got & (1 << i)) || Math.abs(pp.x - (R.x0 + i * FIELD_GAP)) > 0.55) return;
+    s.got |= 1 << i; const [t, c] = CROP[s.kind].give, x = R.x0 + i * FIELD_GAP; /* picked: it flies to its counter */
+    if (FINDS.indexOf(t) >= 0) { state.isle.store[t] = storeN(t) + c; invDirty = true; invWig(t); } else for (let k = 0; k < c; k++) setTimeout(() => invFly(t, new T.Vector3(x, 0.6, R.z)), k * 90);
+    burst(x, 0.5, R.z, 6); Snd.play('pop', { gain: 0.4, f: 560 + i * 40 });
+    if (s.got === (1 << FIELD_N) - 1) { delete S[R.n]; Object.keys(CROP).forEach((k) => { if (state.isle.bld) delete state.isle.bld['row' + R.n + k]; }); Snd.play('sparkle', { gain: 0.4 }); if (typeof xpGain === 'function') xpGain(4); }
+    save(); fieldRow(R.n); });
+}
+ISLE_STEPS.push(fieldStep);
+/* what a crop gives, in pictures: a moon per sleep it needs, then what each of the eight plants gives */
+function fieldEff(x, k) { const C = CROP[BLD[k].field.kind]; for (let d = 0; d < C.days; d++) isleIcon(x, 'moon', 18 + d * 20, 22, 0.42); isleIcon(x, C.give[0], 42, 62, 0.8); x.font = 'bold 24px sans-serif'; x.fillStyle = PAL.ink; x.fillText('x' + C.give[1] * FIELD_N, 56, 90); }
+ISLE_ICON.carrot = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.moveTo(-8, -6); x.lineTo(8, -6); x.lineTo(0, 22); x.closePath(); f('#ee8a2c'); [-6, 0, 6].forEach((a) => { x.beginPath(); x.moveTo(a * 0.5, -6); x.lineTo(a, -22); x.lineTo(a + 3, -8); x.closePath(); f('#5d9a3a'); }); };
+ISLE_ICON.bush = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.arc(0, 4, 16, 0, 7); f('#4f8a3a'); [[-7, 0], [6, -4], [2, 9], [-4, 10], [9, 6]].forEach(([a, b]) => { x.beginPath(); x.arc(a, b, 3.5, 0, 7); f('#d6406a'); }); };
+ISLE_ICON.sunflower = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.rect(-2, 2, 4, 20); f('#4f7d34'); for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283; x.beginPath(); x.ellipse(Math.cos(a) * 11, -6 + Math.sin(a) * 11, 6, 3, a, 0, 7); f('#f6c42a'); } x.beginPath(); x.arc(0, -6, 7, 0, 7); f('#6e4426'); };
+ISLE_ICON.pumpkin = (x) => { const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); }; x.beginPath(); x.ellipse(0, 6, 19, 14, 0, 0, 7); f('#ee8a2c'); x.beginPath(); x.ellipse(0, 6, 7, 14, 0, 0, 7); x.stroke(); x.beginPath(); x.rect(-2, -14, 5, 8); f('#6e4426'); };
+if (!ISLE_ICON.moon) ISLE_ICON.moon = (x) => { x.beginPath(); x.arc(0, 0, 18, 0.6, 5.7); x.arc(8, -2, 14, 5.3, 1.0, true); x.closePath(); x.fillStyle = '#f6e7a8'; x.fill(); x.stroke(); };
+/* ---------- Test states: isle.html?try=<state> (Leon 2026-12-14) ----------
+   "Give me the option to change different states of having different animals being ready to be placed first, so I can
+   quickly verify each state." A ?try link starts on its own save (pip-isle-try, rules.js), sets the island up as the
+   state says (the camp built, the whole home owned, plenty of materials, then who is waiting for a plot), saves and
+   reloads once, so what loads is an ordinary save. A small picker at the top switches state or starts it over. */
+const TRY_BASE = (I) => { Object.assign(I.bld, { tent: 1, fire: 1, crate: 1, kennel: 1, stump: 1 }); I.camp.dog = 1; I.camp.pets = {};
+  ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'h10', 'h11', 'h12'].forEach((id) => { I.areas[id] = 1; });
+  const F = folk(); F.smith = 3; F.baker = 3; Object.assign(I.tools, { pick: 1, bag: 1 });
+  Object.assign(I.store, { log: 400, stone: 300, berry: 150, coin: 400, crystal: 20, honey: 10 }); };
+const TRY_WAIT = (ids) => { const F = folk(); ids.forEach((id) => { F[id] = 2; }); };
+const TRY_PETS = (ks) => { const P = state.isle.camp.pets; ks.forEach((k) => { P[k] = 1; }); };
+const TRY_STATES = [
+  ['start', 'Brand new island (empty beach)', null],
+  ['mason', 'Friend: mason (fox) waits for a plot', () => TRY_WAIT(['mason'])],
+  ['friends', 'Three friends wait (mason, knitter, miner)', () => TRY_WAIT(['mason', 'knitter', 'miner'])],
+  ['cat', 'Pet: cat found, waits for a home', () => TRY_PETS(['cat'])],
+  ['wolf', 'Pet: wolf found, waits for a den', () => TRY_PETS(['wolf'])],
+  ['bear', 'Pet: bear found, waits for a home', () => TRY_PETS(['bear'])],
+  ['pets', 'All three pets wait (cat, wolf, bear)', () => TRY_PETS(['cat', 'wolf', 'bear'])],
+  ['mixed', 'Friend + pets wait (friends go first)', () => { TRY_WAIT(['knitter']); TRY_PETS(['cat', 'bear']); }],
+  ['homes', 'Friends housed: home and town upgrades', () => { const F = folk(); ['knitter', 'fisher'].forEach((id) => { F[id] = 3; }); }],
+  ['farm', 'Farm fields owned, ready to sow', () => { ['hf1', 'hf2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; }); }],
+  ['decor', 'Decor on plots (buy at the town ring)', () => { ['hf1', 'hf2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; }); }],
+  ['ending', 'After the ending: everything free', () => { const F = folk(); Object.keys(LOOP_FOLK).forEach((id) => { F[id] = 3; }); Object.keys(LOOP_MON).forEach((m) => { mons()[m] = 1; }); ['hf1', 'hf2', 'hf3'].forEach((id) => { state.isle.areas[id] = 1; }); }]
+];
+const TRY = { t: 0, ui: null };
+function tryStep() {
+  if (!ISLE_TRY) return;
+  if (!TRY.ui) tryUi();
+  if (state.isle.tryAs === ISLE_TRY || TRY.t < 0) return;
+  if ((TRY.t += 1) < 20) return; /* a few frames in, so the island and its friends exist */
+  TRY.t = -1; const S = TRY_STATES.find((q) => q[0] === ISLE_TRY);
+  if (S && S[2]) { TRY_BASE(state.isle); S[2](); }
+  state.isle.tryAs = ISLE_TRY; save();
+  location.reload();
+}
+function tryUi() {
+  const d = TRY.ui = document.createElement('div');
+  d.style.cssText = 'position:fixed;bottom:10px;left:10px;z-index:9999;background:rgba(40,30,20,.82);color:#fff;font:13px system-ui,sans-serif;padding:6px 8px;border-radius:10px;display:flex;gap:6px;align-items:center';
+  const sel = document.createElement('select'); sel.style.cssText = 'font:13px system-ui,sans-serif;max-width:62vw';
+  TRY_STATES.forEach(([k, label]) => { const o = document.createElement('option'); o.value = k; o.textContent = label; if (k === ISLE_TRY) o.selected = true; sel.appendChild(o); });
+  sel.onchange = () => { tryGo(sel.value); };
+  const again = document.createElement('button'); again.textContent = 'Start over'; again.style.cssText = 'font:13px system-ui,sans-serif;background:#f3e3c3;color:#3a2a1a;border:0;border-radius:6px;padding:3px 8px';
+  again.onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} tryGo(ISLE_TRY); };
+  ['pointerdown', 'touchstart', 'mousedown', 'keydown'].forEach((ev) => d.addEventListener(ev, (e) => e.stopPropagation()));
+  d.append('Test state', sel, again); document.body.appendChild(d);
+}
+/* a ?try link goes to the same address with the new state; a published page (PIPS_TRY) keeps it in localStorage and reloads */
+function tryGo(k) { try { localStorage.setItem('pip-isle-try-as', k); } catch (e) {}
+  if (/[?&]try=/.test(location.search)) location.replace(location.pathname + location.search.replace(/([?&]try=)[a-z0-9]+/, '$1' + k)); else location.reload(); }
+ISLE_STEPS.push(tryStep);
 /* ---------- market day (Leon 2026-12-13: piles of wood and stone with nothing to spend them on; a 5-6 hour game) ----------
    A stall on the village green (h3). Every seventh morning it opens: a striped awning, baskets, and a trader's cards
    in its rope ring that swap a heap of spare things for coins (logs, stones, berries, honey, flowers' coins come from

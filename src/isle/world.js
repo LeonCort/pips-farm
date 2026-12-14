@@ -20,7 +20,7 @@ function houseStep() {}
 function boatStep() {}
 function bedStep() {}
 function storeStep() {} /* the engine hangs its own per-frame work on this one (gfx.js) */
-function buyCam() { return false; }
+function buyCam(dt) { return typeof planCam === 'function' && planCam(dt); } /* the overhead plan view (plan.js) */
 function routeStop() {}
 /* the pet is always outside with Pip on the island (engine/dog.js asks) */
 function petPlace() { return { home: false, away: false, nap: campNap(), goal: dogGoal(), door: () => [pip.position.x - 1, pip.position.z - 0.8] }; }

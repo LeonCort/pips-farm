@@ -12,7 +12,7 @@ const { chromium } = require('playwright'); const path = require('path'); const 
   const J = async (s) => JSON.parse(await p.evaluate((src) => window.__farmTest.isle().run(src), 'JSON.stringify(' + s + ')'));
   const run = (s) => p.evaluate((src) => window.__farmTest.isle().run(src), s);
   let r = await J(`({ keys: spotKeys('lot0'), fence: !!PLOT.fence && PLOT.fence.visible })`); if (r.keys.length || r.fence) bad.push('the plot shows before h4: ' + JSON.stringify(r));
-  await run(`(() => { delete state.isle.camp; ['h4', 'h5'].forEach((id) => { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); }); Object.assign(state.isle.store, { log: 60, berry: 30, stone: 20, honey: 3 }); })()`); await p.waitForTimeout(800);
+  await run(`(() => { delete state.isle.camp; ['h11', 'h4', 'h9'].forEach((id) => { state.isle.areas[id] = 1; areaMark(AREA_BY[id]); }); Object.assign(state.isle.store, { log: 60, berry: 30, stone: 20, honey: 3 }); })()`); await p.waitForTimeout(800);
   r = await J(`({ keys: spotKeys('lot0'), fence: PLOT.fence.visible })`); console.log('h4 owned:', JSON.stringify(r));
   if (!r.fence || r.keys.join() !== 'lot0bed,lot0flowers') bad.push('lot cards with h4 and no Meadow: ' + r.keys.join());
   await run(`bldUp('lot0bed')`); await p.waitForTimeout(600);
