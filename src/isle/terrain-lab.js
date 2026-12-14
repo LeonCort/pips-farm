@@ -639,7 +639,10 @@ function terrainLab() {
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
       if(meter.textContent!==label) meter.textContent=label;
     }
-    if(inland) inland.tick(p,q,cam,elapsed,dt);
+    if(inland){
+      inland.tick(p,q,cam,elapsed,dt);
+      inland.chamber.shade(p,cam,light,fill,rain);
+    }
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!gfxLow && !(valley && valley.cave.inside(p.x,p.z))&&!reduced;

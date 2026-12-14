@@ -175,7 +175,7 @@ function terrainStream(config=null){
       if(Math.abs(target-cover)<.005) cover=target;
       ghost.opacity=cover; roof.material=cover===1?solid:ghost;
       const alpha=behind ? .17:.86;
-      if(cave) gem.visible=within || (cave.approach(p.x,p.z) && Math.abs(p.x-x0)<1.1);
+      if(cave) gem.visible=age<1 && (within || (cave.approach(p.x,p.z) && Math.abs(p.x-x0)<1.1));
       sheet.material.opacity+=(alpha-sheet.material.opacity)*(reduced?1:1-Math.exp(-dt*12));
       glints.material.opacity=.62*sheet.material.opacity;
       if(!reduced) flow(time);

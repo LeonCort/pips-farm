@@ -44,11 +44,12 @@ function terrainHollow(cx,front){
     for(let i=0;i<26;i++){
       const angle=i*Math.PI*2/26, x=.27+2.94*Math.cos(angle),z=3.46+2.47*Math.sin(angle);
       if(z<1.98 && Math.abs(x)<1.42) continue;
-      const h=z<2.1?.53:1.04;
+      const h=z<2.1?.53:.87+.36*hash(i,6);
       for(let j=0;j<3;j++)
-        rock(walls,x,.45+j*h,z,.48+.17*hash(i,j),h*.84,.51,['#393552','#524566','#776077'][j]);
+        rock(walls,x+.16*Math.sin(i+j*4),.45+j*h,z+.19*hash(i,8+j),.47+.31*hash(i,j),h*(.69+.28*hash(i,j+1)),.58,['#393552','#524566','#776077'][j]);
       if(z>3.9){
-        const len=.21+.71*hash(i,6);
+        rock(walls,x,2.7+.21*Math.sin(i*4),z,.92,.44,.84,'#403651');
+        const len=.31+.76*hash(i,6);
         add(walls,new T.ConeGeometry(.16,len,6).rotateX(Math.PI)
           .translate(cx+x*.86,2.75-len*.5,front-z+.36),'#695772');
       }
@@ -57,6 +58,12 @@ function terrainHollow(cx,front){
     for(let i=0;i<11;i++){
       const x=-1.98+Math.min(i,5)*.37+.09*Math.sin(i*7), z=-.57+.068*i+.28*Math.max(0,i-5);
       rock(walls,x,at(cx+x,front-z)+.015,z,.21,.048,.15,i%2?'#d59d68':'#edd29b');
+    }
+    for(let i=0;i<31;i++){
+      const angle=i*2.39,x=.27+2.42*Math.cos(angle),z=3.46+1.93*Math.sin(angle);
+      if(z<2.22 || x>.51 && z<4.7) continue;
+      const r=.055+.21*hash(i,46);
+      rock(walls,x,.37,z,r,.79*r,r*1.14,i%3?'#443954':'#58627c');
     }
     for(let i=0;i<18;i++){
       const a=i*Math.PI/9;
@@ -71,6 +78,7 @@ function terrainHollow(cx,front){
     }
     islandMix(walls,'stone',scene);
     const crystals=islandMix(gems,'gemstone',scene);
+    crystals.material=islandTint('gemstone',{vertexColors:true,emissive:0x146e78});
     const roof=islandMix(lid,'stone',scene),solid=roof.material,fade=solid.clone();
     fade.onBeforeCompile=solid.onBeforeCompile;fade.customProgramCacheKey=solid.customProgramCacheKey;
     fade.transparent=true;fade.depthWrite=false;
@@ -81,6 +89,19 @@ function terrainHollow(cx,front){
     light.position.set(cx+.63,1.7,front-3.68);
     if(!gfxLow) scene.add(light);
     let open=0;
+    const dusk=new T.Color('#211c3e'),blue=new T.Color('#a9c8ff');
+    function shade(p,cam,light,fill,rain){
+      const amount= open*smooth(-.04,2.5,d(p.z));
+      const daylight=rain ? .47:1.22;
+      light.intensity=daylight*(1-.83*amount);
+      fill.intensity=(rain ? .96:.87)*(1-.36*amount);
+      fill.color.set(rain?'#c2dbfe':'#fffaff').lerp(blue,amount);
+      scene.fog.color.set(rain?'#a1c0cc':'#d4efeb').lerp(dusk,amount);
+      scene.background.copy(scene.fog.color);
+      const distance=cam.position.distanceTo(p);
+      scene.fog.near+=(distance+.6-scene.fog.near)*amount;
+      scene.fog.far+=(distance+5.25-scene.fog.far)*amount;
+    }
     function tick(p,dt){
       const target=inside(p.x,p.z)?1:approach(p.x,p.z)?smooth(-.81,-.12,d(p.z))*(1-smooth(.87,1.4,Math.abs(u(p.x)))):0;
       open+=(target-open)*(reduced?1:1-Math.exp(-dt*11));
@@ -88,7 +109,7 @@ function terrainHollow(cx,front){
       roof.visible=open<1;roof.material=open===0?solid:fade;fade.opacity=1-open;
       light.intensity=open*2.35;
     }
-    return {tick,roof,pond,crystals};
+    return {tick,shade,roof,pond,crystals};
   }
   return {inside,approach,edge,pool,carve,travel,build};
 }
