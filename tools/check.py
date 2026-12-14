@@ -50,6 +50,6 @@ for quality in ('low', 'full', 'ultra'):
     subprocess.run(['node', 'tests/island-coverage.js', quality, 'falls'], cwd=ROOT, check=True)
 
 print('River crossing variants', flush=True)
-for crossing in ('ford', 'bridge', 'deep'):
+for crossing in ('mixed', 'ford', 'bridge', 'deep'):
     for width in ('normal', 'wide'):
         subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'river', crossing, width], cwd=ROOT, check=True)

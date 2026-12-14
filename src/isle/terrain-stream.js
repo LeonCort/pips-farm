@@ -3,8 +3,20 @@
 function terrainStream(config=null){
   const start=-4.1, mouth=17, lip=-3.95, drop=-3.04, top=3.54;
   const center=z=>1.87+.28*Math.sin((z+3)*.65)-.066*Math.max(0,z+3);
-  const ford=z=>config && config.kind==='ford' ? 1-smooth(.83,1.44,Math.abs(z-config.station)):0;
-  const width=z=> (config ? (.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z):0)+.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
+  const crossings=config?config.crossings:[];
+  const shallows=crossings.filter(c=>c.type==='ford');
+  function ford(z){
+    let f=0;
+    for(const c of shallows) f=Math.max(f,1-smooth(.83,1.54,Math.abs(z-c.z)));
+    return f;
+  }
+  function width(z){
+    const base=.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
+    if(!config) return base;
+    const pool=config.mixed ? .62*(1-smooth(.3,2.4,Math.abs(z+1.65)))*smooth(-3.6,-2,z):0;
+    const reach=config.mixed ? .94*smooth(4.4,8,z):0;
+    return base+pool+reach+(.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z);
+  }
   const level=z=>.51-.017*(z-start)-.21*smooth(12,mouth,z);
   function bank(x,z){
     return Math.hypot(x-center(z),Math.min(0,z-start-.85))-width(z);
@@ -62,7 +74,7 @@ function terrainStream(config=null){
     for(let i=0;i<64;i++){
       const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
       const x=center(z)+side*(width(z)+.055);
-      if(config && config.kind!=='deep' && Math.abs(z-config.station)<1.25) continue;
+      if(crossings.some(c=>Math.abs(z-c.z)<1.25)) continue;
       if(z>14 || (side<0 && z<-.6 && z>-2)) continue;
       const r=.075+.147*hash(i,223), y=at(x,z);
       piece(stoneForm(r,854+i,true).scale(1,.75,1.3).translate(x,y,z),i%3?'#8f8372':'#b89f75','stone');
@@ -76,6 +88,7 @@ function terrainStream(config=null){
     function ribbon(rows,cols,fall){
       const geo=new T.PlaneGeometry(1,1,cols,rows), pos=geo.attributes.position;
       const colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+      const depth=new T.BufferAttribute(new Float32Array(pos.count),1);
       const c=new T.Color(),foam=new T.Color('#cff9ec');
       for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
         const a=i/cols*2-1,t=j/rows,k=j*(cols+1)+i;
@@ -88,12 +101,24 @@ function terrainStream(config=null){
           const z=start+t*(mouth-start);
           pos.setXYZ(k,center(z)+a*(width(z)+.11),level(z),z);
           c.set(config?'#076685':'#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
-          if(ford(z)>0) c.lerp(foam,.68*ford(z));
+          // Only transmittance changes at the ford. Keep the stream hue continuous.
+          const f=ford(z+.1*Math.sin(a*5+z));
+          depth.setX(k,1-.48*f);
         }
         colors.setXYZ(k,c.r,c.g,c.b);
       }
       geo.setAttribute('color',colors);geo.computeVertexNormals();
       const m=islandTint('water',{vertexColors:true,side:T.DoubleSide,transparent:fall,opacity:fall ? .86:1,depthWrite:!fall});
+      if(!fall && shallows.length){
+        geo.setAttribute('waterOpacity',depth);
+        m.transparent=true;
+        m.onBeforeCompile=sh=>{
+          sh.vertexShader='attribute float waterOpacity; varying float vWaterOpacity;\n'+sh.vertexShader
+            .replace('#include <begin_vertex>','#include <begin_vertex>\nvWaterOpacity=waterOpacity;');
+          sh.fragmentShader='varying float vWaterOpacity;\n'+sh.fragmentShader
+            .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=vWaterOpacity;');
+        };
+      }
       const mesh=new T.Mesh(geo,m);mesh.receiveShadow=!gfxLow;scene.add(mesh);return mesh;
     }
     const river=ribbon(config?160:100,8,false), sheet=ribbon(14,18,true);
@@ -151,5 +176,5 @@ function terrainStream(config=null){
     }
     return {tick,sheet,river,roof,found:()=>found};
   }
-  return {bank,bed,blocked,build,center,level,width};
+  return {bank,bed,blocked,build,center,level,width,ford};
 }

@@ -862,7 +862,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214103909">
+<meta name="app-ver" content="20261214105001">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -18376,7 +18376,7 @@ function islandPointLights(chunk) {
 }
 function islandShaders() {
   islandPointLights(T.ShaderChunk);
-  const turf={value:islandTurf()};
+  const turf=cinema.turf={value:islandTurf()};
   cinema.pigment.value=islandPigment();
   const chunk=T.ShaderChunk, build=T.Material.prototype.onBuild;
   // Reuse the prefiltered pigment octaves for moving cloud shade.
@@ -20418,8 +20418,20 @@ function terrainBridge(){
 function terrainStream(config=null){
   const start=-4.1, mouth=17, lip=-3.95, drop=-3.04, top=3.54;
   const center=z=>1.87+.28*Math.sin((z+3)*.65)-.066*Math.max(0,z+3);
-  const ford=z=>config && config.kind==='ford' ? 1-smooth(.83,1.44,Math.abs(z-config.station)):0;
-  const width=z=> (config ? (.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z):0)+.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
+  const crossings=config?config.crossings:[];
+  const shallows=crossings.filter(c=>c.type==='ford');
+  function ford(z){
+    let f=0;
+    for(const c of shallows) f=Math.max(f,1-smooth(.83,1.54,Math.abs(z-c.z)));
+    return f;
+  }
+  function width(z){
+    const base=.62+.095*Math.cos(z*1.14)+.17*(1-smooth(-3.3,-1,z))+.36*smooth(11,16,z);
+    if(!config) return base;
+    const pool=config.mixed ? .62*(1-smooth(.3,2.4,Math.abs(z+1.65)))*smooth(-3.6,-2,z):0;
+    const reach=config.mixed ? .94*smooth(4.4,8,z):0;
+    return base+pool+reach+(.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z);
+  }
   const level=z=>.51-.017*(z-start)-.21*smooth(12,mouth,z);
   function bank(x,z){
     return Math.hypot(x-center(z),Math.min(0,z-start-.85))-width(z);
@@ -20477,7 +20489,7 @@ function terrainStream(config=null){
     for(let i=0;i<64;i++){
       const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
       const x=center(z)+side*(width(z)+.055);
-      if(config && config.kind!=='deep' && Math.abs(z-config.station)<1.25) continue;
+      if(crossings.some(c=>Math.abs(z-c.z)<1.25)) continue;
       if(z>14 || (side<0 && z<-.6 && z>-2)) continue;
       const r=.075+.147*hash(i,223), y=at(x,z);
       piece(stoneForm(r,854+i,true).scale(1,.75,1.3).translate(x,y,z),i%3?'#8f8372':'#b89f75','stone');
@@ -20491,6 +20503,7 @@ function terrainStream(config=null){
     function ribbon(rows,cols,fall){
       const geo=new T.PlaneGeometry(1,1,cols,rows), pos=geo.attributes.position;
       const colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+      const depth=new T.BufferAttribute(new Float32Array(pos.count),1);
       const c=new T.Color(),foam=new T.Color('#cff9ec');
       for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++){
         const a=i/cols*2-1,t=j/rows,k=j*(cols+1)+i;
@@ -20503,12 +20516,24 @@ function terrainStream(config=null){
           const z=start+t*(mouth-start);
           pos.setXYZ(k,center(z)+a*(width(z)+.11),level(z),z);
           c.set(config?'#076685':'#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
-          if(ford(z)>0) c.lerp(foam,.68*ford(z));
+          // Only transmittance changes at the ford. Keep the stream hue continuous.
+          const f=ford(z+.1*Math.sin(a*5+z));
+          depth.setX(k,1-.48*f);
         }
         colors.setXYZ(k,c.r,c.g,c.b);
       }
       geo.setAttribute('color',colors);geo.computeVertexNormals();
       const m=islandTint('water',{vertexColors:true,side:T.DoubleSide,transparent:fall,opacity:fall ? .86:1,depthWrite:!fall});
+      if(!fall && shallows.length){
+        geo.setAttribute('waterOpacity',depth);
+        m.transparent=true;
+        m.onBeforeCompile=sh=>{
+          sh.vertexShader='attribute float waterOpacity; varying float vWaterOpacity;\n'+sh.vertexShader
+            .replace('#include <begin_vertex>','#include <begin_vertex>\nvWaterOpacity=waterOpacity;');
+          sh.fragmentShader='varying float vWaterOpacity;\n'+sh.fragmentShader
+            .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.a*=vWaterOpacity;');
+        };
+      }
       const mesh=new T.Mesh(geo,m);mesh.receiveShadow=!gfxLow;scene.add(mesh);return mesh;
     }
     const river=ribbon(config?160:100,8,false), sheet=ribbon(14,18,true);
@@ -20566,17 +20591,27 @@ function terrainStream(config=null){
     }
     return {tick,sheet,river,roof,found:()=>found};
   }
-  return {bank,bed,blocked,build,center,level,width};
+  return {bank,bed,blocked,build,center,level,width,ford};
 }
 /* Leon, 14 Dec. One channel, three crossing rules, two widths. Keep all
    distances in the river's own frame so rotating the view cannot change play. */
 function terrainRiver(params){
-  const kinds=['ford','bridge','deep'], sides=['north','east','south','west'];
-  const kind=kinds.includes(params.get('crossing'))?params.get('crossing'):'ford';
+  const kinds=['mixed','ford','bridge','deep'], sides=['north','east','south','west'];
+  const kind=kinds.includes(params.get('crossing'))?params.get('crossing'):'mixed';
   const broad=params.get('width')==='wide', station=3;
-  const config={kind,broad,station}, stream=terrainStream(config);
-  const mid=stream.center(station), half=stream.width(station)+.72;
-  const left=mid-half,right=mid+half,deck=kind==='bridge',ford=kind==='ford';
+  // Stations are measured downstream. Outside marked crossings the channel is deep.
+  const mixed=kind==='mixed', ford=mixed || kind==='ford', deck=mixed || kind==='bridge';
+  const bridgeZ=mixed?9:station;
+  const crossings=[];
+  if(ford) crossings.push({type:'ford',z:station});
+  if(deck) crossings.push({type:'bridge',z:bridgeZ});
+  const stream=terrainStream({crossings,broad,mixed});
+  function span(z){
+    const mid=stream.center(z),half=stream.width(z)+.72;
+    return {mid,half,left:mid-half,right:mid+half,station:z};
+  }
+  const {mid,left,right}=span(station), bridge=span(bridgeZ);
+  const aprons=crossings.map(c=>span(c.z));
   const source=stream.center(-3.04), edge=terrainEdge;
   // Cut a shelf into the foot of the ridge. Its crest continues upstream
   // behind the lip, and the eastern buttress carries the cantilever.
@@ -20591,27 +20626,32 @@ function terrainRiver(params){
   const field=terrainField(-22,-22,176,176,.25,(x,z)=>{
     const e=edge(x,z),fade=1-smooth(-5,-1,e);
     let y=.73-1.6*smooth(-2.2,1.3,e)+fade*(mountain(x,z)+.09*Math.sin(x*.9)*Math.cos(z*.75));
-    const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
-    y+=(.74-y)*apron;
+    for(const {station,half,mid} of aprons){
+      const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
+      y+=(.74-y)*apron;
+    }
     return stream.bed(x,z,y);
   });
   const points=[new T.Vector3(-.6,0,-.7),new T.Vector3(left-.83,0,station)];
   if(kind!=='deep') points.push(new T.Vector3(right+.86,0,station));
   else points.push(new T.Vector3(left-1.1,0,8));
+  if(mixed) points.push(new T.Vector3(bridge.right+.86,0,bridgeZ),new T.Vector3(bridge.left-.86,0,bridgeZ));
   function distance(x,z){
-    let d=segD(x,z,-.6,-.7,left-.83,station);
-    if(kind!=='deep') d=Math.min(d,segD(x,z,left-3.5,station,right+3.5,station));
-    else d=Math.min(d,segD(x,z,left-.83,station,left-1.1,8));
+    let d=Infinity;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      d=Math.min(d,segD(x,z,a.x,a.z,b.x,b.z));
+    }
     return d;
   }
-  function onDeck(x,z){return deck && Math.abs(z-station)<=.71 && x>=left && x<=right;}
+  function onDeck(x,z){return deck && Math.abs(z-bridgeZ)<=.71 && x>=bridge.left && x<=bridge.right;}
   function surface(x,z){return onDeck(x,z) ? .79:field.at(x,z);}
   function clear(x,z,u,v){
     const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.1));
     for(let i=1;i<=n;i++){
       const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
       if(edge(a,b)>-.65 || mountain(a,b)>.14) return false;
-      if(deck && a>=left && a<=right && Math.abs(b-station)<1.17 && !onDeck(a,b)) return false;
+      if(deck && a>=bridge.left && a<=bridge.right && Math.abs(b-bridgeZ)<1.17 && !onDeck(a,b)) return false;
       if(stream.blocked(a,b) && !onDeck(a,b)) return false;
     }
     return true;
@@ -20640,15 +20680,23 @@ function terrainRiver(params){
     }
     if(ford){
       // Alternating stones, low enough to wade between, break at the banks.
-      const n=Math.ceil((right-left)/.46);
+      // Smaller submerged gravel makes the depth legible through the surface.
+      for(let i=0;i<(gfxLow?16:56);i++){
+        const z=station+1.78*(hash(i,93)-.5),x=mid+(right-left-1.8)*(hash(i,62)-.5);
+        const r=.038+.075*hash(i,41);
+        piece(stoneForm(r,167+i,true).scale(1.3,.46,1).translate(x,field.at(x,z),z),
+          ['#9e8669','#646d63','#c3ab80'][i%3],'stone');
+      }
+      const n=Math.ceil((right-left)/.52);
       for(let i=0;i<=n;i++){
         const x=left+(right-left)*i/n,z=station+.18*Math.sin(i*2);
-        piece(stoneForm(.245,82+i,true).scale(1,.28,.84).translate(x,Math.max(field.at(x,z),stream.level(z))+.01,z),'#e7c591','stone');
+        piece(stoneForm(.18+.05*hash(i,77),82+i,true).scale(1,.32,.82).translate(x,Math.max(field.at(x,z),stream.level(z))+.01,z),['#ad936f','#927e6a','#b2a183'][i%3],'stone');
       }
     }
   }
   function buildDeck(scene){
     if(!deck) return null;
+    const {mid,left,right,half,station}=bridge;
     const parts=[];
     function add(g,color,coat='wood'){
       const i=parts.length;parts.push(fac(g,color,100+i));islandTag(parts,i,coat);
@@ -20669,10 +20717,57 @@ function terrainRiver(params){
     }
     return islandMix(parts,'wood',scene);
   }
-  const river={kind,broad,station,mid,left,right,deck,ford,surface,onDeck,buildDeck,dress,sides,kinds,
+  const river={kind,broad,bridge,station,mid,left,right,deck,ford,surface,onDeck,buildDeck,dress,sides,kinds,
     side:Math.max(0,sides.indexOf(params.get('side')))};
   return {river,stream,field,edge,points,distance,clear};
 }
+// The main island uses a flat road mask. Here the height mesh already
+// separates trail and lawn, so sample its meadow paint directly in world space.
+function terrainMeadowFinish(blade){
+  const m=islandScatterFinish('grass',blade?T.DoubleSide:T.FrontSide);
+  if(!islandCinema || !islandCoats) return m;
+  m.customProgramCacheKey=()=>blade?'valley-blades':'valley-turf';
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uPigment=cinema.pigment;
+    sh.uniforms.uTurf=cinema.turf;
+    sh.uniforms.uMeadowWind=meadowWind;
+    sh.vertexShader=meadowWave+'varying vec2 vPatch; varying float vBreeze;\n'+sh.vertexShader
+      .replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        vPatch=position.xz;
+        vBreeze=meadowCrest(vPatch);
+        ${blade?'transformed.x+=.09*vBreeze*color.b;':''}
+      `);
+    sh.fragmentShader=meadowSurface()+'uniform sampler2D uTurf; varying vec2 vPatch; varying float vBreeze;\n'+sh.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 paint=texture2D(uPigment,vPatch*.076).rgb;
+        float growth=meadowGrowth(paint);
+        float tuft=texture2D(uTurf,vPatch*.16+.027*(paint.rg-.5)).r-.502;
+        vec3 tint=meadowTint(growth)*(1.-.11*growth);
+        tint*=1.+tuft*vec3(.86,.64,.34)*(1.12-.45*growth);
+        diffuseColor.rgb*=tint*(1.+vBreeze*vec3(.32,.19,.055)*(.45+paint.g));
+      `);
+  };
+  return m;
+}
+
+function terrainPlants(scene,meadow){
+  const pose=new T.Object3D(), count=gfxLv===2?90:40;
+  for(const [name,finish] of [['flower','petal'],['fern','leaf'],['moss','moss'],['clover','leaf']]){
+    const mesh=new T.InstancedMesh(woodlandPlant(name),islandScatterFinish(finish,T.DoubleSide),count);
+    mesh.name=name;mesh.count=0;mesh.receiveShadow=true;mesh.frustumCulled=false;
+    const seed=name.charCodeAt(1)+name.length;
+    for(let i=0;i<count*3 && mesh.count<count;i++){
+      const z=hash(i,seed)*17-4;
+      const x=meadow.stream.center(z)+(i%2?1:-1)*(meadow.stream.width(z)+.54+5*Math.pow(hash(i,seed+20),2));
+      if(meadow.distance(x,z)<1.07 || meadow.edge(x,z)>-3 || meadow.stream.bank(x,z)<.49) continue;
+      woodlandPlace(mesh,pose,x,meadow.field.at(x,z),z,hash(i,54)*6.28,.68+.69*hash(i,89));
+    }
+    scene.add(mesh);
+  }
+}
+
 /* Leon, 2026-12-14. An isolated walk from a meadow camp to a summit.
    Reuse Island actors and finishes, but no unlocks, game clock or save handlers. */
 function terrainScene(meadow) {
@@ -20696,7 +20791,7 @@ function terrainScene(meadow) {
     pos.setXYZ(i,x,f.values[i],z);
     const e=edge(x,z), n=hash(i,57), t=distance(x,z)+.12*Math.sin(z*3)+.21*n;
     const path=1-smooth(.62,1.14,t), shore=smooth(-3.3,-1.7,e);
-    const pad=1-smooth(1.5,2.4,Math.hypot(x+1.6,z-8));
+    const pad=meadow.river?0:1-smooth(1.5,2.4,Math.hypot(x+1.6,z-8));
     c.copy(green).lerp(lime,.45+.25*Math.sin(x*.71+z*.54)+.18*Math.cos(z*1.2-x*.43));
     c.lerp(dirt,Math.max(path,pad)).lerp(sand,shore).multiplyScalar(.91+.12*n);
     if(meadow.span && z>-8 && Math.abs(meadow.wall(x,z))<1.12 && path<.25) c.lerp(sand,.38+.18*n);
@@ -20704,7 +20799,11 @@ function terrainScene(meadow) {
     const steep=meadow.span && (Math.abs(f.at(x+.32,z)-f.at(x-.32,z))>.68 ||
       Math.abs(f.at(x,z+.32)-f.at(x,z-.32))>.68);
     const bank=stream && stream.bank(x,z)<.28;
-    if(bank) c.lerp(sand,.76);
+    if(bank) {
+      c.lerp(sand,.76);
+      if(meadow.river && f.values[i]<stream.level(z))
+        c.set('#52796b').multiplyScalar(.66+.48*n);
+    }
     const rock=meadow.river ? (z<-4 && Math.abs(f.at(x,z+.24)-f.at(x,z-.24))>.42) : ledge && (steep || face(x,z)) && e<-2.2;
     if(rock) {
       c.set('#bb7852').multiplyScalar(.86+.13*Math.sin(pos.getY(i)*5)+.12*n);
@@ -20717,7 +20816,7 @@ function terrainScene(meadow) {
   for(let i=0;i<ix.length;i+=3) bins[layer[ix[i]]].push(ix[i],ix[i+1],ix[i+2]);
   let start=0;
   bins.forEach((b,i)=>{geo.addGroup(start,b.length,i);ix.set(b,start);start+=b.length;});
-  const ground=new T.Mesh(geo,['grass','soil','sand','stone'].map(k=>islandScatterFinish(k)));
+  const ground=new T.Mesh(geo,['grass','soil','sand','stone'].map(k=>meadow.river && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const sea=new T.Mesh(new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
@@ -20813,13 +20912,29 @@ function terrainScene(meadow) {
     }
   }
   // Small clumps share one batch. Sample the ground individually on slopes.
-  const verts=[],colors=[];
-  for(let i=0;i<(gfxLow?1400:gfxLv===2?7600:4200);i++){
+  if(meadow.river && !gfxLow) terrainPlants(scene,meadow);
+  const lush=meadow.river && !gfxLow;
+  const verts=[],colors=[],indices=[];
+  for(let i=0;i<(lush?(gfxLv===2?22500:9800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
     if(stream && stream.bank(x,z)<.15) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
-    if(edge(x,z)>-2.8 || distance(x,z)<.9 || Math.hypot(x+1.7,z-8)<2) continue;
+    if(edge(x,z)>-2.8 || distance(x,z)<.9 || (!meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);
+    if(lush){
+      const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
+      for(let k=0;k<3;k++){
+        const a=i+k*2.1,dx=Math.sin(a)*.033,dz=Math.cos(a)*.033;
+        const u=x+dz,v=z-dx,t=size*(1-k*.13);
+        const j=verts.length/3;
+        verts.push(u-dx,y-.025,v-dz,u+dx,y-.025,v+dz,
+          u-dx*.65+dz,y+t*.58,v-dz*.65-dx,u+dx*.65+dz,y+t*.58,v+dz*.65-dx,
+          u+dz*3,y+t,v-dx*3);
+        indices.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4);
+        colors.push(.15,.32,.045,.15,.32,.045,.31,.57,.11,.31,.57,.11,.67,.87,.31);
+      }
+      continue;
+    }
     for(let k=0;k<3;k++){
       const a=i+k*2.1,dx=Math.sin(a)*.045,dz=Math.cos(a)*.045;
       verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
@@ -20831,9 +20946,10 @@ function terrainScene(meadow) {
     }
   }
   const blades=new T.BufferGeometry();
+  if(lush) blades.setIndex(indices);
   blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
   blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
-  const grass=new T.Mesh(blades,islandScatterFinish('grass',T.DoubleSide));
+  const grass=new T.Mesh(blades,meadow.river?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
   const falls=stream && stream.build(scene,f.at,piece);
   islandMix(parts,'stone',scene);
@@ -20964,8 +21080,8 @@ function terrainLab() {
       }
       url.searchParams.set('camera',close?'close':'follow');location.replace(url.href);
     }
-    const icons={ford:'M6 22H9M14 16H17M22 10H25',bridge:'M4 23V10M28 23V10M4 13Q16 20 28 13M4 18Q16 25 28 18',deep:'M3 11Q9 5 16 11T29 11M3 21Q9 15 16 21T29 21'};
-    control('Byt övergång','<path d="'+icons[river.kind]+'"/>',()=>variant('crossing',river.kinds[(river.kinds.indexOf(river.kind)+1)%3]));
+    const icons={mixed:'M4 10Q10 5 16 10T28 10M5 22H9M14 20H18M23 18H27',ford:'M6 22H9M14 16H17M22 10H25',bridge:'M4 23V10M28 23V10M4 13Q16 20 28 13M4 18Q16 25 28 18',deep:'M3 11Q9 5 16 11T29 11M3 21Q9 15 16 21T29 21'};
+    control('Byt övergång','<path d="'+icons[river.kind]+'"/>',()=>variant('crossing',river.kinds[(river.kinds.indexOf(river.kind)+1)%river.kinds.length]));
     const widthBtn=control('Bred flod','<path d="M3 16H29M10 9L3 16L10 23M22 9L29 16L22 23"/>',()=>variant('width',river.broad?'normal':'wide'));
     pressed(widthBtn,river.broad);
   }
@@ -21006,7 +21122,7 @@ function terrainLab() {
         const deck=footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0];
         const hit=ray.intersectObject(ground)[0];
         if(deck && (!hit || deck.distance<hit.distance)) {
-          if(footbridge) goal.set(deck.point.x,0,river.station);
+          if(footbridge) goal.set(deck.point.x,0,river.bridge.station);
           else goal.set(clamp(deck.point.x,-span.end,span.end),0,clamp(deck.point.z,-span.rail,span.rail));
           pointer=null;return;
         }
@@ -21092,6 +21208,7 @@ function terrainLab() {
   }
   function tick(dt) {
     elapsed+=dt;
+    if(river) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);

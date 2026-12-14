@@ -141,7 +141,21 @@ for(let i=0;i<4;i++){
 }
 lab.play.onclick();advance(285);
 console.log('River tour',r.kind,r.broad,foot,dogFoot);
-if(r.kind==='deep'){
+if(r.kind==='mixed'){
+ const b=r.bridge;
+ advance(255);
+ assert(foot.x<b.left && dogFoot.x<b.left+.5);
+ assert(Math.abs(foot.z-b.station)<.1);
+ assert(stream.width(b.station)>stream.width(r.station));
+ assert(clear(b.left-1,b.station,b.right+1,b.station));
+ assert(!clear(b.mid,b.station,b.mid,b.station+1.4));
+ lab.goal.set(b.mid,0,b.station);advance(105);
+ assert(Math.abs(foot.x-b.mid)<.03 && foot.y>stream.level(foot.z)+.28);
+ lab.home();lab.goal.set(r.left-.83,0,r.station);advance(120);
+ lab.goal.set(r.mid,0,r.station);advance(100);
+ assert(Math.abs(foot.x-r.mid)<.03 && foot.y<stream.level(foot.z));
+ assert(!clear(r.mid,r.station,r.mid,6));
+} else if(r.kind==='deep'){
  assert(foot.x<r.left && foot.z>7);
  lab.goal.set(r.left-.83,0,r.station);advance(110);
 } else {

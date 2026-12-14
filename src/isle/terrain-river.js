@@ -1,12 +1,22 @@
 /* Leon, 14 Dec. One channel, three crossing rules, two widths. Keep all
    distances in the river's own frame so rotating the view cannot change play. */
 function terrainRiver(params){
-  const kinds=['ford','bridge','deep'], sides=['north','east','south','west'];
-  const kind=kinds.includes(params.get('crossing'))?params.get('crossing'):'ford';
+  const kinds=['mixed','ford','bridge','deep'], sides=['north','east','south','west'];
+  const kind=kinds.includes(params.get('crossing'))?params.get('crossing'):'mixed';
   const broad=params.get('width')==='wide', station=3;
-  const config={kind,broad,station}, stream=terrainStream(config);
-  const mid=stream.center(station), half=stream.width(station)+.72;
-  const left=mid-half,right=mid+half,deck=kind==='bridge',ford=kind==='ford';
+  // Stations are measured downstream. Outside marked crossings the channel is deep.
+  const mixed=kind==='mixed', ford=mixed || kind==='ford', deck=mixed || kind==='bridge';
+  const bridgeZ=mixed?9:station;
+  const crossings=[];
+  if(ford) crossings.push({type:'ford',z:station});
+  if(deck) crossings.push({type:'bridge',z:bridgeZ});
+  const stream=terrainStream({crossings,broad,mixed});
+  function span(z){
+    const mid=stream.center(z),half=stream.width(z)+.72;
+    return {mid,half,left:mid-half,right:mid+half,station:z};
+  }
+  const {mid,left,right}=span(station), bridge=span(bridgeZ);
+  const aprons=crossings.map(c=>span(c.z));
   const source=stream.center(-3.04), edge=terrainEdge;
   // Cut a shelf into the foot of the ridge. Its crest continues upstream
   // behind the lip, and the eastern buttress carries the cantilever.
@@ -21,27 +31,32 @@ function terrainRiver(params){
   const field=terrainField(-22,-22,176,176,.25,(x,z)=>{
     const e=edge(x,z),fade=1-smooth(-5,-1,e);
     let y=.73-1.6*smooth(-2.2,1.3,e)+fade*(mountain(x,z)+.09*Math.sin(x*.9)*Math.cos(z*.75));
-    const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
-    y+=(.74-y)*apron;
+    for(const {station,half,mid} of aprons){
+      const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
+      y+=(.74-y)*apron;
+    }
     return stream.bed(x,z,y);
   });
   const points=[new T.Vector3(-.6,0,-.7),new T.Vector3(left-.83,0,station)];
   if(kind!=='deep') points.push(new T.Vector3(right+.86,0,station));
   else points.push(new T.Vector3(left-1.1,0,8));
+  if(mixed) points.push(new T.Vector3(bridge.right+.86,0,bridgeZ),new T.Vector3(bridge.left-.86,0,bridgeZ));
   function distance(x,z){
-    let d=segD(x,z,-.6,-.7,left-.83,station);
-    if(kind!=='deep') d=Math.min(d,segD(x,z,left-3.5,station,right+3.5,station));
-    else d=Math.min(d,segD(x,z,left-.83,station,left-1.1,8));
+    let d=Infinity;
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      d=Math.min(d,segD(x,z,a.x,a.z,b.x,b.z));
+    }
     return d;
   }
-  function onDeck(x,z){return deck && Math.abs(z-station)<=.71 && x>=left && x<=right;}
+  function onDeck(x,z){return deck && Math.abs(z-bridgeZ)<=.71 && x>=bridge.left && x<=bridge.right;}
   function surface(x,z){return onDeck(x,z) ? .79:field.at(x,z);}
   function clear(x,z,u,v){
     const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.1));
     for(let i=1;i<=n;i++){
       const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
       if(edge(a,b)>-.65 || mountain(a,b)>.14) return false;
-      if(deck && a>=left && a<=right && Math.abs(b-station)<1.17 && !onDeck(a,b)) return false;
+      if(deck && a>=bridge.left && a<=bridge.right && Math.abs(b-bridgeZ)<1.17 && !onDeck(a,b)) return false;
       if(stream.blocked(a,b) && !onDeck(a,b)) return false;
     }
     return true;
@@ -70,15 +85,23 @@ function terrainRiver(params){
     }
     if(ford){
       // Alternating stones, low enough to wade between, break at the banks.
-      const n=Math.ceil((right-left)/.46);
+      // Smaller submerged gravel makes the depth legible through the surface.
+      for(let i=0;i<(gfxLow?16:56);i++){
+        const z=station+1.78*(hash(i,93)-.5),x=mid+(right-left-1.8)*(hash(i,62)-.5);
+        const r=.038+.075*hash(i,41);
+        piece(stoneForm(r,167+i,true).scale(1.3,.46,1).translate(x,field.at(x,z),z),
+          ['#9e8669','#646d63','#c3ab80'][i%3],'stone');
+      }
+      const n=Math.ceil((right-left)/.52);
       for(let i=0;i<=n;i++){
         const x=left+(right-left)*i/n,z=station+.18*Math.sin(i*2);
-        piece(stoneForm(.245,82+i,true).scale(1,.28,.84).translate(x,Math.max(field.at(x,z),stream.level(z))+.01,z),'#e7c591','stone');
+        piece(stoneForm(.18+.05*hash(i,77),82+i,true).scale(1,.32,.82).translate(x,Math.max(field.at(x,z),stream.level(z))+.01,z),['#ad936f','#927e6a','#b2a183'][i%3],'stone');
       }
     }
   }
   function buildDeck(scene){
     if(!deck) return null;
+    const {mid,left,right,half,station}=bridge;
     const parts=[];
     function add(g,color,coat='wood'){
       const i=parts.length;parts.push(fac(g,color,100+i));islandTag(parts,i,coat);
@@ -99,7 +122,7 @@ function terrainRiver(params){
     }
     return islandMix(parts,'wood',scene);
   }
-  const river={kind,broad,station,mid,left,right,deck,ford,surface,onDeck,buildDeck,dress,sides,kinds,
+  const river={kind,broad,bridge,station,mid,left,right,deck,ford,surface,onDeck,buildDeck,dress,sides,kinds,
     side:Math.max(0,sides.indexOf(params.get('side')))};
   return {river,stream,field,edge,points,distance,clear};
 }
