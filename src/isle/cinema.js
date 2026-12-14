@@ -186,7 +186,7 @@ function islandPointLights(chunk) {
 }
 function islandShaders() {
   islandPointLights(T.ShaderChunk);
-  const turf={value:islandTurf()};
+  const turf=cinema.turf={value:islandTurf()};
   cinema.pigment.value=islandPigment();
   const chunk=T.ShaderChunk, build=T.Material.prototype.onBuild;
   // Reuse the prefiltered pigment octaves for moving cloud shade.

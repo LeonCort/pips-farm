@@ -9,6 +9,7 @@ function element() {
     parentNode: null,
     parentElement: null,
     width: 512,
+    clientWidth: 1024, clientHeight: 768,
     height: 512,
     style: {},
     dataset: {},
@@ -73,6 +74,7 @@ const C = {
           capabilities: { getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
+          render: (scene,camera) => camera.updateMatrixWorld(),
         });
       }
     },
@@ -84,7 +86,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='northwest'?'?terrain=northwest&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -121,7 +123,661 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = `
+const test = process.argv[3]==='northwest' ? `
+const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+assert.equal(m.world.span,8*GS);
+assert(!m.deck.visible && !m.eastDeck.visible && m.mouth.visible && !m.interior.visible);
+assert(Number.isNaN(m.travel(new T.Vector3(13.6,2,28),16,28)));
+assert(m.wall(0,2.79) && !m.wall(-5,2.79));
+for(const portrait of [true,false]){
+ wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+ lab.home();lab.play.onclick();
+ let cave=false,roof=false,bridge=false;
+ for(let i=0;i<3800;i++){
+   lab.tick(.02);
+   if(m.below(foot)) cave=m.interior.visible && !m.mouth.visible;
+   if(foot.y>4.7 && foot.x>4 && foot.z< -4) roof=m.mouth.visible;
+   if(m.onDeck(foot.x,foot.z) && foot.x>10) bridge=true;
+ }
+ assert(cave && roof && bridge && m.eastDeck.visible && Math.hypot(foot.x-36,foot.z+4)<.12,JSON.stringify({foot,cave,roof,bridge}));
+ for(const point of [...m.points].reverse()){
+   lab.goal.copy(point);advance(200);
+   assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+ }
+ lab.skyBtn.onclick();
+}
+console.log('Northwest passed',requestedLevel);
+` : process.argv[3]==='discovery' ? `
+const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+assert(!m.deck.visible && m.wall(0,2.79) && !m.wall(-5,2.79));
+assert(Math.abs(m.field.at(4.8,7.56)-.5)<.02);
+lab.goal.set(0,0,.24);advance(200);assert(foot.z>4);
+for(const portrait of [true,false]){
+ wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+ lab.home();lab.play.onclick();
+ let cave=false,summit=false,cross=false;
+ for(let i=0;i<1700;i++){
+   lab.tick(.02);
+   if(m.below(foot)) cave=m.interior.visible;
+   if(foot.y>4.8 && Math.abs(foot.z+4.85)<.15 && foot.x>4) summit=m.deck.visible;
+   if(m.onDeck(foot.x,foot.z) && foot.y>2.48) cross=true;
+ }
+ assert(cave && summit && cross && Math.hypot(foot.x,foot.z-5.25)<.12,JSON.stringify({foot,cave,summit,cross}));
+ assert.equal(cam.fov,42);
+ for(const point of [...m.points].reverse()){
+   lab.goal.copy(point);advance(150);
+   assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+   if(point.z===-5.7 || point.z===7.56 || point.z===-4.85){
+     const target=foot.clone();target.y-=curveDrop(foot.x,foot.z);
+     const hit=m.pick(new T.Ray(cam.position.clone(),target.sub(cam.position).normalize()),foot);
+     assert(hit && Math.hypot(hit.x-foot.x,hit.z-foot.z)<.01,JSON.stringify({hit,foot}));
+   }
+ }
+ lab.skyBtn.onclick();
+}
+console.log('Discovery Island passed',requestedLevel);
+` : process.argv[3]==='reach' ? `
+const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.equal(terrainLevelY(2),1.5);
+for(const y of [-1.5,0,1.5,3]){
+  assert(terrainCanWade(y,y-.065,y-.215));
+  assert(!terrainCanWade(y,y-.51,y-.6));
+  assert(!terrainCanWade(y,y-.065,y-.47));
+}
+assert.equal(m.open,false);
+assert.equal(m.deck.visible,false);
+assert.equal(fpsCap,60);assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert(Math.abs(m.field.at(1.6,-9)-1.5)<.001);
+assert(Math.abs(m.field.at(1.6,-4.4))<.001);
+assert(m.wall(4,-6.58));
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+for(const v of m.line) assert(m.wall(v.x,v.z));
+assert(m.line.some(v=>v.z>9 && v.x< -5));
+assert(m.line.some(v=>v.z< -1 && v.x>3));
+m.bendButton.onclick();advance(3);
+assert(!m.wall(foot.x,foot.z));
+assert.equal(CURVE.u.strength.value,.012);
+assert.equal(cam.fov,42);
+for(const [i,strength] of [[0,.012],[1,.012],[2,.022]]){
+ m.tabs[i].onclick();advance(2);
+ assert.equal(CURVE.u.strength.value,strength);
+ assert.equal(cam.fov,i===0?36:42);
+ const x=foot.x+.1,z=foot.z-1;
+ const target=new T.Vector3(x,m.field.at(x,z)-curveDrop(x,z),z);
+ const hit=m.pick(new T.Ray(cam.position.clone(),target.clone().sub(cam.position).normalize()));
+ assert(hit && Math.hypot(hit.x-x,hit.z-z)<.005);
+}
+lab.home();
+lab.goal.set(0,0,-3);advance(160);
+assert(foot.z>2.12 && foot.z<2.3,JSON.stringify(foot));
+lab.home();m.buildButton.onclick();
+assert(m.open && m.deck.visible);
+assert(Number.isNaN(m.travel(new T.Vector3(.84,.5,0),.91,0)));
+assert(Number.isNaN(m.travel(new T.Vector3(2,0,0),2,0)));
+for(const portrait of [true,false]){
+ wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+ lab.home();lab.play.onclick();advance(360);
+ assert(Math.hypot(foot.x-3.5,foot.z+9.6,foot.y-1.5)<.12,JSON.stringify(foot));
+ for(const x of [6.55,8,6.55,3.5]){
+   lab.goal.set(x,0,-9.6);advance(90);
+   assert(Math.abs(foot.x-x)<.06,JSON.stringify(foot));
+   if(x===6.55){
+     assert(m.upper-foot.y>.1 && m.upper-foot.y<.18);
+     const target=new T.Vector3(x,m.upper-curveDrop(x,foot.z),foot.z);
+     const hit=m.pick(new T.Ray(cam.position.clone(),target.clone().sub(cam.position).normalize()));
+     assert(hit && Math.abs(hit.z-foot.z)<.005);
+     lab.goal.set(x,0,-5);advance(90);
+     assert(foot.z< -7.43 && foot.z> -7.53,JSON.stringify(foot));
+     lab.goal.set(x,0,-9.6);advance(90);
+   }
+ }
+ assert(m.wall(6.55,-5));
+ for(const point of [...m.points].reverse()){
+   lab.goal.copy(point);advance(130);
+   assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+ }
+ lab.skyBtn.onclick();
+}
+console.log('River bridge unlock passed',requestedLevel);
+` : process.argv[3]==='rises' ? `
+const lab=window.__farmTest.terrain,foot=pip.position;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.equal(lab.meadow.layout,'1');
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+for(const [layout,heights] of [['1',[0,1,2,3]],['1.5',[0,1.5,3,4.5]],['2',[0,2,4,6]],['mixed',[0,1,2,4]]]){
+  lab.compareUI.select(layout);
+  const {field,points,clear}=lab.meadow;
+  assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+  assert.equal(field.at(-4.25,3),heights[1]);
+  assert(Math.abs(field.at(4.875,-3)-heights[2]+.88)<.001);
+  for(const [i,x] of [-1.75,2,-1.5].entries()){
+    const z=6-6*i;
+    assert.equal(field.at(x,z+2),heights[i]);
+    assert.equal(field.at(x,z-2),heights[i+1]);
+    assert.equal(field.at(x,z),(heights[i]+heights[i+1])/2);
+    assert(clear(x,z+2,x,z-2) && !clear(-6,z+2,-6,z-2));
+  }
+  for(const portrait of [false,true]){
+    wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+    lab.home();lab.play.onclick();advance(580);
+    assert.equal(cam.fov,36);
+    assert(Math.hypot(foot.x-.65,foot.z+9.6,foot.y-heights[3])<.12,JSON.stringify(foot));
+    for(const point of [...points].reverse()){
+      lab.goal.copy(point);advance(110);
+      assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06);
+    }
+  }
+}
+foot.set(-1.75,.5,6);
+lab.compareUI.select('2');assert.equal(foot.y,1);
+lab.compareUI.select('1');assert.equal(foot.y,.5);
+assert.equal(foot.z,6);
+console.log('Rise comparison passed',requestedLevel);
+` : process.argv[3]==='terraces' ? `
+const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+for(const [x,z,y] of [[0,11,0],[0,8,1],[0,5.25,2],[0,3,1.68],[-5,3,1.68],[-5,-5,4],[4.4,-5,6]])
+ assert(Math.abs(m.field.at(x,z)-y)<.05,[x,z,m.field.at(x,z)]);
+for(const [x,z] of [[4,3],[-2,2.7],[-2,-1],[-2,-2.35],[-2,-4],[2,-4],[5,-2.35],[0,-6]]) assert(m.wall(x,z),[x,z]);
+assert(Number.isNaN(m.travel(new T.Vector3(2,6,-5),2,-4.95)));
+for(const x of [-9,-8,-4,-3,-2,1.5,4,6,8,9]) assert(m.wall(x,2.79),x);
+const roof=m.field.at(4.4,-4.85);
+assert(roof>5.9);
+assert.equal(m.travel(new T.Vector3(4.38,2,-4.85),4.4,-4.85),2);
+assert.equal(m.travel(new T.Vector3(4.38,roof,-4.85),4.4,-4.85),roof);
+for(const portrait of [false,true]){
+ wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+ lab.home();lab.play.onclick();advance(1120);
+ assert(Math.hypot(foot.x-4.4,foot.z+4.85)<.12 && foot.y>5.94,JSON.stringify(foot));
+ assert.equal(cam.fov,36);
+ for(const point of [...m.points].reverse()){
+   lab.goal.copy(point);advance(122);
+   assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+   if(point.z===-5.7) assert(m.below(foot) && m.interior.visible);
+ }
+ lab.skyBtn.onclick();
+}
+console.log('Twin Falls passed',requestedLevel);
+` : process.argv[3]==='compare' ? `
+const lab=window.__farmTest.terrain,foot=pip.position;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+let reference;
+for(const layout of ['free','tiers','hybrid']){
+ const tiered=layout!=='free';
+ lab.compareUI.select(layout);
+ assert.equal(lab.meadow.layout,layout);
+ if(layout==='tiers') reference=lab.meadow;
+ if(layout==='hybrid'){
+   for(let x=-9;x<=9;x+=.125) for(let z=-13;z<=13;z+=.125)
+     assert.equal(lab.meadow.wall(x,z),reference.wall(x,z));
+   assert(Math.abs(lab.meadow.field.at(-4,9)-reference.field.at(-4,9))>.01);
+ }lab.home();
+ assert.equal(lab.meadow.tiered,tiered);
+ lab.compareUI.eye.onclick();
+ assert(lab.meadow.mask.visible && lab.meadow.mask.geometry.attributes.position.count>0);
+ lab.compareUI.eye.onclick();
+ assert(!lab.meadow.mask.visible);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+ assert.equal(fpsCap,60);
+ const {clear,field,points}=lab.meadow;
+ for(const [x,z] of [[-1.75,6],[2,0],[-1.5,-6]]){
+   assert(clear(x,z+2.25,x,z-2.25));
+   assert(!clear(-6,z+2.25,-6,z-2.25));
+ }
+ assert(!clear(4.9,-1.2,4.9,-3));
+ assert.equal(clear(-.35,8.2,-.35,3.8),!tiered);
+ assert.equal(field.at(-4.25,3),2);
+ if(tiered){
+   for(const [z,y] of [[9,0],[3,2],[-3,4],[-9,6]]) assert.equal(field.at(0,z),y);
+   assert(!clear(0,7,0,5));
+ }
+ for(const portrait of [false,true]){
+   wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+   lab.home();lab.play.onclick();advance(580);
+   assert(Math.hypot(foot.x-.65,foot.z+9.6)<.12,JSON.stringify(foot));
+   assert.equal(cam.fov,36);
+   for(const point of [...points].reverse()){
+     lab.goal.copy(point);advance(110);
+     assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify(foot));
+   }
+ }
+}
+lab.compareUI.select('free');lab.home();
+const compareStart=foot.clone();lab.compareUI.select('tiers');assert(compareStart.distanceTo(foot)<.001);
+lab.compareUI.select('free');
+foot.set(-.35,lab.meadow.field.at(-.35,6),6);
+lab.compareUI.select('tiers');
+assert(!lab.meadow.wall(foot.x,foot.z));
+console.log('Elevation comparison passed',requestedLevel);
+` : process.argv[3]==='valley' ? `
+const lab=window.__farmTest.terrain,{valley:v,field,ledge}=lab.meadow;
+const foot=pip.position;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+function orient(preset){
+ wrap.clientWidth=preset?390:844;
+ wrap.clientHeight=preset?844:390;
+ resize();
+ advance(100);
+ assert.equal(cam.fov,36);
+}
+function valleyWalk(x,z,n){lab.goal.set(x,0,z);advance(n);}
+function valleyStart(x,z){lab.home();foot.set(x,field.at(x,z),z);lab.goal.copy(foot);dog.g.position.copy(foot);advance(2);}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+const ocean=new T.Mesh(v.sea(),new T.MeshBasicMaterial({side:T.DoubleSide}));
+function oceanAt(x,z){return new T.Raycaster(new T.Vector3(x,10,z),new T.Vector3(0,-1,0)).intersectObject(ocean).length>0;}
+assert(!oceanAt(-10,0) && !oceanAt(9,4.5) && oceanAt(0,20));
+assert(!oceanAt(-5,5) && !oceanAt(-14,0) && oceanAt(0,16));
+assert(lab.turn);
+valleyStart(-10,5.08);
+const savedSide=lab.meadow.river.side;
+const drawScene=renderer.render;
+let passes=0;
+renderer.render=(s,c)=>{
+ drawScene(s,c);
+ if(s!==lab.scene || c===cam) return;
+ passes++;
+ // In the cropped pass the point above Pip's feet stays at its optical centre.
+ const centre=foot.clone();centre.y+=.66;centre.project(c);
+ assert(Math.abs(centre.x)<.0001 && Math.abs(centre.y)<.0001);
+};
+for(let side=0;side<4;side++){
+ if(side) lab.turn.onclick();
+ for(let preset=0;preset<2;preset++){
+  orient(preset);
+  const toCamera=cam.position.clone().sub(foot);
+  const horizontal=Math.hypot(toCamera.x,toCamera.z);
+  const sample=foot.clone().addScaledVector(toCamera,2.9/horizontal);
+  // The lift clears the ramp. Only the two steep rims still need a cutout.
+  assert.equal(lab.sight.obscures(sample),side===1 || side===3);
+  assert.equal(lab.sight.mix.value>0,side===1 || side===3);
+  assert(!lab.sight.obscures(sample.clone().setY(foot.y)));
+  assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
+  const forward=cam.getWorldDirection(new T.Vector3());
+  const tilt=Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180;
+  assert(tilt>=-.001 && tilt<=10*Math.PI/180+.001);
+  if(side===2) assert(Math.abs(tilt)<.001);
+  if(side===1 || side===3) assert(tilt>9.9*Math.PI/180);
+  if(side===0) assert(tilt>.08);
+  const previous=passes;
+  lab.view.onclick();advance(1);assert(!lab.sight.obscures(sample));
+  assert.equal(passes,previous);
+  lab.view.onclick();advance(1);
+  if(side===1 || side===3){
+   // Leaving overview starts a gentle lift, even beside a high wall.
+   const first=Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180;
+   assert(first>0 && first<tilt*.12);
+  }
+ }
+}
+assert(passes>0);
+renderer.render=drawScene;
+// Look across the waterfall with a tall ridge beside Pip, outside the sightline.
+valleyStart(.18,-4.75);
+for(let preset=0;preset<2;preset++){
+ orient(preset);
+ assert.equal(lab.sight.mix.value,0);
+ const dist=CURVE_ALT.dist*(preset?1.15:1),rad=CURVE_ALT.pitch*Math.PI/180;
+ const eye=cam.position.clone().sub(foot);
+ assert(Math.abs(eye.y-(.4+dist*Math.sin(rad)))<.001);
+ assert(Math.abs(Math.hypot(eye.x,eye.z)-(dist*Math.cos(rad)-CURVE_ALT.ahead))<.001);
+ assert(Math.abs(Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180)<.001);
+}
+lab.meadow.river.side=savedSide;
+for(let preset=0;preset<2;preset++){
+ valleyStart(-.32,-3.35);orient(preset);
+ const roof=lab.inland.chamber.roof;
+ assert(roof.visible && !roof.material.transparent);
+ valleyWalk(-.32,-4.92,50);valleyWalk(1.86,-4.92,70);
+ assert(Math.abs(foot.x-1.86)<.1 && lab.falls.sheet.material.opacity<.25);
+ valleyWalk(1.86,-9.6,110);
+ assert(foot.z< -9.5 && dog.g.position.z< -8 && !roof.visible && lab.falls.found());
+ assert.equal(lab.sight.mix.value,0);
+ const lowPoint=foot.clone();
+ valleyWalk(-.64,-9.6,60);assert(foot.x<-.55);
+ valleyWalk(1.86,-9.6,60);
+ valleyWalk(3.4,-9,45);assert(v.cave.pool(foot.x,foot.z)>1.08);
+ valleyWalk(1.86,-9.6,45);valleyWalk(1.86,-14,70);assert(foot.z< -12.6 && foot.z> -13.3);
+ valleyWalk(1.86,-4.92,130);valleyWalk(-.32,-4.92,75);valleyWalk(-.32,-3.35,60);
+ assert(roof.visible && !roof.material.transparent && lab.falls.sheet.material.opacity>.84);
+ assert(!v.cave.inside(foot.x,foot.z) && foot.x<0 && foot.z> -3.4);
+ // The entire route between layers is walkable without a teleport.
+ for(const [x,z] of [[-.87,3],[4,3],[6,1],[9.5,-2.5],[9.5,-10],[1.86,-9.6]]){
+   valleyWalk(x,z,180);
+
+   assert(Math.hypot(foot.x-x,foot.z-z)<.09);
+ }
+ assert(v.cave.onTop(foot) && v.cave.onTop(dog.g.position) && roof.visible && !roof.material.transparent);
+ assert(Math.hypot(lowPoint.x-foot.x,lowPoint.z-foot.z)<.06 && foot.y-lowPoint.y>5.5);
+ assert.equal(lab.sight.mix.value,0);
+ const pick=new T.Raycaster(cam.position,foot.clone().sub(cam.position).normalize()).intersectObject(roof)[0];
+ assert(pick && pick.point.distanceTo(foot)<.05);
+ valleyWalk(1.86,-5,90);assert(v.cave.onTop(foot) && foot.z< -6.8);
+ valleyWalk(1.86,-9.6,90);valleyWalk(9.5,-10,150);valleyWalk(9.5,-2,185);
+ assert(foot.z> -2.1 && foot.y<1 && !v.cave.onTop(foot));
+
+}
+
+lab.play.onclick();
+if(location.search.includes('start=mountain')){
+ let entered=false;
+ for(let i=0;i<1300;i++){
+   lab.tick(.02);
+   if(v.cave.below(foot) && foot.z< -11.8) entered=true;
+ }
+ console.log('Mountain',foot,entered);
+ assert(entered && v.cave.onTop(foot) && Math.hypot(foot.x-1.86,foot.z+9.6)<.13);
+} else {
+let high=false,low=false;
+for(let i=0;i<1650;i++){
+ lab.tick(.02);
+ if(v.above(foot) && Math.abs(foot.x-v.cx)<.15) high=true;
+ if(foot.y<-2 && Math.abs(foot.z)<.15) low=true;
+}
+console.log('Valley',foot,lab.goal,high,low,lab.inland.pearls.map(m=>m.visible));
+assert(high && low && foot.z<-3 && foot.y<-2 && dog.g.position.y<-2);
+assert.deepEqual(lab.inland.pearls.map(m=>m.visible),[false,false,false,true]);
+valleyWalk(-10,10.22,265);
+assert(foot.y>0 && foot.z>10);
+valleyStart(ledge.x,ledge.z);valleyWalk(-10,3,50);assert(foot.x<-13 && foot.y>1.5);
+valleyStart(ledge.x,ledge.z);lab.leap.onclick();advance(85);
+assert(foot.y<-2 && foot.x>-12);
+valleyStart(5.84,4.5);valleyWalk(9,4.5,65);assert(foot.x<6.4 && foot.y>0);
+lab.floatBtn.onclick();valleyWalk(9,4.5,80);
+assert(Math.abs(foot.x-9)<.1 && foot.y>.3 && field.at(9,4.5)<-1);
+assert(!lab.inland.pearls[3].visible && lab.inland.rings[0].visible);
+lab.floatBtn.onclick();advance(3);assert(lab.inland.rings[0].visible);
+valleyWalk(3.9,4.5,110);lab.floatBtn.onclick();valleyWalk(9,4.5,120);assert(foot.x<6.4);
+}
+console.log('Valley passed',requestedLevel);
+` : process.argv[3]==='river' ? `
+const lab=window.__farmTest.terrain, {field,river:r,stream,clear}=lab.meadow;
+const foot=pip.position,dogFoot=dog.g.position;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+advance(2);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const origin=foot.clone();
+for(let i=0;i<4;i++){
+ const before=cam.position.clone();
+ lab.turn.onclick();advance(3);
+ assert(cam.position.distanceTo(before)>5);
+ assert(foot.distanceTo(origin)<.001);
+ lab.held.add('d');advance(2);lab.held.clear();
+ assert(foot.clone().sub(origin).applyQuaternion(cam.quaternion.clone().invert()).x>0);
+ lab.home();advance(3);
+}
+// The coast closes the guard even beyond the end of the water mesh.
+for(let z=11;z<=18;z+=.125){
+ const x=stream.center(z);
+ assert(!clear(x-6,z,x+6,z));
+ assert(field.at(x,z)<stream.level(z));
+ assert(Math.abs(field.at(x,z)-field.at(x,z+.125))<.2);
+}
+assert.equal(!!lab.falls.steps,r.ford);
+lab.play.onclick();
+let wake=false;
+for(let frame=0;frame<285;frame++){
+ advance(1);
+ if(lab.falls.steps && lab.falls.steps.mesh.visible) wake=true;
+}
+assert.equal(wake,r.ford);
+assert(!lab.falls.steps?.mesh.visible);
+console.log('River tour',r.kind,r.broad,foot,dogFoot);
+if(r.kind==='mixed'){
+ const b=r.bridge;
+ advance(255);
+ assert(foot.x<b.left && dogFoot.x<b.left+.5);
+ assert(Math.abs(foot.z-b.station)<.1);
+ assert(stream.width(b.station)>stream.width(r.station));
+ assert(clear(b.left-1,b.station,b.right+1,b.station));
+ assert(!clear(b.mid,b.station,b.mid,b.station+1.4));
+ lab.goal.set(b.mid,0,b.station);advance(105);
+ assert(Math.abs(foot.x-b.mid)<.03 && foot.y>stream.level(foot.z)+.28);
+ lab.home();lab.goal.set(r.left-.83,0,r.station);advance(120);
+ lab.goal.set(r.mid,0,r.station);advance(100);
+ assert(Math.abs(foot.x-r.mid)<.03 && foot.y<stream.level(foot.z));
+ assert(!clear(r.mid,r.station,r.mid,6));
+} else if(r.kind==='deep'){
+ assert(foot.x<r.left && foot.z>7);
+ lab.goal.set(r.left-.83,0,r.station);advance(110);
+} else {
+ assert(foot.x>r.right && dogFoot.x>r.right-.5);
+ lab.goal.set(r.mid,0,r.station);advance(100);
+ assert(Math.abs(foot.x-r.mid)<.03);
+ if(r.deck){
+  assert(foot.y>stream.level(foot.z)+.28);
+  lab.scene.updateMatrixWorld(true);
+  const ray=new T.Raycaster(new T.Vector3(r.mid,12,r.station),new T.Vector3(0,-1,0));
+  assert(Math.abs(ray.intersectObject(lab.footbridge)[0].point.y-foot.y)<.01);
+ } else {
+  assert(foot.y<stream.level(foot.z) && foot.y>stream.level(foot.z)-.16);
+ }
+ lab.held.add('s');advance(40);lab.held.clear();
+ assert(Math.abs(foot.z-r.station)<.85);
+ lab.goal.set(r.mid,0,r.station);advance(24);
+ lab.goal.set(r.left-.83,0,r.station);advance(105);
+ assert(foot.x<r.left);
+}
+assert(!clear(r.left-1,6,r.right+1,6));
+assert.equal(clear(r.left-1,r.station,r.right+1,r.station),r.kind!=='deep');
+if(r.kind==='deep'){
+ lab.goal.set(r.right+1,0,r.station);advance(110);
+ assert(foot.x<r.mid && !stream.blocked(foot.x,foot.z));
+}
+lab.home();lab.goal.set(0,0,-5.1);advance(95);
+lab.goal.set(1.96,0,-5.1);advance(80);
+assert(lab.falls.found());
+lab.skyBtn.onclick();lab.nearBtn.onclick();advance(20);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+console.log('River passed',requestedLevel,r.kind,r.broad);
+` : ['bridge','falls'].includes(process.argv[3]) ? `
+const lab=window.__farmTest.terrain, {field,span}=lab.meadow;
+const foot=pip.position,dogFoot=dog.g.position,deck=lab.crossing.mesh;
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+lab.tick(.016);lab.scene.updateMatrixWorld(true);
+const original=deck.material;
+lab.guide.onclick();
+const hint=lab.scene.children.at(-1);
+assert(hint.visible && hint.geometry.attributes.position.count>0);
+lab.guide.onclick();assert(!hint.visible);lab.guide.onclick();
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const rayTest=new T.Raycaster(new T.Vector3(0,12,0),new T.Vector3(0,-1,0));
+for(let i=-11;i<=11;i++){
+ rayTest.ray.origin.x=span.end*i/12;
+ assert(Math.abs(rayTest.intersectObject(deck)[0].point.y-span.height(rayTest.ray.origin.x))<.025);
+}
+function advance(n,dt=.02){for(let i=0;i<n;i++) lab.tick(dt);}
+for(const dt of [.05,1/60,1/120]){
+ lab.play.onclick();
+ let high=false,low=false,dogHigh=false,dogLow=false;
+ for(let i=0;i<Math.ceil(21/dt);i++){
+  const y=foot.y;
+  lab.tick(dt);
+  assert(Math.abs(foot.y-y)<.22);
+  if(lab.falls && !span.above(foot)) assert(!lab.meadow.stream.blocked(foot.x,foot.z));
+  for(const v of [foot,dogFoot]){
+   const above=span.above(v);
+   assert(Math.abs(v.y-(above?span.height(v.x):field.at(v.x,v.z)))<.001);
+   if(Math.abs(v.x)<.45 && Math.abs(v.z)<.45){
+    if(above){
+      assert(deck.material===original);
+      if(v===foot) high=true;else dogHigh=true;
+    } else {
+      assert(deck.material.opacity<.25);
+      if(v===foot) low=true;else dogLow=true;
+    }
+   }
+  }
+ }
+ console.log('Bridge tour',dt,foot,high,low,dogHigh,dogLow);
+ assert(high && low && dogHigh && dogLow && foot.z>2.9);
+}
+lab.home();
+lab.goal.set(-5.85,0,0);advance(155);
+lab.goal.set(0,0,0);advance(120);
+assert(span.above(foot));
+for(const key of ['w','s']){
+ lab.held.add(key);advance(65,.05);lab.held.clear();
+ assert(span.above(foot) && Math.abs(foot.z)<=span.rail);
+}
+lab.goal.set(-6,0,0);advance(150);
+assert(foot.x<-5.9);
+lab.skyBtn.onclick();lab.nearBtn.onclick();lab.play.onclick();
+advance(230);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+for(let i=0;i<650 && !(foot.y<2 && Math.abs(foot.z)<.35);i++) lab.tick(.02);
+assert(foot.y<2 && Math.abs(foot.z)<.35);
+assert(deck.material.transparent);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+if(lab.falls){
+ const {stream}=lab.meadow;
+ assert(!lab.falls.found());
+ for(let z=-3;z<15;z+=.25) assert(field.at(stream.center(z),z)<stream.level(z));
+ lab.goal.set(0,0,-2);advance(90);
+ lab.goal.set(3,0,-2);advance(80);
+ assert(foot.x<1.6 && !stream.blocked(foot.x,foot.z));
+ lab.goal.set(0,0,-5.1);advance(105);
+ lab.goal.set(1.96,0,-5.1);advance(80);
+ assert(lab.falls.found());
+ assert(lab.falls.sheet.material.opacity<.25);
+ assert(lab.falls.roof.material.transparent && lab.falls.roof.material.opacity<.04);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ lab.goal.set(2,0,-6.5);advance(40);
+ assert(lab.falls.roof.material.opacity<.04);
+ lab.goal.set(0,0,-5.1);advance(90);
+ assert(lab.falls.sheet.material.opacity>.8 && !lab.falls.roof.material.transparent);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ console.log('Stream passed',requestedLevel);
+}
+console.log('Bridge passed',requestedLevel);
+` : process.argv[3]==='canyon' ? `
+const lab=window.__farmTest.terrain, {field,clear,ledge}=lab.meadow;
+const foot=pip.position, dogFoot=dog.g.position;
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+lab.tick(.02);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert(Math.abs(cam.rotation.x+CURVE_ALT.pitch*Math.PI/180)<.001);
+function advance(n,dt=.02){
+ for(let i=0;i<n;i++) lab.tick(dt);
+}
+lab.leap.onclick(); advance(50);assert.equal(foot.x,-6);
+lab.play.onclick();advance(770);
+console.log('Walk',foot,dogFoot);
+assert(foot.distanceTo(new T.Vector3(ledge.end,field.at(ledge.end,3),3))<.13);
+assert(foot.distanceTo(dogFoot)<1.3);
+for(const side of [-1,1]) for(let z=-6;z<10;z+=.25) {
+ assert(!clear(0,z,side*6,z));assert(!clear(side*6,z,0,z+.55));
+}
+lab.home();
+lab.goal.set(-4.25,0,3);advance(130);
+assert.equal(lab.leap.style.display,'grid');
+lab.held.add('d');advance(45,.05);lab.held.clear();
+assert(foot.x<-3.95 && foot.y>4.7);
+lab.goal.set(0,0,3);advance(90);
+assert(foot.x<-3.95);
+lab.leap.onclick();lab.leap.onclick();
+let high=0;
+for(let i=0;i<120;i++){
+ lab.tick(.02);high=Math.max(high,foot.y);
+ for(const v of [foot,dogFoot]) assert(v.y>=field.at(v.x,v.z)-.001);
+}
+console.log('Jump',foot,dogFoot);
+assert(high>5.2 && Math.abs(foot.x-ledge.end)<.01 && dogFoot.x>-2.7);
+assert.equal(dogFoot.y,field.at(dogFoot.x,dogFoot.z));
+assert(foot.distanceTo(dogFoot)>.6);
+lab.goal.set(-5.1,0,3);advance(45);
+assert(foot.x>-2.6);
+lab.leap.onclick();lab.held.add('a');advance(55,.05);lab.held.clear();
+assert(foot.x>-2.6 && foot.y<1);
+lab.home();lab.held.add('d');lab.held.add('w');advance(65,.05);lab.held.clear();
+assert(foot.x<-3.6 && foot.y>3);
+for(const dt of [.05,1/60,1/120]){
+ lab.home();lab.goal.set(-5.1,0,3);advance(Math.ceil(3/dt),dt);
+ lab.leap.onclick(); advance(Math.ceil(2.6/dt),dt);
+ assert.equal(foot.x,ledge.end);
+ assert(dogFoot.x>-2.7 && dogFoot.y===field.at(dogFoot.x,dogFoot.z));
+ lab.goal.set(0,0,-10.8);advance(Math.ceil(5/dt),dt);
+ lab.goal.set(-5,0,-10.8);advance(Math.ceil(2/dt),dt);
+ lab.goal.set(-5,0,3);advance(Math.ceil(6/dt),dt);
+ assert(foot.y>4.7 && foot.z>2.9);
+}
+lab.skyBtn.onclick();lab.nearBtn.onclick();advance(30);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+console.log('Canyon passed',requestedLevel);
+` : process.argv[3]==='terrain' ? `
+const lab=window.__farmTest.terrain;
+assert(started && lab);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+lab.tick(.016);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+lab.play.onclick();
+for(let i=0;i<580;i++){
+  lab.tick(.02);
+  for(const v of [pip.position,dog.g.position])
+    assert.equal(v.y,lab.meadow.field.at(v.x,v.z));
+}
+console.log("Summit",pip.position, dog.g.position);
+assert(pip.position.y>5 && dog.g.position.y>4.5);
+lab.view.onclick();lab.skyBtn.onclick();lab.tick(.016);lab.home();
+assert(pip.position.z===8);
+lab.view.onclick();
+const foot=pip.position, groundAt=lab.meadow.field.at;
+lab.tick(.02);
+const closeDistance=cam.position.distanceTo(foot);
+lab.nearBtn.onclick();
+for(let i=0;i<60;i++) lab.tick(.02);
+assert(cam.position.distanceTo(foot)>closeDistance*1.4);
+lab.nearBtn.onclick();
+for(let i=0;i<60;i++) lab.tick(.02);
+let blocked=0;
+for(let x=-3;x<=3;x++) for(let z=-15;z<=-11;z+=.5) {
+  foot.set(x,groundAt(x,z),z);lab.focus.copy(foot);lab.goal.copy(foot);
+  lab.tick(.016);
+  for(let dx of [-.65,0,.65]) {
+    const y=groundAt(x+dx,z);
+    for(let i=1;i<=60;i++) {
+      const t=i/60;
+      if(groundAt(x+dx*(1-t),z+7.05*t)>y+4.25*t) blocked++;
+      assert(groundAt(x+dx*(1-t),z+(cam.position.z-z)*t)<=y+(cam.position.y-y)*t+.002);
+    }
+  }
+}
+assert(blocked>0);
+console.log('Ridge visibility passed',requestedLevel,blocked);
+// Exercise the detached terrain preview with the same production materials.
+for(const flat of [true,false]){
+ const meadow=terrainMeadow(flat), {scene,ground}=terrainScene(meadow);
+ assert.deepEqual(islandFinishAudit(scene).gaps,[]);
+ const height=meadow.field.at;
+ assert(Math.abs(height(0,8)-.62)<1e-5);
+ assert(flat ? height(0,-9)<.7 : height(0,-9)>5);
+ const cast=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+ for(const p of meadow.points.filter((_,i)=>i%6===0)){
+   cast.ray.origin.set(p.x,20,p.z);
+   assert(Math.abs(cast.intersectObject(ground)[0].point.y-height(p.x,p.z))<1e-5);
+ }
+}
+` : `
 while(jobBusy())jobRun(JOBS.q.shift());
 assert(started);
 assert.equal(GFX_NAMES[gfxLv], requestedLevel);

@@ -81,6 +81,11 @@ any material API changes.
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
+node tests/island-coverage.js ultra river ford wide # ford/bridge/deep, normal/wide, low/full/ultra
+node tests/island-coverage.js ultra falls   # both levels, dry shelf, channel and bank (also low and full)
+node tests/island-coverage.js ultra bridge  # deck and lower trail, guardrails, paw guide and fade
+node tests/island-coverage.js ultra canyon  # cliff guard, dog, jump and return route (also low and full)
+node tests/island-coverage.js ultra terrain # guided climb, height and finish checks (also low and full)
 node tests/island-coverage.js low            # repeat with full and ultra (default)
 python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
@@ -112,6 +117,33 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `window.__farmTest.isle().run("<js>")` evaluates code **inside the game scope** (see `isleTest()` in `src/isle/isle.js`).
 `smoke.js` does not catch GLSL compile errors: after shader edits, run `tests/glsl.js` on every page you touched.
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
+
+Read [Island terrain and traversal](docs/ISLAND-TERRAIN.md) before authoring slopes, rivers,
+caves or regional unlocks. Open `isle.html?terrain=northwest&nolog=1` for the integrated route.
+Run `node tests/island-coverage.js ultra northwest` and repeat on Low and Full.
+
+Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
+Use `terrain=valley` for the continuous river, lake and dry canyon. Add `start=lake|depth|ridge|jump|ramp`
+to inspect a feature. Play starts the through route. Lake crystals and the swim ring are preview-only.
+Check `start=ramp&side=east&camera=close` against the near rim. Rotation is for lab inspection only.
+When changing the basins, keep ocean cutout edges buried beneath dry land and recheck both decks.
+Use `terrain=river` to test the mountain source from four directions with `side=north|east|south|west`.
+Use `mouth=1` for direct entry at the estuary. The default mixed tour wades across, follows the deep reach and returns on the bridge.
+Set `crossing=mixed|ford|bridge|deep`, `width=normal|wide` and `bank=1` for direct entry. The turn button
+rotates the view and inputs together. The crossing and width buttons reload the selected combination.
+The channel profile in `src/isle/terrain-stream.js` drives the water, bed and banks. Deck geometry,
+approaches and crossing limits share the dimensions in `src/isle/terrain-river.js`.
+Use `terrain=falls` for the stream and optional discovery in `src/isle/terrain-stream.js`. Add `&pool=1` for the bank or `&shelf=1` for the hidden shelf.
+Use `terrain=bridge` to walk over and under the same span. Add `&cross=1` or `&below=1` for direct entry.
+The paw shows the two ramps. The play button walks across the bridge, down and underneath it.
+Use `terrain=canyon` for the one-way ledge and walking loop, with optional `&jump=1` to start at the mark.
+Use `terrain=flat` for the same layout without hills. Tap ground or drag to walk, or use WASD.
+The preview defaults to Ultra at 60 FPS. Use quality=low or quality=full for comparisons.
+The magnifier toggles close and follow views. Add &ridge=1 to start behind the hill,
+&camera=fixed to disable automatic lift, or &camera=follow for the longer view.
+The tent resets, play walks the trail, corners toggle overview, the drop toggles wet weather and
+the peaks switch relief. Add `&capture=1` for a frame download button. Changes belong in
+`src/isle/terrain.js` (height grid and sample map), `src/isle/terrain-bridge.js` (two levels) and `src/isle/terrain-lab.js` (preview).
 
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
