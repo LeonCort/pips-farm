@@ -116,7 +116,7 @@ function terrainScene(meadow) {
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
-  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,meadow.reach?160:1,meadow.reach?160:1).rotateX(-Math.PI/2),
+  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery)?160:1,(meadow.reach || meadow.discovery)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
   const obstacles=[];
@@ -281,7 +281,9 @@ function terrainLab() {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const terraces=terrainMode==='terraces'?terrainTerraces():null;
+  const discovery=terrainMode==='discovery'?terrainDiscovery():null;
+  const deckMap=discovery || reach;
+  const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
@@ -356,7 +358,8 @@ function terrainLab() {
       }
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
-        const spot={river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        if(discovery) pip.rotation.y=Math.PI;
+        const spot=discovery?{valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
@@ -474,7 +477,10 @@ function terrainLab() {
       q.set(-2.39,at(-2.39,7.2),7.2);focus.copy(p);goal.copy(p);
     });
   }
-  if(terraces){
+  if(discovery){
+    nearBtn.style.display='none';
+
+  }else if(terraces){
     nearBtn.style.display='none';
     postcard=control('Vy över fallen','<path d="M2 25L12 8L19 19L23 13L30 25Z"/><circle cx="23" cy="7" r="3"/>',()=>{
       vista=!vista;wide=false;pressed(view,false);pressed(postcard,vista);
@@ -590,6 +596,11 @@ function terrainLab() {
         if(inland && valley.cave.onTop(p)){
           const top=ray.intersectObject(inland.chamber.roof)[0];
           if(top){goal.copy(top.point);pointer=null;return;}
+        }
+        if(discovery){
+          const hit=discovery.pick(ray.ray,p);
+          if(hit) goal.copy(hit);
+          pointer=null;return;
         }
         if(terraces && terraces.below(p)){
           const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-2),new T.Vector3());
@@ -710,7 +721,7 @@ function terrainLab() {
     if(river || compare || terraces || reach) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
     if(moving && vista) followTerraces();
-    if(terraces){terraces.tick(p,q,elapsed,dt);terraces.status();}
+    if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
     if(compareUI) compareUI.update(p,blocked);
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
@@ -730,7 +741,7 @@ function terrainLab() {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(reach && reach.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
+      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(deckMap && deckMap.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
         const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
         q.copy(next);tail=(tail+1)%64; count--;
       }
@@ -740,9 +751,9 @@ function terrainLab() {
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       m.position.copy(v);
-      if(reach && reach.onDeck(v.x,v.z)){
-        m.position.y=reach.deckY(v.z)+.022;
-        dir.set(0,.24,reach.deckY(v.z-.12)-reach.deckY(v.z+.12)).normalize();
+      if(deckMap && deckMap.onDeck(v.x,v.z)){
+        m.position.y=deckMap.deckY(v.z)+.022;
+        dir.set(0,.24,deckMap.deckY(v.z-.12)-deckMap.deckY(v.z+.12)).normalize();
         m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
       }
       if(terraces && terraces.below(v)){m.position.y=v.y+.03;m.quaternion.identity();continue;}
@@ -765,9 +776,9 @@ function terrainLab() {
     focus.lerp(p,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
-    const scenic=reach && !wide && lens!=='standard';
+    const scenic=deckMap && !wide && lens!=='standard';
     const fov=wide?49:scenic?42:canyon?36:48;
-    if(reach){
+    if(deckMap){
       CURVE.u.origin.value.set(p.x,0,p.z);
       CURVE.u.strength.value=wide?0:lens==='curve'?.022:CURVE_ALT.strength;
       CURVE.u.side.value=CURVE_ALT.side;
@@ -802,6 +813,11 @@ function terrainLab() {
         baseEye.set(focus.x+sx()*back,focus.y+up,focus.z+sz()*back);
         const target=valleyTilt*sight.obstruction(p,baseEye);
         lift+=(target-lift)*(1-Math.exp(-dt*(target>lift?4:2.6)));
+      } else if(discovery){
+        const cave=p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
+        const hollow=1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
+        const need=Math.max(.39*cave,.18*hollow);
+        lift+=(need-lift)*(1-Math.exp(-dt*9));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
         // Clear a ridge immediately, then ease back down to avoid crest jitter.

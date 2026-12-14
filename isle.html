@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214134610">
+<meta name="app-ver" content="20261214135533">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1227,7 +1227,7 @@ const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(lo
 const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
-const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach';
+const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery';
 const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
@@ -21705,9 +21705,10 @@ function terrainHillsideMaterials(geo,layer,names){
 }
 // Twin Falls. The beach is zero. Both tributaries empty into the same river.
 // The lower passage and the summit deliberately share a horizontal footprint.
-function terrainTerraces(){
-  const sea=-.26,water=1.84,front=-2.35;
-  const falls=[{x:-2,h:2,w:.72},{x:2,h:4,w:1.04}];
+function terrainTerraces(discovery=false){
+  const tier=discovery?terrainLevelY(2):2;
+  const sea=-.26,water=discovery?1.91:1.84,front=-2.35;
+  const falls=[{x:-2,h:tier,w:.72},{x:2,h:2*tier,w:1.04}];
   const route=[[0,11],[0,5],[0,.24],[2,.24],[2,-3.6],[3.1,-5.7],[2,-3.6],[2,.24],[0,.24],
     [0,5.25],[-5,5.25],[-5,.18],[-5,-4.8],[-5,-8.25],[2,-8.25],[4.4,-7.7],[4.4,-4.85]];
   const points=route.map(([x,z])=>new T.Vector3(x,0,z));
@@ -21715,14 +21716,14 @@ function terrainTerraces(){
   const channel=x=>2.79+.26*Math.sin(.94*x);
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.hypot(z-channel(x),Math.max(0,Math.abs(x)-6.68))-width(x);
-  const ford=x=>Math.min(Math.abs(x),Math.abs(x+5));
+  const ford=x=>discovery?Math.abs(x+5):Math.min(Math.abs(x),Math.abs(x+5));
   const rim=x=>front+.26*Math.sin(1.7*x)*smooth(1,2.1,Math.min(Math.abs(x+5),Math.abs(x+2),Math.abs(x-2)));
   const divide=z=>.15+.23*Math.cos(z*1.6)*smooth(1,2.1,Math.abs(z+8.25));
   function feeder(f,x,z){
     return Math.hypot(x-f.x,Math.max(0,-5-z))-(f.w+.12*Math.sin(2*(z-front)));
   }
   function distance(x,z){
-    return Math.min(segD(x,z,0,10,0,.24),segD(x,z,0,5.25,-5,5.25),segD(x,z,-5,5.25,-5,-8.25),
+    return Math.min(discovery?segD(x,z,0,7.56,4.8,7.56):100,segD(x,z,0,10,0,.24),segD(x,z,0,5.25,-5,5.25),segD(x,z,-5,5.25,-5,-8.25),
       segD(x,z,-5,-8.25,2,-8.25),segD(x,z,2,-8.25,4.4,-7.7),segD(x,z,4.4,-7.7,4.4,-4.85),
       segD(x,z,0,.24,2,.24));
   }
@@ -21731,18 +21732,28 @@ function terrainTerraces(){
     const e=edge(x,z),a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
     const apron=.24*Math.sin(x*.88);
     let y=2-smooth(8.35,10.45,z-apron)-smooth(5.43,7.53,z-apron);
-    y+=ramp(a,x+5)*(2+2*ramp(b,z+8.25));
-    y+=.15*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
+    if(discovery){
+      // The meadow sits above sea level, so the hollow can drop one
+      // complete tier without the ocean intersecting its floor.
+      const hollow=Math.hypot((x-4.8)/3.65,(z-7.56)/2.16);
+      y+=(2-tier-y)*(1-smooth(.34,1,hollow));
+    }
+    y+=ramp(a,x+5)*tier*(1+ramp(b,z+8.25));
+    y+=(discovery?.075:.15)*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
     const stream=feeder(f,x,z);
     if(z<front+.56 && stream<.38){
       // Carve the headwater into the plateau and let the sheet meet its lip.
-      y-=.52*(1-smooth(-.21,.33,stream))*smooth(-.27,.39,a);
+      y-=(discovery?.25:.52)*(1-smooth(-.21,.33,stream))*smooth(-.27,.39,a);
     }
     if(z>=front+.42 && z<5.4){
       const pool=Math.hypot((x-f.x)/(f.w+.35),(z-front-1.11)/1.02);
       const side=Math.abs(x-f.x)-(.58*f.w+.11*Math.cos(3*z));
       const d=Math.min(bank(x,z),z<channel(x)?Math.min(pool-1,side):100);
       const shallow=Math.max(1-smooth(.79,1.65,ford(x)+.13*Math.sin(5*z+x)+.09*Math.sin(8*x-3*z)),x>0?1-smooth(.5,1.2,z):0);
+      if(discovery && z>1 && z<5.4){
+        const lip=(1-smooth(.06,.46,d))*smooth(-.02,.16,d);
+        y+=.29*lip*(1-shallow)*smooth(1.05,1.66,Math.abs(x));
+      }
       const bed=water-.16-.87*(1-shallow)*(1-smooth(-.59,0,d));
       y+=(bed-y)*(1-smooth(-.14,.36,d))*smooth(front+.42,front+.76,z);
     }
@@ -21756,10 +21767,13 @@ function terrainTerraces(){
   function wall(x,z){
     if(Math.abs(x)>7.64 && Math.abs(z-channel(x))<.84) return true;
     if(edge(x,z)>-1.48 || (bank(x,z)<.06 && ford(x)>.87)) return true;
+    if(discovery && bank(x,z)<.06 && !terrainCanWade(2,water,at(x,z))) return true;
     const a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
     if(Math.abs(x+5)>1 && Math.abs(a)<(Math.abs(x+5)<1.82?2.04:.68)) return true;
     if(a>0 && Math.abs(z+8.25)>1 && Math.abs(b)<(Math.abs(z+8.25)<1.82?2.04:.7)) return true;
-    if(a>0 && feeder(f,x,z)<.21) return true;
+    if(a>0 && feeder(f,x,z)<.21){
+      if(!discovery || a<.94 || !terrainCanWade(2+f.h,water+f.h,at(x,z))) return true;
+    }
     if(a<0 && (x<0 || z>.56) && z<channel(x) && (Math.abs(x-f.x)<.58*f.w+.22 ||
       Math.hypot((x-f.x)/(f.w+.4),(z-front-1.11)/1.08)<1)) return true;
     return false;
@@ -21783,7 +21797,7 @@ function terrainTerraces(){
     }
     const face=Math.abs(a)<.62 && Math.abs(x+5)>1.1,side=a>.36 && Math.abs(b)<.63 && Math.abs(z+8.25)>1.12;
     if((face || side) && e< -1.32){
-      const h=face?(y-2)/(2+2*ramp(b,z+8.25)):(y-4)/2;
+      const h=face?(y-2)/(tier*(1+ramp(b,z+8.25))):(y-2-tier)/tier;
       const weight=smooth(.01,.12,h)*(1-smooth(.82,.96,h))*smooth(1.08,1.56,face?Math.abs(x+5):Math.abs(z+8.25));
       const shade=.8+.1*Math.sin(x*6+z)+.12*n+.2*h-.23*smooth(.68,.88,h);
       c.lerp(new T.Color('#b87950').multiplyScalar(shade),weight);
@@ -21792,7 +21806,7 @@ function terrainTerraces(){
     return beach>.5?2:track>.5?1:0;
   }
   const cut={value:0};
-  let interior,upper,steps,clock;
+  let interior,upper,steps,clock,pennant;
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
     for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
@@ -21808,12 +21822,13 @@ function terrainTerraces(){
     for(let i=0;i<140;i++){
       const x=hash(i,8)*17-8.5,z=channel(x)+(i%2?1:-1)*(width(x)+.09+.19*hash(i,42));
       if(ford(x)<1.11 || at(x,z)<1.8) continue;
+      if(discovery && Math.abs(x)<1.35) continue;
       const r=.068+.17*hash(i,6);
       if(i%3) piece(stoneForm(r,910+i,true).scale(1.3,.74,1).translate(x,at(x,z)-.02,z),i%2?'#948271':'#bcaa87','stone');
       else for(let j=0;j<4;j++) piece(new T.ConeGeometry(.041,.44+.29*hash(i,j),5).rotateZ(.45-j*.26)
         .translate(x+.06*j,at(x,z)+.2,z),'#709835','grass');
     }
-    for(const x of [0,-5]) for(let i=0;i<31;i++){
+    for(const x of (discovery?[-5]:[0,-5])) for(let i=0;i<31;i++){
       const u=x+1.52*(hash(i,9)-.5),v=channel(u)+width(u)*(hash(i,31)*2-1);
       piece(stoneForm(.053+.099*hash(i,23),301+i,true).scale(1.2,.51,1).translate(u,at(u,v),v),'#c3a887','stone');
     }
@@ -21833,7 +21848,7 @@ function terrainTerraces(){
     const pole=new T.Mesh(new T.CylinderGeometry(.04,.068,2,8),islandTint('wood',{color:'#865536'}));
     pole.position.y=1;flag.add(pole);
     const cloth=new T.Mesh(new T.ConeGeometry(.42,.93,3).rotateZ(-Math.PI/2),islandTint('cloth',{color:'#ef472e'}));
-    cloth.position.set(.45,1.72,0);flag.add(cloth);upper.add(flag);
+    cloth.position.set(.45,1.72,0);flag.add(cloth);pennant=cloth;upper.add(flag);
     interior=new T.Group();scene.add(interior);
     const caveBed=new T.PlaneGeometry(6.6,6.8,24,32).rotateX(-Math.PI/2).translate(2.83,0,-4.64);
     const cp=caveBed.attributes.position;
@@ -21858,7 +21873,7 @@ function terrainTerraces(){
       for(let j=0;j<=8;j++){
         const t=j/8, r=1.03-.115*Math.sin(t*Math.PI)+.027*Math.sin(i*1.35+t*3);
         const x=2.85-2.68*Math.cos(a)*r,z=-5.25-2.5*Math.sin(a)*r+side*3.54;
-        p.setXYZ(i+j*61,x,1.76+(4.63-4.34*smooth(.68,1,side))*(1-t),z);
+        p.setXYZ(i+j*61,x,1.76+(2*tier+.63-(2*tier+.34)*smooth(.68,1,side))*(1-t),z);
       }
     }
     shell.computeVertexNormals();
@@ -21916,7 +21931,7 @@ function terrainTerraces(){
     clock(time,open);
   }
   return {terraces:true,hybrid:true,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
-    get interior(){return interior;},sea};
+    get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
 function terraceWater(scene,upper,falls,front,channel,width,water,ford){
@@ -21947,7 +21962,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford){
   });
   for(const f of falls){
     const top=water+f.h,lip=front-.51,drop=front+1.18;
-    ribbon(f.h===4?upper:scene,14,32,(u,v)=>{
+    ribbon(f===falls[1]?upper:scene,14,32,(u,v)=>{
       const z=-6.32+(lip+6.32)*v,a=2*u-1;
       return [f.x+a*(f.w+.21+.12*Math.sin(2*(z-front))),top,z,
         new T.Color('#1987a2').lerp(foam,.44*Math.pow(Math.abs(a),4)),.86];
@@ -21979,7 +21994,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford){
         w=.046+.125*hash(i,11);d=.018;h=0;
       }else if(mode===1){
         x=f.x+a*(f.w-.1);y=water+f.h*(1-t*t)+.014;z=front-.45+1.69*t;
-        w=open && f.h===4?0:.012;h=-.045-.26*t;d=.05;
+        w=open && f===falls[1]?0:.012;h=-.045-.26*t;d=.05;
       }else{
         x=f.x+a*f.w;z=front+1.12+.55*t;y=water+.036+1.44*t*(1-t)*hash(i,34);
         w=.024+.046*(1-t);h=.052;d=.036;
@@ -22241,6 +22256,91 @@ function terrainReach(){
   return {reach:true,hybrid:true,wetBank,upper,bank,line,pick,field,points,edge,distance,wall,travel,paint,dress,onDeck,deckY,unlock,
     get deck(){return deck;},get open(){return open;},tick:t=>flow(t)};
 }
+// Discovery Island, 14 Dec 2026. Combine the two-floor cave, beach and
+// river prototypes in one walk without introducing campaign state.
+function terrainDiscovery(){
+  const m=terrainTerraces(true),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
+  const {dress,travel,tick,field}=m;
+  const trail=[[0,11],[0,7.56],[4.8,7.56],[0,7.56],[0,5.25],[-5,5.25],[-5,.18],
+    [-5,-4.8],[-5,-8.25],[2,-8.25],[4.4,-7.7],[4.4,-4.85]];
+  const passage=[[0,.24],[2,.24],[2,-3.6],[3.1,-5.7]];
+  m.points=[...trail,...trail.slice(4,-1).reverse(),...passage,...passage.slice(0,-1).reverse(),[0,5.25]]
+    .map(([x,z])=>new T.Vector3(x,0,z));
+  m.discovery=true;
+  m.onDeck=(x,z)=>m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
+  m.deckY=z=>bridge.height((z-mid)*bridge.end/half);
+  m.travel=(v,x,z)=>{
+    const from=m.onDeck(v.x,v.z);
+    if(m.onDeck(x,z)) return from || Math.abs(v.z-mid)>=half?m.deckY(z):NaN;
+    if(m.deck.visible && Math.abs(z-mid)<half && Math.abs(x)<1.29) return NaN;
+    return travel(v,x,z);
+  };
+  m.tick=(p,q,time,dt)=>{
+    if(!m.deck.visible && p.y>4.7 && Math.hypot(p.x-4.4,p.z+4.85)<1.1){
+      m.deck.visible=true;
+      m.pennant.material.color.set('#66ecac');
+    }
+    tick(p,q,time,dt);
+  };
+  m.dress=(scene,piece,place)=>{
+    dress(scene,piece,place);
+    const deck=m.deck=bridge.build(scene).mesh;
+    deck.rotation.y=-Math.PI/2;deck.scale.x=half/bridge.end;deck.position.z=mid;deck.visible=false;
+    // The red pennants pair the missing span with the summit flag.
+    for(const side of [-1,1]) for(const end of [-1,1]){
+      const x=side*1.12,z=mid+end*half;
+      piece(new T.CylinderGeometry(.085,.12,1,8).translate(x,2.4,z),'#885434','wood');
+      piece(new T.CylinderGeometry(.113,.113,.09,8).translate(x,2.91,z),'#ecaf4f','brass');
+      piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
+    }
+    for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
+      const tree=propTree(z>9?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
+      tree.scale.setScalar(k);place(tree,x,z,.51);
+    }
+    // Framing only. The ridge lies beyond the coast and has no collision.
+    for(let i=0;i<9;i++){
+      const cx=-19+4.9*i,cz=-17.4-2*hash(i,8),height=6+5*hash(i,14);
+      const g=new T.PlaneGeometry(1,1,24,10),p=g.attributes.position;
+      for(let j=0;j<=10;j++) for(let k=0;k<=24;k++){
+        const a=-k*Math.PI/12,t=j/10,r=5.8*Math.pow(t,.68)*(1+.09*Math.sin(5*a+i)+.06*Math.cos(3*a+4*t));
+        p.setXYZ(j*25+k,cx+r*Math.cos(a)+1.2*(1-t),height-(height+1.6)*t,cz+r*Math.sin(a));
+      }
+      g.computeVertexNormals();
+      piece(g,(x,y,z)=>new T.Color('#366c62').lerp(new T.Color('#92b88a'),smooth(0,height,y)),'stone');
+    }
+    for(let i=0;i<35;i++){
+      const a=i*2.4,x=5.05+1.52*Math.cos(a),z=7.56+1.17*Math.sin(a);
+      if(x<4.2 && Math.abs(z-7.56)<.55) continue;
+      piece(stoneForm(.14+.24*hash(i,7),821+i,true).scale(1,.73,1).translate(x,field.at(x,z),z),'#a28567','stone');
+    }
+  };
+  // Sample the surface actually being followed, including the two separate
+  // floors at the cave and the rendered curvature of the island.
+  m.pick=(ray,p)=>{
+    const hit=new T.Vector3(),inside=m.below(p);
+    function gap(t){
+      ray.at(t,hit);
+      const {x,z}=hit;
+      let y=field.at(x,z);
+      if(inside && z< -1.32) y=m.floor(x,z);
+      else if(m.onDeck(x,z)) y=m.deckY(z);
+      else if(z>-.9 && z<5.2) y=Math.max(y,m.water);
+      return hit.y+curveDrop(x,z)-y;
+    }
+    for(let t=.06;t<90;t+=.06){
+      if(gap(t)>0) continue;
+      let lo=t-.06,hi=t;
+      for(let j=0;j<10;j++){
+        const mid=(lo+hi)/2;
+        if(gap(mid)>0) lo=mid;else hi=mid;
+      }
+      ray.at(hi,hit);
+      return m.edge(hit.x,hit.z)<-.4?hit:null;
+    }
+    return null;
+  };
+  return m;
+}
 // The main island uses a flat road mask. Here the height mesh already
 // separates trail and lawn, so sample its meadow paint directly in world space.
 function terrainMeadowFinish(blade){
@@ -22359,7 +22459,7 @@ function terrainScene(meadow) {
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
-  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,meadow.reach?160:1,meadow.reach?160:1).rotateX(-Math.PI/2),
+  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery)?160:1,(meadow.reach || meadow.discovery)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
   const obstacles=[];
@@ -22524,7 +22624,9 @@ function terrainLab() {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const terraces=terrainMode==='terraces'?terrainTerraces():null;
+  const discovery=terrainMode==='discovery'?terrainDiscovery():null;
+  const deckMap=discovery || reach;
+  const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
@@ -22599,7 +22701,8 @@ function terrainLab() {
       }
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
-        const spot={river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        if(discovery) pip.rotation.y=Math.PI;
+        const spot=discovery?{valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
@@ -22717,7 +22820,10 @@ function terrainLab() {
       q.set(-2.39,at(-2.39,7.2),7.2);focus.copy(p);goal.copy(p);
     });
   }
-  if(terraces){
+  if(discovery){
+    nearBtn.style.display='none';
+
+  }else if(terraces){
     nearBtn.style.display='none';
     postcard=control('Vy över fallen','<path d="M2 25L12 8L19 19L23 13L30 25Z"/><circle cx="23" cy="7" r="3"/>',()=>{
       vista=!vista;wide=false;pressed(view,false);pressed(postcard,vista);
@@ -22833,6 +22939,11 @@ function terrainLab() {
         if(inland && valley.cave.onTop(p)){
           const top=ray.intersectObject(inland.chamber.roof)[0];
           if(top){goal.copy(top.point);pointer=null;return;}
+        }
+        if(discovery){
+          const hit=discovery.pick(ray.ray,p);
+          if(hit) goal.copy(hit);
+          pointer=null;return;
         }
         if(terraces && terraces.below(p)){
           const point=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-2),new T.Vector3());
@@ -22953,7 +23064,7 @@ function terrainLab() {
     if(river || compare || terraces || reach) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const moving=move(dt);
     if(moving && vista) followTerraces();
-    if(terraces){terraces.tick(p,q,elapsed,dt);terraces.status();}
+    if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
     if(compareUI) compareUI.update(p,blocked);
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
@@ -22973,7 +23084,7 @@ function terrainLab() {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(reach && reach.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
+      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(deckMap && deckMap.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
         const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
         q.copy(next);tail=(tail+1)%64; count--;
       }
@@ -22983,9 +23094,9 @@ function terrainLab() {
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       m.position.copy(v);
-      if(reach && reach.onDeck(v.x,v.z)){
-        m.position.y=reach.deckY(v.z)+.022;
-        dir.set(0,.24,reach.deckY(v.z-.12)-reach.deckY(v.z+.12)).normalize();
+      if(deckMap && deckMap.onDeck(v.x,v.z)){
+        m.position.y=deckMap.deckY(v.z)+.022;
+        dir.set(0,.24,deckMap.deckY(v.z-.12)-deckMap.deckY(v.z+.12)).normalize();
         m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
       }
       if(terraces && terraces.below(v)){m.position.y=v.y+.03;m.quaternion.identity();continue;}
@@ -23008,9 +23119,9 @@ function terrainLab() {
     focus.lerp(p,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
-    const scenic=reach && !wide && lens!=='standard';
+    const scenic=deckMap && !wide && lens!=='standard';
     const fov=wide?49:scenic?42:canyon?36:48;
-    if(reach){
+    if(deckMap){
       CURVE.u.origin.value.set(p.x,0,p.z);
       CURVE.u.strength.value=wide?0:lens==='curve'?.022:CURVE_ALT.strength;
       CURVE.u.side.value=CURVE_ALT.side;
@@ -23045,6 +23156,11 @@ function terrainLab() {
         baseEye.set(focus.x+sx()*back,focus.y+up,focus.z+sz()*back);
         const target=valleyTilt*sight.obstruction(p,baseEye);
         lift+=(target-lift)*(1-Math.exp(-dt*(target>lift?4:2.6)));
+      } else if(discovery){
+        const cave=p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
+        const hollow=1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
+        const need=Math.max(.39*cave,.18*hollow);
+        lift+=(need-lift)*(1-Math.exp(-dt*9));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
         // Clear a ridge immediately, then ease back down to avoid crest jitter.

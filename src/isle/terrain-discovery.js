@@ -1,0 +1,85 @@
+// Discovery Island, 14 Dec 2026. Combine the two-floor cave, beach and
+// river prototypes in one walk without introducing campaign state.
+function terrainDiscovery(){
+  const m=terrainTerraces(true),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
+  const {dress,travel,tick,field}=m;
+  const trail=[[0,11],[0,7.56],[4.8,7.56],[0,7.56],[0,5.25],[-5,5.25],[-5,.18],
+    [-5,-4.8],[-5,-8.25],[2,-8.25],[4.4,-7.7],[4.4,-4.85]];
+  const passage=[[0,.24],[2,.24],[2,-3.6],[3.1,-5.7]];
+  m.points=[...trail,...trail.slice(4,-1).reverse(),...passage,...passage.slice(0,-1).reverse(),[0,5.25]]
+    .map(([x,z])=>new T.Vector3(x,0,z));
+  m.discovery=true;
+  m.onDeck=(x,z)=>m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
+  m.deckY=z=>bridge.height((z-mid)*bridge.end/half);
+  m.travel=(v,x,z)=>{
+    const from=m.onDeck(v.x,v.z);
+    if(m.onDeck(x,z)) return from || Math.abs(v.z-mid)>=half?m.deckY(z):NaN;
+    if(m.deck.visible && Math.abs(z-mid)<half && Math.abs(x)<1.29) return NaN;
+    return travel(v,x,z);
+  };
+  m.tick=(p,q,time,dt)=>{
+    if(!m.deck.visible && p.y>4.7 && Math.hypot(p.x-4.4,p.z+4.85)<1.1){
+      m.deck.visible=true;
+      m.pennant.material.color.set('#66ecac');
+    }
+    tick(p,q,time,dt);
+  };
+  m.dress=(scene,piece,place)=>{
+    dress(scene,piece,place);
+    const deck=m.deck=bridge.build(scene).mesh;
+    deck.rotation.y=-Math.PI/2;deck.scale.x=half/bridge.end;deck.position.z=mid;deck.visible=false;
+    // The red pennants pair the missing span with the summit flag.
+    for(const side of [-1,1]) for(const end of [-1,1]){
+      const x=side*1.12,z=mid+end*half;
+      piece(new T.CylinderGeometry(.085,.12,1,8).translate(x,2.4,z),'#885434','wood');
+      piece(new T.CylinderGeometry(.113,.113,.09,8).translate(x,2.91,z),'#ecaf4f','brass');
+      piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
+    }
+    for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
+      const tree=propTree(z>9?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
+      tree.scale.setScalar(k);place(tree,x,z,.51);
+    }
+    // Framing only. The ridge lies beyond the coast and has no collision.
+    for(let i=0;i<9;i++){
+      const cx=-19+4.9*i,cz=-17.4-2*hash(i,8),height=6+5*hash(i,14);
+      const g=new T.PlaneGeometry(1,1,24,10),p=g.attributes.position;
+      for(let j=0;j<=10;j++) for(let k=0;k<=24;k++){
+        const a=-k*Math.PI/12,t=j/10,r=5.8*Math.pow(t,.68)*(1+.09*Math.sin(5*a+i)+.06*Math.cos(3*a+4*t));
+        p.setXYZ(j*25+k,cx+r*Math.cos(a)+1.2*(1-t),height-(height+1.6)*t,cz+r*Math.sin(a));
+      }
+      g.computeVertexNormals();
+      piece(g,(x,y,z)=>new T.Color('#366c62').lerp(new T.Color('#92b88a'),smooth(0,height,y)),'stone');
+    }
+    for(let i=0;i<35;i++){
+      const a=i*2.4,x=5.05+1.52*Math.cos(a),z=7.56+1.17*Math.sin(a);
+      if(x<4.2 && Math.abs(z-7.56)<.55) continue;
+      piece(stoneForm(.14+.24*hash(i,7),821+i,true).scale(1,.73,1).translate(x,field.at(x,z),z),'#a28567','stone');
+    }
+  };
+  // Sample the surface actually being followed, including the two separate
+  // floors at the cave and the rendered curvature of the island.
+  m.pick=(ray,p)=>{
+    const hit=new T.Vector3(),inside=m.below(p);
+    function gap(t){
+      ray.at(t,hit);
+      const {x,z}=hit;
+      let y=field.at(x,z);
+      if(inside && z< -1.32) y=m.floor(x,z);
+      else if(m.onDeck(x,z)) y=m.deckY(z);
+      else if(z>-.9 && z<5.2) y=Math.max(y,m.water);
+      return hit.y+curveDrop(x,z)-y;
+    }
+    for(let t=.06;t<90;t+=.06){
+      if(gap(t)>0) continue;
+      let lo=t-.06,hi=t;
+      for(let j=0;j<10;j++){
+        const mid=(lo+hi)/2;
+        if(gap(mid)>0) lo=mid;else hi=mid;
+      }
+      ray.at(hi,hit);
+      return m.edge(hit.x,hit.z)<-.4?hit:null;
+    }
+    return null;
+  };
+  return m;
+}

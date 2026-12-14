@@ -1,8 +1,9 @@
 // Twin Falls. The beach is zero. Both tributaries empty into the same river.
 // The lower passage and the summit deliberately share a horizontal footprint.
-function terrainTerraces(){
-  const sea=-.26,water=1.84,front=-2.35;
-  const falls=[{x:-2,h:2,w:.72},{x:2,h:4,w:1.04}];
+function terrainTerraces(discovery=false){
+  const tier=discovery?terrainLevelY(2):2;
+  const sea=-.26,water=discovery?1.91:1.84,front=-2.35;
+  const falls=[{x:-2,h:tier,w:.72},{x:2,h:2*tier,w:1.04}];
   const route=[[0,11],[0,5],[0,.24],[2,.24],[2,-3.6],[3.1,-5.7],[2,-3.6],[2,.24],[0,.24],
     [0,5.25],[-5,5.25],[-5,.18],[-5,-4.8],[-5,-8.25],[2,-8.25],[4.4,-7.7],[4.4,-4.85]];
   const points=route.map(([x,z])=>new T.Vector3(x,0,z));
@@ -10,14 +11,14 @@ function terrainTerraces(){
   const channel=x=>2.79+.26*Math.sin(.94*x);
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.hypot(z-channel(x),Math.max(0,Math.abs(x)-6.68))-width(x);
-  const ford=x=>Math.min(Math.abs(x),Math.abs(x+5));
+  const ford=x=>discovery?Math.abs(x+5):Math.min(Math.abs(x),Math.abs(x+5));
   const rim=x=>front+.26*Math.sin(1.7*x)*smooth(1,2.1,Math.min(Math.abs(x+5),Math.abs(x+2),Math.abs(x-2)));
   const divide=z=>.15+.23*Math.cos(z*1.6)*smooth(1,2.1,Math.abs(z+8.25));
   function feeder(f,x,z){
     return Math.hypot(x-f.x,Math.max(0,-5-z))-(f.w+.12*Math.sin(2*(z-front)));
   }
   function distance(x,z){
-    return Math.min(segD(x,z,0,10,0,.24),segD(x,z,0,5.25,-5,5.25),segD(x,z,-5,5.25,-5,-8.25),
+    return Math.min(discovery?segD(x,z,0,7.56,4.8,7.56):100,segD(x,z,0,10,0,.24),segD(x,z,0,5.25,-5,5.25),segD(x,z,-5,5.25,-5,-8.25),
       segD(x,z,-5,-8.25,2,-8.25),segD(x,z,2,-8.25,4.4,-7.7),segD(x,z,4.4,-7.7,4.4,-4.85),
       segD(x,z,0,.24,2,.24));
   }
@@ -26,18 +27,28 @@ function terrainTerraces(){
     const e=edge(x,z),a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
     const apron=.24*Math.sin(x*.88);
     let y=2-smooth(8.35,10.45,z-apron)-smooth(5.43,7.53,z-apron);
-    y+=ramp(a,x+5)*(2+2*ramp(b,z+8.25));
-    y+=.15*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
+    if(discovery){
+      // The meadow sits above sea level, so the hollow can drop one
+      // complete tier without the ocean intersecting its floor.
+      const hollow=Math.hypot((x-4.8)/3.65,(z-7.56)/2.16);
+      y+=(2-tier-y)*(1-smooth(.34,1,hollow));
+    }
+    y+=ramp(a,x+5)*tier*(1+ramp(b,z+8.25));
+    y+=(discovery?.075:.15)*Math.sin(.91*x+1.23*z)*smooth(.9,2.5,distance(x,z))*smooth(.55,1.5,Math.abs(a))*smooth(.6,1.4,Math.abs(b));
     const stream=feeder(f,x,z);
     if(z<front+.56 && stream<.38){
       // Carve the headwater into the plateau and let the sheet meet its lip.
-      y-=.52*(1-smooth(-.21,.33,stream))*smooth(-.27,.39,a);
+      y-=(discovery?.25:.52)*(1-smooth(-.21,.33,stream))*smooth(-.27,.39,a);
     }
     if(z>=front+.42 && z<5.4){
       const pool=Math.hypot((x-f.x)/(f.w+.35),(z-front-1.11)/1.02);
       const side=Math.abs(x-f.x)-(.58*f.w+.11*Math.cos(3*z));
       const d=Math.min(bank(x,z),z<channel(x)?Math.min(pool-1,side):100);
       const shallow=Math.max(1-smooth(.79,1.65,ford(x)+.13*Math.sin(5*z+x)+.09*Math.sin(8*x-3*z)),x>0?1-smooth(.5,1.2,z):0);
+      if(discovery && z>1 && z<5.4){
+        const lip=(1-smooth(.06,.46,d))*smooth(-.02,.16,d);
+        y+=.29*lip*(1-shallow)*smooth(1.05,1.66,Math.abs(x));
+      }
       const bed=water-.16-.87*(1-shallow)*(1-smooth(-.59,0,d));
       y+=(bed-y)*(1-smooth(-.14,.36,d))*smooth(front+.42,front+.76,z);
     }
@@ -51,10 +62,13 @@ function terrainTerraces(){
   function wall(x,z){
     if(Math.abs(x)>7.64 && Math.abs(z-channel(x))<.84) return true;
     if(edge(x,z)>-1.48 || (bank(x,z)<.06 && ford(x)>.87)) return true;
+    if(discovery && bank(x,z)<.06 && !terrainCanWade(2,water,at(x,z))) return true;
     const a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
     if(Math.abs(x+5)>1 && Math.abs(a)<(Math.abs(x+5)<1.82?2.04:.68)) return true;
     if(a>0 && Math.abs(z+8.25)>1 && Math.abs(b)<(Math.abs(z+8.25)<1.82?2.04:.7)) return true;
-    if(a>0 && feeder(f,x,z)<.21) return true;
+    if(a>0 && feeder(f,x,z)<.21){
+      if(!discovery || a<.94 || !terrainCanWade(2+f.h,water+f.h,at(x,z))) return true;
+    }
     if(a<0 && (x<0 || z>.56) && z<channel(x) && (Math.abs(x-f.x)<.58*f.w+.22 ||
       Math.hypot((x-f.x)/(f.w+.4),(z-front-1.11)/1.08)<1)) return true;
     return false;
@@ -78,7 +92,7 @@ function terrainTerraces(){
     }
     const face=Math.abs(a)<.62 && Math.abs(x+5)>1.1,side=a>.36 && Math.abs(b)<.63 && Math.abs(z+8.25)>1.12;
     if((face || side) && e< -1.32){
-      const h=face?(y-2)/(2+2*ramp(b,z+8.25)):(y-4)/2;
+      const h=face?(y-2)/(tier*(1+ramp(b,z+8.25))):(y-2-tier)/tier;
       const weight=smooth(.01,.12,h)*(1-smooth(.82,.96,h))*smooth(1.08,1.56,face?Math.abs(x+5):Math.abs(z+8.25));
       const shade=.8+.1*Math.sin(x*6+z)+.12*n+.2*h-.23*smooth(.68,.88,h);
       c.lerp(new T.Color('#b87950').multiplyScalar(shade),weight);
@@ -87,7 +101,7 @@ function terrainTerraces(){
     return beach>.5?2:track>.5?1:0;
   }
   const cut={value:0};
-  let interior,upper,steps,clock;
+  let interior,upper,steps,clock,pennant;
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
     for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
@@ -103,12 +117,13 @@ function terrainTerraces(){
     for(let i=0;i<140;i++){
       const x=hash(i,8)*17-8.5,z=channel(x)+(i%2?1:-1)*(width(x)+.09+.19*hash(i,42));
       if(ford(x)<1.11 || at(x,z)<1.8) continue;
+      if(discovery && Math.abs(x)<1.35) continue;
       const r=.068+.17*hash(i,6);
       if(i%3) piece(stoneForm(r,910+i,true).scale(1.3,.74,1).translate(x,at(x,z)-.02,z),i%2?'#948271':'#bcaa87','stone');
       else for(let j=0;j<4;j++) piece(new T.ConeGeometry(.041,.44+.29*hash(i,j),5).rotateZ(.45-j*.26)
         .translate(x+.06*j,at(x,z)+.2,z),'#709835','grass');
     }
-    for(const x of [0,-5]) for(let i=0;i<31;i++){
+    for(const x of (discovery?[-5]:[0,-5])) for(let i=0;i<31;i++){
       const u=x+1.52*(hash(i,9)-.5),v=channel(u)+width(u)*(hash(i,31)*2-1);
       piece(stoneForm(.053+.099*hash(i,23),301+i,true).scale(1.2,.51,1).translate(u,at(u,v),v),'#c3a887','stone');
     }
@@ -128,7 +143,7 @@ function terrainTerraces(){
     const pole=new T.Mesh(new T.CylinderGeometry(.04,.068,2,8),islandTint('wood',{color:'#865536'}));
     pole.position.y=1;flag.add(pole);
     const cloth=new T.Mesh(new T.ConeGeometry(.42,.93,3).rotateZ(-Math.PI/2),islandTint('cloth',{color:'#ef472e'}));
-    cloth.position.set(.45,1.72,0);flag.add(cloth);upper.add(flag);
+    cloth.position.set(.45,1.72,0);flag.add(cloth);pennant=cloth;upper.add(flag);
     interior=new T.Group();scene.add(interior);
     const caveBed=new T.PlaneGeometry(6.6,6.8,24,32).rotateX(-Math.PI/2).translate(2.83,0,-4.64);
     const cp=caveBed.attributes.position;
@@ -153,7 +168,7 @@ function terrainTerraces(){
       for(let j=0;j<=8;j++){
         const t=j/8, r=1.03-.115*Math.sin(t*Math.PI)+.027*Math.sin(i*1.35+t*3);
         const x=2.85-2.68*Math.cos(a)*r,z=-5.25-2.5*Math.sin(a)*r+side*3.54;
-        p.setXYZ(i+j*61,x,1.76+(4.63-4.34*smooth(.68,1,side))*(1-t),z);
+        p.setXYZ(i+j*61,x,1.76+(2*tier+.63-(2*tier+.34)*smooth(.68,1,side))*(1-t),z);
       }
     }
     shell.computeVertexNormals();
@@ -211,7 +226,7 @@ function terrainTerraces(){
     clock(time,open);
   }
   return {terraces:true,hybrid:true,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
-    get interior(){return interior;},sea};
+    get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
 function terraceWater(scene,upper,falls,front,channel,width,water,ford){
@@ -242,7 +257,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford){
   });
   for(const f of falls){
     const top=water+f.h,lip=front-.51,drop=front+1.18;
-    ribbon(f.h===4?upper:scene,14,32,(u,v)=>{
+    ribbon(f===falls[1]?upper:scene,14,32,(u,v)=>{
       const z=-6.32+(lip+6.32)*v,a=2*u-1;
       return [f.x+a*(f.w+.21+.12*Math.sin(2*(z-front))),top,z,
         new T.Color('#1987a2').lerp(foam,.44*Math.pow(Math.abs(a),4)),.86];
@@ -274,7 +289,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford){
         w=.046+.125*hash(i,11);d=.018;h=0;
       }else if(mode===1){
         x=f.x+a*(f.w-.1);y=water+f.h*(1-t*t)+.014;z=front-.45+1.69*t;
-        w=open && f.h===4?0:.012;h=-.045-.26*t;d=.05;
+        w=open && f===falls[1]?0:.012;h=-.045-.26*t;d=.05;
       }else{
         x=f.x+a*f.w;z=front+1.12+.55*t;y=water+.036+1.44*t*(1-t)*hash(i,34);
         w=.024+.046*(1-t);h=.052;d=.036;
