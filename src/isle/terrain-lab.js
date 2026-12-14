@@ -299,7 +299,7 @@ function terrainLab() {
   });
   const held=new Set();
   let vista=!!terraces && params.has('vista') && !params.has('wide');
-  let lens=params.has('follow')?'standard':params.get('lens')==='wide'?'wide':'curve';
+  let lens=params.has('follow')?'standard':params.get('lens')==='curve'?'curve':'wide';
   let postcard=null;
   function followTerraces(){
     if(!vista) return;
@@ -358,6 +358,7 @@ function terrainLab() {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
+      if(reach && last===0 && params.get('start')==='bend') q.set(-2.39,at(-2.39,7.2),7.2);
       if(terraces && terraces.below(p)) q.set(p.x,2,p.z+.46);
       if(valley && valley.cave.onTop(p)) q.set(p.x,valley.cave.top.at(p.x,p.z+.42),p.z+.42);
     } else if(params.has('ridge') && tour===-1 && last===0) {

@@ -47,8 +47,8 @@ function terrainReach(){
     y+=.09*Math.sin(x*1.23+z*.75)*smooth(1.25,2.65,distance(x,z))*smooth(.55,1.4,Math.abs(d));
     const b=bank(x,z);
     // A flat grassy shoulder, rolled turf lip and a short exposed bank.
-    const turf=.056*(1-smooth(.09,.38,b));
-    y=(y+turf)*smooth(-.06,.16,b)-.65*(1-smooth(-.17,.085,b))-.63*(1-smooth(-.68,-.14,b));
+    const turf=.092*(1-smooth(.11,.35,b));
+    y=(y+turf)*smooth(-.04,.105,b)-.65*(1-smooth(-.18,.075,b))-.63*(1-smooth(-.68,-.14,b));
     if(z<0) y-=.62*(1-smooth(-.21,.18,brook(x,z)))*smooth(-.33,.16,b);
     return y+(-1.36-y)*smooth(-1.22,.58,edge(x,z));
   }
@@ -75,9 +75,11 @@ function terrainReach(){
     c.set('#75ae40').lerp(new T.Color('#acc74f'),.46+.22*Math.sin(1.34*x+z*.73)+.16*Math.cos(z*1.61-x*.9))
       .lerp(new T.Color('#b57a40'),path).multiplyScalar(.92+.09*n);
     if(b<.37){
-      c.lerp(new T.Color('#54752a'),.58*(1-smooth(.06,.36,b)));
-      const clay=new T.Color('#d49155').multiplyScalar(.78+.18*n+.09*Math.sin(x*5+z*2));
-      c.lerp(clay,1-smooth(-.12,.06,b));
+      // A darker root line behind a sunlit crest stays visible from upstream.
+      c.lerp(new T.Color('#44672b'),.76*(1-smooth(.04,.17,Math.abs(b-.22))));
+      c.lerp(new T.Color('#afd94b'),.74*(1-smooth(.025,.105,Math.abs(b-.105))));
+      const clay=new T.Color('#df8851').multiplyScalar(.92+.18*n+.09*Math.sin(x*5+z*2));
+      c.lerp(clay,1-smooth(.005,.095,b));
       if(b<-.26) c.set('#153e50');
       return b<0?1:0;
     }

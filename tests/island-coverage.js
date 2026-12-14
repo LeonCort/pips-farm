@@ -139,7 +139,8 @@ assert(m.line.some(v=>v.z>9 && v.x< -5));
 assert(m.line.some(v=>v.z< -1 && v.x>3));
 m.bendButton.onclick();advance(3);
 assert(!m.wall(foot.x,foot.z));
-assert.equal(CURVE.u.strength.value,.022);
+assert.equal(CURVE.u.strength.value,.012);
+assert.equal(cam.fov,42);
 for(const [i,strength] of [[0,.012],[1,.012],[2,.022]]){
  m.tabs[i].onclick();advance(2);
  assert.equal(CURVE.u.strength.value,strength);

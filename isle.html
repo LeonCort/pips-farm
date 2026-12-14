@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214133718">
+<meta name="app-ver" content="20261214133958">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -22041,8 +22041,8 @@ function terrainReach(){
     y+=.09*Math.sin(x*1.23+z*.75)*smooth(1.25,2.65,distance(x,z))*smooth(.55,1.4,Math.abs(d));
     const b=bank(x,z);
     // A flat grassy shoulder, rolled turf lip and a short exposed bank.
-    const turf=.056*(1-smooth(.09,.38,b));
-    y=(y+turf)*smooth(-.06,.16,b)-.65*(1-smooth(-.17,.085,b))-.63*(1-smooth(-.68,-.14,b));
+    const turf=.092*(1-smooth(.11,.35,b));
+    y=(y+turf)*smooth(-.04,.105,b)-.65*(1-smooth(-.18,.075,b))-.63*(1-smooth(-.68,-.14,b));
     if(z<0) y-=.62*(1-smooth(-.21,.18,brook(x,z)))*smooth(-.33,.16,b);
     return y+(-1.36-y)*smooth(-1.22,.58,edge(x,z));
   }
@@ -22069,9 +22069,11 @@ function terrainReach(){
     c.set('#75ae40').lerp(new T.Color('#acc74f'),.46+.22*Math.sin(1.34*x+z*.73)+.16*Math.cos(z*1.61-x*.9))
       .lerp(new T.Color('#b57a40'),path).multiplyScalar(.92+.09*n);
     if(b<.37){
-      c.lerp(new T.Color('#54752a'),.58*(1-smooth(.06,.36,b)));
-      const clay=new T.Color('#d49155').multiplyScalar(.78+.18*n+.09*Math.sin(x*5+z*2));
-      c.lerp(clay,1-smooth(-.12,.06,b));
+      // A darker root line behind a sunlit crest stays visible from upstream.
+      c.lerp(new T.Color('#44672b'),.76*(1-smooth(.04,.17,Math.abs(b-.22))));
+      c.lerp(new T.Color('#afd94b'),.74*(1-smooth(.025,.105,Math.abs(b-.105))));
+      const clay=new T.Color('#df8851').multiplyScalar(.92+.18*n+.09*Math.sin(x*5+z*2));
+      c.lerp(clay,1-smooth(.005,.095,b));
       if(b<-.26) c.set('#153e50');
       return b<0?1:0;
     }
@@ -22486,7 +22488,7 @@ function terrainLab() {
   });
   const held=new Set();
   let vista=!!terraces && params.has('vista') && !params.has('wide');
-  let lens=params.has('follow')?'standard':params.get('lens')==='wide'?'wide':'curve';
+  let lens=params.has('follow')?'standard':params.get('lens')==='curve'?'curve':'wide';
   let postcard=null;
   function followTerraces(){
     if(!vista) return;
@@ -22545,6 +22547,7 @@ function terrainLab() {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
+      if(reach && last===0 && params.get('start')==='bend') q.set(-2.39,at(-2.39,7.2),7.2);
       if(terraces && terraces.below(p)) q.set(p.x,2,p.z+.46);
       if(valley && valley.cave.onTop(p)) q.set(p.x,valley.cave.top.at(p.x,p.z+.42),p.z+.42);
     } else if(params.has('ridge') && tour===-1 && last===0) {
