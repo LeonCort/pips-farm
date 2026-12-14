@@ -36,7 +36,7 @@ function showBuild() {
   showPut(boardG.clone(true), 'Friends board', sx(k++), z + 0.3, { ry: 0, grp: 'Buildings' });
   /* row 3: village pieces, built one by one from the same code the village uses */
   z = -14.2; k = 0;
-  const piece = (name, f) => { const g = new T.Group(), L = [], x = sx(k++); f(L, g, x); if (L.length) merged(L.map((q) => (q.index ? q.toNonIndexed() : q)), MAT, g); sc.add(g); g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g); showTag(name, showTris(g), x, Math.min(4, b.max.y) + 0.55, z); SH.items.push({ name, x, z: z + 1.5, tris: showTris(g), grp: 'Village pieces' }); };
+  const piece = (name, f) => { const g = new T.Group(), L = [], x = sx(k++); f(L, g, x); if (L.length) merged(L.map((q) => (q.index ? q.toNonIndexed() : q)), islandScatterFinish('wood'), g); sc.add(g); g.updateMatrixWorld(true); const b = new T.Box3().setFromObject(g); showTag(name, showTris(g), x, Math.min(4, b.max.y) + 0.55, z); SH.items.push({ name, x, z: z + 1.5, tris: showTris(g), grp: 'Village pieces' }); };
   piece('Well', (L, g, x) => wellMake(x, z, L, 3260));
   piece('Lantern', (L, g, x) => lanternMake(x, z, L).forEach((m) => g.add(m)));
   piece('Crystal lamp', (L, g, x) => crystLamp(x, z, L, g, 3970));

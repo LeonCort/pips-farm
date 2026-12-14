@@ -3,7 +3,7 @@
    it gives a big drink (energy) and a few coins jump out of the water. Then it sinks back. The guide arrow points to it. */
 const SPRING_EVERY = [55, 85]; /* seconds between springs */
 let springT = 25, spring = null;
-const springMat = new T.MeshStandardMaterial({ color: '#8fd6f0', transparent: true, opacity: 0.75, roughness: 0.15, metalness: 0, emissive: new T.Color('#2f7fa8'), emissiveIntensity: 0.25, depthWrite: false });
+const springMat = islandSpecial(new T.MeshStandardMaterial({ color: '#8fd6f0', transparent: true, opacity: 0.75, roughness: 0.15, metalness: 0, emissive: new T.Color('#2f7fa8'), emissiveIntensity: 0.25, depthWrite: false }),'water');
 function springMake(x, z) {
   const g = new T.Group(); g.position.set(x, 0, z); sc.add(g);
   const pool = new T.Mesh(new T.CircleGeometry(0.75, 28), new T.MeshBasicMaterial({ color: '#7cc8e6', transparent: true, opacity: 0.85 })); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.04; g.add(pool);

@@ -74,7 +74,7 @@ let findGlowMat = null;
 function findNode(n, g) {
   const k = n.kind;
   if (k === 'glow') { findGlowMat = findGlowMat || (() => { const m = crystalMat.clone(); m.emissive = new T.Color('#c9962a'); m.emissiveIntensity = 0.75; return m; })(); n.main = new T.Mesh(findGeo(k), findGlowMat); }
-  else { n.main = new T.Mesh(findGeo(k), k === 'frostflower' ? hollowFrostMat() : islandSkin(findGeo(k),k==='reeds'?'leaf':k==='clam'?'glaze':k==='hive'?'fruit':'ore')); n.main.castShadow = true; n.main.receiveShadow = true; }
+  else { n.main = new T.Mesh(findGeo(k), k === 'frostflower' ? hollowFrostMat() : islandSkin(findGeo(k),k==='reeds'?'leaf':k==='clam'?'shell':k==='hive'?'fruit':'ore')); n.main.castShadow = true; n.main.receiveShadow = true; }
   n.full = k === 'reeds' ? 1.3 : FIND_NODE[k].hand ? 1 : 0.95 + hash(n.seed, 4) * 0.2; n.main.scale.setScalar(n.full); g.add(n.main);
   if (k === 'hive' || k === 'reeds' || k === 'clam' || k === 'frostflower') { const b = new T.Mesh(findGeo(k + 'Base'), islandSkin(findGeo(k+'Base'),k==='hive'?'bark':k==='reeds'?'leaf':'stone')); b.castShadow = true; b.receiveShadow = true; g.add(b); }
 }

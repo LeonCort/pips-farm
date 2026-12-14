@@ -110,7 +110,7 @@ function loopFolkModel(id) {
   if (id === 'glass') { q = new T.TorusGeometry(0.2, 0.03, 5, 16); q.rotateX(Math.PI / 2); q.translate(0, 0.84, 0); L.push(fac(q, () => new T.Color('#4a3a2e'), 4150));
     [-0.08, 0.08].forEach((dx, k) => { q = new T.CylinderGeometry(0.065, 0.065, 0.05, 10); q.rotateX(Math.PI / 2); q.translate(dx, 0.86, 0.19); L.push(fac(q, () => new T.Color('#7fd3ef'), 4151 + k)); });
     q = new T.CylinderGeometry(0.2, 0.25, 0.4, 12, 1, true, -1.1, 2.2); q.translate(0, 0.38, 0.03); L.push(fac(q, (cx, cy, cz, i) => shadeY('#6e4a36', cy, 0.15, 0.6, i, 0.4), 4153)); }
-  const ap = new T.Group(); ap.scale.setScalar(1.3); if (L.length) merged(L, MAT, ap); g.add(ap);
+  const ap = new T.Group(); ap.scale.setScalar(1.3); if (L.length) merged(L, islandScatterFinish('cloth'), ap); g.add(ap);
   if (id === 'miner') { const lamp = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshBasicMaterial({ color: '#fff3c4' })); lamp.position.set(0, 1.2, 0.2); g.add(lamp); }
   sc.add(g); return g;
 }

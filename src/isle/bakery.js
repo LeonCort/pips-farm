@@ -45,8 +45,8 @@ function bakerModel() {
   let q = new T.CylinderGeometry(0.2, 0.25, 0.4, 12, 1, true, -1.1, 2.2); q.translate(0, 0.37, 0.03); L.push(fac(q, (cx, cy, cz, i) => shadeY('#fbf3e4', cy, 0.15, 0.6, i, 0.25), 2950)); /* a white apron */
   q = new T.CylinderGeometry(0.13, 0.12, 0.16, 12); q.translate(0, 1.11, -0.01); L.push(fac(q, '#fbf8f0', 2951)); /* the chef's hat */
   q = new T.SphereGeometry(0.17, 12, 8); q.scale(1, 0.62, 1); q.translate(0, 1.23, -0.01); L.push(fac(q, (cx, cy, cz, i) => tone('#ffffff', i, 0.2), 2952));
-  const ap = new T.Group(); ap.scale.setScalar(1.3); merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT, ap); g.add(ap);
-  const pie = new T.Mesh(PIE_GEO, MAT); pie.position.set(0.0, 0.72, 0.42); g.add(pie); BK.pie = pie; /* she holds out a pie */
+  const ap = new T.Group(); ap.scale.setScalar(1.3); merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish('cloth'), ap); g.add(ap);
+  const pie = new T.Mesh(PIE_GEO, islandScatterFinish('clay')); pie.position.set(0.0, 0.72, 0.42); g.add(pie); BK.pie = pie; /* she holds out a pie */
   sc.add(g); return g;
 }
 function bakerSpot() {
@@ -111,7 +111,7 @@ function ovenBuild(anim) {
   lookFoot(OVEN.x, OVEN.z, 0.85); lookFoot(OVEN.x - 1.05, OVEN.z + 0.2, 0.55);
   ovenGlow = new T.Sprite(new T.SpriteMaterial({ map: softTex(32, 32), color: '#ffb060', transparent: true, opacity: 0.4, depthWrite: false })); ovenGlow.position.set(0, 0.6, 0.6); ovenGlow.scale.set(1.1, 0.9, 1); g.add(ovenGlow);
   /* finished pies wait on the front of the base and on the shelf (up to five shown) */
-  [[-0.4, 0.58, 0.5], [0.4, 0.58, 0.5], [-1.1, 0.635, 0.15], [-0.84, 0.635, 0.15], [0.0, 0.58, 0.58]].forEach(([x, y, z]) => { const m = new T.Mesh(PIE_GEO, MAT); m.position.set(x, y, z); m.visible = false; g.add(m); ovenPies.push(m); });
+  [[-0.4, 0.58, 0.5], [0.4, 0.58, 0.5], [-1.1, 0.635, 0.15], [-0.84, 0.635, 0.15], [0.0, 0.58, 0.58]].forEach(([x, y, z]) => { const m = new T.Mesh(PIE_GEO, islandScatterFinish('clay')); m.position.set(x, y, z); m.visible = false; g.add(m); ovenPies.push(m); });
   ovenG = g;
   ovenRing = ropeRing(0.45, 0.6); ovenRing.rotation.x = -Math.PI / 2; ovenRing.position.set(OVEN_RING.x, 0.035, OVEN_RING.z); sc.add(ovenRing);
   if (anim) { g.scale.setScalar(0.01); bldPop = { g, t: 0 }; burst(OVEN.x, 1.2, OVEN.z, 12); }

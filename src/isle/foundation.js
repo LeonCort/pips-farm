@@ -91,7 +91,7 @@ const islandCoats = islandFinish.surfaces && new URLSearchParams(location.search
 const islandPaint = Object.freeze({rough:.84,metal:0,depth:.25,contrast:.55,absorb:.08,gloss:.12,grain:1,scale:1});
 const islandProfile = (base,values)=>Object.freeze({...base,...values});
 const islandFinishes={
-  cloth:islandProfile(islandPaint,{rough:.91,depth:.39,contrast:.68,grain:2,absorb:.23,gloss:.06}),
+  cloth:islandProfile(islandPaint,{rough:.91,fibre:1,depth:.39,contrast:.68,grain:2,absorb:.23,gloss:.06}),
   wood:islandProfile(islandPaint,{rough:.63,depth:.57,contrast:1.75,grain:0,absorb:.22,gloss:.24}),
   metal:islandProfile(islandPaint,{rough:.28,metal:.67,depth:.32,contrast:.64,grain:3,absorb:.02,gloss:.09}),
   stone:islandProfile(islandPaint,{rough:.8,depth:.61,contrast:1.32,grain:1,absorb:.26,gloss:.46})
@@ -106,6 +106,26 @@ const islandProfiles={...islandFinishes,paint:islandPaint,
   brass:islandProfile(islandFinishes.metal,{rough:.23,metal:.76}),
   leaf:islandProfile(islandPaint,{rough:.67,depth:.12,contrast:.29,gloss:.34}),
   fruit:islandProfile(islandPaint,{rough:.41,depth:.08,contrast:.16,gloss:.15}),
+  fur:islandProfile(islandFinishes.cloth,{rough:.93,fibre:.88,depth:.88,absorb:.19,gloss:.18}),
+  hair:islandProfile(islandFinishes.cloth,{rough:.62,fibre:.68,depth:.68,absorb:.14,gloss:.23}),
+  wool:islandProfile(islandFinishes.cloth,{rough:.96,depth:1,absorb:.29}),
+  skin:islandProfile(islandPaint,{rough:.68,depth:.12,absorb:.03}),
+  leather:islandProfile(islandFinishes.cloth,{rough:.52,fibre:.28,depth:.28,gloss:.21}),
+  rubber:islandProfile(islandPaint,{rough:.38,depth:.07,absorb:.02}),
+  cloud:islandProfile(islandPaint,{rough:1,depth:0,absorb:0,gloss:0}),
+  grass:islandProfile(islandPaint,{rough:.98,depth:.17,gloss:.29}),
+  moss:islandProfile(islandFinishes.stone,{rough:.97,depth:.74,absorb:.32,gloss:.13}),
+  petal:islandProfile(islandPaint,{rough:.72,depth:.08,contrast:.18,gloss:.22}),
+  soil:islandProfile(islandFinishes.stone,{rough:.96,depth:.76,absorb:.36,gloss:.37}),
+  sand:islandProfile(islandFinishes.stone,{rough:.95,depth:.25,scale:2,gloss:.39}),
+  gemstone:islandProfile(islandPaint,{rough:.21,metal:.09,grain:3,depth:.04,contrast:.08,gloss:.04}),
+  gold:islandProfile(islandFinishes.metal,{rough:.26,metal:.62}),
+  glass:islandProfile(islandPaint,{rough:.14,metal:.06,depth:0,contrast:0,gloss:.02}),
+  ceramic:islandProfile(islandPaint,{rough:.33,depth:.09,contrast:.22}),
+  shell:islandProfile(islandPaint,{rough:.36,depth:.15,contrast:.32}),
+  snow:islandProfile(islandPaint,{rough:.86,depth:.21,gloss:.24}),
+  ice:islandProfile(islandPaint,{rough:.16,metal:.09,absorb:0,gloss:.04}),
+  water:islandProfile(islandPaint,{rough:.11,metal:.12,depth:0,contrast:0,absorb:0,gloss:0}),
   glaze:islandProfile(islandPaint,{rough:.22,depth:.035,contrast:.09,gloss:.04})
 };
 const islandFilm={value:new T.Vector2(0,1)};
@@ -114,11 +134,22 @@ if(islandCoats) {
   MAT.userData.islandFinish='paint';
 }
 const islandScatterMats=[];
-function islandScatterFinish(name) {
+// Custom effects retain their own maps, opacity, emissive colour and shader hooks.
+function islandSpecial(m,name) {
+  if(islandCoats) {
+    const p=islandProfiles[name];
+    m.roughness=p.rough; m.metalness=p.metal; m.userData.islandFinish=name;
+  }
+  return m;
+}
+function islandTint(name,options) {
+  return islandCoats ? islandSpecial(new T.MeshStandardMaterial(options),name) : new T.MeshLambertMaterial(options);
+}
+function islandScatterFinish(name,side=T.FrontSide) {
   if(!islandCoats) return MAT;
-  for(const entry of islandScatterMats) if(entry.name===name) return entry.m;
+  for(const entry of islandScatterMats) if(entry.name===name && entry.m.side===side) return entry.m;
   const m=MAT.clone(), p=islandProfiles[name];
-  m.userData.islandFinish=name; m.roughness=p.rough; m.metalness=p.metal;
+  islandSpecial(m,name); m.side=side;
   islandScatterMats.push({m,p,name});
   return m;
 }

@@ -35,15 +35,15 @@ function tentShape(lv) {
     const big = lv === 2, r = big ? 1.18 : 0.98, sy = 0.8, len = big ? 1.7 : 1.4, top = r * sy * 1.5, zf = len / 2;
     propTent(t, r, sy, len, big);
     [-1, 1].forEach((s) => [-zf * 0.6, zf * 0.6].forEach((z) => { const a = new T.Vector3(s * r * 0.48, top * 0.4, z), b = new T.Vector3(s * (r + 0.32), 0.03, z), L = a.distanceTo(b), g = new T.CylinderGeometry(0.011, 0.011, L, 4); g.rotateZ(Math.atan2(b.x - a.x, a.y - b.y));
-      part(fac(g, '#fff6e4', 1324), t, (a.x + b.x) / 2, (a.y + b.y) / 2, z, true); part(fac(new T.CylinderGeometry(0.028, 0.018, 0.15, 5), '#6b4630', 1325), t, b.x, 0.06, z, true); }));
+      part(fac(g, '#fff6e4', 1324), t, (a.x + b.x) / 2, (a.y + b.y) / 2, z, true).material=islandScatterFinish('rope'); part(fac(new T.CylinderGeometry(0.028, 0.018, 0.15, 5), '#6b4630', 1325), t, b.x, 0.06, z, true).material=islandScatterFinish('wood'); }));
     /* a rolled blanket and a little mat at the door */
-    q = new T.CylinderGeometry(0.09, 0.09, 0.42, 10); q.rotateZ(Math.PI / 2); part(fac(q, (cx, cy, cz, i) => shadeY(Math.floor((cx + 1) / 0.07) % 2 ? '#5b88b8' : '#f4f8fb', cy, -0.1, 0.1, i, 0.3), 1326), t, -r * 0.62, 0.09, zf + 0.22);
+    q = new T.CylinderGeometry(0.09, 0.09, 0.42, 10); q.rotateZ(Math.PI / 2); part(fac(q, (cx, cy, cz, i) => shadeY(Math.floor((cx + 1) / 0.07) % 2 ? '#5b88b8' : '#f4f8fb', cy, -0.1, 0.1, i, 0.3), 1326), t, -r * 0.62, 0.09, zf + 0.22).material=islandScatterFinish('wool');
     if (big) {
-      q = new T.CylinderGeometry(0.022, 0.022, 0.55, 5); part(fac(q, PAL.trunk, 1327), t, 0, top + 0.27, zf + 0.08);
+      q = new T.CylinderGeometry(0.022, 0.022, 0.55, 5); part(fac(q, PAL.trunk, 1327), t, 0, top + 0.27, zf + 0.08).material=islandScatterFinish('wood');
       q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute([0, 0.09, 0, 0.36, 0.01, 0, 0, -0.09, 0], 3)); q.computeVertexNormals(); const fm = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#74a857', side: T.DoubleSide })); fm.position.set(0, top + 0.45, zf + 0.08); t.add(fm); t.userData.flag = fm;
-      part(fac(new T.CylinderGeometry(0.026, 0.026, 0.9, 6), '#6b4630', 1328), t, r * 0.72, 0.45, zf + 0.3);
+      part(fac(new T.CylinderGeometry(0.026, 0.026, 0.9, 6), '#6b4630', 1328), t, r * 0.72, 0.45, zf + 0.3).material=islandScatterFinish('wood');
       const lm = new T.Mesh(new T.BoxGeometry(0.14, 0.18, 0.14), new T.MeshBasicMaterial({ color: '#ffe07a' })); lm.position.set(r * 0.72, 0.96, zf + 0.3); t.add(lm);
-      part(fac(new T.ConeGeometry(0.12, 0.09, 4).rotateY(Math.PI / 4), '#3a3f48', 1329), t, r * 0.72, 1.1, zf + 0.3, true);
+      part(fac(new T.ConeGeometry(0.12, 0.09, 4).rotateY(Math.PI / 4), '#3a3f48', 1329), t, r * 0.72, 1.1, zf + 0.3, true).material=islandScatterFinish('metal');
     } else t.userData.flag = null;
   } else {
     /* a wooden hut: stone footing, board walls, a shingle roof, a door, a lit window with shutters, a stone chimney */
@@ -84,7 +84,7 @@ function fireShape(lv) {
   while (fireX.children.length) fireX.remove(fireX.children[0]);
   const L = [];
   propFireMore(L, lv);
-  if (L.length) merged(L, MAT, fireX);
+  if (L.length) merged(L, islandScatterFinish('wood'), fireX);
   // One shared draw for the fire ring and both benches. Follow fire upgrades.
   if (!fireShape.contacts) {
     const mat=blobMat.clone(); mat.opacity=.52;

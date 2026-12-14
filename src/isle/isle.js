@@ -191,7 +191,7 @@ const CLAY_GEO = (() => { const g = ico(0.5, 1, 1410, 0.06); g.scale(1.0, 0.62, 
 const BOULDER_GEOS = [0, 1].map(propBoulderGeo);
 [...ROCK_GEOS,...BOULDER_GEOS].forEach(g=>islandUV(g,1.3));
 const BERRY_GEO = new T.SphereGeometry(0.075, 8, 6);
-const berryMat = new T.MeshStandardMaterial({ color: '#d6406a', roughness: 0.4 });
+const berryMat = islandSpecial(new T.MeshStandardMaterial({ color: '#d6406a', roughness: 0.4 }),'fruit');
 function makeNode(kind, x, z, seed) {
   const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = hash(seed, 3) * 6.28; sc.add(g);
   const n = { kind, x, z, g, st: 'ready', hp: HITS[kind], t: 0, grow: 1, shake: 0, fall: 0, pop: 0, seed };
@@ -333,7 +333,7 @@ function* areaDecorJob(A) {
   if (b === 'ember') emberDecor(A, L, base);
   if (L.length) {
     // Tiny petals and loose gravel share the biome's sheen without a UV buffer per flower.
-    const finish=green || b==='marsh' || b==='mangrove' ? 'leaf' : b==='clay' ? 'clay' : b==='snow' ? 'glaze' : 'stone';
+    const finish=green || b==='marsh' || b==='mangrove' ? 'leaf' : b==='clay' ? 'clay' : b==='snow' ? 'snow' : 'stone';
     const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish(finish)); m.castShadow = false; m.receiveShadow = true; }
 }
 const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
@@ -346,8 +346,8 @@ const campFlame = (() => {
   const f2 = new T.Mesh(new T.ConeGeometry(0.09, 0.26, 6), new T.MeshBasicMaterial({ color: '#ffe07a' })); f2.position.y = 0.26; g.add(f2);
   /* the tent */
   const t = new T.Group(); t.position.set(TENT.x, 0, TENT.z); t.rotation.y = 0.5; sc.add(t);
-  let q = new T.ConeGeometry(0.85, 1.15, 4); q.rotateY(Math.PI / 4); q.translate(0, 0.575, 0); part(fac(q, (cx, cy, cz, i) => shadeY('#e9684a', cy, 0, 1.2, i, 0.4), 1320), t);
-  q = new T.PlaneGeometry(0.42, 0.62); q.translate(0, 0.31, 0.62); part(fac(q, '#7a3a2a', 1321), t, 0, 0, 0, true);
+  let q = new T.ConeGeometry(0.85, 1.15, 4); q.rotateY(Math.PI / 4); q.translate(0, 0.575, 0); part(fac(q, (cx, cy, cz, i) => shadeY('#e9684a', cy, 0, 1.2, i, 0.4), 1320), t).material=islandScatterFinish('cloth');
+  q = new T.PlaneGeometry(0.42, 0.62); q.translate(0, 0.31, 0.62); part(fac(q, '#7a3a2a', 1321), t, 0, 0, 0, true).material=islandScatterFinish('cloth');
   return { g, f, f2, t };
 })();
 
@@ -742,10 +742,11 @@ function isleInit() {
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); packInit(); spotInit(); giftSync(false);
   isleSigns();
   pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
-  dog.g.position.set(-1.2, 0, -0.6); petsInit(); campInit();
+  dog.g.position.set(-1.2, 0, -0.6); petsInit(); islandSharedFinishes(); campInit();
 }
 function isleTest() {
-  return { work: work ? [work.kind, +work.t.toFixed(2)] : null, arms: limbs.filter((l) => l.arm).map((l) => [+l.g.position.x.toFixed(2), +l.g.rotation.x.toFixed(2)]), tool: [TOOL.axe.visible, !!TOOL.axe.parent], store: Object.assign({}, state.isle.store), inv: INV.el ? INV.el.textContent : '', areas: Object.keys(state.isle.areas).join(','), tools: state.isle.tools, signs: signs.length, nodes: nodes.map((n) => n.kind[0] + (n.st === 'ready' ? '' : '-')).join(''), drops: drops.length, rising: !!rising,
+  return { finishes:()=>islandFinishAudit(sc),
+    work: work ? [work.kind, +work.t.toFixed(2)] : null, arms: limbs.filter((l) => l.arm).map((l) => [+l.g.position.x.toFixed(2), +l.g.rotation.x.toFixed(2)]), tool: [TOOL.axe.visible, !!TOOL.axe.parent], store: Object.assign({}, state.isle.store), inv: INV.el ? INV.el.textContent : '', areas: Object.keys(state.isle.areas).join(','), tools: state.isle.tools, signs: signs.length, nodes: nodes.map((n) => n.kind[0] + (n.st === 'ready' ? '' : '-')).join(''), drops: drops.length, rising: !!rising,
     give: (t, n) => { for (let q = 0; q < n && carry.count() < cap(); q++) carry.add(itemModel(t)); },
     signs: () => signs.map((s) => ({ key: s.key, x: s.x, z: s.z, paid: signPaid(s) })),
     nodesAt: () => nodes.map((n) => ({ kind: n.kind, x: n.x, z: n.z, st: n.st })),

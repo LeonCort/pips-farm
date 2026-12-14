@@ -21,7 +21,7 @@ function coralFill(A, fresh) {
   if (A.id !== 'c0' || CR.dial) return;
   /* the tide dial: a post by the stones, with a round face (yellow half: walk, blue half: water) and a hand */
   const B = tideA().bridge, x = B.x0 - 1.45, z = B.z0 + 0.5, L = []; let q = new T.CylinderGeometry(0.055, 0.07, 1.5, 7); q.translate(x, 0.75, z); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0, 1.5, 2, 0.4), 6110));
-  q = ico(0.2, 1, 6111); q.scale(1.2, 0.5, 1.1); q.translate(x, 0.04, z); L.push(fac(q, '#b9a98c', 6111)); merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT);
+  q = ico(0.2, 1, 6111); q.scale(1.2, 0.5, 1.1); q.translate(x, 0.04, z); L.push(fac(q, '#b9a98c', 6111)); merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('shell'));
   const c = document.createElement('canvas'); c.width = c.height = 192; const X = c.getContext('2d'), lowA = TIDE_T.low / TIDE_T.all * Math.PI * 2; X.translate(96, 96); X.lineJoin = 'round'; X.lineCap = 'round';
   X.beginPath(); X.arc(0, 0, 84, 0, 7); X.fillStyle = '#4fa8d8'; X.fill(); X.beginPath(); X.moveTo(0, 0); X.arc(0, 0, 84, -Math.PI / 2, -Math.PI / 2 + lowA); X.closePath(); X.fillStyle = '#f7c948'; X.fill();
   X.strokeStyle = '#ffffff'; X.lineWidth = 6; [[-44, -12], [-50, 22]].forEach(([a, b]) => { X.beginPath(); X.moveTo(a, b); X.quadraticCurveTo(a + 9, b - 10, a + 18, b); X.quadraticCurveTo(a + 27, b + 10, a + 36, b); X.stroke(); });

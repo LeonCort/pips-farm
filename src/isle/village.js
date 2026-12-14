@@ -118,7 +118,7 @@ function flowerBox(x, z, r, L, seed) {
   for (let k = 0; k < 7; k++) { const t = (k / 6 - 0.5) * 0.75, fx = x + Math.cos(r) * t, fz = z - Math.sin(r) * t, h = 0.3 + hash(seed, k) * 0.15;
     const st = new T.CylinderGeometry(0.012, 0.012, h, 3); st.translate(fx, 0.2 + h / 2, fz); L.push(fac(st, '#5d8a3a', seed + 10 + k));
     const b = ico(0.07, 0, seed + 20 + k); b.translate(fx, 0.22 + h, fz); L.push(fac(b, COLS[k % 5], seed + 20 + k)); }
-  islandTag(L,flowers,'leaf');
+  islandTag(L,flowers,'petal');
 }
 /* which pieces the camp has earned, and how each is made */
 const VILLAGE = {
@@ -201,7 +201,7 @@ function stonePlanter(x, z, L, seed) {
   const COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0'];
   for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, b = ico(0.11, 1, seed + 10 + k); b.translate(x + Math.cos(a) * 0.2, 0.42, z + Math.sin(a) * 0.2); L.push(fac(b, '#5f8f40', seed + 10 + k));
     const f = ico(0.05, 0, seed + 20 + k); f.translate(x + Math.cos(a) * 0.22, 0.52, z + Math.sin(a) * 0.22); L.push(fac(f, COLS[k % 4], seed + 20 + k)); }
-  islandTag(L,flowers,'leaf');
+  islandTag(L,flowers,'petal');
 }
 function poleMake(x, z, L, seed) { const q = new T.CylinderGeometry(0.04, 0.055, 1.55, 6); q.translate(x, 0.775, z); L.push(fac(q, (cx, cy, cz, i) => shadeY('#8a6a4a', cy, 0, 1.6, i, 0.4), seed)); }
 /* a crystal lamp: a stone post with a glowing crystal on top */

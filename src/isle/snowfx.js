@@ -34,7 +34,7 @@ if (uSnow > 0.003) {
     vec3 snC = mix(vec3(0.66, 0.75, 0.92), vec3(0.88, 0.91, 0.96), clamp(snA * 0.55 + snN.y * 0.5, 0.0, 1.0));
     snC += step(0.992, snH(floor(snW.xz * 55.0))) * 0.16 * (1.0 - smoothstep(5.0, 13.0, length(vViewPosition)));
     diffuseColor.rgb = mix(diffuseColor.rgb, snC, snAmt);
-    roughnessFactor = mix(roughnessFactor, 0.82, snAmt);
+    roughnessFactor = mix(roughnessFactor, ${islandCoats ? islandProfiles.snow.rough : .82}, snAmt);
   }
 }
 #endif
@@ -42,7 +42,7 @@ if (uSnow > 0.003) {
   const ob = T.Material.prototype.onBuild; T.Material.prototype.onBuild = function (p, r) { if (ob) ob.call(this, p, r); Object.assign(p.uniforms, this.userData && this.userData.noSnow ? SNX.u0 : SNX.u); };
   /* part 3: the blanket of deep snow that follows Pip */
   const g = new T.PlaneGeometry(30, 30, 90, 90); g.rotateX(-Math.PI / 2);
-  const m = new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0 }); m.userData.noSnow = 1;
+  const m = islandSpecial(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.86, metalness: 0 }),'snow'); m.userData.noSnow = 1;
   SNX.lu = { uSlMap: SNX.u.uSnowMap, uSlBox: SNX.u.uSnowBox, uSlTrail: { value: SNX.ttex }, uSlC: { value: new T.Vector3() }, uSlH: { value: SNX.H } };
   const HGT = 'float slHt(vec2 p, float t) { return (0.55 + 0.9 * slNz(p * 0.45) + 0.25 * slNz(p * 1.9 + 3.0)) * (1.0 - 0.9 * t); }';
   m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, SNX.lu);
@@ -101,7 +101,7 @@ function snxStamp(x, z, r, amt) {
 }
 /* Pip, the dog and the friends keep their own colours: they get a copy of the shared material that the snow leaves alone */
 const SNX_MAT = MAT.clone(); SNX_MAT.userData = { noSnow: 1 }; SNX_MAT.onBeforeCompile = function (sh, r) { return MAT.onBeforeCompile.call(MAT, sh, r); };
-function snxKeep(g) { if (g && !g.userData.snx) { g.userData.snx = 1; g.traverse((o) => { if (o.isMesh && o.material === MAT) o.material = SNX_MAT; else if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.userData.noSnow) { const base=o.material; o.material = base.clone(); if(base.userData.islandFinish==='mixed') { o.material.onBeforeCompile=base.onBeforeCompile; o.material.customProgramCacheKey=base.customProgramCacheKey; } o.material.userData = Object.assign({}, o.material.userData, { noSnow: 1 }); } }); } }
+function snxKeep(g) { if (g && !g.userData.snx) { g.userData.snx = 1; g.traverse((o) => { if (o.isMesh && o.material === MAT) o.material = SNX_MAT; else if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.userData.noSnow) { const base=o.material; o.material = base.clone(); if(base.userData.islandFinish) { o.material.onBeforeCompile=base.onBeforeCompile; o.material.customProgramCacheKey=base.customProgramCacheKey; } o.material.userData = Object.assign({}, o.material.userData, { noSnow: 1 }); } }); } }
 function snxStep(dt) {
   const pp = pip.position, W = SNX.TW, c = SNX.TS / W, d = SNX.trail;
   SNX.u.uSnow.value = inCave ? 0 : 1;

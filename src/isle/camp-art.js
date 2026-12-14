@@ -70,6 +70,7 @@ function makeCampArt() {
         ['#389362','#80bf3b','#509d33','#accf41'][j],x-.1*Math.cos(a),.105,z+.1*Math.sin(a));
     }
     add(new T.CylinderGeometry(.015,.02,h,4),'#498438',x,h/2,z);
+    const petals=pieces.length;
     const color=['#fff9dc','#ff887a','#ffd447','#fffbeb','#b89aff'][k%5];
     for(let j=0;j<5;j++){
       const a=j*tau/5+k;
@@ -77,6 +78,7 @@ function makeCampArt() {
         x+.075*Math.cos(a),h-.042*Math.sin(a),z+.066*Math.sin(a));
     }
     add(new T.IcosahedronGeometry(.052),'#ffb317',x,h+.033,z+.018);
+    islandTag(pieces,petals,'petal');
   }
   // Break the outer seam in short patches, leaving entrances and compass tips clear.
   for(let i=0;i<16;i++){
@@ -86,8 +88,9 @@ function makeCampArt() {
       const angle=a+.11*(hash(i,k+905)-.5);
       const [x,,z]=polar(angle,r+.09*(hash(k,i+321)-.5),0);
       const h=.07+.09*hash(i,k+144);
-      if(k<2) add(new T.IcosahedronGeometry(.05,0).scale(1.28,.55,.86).rotateY(angle),
+      if(k<2) { add(new T.IcosahedronGeometry(.05,0).scale(1.28,.55,.86).rotateY(angle),
         k?'#b69b76':'#98735a',x,hAt(x,z)+.017,z);
+        islandTag(pieces,pieces.length-1,'stone'); }
       else add(new T.OctahedronGeometry(1).scale(.025,h,.013).rotateZ(.25+.55*hash(k,i)).rotateY(angle+1.57),
         ['#6b963f','#8fa741','#507b34'][k%3],x,hAt(x,z)+.36*h,z);
     }

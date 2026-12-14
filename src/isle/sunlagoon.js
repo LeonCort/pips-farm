@@ -65,7 +65,7 @@ function slBuild() {
   SL.g = new T.Group(); sc.add(SL.g);
   /* the swim ring round Pip: red and white quarters */
   const q = new T.TorusGeometry(0.4, 0.12, 8, 24); q.rotateX(Math.PI / 2);
-  SL.ring = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cz, cx) + Math.PI) / (Math.PI / 3)) % 2 ? '#ef4a3a' : '#fffaf2', i, 0.05), 7100), MAT); SL.ring.visible = false; SL.ring.castShadow = true; sc.add(SL.ring);
+  SL.ring = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cz, cx) + Math.PI) / (Math.PI / 3)) % 2 ? '#ef4a3a' : '#fffaf2', i, 0.05), 7100), islandScatterFinish('rubber')); SL.ring.visible = false; SL.ring.castShadow = true; sc.add(SL.ring);
   SL.mats = { foam: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.55, depthWrite: false }), bub: new T.MeshBasicMaterial({ color: '#f4ffff', transparent: true, opacity: 0.85 }),
     gold: new T.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0.95 }), gfoam: new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0.6, depthWrite: false }),
     wake: new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }) };
@@ -80,18 +80,18 @@ function slBuild() {
     return { S, g, foam, bubs, deep, spout }; });
   /* the chains of bubbles, and a bell on a float over each bell that has rung */
   SL.chains = {}; Object.keys(SL_CHAINS).forEach((id) => { SL.chains[id] = SL_CHAINS[id].map(([x, z], k) => { const b = new T.Mesh(bubG, SL.mats.bub); b.position.set(x, -0.2, z); b.scale.setScalar(0.16); SL.g.add(b); return b; }); SL.chains[id].next = 0; });
-  SL.buoys = {}; SL_SPOTS.filter((S) => S.k === 'bell').forEach((S) => { const g = new T.Group(); g.position.set(S.x, -0.35, S.z); const f = new T.CylinderGeometry(0.3, 0.36, 0.2, 12); f.translate(0, 0.08, 0); part(fac(f, '#ef5a4a', 7500), g);
-    const bl = new T.CylinderGeometry(0.08, 0.2, 0.3, 12); bl.translate(0, 0.38, 0); part(fac(bl, '#f2c14a', 7501), g); const kn = ico(0.06, 1, 7502); kn.translate(0, 0.56, 0); part(fac(kn, '#d9a22a', 7502), g); g.visible = false; SL.g.add(g); SL.buoys[S.id] = g; });
+  SL.buoys = {}; SL_SPOTS.filter((S) => S.k === 'bell').forEach((S) => { const g = new T.Group(); g.position.set(S.x, -0.35, S.z); const f = new T.CylinderGeometry(0.3, 0.36, 0.2, 12); f.translate(0, 0.08, 0); part(fac(f, '#ef5a4a', 7500), g).material=islandScatterFinish('rubber');
+    const bl = new T.CylinderGeometry(0.08, 0.2, 0.3, 12); bl.translate(0, 0.38, 0); part(fac(bl, '#f2c14a', 7501), g).material=islandScatterFinish('brass'); const kn = ico(0.06, 1, 7502); kn.translate(0, 0.56, 0); part(fac(kn, '#d9a22a', 7502), g).material=islandScatterFinish('brass'); g.visible = false; SL.g.add(g); SL.buoys[S.id] = g; });
   /* kelp: long ribbons of leaves lying on the water over the kelp forest */
   { const Lk = []; for (let k = 0; k < 110; k++) { const x = -17.6 + hash(k, 901) * 7.4, z = 38.6 + hash(k, 902) * 7.0; if (walkSdf(x, z) < 0.6 && HAS.l4) continue;
       const q = new T.PlaneGeometry(0.13, 0.55 + hash(k, 903) * 0.45, 1, 6), qp = q.attributes.position; for (let v = 0; v < qp.count; v++) qp.setX(v, qp.getX(v) + Math.sin(qp.getY(v) * 7 + k) * 0.07); q.rotateX(-Math.PI / 2); q.rotateY(hash(k, 904) * 6.28); q.translate(x, -0.36 + hash(k, 905) * 0.03, z); Lk.push(fac(q, (cx, cy, cz, i) => tone(k % 3 ? '#5f9a3a' : '#8ab84a', i, 0.3), 7600 + k)); }
-    SL.kelp = merged(Lk, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide, transparent: true, opacity: 0.8 }), SL.g); SL.kelp.visible = false; }
+    SL.kelp = merged(Lk, islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, side: T.DoubleSide, transparent: true, opacity: 0.8 }),'leaf'), SL.g); SL.kelp.visible = false; }
   /* the lagoon's edge out at sea: a line of red and white floats on a rope, so the swimming water is plain to see */
   const L = [], L2 = []; const edge = (x0, z0, x1, z1) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.7); for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n; if (walkSdf(x, z) < 1.2 || drawSdf(x, z) < 1.2) continue;
     const b = new T.SphereGeometry(0.17, 8, 6); b.scale(1, 0.8, 1); b.translate(x, -0.36, z); L.push(fac(b, k % 2 ? '#ef5a4a' : '#ffffff', 7200 + k));
     if (k < n && walkSdf(x + (x1 - x0) / n, z + (z1 - z0) / n) > 1.2) { const r = new T.CylinderGeometry(0.02, 0.02, Math.hypot(x1 - x0, z1 - z0) / n, 4); r.rotateZ(Math.PI / 2); r.rotateY(-Math.atan2(z1 - z0, x1 - x0)); r.translate(x + (x1 - x0) / n / 2, -0.38, z + (z1 - z0) / n / 2); L2.push(fac(r, '#f2e6c8', 7300 + k)); } } };
   const U = SUN_L; edge(U.x0 + 0.3, U.z0 + 0.6, U.x0 + 0.3, U.z1 - 0.3); edge(U.x0 + 0.3, U.z1 - 0.3, U.x1 - 0.3, U.z1 - 0.3); edge(U.x1 - 0.3, U.z1 - 0.3, U.x1 - 0.3, U.z0 + 0.6);
-  if (L.length) SL.floats = merged(L.concat(L2), MAT, SL.g);
+  if (L.length) SL.floats = merged(L.concat(L2), islandScatterFinish('rubber'), SL.g);
   for (let k = 0; k < 8; k++) { const w = new T.Mesh(ringG, SL.mats.wake.clone()); w.visible = false; w.renderOrder = 2; sc.add(w); SL.wakes.push({ m: w, t: 1 }); }
   SL.hint = isleSprite(isleBubble('ring'), 0.85); SL.hint.visible = false; sc.add(SL.hint);
 }
@@ -188,7 +188,7 @@ function slFlowBuild() {
   const ng = new T.IcosahedronGeometry(0.17, 1); ng.scale(1, 0.92, 1); SLF.nutGeo = fac(ng, (cx, cy, cz, i) => tone(cy > 0.1 && Math.abs(cx) < 0.06 ? '#5a3a20' : '#8a5a34', i, 0.25), 7400);
   const lg = new T.CylinderGeometry(0.16, 0.16, 1.5, 9); lg.rotateZ(Math.PI / 2); SLF.logGeo = fac(lg, (cx, cy, cz, i) => tone(Math.abs(cx) > 0.7 ? '#e0c08a' : '#9a7048', i, 0.2), 7410);
 }
-const slNut = (x, z) => { const m = new T.Mesh(SLF.nutGeo, MAT); m.castShadow = true; m.position.set(x, -0.3, z); sc.add(m); return m; };
+const slNut = (x, z) => { const m = new T.Mesh(SLF.nutGeo, islandScatterFinish('fruit')); m.castShadow = true; m.position.set(x, -0.3, z); sc.add(m); return m; };
 function slTreeFell(n) {
   const A = areaAt(n.x, n.z); if (!A || (A.biome !== 'lagoon' && A.biome !== 'pools')) return;
   /* the water nearest the palm: it falls away from Pip, toward the lagoon */
@@ -277,12 +277,12 @@ function slSealModel(s) { const g = new T.Group(), L = [];
   q = ico(0.27, 2, 7701, 0.008); q.scale(1, 0.92, 1.05); q.translate(0, 0.66, 0.5); L.push(fac(q, (cx, cy, cz, i) => tone('#98a2ae', i, 0.2), 7701));
   q = ico(0.11, 1, 7702); q.scale(1.2, 0.8, 1); q.translate(0, 0.6, 0.74); L.push(fac(q, '#c9ccd2', 7702));
   [-1, 1].forEach((sd, k) => { const f = ico(0.15, 1, 7703 + k); f.scale(0.5, 0.25, 1.3); f.rotateY(sd * 0.6); f.translate(sd * 0.36, 0.12, 0.3); L.push(fac(f, '#7f8996', 7703 + k)); const t = ico(0.14, 1, 7705 + k); t.scale(0.6, 0.25, 1.1); t.rotateY(sd * 0.5); t.translate(sd * 0.14, 0.08, -0.72); L.push(fac(t, '#7f8996', 7705 + k)); });
-  merged(L, MAT, g); [-1, 1].forEach((sd) => { const e = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), ink); e.position.set(sd * 0.11, 0.74, 0.72); g.add(e); });
+  merged(L, islandScatterFinish('skin'), g); [-1, 1].forEach((sd) => { const e = new T.Mesh(new T.SphereGeometry(0.045, 8, 6), ink); e.position.set(sd * 0.11, 0.74, 0.72); g.add(e); });
   const n = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), ink); n.position.set(0, 0.64, 0.84); g.add(n); g.scale.setScalar(s); return g; }
 function slSealStep(dt) {
   if (!HAS.l5) return; const I = slS();
   if (!SL.seal) { SL.seal = slSealModel(1); SL.seal.position.set(SL_SEAL.x, 0, SL_SEAL.z); SL.seal.rotation.y = -2.4; sc.add(SL.seal); SL.pups = SL_SEAL.pups.map(([x, z], k) => { const p = slSealModel(0.55); p.position.set(x, 0, z); p.rotation.y = k * 2.1; sc.add(p); return p; });
-    const b = new T.Mesh(fac(ico(0.16, 2, 7710), (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cz, cx) + 3.2) / 1.05) % 2 ? '#ef5a4a' : '#ffd54a', i, 0.1), 7710), MAT); sc.add(b); SL.ball = b; SL.clap = 0; }
+    const b = new T.Mesh(fac(ico(0.16, 2, 7710), (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cz, cx) + 3.2) / 1.05) % 2 ? '#ef5a4a' : '#ffd54a', i, 0.1), 7710), islandScatterFinish('rubber')); sc.add(b); SL.ball = b; SL.clap = 0; }
   const pp = pip.position, s = SL.seal, near = Math.hypot(pp.x - SL_SEAL.x, pp.z - SL_SEAL.z) < 1.6;
   s.rotation.y += (Math.atan2(pp.x - s.position.x, pp.z - s.position.z) * (near ? 1 : 0) + (near ? 0 : -2.4) - s.rotation.y) * Math.min(1, dt * 2);
   s.children[0].position.y = reduced ? 0 : Math.sin(time * 1.6) * 0.03; SL.pups.forEach((p, k) => { p.position.y = reduced ? 0 : Math.abs(Math.sin(time * 2.2 + k)) * 0.05; p.rotation.y += reduced ? 0 : Math.sin(time * 0.7 + k) * dt * 0.4; });
@@ -299,7 +299,7 @@ function slSealStep(dt) {
 function slLookStep(dt) {
   const m = MS.list.find((q) => q.id === 'l7a'); if (!m) return; const on = MS.on === m;
   if (!SL.scope && HAS.l7) { const g = new T.Group(); const L = []; let q = new T.CylinderGeometry(0.03, 0.03, 0.9, 6); q.translate(0, 0.45, 0); L.push(fac(q, '#6b4a2c', 7800)); q = new T.CylinderGeometry(0.07, 0.1, 0.6, 10); q.rotateZ(Math.PI / 2 - 0.3); q.translate(0, 0.95, 0); L.push(fac(q, '#d9a22a', 7801));
-    merged(L, MAT, g); g.position.set(m.x - 0.9, mesaTop(m), m.z - 0.6); g.rotation.y = 2.6; sc.add(g); SL.scope = g; SL.beams = []; }
+    merged(L, islandScatterFinish('wood'), g); g.position.set(m.x - 0.9, mesaTop(m), m.z - 0.6); g.rotation.y = 2.6; sc.add(g); SL.scope = g; SL.beams = []; }
   if (!SL.beams) return; const want = on ? SL.spots.filter((P) => P.g.visible && P.S.k !== 'shell' && P.S.k !== 'blow').map((P) => [P.S.x, P.S.z]).concat(HAS.l8 ? [] : [WG_STONE.at]) : [];
   while (SL.beams.length < want.length) { const b = new T.Mesh(new T.CylinderGeometry(0.32, 0.32, 12, 10, 1, true), new T.MeshBasicMaterial({ color: '#ffe680', transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide })); b.position.y = 5.5; b.renderOrder = 4; sc.add(b); SL.beams.push(b); }
   SL.beams.forEach((b, k) => { const w = want[k]; if (w) b.position.set(w[0], 5.5, w[1]); b.material.opacity += ((w ? 0.55 : 0) - b.material.opacity) * Math.min(1, dt * 3); b.visible = b.material.opacity > 0.01; });

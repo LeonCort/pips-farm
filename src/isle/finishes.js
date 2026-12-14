@@ -95,5 +95,71 @@ function islandSkin(g,kind) {
   return islandMixed();
 }
 function islandPiece(g,kind) { return new T.Mesh(g,islandSkin(g,kind)); }
-const islandItems={log:'bark',stone:'stone',hay:'rope',clay:'clay',ore:'ore',coin:'brass',crystal:'glaze',gem:'glaze',berry:'fruit'};
+const islandItems={log:'bark',stone:'stone',hay:'rope',clay:'clay',ore:'ore',coin:'gold',crystal:'gemstone',gem:'gemstone',berry:'fruit'};
 function islandItemMat(t) { return islandSkin(itemGeo(t),islandItems[t]||'paint'); }
+
+// Read the original pieces before their metadata is lost during expansion.
+// Four normalised bytes per vertex keep the existing felt shader and draw count.
+if(islandCoats && typeof p2Mesh==='function') p2Mesh.finish=(g,parts,detail,kind='fur')=>{
+  const felt=g.attributes.felt.array, data=new Uint8Array(4*felt.length);
+  let i=0;
+  for(const part of detail ? parts.concat(detail) : parts) {
+    const {coat,felt:weight}=part.userData;
+    const name=coat || (weight===0 ? 'glaze' : weight===.12 && kind!=='rubber' ? 'skin' : kind);
+    const p=islandProfiles[name], end=i+(part.index||part.attributes.position).count;
+    const values=[p.rough,p.metal,p.absorb,p.gloss].map(x=>Math.round(x*255));
+    felt.fill(p.fibre ?? p.depth,i,end);
+    for(;i<end;i++) data.set(values,4*i);
+  }
+  if(i!==felt.length) throw Error('Island actor geometry length mismatch');
+  g.setAttribute('actor',new T.BufferAttribute(data,4,true));
+};
+
+// Models provided by the shared engine, including the low-detail pet variants.
+// Only replace plain paint. Keep eyes, outlines and custom shaders intact.
+function islandSharedFinishes() {
+  if(!islandCoats) return;
+  const dress=(root,name)=>root.traverse(o=>{
+    if(o.isMesh && o.material===MAT) o.material=islandScatterFinish(name);
+  });
+  for(const pet of Object.values(PETS)) dress(pet.g,'fur');
+  dress(PCORNER.mesh,'cloth');
+  dress(arrow,'glaze');
+  dress(snowman,'snow');
+  islandSpecial(capMat,'snow');
+  islandSpecial(ground.material,'grass');
+}
+
+// On demand only. Include hidden models and report material slots, not instances.
+// Unlit sprites, outlines and independent shader effects have no physical finish.
+function islandFinishAudit(root) {
+  const counts={}, gaps=[], checked=new Set();
+  let effects=0;
+  root.traverse(o=>{
+    if(!o.isMesh) return;
+    for(const m of [].concat(o.material)) {
+      if(m && (m.isMeshBasicMaterial || m.isShaderMaterial || m.isShadowMaterial)) {
+        effects++; continue;
+      }
+      const k=m?.userData.islandFinish, a=o.geometry.attributes;
+      let reason;
+      if(k==='mixed' || k==='actor') {
+        const attr=k==='mixed' ? a.coat : a.actor;
+        if(!attr || !a.position || attr.count!==a.position.count ||
+           (k==='mixed' ? attr.itemSize!==1 : attr.itemSize!==4 || !attr.normalized) ||
+           (k==='mixed' ? !a.uv || a.uv.count!==attr.count : !a.felt || a.felt.count!==attr.count))
+          reason='missing '+k+' data';
+        else if(k==='mixed' && !checked.has(attr)) {
+          checked.add(attr);
+          for(const id of attr.array) {
+            const name=islandFinishIds[id];
+            if(!name || name==='paint') { reason='unassigned piece'; break; }
+          }
+        }
+      } else if(!k || k==='paint' || !Object.prototype.hasOwnProperty.call(islandProfiles,k)) reason=k || 'unassigned';
+      if(reason) gaps.push({mesh:o.name || o.parent?.name || o.geometry.type,id:o.id,reason});
+      else counts[k]=(counts[k]||0)+1;
+    }
+  });
+  return {counts,gaps,effects};
+}

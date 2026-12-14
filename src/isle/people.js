@@ -33,7 +33,7 @@ function smithModel() {
   let q = new T.CylinderGeometry(0.2, 0.25, 0.42, 12, 1, true, -1.1, 2.2); q.translate(0, 0.38, 0.03); L.push(fac(q, (cx, cy, cz, i) => shadeY('#7a4a2a', cy, 0.15, 0.6, i, 0.4), 2920)); /* the apron */
   q = new T.BoxGeometry(0.3, 0.035, 0.03); q.translate(0, 0.58, 0.23); L.push(fac(q, '#5a3a22', 2921));
   q = new T.BoxGeometry(0.11, 0.08, 0.02); q.translate(0.06, 0.35, 0.27); L.push(fac(q, '#a8774f', 2922)); /* a pocket */
-  const ap = new T.Group(); ap.scale.setScalar(1.3); merged(L, MAT, ap); g.add(ap);
+  const ap = new T.Group(); ap.scale.setScalar(1.3); merged(L, islandScatterFinish('cloth'), ap); g.add(ap);
   /* her hammer, in the right paw: it swings at the anvil once the forge is built */
   const h = new T.Group(); h.position.set(0.36, 0.56, 0.1); const H = [];
   q = new T.CylinderGeometry(0.028, 0.03, 0.42, 6); q.translate(0, 0.0, 0); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.18); H.push(fac(q, '#a8774f', 2925));

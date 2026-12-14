@@ -47,10 +47,10 @@ function gardenFill(A, fresh) {
     for (let k = 0; k < 6; k++) { const r = [0.5, 0.54, 0.5, 0.42, 0.3, 0.16][k]; p = new T.CylinderGeometry(r * 0.9, r, 0.22, 12); p.translate(0, 0.41 + k * 0.2, 0); P.push(fac(p.toNonIndexed(), (cx, cy, cz, i) => tone(k % 2 ? '#f2c23c' : '#ffd75a', i, 0.2), 9402 + k)); }
     p = new T.CylinderGeometry(0.11, 0.11, 0.06, 8); p.rotateZ(Math.PI / 2); p.translate(0.5, 0.6, 0); P.push(fac(p.toNonIndexed(), '#5a3a22', 9410));
     for (let k = 0; k < 5; k++) { p = new T.ConeGeometry(0.06, 0.16, 4); const a = k / 5 * 6.28; p.translate(Math.cos(a) * 0.12, 1.66, Math.sin(a) * 0.12); P.push(fac(p.toNonIndexed(), '#ffd75a', 9411 + k)); } /* her little crown */
-    const m = merged(P, MAT, new T.Group()); m.castShadow = true; n.g.remove(n.main); while (n.g.children.length) n.g.remove(n.g.children[0]); n.main = m; n.full = 1; n.g.add(m); }
+    const m = merged(P, islandScatterFinish('leaf'), new T.Group()); m.castShadow = true; n.g.remove(n.main); while (n.g.children.length) n.g.remove(n.g.children[0]); n.main = m; n.full = 1; n.g.add(m); }
   if (!state.isle.chests.garden) makeChest(G.chest[0], G.chest[1], { coin: 30, honey: 3 }, 'garden');
   /* the brambles over the gate: an axe job, and only the iron axe bites (its picture floats over them) */
-  if (!gardenOpen()) { const n = GD.node = makeNode('tree', G.x1 + 0.1, G.gate, 9450); n.gate = 'garden'; n.tier = 3; n.g.rotation.y = 0; n.g.remove(n.main); n.main = new T.Mesh(BRAMBLE_GEO, MAT); n.main.castShadow = true; n.main.scale.set(1.5, 1.35, 1.2); n.full = 1; n.g.add(n.main); n.hp = nodeHits(n) * 1.5; n.hpMax = n.hp;
+  if (!gardenOpen()) { const n = GD.node = makeNode('tree', G.x1 + 0.1, G.gate, 9450); n.gate = 'garden'; n.tier = 3; n.g.rotation.y = 0; n.g.remove(n.main); n.main = new T.Mesh(BRAMBLE_GEO, islandScatterFinish('wood')); n.main.castShadow = true; n.main.scale.set(1.5, 1.35, 1.2); n.full = 1; n.g.add(n.main); n.hp = nodeHits(n) * 1.5; n.hpMax = n.hp;
     n.tag = isleSprite(isleBubble('axe3'), 0.95); n.tag.position.set(0, 2.3, 0); n.g.add(n.tag); }
   if (fresh) g.scale.setScalar(0.01), GD.pop = 0.001;
 }

@@ -50,7 +50,7 @@ ISLE_ICON.seaturtle = (x) => {
 };
 
 /* ---- small makers ---- */
-const sgFlat = (L, parent, mat) => { const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), mat || MAT, parent); return m; };
+const sgFlat = (L, parent, mat) => { const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), mat || islandScatterFinish('stone'), parent); return m; };
 const sgPut = (L, q, col, seed, x, y, z) => { const g = fac(q, col, seed); g.translate(x || 0, y || 0, z || 0); L.push(g); return g; };
 function sgBasic(o) { const m = new T.MeshBasicMaterial(Object.assign({ transparent: true, depthWrite: false }, o)); m.userData.c0 = m.color.clone(); m.userData.o0 = m.opacity; SG.mats.push(m); return m; }
 /* the light patterns water throws on sand: bright seams between soft cells, made to tile */
@@ -69,7 +69,7 @@ function sgStar() { if (SG.star) return SG.star; const c = document.createElemen
   for (let k = 0; k < 4; k++) { x.rotate(Math.PI / 4); x.beginPath(); x.ellipse(0, 0, k % 2 ? 30 : 16, 3.2, 0, 0, 7); x.fill(); } x.beginPath(); x.arc(0, 0, 8, 0, 7); x.fill(); SG.star = new T.CanvasTexture(c); return SG.star; }
 /* the material of everything that sways in the current: kelp, anemones, soft corals */
 function sgSwayMat() {
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: T.DoubleSide });
+  const m = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: T.DoubleSide }),'leaf');
   m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); sh.uniforms.uSgT = SG.uT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uSgT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat sgH = max(0.0, position.y - 0.05);\ntransformed.x += (sin(uSgT * 1.15 + position.x * 0.9 + position.z * 1.7 + position.y * 1.3) * 0.07 + sin(uSgT * 0.5 + position.z * 0.6) * 0.04) * sgH;\ntransformed.z += cos(uSgT * 0.9 + position.x * 1.3 + position.y * 1.1) * 0.045 * sgH;'); };
   return m;
@@ -121,7 +121,7 @@ function sgClamGeo(col, lip, spots) {
 }
 function sgClam(par, x, y, z, s, ry, kind) {
   const G = SG.clamGeo || (SG.clamGeo = { a: sgClamGeo('#9a86e6', '#ffd75a'), b: sgClamGeo('#ff8fb0', '#fff0c8'), j: sgClamGeo('#5fc9e6', '#ffd75a', 1) }), K = G[kind || 'a'];
-  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry || 0; g.scale.setScalar(s); const b = new T.Mesh(K.base, MAT); b.castShadow = b.receiveShadow = true; g.add(b);
+  const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = ry || 0; g.scale.setScalar(s); const b = new T.Mesh(K.base, islandScatterFinish('stone')); b.castShadow = b.receiveShadow = true; g.add(b);
   const h = new T.Group(); h.position.set(0, 0.36, -0.47); const l = new T.Mesh(K.lid, sgTwo()); l.castShadow = true; h.add(l); g.add(h); par.add(g); return { g, lid: h, x, z, open: 0.3, want: 0.3 };
 }
 /* the top of the mast with its tattered flag: seen sticking out of the sea before the garden opens, and over the water after */
@@ -238,8 +238,8 @@ function sgFill(A, fresh) {
   sgLife();
   if (fresh) { g.scale.setScalar(0.01); SG.pop = 0.001; }
 }
-function sgTwo() { return SG.lidMat || (SG.lidMat = (() => { const m = MAT.clone(); m.side = T.DoubleSide; m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); }; return m; })()); }
-function sgBronze() { return SG.bronze || (SG.bronze = new T.MeshStandardMaterial({ color: '#b8873c', roughness: 0.45, metalness: 0.4, side: T.DoubleSide })); }
+function sgTwo() { return SG.lidMat || (SG.lidMat = (() => { const m = islandSpecial(MAT.clone(),'shell'); m.side = T.DoubleSide; m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); }; return m; })()); }
+function sgBronze() { return SG.bronze || (SG.bronze = islandSpecial(new T.MeshStandardMaterial({ color: '#b8873c', roughness: 0.45, metalness: 0.4, side: T.DoubleSide }),'brass')); }
 /* the living things of the garden: schools of fish overhead and bubbles (instanced: a few draw calls for all of them) */
 function sgFishGeo(a, b, sd) { const L = []; let q = new T.SphereGeometry(0.075, 7, 5); q.scale(0.55, 0.9, 1.5); L.push(fac(q, (cx, cy, cz, i) => (Math.abs(cz - 0.02) < 0.028 || cz < -0.07 ? new T.Color(b) : tone(a, i, 0.2)), sd)); q = new T.ConeGeometry(0.065, 0.1, 4); q.scale(0.3, 1, 1); q.rotateX(Math.PI / 2); q.translate(0, 0, -0.145); L.push(fac(q, b, sd + 1)); return sgFlat(L, new T.Group()).geometry; }
 function sgLife() {
@@ -267,7 +267,7 @@ function sgHelmGeo(frame) { /* the helmet round 0,0,0 (its glass is a second mes
 }
 function sgHelmet() { /* the finished helmet as a group: brass and glass */
   const g = new T.Group(), m = new T.Mesh(SG.helmGeo || (SG.helmGeo = sgHelmGeo(false)), sgTwo()); m.castShadow = true; g.add(m);
-  const q = new T.SphereGeometry(0.385, 12, 8, 0, 6.283, 0, 0.78); q.rotateX(Math.PI / 2); const gl = new T.Mesh(q, new T.MeshStandardMaterial({ color: '#bfeeff', transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.1, depthWrite: false })); gl.renderOrder = 1; g.add(gl); return g;
+  const q = new T.SphereGeometry(0.385, 12, 8, 0, 6.283, 0, 0.78); q.rotateX(Math.PI / 2); const gl = new T.Mesh(q, islandSpecial(new T.MeshStandardMaterial({ color: '#bfeeff', transparent: true, opacity: 0.28, roughness: 0.1, metalness: 0.1, depthWrite: false }),'glass')); gl.renderOrder = 1; g.add(gl); return g;
 }
 function sgTurtleMake(s) {
   const g = new T.Group(), L = []; let q = new T.SphereGeometry(0.5, 10, 6, 0, 6.283, 0, Math.PI / 2); q.scale(0.92, 0.62, 1.12);
@@ -278,7 +278,7 @@ function sgTurtleMake(s) {
   [-1, 1].forEach((sx, k) => { q = new T.SphereGeometry(0.035, 6, 5); sgPut(L, q, '#22303c', 4604 + k, sx * 0.105, 0.26, 0.78); q = new T.SphereGeometry(0.014, 5, 4); sgPut(L, q, '#ffffff', 4606 + k, sx * 0.115, 0.275, 0.805); });
   q = new T.ConeGeometry(0.06, 0.2, 4); q.rotateX(-Math.PI / 2); sgPut(L, q, '#84c670', 4608, 0, 0.1, -0.62);
   const body = sgFlat(L, g); body.castShadow = true; g.userData.fl = [];
-  [[0.42, 0.34, 1, 0.5], [-0.42, 0.34, 1, 0.5], [0.36, -0.42, 0.6, -0.5], [-0.36, -0.42, 0.6, -0.5]].forEach(([x, z, sc2, ry], k) => { q = new T.SphereGeometry(0.2, 7, 5); q.scale(1.5, 0.22, 0.62); q.translate(0.26, 0, 0); const m = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(i % 3 ? '#7fc46a' : '#9bd884', i, 0.25), 4610 + k), MAT); m.castShadow = true;
+  [[0.42, 0.34, 1, 0.5], [-0.42, 0.34, 1, 0.5], [0.36, -0.42, 0.6, -0.5], [-0.36, -0.42, 0.6, -0.5]].forEach(([x, z, sc2, ry], k) => { q = new T.SphereGeometry(0.2, 7, 5); q.scale(1.5, 0.22, 0.62); q.translate(0.26, 0, 0); const m = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(i % 3 ? '#7fc46a' : '#9bd884', i, 0.25), 4610 + k), islandScatterFinish('leaf')); m.castShadow = true;
     const p = new T.Group(); p.position.set(x, 0.1, z); p.scale.set(x < 0 ? -sc2 : sc2, sc2, sc2); p.rotation.y = (x < 0 ? 1 : -1) * ry; p.add(m); g.add(p); g.userData.fl.push({ p, front: k < 2, s: x < 0 ? -1 : 1 }); });
   g.scale.setScalar(s); g.rotation.order = 'YXZ'; sc.add(g); return g;
 }
@@ -350,7 +350,7 @@ function sgDown(L) { const pp = pip.position, x = clamp(pp.x, 47.4, 56.6), z = M
 /* ---- after the bell: what stays changed on the coral island ---- */
 function sgAfterMake() {
   const a = SG.after = { babies: [], fish: [], pts: null }; for (let k = 0; k < 3; k++) a.babies.push(sgTurtleMake(0.56 - k * 0.06));
-  [['#ff8a3c', '#ffffff'], ['#ffd84d', '#3a6fd0'], ['#4fb6ff', '#fff0a8'], ['#ff6f9f', '#fff6e4']].forEach(([c, d], k) => { const m = new T.Mesh(sgFishGeo(c, d, 4800 + k), MAT); m.scale.setScalar(2.1); m.userData.noBatch = 1; sc.add(m); a.fish.push({ m, x: [50.2, 56.2, 44.6, 60.2][k], z: [4.2, 3.6, 4.6, 12.5][k], t: k * 1.7, T: 5 + k * 1.3, dir: k * 1.9 }); });
+  [['#ff8a3c', '#ffffff'], ['#ffd84d', '#3a6fd0'], ['#4fb6ff', '#fff0a8'], ['#ff6f9f', '#fff6e4']].forEach(([c, d], k) => { const m = new T.Mesh(sgFishGeo(c, d, 4800 + k), islandScatterFinish('skin')); m.scale.setScalar(2.1); m.userData.noBatch = 1; sc.add(m); a.fish.push({ m, x: [50.2, 56.2, 44.6, 60.2][k], z: [4.2, 3.6, 4.6, 12.5][k], t: k * 1.7, T: 5 + k * 1.3, dir: k * 1.9 }); });
   const N = 24, P = new Float32Array(N * 3); a.geo = new T.BufferGeometry(); a.geo.setAttribute('position', new T.BufferAttribute(P, 3)); a.pts = new T.Points(a.geo, new T.PointsMaterial({ map: sgStar(), size: 1.5, transparent: true, depthWrite: false, blending: T.AdditiveBlending, color: '#fff3c0' })); a.pts.frustumCulled = false; a.pts.userData.noBatch = 1; sc.add(a.pts); a.n = -1;
 }
 function sgAfterStep(dt) {

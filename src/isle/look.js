@@ -31,8 +31,8 @@ const LOOK = { solid: [], flames: [], feet: [], all: [] };
     for (let j = 0; j < 9; j++) P(ico(0.06, 1, 2670 + j), ['#f6b8c8', '#fffbf4', '#e9684a', '#f2c14a'][j % 4], 2670 + j, (j % 3 - 1) * 0.16, 0.55 + hash(j, 3) * 0.05, (Math.floor(j / 3) - 1) * 0.12);
     P(fluff(0.14, 2699, 4).scale(1.6, 0.6, 1.2), '#6a9a4c', 2699, 0, 0.5, 0);
     LOOK.solid.push([x, z, 0.45, 'barrow']); }
-  const mb = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); mb.castShadow = true; mb.receiveShadow = true; LOOK.barrow = mb;
-  const m = merged(L0.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; /* a new island shows these with the storage yard (camp.js) */
+  const mb = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish('boards')); mb.castShadow = true; mb.receiveShadow = true; LOOK.barrow = mb;
+  const m = merged(L0.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish('wood')); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; /* a new island shows these with the storage yard (camp.js) */
   LOOK.solid.forEach(([x, z, r]) => lookFoot(x, z, r));
   lookFoot(TENT.x, TENT.z, 1.15); lookFoot(KENNEL.x, KENNEL.z, 0.6); lookFoot(STORE.x, STORE.z, 1.25, 0.8);
 }

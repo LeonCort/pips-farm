@@ -6,7 +6,7 @@
    Each piece is made once and hung on the figure; the figure is rebuilt when Pip is dressed or the pet is changed, so
    every step checks that the pieces still hang on the figure that is on screen now. */
 const WEAR = { pip: {}, pet: {}, flame: null, glow: null };
-function wearPart(build) { const g = new T.Group(), L = []; build(L, g); if (L.length) merged(L.map((q) => (q.index ? q.toNonIndexed() : q)), MAT, g); return g; }
+function wearPart(build) { const g = new T.Group(), L = []; build(L, g); if (L.length) merged(L.map((q) => (q.index ? q.toNonIndexed() : q)), islandScatterFinish('cloth'), g); return g; }
 function wearPip() {
   const W = WEAR.pip;
   if (!W.bag) {
@@ -50,7 +50,7 @@ function scootStep() {
       /* a pennant on a tall whip at the back, so the scooter shows from every side and over the grass */
       q = new T.CylinderGeometry(0.016, 0.022, 2.1, 5); q.rotateX(-0.12); q.translate(0, 1.15, -0.44); L.push(fac(q, '#e6d9c0', 9320));
       q = new T.ConeGeometry(0.17, 0.44, 3); q.rotateZ(-Math.PI / 2); q.scale(1, 1, 0.15); q.translate(0.22, 2.05, -0.56); L.push(fac(q.toNonIndexed(), '#f29a2e', 9321));
-      [0.3, -0.4].forEach((dz, k) => { const w = new T.CylinderGeometry(0.1, 0.1, 0.07, 12); w.rotateZ(Math.PI / 2); const m = new T.Mesh(fac(w.toNonIndexed(), (cx, cy, cz, i) => (Math.hypot(cy, cz) < 0.05 ? new T.Color('#e0503c') : tone(i % 4 < 2 ? '#fff6e4' : '#e6d9c0', i, 0.2)), 9310 + k), MAT); m.position.set(0, 0.1, dz); m.userData.noBatch = 1; m.castShadow = true; g.add(m); SCO.wh.push(m); }); }); }
+      [0.3, -0.4].forEach((dz, k) => { const w = new T.CylinderGeometry(0.1, 0.1, 0.07, 12); w.rotateZ(Math.PI / 2); const m = new T.Mesh(fac(w.toNonIndexed(), (cx, cy, cz, i) => (Math.hypot(cy, cz) < 0.05 ? new T.Color('#e0503c') : tone(i % 4 < 2 ? '#fff6e4' : '#e6d9c0', i, 0.2)), 9310 + k), islandScatterFinish('rubber')); m.position.set(0, 0.1, dz); m.userData.noBatch = 1; m.castShadow = true; g.add(m); SCO.wh.push(m); }); }); }
   if (SCO.g.parent !== pip) pip.add(SCO.g);
   const s = SCO.on * SCO.on * (3 - 2 * SCO.on); SCO.g.visible = s > 0.02; SCO.g.scale.setScalar(Math.max(0.01, s)); SCO.g.position.y = (1 - s) * 0.5;
   if (SCO.g.visible) SCO.wh.forEach((w) => { w.rotation.x += speed() * 0.016 / 0.1; });
