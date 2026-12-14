@@ -2,6 +2,7 @@
    All Y coordinates use ocean level as zero, including the two inland basins. */
 function terrainValley(params){
   const cx=-10,base=2.38,span=terrainBridge(base),ledge={x:cx-3.85,z:3,end:cx-.92};
+  const cave=terrainHollow(1.86,-5.42);
   const lakeY=.43,lx=9,lz=4.5;
   // Keep the walkable western shelf broad. Vary the opposite shore and
   // carry its outline through the bed, reeds, gravel and depth guard.
@@ -15,6 +16,7 @@ function terrainValley(params){
   const wall=(x,z)=>Math.abs(x-cx)-3.08-.18*Math.sin(z*1.35);
   const end=z=>1-smooth(4.6,8.65,z);
   function shape(x,z,y){
+    if(z< -5.3 && x> -2.6 && x<6.4) return cave.carve(x,z,y);
     const r=radius(x,z);
     if(r<1.17){
       const bed=-1.42+1.73*smooth(.37,.68,r)+.23*smooth(.91,1.08,r);
@@ -72,6 +74,8 @@ function terrainValley(params){
   let equipped=false;
   const deep=(x,z)=>radius(x,z)<.69;
   function travel(v,x,z){
+    const passage=cave.travel(v,x,z);
+    if(passage!==null) return passage===true ? field.at(x,z) : NaN;
     if(above(v)){
       if(Math.abs(z)>span.rail) return NaN;
       return inside(x,z)?span.height(x-cx):field.at(x,z);
@@ -85,7 +89,7 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    const spot={cave:[-.32,-3.35],mouth:[1.86,-4.96],hollow:[1.86,-8.7],falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
     if(spot) p.set(spot[0],field.at(...spot),spot[1]);
   }
   function dress(piece,place){
@@ -122,6 +126,7 @@ function terrainValley(params){
     }
   }
   function build(scene){
+    const chamber=cave.build(scene,field.at);
     const high=span.build(scene);high.mesh.position.x=cx;
     const geo=new T.CircleGeometry(1,80,0,Math.PI*2).rotateX(-Math.PI/2).scale(4.95,1,4.35);
     const water=new T.Mesh(geo,islandTint('water',{color:'#258896',transparent:true,opacity:.57}));
@@ -155,6 +160,7 @@ function terrainValley(params){
       ring.visible=false;scene.add(ring);return ring;
     });
     function tick(p,q,cam,t,dt){
+      chamber.tick(p,dt);
       high.reveal(local.copy(p).setX(p.x-cx),cam,dt);
       if(wakes) wakes.tick(p,q,dt);
       for(let i=0;i<2;i++){
@@ -176,12 +182,12 @@ function terrainValley(params){
         }
       }
     }
-    return {high,tick,pearls,rings,water};
+    return {chamber,high,tick,pearls,rings,water};
   }
   function toggle(p,q){
     if(equipped && (deep(p.x,p.z)||deep(q.x,q.z))) return true;
     equipped=!equipped;return equipped;
   }
-  const valley={sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
+  const valley={cave,sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
   return {...basin,points,distance,valley,ledge,face:blocked};
 }

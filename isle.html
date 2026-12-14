@@ -863,7 +863,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214115953">
+<meta name="app-ver" content="20261214120753">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -20447,7 +20447,7 @@ function terrainStream(config=null){
   // The ledge behind the sheet is dry. Keep the floor guard independent of
   // the bridge above it. The near bank is also the natural end of a tap.
   function blocked(x,z){return z<mouth && bank(x,z)<.18 && ford(z)<1;}
-  function build(scene,at,piece){
+  function build(scene,at,piece,cave){
     const x0=center(drop), pool=level(drop);
     const shelf=[];
     function cap(g,color,kind){
@@ -20579,17 +20579,19 @@ function terrainStream(config=null){
     // scene and writes campaign progress, so keep this discovery local.
     const gem=new T.Mesh(new T.OctahedronGeometry(.24),islandTint('gemstone',{color:'#ffb53c',emissive:0x874400}));
     scene.add(gem);
-    const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
+    const gx=cave?1.64:1.96,gz=cave?-9.63:lip-1.11,gy=at(gx,gz);
     let found=false,age=0;
     const steps=shallows.length && !reduced ? terrainWakes(scene,level,(z,x)=>bank(x,z)<0?ford(z):0):null;
     function tick(p,time,dt,dogFoot){
       if(steps) steps.tick(p,dogFoot,dt);
-      const behind=p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
+      const within=cave && cave.inside(p.x,p.z);
+      const behind=within || p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
       const target=behind ? .025:1;
       cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));
       if(Math.abs(target-cover)<.005) cover=target;
       ghost.opacity=cover; roof.material=cover===1?solid:ghost;
       const alpha=behind ? .17:.86;
+      if(cave) gem.visible=within || (cave.approach(p.x,p.z) && Math.abs(p.x-x0)<1.1);
       sheet.material.opacity+=(alpha-sheet.material.opacity)*(reduced?1:1-Math.exp(-dt*12));
       glints.material.opacity=.62*sheet.material.opacity;
       if(!reduced) flow(time);
@@ -20745,7 +20747,8 @@ function terrainRiver(params,shape=null){
     // left opening clear so the player can find the space behind the sheet.
     for(let i=0;i<13;i++){
       const x=source+(i-6)*.92,z=-6.32+.14*Math.sin(i);
-      const h=field.at(x,z-1);
+      if(shape && Math.abs(x-source)<1.76) continue;
+      const h=shape?Math.max(3.42,field.at(x,z-1)):field.at(x,z-1);
       for(let j=0;j<3;j++){
         const r=.77+.14*hash(i,j);
         piece(stoneForm(r,330+i*3+j,false).scale(1.08,h*.29,.83)
@@ -20759,6 +20762,7 @@ function terrainRiver(params,shape=null){
         ['#89664e','#996d50','#b47a51','#bf905f'][j],'stone');
     }
     for(const [x,z] of [[-3,-8],[-1,-9],[5,-8],[6,-10],[8,-6],[-5,-4],[9,4],[-7,6]]){
+      if(shape && z< -6 && x>=-1 && x<=6) continue;
       if(shape && (x===9 || x===-7)) continue;
       const tree=propTree('pine',Math.floor(560+x*3+z),1);
       tree.scale.setScalar(.68+.33*hash(x,z));place(tree,x,z,.59);
@@ -20806,10 +20810,105 @@ function terrainRiver(params,shape=null){
     side:Math.max(0,sides.indexOf(params.get('side')))};
   return {river,stream,field,edge,points,distance,clear};
 }
+// North-facing valley experiment. All distances below are local to the threshold.
+// The walkable grid continues through the throat. A separate cap restores the ridge.
+function terrainHollow(cx,front){
+  const u=x=>x-cx, d=z=>front-z;
+  const room=(x,z)=>Math.hypot((u(x)-.27)/2.86,(d(z)-3.46)/2.38);
+  const pool=(x,z)=>Math.hypot((u(x)-1.51)/.94,(d(z)-3.52)/.97);
+  const neck=(x,z)=>Math.max(Math.abs(u(x))/1.06, (d(z)-1.6)/.65);
+  const edge=(x,z)=>Math.min(neck(x,z),room(x,z));
+  const inside=(x,z)=>d(z)>0 && edge(x,z)<1.02;
+  const approach=(x,z)=>d(z)>-.99 && d(z)<.15 && Math.abs(u(x))<1.46;
+  function travel(v,x,z){
+    // Crossing the mountain boundary is only possible through the mouth.
+    if(!inside(v.x,v.z) && !inside(x,z)) return null;
+    if(!inside(v.x,v.z) && !approach(v.x,v.z)) return NaN;
+    if(!inside(x,z)) return approach(x,z) ? null : NaN;
+    return edge(x,z)<.86 && pool(x,z)>1.09;
+  }
+  function carve(x,z,y){
+    if(d(z)<-.1 || edge(x,z)>1.32) return y;
+    const floor=.72-.36*smooth(0,2.7,d(z))+.035*Math.sin(x*3+z)
+      -.49*(1-smooth(.62,1.05,pool(x,z)));
+    return y+(floor-y)*smooth(-.1,.38,d(z))*(1-smooth(.97,1.32,edge(x,z)));
+  }
+  function build(scene,at){
+    const walls=[],lid=[],gems=[];
+    function add(list,g,color,kind='stone'){
+      list.push(fac(g,color,812+list.length));islandTag(list,list.length-1,kind);
+    }
+    function rock(list,x,y,z,w,h,b,color,kind){
+      add(list,stoneForm(1,831+list.length,false).scale(w,h,b).translate(cx+x,y,front-z),color,kind);
+    }
+    // Overlapping slate slabs, with a continuous moss crown above the entrance.
+    for(let i=0;i<8;i++){
+      const depth=.97+i*.77, width=i===0?1.69:3.58;
+      rock(lid,.22,3.54,depth,width,.81,1.15,'#79605b');
+      rock(lid,.22,4.03,depth,width,.48,1.12,'#8eaf4c','grass');
+    }
+    for(const sign of [-1,1]){
+      for(let j=0;j<3;j++)
+        rock(walls,sign*1.52,.85+j*.76,.69,.52,.65,.82,['#604956','#785767','#936e58'][j]);
+      for(let j=0;j<4;j++)
+        rock(walls,sign*1.14,.73+j*.19,1.58,.26,.45,.53,'#56475e');
+    }
+    for(let i=0;i<26;i++){
+      const angle=i*Math.PI*2/26, x=.27+2.94*Math.cos(angle),z=3.46+2.47*Math.sin(angle);
+      if(z<1.98 && Math.abs(x)<1.42) continue;
+      const h=z<2.1?.53:1.04;
+      for(let j=0;j<3;j++)
+        rock(walls,x,.45+j*h,z,.48+.17*hash(i,j),h*.84,.51,['#393552','#524566','#776077'][j]);
+      if(z>3.9){
+        const len=.21+.71*hash(i,6);
+        add(walls,new T.ConeGeometry(.16,len,6).rotateX(Math.PI)
+          .translate(cx+x*.86,2.75-len*.5,front-z+.36),'#695772');
+      }
+    }
+    // A trail of warm pebbles turns behind the water.
+    for(let i=0;i<11;i++){
+      const x=-1.98+Math.min(i,5)*.37+.09*Math.sin(i*7), z=-.57+.068*i+.28*Math.max(0,i-5);
+      rock(walls,x,at(cx+x,front-z)+.015,z,.21,.048,.15,i%2?'#d59d68':'#edd29b');
+    }
+    for(let i=0;i<18;i++){
+      const a=i*Math.PI/9;
+      rock(walls,1.51+.96*Math.cos(a),.34,3.52+.99*Math.sin(a),.15,.095,.15,'#508590');
+    }
+    for(const [x,z] of [[-.83,.37],[-1.88,3.36],[1.84,4.83],[-.96,5.08],[2.46,2.55]]){
+      for(let i=-1;i<=1;i++){
+        const h=(i===0?.73:.45)*(z<1?.56:1);
+        add(gems,new T.OctahedronGeometry(1).scale(.115,h,.13).rotateZ(-i*.37)
+          .translate(cx+x+i*.15,at(cx+x,front-z)+.07,front-z),'#62f9ed','gemstone');
+      }
+    }
+    islandMix(walls,'stone',scene);
+    const crystals=islandMix(gems,'gemstone',scene);
+    const roof=islandMix(lid,'stone',scene),solid=roof.material,fade=solid.clone();
+    fade.onBeforeCompile=solid.onBeforeCompile;fade.customProgramCacheKey=solid.customProgramCacheKey;
+    fade.transparent=true;fade.depthWrite=false;
+    const pond=new T.Mesh(new T.CircleGeometry(1,44).rotateX(-Math.PI/2).scale(.95,1,.98),
+      islandTint('water',{color:'#1096aa',transparent:true,opacity:.81}));
+    pond.position.set(cx+1.51,.279,front-3.52);scene.add(pond);
+    const light=new T.PointLight(0x61edff,0,4.7,2);
+    light.position.set(cx+.63,1.7,front-3.68);
+    if(!gfxLow) scene.add(light);
+    let open=0;
+    function tick(p,dt){
+      const target=inside(p.x,p.z)?1:approach(p.x,p.z)?smooth(-.81,-.12,d(p.z))*(1-smooth(.87,1.4,Math.abs(u(p.x)))):0;
+      open+=(target-open)*(reduced?1:1-Math.exp(-dt*11));
+      if(Math.abs(target-open)<.005) open=target;
+      roof.visible=open<1;roof.material=open===0?solid:fade;fade.opacity=1-open;
+      light.intensity=open*2.35;
+    }
+    return {tick,roof,pond,crystals};
+  }
+  return {inside,approach,edge,pool,carve,travel,build};
+}
 /* A continuous walk across the river, lake shelf, high bridge and dry gorge.
    All Y coordinates use ocean level as zero, including the two inland basins. */
 function terrainValley(params){
   const cx=-10,base=2.38,span=terrainBridge(base),ledge={x:cx-3.85,z:3,end:cx-.92};
+  const cave=terrainHollow(1.86,-5.42);
   const lakeY=.43,lx=9,lz=4.5;
   // Keep the walkable western shelf broad. Vary the opposite shore and
   // carry its outline through the bed, reeds, gravel and depth guard.
@@ -20823,6 +20922,7 @@ function terrainValley(params){
   const wall=(x,z)=>Math.abs(x-cx)-3.08-.18*Math.sin(z*1.35);
   const end=z=>1-smooth(4.6,8.65,z);
   function shape(x,z,y){
+    if(z< -5.3 && x> -2.6 && x<6.4) return cave.carve(x,z,y);
     const r=radius(x,z);
     if(r<1.17){
       const bed=-1.42+1.73*smooth(.37,.68,r)+.23*smooth(.91,1.08,r);
@@ -20880,6 +20980,8 @@ function terrainValley(params){
   let equipped=false;
   const deep=(x,z)=>radius(x,z)<.69;
   function travel(v,x,z){
+    const passage=cave.travel(v,x,z);
+    if(passage!==null) return passage===true ? field.at(x,z) : NaN;
     if(above(v)){
       if(Math.abs(z)>span.rail) return NaN;
       return inside(x,z)?span.height(x-cx):field.at(x,z);
@@ -20893,7 +20995,7 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    const spot={cave:[-.32,-3.35],mouth:[1.86,-4.96],hollow:[1.86,-8.7],falls:[.18,-4.75],ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
     if(spot) p.set(spot[0],field.at(...spot),spot[1]);
   }
   function dress(piece,place){
@@ -20930,6 +21032,7 @@ function terrainValley(params){
     }
   }
   function build(scene){
+    const chamber=cave.build(scene,field.at);
     const high=span.build(scene);high.mesh.position.x=cx;
     const geo=new T.CircleGeometry(1,80,0,Math.PI*2).rotateX(-Math.PI/2).scale(4.95,1,4.35);
     const water=new T.Mesh(geo,islandTint('water',{color:'#258896',transparent:true,opacity:.57}));
@@ -20963,6 +21066,7 @@ function terrainValley(params){
       ring.visible=false;scene.add(ring);return ring;
     });
     function tick(p,q,cam,t,dt){
+      chamber.tick(p,dt);
       high.reveal(local.copy(p).setX(p.x-cx),cam,dt);
       if(wakes) wakes.tick(p,q,dt);
       for(let i=0;i<2;i++){
@@ -20984,13 +21088,13 @@ function terrainValley(params){
         }
       }
     }
-    return {high,tick,pearls,rings,water};
+    return {chamber,high,tick,pearls,rings,water};
   }
   function toggle(p,q){
     if(equipped && (deep(p.x,p.z)||deep(q.x,q.z))) return true;
     equipped=!equipped;return equipped;
   }
-  const valley={sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
+  const valley={cave,sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
   return {...basin,points,distance,valley,ledge,face:blocked};
 }
 /* Fixed camera, static terrain. Draw the normal view first, then composite
@@ -21222,7 +21326,7 @@ function terrainScene(meadow) {
   const pos=geo.attributes.position, col=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   const layer=new Uint8Array(pos.count), bins=[[],[],[],[]];
   const c=new T.Color(), dirt=new T.Color('#dfad68'), sand=new T.Color('#fae3aa');
-  const gravel=new T.Color('#baac78');
+  const slate=new T.Color("#302942"),gravel=new T.Color('#baac78');
   const green=new T.Color('#72b957'), lime=new T.Color('#bedc64');
   for(let i=0;i<pos.count;i++) {
     const x=f.x0+i%(f.nx+1)*f.step, z=f.z0+Math.floor(i/(f.nx+1))*f.step;
@@ -21254,7 +21358,9 @@ function terrainScene(meadow) {
     if(rock) {
       c.set('#bb7852').multiplyScalar(.86+.13*Math.sin(pos.getY(i)*5)+.12*n);
     }
-    col.setXYZ(i,c.r,c.g,c.b); layer[i]=rock ? 3 : bank || shore>.5 || (valley && valley.radius(x,z)<1.13) ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
+    const hollow=valley && z< -5.3 && valley.cave.edge(x,z)<1.34;
+    if(hollow) c.set('#695872').lerp(slate,smooth(.66,1.22,valley.cave.edge(x,z))).multiplyScalar(.83+.19*n);
+    col.setXYZ(i,c.r,c.g,c.b); layer[i]=hollow || rock ? 3 : bank || shore>.5 || (valley && valley.radius(x,z)<1.13) ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
   }
   geo.setAttribute('color',col); geo.computeVertexNormals();
   // Group by finish without splitting the shared normals or height samples.
@@ -21365,7 +21471,7 @@ function terrainScene(meadow) {
   const verts=[],colors=[],indices=[];
   for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
-    if(valley && valley.radius(x,z)<1.08) continue;
+    if(valley && (valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
@@ -21403,7 +21509,7 @@ function terrainScene(meadow) {
   grass.receiveShadow=true; scene.add(grass);
   // Register terrain and vegetation before adding water, pickups and actors.
   const sight=valley?terrainSight(scene,f):null;
-  const falls=stream && stream.build(scene,f.at,piece);
+  const falls=stream && stream.build(scene,f.at,piece,valley && valley.cave);
   const rocks=islandMix(parts,'stone',scene);
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
   return {scene,ground,light,fill,obstacles,falls,sight};
@@ -21434,6 +21540,8 @@ function terrainLab() {
   const held=new Set();
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
+  const autoFrame=valley && !params.has('camera');
+  if(autoFrame) zoom=+(close=aspect>=1);
   const fixed=params.get('camera')==='fixed';
   const valleyTilt=fixed || reduced || params.get('tilt')==='0' ? 0 : 10*Math.PI/180;
   const baseEye=new T.Vector3();
@@ -21555,6 +21663,9 @@ function terrainLab() {
       pressed(widthBtn,river.broad);
     }
   }
+  if(valley && !params.has('dev')){
+    for(const button of [nearBtn,turn,view]) button.style.display='none';
+  } else if(autoFrame) nearBtn.style.display='none';
   const floatBtn=valley?control('Simring','<circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="6"/><path d="M8 8L12 12M20 20L24 24M8 24L12 20M20 12L24 8"/>',()=>{
     pressed(floatBtn,valley.toggle(p,q));
   }):null;
@@ -21742,7 +21853,9 @@ function terrainLab() {
     focus.lerp(p,1-Math.exp(-dt*9));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
-    const fov=wide?49:canyon?36:48;
+    if(autoFrame) close=aspect>=1;
+    const portrait=autoFrame && !close;
+    const fov=wide?49:portrait?42:canyon?36:48;
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=(valley?34:23)*Math.max(1,1/aspect);
@@ -21751,7 +21864,7 @@ function terrainLab() {
       // Keep north fixed. Orbit up around Pip rather than exposing the
       // underside of the hill or changing the direction of touch controls.
       zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
+      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(portrait?1.02:aspect<1?1.15:1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -21791,7 +21904,7 @@ function terrainLab() {
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
-    shower.visible=rain&&!gfxLow&&!reduced;
+    shower.visible=rain&&!gfxLow && !(valley && valley.cave.inside(p.x,p.z))&&!reduced;
     if(shower.visible) {
       for(let i=0;i<drops.length;i+=6) {
         const x=p.x+hash(i,85)*22-11,z=p.z+hash(i,88)*20-11;

@@ -31,7 +31,7 @@ function terrainStream(config=null){
   // The ledge behind the sheet is dry. Keep the floor guard independent of
   // the bridge above it. The near bank is also the natural end of a tap.
   function blocked(x,z){return z<mouth && bank(x,z)<.18 && ford(z)<1;}
-  function build(scene,at,piece){
+  function build(scene,at,piece,cave){
     const x0=center(drop), pool=level(drop);
     const shelf=[];
     function cap(g,color,kind){
@@ -163,17 +163,19 @@ function terrainStream(config=null){
     // scene and writes campaign progress, so keep this discovery local.
     const gem=new T.Mesh(new T.OctahedronGeometry(.24),islandTint('gemstone',{color:'#ffb53c',emissive:0x874400}));
     scene.add(gem);
-    const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
+    const gx=cave?1.64:1.96,gz=cave?-9.63:lip-1.11,gy=at(gx,gz);
     let found=false,age=0;
     const steps=shallows.length && !reduced ? terrainWakes(scene,level,(z,x)=>bank(x,z)<0?ford(z):0):null;
     function tick(p,time,dt,dogFoot){
       if(steps) steps.tick(p,dogFoot,dt);
-      const behind=p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
+      const within=cave && cave.inside(p.x,p.z);
+      const behind=within || p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
       const target=behind ? .025:1;
       cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));
       if(Math.abs(target-cover)<.005) cover=target;
       ghost.opacity=cover; roof.material=cover===1?solid:ghost;
       const alpha=behind ? .17:.86;
+      if(cave) gem.visible=within || (cave.approach(p.x,p.z) && Math.abs(p.x-x0)<1.1);
       sheet.material.opacity+=(alpha-sheet.material.opacity)*(reduced?1:1-Math.exp(-dt*12));
       glints.material.opacity=.62*sheet.material.opacity;
       if(!reduced) flow(time);

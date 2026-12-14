@@ -127,6 +127,13 @@ const test = process.argv[3]==='valley' ? `
 const lab=window.__farmTest.terrain,{valley:v,field,ledge}=lab.meadow;
 const foot=pip.position;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+function orient(preset){
+ wrap.clientWidth=preset?390:844;
+ wrap.clientHeight=preset?844:390;
+ resize();
+ advance(100);
+ assert.equal(cam.fov,preset?42:36);
+}
 function valleyWalk(x,z,n){lab.goal.set(x,0,z);advance(n);}
 function valleyStart(x,z){lab.home();foot.set(x,field.at(x,z),z);lab.goal.copy(foot);dog.g.position.copy(foot);advance(2);}
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
@@ -152,7 +159,7 @@ renderer.render=(s,c)=>{
 for(let side=0;side<4;side++){
  if(side) lab.turn.onclick();
  for(let preset=0;preset<2;preset++){
-  lab.nearBtn.onclick();advance(80);
+  orient(preset);
   const toCamera=cam.position.clone().sub(foot);
   const horizontal=Math.hypot(toCamera.x,toCamera.z);
   const sample=foot.clone().addScaledVector(toCamera,2.9/horizontal);
@@ -183,11 +190,27 @@ renderer.render=drawScene;
 // Look across the waterfall with a tall ridge beside Pip, outside the sightline.
 valleyStart(.18,-4.75);
 for(let preset=0;preset<2;preset++){
- lab.nearBtn.onclick();advance(100);
+ orient(preset);
  assert.equal(lab.sight.mix.value,0);
  assert(Math.abs(Math.asin(-cam.getWorldDirection(new T.Vector3()).y)-CURVE_ALT.pitch*Math.PI/180+(preset===0 ? .08 : 0))<.001);
 }
 lab.meadow.river.side=savedSide;
+for(let preset=0;preset<2;preset++){
+ valleyStart(-.32,-3.35);orient(preset);
+ const roof=lab.inland.chamber.roof;
+ assert(roof.visible && !roof.material.transparent);
+ valleyWalk(-.32,-4.92,50);valleyWalk(1.86,-4.92,70);
+ assert(Math.abs(foot.x-1.86)<.1 && lab.falls.sheet.material.opacity<.25);
+ valleyWalk(1.86,-9.6,110);
+ assert(foot.z< -9.5 && dog.g.position.z< -8 && !roof.visible && lab.falls.found());
+ assert.equal(lab.sight.mix.value,0);
+ valleyWalk(3.4,-9,45);assert(v.cave.pool(foot.x,foot.z)>1.08);
+ valleyWalk(1.86,-9.6,45);valleyWalk(1.86,-13,70);assert(foot.z> -11.2);
+ valleyWalk(1.86,-4.92,130);valleyWalk(-.32,-4.92,75);valleyWalk(-.32,-3.35,60);
+ assert(roof.visible && !roof.material.transparent && lab.falls.sheet.material.opacity>.84);
+ assert(!v.cave.inside(foot.x,foot.z) && foot.x<0 && foot.z> -3.4);
+}
+
 lab.play.onclick();
 let high=false,low=false;
 for(let i=0;i<1650;i++){
