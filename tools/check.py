@@ -53,3 +53,7 @@ print('River crossing variants', flush=True)
 for crossing in ('mixed', 'ford', 'bridge', 'deep'):
     for width in ('normal', 'wide'):
         subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'river', crossing, width], cwd=ROOT, check=True)
+
+print('Valley route, ocean cutouts and lake access', flush=True)
+for quality in ('low', 'full', 'ultra'):
+    subprocess.run(['node', 'tests/island-coverage.js', quality, 'valley'], cwd=ROOT, check=True)

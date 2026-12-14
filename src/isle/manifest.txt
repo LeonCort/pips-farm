@@ -122,5 +122,6 @@ terrain.js
 terrain-bridge.js
 terrain-stream.js
 terrain-river.js
+terrain-valley.js
 terrain-lab.js
 start.js

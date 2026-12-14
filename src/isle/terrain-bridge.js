@@ -1,7 +1,7 @@
 /* Leon, 14 Dec: two walks at the same XZ. The deck connects at the ends
    only. Underneath, keep the canyon's own collisions and floor picking. */
-function terrainBridge(){
-  const end=5.25, rail=.87, base=5.42, width=1.19;
+function terrainBridge(base=5.42){
+  const end=5.25, rail=.87, width=1.19;
   const route=[[-6,8],[-5,4],[-5.85,1.5],[-5.85,0],[5.9,0],[6,-4],
     [5.8,-8],[4.5,-10.7],[1,-11],[0,-9],[.6,-4],[0,0],[-1.3,3]];
   const points=[new T.Vector3(-6,0,8)];

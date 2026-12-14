@@ -84,7 +84,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]:process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -121,7 +121,41 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='river' ? `
+const test = process.argv[3]==='valley' ? `
+const lab=window.__farmTest.terrain,{valley:v,field,ledge}=lab.meadow;
+const foot=pip.position;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+function valleyWalk(x,z,n){lab.goal.set(x,0,z);advance(n);}
+function valleyStart(x,z){lab.home();foot.set(x,field.at(x,z),z);lab.goal.copy(foot);dog.g.position.copy(foot);advance(2);}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+const ocean=new T.Mesh(v.sea(),new T.MeshBasicMaterial({side:T.DoubleSide}));
+function oceanAt(x,z){return new T.Raycaster(new T.Vector3(x,10,z),new T.Vector3(0,-1,0)).intersectObject(ocean).length>0;}
+assert(!oceanAt(-10,0) && !oceanAt(9,4.5) && oceanAt(0,20));
+lab.play.onclick();
+let high=false,low=false;
+for(let i=0;i<1650;i++){
+ lab.tick(.02);
+ if(v.above(foot) && Math.abs(foot.x-v.cx)<.15) high=true;
+ if(foot.y<-2 && Math.abs(foot.z)<.15) low=true;
+}
+console.log('Valley',foot,lab.goal,high,low,lab.inland.pearls.map(m=>m.visible));
+assert(high && low && foot.z<-3 && foot.y<-2 && dog.g.position.y<-2);
+assert.deepEqual(lab.inland.pearls.map(m=>m.visible),[false,false,false,true]);
+valleyWalk(-10,10.22,265);
+assert(foot.y>0 && foot.z>10);
+valleyStart(ledge.x,ledge.z);valleyWalk(-10,3,50);assert(foot.x<-13 && foot.y>1.5);
+valleyStart(ledge.x,ledge.z);lab.leap.onclick();advance(85);
+assert(foot.y<-2 && foot.x>-12);
+valleyStart(5.84,4.5);valleyWalk(9,4.5,65);assert(foot.x<6.4 && foot.y>0);
+lab.floatBtn.onclick();valleyWalk(9,4.5,80);
+assert(Math.abs(foot.x-9)<.1 && foot.y>.3 && field.at(9,4.5)<-1);
+assert(!lab.inland.pearls[3].visible && lab.inland.rings[0].visible);
+lab.floatBtn.onclick();advance(3);assert(lab.inland.rings[0].visible);
+valleyWalk(3.9,4.5,110);lab.floatBtn.onclick();valleyWalk(9,4.5,120);assert(foot.x<6.4);
+console.log('Valley passed',requestedLevel);
+` : process.argv[3]==='river' ? `
 const lab=window.__farmTest.terrain, {field,river:r,stream,clear}=lab.meadow;
 const foot=pip.position,dogFoot=dog.g.position;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}

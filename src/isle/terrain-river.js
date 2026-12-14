@@ -1,6 +1,6 @@
 /* Leon, 14 Dec. One channel, three crossing rules, two widths. Keep all
    distances in the river's own frame so rotating the view cannot change play. */
-function terrainRiver(params){
+function terrainRiver(params,shape=null){
   const kinds=['mixed','ford','bridge','deep'], sides=['north','east','south','west'];
   const kind=kinds.includes(params.get('crossing'))?params.get('crossing'):'mixed';
   const broad=params.get('width')==='wide', station=3;
@@ -45,6 +45,7 @@ function terrainRiver(params){
       const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
       y+=(.74-y)*apron;
     }
+    if(shape) y=shape(x,z,y);
     const cut=stream.bed(x,z,y);
     if(z<=11.4) return cut;
     const shelf=.73-1.6*smooth(-2.2,1.3,edge(x,z));
@@ -96,6 +97,7 @@ function terrainRiver(params){
         ['#89664e','#996d50','#b47a51','#bf905f'][j],'stone');
     }
     for(const [x,z] of [[-3,-8],[-1,-9],[5,-8],[6,-10],[8,-6],[-5,-4],[9,4],[-7,6]]){
+      if(shape && (x===9 || x===-7)) continue;
       const tree=propTree('pine',Math.floor(560+x*3+z),1);
       tree.scale.setScalar(.68+.33*hash(x,z));place(tree,x,z,.59);
     }

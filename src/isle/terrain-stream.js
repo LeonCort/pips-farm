@@ -165,7 +165,7 @@ function terrainStream(config=null){
     scene.add(gem);
     const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
     let found=false,age=0;
-    const steps=shallows.length && !reduced ? terrainWakes(scene,level,ford):null;
+    const steps=shallows.length && !reduced ? terrainWakes(scene,level,(z,x)=>bank(x,z)<0?ford(z):0):null;
     function tick(p,time,dt,dogFoot){
       if(steps) steps.tick(p,dogFoot,dt);
       const behind=p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
@@ -214,7 +214,7 @@ function terrainWakes(scene,level,ford){
   function tick(p,q,dt){
     for(let i=0;i<2;i++){
       const v=i?q:p,w=walkers[i],d=w.last.distanceTo(v);
-      const wet=ford(v.z)===1 && v.y<level(v.z)-.012;
+      const wet=ford(v.z,v.x)===1 && v.y<level(v.z)-.012;
       if(!wet || !w.wet || d>.5) w.distance=0;
       else w.distance+=d;
       if(wet && (!w.wet || w.distance>.53)){
