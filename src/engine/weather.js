@@ -135,13 +135,7 @@ function weatherStep(dt) {
   if (!reduced && out) sway();
   gustStep(dt, windAmt > 0.45 && out && !reduced && !raining());
   /* light: grey under rain, pale and soft in snow and mist, never brighter than the night */
-  const nf = 1 - 0.65 * nightAmt;
-  if (rainAmt > 0.005) {
-    /* overcast: a dark, cool grey-blue sky; the sun goes dim and the ambient light turns cool */
-    const q = Math.min(1, rainAmt * 0.88); _wc.copy(GREY).multiplyScalar(nf); sc.background.lerp(_wc, q); sky.material.uniforms.hor.value.lerp(_wc, q);
-    _wc.copy(GREY_TOP).multiplyScalar(nf); sky.material.uniforms.top.value.lerp(_wc, q);
-    sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
-  }
+  skyOvercast(sky.material.uniforms, sun, hemi, rainAmt, nightAmt, sc.background);
   const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
   if (pale > 0.005) {
     const q = pale * (1 - 0.85 * nightAmt); sc.background.lerp(PALE, q); sky.material.uniforms.hor.value.lerp(PALE, q); sky.material.uniforms.top.value.lerp(PALE_TOP, q);
@@ -206,4 +200,15 @@ function weatherStep(dt) {
   /* far out past the horizon and a little to one side; it follows the view like a real rainbow does */
   if (rainbow.visible) { const kk = aspect < 1 ? 0.55 : 1; rainbow.position.set(camFocus.x + 5.6 * kk, 0, camFocus.z - 24.5); rainbow.scale.setScalar(0.9); rainbowMat.uniforms.uAmt.value = rainbowAmt; rainbowMat.uniforms.uGrow.value = RBOW.grow; }
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt; r.m.scale.setScalar(1 + r.t * 5); r.m.material.opacity = 0.8 * (1 - r.t / 0.9); if (r.t > 0.9) { sc.remove(r.m); ripples.splice(i, 1); } }
+}
+
+// Apply once after sampling the clear palette, so toggling rain never compounds.
+function skyOvercast(uniforms, sun, hemi, rainAmt, nightAmt, background) {
+  const nf = 1 - 0.65 * nightAmt;
+  if (rainAmt > 0.005) {
+    /* overcast: a dark, cool grey-blue sky; the sun goes dim and the ambient light turns cool */
+    const q = Math.min(1, rainAmt * 0.88); _wc.copy(GREY).multiplyScalar(nf); background.lerp(_wc, q); uniforms.hor.value.lerp(_wc, q);
+    _wc.copy(GREY_TOP).multiplyScalar(nf); uniforms.top.value.lerp(_wc, q);
+    sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
+  }
 }

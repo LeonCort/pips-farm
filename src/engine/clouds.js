@@ -66,14 +66,17 @@ function sunBall() {
   if (day) m.color.setRGB(1, 0.92 + 0.08 * Math.min(1, (el - 18) / 20), 0.8 + 0.2 * Math.min(1, (el - 18) / 20)); else m.color.setRGB(0.62, 0.68, 0.85); /* warm when low; the moon is pale blue */
   m.opacity = day ? 1 - sink * sink : 0.55 * nightAmt;
 }
-function skyFrame(dt) {
+function skyHorizon(sky, uniforms) {
   sky.position.copy(cam.position); sky.updateMatrixWorld();
   /* the visible horizon: the steepest line from the camera that still touches the (bent) ground or sea */
   const s = CURVE.u.strength.value, H = cam.position.y + 0.45, back = Math.max(0, cam.position.z - CURVE.u.origin.value.z); let best = -1, bestT = 1e6;
   for (let t = 2; t < 180; t *= 1.04) { const gy = -s * (t - back) * (t - back); const a = (gy - H) / t; if (a > best) { best = a; bestT = t; } }
   CURVE.u.horD.value = s > 0 ? Math.hypot(bestT, H + s * (bestT - back) * (bestT - back)) : 1e6;
   if (s > 0) CURVE.u.horD.value *= 1.22; /* the haze only touches the very edge of the bent world, not the yard in front of it */
-  SKYU.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
+  uniforms.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
+}
+function skyFrame(dt) {
+  skyHorizon(sky, SKYU);
   const k = state.wx && state.wx.k, want = clamp((SKY_COVER[k] == null ? 0.35 : SKY_COVER[k]) + (SEASON_COVER[season] || 0), 0.1, 1);
   skyCover += (want - skyCover) * Math.min(1, dt * 0.15); SKYU.uCover.value = skyCover;
   const w = 0.012 + 0.05 * (typeof windAmt === 'number' ? windAmt : 0), ang = typeof wxAng === 'number' ? wxAng : 0;

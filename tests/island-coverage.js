@@ -229,8 +229,32 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
  // Exercise Three's real light matrix even with the renderer stubbed.
  const sun=lab.scene.children.find(o=>o.isDirectionalLight);
  assert.equal(sun.castShadow,requestedLevel!=='low');
+ // The lab samples the real solar arc without advancing the campaign clock.
+ const direction=new T.Vector3(), clockBefore=state.clock, mainSun=SUN_OFF.clone();
+ const mainSky=SKYU.hor.value.clone(), dayColour=lab.scene.background.clone();
+ const dome=lab.scene.children.find(o=>o.isMesh && o.geometry===sky.geometry);
+ assert.equal(!!dome,!gfxLow);
+ if(dome) assert.notEqual(dome.material.uniforms.hor,SKYU.hor);
+ for(const [name,f] of [['dusk',.62],['night',.8],['dawn',.025],['day',.29]]){
+   lab.timeBtn.onclick();advance(1);assert.equal(lab.atmosphere.name,name);
+   sunArc(f,direction);direction.normalize();
+   assert(islandStudio.uKeyDir.value.distanceTo(direction)<1e-6);
+   assert(sun.position.clone().sub(sun.target.position).normalize().distanceTo(direction)<1e-6);
+   const clear=lab.scene.background.clone(), power=sun.intensity;
+   assert.equal(pipLamp.intensity>1,name==='night');
+   assert.equal(cinema.light.value.x===0,name==='night');
+   assert.equal(clear.equals(dayColour),name==='day');
+   lab.skyBtn.onclick();advance(1);
+   assert(sun.intensity<power && !lab.scene.background.equals(clear));
+   assert(lab.scene.fog.color.equals(lab.scene.background));
+   assert(islandStudio.uKeyDir.value.distanceTo(direction)<1e-6);
+   lab.skyBtn.onclick();advance(1);
+   assert.equal(sun.intensity,power);assert(lab.scene.background.equals(clear));
+   assert.equal(state.clock,clockBefore);assert(SUN_OFF.equals(mainSun) && SKYU.hor.value.equals(mainSky));
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ }
  if(sun.castShadow){
-   const shadow=sun.shadow, direction=new T.Vector3(-14,20,7).normalize();
+   const shadow=sun.shadow;
    assert.equal(shadow.mapSize.x,requestedLevel==='ultra'?2048:1024);
    function project(point){
      sun.updateMatrixWorld();shadow.updateMatrices(sun);

@@ -51,7 +51,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
           ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;
         float flicker=smoothstep(.62,.81,flow.g*.56+wave.g*.44);
         float skyAmount=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
-        float sunAmount=1.-.72*uWaterWeather.x;
+        float sunAmount=mix(.12,1.,uIslandLight.x)*(1.-.24*uWaterWeather.x);
         // Keep sky colour at grazing angles and preserve the deeper blue below.
         vec3 skyWash=uWaterSky*vec3(.46,.79,1.)*(.012+.14*skyAmount*skyAmount+.05*flow.r);
         float froth=${sheet?'smoothstep(.65,.92,flow.g)*.26':

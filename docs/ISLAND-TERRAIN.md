@@ -173,6 +173,20 @@ Check `&start=east`, `&start=west` and the southern trail in daylight.
 Switch to overview and back, then toggle rain. Look at nearby cast shadows
 and the direction of light on faces. Verify coverage again when resizing.
 
+## Time of day in the terrain lab
+
+Open `isle.html?terrain=northwest&start=river&quality=ultra&time=dusk&nolog=1`.
+Use the time button to cycle through Dag, Skymning, Natt and Gryning. For
+repeatable captures use `time=day` (default), `dusk`, `night` or `dawn`.
+Toggle the drop independently. Check the same bank before and after rain.
+Shadows should keep their direction and the clear palette should return.
+
+Northwest, Discovery and Twin Falls sample the campaign's sun path, sky keys,
+overcast and outdoor lighting at fixed times. Full and Ultra reuse the cloud
+shader with separate uniforms. Low uses a solid horizon colour. Each switch
+starts from the clear palette and updates fog, water reflections, Pip's lamp
+and the shadow direction together. Keep the campaign clock and saves untouched.
+
 ## Rendering audit and shared paths
 
 The lab starts from a fresh state in `src/isle/start.js` and runs its own

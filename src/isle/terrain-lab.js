@@ -320,6 +320,40 @@ function terrainScene(meadow) {
   return {scene,ground,sea,light,fill,obstacles,falls,sight};
 }
 
+// Inspect a fixed time without ticking the campaign, its seasons or its saves.
+// The cloud material shares the game's shader but has its own uniform values.
+function terrainAtmosphere(scene,light,fill,direction,initial){
+  const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
+  let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
+  const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
+  const u=dome?dome.material.uniforms:T.UniformsUtils.clone(SKYU);
+  if(dome){dome.renderOrder=sky.renderOrder;scene.add(dome);}
+  function apply(raining){
+    const f=stops[index][2],rain=+raining;
+    const night=skyPalette(f,u,light,fill);
+    sunArc(f,direction);
+    light.position.copy(light.target.position).addScaledVector(direction,1.6);
+    scene.background.copy(u.hor.value);
+    skyOvercast(u,light,fill,rain,night,scene.background);
+    islandOutdoorLight(light,fill,u.hor.value,true,night,rain,0);
+    scene.background.copy(u.hor.value);
+    scene.fog.color.copy(scene.background);
+    islandSkyInputs(direction,light.color,u.top.value,u.hor.value);
+    cinema.light.value.set((1-night)*(1-.68*rain),0,0,+!gfxLow);
+    pipLamp.intensity=night*1.1;
+    u.uCover.value=SKY_COVER[raining?'rain':'clear'];
+    u.uNight.value=night;
+    u.uSun.value.copy(direction).normalize();
+  }
+  function frame(dt){
+    if(!dome) return;
+    skyHorizon(dome,u);
+    if(!reduced){u.uWind.value.x+=dt*.012;u.uT.value+=dt;}
+  }
+  return {apply,frame,get name(){return stops[index][0];},
+    get label(){return stops[index][1];},next(){index=(index+1)%stops.length;}};
+}
+
 function terrainLab() {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
@@ -431,8 +465,10 @@ function terrainLab() {
     lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time')):null;
   function weather() {
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
+    if(atmosphere) return atmosphere.apply(rain);
     if(sight) sight.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
@@ -466,6 +502,15 @@ function terrainLab() {
   pressed(view,wide);
   const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
   pressed(skyBtn,rain);
+  let timeBtn=null;
+  if(atmosphere){
+    const label=()=>{
+      timeBtn.textContent=atmosphere.label;
+      timeBtn.setAttribute('aria-label','Byt tid på dygnet, nu '+atmosphere.label);
+    };
+    timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();weather();label();});
+    timeBtn.className='terrainTime';label();
+  }
   function labUrl() {
     const url=new URL(location.href); url.searchParams.set('terrain',flat?'1':'flat');
     for(const [k,on] of [['wide',wide],['rain',rain]]) {
@@ -951,6 +996,7 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(atmosphere) atmosphere.frame(dt);
     if(trackSun){
       if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
       else trackSun(focus,sunlight);
@@ -986,6 +1032,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

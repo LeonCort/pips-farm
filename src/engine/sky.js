@@ -44,10 +44,10 @@ if (typeof water !== 'undefined' && water.material && water.material.isMeshStand
     sh.fragmentShader = 'uniform float uSeaSpec;\n' + sh.fragmentShader.replace('reflectedLight.directSpecular + reflectedLight.indirectSpecular + totalEmissiveRadiance', 'reflectedLight.directSpecular / ( vec3( 1.0 ) + reflectedLight.directSpecular * 5.0 ) * 0.36 * uSeaSpec + reflectedLight.indirectSpecular + totalEmissiveRadiance'); };
   water.material.customProgramCacheKey = () => 'pipsSeaSoft2'; water.material.needsUpdate = true;
 }
-function sunArc(f) {
+function sunArc(f, out = SUN_OFF) {
   const day = f < 0.64, p = day ? f / 0.64 : 1 - (f - 0.64) / 0.36, el = (18 + 37 * Math.sin(Math.PI * p)) * Math.PI / 180, d = 16;
   const [R, N] = SUN_PATHS[sunPath], c = Math.cos(Math.PI * p), sn = Math.sin(Math.PI * p), hx0 = R[0] * c + N[0] * sn, hz0 = R[2] * c + N[2] * sn, hl = Math.hypot(hx0, hz0) || 1, hx = hx0 / hl, hz = hz0 / hl;
-  SUN_OFF.set(hx * Math.cos(el) * d, Math.sin(el) * d, hz * Math.cos(el) * d);
+  out.set(hx * Math.cos(el) * d, Math.sin(el) * d, hz * Math.cos(el) * d);
 }
 /* the button: a sun with an arrow showing which way it goes */
 {
@@ -198,20 +198,28 @@ function seasonToast(s) {
 }
 /* a clear blue sky down to the horizon instead of the cream haze, so the far island reads as clear air */
 const SKY_ULTRA = { hor: new T.Color('#a9cbe6'), top: new T.Color('#3d84cf') };
+// Sample the shared light keys without advancing the clock, seasons or game state.
+function skyPalette(f, uniforms, sun, hemi) {
+  let i = 0; while (i < SKY_KEYS.length - 2 && f > SKY_KEYS[i + 1].f) i++;
+  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], q = clamp((f - a.f) / (b.f - a.f), 0, 1), e = q * q * (3 - 2 * q);
+  mixHex(a.top, b.top, e, uniforms.top.value); mixHex(a.hor, b.hor, e, uniforms.hor.value);
+  const night = a.n + (b.n - a.n) * e;
+  const dd = 1 - night * 2;
+  if (dd > 0) { uniforms.hor.value.lerp(SKY_ULTRA.hor, 0.6 * dd); uniforms.top.value.lerp(SKY_ULTRA.top, 0.3 * dd); }
+  mixHex(a.sun, b.sun, e, sun.color); sun.intensity = a.si + (b.si - a.si) * e;
+  if (hemi) { mixHex(a.hs, b.hs, e, hemi.color); mixHex(a.hg, b.hg, e, hemi.groundColor); hemi.intensity = a.hi + (b.hi - a.hi) * e; }
+  return night;
+}
 function skyStep(dt) {
   if (typeof state.clock !== 'number') state.clock = DAY * 0.1;
   bedStep(dt);
   if (!timeHold && !clockPinned) state.clock += dt * clockRate();
   clockPinned = false;
-  const f = dayFrac(); let i = 0; while (i < SKY_KEYS.length - 2 && f > SKY_KEYS[i + 1].f) i++;
+  const f = dayFrac();
   if (inHouse) SUN_OFF.copy(SUN_HOME); else sunArc(f);
-  const a = SKY_KEYS[i], b = SKY_KEYS[i + 1], q = clamp((f - a.f) / (b.f - a.f), 0, 1), e = q * q * (3 - 2 * q);
-  mixHex(a.top, b.top, e, sky.material.uniforms.top.value); mixHex(a.hor, b.hor, e, sky.material.uniforms.hor.value);
-  { const dd = 1 - (a.n + (b.n - a.n) * e) * 2; if (dd > 0) { sky.material.uniforms.hor.value.lerp(SKY_ULTRA.hor, 0.6 * dd); sky.material.uniforms.top.value.lerp(SKY_ULTRA.top, 0.3 * dd); } }
+  nightAmt = skyPalette(f, sky.material.uniforms, sun, hemi);
   sc.background.copy(sky.material.uniforms.hor.value); sc.fog.color.copy(sky.material.uniforms.hor.value);
-  mixHex(a.sun, b.sun, e, sun.color); sun.intensity = a.si + (b.si - a.si) * e;
-  if (hemi) { mixHex(a.hs, b.hs, e, hemi.color); mixHex(a.hg, b.hg, e, hemi.groundColor); hemi.intensity = a.hi + (b.hi - a.hi) * e; }
-  nightAmt = a.n + (b.n - a.n) * e; isNight = f > 0.68 && f < 0.95;
+  isNight = f > 0.68 && f < 0.95;
   SEA_SPEC.value = 1 - 0.9 * clamp(nightAmt * 1.6, 0, 1);
   lampMat.color.copy(lampOff).lerp(lampOn, clamp(nightAmt * 2.6, 0, 1)); glowMat.opacity = Math.min(0.65, nightAmt * 1.3);
   pipLamp.intensity = nightAmt * 1.1;

@@ -240,16 +240,19 @@ const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{va
   m.needsUpdate=true;
 }
 let woodland=null;
-function woodlandStep() {
-  const open=!inHouse && !inBarn && !inStore && !inCave;
+function islandOutdoorLight(sun,hemi,horizon,open,nightAmt,rainAmt,snowAmt) {
   const day=open?clamp(1-nightAmt*1.6,0,1)*(1-.8*rainAmt-.5*snowAmt):0;
   sun.color.lerp(islandLight.sun,.48*day);
   sun.intensity*=1+.19*day;
   hemi.intensity*=1-.15*day;
   islandLight.fill.value=open && islandFinish.lighting ? .92-.36*nightAmt : 0;
   islandLight.rim.value.copy(sun.color).multiplyScalar(open?.36*sun.intensity:0);
+  if(open) horizon.lerp(islandLight.air,.48*day);
+}
+function woodlandStep() {
+  const open=!inHouse && !inBarn && !inStore && !inCave;
+  islandOutdoorLight(sun,hemi,sky.material.uniforms.hor.value,open,nightAmt,rainAmt,snowAmt);
   if(open) {
-    sky.material.uniforms.hor.value.lerp(islandLight.air,.48*day);
     sc.background.copy(sky.material.uniforms.hor.value);
     sc.fog.color.copy(sc.background);
     sc.fog.near=Math.min(sc.fog.near,(aspect<1?21:15)*(1-.35*fogAmt));
