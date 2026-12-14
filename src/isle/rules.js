@@ -26,9 +26,9 @@ const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(locati
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
 const SAVE_KEY = SHOW ? 'pip-isle-show' : BIG ? 'pip-isle-big' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
-const MAP_V = BIG ? 'big2-' + BIG.n + '-' + BIG.d : 'areas-3'; /* the big island test: another size or fill is another map, so it starts over */ /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
+const MAP_V = BIG ? 'big3-' + BIG.n + '-' + BIG.d : 'areas-3'; /* the big island test: another size or fill is another map, so it starts over */ /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
-const GI0 = -18, GWN = 52; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
+const GI0 = -18, GWN = BIG ? 64 : 52; /* the big island test reaches further east (Frost Peaks) */ /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
 const gIn = (i, j) => i >= GI0 && i < GI0 + GWN && j >= GI0 && j < GI0 + GWN;
 const gCell = (x) => Math.round(x / GS);
@@ -167,24 +167,24 @@ if (BIG) {
      the camp's chest and a hot spring), the Pine Slope (north-west, a lookout rock), the Frozen Lake (south-east, the ice
      field) and the Peak (north-east, three rock tables stacked, the top one holding the island's prize). Two corners stay
      sea so it reads as an island, not a block. It is a layout test: none of it has its own art yet. */
-  const I0 = 3 * hi + 3, J0 = -7, from = 'b' + (hi - lo) + '_' + (0 - lo), F = (k, r, o) => Object.assign({ id: 'f' + k + r, i: I0 + 3 * k, j: J0 + 3 * r, biome: 'snow' }, o || {});
+  const I0 = 3 * hi + 3, J0 = -13, from = 'b' + (hi - lo) + '_' + (0 - lo), F = {}; /* 8 x 8 areas (Leon 2026-12-14: 4 x 4 felt cramped once split in quarters): four 4 x 4 quarters */
   const x0 = (3 * hi + 1.5) * GS - 0.6;
-  AREAS.push(
-    F(0, 2, { chest: { coin: 6, berry: 4 }, chestAt: [2.4, 3.0], bridge: { from, x0, z0: 0, x1: x0 + GS + 1.2, z1: 0 }, finds: [['frostflower', -3.4, -3.8]] }), /* the Landing: where the bridge comes in */
-    F(1, 2, { finds: [['frostflower', 3.6, 3.2], ['frostflower', -2.8, 4.0]] }),
-    F(1, 3, { ponds: [[0.4, -0.6, 1.9]], finds: [['frostflower', -3.8, 2.6]] }), /* the hot spring */
-    F(0, 1, { finds: [['frostflower', 3.2, -3.4]] }),
-    F(1, 1, { finds: [['frostflower', -3.6, 3.4]] }),
-    F(1, 0, { mesas: [{ id: 'f10a', dx: 0.6, dz: -0.4, w: 3.6, d: 3.2, h: 2.2, finds: [['frostflower', 0, -0.4]] }] }), /* the lookout */
-    F(2, 0, { finds: [['frostflower', -3.8, 3.6], ['frostflower', 3.4, -2.8]] }),
-    F(3, 0, { mesas: [{ id: 'f30a', dx: 0.2, dz: 0.4, w: 8.4, d: 7.6, h: 1.4, finds: [['frostflower', 3.0, 2.4]] },
-      { id: 'f30b', par: 'f30a', dx: -0.2, dz: -0.6, w: 5.2, d: 4.4, h: 1.3 },
-      { id: 'f30c', par: 'f30b', dx: -0.4, dz: -1.2, w: 2.8, d: 2.2, h: 1.2, chest: [{ coin: 30, crystal: 6 }, 0, -0.2] }] }), /* the peak */
-    F(2, 1, { finds: [['frostflower', 2.8, 3.8]] }),
-    F(3, 1, { chest: { coin: 10, crystal: 3 }, chestAt: [3.4, -3.2] }),
-    F(2, 2, { ice: { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[0, 2], [6, 2], [3, 0], [3, 5], [0, 3], [1, 4], [4, 3]], gem: [[3, 2]] } }), /* the frozen lake */
-    F(3, 2, { finds: [['frostflower', -3.2, -3.4], ['frostflower', 3.6, 3.0]] }),
-    F(2, 3, { finds: [['frostflower', 0.4, 3.8]] }));
+  for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) {
+    if (Math.abs(k - 3.5) + Math.abs(r - 3.5) > 6) continue; /* the corners stay sea */
+    const u = H(k + 41.5, r), v = H(k, r + 41.5), peak = k >= 4 && r <= 3, A = { id: 'f' + k + '_' + r, i: I0 + 3 * k, j: J0 + 3 * r, biome: 'snow' };
+    A.finds = [['frostflower', (u - 0.5) * 8, (v - 0.5) * 8]]; if (v > 0.6) A.finds.push(['frostflower', (v - 0.5) * -7, (u - 0.5) * 7]);
+    if (H(r + 7, k) > 0.78 && !(k === 0 && r === 4)) A.chest = { coin: 6 + Math.round(u * 10), crystal: 1 + Math.round(v * 2) };
+    F[k + '_' + r] = A; AREAS.push(A);
+  }
+  const at = (k, r, o) => Object.assign(F[k + '_' + r], o);
+  at(0, 4, { chest: { coin: 6, berry: 4 }, chestAt: [2.4, 3.0], bridge: { from, x0, z0: 0, x1: x0 + GS + 1.2, z1: 0 } }); /* the camp: where the bridge comes in */
+  at(2, 6, { ponds: [[0.4, -0.6, 2.2]] }); /* the hot spring */
+  at(1, 1, { mesas: [{ id: 'flook', dx: 0.6, dz: -0.4, w: 3.6, d: 3.2, h: 2.2, finds: [['frostflower', 0, -0.4]] }] }); /* the lookout on the pine slope */
+  at(6, 1, { mesas: [{ id: 'fpk1', dx: 0.2, dz: 0.4, w: 9.4, d: 8.6, h: 1.4, finds: [['frostflower', 3.4, 2.8]] },
+    { id: 'fpk2', par: 'fpk1', dx: -0.2, dz: -0.6, w: 5.8, d: 5.0, h: 1.3 },
+    { id: 'fpk3', par: 'fpk2', dx: -0.4, dz: -1.2, w: 3.0, d: 2.4, h: 1.2, chest: [{ coin: 30, crystal: 6 }, 0, -0.2] }] }); /* the peak */
+  at(5, 5, { ice: { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[0, 2], [6, 2], [3, 0], [3, 5], [0, 3], [1, 4], [4, 3]], gem: [[3, 2]] } }); /* the frozen lake */
+  at(6, 6, { ponds: [[-0.8, 0.6, 2.6]] }); at(4, 6, { ponds: [[1.0, -1.0, 1.8]] }); /* more of the lake shore */
 }
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
@@ -368,7 +368,7 @@ function wClamp(v, m, sw) {
   if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = f(v.x, v.z, m); } }
   return v;
 }
-const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2432, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: BIG ? 320 : 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
+const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2432, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: BIG ? 420 : 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
     /* the settlement fills the whole first island (Leon, 2026-11-25): an east street to the smithy (h1), a south street to the bakery (h2), two cross streets that meet at the village green (h3) */
     [1.9, 0, 6, 0, 0.5, 1], [6, 0, 8.4, 2.2, 0.5, 1], [8.4, 2.2, 16.2, 2.2, 0.5, 1], [0, 1.9, 0, 6, 0.5, 1], [0, 6, 1.2, 8, 0.5, 1], [1.2, 8, 1.2, 16.2, 0.5, 1],
     [7.5, 1.5, 7.5, 11, 0.45, 1], [1.0, 7.5, 16.2, 7.5, 0.45, 1], [7.5, 7.5, 7.51, 7.5, 1.7, 2], [15.3, 2.2, 15.3, -0.7, 0.36, 1], [1.2, 15.1, -1.2, 15.1, 0.36, 1]],
@@ -377,7 +377,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
-  gw: BIG ? 220 : 148, gh: 140, gx: BIG ? 22 : -12, gz: 8, /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
+  gw: BIG ? 252 : 148, gh: 140, gx: BIG ? 36 : -12, gz: 8, /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };

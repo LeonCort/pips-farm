@@ -8,23 +8,24 @@
    lake. The slope and lake quarters are as far as this test goes: the peak stays walled off.
    Saved in state.isle.frost: drift (mounds cleared, by index), barn, pick, ice (blocks cleared, by index). */
 const FR = { built: 0, walls: [], gaps: {}, drift: [], ice: [], barn: null, herder: null, t: 0 };
-const FR_Q = { x: 82, z: -6 }; /* the quarter lines: west | east at x 82, north | south at z -6 */
-const FR_DRIFT = { x0: 66.6, x1: 71.4, at: [[67.6, -4.7], [69.0, -4.4], [70.4, -4.7]] }; /* the pass north out of camp */
-const FR_ICE = { z0: 1.6, z1: 6.4, at: [[80.7, 2.6], [80.4, 4.0], [80.7, 5.4]] }; /* the pass east to the frozen lake */
-const FR_BARN = { x: 66.5, z: -12.5, sign: [69.4, -9.6], herder: [64.2, -9.6], cost: { log: 16, stone: 10, frost: 4 } };
+const FR_Q = { x: 106, z: -6, x0: 56, x1: 156, z0: -56, z1: 44 }; /* the quarter lines (west | east at x 106, north | south at z -6) and the island's box */
+const FR_DRIFT = { x0: 74.6, x1: 79.4, at: [[75.6, -4.7], [77.0, -4.4], [78.4, -4.7]] }; /* the pass north out of camp */
+const FR_ICE = { z0: 14.6, z1: 19.4, at: [[104.7, 15.6], [104.4, 17.0], [104.7, 18.4]] }; /* the pass east to the frozen lake */
+const FR_BARN = { x: 77.0, z: -15.5, sign: [79.9, -12.6], herder: [74.7, -12.6], cost: { log: 16, stone: 10, frost: 4 } };
 const frS = () => state.isle.frost || (state.isle.frost = { drift: {}, ice: {} });
 const frDriftOpen = () => FR_DRIFT.at.every((p, k) => frS().drift[k]);
 const frIceOpen = () => FR_ICE.at.every((p, k) => frS().ice[k]);
 /* the ridges: boxes along the quarter lines, with a gap at each pass (the gap is a wall of its own until it is cleared) */
 function frWallBoxes() {
   const B = [], th = 1.6, x = FR_Q.x, z = FR_Q.z, seg = (a, b, horiz, k) => B.push(horiz ? { x: (a + b) / 2, z, w: b - a, d: th, k } : { x, z: (a + b) / 2, w: th, d: b - a, k });
-  seg(56, FR_DRIFT.x0, 1, 'ridge'); seg(FR_DRIFT.x1, x - th / 2, 1, 'ridge'); /* camp | pine slope, the drift pass between */
-  seg(x + th / 2, 108, 1, 'rock'); /* frozen lake | peak: a rockfall (closed in this test) */
-  seg(-32, z - th / 2, 0, 'rock'); /* pine slope | peak */
-  seg(z + th / 2, FR_ICE.z0, 0, 'ridge'); seg(FR_ICE.z1, 20, 0, 'ridge'); /* camp | frozen lake, the ice pass between */
+  seg(FR_Q.x0, FR_DRIFT.x0, 1, 'ridge'); seg(FR_DRIFT.x1, x - th / 2, 1, 'ridge'); /* camp | pine slope, the drift pass between */
+  seg(x + th / 2, FR_Q.x1, 1, 'rock'); /* frozen lake | peak: a rockfall (closed in this test) */
+  seg(FR_Q.z0, z - th / 2, 0, 'rock'); /* pine slope | peak */
+  seg(z + th / 2, FR_ICE.z0, 0, 'ridge'); seg(FR_ICE.z1, FR_Q.z1, 0, 'ridge'); /* camp | frozen lake, the ice pass between */
   return B;
 }
-ISLE_KEEPS.push((a, x, z) => !!BIG && a.id[0] === 'f' && (Math.abs(z - FR_Q.z) < 2.6 && x > 55 || Math.abs(x - FR_Q.x) < 2.6 && z < 21
+ISLE_KEEPS.push((a, x, z) => !!BIG && a.id[0] === 'f' && (Math.abs(z - FR_Q.z) < 2.6 && x > FR_Q.x0 || Math.abs(x - FR_Q.x) < 2.6 && z < FR_Q.z1
+  || Math.hypot(x - (FR_DRIFT.x0 + FR_DRIFT.x1) / 2, z - FR_Q.z) < 5.5 || Math.hypot(x - FR_Q.x, z - (FR_ICE.z0 + FR_ICE.z1) / 2) < 5.5 /* the passes stay clear on both sides */
   || Math.abs(x - FR_BARN.x) < 4.6 && Math.abs(z - FR_BARN.z) < 4.2 || Math.hypot(x - FR_BARN.sign[0], z - FR_BARN.sign[1]) < 1.6));
 const FR_MAT = {};
 function frMats() {
@@ -48,7 +49,7 @@ function frBuild() {
   else { FR.iceTag = isleSprite(isleBubble('icepick'), 0.95); FR.iceTag.position.set(FR_Q.x - 0.6, 2.9, FR.gaps.ice.z); sc.add(FR.iceTag); }
   frBarnModel(!!S.barn);
   const h = FR.herder = guestModel2('bunny'); h.scale.setScalar(1.3); h.position.set(FR_BARN.herder[0], 0, FR_BARN.herder[1]); h.rotation.y = 0.6; sc.add(h);
-  FR.goats = [[63.2, -13.8], [62.4, -12.2]].map(([x, z], k) => { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = k * 1.7; sc.add(g);
+  FR.goats = [[73.7, -16.8], [72.9, -15.2]].map(([x, z], k) => { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = k * 1.7; sc.add(g);
     const b = new T.Mesh(new T.BoxGeometry(0.7, 0.4, 0.38), FR_MAT.goat); b.position.y = 0.45; g.add(b); const hd = new T.Mesh(new T.BoxGeometry(0.26, 0.28, 0.26), FR_MAT.goat); hd.position.set(0.42, 0.68, 0); g.add(hd);
     [[-0.25, -0.12], [-0.25, 0.12], [0.25, -0.12], [0.25, 0.12]].forEach(([lx, lz]) => { const l = new T.Mesh(new T.BoxGeometry(0.08, 0.3, 0.08), FR_MAT.old); l.position.set(lx, 0.15, lz); g.add(l); }); g.visible = !!S.barn; return g; });
 }
@@ -78,7 +79,7 @@ const frSolid = (b) => !!b && !b.open;
 function frStep(dt) {
   if (!BIG) return; if (!FR.built) { if (!state || !state.isle) return; frBuild(); }
   if (inCave) return; const pp = pip.position; FR.t += dt;
-  if (pp.x < 54 || pp.x > 110) return; /* only on Frost Peaks */
+  if (pp.x < FR_Q.x0 - 2 || pp.x > FR_Q.x1 + 2) return; /* only on Frost Peaks */
   const B = FR.walls.concat(FR.gaps.drift.m ? [FR.gaps.drift] : [], FR.gaps.ice.m ? [FR.gaps.ice] : []), inB = (x, z) => B.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2 + 0.3);
   /* a long frame (a hitch while something new is drawn) can carry Pip right through a thin wall: walk the step in small bits and stop at the last free one */
   const L = FR.last; if (L && Math.hypot(pp.x - L[0], pp.z - L[1]) < 12) { const n = Math.ceil(Math.hypot(pp.x - L[0], pp.z - L[1]) / 0.25); let fx = L[0], fz = L[1];

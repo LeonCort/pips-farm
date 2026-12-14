@@ -8,7 +8,7 @@
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
 const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -73, z0: -65, w: 134, h: 114 }; /* 2026-12-13: bigger, the islands moved out west and north */
-if (BIG) Object.assign(MP, { x0: -50, z0: -50, w: 166, h: 112 }); /* the big island test: the big island and Frost Peaks east of it */
+if (BIG) Object.assign(MP, { x0: -50, z0: -60, w: 214, h: 118 }); /* the big island test: the big island and Frost Peaks east of it */
 const MAP_COL = { wood: '#6fb556', mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
 const MAP_RES = { wood: 'log', mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
