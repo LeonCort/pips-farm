@@ -29,13 +29,21 @@ function terrainValley(params){
   }
   // The cutouts terminate under dry land. A separate local sheet fills the lake.
   function sea(){
-    const geo=new T.PlaneGeometry(200,200,100,100).rotateX(-Math.PI/2);
+    const geo=new T.PlaneGeometry(44,44,44,44).rotateX(-Math.PI/2);
     const pos=geo.attributes.position,ix=geo.index.array,out=[];
     for(let i=0;i<ix.length;i+=3){
       const x=(pos.getX(ix[i])+pos.getX(ix[i+1])+pos.getX(ix[i+2]))/3;
       const z=(pos.getZ(ix[i])+pos.getZ(ix[i+1])+pos.getZ(ix[i+2]))/3;
-      if((Math.abs(x-cx)<4 && z>-8 && z<8) || (x>4 && x<14 && z>0 && z<10)) continue;
+      // Only retain ocean triangles in contact with the coast or river
+      // mouth. An inland surface can otherwise occlude a cutaway camera.
+      if(terrainEdge(x,z)<-2 && !(z>12 && Math.abs(x)<6)) continue;
       out.push(ix[i],ix[i+1],ix[i+2]);
+    }
+    // Stretch just the outer skirt to the horizon.
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getZ(i);
+      if(Math.abs(x)>21.5) pos.setX(i,Math.sign(x)*100);
+      if(Math.abs(z)>21.5) pos.setZ(i,Math.sign(z)*100);
     }
     geo.setIndex(out);return geo;
   }

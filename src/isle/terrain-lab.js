@@ -243,7 +243,7 @@ function terrainScene(meadow) {
   const grass=new T.Mesh(blades,meadow.river?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
   // Register terrain and vegetation before adding water, pickups and actors.
-  const sight=valley?terrainSight(scene):null;
+  const sight=valley?terrainSight(scene,ground):null;
   const falls=stream && stream.build(scene,f.at,piece);
   const rocks=islandMix(parts,'stone',scene);
   if(sight) sight.include(rocks);
@@ -610,7 +610,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(sight) sight.update(p,cam,sx(),sz(),!wide);
+    if(sight) sight.update(p,sx(),sz(),!wide);
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);

@@ -133,6 +133,7 @@ assert.equal(fpsCap,60);
 const ocean=new T.Mesh(v.sea(),new T.MeshBasicMaterial({side:T.DoubleSide}));
 function oceanAt(x,z){return new T.Raycaster(new T.Vector3(x,10,z),new T.Vector3(0,-1,0)).intersectObject(ocean).length>0;}
 assert(!oceanAt(-10,0) && !oceanAt(9,4.5) && oceanAt(0,20));
+assert(!oceanAt(-5,5) && !oceanAt(-14,0) && oceanAt(0,16));
 assert(lab.turn);
 valleyStart(-10,5.08);
 const savedSide=lab.meadow.river.side;

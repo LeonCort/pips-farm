@@ -863,7 +863,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214112331">
+<meta name="app-ver" content="20261214112537">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -20837,13 +20837,21 @@ function terrainValley(params){
   }
   // The cutouts terminate under dry land. A separate local sheet fills the lake.
   function sea(){
-    const geo=new T.PlaneGeometry(200,200,100,100).rotateX(-Math.PI/2);
+    const geo=new T.PlaneGeometry(44,44,44,44).rotateX(-Math.PI/2);
     const pos=geo.attributes.position,ix=geo.index.array,out=[];
     for(let i=0;i<ix.length;i+=3){
       const x=(pos.getX(ix[i])+pos.getX(ix[i+1])+pos.getX(ix[i+2]))/3;
       const z=(pos.getZ(ix[i])+pos.getZ(ix[i+1])+pos.getZ(ix[i+2]))/3;
-      if((Math.abs(x-cx)<4 && z>-8 && z<8) || (x>4 && x<14 && z>0 && z<10)) continue;
+      // Only retain ocean triangles in contact with the coast or river
+      // mouth. An inland surface can otherwise occlude a cutaway camera.
+      if(terrainEdge(x,z)<-2 && !(z>12 && Math.abs(x)<6)) continue;
       out.push(ix[i],ix[i+1],ix[i+2]);
+    }
+    // Stretch just the outer skirt to the horizon.
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getZ(i);
+      if(Math.abs(x)>21.5) pos.setX(i,Math.sign(x)*100);
+      if(Math.abs(z)>21.5) pos.setZ(i,Math.sign(z)*100);
     }
     geo.setIndex(out);return geo;
   }
@@ -20986,22 +20994,41 @@ function terrainValley(params){
 /* A foreground cutaway for fixed views. Work in metres relative to Pip's
    feet. Keep the floor, the far bank and anything outside the sightline.
    Only the scenery colour pass is affected, never collision or shadow maps. */
-function terrainSight(scene){
+function terrainSight(scene,ground){
   const origin={value:new T.Vector4()},axis={value:new T.Vector3()};
   const variants=new Map();
-  function attach(source){
+  function attach(source,floor){
     if(variants.has(source)) return variants.get(source);
     // Rocks share a finish with bridge planks. Only the scenery gets the mask.
     const m=source.clone();
     variants.set(source,m);
     const compile=source.onBeforeCompile,key=source.customProgramCacheKey();
-    m.customProgramCacheKey=()=>key+'-valley-sight';
+    m.customProgramCacheKey=()=>key+(floor?'-sight-floor':'-sight-screen');
     m.onBeforeCompile=function(sh,renderer){
       compile.call(this,sh,renderer);
       sh.uniforms.uSight=origin;
       sh.uniforms.uFacing=axis;
       const header='uniform vec4 uSight; uniform vec3 uFacing; varying vec3 vSight;\n';
-      // mvPosition already includes the instance matrix and any blade sway.
+      // Compress the near bank in the vertex pass. Discarding the ground
+      // itself would expose sky or the ocean through the side of the ramp.
+      if(floor){
+        sh.vertexShader=header+sh.vertexShader.replace('#include <project_vertex>',`
+          vec3 relSight=transformed-uSight.xyz;
+          float dSight=dot(relSight.xz,uFacing.xy);
+          float sideSight=abs(dot(relSight.xz,vec2(-uFacing.y,uFacing.x)));
+          float capSight=.10+.14*dSight+.28*sideSight;
+          float cutSight=smoothstep(.04,.84,dSight)*(1.-smoothstep(2.4,4.7,sideSight))*uSight.w;
+          float dropSight=max(0.,relSight.y-capSight)*cutSight;
+          transformed.y-=dropSight*.94;
+          vSight=vec3(dropSight,0.,0.);
+          #include <project_vertex>
+        `);
+        sh.fragmentShader=header+sh.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          diffuseColor.rgb*=1.-.42*smoothstep(.12,1.6,vSight.x);
+        `);
+        return;
+      }
       sh.vertexShader=header+sh.vertexShader.replace('#include <project_vertex>',`
         #include <project_vertex>
         vec3 deltaSight=(mvPosition.xyz-(viewMatrix*vec4(uSight.xyz,1.)).xyz)*mat3(viewMatrix);
@@ -21010,12 +21037,11 @@ function terrainSight(scene){
       `);
       sh.fragmentShader=header+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
-        if(uSight.w>0. && vSight.z>.08 && vSight.y>.06){
-          float hSight=vSight.y-vSight.z*uFacing.z;
-          float edgeSight=length(vec2(vSight.x*.35,(hSight-.62)*.42));
-          float openSight=(1.-smoothstep(.76,1.15,edgeSight))
-            *smoothstep(.06,.32,vSight.y)*smoothstep(.08,.38,vSight.z);
-          // A stable screen-door edge avoids sorting or a second scene pass.
+        if(uSight.w>0. && vSight.z>.08 && vSight.y>.11){
+          float sideSight=abs(vSight.x);
+          float hSight=vSight.y-.14*vSight.z-.28*sideSight;
+          float openSight=(1.-smoothstep(2.25,3.8,sideSight))
+            *smoothstep(.11,.42,hSight)*smoothstep(.08,.38,vSight.z);
           float grainSight=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
           if(openSight>grainSight) discard;
         }
@@ -21031,21 +21057,20 @@ function terrainSight(scene){
   }
   function include(o){
     if(!o.isMesh || o.name==='Ocean') return;
-    o.material=Array.isArray(o.material)?o.material.map(attach):attach(o.material);
+    o.material=Array.isArray(o.material)?o.material.map(m=>attach(m,o===ground)):attach(o.material,o===ground);
   }
   scene.traverse(include);
-  function update(p,cam,dx,dz,enabled){
-    const distance=(cam.position.x-p.x)*dx+(cam.position.z-p.z)*dz;
+  function update(p,dx,dz,enabled){
     origin.value.set(p.x,p.y,p.z,+enabled);
-    axis.value.set(dx,dz,(cam.position.y-p.y)/Math.max(.5,distance));
+    axis.value.set(dx,dz,0);
   }
   // Match the centre of the visual feather when picking through the near rim.
   function obscures(v){
     const o=origin.value,a=axis.value;
     const x=v.x-o.x,y=v.y-o.y,z=v.z-o.z,d=x*a.x+z*a.y;
     if(!o.w || d<=.08 || y<=.06) return false;
-    const edge=Math.hypot((z*a.x-x*a.y)*.35,(y-d*a.z-.62)*.42);
-    return (1-smooth(.76,1.15,edge))*smooth(.06,.32,y)*smooth(.08,.38,d)>.5;
+    const side=Math.abs(z*a.x-x*a.y);
+    return side<3.6 && y>.18+.14*d+.28*side;
   }
   return {include,update,obscures,weather};
 }
@@ -21294,7 +21319,7 @@ function terrainScene(meadow) {
   const grass=new T.Mesh(blades,meadow.river?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
   // Register terrain and vegetation before adding water, pickups and actors.
-  const sight=valley?terrainSight(scene):null;
+  const sight=valley?terrainSight(scene,ground):null;
   const falls=stream && stream.build(scene,f.at,piece);
   const rocks=islandMix(parts,'stone',scene);
   if(sight) sight.include(rocks);
@@ -21661,7 +21686,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(sight) sight.update(p,cam,sx(),sz(),!wide);
+    if(sight) sight.update(p,sx(),sz(),!wide);
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
