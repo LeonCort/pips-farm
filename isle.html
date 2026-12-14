@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214141733">
+<meta name="app-ver" content="20261214141927">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -22921,17 +22921,17 @@ function terrainTerraces(discovery=false,world=null){
     if(discovery){
       // The cliff itself frames a shaded recess. Keep the mouth visible
       // from the far bank, without a separate arch or exterior gem markers.
-      const recess=new T.BoxGeometry(3.2,3.2,1.9,8,8,5);
+      const recess=new T.PlaneGeometry(3.6,3.8,12,12);
       const points=recess.attributes.position;
       const shades=[];
       for(let i=0;i<points.count;i++){
-        const light=smooth(-.86,.94,points.getZ(i));
+        const light=smooth(.2,1.6,Math.hypot(points.getX(i),points.getY(i)));
         const c=new T.Color('#302333').lerp(new T.Color('#815540'),light*.73);
         shades.push(c.r,c.g,c.b);
       }
       recess.setAttribute('color',new T.Float32BufferAttribute(shades,3));
-      mouth=new T.Mesh(recess,islandTint('stone',{side:T.BackSide,vertexColors:true}));
-      mouth.position.set(2,2.88,-2.62);scene.add(mouth);
+      mouth=new T.Mesh(recess,islandTint('stone',{vertexColors:true}));
+      mouth.position.set(2,2.83,-3.18);scene.add(mouth);
     }
     const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world);
     clock=stream.tick;
