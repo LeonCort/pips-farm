@@ -85,7 +85,10 @@ function terrainTerraces(discovery=false,world=null){
       if(chamber(x,z)>.98) return NaN;
       if(z< -1.32) return floor(x,z);
     }else if(v.y<2.6 && v.z>=-1.32 && z< -1.32 && Math.abs(x-2)<.83) return floor(x,z);
-    return wall(x,z)?NaN:at(x,z);
+    // Decks and the lower passage have their own support. Only test the
+    // exposed mesh here, so the slope of a roof never traps Pip below it.
+    if(wall(x,z) || (world && !field.walkable(x,z))) return NaN;
+    return at(x,z);
   }
   function paint(c,pos,i,x,z,e,n){
     const y=pos.getY(i),a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
@@ -107,6 +110,13 @@ function terrainTerraces(discovery=false,world=null){
       c.set('#195567').lerp(new T.Color('#967f59'),smooth(1,1.76,y)).multiplyScalar(.84+.23*n);
       return 2;
     }
+    // Give exposed shoulders a warm stone face right at the walking limit.
+    // Keep the banks, fords and authored ramps on their existing finishes.
+    if(world && y>2.25 && track<.1 && !field.walkable(x,z,.85)){
+      const cliff=!field.walkable(x,z);
+      c.lerp(new T.Color(cliff?'#ae7958':'#d7ad71').multiplyScalar(.92+.16*n),cliff?.94:.62);
+      return 3;
+    }
     const face=(!world || x<10) && Math.abs(a)<.62 && Math.abs(x+5)>1.1,side=a>.36 && Math.abs(b)<.63 && Math.abs(z+8.25)>1.12;
     if((face || side) && e< -1.32){
       const h=face?(y-2)/(tier*(1+ramp(b,z+8.25))):(y-2-tier)/tier;
@@ -121,7 +131,7 @@ function terrainTerraces(discovery=false,world=null){
   let interior,upper,steps,clock,pennant,mouth;
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
-    for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
+    for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],world?[5.7,-10.8]:[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
       if(world && headwater(x,z)) continue;
       const t=propTree(x>0?'pine':'tree',Math.floor(745+x*4+z),1);
       t.scale.setScalar(.78+.27*hash(x,z));place(t,x,z,.56);
@@ -152,7 +162,7 @@ function terrainTerraces(discovery=false,world=null){
       plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
       for(let i=0;i<n*4 && plants.count<n;i++){
         const x=18*hash(i,type.length)-9,z=20*hash(i,type.charCodeAt(1))-11;
-        if(wall(x,z)|| (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
+        if(wall(x,z)|| (world && !field.walkable(x,z,.85)) || (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
       scene.add(plants);
