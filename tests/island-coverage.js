@@ -72,7 +72,7 @@ const C = {
     WebGLRenderer: class {
       constructor() {
         return Object.assign(element(), {
-          shadowMap: {},
+          shadowMap: {}, offscreen:false,
           info: { reset(){},render:{calls:0,triangles:0} },
           getDrawingBufferSize: v=>v.set(1024,768),
           setRenderTarget(target){ this.target=target; if(target) this.offscreen=true; },
