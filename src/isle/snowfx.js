@@ -47,17 +47,18 @@ if (uSnow > 0.003) {
   m.onBeforeCompile=sh=>{
     if(!cinema.pigment.value) cinema.pigment.value=islandPigment();
     Object.assign(sh.uniforms,SNX.lu,{uSnowPaint:cinema.pigment,uSnowLight:cinema.light});
-    const vary='varying vec3 vPack; varying vec2 vIce;\n';
-    sh.vertexShader=vary+`attribute vec3 snowPack;
+    const vary='varying vec2 vPack; varying vec2 vIce;\n';
+    sh.vertexShader=vary+`attribute vec2 snowPack;
       uniform sampler2D uSlTrail;
       uniform vec3 uSlC;
       uniform float uSlRange;
     `+islandPatch(sh.vertexShader,'#include <begin_vertex>',`
       #include <begin_vertex>
       vIce=(modelMatrix*vec4(position,1.)).xz;
-      float edge=1.-smoothstep(uSlRange-2.5,uSlRange,length(vIce-uSlC.xz));
+      // Vary the onset of the fade in world space to break up the ring.
+      float edge=1.-smoothstep(uSlRange-2.5+snowPack.y,uSlRange,length(vIce-uSlC.xz));
       float press=texture2D(uSlTrail,vIce/32.).r;
-      vPack=vec3(snowPack.xy*edge,edge);
+      vPack=vec2(snowPack.x*edge,edge);
       // Leave a compressed layer over the ground, including the campaign's
       // 2 cm surface variation. Thin borders still taper into the soil.
       float lift=vPack.x-.012;
@@ -74,32 +75,36 @@ if (uSnow > 0.003) {
         // streaks, fine grains and crystal positions stay fixed in world space.
         vec4 paint=texture2D(uSnowPaint,vIce*.076);
         vec4 frost=texture2D(uSnowPaint,vec2(vIce.x+.38*vIce.y,vIce.y)*vec2(.11,.29));
-        float high=smoothstep(.04,.33,vPack.x+.095*(paint.g-.5));
-        vec3 snowTint=mix(vec3(.52,.67,.86),vec3(.94,.96,1.),high);
-        snowTint*=.99+.19*(paint.b-.5)+.13*(frost.b-.5)+.09*(frost.a-.5)-.14*vPack.y;
-        snowTint=mix(snowTint,vec3(.40,.55,.76),slT*.78);
+        float high=smoothstep(.08,.35,vPack.x+.05*(paint.g-.5));
+        vec3 snowTint=mix(vec3(.76,.815,.90),vec3(.96,.97,.99),high);
+        snowTint*=1.+.065*(paint.b-.5)+.045*(frost.b-.5)+.07*(frost.a-.5);
+        snowTint=mix(snowTint,vec3(.54,.65,.79),slT*.78);
         float closeUp=1.-smoothstep(6.,15.,length(vViewPosition));
         float phase=paint.r*43.+frost.g*17.+${reduced?'0.':'uSnowLight.z*2.4'};
         float glint=smoothstep(.78,.97,frost.a)*smoothstep(.38,1.,sin(phase));
         snowTint+=glint*.65*closeUp*(1.-slT)*uSnowLight.x;
-        diffuseColor.rgb=mix(vec3(.84,.88,.95),snowTint,smoothstep(.02,.85,vPack.z));`)
+        diffuseColor.rgb=mix(vec3(.84,.88,.95),snowTint,smoothstep(.05,.95,vPack.y));`)
       .replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
-        vec2 powder=(frost.gb-.5)*.24*closeUp*(1.-slT);
+        vec2 powder=(frost.gb-.5)*.10*vPack.y*closeUp*(1.-slT);
         normal=normalize(normal+(viewMatrix*vec4(powder.x,0.,powder.y,0.)).xyz+(viewMatrix*vec4(rim.x,0.,rim.y,0.)).xyz*min(1.25,4.*vPack.x));`);
   };
   m.customProgramCacheKey=()=> 'island-snow-relief';
   SNX.mesh=new T.Mesh(new T.PlaneGeometry(0,0),m);
-  SNX.mesh.geometry.setAttribute('snowPack',new T.BufferAttribute(new Float32Array(12),3));
+  SNX.mesh.geometry.setAttribute('snowPack',new T.BufferAttribute(new Float32Array(8),2));
   SNX.mesh.name='Snow blanket';
   SNX.mesh.frustumCulled=false;SNX.mesh.receiveShadow=true;SNX.mesh.visible=false;
   sc.add(SNX.mesh);
 }
 
-// One moving, world-aligned grid. Sculpt groups of overlapping domes into
+// One moving, world-aligned grid. Sculpt long, wind-shaped banks into
 // the same surface as the footprints. No separate objects or extra passes.
+function snxRange(field){
+  return field ? (gfxLv===2?10:7) : (gfxLv===2?12:15);
+}
 function snxWindow(pp,field){
   const step=field?field.step:(gfxLv===2 ? .25 : 1/3);
-  const radius=field?(gfxLv===2?10:7):(gfxLv===2?12:15);
+  // One metre beyond the visible radius covers the snapped centre offset.
+  const radius=snxRange(field)+1;
   const half=Math.floor(radius/step),side=half*2+1;
   const stride=Math.round(1.6/step);
   const cx=Math.round(pp.x/(step*stride))*stride,cz=Math.round(pp.z/(step*stride))*stride;
@@ -108,7 +113,7 @@ function snxWindow(pp,field){
   if(g.attributes.position?.count!==side*side){
     g.dispose();
     g=SNX.mesh.geometry=new T.PlaneGeometry(1,1,half*2,half*2);
-    g.setAttribute('snowPack',new T.BufferAttribute(new Float32Array(side*side*3),3));
+    g.setAttribute('snowPack',new T.BufferAttribute(new Float32Array(side*side*2),2));
   } else if(SNX.cx===cx && SNX.cz===cz && SNX.maskVersion===SNX.tex.version) return;
   SNX.cx=cx;SNX.cz=cz;SNX.maskVersion=SNX.tex.version;
   const x0=(cx-half)*step,z0=(cz-half)*step;
@@ -124,31 +129,17 @@ function snxWindow(pp,field){
       depth=((D[o]*(1-du)+D[o+4]*du)*(1-dv)+(D[o+4*W]*(1-du)+D[o+4*W+4]*du)*dv)/255;
       if(depth && !field) depth*=smooth(.32,.89,-drawSdf(x,z));
     }
-    const roll=.83+.17*Math.sin(x*1.93+z*.87)+.12*Math.sin(z*2.7-x*.52);
-    pack.setXYZ(k,depth*SNX.H*roll,0,depth);
+    // Bow long crests across the wind. Vary their height and let them
+    // flatten out into stretches of undisturbed powder between banks.
+    const along=.94*x+.34*z, across=.94*z-.34*x;
+    const bend=Math.sin(.71*along+.37*across);
+    const crest=.5+.5*Math.sin(1.48*across+.86*bend+.62*Math.sin(.53*z));
+    const swell=Math.sin(.81*along-.49*across);
+    const bank=crest*crest*(.56+.36*swell);
+    const height=SNX.H*(.82+.13*bend+.10*swell)+.19*bank;
+    pack.setXY(k,depth*height,.43*bend+.22*swell);
     p.setXYZ(k,x,y,z);
   }
-  // The halo at the base of each mound shades the seams between lobes.
-  function dome(x,z,rx,rz,h){
-    const u=(x-x0)/step,v=(z-z0)/step,a=rx/step,b=rz/step;
-    for(let j=Math.max(0,Math.floor(v-b*1.25));j<=Math.min(side-1,v+b*1.25);j++)
-      for(let i=Math.max(0,Math.floor(u-a*1.25));i<=Math.min(side-1,u+a*1.25);i++){
-        const d=((i-u)/a)**2+((j-v)/b)**2;
-        if(d>1.55) continue;
-        const k=i+j*side, depth=pack.getZ(k);
-        const lift=h*Math.pow(Math.max(0,1-d),1.45);
-        pack.setX(k,Math.max(pack.getX(k),depth*(.15+lift)));
-        const seam=smooth(.3,.96,d)*(1-smooth(.96,1.55,d));
-        pack.setY(k,Math.max(pack.getY(k),seam*depth));
-      }
-  }
-  for(let j=Math.floor((z0-2)/2);j<=(z0+radius*2+2)/2;j++)
-    for(let i=Math.floor((x0-2)/2);i<=(x0+radius*2+2)/2;i++){
-      const x=2*i+hash(i,j,3)*1.6,z=2*j+hash(i,j,4)*1.6,r=.49+.47*hash(i,j,5);
-      dome(x,z,r,r*.79,.12+.17*hash(i,j,6));
-      dome(x+.77*r,z+.27*r,r*.63,r*.55,.16);
-      if(gfxLv===2) dome(x-.26*r,z+.69*r,.42,.35,.11);
-    }
   // Compute smooth normals on the raised surface. Keep the base elevations
   // in position so the vertex shader can compress the full layer underfoot.
   for(let k=0;k<p.count;k++) p.setY(k,p.getY(k)+pack.getX(k));
@@ -203,7 +194,10 @@ function snxStep(dt) {
   const pp = pip.position;
   SNX.u.uSnow.value = inCave ? 0 : 1;
   SNX.mapT -= dt; if (SNX.mapT <= 0) { SNX.mapT = 1.5; const k = Object.keys(HAS).length + ':' + (LOOK.all.length + LOOK.feet.length) + (mons().tower ? 't' : ''); if (k !== SNX.key) { SNX.key = k; snxMap(); } }
-  const near = !inCave && (snxAt(pp.x, pp.z) || snxAt(pp.x + 13, pp.z) || snxAt(pp.x - 13, pp.z) || snxAt(pp.x, pp.z + 13) || snxAt(pp.x, pp.z - 13) || snxAt(pp.x + 9, pp.z + 9) || snxAt(pp.x - 9, pp.z - 9) || snxAt(pp.x + 9, pp.z - 9) || snxAt(pp.x - 9, pp.z + 9));
+  // Sparse point probes could miss an approaching inlet or corner.
+  const a=snxBounds.min,b=snxBounds.max,r=snxRange();
+  const near=!inCave && a.x<=b.x && pp.x>=a.x-r && pp.x<=b.x+r &&
+    pp.z>=a.z-r && pp.z<=b.z+r;
   SNX.mesh.visible = near; if (!near) return;
   snxWindow(pp);
   snxTracks(dt,pp);

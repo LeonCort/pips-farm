@@ -208,12 +208,15 @@ its level land surface and clips the depth mask against drawSdf, including
 the coast beyond the last square and the pond cutouts. Its existing warmth
 and doorway exclusions still apply.
 
-Drifts are world-anchored groups of rounded lobes. Rebuild the grid only
+Long banks follow a fixed wind direction with broad stretches of powder.
+The fade starts at a varying distance and ends at 7 m on Full and 10 m on
+Ultra in Northwest. Campaign ranges are 15 m on Low and Full and 12 m on
+Ultra. The extra metre of geometry accommodates snapping. Rebuild the grid only
 when the snapped centre, resolution or mask changes. Compress the same
 surface underfoot and light the trail edges from the track gradient.
 The grass and sand pigment texture supplies grain and crystal highlights.
-Reduced motion freezes the glints. Northwest uses 9,800 triangles on Full
-and 20,000 on Ultra. Low keeps the coating alone there and retains tracks
+Reduced motion freezes the glints. Northwest uses 12,800 triangles on Full
+and 24,200 on Ultra. Low keeps the coating alone there and retains tracks
 in the campaign. Check winter at the east start, walk over a drift, then
 cycle back to spring and check that grass returns.
 

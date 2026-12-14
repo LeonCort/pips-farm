@@ -185,7 +185,8 @@ assert.equal(motes.parent,lab.scene);
        foot.set(32,m.field.at(32,22),22);
        snxWindow(foot,m.field);
        const g=SNX.mesh.geometry,{position:p,snowPack:h}=g.attributes;
-       assert(g.index.count/3<=(gfxLv===2?20000:9800));
+       assert.equal(SNX.lu.uSlRange.value,gfxLv===2?10:7);
+       assert(g.index.count/3<=(gfxLv===2?24200:12800));
        let peak=0;
        for(let i=0;i<p.count;i++){
          assert(Math.abs(p.getY(i)-m.field.at(p.getX(i),p.getZ(i)))<.00003);
@@ -197,6 +198,17 @@ assert.equal(motes.parent,lab.scene);
        assert(SNX.trail.some(v=>v>240));
        snxWindow(foot,m.field);
        assert.equal(p.version,version);
+       // Crossing the snap threshold must not move a bank or its fade.
+       const centre=(p.count-1)/2, x=p.getX(centre), z=p.getZ(centre);
+       const depth=h.getX(centre), fade=h.getY(centre);
+       foot.x+=1.6;
+       snxWindow(foot,m.field);
+       assert(p.version>version);
+       const same=centre-Math.round(1.6/m.field.step);
+       assert.equal(p.getX(same),x);
+       assert.equal(p.getZ(same),z);
+       assert(Math.abs(h.getX(same)-depth)<1e-5);
+       assert(Math.abs(h.getY(same)-fade)<1e-5);
        foot.copy(home);
      }
      assert(snxAt(4.8,7.56),'snow must cover the inland hollow');
@@ -1236,6 +1248,7 @@ const counts=check();
  snxMap();
  const a=AREA_BY.w0;
  snxWindow(new T.Vector3(a.cx,0,a.cz));
+ assert.equal(SNX.lu.uSlRange.value,gfxLv===2?12:15);
  const {position:p,snowPack:h}=SNX.mesh.geometry.attributes;
  let drifts=0,sea=0;
  for(let i=0;i<p.count;i++){
