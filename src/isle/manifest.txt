@@ -141,4 +141,6 @@ terrain-discovery.js
 terrain-lab.js
 big.js
 frost.js
+wake-map.js
+wake.js
 start.js

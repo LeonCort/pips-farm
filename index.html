@@ -141,6 +141,13 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
   /* four picks: two rows of two on a phone held upright */
   #boot .picks.four { flex-wrap: wrap; justify-content: center; margin: 0 auto; max-width: 96vw; }
   #boot .picks.four .pick.main .disc, #boot .picks.four .pick .disc { width: min(34vw, 17vh, 180px); height: min(34vw, 17vh, 180px); }
+  /* five picks (the wake-up island joined them): three, then two */
+  #boot .picks.five .pick.main .disc, #boot .picks.five .pick .disc { width: min(27vw, 15vh, 160px); height: min(27vw, 15vh, 160px); }
+}
+@media (orientation: landscape) {
+  #boot .picks.five { gap: clamp(6px, 1.6vw, 28px); }
+  #boot .picks.five .pick .disc { width: min(15vw, 17vh, 150px); height: min(15vw, 17vh, 150px); }
+  #boot .picks.five .pick.main .disc { width: min(18vw, 21vh, 190px); height: min(18vw, 21vh, 190px); }
 }
 </style>
 </head>
@@ -346,7 +353,10 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
   picks += '<a class="pick sbx" data-go="go" href="bondgard.html?sandbox=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Sandlåda: allt är redan köpt"><span class="disc">' + RAINBOW + '</span>Sandlåda</a>';
   /* the whole island from the start: its own save too (isle.html?open=1, rules.js) */
   picks += '<a class="pick sbx" data-go="go" href="isle.html?open=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Hela ön: alla öar är redan öppna"><span class="disc">' + ISLES + '</span>Hela ön</a>';
-  el.insertAdjacentHTML('beforeend', '<div class="stand">' + (me.pet === 'none' ? '' : '<div class="who pet" style="width:clamp(60px,11vh,96px)">' + PipsScene.petSVG(me.pet) + '</div>') + '<div class="who pip" style="width:clamp(54px,10vh,86px)">' + PipsScene.pipSVG(me.av, true) + '</div></div><nav class="picks three' + (has ? ' four' : '') + '">' + picks + '</nav>');
+  /* the wake-up island, the new mode (isle.html?wake=1, src/isle/wake.js): its own world and save, the game above untouched */
+  var DAWN = '<svg viewBox="0 0 120 100" aria-hidden="true"><circle cx="60" cy="58" r="26" fill="#f6b94a" stroke="#22303c" stroke-width="3"/><ellipse cx="60" cy="72" rx="56" ry="22" fill="#5a9fc4"/><path d="M22 74 C34 58 50 56 60 60 C72 54 88 58 98 74 Z" fill="#74a857" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path d="M56 72 L64 72 M60 60 L60 72" stroke="#c98d52" stroke-width="5" stroke-linecap="round"/></svg>';
+  picks += '<a class="pick sbx" data-go="go" href="isle.html?wake=1' + (v ? '&v=' + encodeURIComponent(v) : '') + '" aria-label="Väck ön: ett nytt sätt att spela"><span class="disc">' + DAWN + '</span>Väck ön</a>';
+  el.insertAdjacentHTML('beforeend', '<div class="stand">' + (me.pet === 'none' ? '' : '<div class="who pet" style="width:clamp(60px,11vh,96px)">' + PipsScene.petSVG(me.pet) + '</div>') + '<div class="who pip" style="width:clamp(54px,10vh,86px)">' + PipsScene.pipSVG(me.av, true) + '</div></div><nav class="picks three' + (picks.split('class="pick').length > 4 ? ' four' : '') + (picks.split('class="pick').length > 5 ? ' five' : '') + '">' + picks + '</nav>');
   var going = false;
   function go(a) {
     if (going) return; going = true;

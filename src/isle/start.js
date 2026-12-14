@@ -3,6 +3,7 @@ let started = false;
 function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false; terrainLab(); return; }
+  if(WAKE) { state=fresh(); state.sound=false; wakeMode(); return; }
   // Start Island at the review settings, respecting saved tablet preferences
   // and leaving the engine's first-run slow-device fallback active.
   let cap=60, level=2;
