@@ -5,7 +5,7 @@ const stonePass = new URLSearchParams(location.search).get('stone') !== 'previou
 function stoneForm(r, seed, shore) {
   /* Five uneven courses around a tilted split face. The narrow top bevel catches sky light.
      Keep one shared vertex per corner until expansion so the seeded seams always meet. */
-  const n = shore ? 10 : 8, p = new Float32Array((5*n+2)*3), ix = [];
+  const n = shore ? 10 : 8, p = new Float32Array((5*n+2)*3);
   const phase = hash(seed, 81)*6.28, slope = .24*hash(seed, 82)-.12, lean = .26*hash(seed, 83)-.13;
   const cut = .69 + .22*hash(seed, 84), crown = .49 + .19*hash(seed, 85);
   const heights = [-.91,-.56,.12,.68,.91], widths = [.68,.96,1,.87,crown];
@@ -13,20 +13,32 @@ function stoneForm(r, seed, shore) {
     const a = (j+.26*hash(seed,j+90))*Math.PI*2/n, k = .91+.16*hash(seed,j+103);
     const x = Math.min(cut,Math.cos(a)*k), z = Math.sin(a)*k, seam = .25*(hash(seed,j+115)-.5);
     for (let b=0; b<5; b++) {
-      const i = b*n+j, next = b*n+(j+1)%n, y = heights[b];
+      const i = b*n+j, y = heights[b];
       const w = widths[b]*(.96+.08*hash(seed,i+130));
       p[i*3] = r*(x*w+lean*y);
       p[i*3+1] = r*(y+x*slope+seam*(b===2 ? 1 : .35));
       p[i*3+2] = r*z*w;
-      if (b<4) ix.push(i,i+n,next, next,i+n,next+n);
     }
-    const t = (j+1)%n;
-    ix.push(5*n,j,t,5*n+1,4*n+t,4*n+j);
   }
   p[15*n+1] = -.96*r; p[15*n+3] = lean*r; p[15*n+4] = .96*r;
+  return stoneLoft(p,n,5,phase);
+}
+
+/* Both the cave and outdoor pieces use counterclockwise XZ rings, bottom up,
+   then two cap centres. Share edges until fac() needs independent face colours. */
+function stoneLoft(p,n,rows,phase) {
+  const ix=[], end=rows*n, top=end-n;
+  for(let j=0;j<n;j++){
+    const t=(j+1)%n;
+    for(let b=0;b<rows-1;b++){
+      const i=b*n+j, next=b*n+t;
+      ix.push(i,i+n,next, next,i+n,next+n);
+    }
+    ix.push(end,j,t,end+1,top+t,top+j);
+  }
   const q = new T.BufferGeometry();
   q.setAttribute('position',new T.BufferAttribute(p,3)); q.setIndex(ix);
-  q.rotateY(phase);
+  if(phase) q.rotateY(phase);
   return q.toNonIndexed();
 }
 
