@@ -8,10 +8,22 @@ const fs = require('fs');
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const bad = [], errs = [];
-  const p = await b.newPage({ viewport: { width: 1200, height: 800 } });
-  p.on('pageerror', (e) => errs.push(e.message));
-  await p.addInitScript(() => { window.__farmTest = 1; localStorage.setItem('pips-avatar', JSON.stringify({ skin: 1, hs: 6, hc: 1, sh: 0, bs: 0, bc: 0, ss: 0, sc: 0 })); });
-  const url = 'file://' + path.resolve(path.join(__dirname, '..', 'build', 'test-isle.html'));
+  /* one browser context for every page, so localStorage is shared the way it is between tabs (b.newPage makes a fresh
+     context each time, with empty storage) */
+  const ctx = await b.newContext({ viewport: { width: 1200, height: 800 } });
+  let p = null;
+  const page = async () => { p = await ctx.newPage(); p.on('pageerror', (e) => errs.push(e.message));
+    await p.addInitScript(() => { window.__farmTest = 1; localStorage.setItem('pips-avatar', JSON.stringify({ skin: 1, hs: 6, hc: 1, sh: 0, bs: 0, bc: 0, ss: 0, sc: 0 })); }); };
+  await page();
+  /* served from a small local web server, not file://: headless Chromium does not keep localStorage between file pages
+     reliably, and the draft must survive a new tab (2026-12-14) */
+  const root = path.resolve(__dirname, '..');
+  const srv = require('http').createServer((q, res) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0]));
+    if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+    const ty = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg' }[path.extname(f)] || 'application/octet-stream';
+    res.writeHead(200, { 'content-type': ty }); fs.createReadStream(f).pipe(res); });
+  await new Promise((ok) => srv.listen(0, 'localhost', ok));
+  const url = 'http://localhost:' + srv.address().port + '/build/test-isle.html';
   const open = async (q) => { await p.goto(url + q); await p.waitForFunction(() => window.__farmTest && typeof window.__farmTest.isle === 'function', null, { timeout: 90000 }); await p.waitForTimeout(2500); };
   const run = (s) => p.evaluate((src) => window.__farmTest.isle().run(src), s);
   const shot = (n) => p.screenshot({ path: path.join(__dirname, '..', 'build', 'edit-' + n + '.png') });
@@ -58,16 +70,17 @@ const fs = require('fs');
   r = await run('(() => { const P = {}; new Function("PLACE", peExport().replace(/^\\/\\/\\/\\/.*$/mg, ""))(P); return JSON.stringify(P) === JSON.stringify(PLACE_DRAFT); })()');
   if (!r) bad.push('export does not round-trip: ' + text.slice(0, 300));
   const pre = await run("localStorage.getItem(\"pips-place-draft\")");
-  // a reload keeps the draft, and the stamps grow again
+  /* a new tab in the same browser, as after closing the editor and opening it again */
+  await p.close(); await page();
   await open('?edit=1');
   /* the areas fill over several frames (jobs.js): give the stamps time to grow on a slow software renderer */
   for (let t = 0; t < 20; t++) { r = await run('({ d: PLACE_DRAFT.m1 && PLACE_DRAFT.m1.s.length, st: nodes.filter((n) => n.src === "stamp" && n.area === "m1").length })'); if (r.d && r.st === r.d) break; await p.waitForTimeout(1000); }
-  if (!r.d || r.st !== r.d) bad.push("reload: " + JSON.stringify(r) + " before reload " + String(pre).slice(0, 200));
+  if (!r.d || r.st !== r.d) bad.push("reload: " + JSON.stringify(r) + " before reload " + String(pre).slice(0, 120) + " after " + String(await run('localStorage.getItem("pips-place-draft") + " | " + JSON.stringify(PLACE_DRAFT) + " | " + location.search')).slice(0, 200));
   // the real game never reads the draft
   await open('?open=1');
   r = await run('({ st: nodes.filter((n) => n.src === "stamp").length, ui: !!document.getElementById("pe") })');
   if (r.st || r.ui) bad.push('draft leaked into the game: ' + JSON.stringify(r));
-  await b.close();
+  await b.close(); srv.close();
   console.log(bad.length ? 'FAIL\n' + bad.join('\n') : 'editor ok', errs.length ? errs : 'no page errors');
   process.exit(bad.length || errs.length ? 1 : 0);
 })();

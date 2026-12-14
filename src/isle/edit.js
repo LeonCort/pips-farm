@@ -251,7 +251,8 @@ function peSet(on) {
 if (ISLE_EDIT) {
   avNew = false; /* no first-time wardrobe in the editor */
   /* a draft that matches the file (after Leon's PR is merged) is done: drop it */
-  Object.keys(PLACE_DRAFT).forEach((id) => { if (PLACE[id] && JSON.stringify(PLACE_DRAFT[id]) === JSON.stringify(PLACE[id])) delete PLACE_DRAFT[id]; }); peSave();
+  let dropped = 0; Object.keys(PLACE_DRAFT).forEach((id) => { if (PLACE[id] && JSON.stringify(PLACE_DRAFT[id]) === JSON.stringify(PLACE[id])) { delete PLACE_DRAFT[id]; dropped++; } });
+  if (dropped) peSave(); /* write only when something changed: a blind write here could wipe a draft another tab just saved (seen in tests/edit.js) */
   window.addEventListener('pointerdown', peDown, true); window.addEventListener('pointermove', peMove, true); window.addEventListener('pointerup', peUp, true);
   window.addEventListener('wheel', peWheel, { capture: true, passive: false });
   window.addEventListener('keydown', (e) => peKey(e, true), true); window.addEventListener('keyup', (e) => peKey(e, false), true);
