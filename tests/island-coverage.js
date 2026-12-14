@@ -134,11 +134,22 @@ assert(Math.abs(m.field.at(1.6,-9)-1.5)<.001);
 assert(Math.abs(m.field.at(1.6,-4.4))<.001);
 assert(m.wall(4,-6.58));
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
-for(let x=-13;x<=13;x+=.05){
- let blocked=false;
- for(let z=4;z>=-4;z-=.1) if(m.wall(x,z)){blocked=true;break;}
- assert(blocked);
+for(const v of m.line) assert(m.wall(v.x,v.z));
+assert(m.line.some(v=>v.z>9 && v.x< -5));
+assert(m.line.some(v=>v.z< -1 && v.x>3));
+m.bendButton.onclick();advance(3);
+assert(!m.wall(foot.x,foot.z));
+assert.equal(CURVE.u.strength.value,.022);
+for(const [i,strength] of [[0,.012],[1,.012],[2,.022]]){
+ m.tabs[i].onclick();advance(2);
+ assert.equal(CURVE.u.strength.value,strength);
+ assert.equal(cam.fov,i===0?36:42);
+ const x=foot.x+.1,z=foot.z-1;
+ const target=new T.Vector3(x,m.field.at(x,z)-curveDrop(x,z),z);
+ const hit=m.pick(new T.Ray(cam.position.clone(),target.clone().sub(cam.position).normalize()));
+ assert(hit && Math.hypot(hit.x-x,hit.z-z)<.005);
 }
+lab.home();
 lab.goal.set(0,0,-3);advance(160);
 assert(foot.z>2.12 && foot.z<2.3,JSON.stringify(foot));
 lab.home();m.buildButton.onclick();

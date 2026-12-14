@@ -2,12 +2,39 @@
 // detail stay in world units. The river plain is local map level zero.
 function terrainLevelY(level){return .75*level;}
 
+// The brush runs along a centreline in plan view. Neither axis has to
+// increase monotonically. Use a single distance query for soil and travel.
+function terrainChannel(knots){
+  const curve=new T.CatmullRomCurve3(knots.map(([x,z])=>new T.Vector3(x,0,z)));
+  const line=curve.getSpacedPoints(104);
+  const pieces=line.slice(1).map((v,i)=>{
+    const a=line[i],dx=v.x-a.x,dz=v.z-a.z;
+    return {x:a.x,z:a.z,dx,dz,inv:1/(dx*dx+dz*dz)};
+  });
+  const width=(x,z)=>1.87+smooth(1.45,3.8,Math.abs(x))*(.21*Math.sin(.93*x+.66*z)+.12*Math.cos(1.4*z));
+  function bank(x,z){
+    let best=Infinity;
+    for(const s of pieces){
+      const u=x-s.x,v=z-s.z;
+      const t=clamp((u*s.dx+v*s.dz)*s.inv,0,1);
+      const a=u-t*s.dx,b=v-t*s.dz;
+      best=Math.min(best,a*a+b*b);
+    }
+    return Math.sqrt(best)-width(x,z);
+  }
+  function along(t,offset,out){
+    const j=Math.min(pieces.length-1,Math.floor(t*pieces.length)),s=pieces[j];
+    const l=offset*Math.sqrt(s.inv),a=t*pieces.length-j;
+    return out.set(s.x+s.dx*a-s.dz*l,0,s.z+s.dz*a+s.dx*l);
+  }
+  return {bank,along,line};
+}
+
 function terrainReach(){
-  const rise=terrainLevelY(2),water=-.34;
+  const rise=terrainLevelY(2),water=-.51;
   const edge=(x,z)=>Math.max(Math.abs(x)-12.8+.28*Math.sin(z),Math.abs(z)-13.5+.34*Math.cos(x));
-  const bend=x=>smooth(.95,5,Math.abs(x))*(1.07*Math.sin(x*.52)+.23*Math.sin(x*1.35));
-  const width=x=>1.87+.28*Math.sin(.69*x)*smooth(1,3,Math.abs(x));
-  const bank=(x,z)=>Math.abs(z-bend(x))-width(x);
+  const {bank,along,line}=terrainChannel([[-6,16],[-6.9,11],[-5.65,7],[-6.08,4.2],
+    [-4.25,1.18],[-1.45,.04],[0,0],[1.45,-.03],[4.62,-1.23],[7.9,.45],[10.45,1.29],[15,-.8]]);
   const lip=x=>-6.58+.32*Math.sin(x*1.64)*smooth(1.2,2.4,Math.abs(x-1.6));
   const hill=(x,z)=>Math.min(lip(x)-z,x+.8-.28*Math.cos(z*1.25));
   const brook=(x,z)=>Math.hypot(x-6.55+.13*Math.sin(z*1.5),Math.max(0,-9.6-z))-.66;
@@ -19,7 +46,9 @@ function terrainReach(){
     let y=rise*((1-a)*smooth(-2,2,d)+a*smooth(-.44,.44,d));
     y+=.09*Math.sin(x*1.23+z*.75)*smooth(1.25,2.65,distance(x,z))*smooth(.55,1.4,Math.abs(d));
     const b=bank(x,z);
-    y+=(-1.28-y)*(1-smooth(-.43,.12,b));
+    // A flat grassy shoulder, rolled turf lip and a short exposed bank.
+    const turf=.056*(1-smooth(.09,.38,b));
+    y=(y+turf)*smooth(-.06,.16,b)-.65*(1-smooth(-.17,.085,b))-.63*(1-smooth(-.68,-.14,b));
     if(z<0) y-=.62*(1-smooth(-.21,.18,brook(x,z)))*smooth(-.33,.16,b);
     return y+(-1.36-y)*smooth(-1.22,.58,edge(x,z));
   }
@@ -45,7 +74,14 @@ function terrainReach(){
     const path=(1-smooth(.31,.82,distance(x,z)+.08*Math.sin(z*4)+.065*n))*smooth(3.55,5.25,-z);
     c.set('#75ae40').lerp(new T.Color('#acc74f'),.46+.22*Math.sin(1.34*x+z*.73)+.16*Math.cos(z*1.61-x*.9))
       .lerp(new T.Color('#b57a40'),path).multiplyScalar(.92+.09*n);
-    if(b<.11 || (z<0 && brook(x,z)<.09)){
+    if(b<.37){
+      c.lerp(new T.Color('#54752a'),.58*(1-smooth(.06,.36,b)));
+      const clay=new T.Color('#d49155').multiplyScalar(.78+.18*n+.09*Math.sin(x*5+z*2));
+      c.lerp(clay,1-smooth(-.12,.06,b));
+      if(b<-.26) c.set('#153e50');
+      return b<0?1:0;
+    }
+    if(z<0 && brook(x,z)<.09){
       c.lerp(new T.Color(y<-.63?'#175370':'#c48455'),1-smooth(-.13,-.008,y));
       return y<-.63?2:1;
     }
@@ -60,10 +96,11 @@ function terrainReach(){
   function dress(scene,piece,place){
     deck=bridge.build(scene).mesh;
     deck.rotation.y=-Math.PI/2;deck.scale.x=length/bridge.end;deck.visible=false;
-    const trees=[[-4.14,4.12,1.29],[4.68,5.45,1.18],[-2.25,7.53,1.03],[2.46,8.2,1.22],
-      [-7,6,1.35],[7.6,4.7,1.2],[-8,-5.7,1.23],[-5.48,-6.8,1.66],[-3.24,-9.8,1.5],
+    const trees=[[-1.85,4.95,1.04],[4.5,5.45,1.16],[-.72,9.9,1.06],[2.8,8.2,1.22],
+      [-9.65,5.2,1.38],[7.6,4.7,1.2],[-9.5,1.1,1.5],[-10,9,1.15],[-8,-5.7,1.23],[-5.48,-6.8,1.66],[-3.24,-9.8,1.5],
       [-7.3,-10.65,1.24],[3.17,-3.51,1.39],[8.46,-3.88,1.1],[5.3,-11.2,1.16],[9.12,-9,1.31]];
     trees.forEach(([x,z,size],i)=>{
+      if(bank(x,z)<.65) return;
       const t=propTree('tree',861+i,1);t.scale.setScalar(size);
       place(t,x,z,.49*size).rotation.y=i*1.41;
     });
@@ -93,15 +130,16 @@ function terrainReach(){
       const mesh=new T.Mesh(g,material);
       mesh.receiveShadow=!gfxLow;scene.add(mesh);
     }
-    sheet(180,18,(u,v)=>{
-      const x=24.6*u-12.3,a=v*2-1;
-      return [x,water,bend(x)+a*(width(x)+.16),.045+.15*a*a+.034*Math.sin(4*a+x*.82)];
-    },.89);
-    for(const high of [false,true]) sheet(10,48,(u,v)=>{
-      const z=high?-10.35+v*3.48:-5.86+v*4.86;
-      const x=6.55-.13*Math.sin(1.5*z)+(u-.5)*1.57;
-      const merge=high?0:1-smooth(-.015,.36,bank(x,z));
-      return [x,water+(high?rise:.005-.025*merge),z,.055+.29*Math.abs(u-.5)];
+    // A gridded sheet follows the same bend shader as the banks. This
+    // avoids overlapping ribbon triangles at the inside of a tight turn.
+    sheet(128,136,(u,v)=>{
+      const x=27*u-13.5,z=29*v-14.5;
+      const b=Math.min(bank(x,z),z<0?brook(x,z):10);
+      return [x,water,z,.018+.16*smooth(-1.65,-.04,b)+.025*Math.cos(x*1.1-z*.8)];
+    },.94);
+    sheet(12,40,(u,v)=>{
+      const z=-10.35+v*3.48;
+      return [6.55-.13*Math.sin(1.5*z)+(u-.5)*1.57,water+rise,z,.045+.26*Math.abs(u-.5)];
     },.89);
     sheet(24,18,(u,v)=>[6.55+(u-.5)*1.18,water+rise+.02-(rise+.04)*v*v,-6.87+v*1.07,
       .45+.27*hash(Math.round(u*24),12)+.24*smooth(.74,1,v)],.94);
@@ -109,12 +147,14 @@ function terrainReach(){
     g.setAttribute('position',p);
     const sparkles=new T.LineSegments(g,new T.LineBasicMaterial({color:'#e4ffff',transparent:true,opacity:.7}));
     sparkles.frustumCulled=false;scene.add(sparkles);
+    const a=new T.Vector3(),b=new T.Vector3();
     flow=time=>{
       for(let i=0;i<n;i++){
         const t=(hash(i,51)+(reduced?0:time)*(i%3?.035:1.04))%1;
         if(i%3){
-          const x=22*t-11,z=bend(x)+(hash(i,5)*2-1)*width(x)*.9;
-          p.setXYZ(i*2,x,water+.014,z);p.setXYZ(i*2+1,x+.04+.18*hash(i,13),water+.014,z+.017);
+          const offset=(hash(i,5)*2-1)*1.36;
+          along(t*.98,offset,a);along(t*.98+.004,offset,b);
+          p.setXYZ(i*2,a.x,water+.014,a.z);p.setXYZ(i*2+1,b.x,water+.014,b.z);
         }else{
           const x=6.55+1.12*(hash(i,3)-.5),y=water+rise*(1-t*t),z=-6.82+1.07*t;
           p.setXYZ(i*2,x,y,z);p.setXYZ(i*2+1,x,y-.14*t,z+.044);
@@ -124,7 +164,30 @@ function terrainReach(){
     };
     flow(0);
   }
+  // Intersect the actual visible height at the tap, including the rendered
+  // curve. The flat-world camera helper alone cannot pick a raised plateau.
+  function pick(ray){
+    const hit=new T.Vector3();
+    function gap(t){
+      ray.at(t,hit);
+      const {x,z}=hit;
+      const y=onDeck(x,z)?deckY(z):Math.max(water,field.at(x,z));
+      return hit.y+curveDrop(x,z)-y;
+    }
+    for(let t=.05;t<90;t+=.05){
+      if(gap(t)>0) continue;
+      let lo=t-.05,hi=t;
+      for(let j=0;j<10;j++){
+        const mid=(lo+hi)/2;
+        if(gap(mid)>0) lo=mid;else hi=mid;
+      }
+      ray.at(hi,hit);
+      if(onDeck(hit.x,hit.z)) hit.x=0;
+      return edge(hit.x,hit.z)<-.4?hit:null;
+    }
+    return null;
+  }
   function unlock(){open=true;deck.visible=true;}
-  return {reach:true,hybrid:true,field,points,edge,distance,wall,travel,paint,dress,onDeck,deckY,unlock,
+  return {reach:true,hybrid:true,bank,line,pick,field,points,edge,distance,wall,travel,paint,dress,onDeck,deckY,unlock,
     get deck(){return deck;},get open(){return open;},tick:t=>flow(t)};
 }

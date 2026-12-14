@@ -116,7 +116,7 @@ function terrainScene(meadow) {
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
-  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),
+  const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,meadow.reach?160:1,meadow.reach?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   sea.name='Ocean';scene.add(sea);
   const obstacles=[];
@@ -126,7 +126,7 @@ function terrainScene(meadow) {
     return g;
   }
   if(comparison) sea.position.y=-.8;
-  if(meadow.reach) sea.position.y=-.37;
+  if(meadow.reach) sea.position.y=-.56;
   if(meadow.terraces) sea.position.y=meadow.sea;
   if(!meadow.river && !comparison && !meadow.terraces && !meadow.reach){
     const tent=new T.Group(), fire=new T.Group();
@@ -298,7 +298,8 @@ function terrainLab() {
     const m=new T.Mesh(blobGeo,blobMat); m.scale.setScalar(i ? .73:.97); scene.add(m); return m;
   });
   const held=new Set();
-  let vista=(reach?!params.has('follow'):!!terraces && params.has('vista')) && !params.has('wide');
+  let vista=!!terraces && params.has('vista') && !params.has('wide');
+  let lens=params.has('follow')?'standard':params.get('lens')==='wide'?'wide':'curve';
   let postcard=null;
   function followTerraces(){
     if(!vista) return;
@@ -347,7 +348,10 @@ function terrainLab() {
         const z=12.4,x=stream.center(z)-stream.width(z)-1.12;
         p.set(x,at(x,z),z);
       }
-      if(reach) pip.rotation.y=Math.PI;
+      if(reach){
+        pip.rotation.y=Math.PI;
+        if(last===0 && params.get('start')==='bend') p.set(-3.06,at(-3.06,6.65),6.65);
+      }
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         const spot={river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
@@ -449,10 +453,22 @@ function terrainLab() {
       build.disabled=true;play.style.display='grid';
     };
     reach.buildButton=build;
-    postcard=control('Flodvy','<path d="M2 25L12 8L19 19L23 13L30 25Z"/><circle cx="23" cy="7" r="3"/>',()=>{
-      home();vista=true;wide=false;pressed(view,false);pressed(postcard,true);
+    const presets=[['standard','Kamera 2'],['wide','Vid'],['curve','Böjd']];
+    const tabs=presets.map(([id,text])=>{
+      const btn=document.createElement('button');
+      btn.type='button';btn.textContent=text;panel.appendChild(btn);pressed(btn,id===lens);
+      btn.onclick=()=>{
+        lens=id;wide=false;pressed(view,false);
+        tabs.forEach((tab,i)=>pressed(tab,presets[i][0]===lens));
+      };
+      return btn;
     });
-    pressed(postcard,vista);
+    reach.tabs=tabs;
+    reach.bendButton=control('Flodkrök','<path d="M5 4C29 5 1 25 25 28M13 4C37 5 9 23 29 20"/>',()=>{
+      home();wide=false;pressed(view,false);held.clear();pointer=null;pressed(play,false);
+      p.set(-3.06,at(-3.06,6.65),6.65);
+      q.set(-2.39,at(-2.39,7.2),7.2);focus.copy(p);goal.copy(p);
+    });
   }
   if(terraces){
     nearBtn.style.display='none';
@@ -576,9 +592,10 @@ function terrainLab() {
           if(point) goal.copy(point);
           pointer=null;return;
         }
-        if(reach && reach.open){
-          const plank=ray.intersectObject(reach.deck)[0];
-          if(plank){goal.set(0,0,plank.point.z);pointer=null;return;}
+        if(reach){
+          const hit=reach.pick(ray.ray);
+          if(hit) goal.copy(hit);
+          pointer=null;return;
         }
         const groundHits=ray.intersectObject(ground);
         let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
@@ -744,7 +761,13 @@ function terrainLab() {
     focus.lerp(p,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
-    const fov=wide?49:canyon?36:48;
+    const scenic=reach && !wide && lens!=='standard';
+    const fov=wide?49:scenic?42:canyon?36:48;
+    if(reach){
+      CURVE.u.origin.value.set(p.x,0,p.z);
+      CURVE.u.strength.value=wide?0:lens==='curve'?.022:CURVE_ALT.strength;
+      CURVE.u.side.value=CURVE_ALT.side;
+    }
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=(valley?34:23)*Math.max(1,1/aspect);
@@ -754,7 +777,7 @@ function terrainLab() {
       // underside of the hill or changing the direction of touch controls.
       // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
       if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
+      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -786,11 +809,8 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(vista && reach){
-      const portrait=aspect<1,d=portrait?12:9.1;
-      cam.position.set(portrait?-1.35:0,portrait?5.85:4.45,3.8+d);
-      cam.lookAt(0,portrait?1.67:1.43,3.8);
-      scene.fog.near=portrait?23:19;scene.fog.far=portrait?40:36;
+    if(scenic){
+      scene.fog.near=aspect<1?22:19;scene.fog.far=39;
     }else if(vista && !terraces.below(p)){
       // Fixed developer vista. Return to the regular camera for cave exploration.
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
