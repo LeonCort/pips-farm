@@ -137,6 +137,7 @@ terrain-hollow.js
 terrain-valley.js
 terrain-sight.js
 terrain-compare.js
+terrain-water-light.js
 terrain-terraces.js
 terrain-reach.js
 terrain-northwest.js

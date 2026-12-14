@@ -312,8 +312,12 @@ function terrainScene(meadow) {
   const sight=valley?terrainSight(scene,f):null;
   const falls=stream && stream.build(scene,f.at,piece,valley && valley.cave);
   const rocks=islandMix(parts,'stone',scene);
+  if(meadow.optics){
+    meadow.optics.receive(ground,false);
+    meadow.optics.receive(rocks,true);
+  }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
-  return {scene,ground,light,fill,obstacles,falls,sight};
+  return {scene,ground,sea,light,fill,obstacles,falls,sight};
 }
 
 function terrainLab() {
@@ -335,7 +339,11 @@ function terrainLab() {
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
-  let {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  let {scene,ground,sea,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
+  const sunlight=light.position.clone();
+  const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
+  const mapRadius=world && Math.ceil(Math.SQRT2*world.span)+6;
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
   const east=[0,1,0,-1], south=[1,0,-1,0];
@@ -430,10 +438,7 @@ function terrainLab() {
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
     scene.background.copy(scene.fog.color);
-    islandStudio.uKeyDir.value.copy(light.position).normalize();
-    islandStudio.uKeyTint.value.copy(light.color);
-    islandStudio.uZenith.value.copy(fill.color);
-    islandStudio.uHorizon.value.copy(scene.fog.color);
+    islandSkyInputs(sunlight,light.color,fill.color,scene.fog.color);
     cinema.light.value.set(rain ? .4:1,0,0,+!gfxLow);
   }
   weather();
@@ -617,9 +622,18 @@ function terrainLab() {
   if(leap) {leap.style.display='none';leap.className='ledgeJump';}
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
+  function drawScene(){
+    if(sight) sight.draw();else renderer.render(scene,cam);
+  }
+  const tiles=world && params.get('tiles')!=='off' ?
+    islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
+  function drawLab(){
+    if(tiles && !wide) tiles(0,light);
+    else drawScene();
+  }
   // A review capture uses the real render buffer without the page controls.
   if(params.has('capture')) control('Spara bild','<path d="M4 10H10L12 6H20L22 10H28V26H4Z"/><circle cx="16" cy="18" r="5"/>',()=>{
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    drawLab();
     const link=document.createElement('a'); link.href=canvas.toDataURL('image/png');
     link.download=flat?'Island-Flat.png':'Island-Hills.png'; link.click();
   });
@@ -937,6 +951,10 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(trackSun){
+      if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
+      else trackSun(focus,sunlight);
+    }
     if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
@@ -959,7 +977,7 @@ function terrainLab() {
       }
       showerGeo.attributes.position.needsUpdate=true;
     }
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    drawLab();
   }
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {
