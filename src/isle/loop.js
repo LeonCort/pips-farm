@@ -119,13 +119,14 @@ function loopSpot(id) {
   const D = LOOP_FOLK[id], F = loopF(id), H = HOUSES[id];
   if (F <= 1) { if (D.cave) return [CAVE_FRIEND.x, CAVE_FRIEND.z];
     const R = ruins.find((r) => r.A.id === D.ruin); if (R) { const c = Math.cos(R.rot), s = Math.sin(R.rot); return [R.x + s * 1.75 + c * 0.95, R.z + c * 1.75 - s * 0.95]; } return [0, 0]; }
+  if (F === 2 && typeof planSlot === 'function' && !lotsS()[id]) { LP.folk[id].away = 0; return planSlot(id); } /* no plot yet: wait in the waiting yard (plan.js) */
   if (!HAS[H.area || 'h1']) { LP.folk[id].away = 1; return [-1.2 + Object.keys(LOOP_FOLK).indexOf(id) * 0.7, 1.9]; } /* the street is still under the sea: wait by the fire */
   LP.folk[id].away = 0; return [H.x + 0.95, H.z + 1.45];
 }
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
   const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
@@ -141,6 +142,7 @@ function loopHouse(id, anim) {
   if (id === 'knitter') { q = new T.CylinderGeometry(0.22, 0.17, 0.2, 12); q.translate(-1.2, 0.1, 0.55); L.push(fac(q, (cx, cy, cz, i) => tone('#c99158', i, 0.4), seed + 80)); [[-1.27, 0.55, '#e9849e'], [-1.12, 0.5, '#7fbfe0'], [-1.2, 0.64, '#f6d24a']].forEach(([x, z, c], k) => { q = ico(0.09, 1, seed + 82 + k); q.translate(x, 0.24, z); L.push(fac(q, () => new T.Color(c), seed + 82 + k)); }); }
   if (id === 'miner') { q = new T.BoxGeometry(0.5, 0.22, 0.36); q.translate(-1.25, 0.24, 0.5); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.4), seed + 80)); [-0.18, 0.18].forEach((dx, k) => { q = new T.CylinderGeometry(0.11, 0.11, 0.05, 10); q.rotateX(Math.PI / 2); q.translate(-1.25 + dx, 0.11, 0.7); L.push(fac(q, () => new T.Color('#4a3a2e'), seed + 84 + k)); });
     for (let k = 0; k < 4; k++) { q = new T.OctahedronGeometry(0.08, 0); q.scale(1, 1.6, 1); q.translate(-1.4 + k * 0.1, 0.44, 0.5); L.push(fac(q, () => new T.Color(k % 2 ? '#9f7ff0' : '#7fd3ef'), seed + 86 + k)); } }
+  homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
   P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
@@ -306,7 +308,7 @@ function loopSignShut(s) {
 function loopWants(want) {
   Object.keys(LOOP_FOLK).forEach((id) => { const P = LP.folk[id], F = loopF(id); if (!P) return;
     if (F === 1 && P.g.visible && !P.wait && !P.move) want.set('p:' + id, { kind: 'person', who: id });
-    if (F === 2 && !P.move && HAS[HOUSES[id].area || 'h1']) want.set('f:' + id, { kind: 'plot', who: id }); });
+    if (F === 2 && !P.move && lotsS()[id] && HAS[HOUSES[id].area || 'h1']) want.set('f:' + id, { kind: 'plot', who: id }); });
   Object.keys(LOOP_MON).forEach((id) => { if (!mons()[id] && LOOP_MON[id].need()) want.set('m:' + id, { kind: 'mon', who: id }); });
 }
 const loopGhost = {};
@@ -326,20 +328,20 @@ function loopBuy(s) {
   if (s.pic) sc.remove(s.pic);
   if (s.kind === 'bridge' || s.kind === 'lift') { const k = LOOP_KEY[s.A.id]; if (k && lkeys()[k] === 1) { lkeys()[k] = 2; keyHud(); } return false; }
   if (LOOP_FOLK[id] && s.kind === 'person') { folk()[id] = 2; LP.folk[id].move = { t: 0 }; Snd.play('success', { gain: 0.5, f: 'E6' }); burst(LP.folk[id].g.position.x, 1.5, LP.folk[id].g.position.z, 10); xpGain(10); return true; }
-  if (LOOP_FOLK[id] && s.kind === 'plot') { folk()[id] = 3; loopHouse(id, true); LP.folk[id].hop = 1; Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.4 }, 0.15); xpGain(20);
+  if (LOOP_FOLK[id] && s.kind === 'plot') { folk()[id] = 3; loopHouse(id, true); lotsBuilt(id); LP.folk[id].hop = 1; Snd.play('success', { gain: 0.5, f: 'C6' }); Snd.play('sparkle', { gain: 0.4 }, 0.15); xpGain(20);
     if (LOOP_FOLK[id].key) keyGive(LOOP_FOLK[id].key, HOUSES[id].x, HOUSES[id].z + 1.4); villageSync(true); return true; }
   if (s.kind === 'mon') { mons()[id] = 1; monMake(id, true); wonderNow(id); matMake('camp'); xpGain(40); Snd.play('success', { gain: 0.55, f: 'C6' }); Snd.play('sparkle', { gain: 0.5 }, 0.2); Snd.play('success', { gain: 0.45, f: 'G6' }, 0.5); save(); return true; }
   return false;
 }
 function loopGoal() {
   const pp = pip.position;
-  for (const id of Object.keys(LOOP_FOLK)) { const P = LP.folk[id]; if (P && loopF(id) === 2 && P.arr > 0 && !P.away) { const H = HOUSES[id]; if (Math.hypot(pp.x - H.x, pp.z - H.z) > 4) return [H.x - 0.9, H.z + 1.55]; } }
+  for (const id of Object.keys(LOOP_FOLK)) { const P = LP.folk[id]; if (P && loopF(id) === 2 && P.arr > 0 && !P.away) { if (!lotsS()[id]) { if (Math.hypot(pp.x - WAIT_AT.x + 2.0, pp.z - WAIT_AT.z - 1.9) > 3) return [WAIT_AT.x - 2.0, WAIT_AT.z + 1.9]; continue; } const H = HOUSES[id]; if (Math.hypot(pp.x - H.x, pp.z - H.z) > 4) return [H.x - 0.9, H.z + 1.55]; } }
   if (LP.gift) return null;
   return null;
 }
 function loopRuinOpen(R) { Object.keys(LOOP_FOLK).forEach((id) => { if (LOOP_FOLK[id].ruin === R.A.id && !loopF(id)) { folk()[id] = 1; LP.folk[id].wait = 2.2; } }); }
 /* the friends' houses and the monuments keep Pip outside */
-function loopNear(x, z, r) { return Object.keys(HOUSES).some((k) => Math.hypot(HOUSES[k].x - x, HOUSES[k].z - z) < r + 0.6) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 0.9) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 0.9) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].mx - x, LOOP_SITES[k].z + LOOP_SITES[k].mz - z) < r * 0.5 + 0.7 || Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].sx - x, LOOP_SITES[k].z + LOOP_SITES[k].sz - z) < r * 0.5 + 0.6) || Math.hypot(TRAVEL_HOME.x - x, TRAVEL_HOME.z - z) < r; }
+function loopNear(x, z, r, noHomes) { return (!noHomes && Object.keys(HOUSES).some((k) => Math.hypot(HOUSES[k].x - x, HOUSES[k].z - z) < r + 0.6)) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x - x, LOOP_SITES[k].z - z) < r + 0.9) || Object.keys(DOCKS).some((k) => Math.hypot(DOCKS[k].x - x, DOCKS[k].z - z) < r + 0.9) || Object.keys(LOOP_SITES).some((k) => Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].mx - x, LOOP_SITES[k].z + LOOP_SITES[k].mz - z) < r * 0.5 + 0.7 || Math.hypot(LOOP_SITES[k].x + LOOP_SITES[k].sx - x, LOOP_SITES[k].z + LOOP_SITES[k].sz - z) < r * 0.5 + 0.6) || Math.hypot(TRAVEL_HOME.x - x, TRAVEL_HOME.z - z) < r; }
 
 function loopInit() {
   const I = state.isle; I.mon = I.mon || {}; I.keys = I.keys || {}; const F = folk();

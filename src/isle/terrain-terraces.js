@@ -218,26 +218,19 @@ function terrainTerraces(discovery=false,world=null){
     const glow=new T.PointLight(0x7aeaff,.85,5);glow.position.set(3,3.55,-5.3);interior.add(glow);
     interior.visible=false;
     if(discovery){
-      // A permanent recessed entrance behind the water. Only the near roof
-      // is clipped on approach. The entire chamber opens for the inside view.
-      const portal=new T.Group();scene.add(portal);
-      const recess=new T.Mesh(new T.BoxGeometry(2.62,2.52,.23),islandTint('stone',{color:'#1e1733'}));
-      recess.position.set(2,2.87,-3.24);portal.add(recess);
-      const lining=[];
-      for(let i=0;i<=12;i++){
-        const angle=i*Math.PI/12;
-        lining.push(fac(stoneForm(.36,116+i,false).scale(1.05,1.08,1.08)
-          .translate(2+1.33*Math.cos(angle),3.03+1.13*Math.sin(angle),-2.38),i%2?'#635169':'#786476',i));
+      // The cliff itself frames a shaded recess. Keep the mouth visible
+      // from the far bank, without a separate arch or exterior gem markers.
+      const recess=new T.BoxGeometry(3.2,3.2,1.9,8,8,5);
+      const points=recess.attributes.position;
+      const shades=[];
+      for(let i=0;i<points.count;i++){
+        const light=smooth(-.86,.94,points.getZ(i));
+        const c=new T.Color('#302333').lerp(new T.Color('#815540'),light*.73);
+        shades.push(c.r,c.g,c.b);
       }
-      for(const sign of [-1,1]) for(let i=0;i<3;i++){
-        lining.push(fac(stoneForm(.44,521+i,false).scale(1,1,1.5).translate(2+sign*1.35,2.05+.39*i,-2.16),'#68566b',i));
-        const gem=new T.Mesh(new T.OctahedronGeometry(.13),islandTint('gemstone',{color:'#65f6ed',emissive:0x16859e}));
-        const gx=2+sign*(.41+.19*i);
-        lining.push(fac(stoneForm(.31,621+i,true).scale(1,.8,1.2).translate(gx,1.99,-2.69),'#423958',i));
-        gem.scale.y=1.5+i*.35;gem.position.set(gx,2.17+.045*i,-2.69);portal.add(gem);
-      }
-      islandMix(lining,'stone',portal);
-      mouth=portal;
+      recess.setAttribute('color',new T.Float32BufferAttribute(shades,3));
+      mouth=new T.Mesh(recess,islandTint('stone',{side:T.BackSide,vertexColors:true}));
+      mouth.position.set(2,2.88,-2.62);scene.add(mouth);
     }
     const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world);
     clock=stream.tick;
@@ -253,9 +246,10 @@ function terrainTerraces(discovery=false,world=null){
         sh.fragmentShader='varying vec3 vTerrace; uniform float uChamber;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
           #include <clipping_planes_fragment>
           ${discovery?`
-          vec2 arch=(vTerrace.xy-vec2(2.,3.02))/vec2(1.21,1.08);
+          vec2 arch=(vTerrace.xy-vec2(2.,2.72))/vec2(.99,1.03);
           arch.y=max(0.,arch.y);
-          if(length(arch)<1. && vTerrace.y>1.82 && vTerrace.z> -3.48 && vTerrace.z< -1.65) discard;`:''}
+          float rim=1.+.046*sin(6.*vTerrace.x+vTerrace.y)+.034*cos(8.*vTerrace.y-vTerrace.x);
+          if(length(arch)<rim && vTerrace.y>1.82 && vTerrace.z> -3.72 && vTerrace.z< -1.65) discard;`:''}
           vec2 chamber=(vTerrace.xz-vec2(2.85,-5.25))/vec2(2.68,2.5);
           vec2 throat=abs(vTerrace.xz-vec2(2.,-2.78))/vec2(1.12,1.62);
           if(uChamber>.5 && vTerrace.y>1.99 && (length(chamber)<1. || max(throat.x,throat.y)<1. || (abs(vTerrace.x-mix(2.85,2.,smoothstep(-3.23,-1.7,vTerrace.z)))<mix(2.68,.96,smoothstep(-3.23,-1.7,vTerrace.z)) && vTerrace.z> -5.3 && vTerrace.z< -1.76))) discard;
@@ -322,7 +316,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
     const sheet=ribbon(scene,32,28,(u,t)=>{
       const a=2*u-1,x=f.x+a*(f.w-.08+.09*t);
       const c=new T.Color('#4abed8').lerp(foam,.22+.38*hash(Math.round(u*32),11)+.34*smooth(.78,1,t));
-      const veil=discovery && f===falls[1]?.31+.58*smooth(.4,.96,Math.abs(a)):.91;
+      const veil=discovery && f===falls[1]?.43+.46*smooth(.4,.96,Math.abs(a)):.91;
       return [x,top+.018-(f.h+.04)*t*t,lip+(drop-lip)*t+bow(f,t)+.023*Math.sin(21*a),c,veil];
     },true);
     sheets.push(sheet);

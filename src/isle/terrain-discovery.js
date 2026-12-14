@@ -65,12 +65,6 @@ function terrainDiscovery(world=null){
       g.computeVertexNormals();
       piece(g,(x,y,z)=>new T.Color('#325b65').lerp(new T.Color('#779e9a'),smooth(0,height,y)),'stone');
     }
-    // A small echo of the cave crystals is visible through the falling water.
-    for(const side of [-1,1]) for(let i=0;i<3;i++){
-      const x=2+side*(.83+i*.12),z=-.86+i*.16;
-      piece(new T.OctahedronGeometry(.11).scale(1,2.1-.4*i,1).rotateZ(side*.25)
-        .translate(x,field.at(x,z)+.15,z),'#54e6de','gemstone');
-    }
     for(let i=0;i<35;i++){
       const a=i*2.4,x=5.05+1.52*Math.cos(a),z=7.56+1.17*Math.sin(a);
       if(x<4.2 && Math.abs(z-7.56)<.55) continue;

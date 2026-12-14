@@ -62,3 +62,6 @@ subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'compare'], cwd=ROO
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terraces'], cwd=ROOT, check=True)
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'rises'], cwd=ROOT, check=True)
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'reach'], cwd=ROOT, check=True)
+print('Discovery and northwest region routes', flush=True)
+for terrain in ('discovery', 'northwest'):
+    subprocess.run(['node', 'tests/island-coverage.js', 'ultra', terrain], cwd=ROOT, check=True)

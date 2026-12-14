@@ -819,7 +819,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214140941">
+<meta name="app-ver" content="20261214141733">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1550,7 +1550,7 @@ function texSub(tex, cv, x, y, w, h) {
   const ok = typeof renderer !== 'undefined' && renderer.copyTextureToTexture && tex.version > 0 && renderer.properties.get(tex).__webglTexture;
   if (!ok || w * h > cv.width * cv.height * 0.4) { tex.needsUpdate = true; return; }
   const c = TEXSUB.c || (TEXSUB.c = document.createElement('canvas')); c.width = w; c.height = h; c.getContext('2d').drawImage(cv, x, y, w, h, 0, 0, w, h);
-  const s = new T.CanvasTexture(c); s.flipY = tex.flipY; renderer.copyTextureToTexture(TEXSUB.v || (TEXSUB.v = new T.Vector2()), s, tex); s.dispose(); }
+  const s = new T.CanvasTexture(c); s.flipY = tex.flipY; renderer.copyTextureToTexture((TEXSUB.v || (TEXSUB.v = new T.Vector2())).set(x, y), s, tex); s.dispose(); } /* the patch goes where it was cut from (2026-12-14: the position was never set, so every patch landed in the corner and new paths never showed) */
 /* the ground's two textures. With R ([x0, z0, x1, z1] in metres) only that box is painted again, on the textures there are
    (the island when land rises): every stroke is placed by its number, so drawing just the ones that reach into the box,
    clipped to it, gives the same picture as painting it all. As a job it stops now and then (yield), so the island can
