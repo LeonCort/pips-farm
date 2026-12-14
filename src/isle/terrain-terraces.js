@@ -128,7 +128,7 @@ function terrainTerraces(discovery=false,world=null){
     return beach>.5?2:track>.5?1:0;
   }
   const cut={value:0};
-  let interior,upper,steps,clock,pennant,mouth;
+  let interior,upper,steps,clock,pennant,mouth,optics;
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
     for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],world?[5.7,-10.8]:[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
@@ -242,7 +242,9 @@ function terrainTerraces(discovery=false,world=null){
       mouth=new T.Mesh(recess,islandTint('stone',{vertexColors:true}));
       mouth.position.set(2,2.46,-3.18);scene.add(mouth);
     }
-    const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world);
+    const impacts=falls.map(f=>({x:f.x,z:front+1.18,radius:f.w+.48}));
+    optics=terrainWaterLight(bank,world?world.surface:()=>water,impacts,scene.background);
+    const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world,optics);
     clock=stream.tick;
     steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && ford(x)<.9?1:0);
   }
@@ -275,13 +277,14 @@ function terrainTerraces(discovery=false,world=null){
     clock(time,open);
   }
   return {terraces:true,hybrid:true,headwater,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
-    get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
+    get optics(){return optics;},get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
-function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world){
+function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world,optics){
   const bow=(f,t)=>discovery && f===falls[1]?.55*Math.sin(Math.PI*t):0;
   const sheets=[],foam=new T.Color('#d5fff2');
-  function ribbon(parent,n,m,sample,fall=false){
+  function ribbon(parent,n,m,sample,kind='source'){
+    const fall=kind==='sheet';
     const g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position;
     const colors=[],alpha=[];
     for(let j=0;j<=m;j++) for(let i=0;i<=n;i++){
@@ -298,13 +301,14 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
         .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.a*=vAlpha;');
     };
     const mesh=new T.Mesh(g,material);mesh.receiveShadow=!gfxLow;mesh.renderOrder=fall?2:1;
+    if(optics) optics.surface(mesh,kind);
     parent.add(mesh);return mesh;
   }
   if(!world) ribbon(scene,132,18,(u,v)=>{
     const x=(u-.5)*17.74,a=v*2-1,w=width(x);
     const c=new T.Color('#086784').lerp(foam,.065+.43*Math.pow(Math.abs(a),4)+.04*Math.sin(3*x+4*a));
     return [x,water,channel(x)+a*(w+.32),c,.55+.37*smooth(.63,1.76,ford(x)+.19*Math.sin(7*a+x))];
-  });
+  },'river');
   for(const f of falls){
     const top=water+f.h,lip=front-.51,drop=front+1.18;
     if(world && f===falls[0]){
@@ -322,13 +326,13 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
       const a=2*u-1,z=front+.49+(channel(f.x)-width(f.x)-.53-front)*v;
       const span=Math.max(.58*f.w+.11*Math.cos(3*z), (f.w+.35)*Math.sqrt(Math.max(0,1-Math.pow((z-front-1.11)/1.02,2))));
       return [f.x+a*(span+.24),water+.002,z,new T.Color('#208ba1').lerp(foam,.4*Math.pow(Math.abs(a),4)+.3*(1-v)),world?.68*(1-smooth(.97,1,v)):.68];
-    });
+    },'pool');
     const sheet=ribbon(scene,32,28,(u,t)=>{
       const a=2*u-1,x=f.x+a*(f.w-.08+.09*t);
       const c=new T.Color('#4abed8').lerp(foam,.22+.38*hash(Math.round(u*32),11)+.34*smooth(.78,1,t));
       const veil=discovery && f===falls[1]?.43+.46*smooth(.4,.96,Math.abs(a)):.91;
       return [x,top+.018-(f.h+.04)*t*t,lip+(drop-lip)*t+bow(f,t)+.023*Math.sin(21*a),c,veil];
-    },true);
+    },'sheet');
     sheets.push(sheet);
   }
   const n=gfxLow?72:216,geo=new T.BufferGeometry(),buf=new T.BufferAttribute(new Float32Array(n*18),3);
@@ -336,6 +340,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
   const flecks=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#e4ffff',side:T.DoubleSide,transparent:true,opacity:.79,depthWrite:false}));
   flecks.frustumCulled=false;flecks.renderOrder=3;scene.add(flecks);
   function tick(time,open){
+    if(optics) optics.tick(time);
     sheets[1].material.opacity=open?.12:.94;
     for(let i=0;i<n;i++){
       const f=falls[i%2],a=hash(i,8)*2-1,mode=Math.floor(i/2)%3;

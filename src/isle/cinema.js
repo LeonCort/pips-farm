@@ -1,55 +1,100 @@
-/* Patches the r128 point-light loop in lights_fragment_begin for Island only.
-   Island exterior light and terrain. Keep the game simulation's non-indexed
-   geometry for sculpting, seasonal paints and expansion. Only the render view
-   has an index. It shares the live attributes, even while a square rises. */
-function islandTiles(source) {
-  const pos=source.attributes.position, bins=new Map(), size=10;
-  for(let i=0;i<pos.count;i+=3) {
-    const x=Math.floor(pos.getX(i)/size)*size, z=Math.floor(pos.getZ(i)/size)*size;
-    const id=x*10000+z;
-    let bin=bins.get(id);
-    if(!bin) {
-      bin={box:new T.Box3(new T.Vector3(x-2,-4,z-2),new T.Vector3(x+size+2,4,z+size+2)),ids:[]};
-      bins.set(id,bin);
+// One render index per surface. Editable campaign triangles keep their live
+// attributes and height envelope. Fixed terrain can use tighter bounds and
+// indexed material groups. Neither path changes the raycast or simulation mesh.
+function islandTiles(source, fixed=false, yOffset=0) {
+  const pos=source.attributes.position, ids=source.index && source.index.array;
+  const count=ids ? ids.length : pos.count, size=fixed?6:10;
+  const groups=source.groups.length ? source.groups : [{start:0,count,materialIndex:0}];
+  const bins=new Map(), point=new T.Vector3();
+  for(let j=0;j<groups.length;j++){
+    const group=groups[j];
+    for(let i=group.start;i<group.start+group.count;i+=3){
+      const k=ids?ids[i]:i;
+      const x=Math.floor(pos.getX(k)/size)*size, z=Math.floor(pos.getZ(k)/size)*size;
+      const id=x*10000+z;
+      let bin=bins.get(id);
+      if(!bin){
+        const box=fixed?new T.Box3():new T.Box3(new T.Vector3(x-2,-5,z-2),new T.Vector3(x+size+2,4,z+size+2));
+        bin={box,parts:[],seen:false};bins.set(id,bin);
+      }
+      const part=bin.parts[j] || (bin.parts[j]=[]);
+      for(let t=i;t<i+3;t++){
+        const v=ids?ids[t]:t;
+        part.push(v);
+        if(fixed) bin.box.expandByPoint(point.fromBufferAttribute(pos,v));
+      }
     }
-    bin.ids.push(i,i+1,i+2);
   }
-  const geo=new T.BufferGeometry(), index=new T.BufferAttribute(new Uint32Array(pos.count),1);
-  index.setUsage(T.DynamicDrawUsage);
-  geo.setIndex(index);
+  const geo=new T.BufferGeometry(), Index=ids?ids.constructor:Uint32Array;
+  const index=new T.BufferAttribute(new Index(count),1).setUsage(T.DynamicDrawUsage);
+  geo.setIndex(index);geo.setDrawRange(0,0);
   for(const name in source.attributes) geo.setAttribute(name,source.attributes[name]);
-  for(const b of bins.values()) b.ids=new Uint32Array(b.ids);
-  return frustum=>{
+  for(const g of source.groups) geo.addGroup(0,0,g.materialIndex);
+  const tiles=Array.from(bins.values());
+  for(const b of tiles){
+    b.bottom=b.box.min.y+yOffset; b.top=b.box.max.y+yOffset;
+    b.parts=b.parts.map(part=>new Index(part));
+  }
+  return (frustum,shadow)=>{
     const o=CURVE.u.origin.value;
     let changed=false;
-    for(const b of bins.values()) {
+    for(const b of tiles){
       const {min:a,max:c}=b.box;
-      // Bound the entire bent tile, including the nearest point inside it.
-      a.y=-5-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
-      c.y=4-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const seen=frustum.intersectsBox(b.box);
-      if(seen!==b.seen) { b.seen=seen; changed=true; }
+      // The farthest vertex bounds the drop. The nearest point bounds the crest.
+      a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
+      c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
+      const seen=frustum.intersectsBox(b.box) || !!(shadow && shadow.intersectsBox(b.box));
+      if(seen!==b.seen){b.seen=seen;changed=true;}
     }
-    if(changed) {
+    if(changed){
       let n=0;
-      for(const b of bins.values()) if(b.seen) { index.array.set(b.ids,n); n+=b.ids.length; }
+      for(let j=0;j<groups.length;j++){
+        const start=n;
+        for(const b of tiles){
+          const part=b.parts[j];
+          if(b.seen && part){index.array.set(part,n);n+=part.length;}
+        }
+        if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
+      }
       geo.setDrawRange(0,n);
-      if(n) { index.updateRange.count=n; index.needsUpdate=true; }
+      if(n){index.updateRange.count=n;index.needsUpdate=true;}
     }
     return geo;
   };
 }
-function islandRenderSetup() {
-  const draw=fxFrame, tiles=new WeakMap(), frustum=new T.Frustum(), vp=new T.Matrix4();
-  function visible(g) {
-    if(g.index || g.attributes.position.count<60000 ||
-       (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('OES_element_index_uint'))) return g;
-    if(!tiles.has(g)) tiles.set(g,islandTiles(g));
-    return tiles.get(g)(frustum);
-  }
-  fxFrame=function(dt) {
+
+// Fixed surfaces must be world-aligned. Only a vertical offset is supported.
+// A shadow pass can still need ground behind the camera. Include those tiles.
+function islandTilePass(meshes,draw,fixed=false){
+  const tiles=new WeakMap(), frustum=new T.Frustum(), vp=new T.Matrix4(), originals=[];
+  return function render(dt,light){
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    let shadow=null;
+    if(light && light.castShadow){
+      light.updateMatrixWorld();light.target.updateMatrixWorld();
+      light.shadow.updateMatrices(light);shadow=light.shadow.getFrustum();
+    }
+    try {
+      for(let i=0;i<meshes.length;i++){
+        const mesh=meshes[i], g=mesh.geometry;
+        originals[i]=g;
+        if(!fixed && (g.index || g.attributes.position.count<60000)) continue;
+        if((!g.index || g.index.array instanceof Uint32Array) && !renderer.capabilities.isWebGL2 &&
+           !renderer.extensions.has('OES_element_index_uint')) continue;
+        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y));
+        mesh.geometry=tiles.get(g)(frustum,mesh.castShadow?shadow:null);
+      }
+      draw(dt,frustum);
+    } finally {
+      for(let i=0;i<originals.length;i++) meshes[i].geometry=originals[i];
+      originals.length=0;
+    }
+  };
+}
+function islandRenderSetup() {
+  const draw=fxFrame;
+  fxFrame=islandTilePass([ground,water],(dt,frustum)=>{
     // Use this frame's camera, including look-ahead. Keep snowy roofs and the bent shore in bounds.
     const a=snxBounds.min, b=snxBounds.max;
     if(a.x<=b.x) {
@@ -57,12 +102,8 @@ function islandRenderSetup() {
       b.y=32;
     }
     SNX.u.uSnow.value=(!inCave && a.x<=b.x && frustum.intersectsBox(snxBounds)) ? 1 : 0;
-    const land=ground.geometry, sea=water.geometry;
-    try {
-      ground.geometry=visible(land); water.geometry=visible(sea);
-      draw(dt);
-    } finally { ground.geometry=land; water.geometry=sea; }
-  };
+    draw(dt);
+  });
   // Render the most expensive opaque backgrounds after the depth buffer
   // contains the props. Keep transparency and the HUD in their normal pass.
   ground.renderOrder=10; water.renderOrder=11; sky.renderOrder=12;

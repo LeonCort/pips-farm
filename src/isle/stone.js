@@ -55,8 +55,14 @@ function stonePlace(src,x,y,z,r,gain) {
 }
 /* Diffuse return is strongest on faces turned towards the reflecting surface.
    Preserve cool crystal light even when the soil is warm. */
-function stoneBounce(light, tint, weight) {
-  return 'totalEmissiveRadiance += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+function stoneBounce(light, tint, weight, destination='totalEmissiveRadiance') {
+  return destination+' += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+}
+// Shared contact response. The grotto supplies a live radial film, while
+// outdoor receivers supply a baked bank mask minus the existing rain film.
+function stoneFilm(amount,wetTint,wetRoughness){
+  return `diffuseColor.rgb *= mix(vec3(1.),${wetTint},${amount});
+          roughnessFactor = mix(roughnessFactor,min(${wetRoughness},roughnessFactor),${amount});`;
 }
 function stoneDamp(sh, src) {
   if (!stonePass) return;
@@ -75,8 +81,7 @@ function stoneDamp(sh, src) {
           float grain = texture2D(uPigment, vGrotW.xz * .38 + delta.y * .17).g - .5;
           float film = (1. - smoothstep(.02,.85,edge + grain*.4)) *
             (1. - smoothstep(.05,uStoneReach,delta.y + grain*.24)) * uStoneGain;
-          diffuseColor.rgb *= mix(vec3(1.),vec3(.58,.71,.77),film);
-          roughnessFactor = mix(roughnessFactor,min(${saturated.toFixed(3)},roughnessFactor),film);
+          ${stoneFilm('film','vec3(.58,.71,.77)',saturated.toFixed(3))}
           stoneReturn = uStoneGain * (1.-smoothstep(.0,1.65,edge)) *
             (1.-smoothstep(.0,uStoneReach*1.6,delta.y)) * (.68 + grain*.25);
         }

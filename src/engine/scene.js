@@ -36,6 +36,37 @@ const HERE_SHADOW = 640;
 sc.add(new T.HemisphereLight(0xc4d6f2, 0xa8a070, 0.6));
 const sun = new T.DirectionalLight(0xffd6a0, 1.05); sun.position.set(-11, 9, 7.5); sun.castShadow = true; sun.shadow.mapSize.set(HERE_SHADOW, HERE_SHADOW);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun); sc.add(sun.target);
+// The campaign supplies a changing solar offset with an absolute altitude.
+// A local scene can specify a fixed direction and a square shadow window.
+// Both move the existing directional light and target as a pair.
+function sunTracker(light,windowRadius=0){
+  const camera=light.shadow.camera, target=light.target.position;
+  const direction=new T.Vector3(), right=new T.Vector3(), up=new T.Vector3();
+  return function follow(focus,offset,half=windowRadius){
+    target.copy(focus);
+    if(!half){
+      light.position.set(target.x+offset.x,offset.y,target.z+offset.z);
+      return;
+    }
+    const distance=half+12;
+    if(camera.right!==half || camera.far!==distance*2){
+      Object.assign(camera,{left:-half,right:half,top:half,bottom:-half,far:distance*2});
+      camera.updateProjectionMatrix();
+    }
+    // Snap only perpendicular to the sun. Sub-texel motion leaves the grid stable.
+    direction.copy(offset).normalize();
+    right.crossVectors(camera.up,direction).normalize();
+    up.crossVectors(direction,right);
+    const step=2*half/light.shadow.mapSize.x;
+    const x=focus.dot(right),y=focus.dot(up);
+    target.addScaledVector(right,Math.round(x/step)*step-x);
+    target.addScaledVector(up,Math.round(y/step)*step-y);
+    light.position.copy(target).addScaledVector(direction,distance);
+    light.target.updateMatrixWorld();
+  };
+}
+const followSun=sunTracker(sun);
+
 const sky = new T.Mesh(new T.SphereGeometry(150, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new T.Color('#7db7dd') }, hor: { value: new T.Color('#ffe2c4') } }, vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 vD; uniform vec3 top; uniform vec3 hor; void main(){ float y = max(normalize(vD).y, 0.0); gl_FragColor = vec4(mix(hor, top, pow(y, 0.55)), 1.0); }' })); sc.add(sky);
 
 /* ground: a flat plateau that drops to the sea at the edges.
