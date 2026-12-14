@@ -672,6 +672,9 @@ function nodeHit(n, side) {
   else if (LOW[n.kind]) { n.st = 'gone'; n.main.scale.setScalar(n.full * LOW[n.kind]); Snd.play(n.kind === 'grass' ? 'swish' : 'stamp', { gain: 0.4 }); }
   else { n.st = 'gone'; n.berries.visible = false; }
 }
+/* how long Pip must stand still by a tree, rock or bush before the first swing (s), and whether the player is steering right now */
+const STILL_T = 0.3; let stillT = 0;
+function isleSteering() { return !!(keys.w || keys.a || keys.s || keys.d || keys.arrowup || keys.arrowdown || keys.arrowleft || keys.arrowright) || !!(joy && Math.hypot(joy.dx, joy.dy) > 10) || (holding && !joy); }
 function canWork(n) { return n.st === 'ready' && n.pop >= 0 && (n.pop === 0 || n.pop >= 1) }
 
 /* ---- the island's part of every frame ---- */
@@ -690,8 +693,14 @@ function isleStep(dt) {
   let best = null, bd = 9;
   nodes.forEach((n) => { if (n.st !== 'ready' || !mesaLevel(n)) return; const d = Math.hypot(pip.position.x - n.x, pip.position.z - n.z) - NODE_R[n.kind]; if (d < 0.75 && d < bd) { bd = d; best = n; } });
   if (best && gated(best)) { if (pickHintT <= 0 && hitT <= 0) { pickHintT = 2.5; tierBounce(best); } best = null; } /* too weak a tool: it bounces off, and shows the tool it needs */
-  if (best && canWork(best) && hitT <= 0 && !enSleep) {
-    if (enHas(best.kind)) { hitT = best.kind === 'bush' || best.kind === 'grass' || best.kind === 'shroom' ? 0.5 : 0.55; workStart(best); enUse(best.kind); if (HEAVY[work.anim]) { hitT *= HEAVY[work.anim]; for (let k = 1; k < HEAVY[work.anim]; k++) enUse(best.kind); }
+  /* gather only once Pip stands still by the thing (Leon's daughter, 2026-12-14: walking past a tree or rock must not start a
+     swing). Any steering (keys, a pushed stick, a finger held down to aim) or walking resets the wait; a swing that has not
+     landed yet is called off, and its energy given back, the moment Pip sets off again */
+  const steer = isleSteering();
+  if (steer || pipWalk > 0) { stillT = 0; if (work && !work.hit && work.en) { state.isle.en = Math.min(enMax(), state.isle.en + work.en); work = null; hitT = 0; } }
+  else stillT += dt;
+  if (best && canWork(best) && hitT <= 0 && !enSleep && stillT >= STILL_T) {
+    if (enHas(best.kind)) { const en0 = state.isle.en; hitT = best.kind === 'bush' || best.kind === 'grass' || best.kind === 'shroom' ? 0.5 : 0.55; workStart(best); enUse(best.kind); if (HEAVY[work.anim]) { hitT *= HEAVY[work.anim]; for (let k = 1; k < HEAVY[work.anim]; k++) enUse(best.kind); } if (work) work.en = en0 - state.isle.en;
       /* the next swing may not start before this one has landed its hit (Leon 2026-11-28: the bow saw's hit came at 0.61 s, the
          next stroke started at 0.55 s, so a tree never got cut) */
       hitT = Math.max(hitT, (TOOL_ANIM_D[work.anim] || 0) * 0.98); }
