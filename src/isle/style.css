@@ -35,7 +35,7 @@ body.terrainLab > :not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 #terrainControls button[aria-pressed=true] {background:#25786d;color:#fff7d4}
 #terrainControls:has(button:nth-child(7)) {gap:2px}
-#terrainControls:has(button:nth-child(7)) button {width:clamp(40px,13vw,56px)}
+#terrainControls:has(button:nth-child(7)) button:not(.terrainTime) {width:clamp(40px,13vw,56px)}
 #terrainControls .ledgeJump {position:absolute;right:0;bottom:calc(100% + 12px);background:#ffcf50;color:#5a3320}
 
 @media(max-width:440px){
