@@ -20280,7 +20280,8 @@ setInterval(() => { if (CUR.e) curMove(null); }, 400); /* the world moves under 
 /* ---------- Frost Peaks, the first restore loop (grey-box, Leon 2026-12-14) ----------
    Only in the big island test (rules.js BIG). The neighbour island east of the big island is "the island that froze when
    the great hearth went out", and its four quarters are closed off from each other by ridges of snow and rock (plain
-   grey boxes for now). The camp quarter (south-west, where the bridge comes in) is open. The way north is choked by a
+   grey boxes for now). Pip lands by a camp spot overgrown with brush (wildland): clearing it gives sticks, and a
+   campfire and then a tent are built there from what Pip gathered; only then can the drift be dug. The camp quarter (south-west, where the bridge comes in) is open. The way north is choked by a
    snowdrift: wildland, cleared once, never grows back, and it drops frost crystals. Behind it stands the herder's ruined
    barn with the herder beside it. A sign there asks, in pictures, for what rebuilding the barn takes; paying it puts the
    barn back up, and the herder gives Pip the ice pick ("found it"). The ice pick opens the ice wall east, to the frozen
@@ -20291,7 +20292,9 @@ const FR_Q = { x: 106, z: -6, x0: 56, x1: 156, z0: -56, z1: 44 }; /* the quarter
 const FR_DRIFT = { x0: 74.6, x1: 79.4, at: [[75.6, -4.7], [77.0, -4.4], [78.4, -4.7]] }; /* the pass north out of camp */
 const FR_ICE = { z0: 14.6, z1: 19.4, at: [[104.7, 15.6], [104.4, 17.0], [104.7, 18.4]] }; /* the pass east to the frozen lake */
 const FR_BARN = { x: 77.0, z: -15.5, sign: [79.9, -12.6], herder: [74.7, -12.6], cost: { log: 16, stone: 10, frost: 4 } };
+const FR_CAMP = { x: 70.5, z: 7.0, brush: [[69.0, 5.6], [72.0, 5.4], [72.6, 7.8], [70.4, 9.0], [68.4, 7.9]], fire: { log: 4, stone: 3 }, tent: { log: 8, stone: 2 } }; /* the first base camp: a spot by the landing, overgrown */
 const frS = () => state.isle.frost || (state.isle.frost = { drift: {}, ice: {} });
+const frCampClear = () => FR_CAMP.brush.every((p, k) => (frS().brush || {})[k]);
 const frDriftOpen = () => FR_DRIFT.at.every((p, k) => frS().drift[k]);
 const frIceOpen = () => FR_ICE.at.every((p, k) => frS().ice[k]);
 /* the ridges: boxes along the quarter lines, with a gap at each pass (the gap is a wall of its own until it is cleared) */
@@ -20304,7 +20307,7 @@ function frWallBoxes() {
   return B;
 }
 ISLE_KEEPS.push((a, x, z) => !!BIG && a.id[0] === 'f' && (Math.abs(z - FR_Q.z) < 2.6 && x > FR_Q.x0 || Math.abs(x - FR_Q.x) < 2.6 && z < FR_Q.z1
-  || Math.hypot(x - (FR_DRIFT.x0 + FR_DRIFT.x1) / 2, z - FR_Q.z) < 5.5 || Math.hypot(x - FR_Q.x, z - (FR_ICE.z0 + FR_ICE.z1) / 2) < 5.5 /* the passes stay clear on both sides */
+  || Math.hypot(x - FR_CAMP.x, z - FR_CAMP.z) < 4.8 || Math.hypot(x - (FR_DRIFT.x0 + FR_DRIFT.x1) / 2, z - FR_Q.z) < 5.5 || Math.hypot(x - FR_Q.x, z - (FR_ICE.z0 + FR_ICE.z1) / 2) < 5.5 /* the passes stay clear on both sides */
   || Math.abs(x - FR_BARN.x) < 4.6 && Math.abs(z - FR_BARN.z) < 4.2 || Math.hypot(x - FR_BARN.sign[0], z - FR_BARN.sign[1]) < 1.6));
 const FR_MAT = {};
 function frMats() {
@@ -20313,6 +20316,8 @@ function frMats() {
   FR_MAT.ice = new T.MeshStandardMaterial({ color: '#9fd4f2', roughness: 0.15, transparent: true, opacity: 0.78 });
   FR_MAT.wood = new T.MeshStandardMaterial({ color: '#9a6b45', roughness: 0.9 }); FR_MAT.old = new T.MeshStandardMaterial({ color: '#6d6258', roughness: 1 });
   FR_MAT.roof = new T.MeshStandardMaterial({ color: '#b5533c', roughness: 0.8 }); FR_MAT.goat = new T.MeshStandardMaterial({ color: '#f4efe6', roughness: 1 });
+  FR_MAT.brush = new T.MeshStandardMaterial({ color: '#7d8a6a', roughness: 1 }); FR_MAT.tent = new T.MeshStandardMaterial({ color: '#d98a3d', roughness: 0.9, side: T.DoubleSide });
+  FR_MAT.flame = new T.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8a1f', emissiveIntensity: 1.2 });
 }
 function frBox(w, h, d, mat, x, y, z, ry) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; sc.add(m); return m; }
 function frBuild() {
@@ -20323,7 +20328,8 @@ function frBuild() {
   FR.gaps.ice = { x: FR_Q.x, z: (FR_ICE.z0 + FR_ICE.z1) / 2, w: 1.6, d: FR_ICE.z1 - FR_ICE.z0 };
   if (!frDriftOpen()) FR.gaps.drift.m = frBox(FR.gaps.drift.w, 1.3, 1.6, FR_MAT.snow, FR.gaps.drift.x, 0.6, FR_Q.z);
   if (!frIceOpen()) FR.gaps.ice.m = frBox(1.6, 2.0, FR.gaps.ice.d, FR_MAT.ice, FR_Q.x, 1.0, FR.gaps.ice.z);
-  FR_DRIFT.at.forEach(([x, z], k) => { if (!S.drift[k]) frDriftNode(k, x, z); });
+  S.brush = S.brush || {}; FR_CAMP.brush.forEach(([x, z], k) => { if (!S.brush[k]) frBrushNode(k, x, z); }); frCampModel();
+  if (S.tent) frDriftNodes();
   if (S.pick) frIceNodes();
   else { FR.iceTag = isleSprite(isleBubble('icepick'), 0.95); FR.iceTag.position.set(FR_Q.x - 0.6, 2.9, FR.gaps.ice.z); sc.add(FR.iceTag); }
   frBarnModel(!!S.barn);
@@ -20331,6 +20337,25 @@ function frBuild() {
   FR.goats = [[73.7, -16.8], [72.9, -15.2]].map(([x, z], k) => { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = k * 1.7; sc.add(g);
     const b = new T.Mesh(new T.BoxGeometry(0.7, 0.4, 0.38), FR_MAT.goat); b.position.y = 0.45; g.add(b); const hd = new T.Mesh(new T.BoxGeometry(0.26, 0.28, 0.26), FR_MAT.goat); hd.position.set(0.42, 0.68, 0); g.add(hd);
     [[-0.25, -0.12], [-0.25, 0.12], [0.25, -0.12], [0.25, 0.12]].forEach(([lx, lz]) => { const l = new T.Mesh(new T.BoxGeometry(0.08, 0.3, 0.08), FR_MAT.old); l.position.set(lx, 0.15, lz); g.add(l); }); g.visible = !!S.barn; return g; });
+}
+function frDriftNodes() { const S = frS(); FR_DRIFT.at.forEach(([x, z], k) => { if (!S.drift[k] && !FR.drift.some((n) => n.fk === k)) frDriftNode(k, x, z); }); }
+/* brush over the camp spot: wildland, cleared once, gives sticks (logs) */
+function frBrushNode(k, x, z) {
+  const n = makeNode('tree', x, z, 7300 + k); n.gate = 'frost_brush'; n.fk = k; n.g.remove(n.main);
+  n.main = new T.Mesh(new T.IcosahedronGeometry(0.75, 0), FR_MAT.brush); n.main.scale.set(1.2, 0.7, 1.1); n.main.position.y = 0.35; n.full = 1; n.main.castShadow = true; n.g.add(n.main);
+  const cap = new T.Mesh(new T.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), FR_MAT.snow); cap.position.y = 0.48; n.main.add(cap); n.hp = 4; n.hpMax = 4;
+}
+/* the camp: a ring of stones once cleared, then the fire, then the tent */
+function frCampModel() {
+  const S = frS(); if (FR.camp) sc.remove(FR.camp); const g = FR.camp = new T.Group(); g.position.set(FR_CAMP.x, 0, FR_CAMP.z); sc.add(g); if (!frCampClear()) return;
+  const fx = -0.6, fz = 0.6;
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, m = new T.Mesh(new T.IcosahedronGeometry(0.16, 0), FR_MAT.rock); m.position.set(fx + Math.cos(a) * 0.55, 0.08, fz + Math.sin(a) * 0.55); g.add(m); }
+  if (S.fire) { [0, 1.57].forEach((r) => { const l = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.8, 6), FR_MAT.wood); l.rotation.z = 1.4; l.rotation.y = r; l.position.set(fx, 0.12, fz); g.add(l); });
+    FR.flame = new T.Mesh(new T.ConeGeometry(0.26, 0.7, 7), FR_MAT.flame); FR.flame.position.set(fx, 0.45, fz); g.add(FR.flame);
+    if (!FR.light) { FR.light = new T.PointLight('#ffae5c', 1.2, 7, 1.6); sc.add(FR.light); } FR.light.position.set(FR_CAMP.x + fx, 1.1, FR_CAMP.z + fz); }
+  if (S.tent) { const tg = new T.Group(); tg.position.set(1.0, 0, -0.9); g.add(tg); const sh = new T.Shape(); sh.moveTo(-1.1, 0); sh.lineTo(1.1, 0); sh.lineTo(0, 1.4); sh.lineTo(-1.1, 0); /* a ridge tent: a triangle drawn out into a prism */
+    const q = new T.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: false }); q.translate(0, 0, -1.1); const tent = new T.Mesh(q, FR_MAT.tent); tent.castShadow = true; tg.add(tent);
+    const door = new T.Mesh(new T.PlaneGeometry(0.7, 0.9), FR_MAT.old); door.position.set(0, 0.45, 1.11); tg.add(door); }
 }
 function frDriftNode(k, x, z) {
   const n = makeNode('boulder', x, z, 7100 + k); n.gate = 'frost_drift'; n.fk = k; n.tier = 1;
@@ -20364,6 +20389,7 @@ function frStep(dt) {
   const L = FR.last; if (L && Math.hypot(pp.x - L[0], pp.z - L[1]) < 12) { const n = Math.ceil(Math.hypot(pp.x - L[0], pp.z - L[1]) / 0.25); let fx = L[0], fz = L[1];
     for (let k = 1; k <= n; k++) { const x = L[0] + (pp.x - L[0]) * k / n, z = L[1] + (pp.z - L[1]) * k / n; if (inB(x, z)) { if (!inB(fx, fz)) { pp.x = fx; pp.z = fz; target.set(fx, 0, fz); } break; } fx = x; fz = z; } }
   B.forEach((b) => mesaOut(b, pp, 0.3)); FR.last = [pp.x, pp.z];
+  if (FR.flame) FR.flame.scale.set(1, 0.85 + Math.sin(FR.t * 13) * 0.12 + Math.sin(FR.t * 7.3) * 0.08, 1);
   if (FR.herder) FR.herder.position.y = frS().barn ? Math.abs(Math.sin(FR.t * 3)) * 0.08 : 0; /* a happy hop once the barn is back */
 }
 ISLE_STEPS.push(frStep);
@@ -20371,6 +20397,10 @@ function frDrop(t, x, z, c) { /* a find goes to the store with a floating "+c" p
   state.isle.store[t] = (state.isle.store[t] || 0) + c; const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex(t, c), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, 1.5, z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 });
   const F1 = state.isle.first || (state.isle.first = {}); if (!F1[t]) { F1[t] = 1; foundIt(t); } invDirty = true; Snd.play('sparkle', { gain: 0.45 }); burst(x, 1.0, z, 6); bldBadge(); }
 const frGone = (n) => { n.x = n.z = -9999; }; /* a cleared mound leaves nothing to bump into (a gone node still has a small stump) */
+ISLE_GATE.frost_brush = (n) => {
+  const S = frS(); (S.brush = S.brush || {})[n.fk] = 1; n.dead = 1; n.st = 'gone'; n.main.visible = false; n.stump.visible = false; if (work && work.n === n) work = null; Snd.play('swish', { gain: 0.5 }); frGone(n);
+  if (frCampClear()) { frCampModel(); Snd.play('secret', { gain: 0.5 }); } save();
+};
 ISLE_GATE.frost_drift = (n) => {
   frS().drift[n.fk] = 1; n.dead = 1; n.st = 'gone'; n.main.visible = false; if (work && work.n === n) work = null; frDrop('frost', n.x, n.z, 2); Snd.play('swish', { gain: 0.5 }); frGone(n);
   if (frDriftOpen() && FR.gaps.drift.m) { sc.remove(FR.gaps.drift.m); FR.gaps.drift.m = null; Snd.play('secret', { gain: 0.55 }); } save();
@@ -20383,6 +20413,11 @@ ISLE_GATE.frost_ice = (n) => {
 ISLE_KEYS.push({ id: 'frost_barn', ok: () => !!BIG && FR.built && frDriftOpen() && !frS().barn, x: FR_BARN.sign[0], z: FR_BARN.sign[1], cost: FR_BARN.cost,
   open: () => { const S = frS(); S.barn = 1; frBarnModel(true); (FR.goats || []).forEach((g) => { g.visible = true; }); Snd.play('secret', { gain: 0.6 });
     S.pick = 1; foundIt('icepick'); frIceNodes(); save(); } });
+/* the first base camp: once the spot is cleared, a campfire, then a tent; the tent is where Pip settles, and the drift north can then be dug */
+ISLE_KEYS.push({ id: 'frost_fire', ok: () => !!BIG && FR.built && frCampClear() && !frS().fire, x: FR_CAMP.x - 0.6, z: FR_CAMP.z + 2.0, cost: FR_CAMP.fire,
+  open: () => { frS().fire = 1; frCampModel(); Snd.play('secret', { gain: 0.5 }); save(); } });
+ISLE_KEYS.push({ id: 'frost_tent', ok: () => !!BIG && FR.built && !!frS().fire && !frS().tent, x: FR_CAMP.x + 1.0, z: FR_CAMP.z + 1.0, cost: FR_CAMP.tent,
+  open: () => { frS().tent = 1; frCampModel(); foundIt('leanto'); frDriftNodes(); save(); } });
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };
 let started = false;
 function start(data) {
