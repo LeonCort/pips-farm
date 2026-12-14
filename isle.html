@@ -4193,6 +4193,7 @@ function isleGoal() {
   const ru = by(ruins, (o) => !o.open && HAS[o.A.id] && Math.hypot(pp.x - o.x, pp.z - o.z) < 8); if (ru && !enLow()) return [ru.dx, ru.dz];
   if (enSleep) return null;
   const cg = campGoal(); if (cg) return cg; /* a new island: the sleeping dog, then the next camp piece Pip can build (camp.js) */
+  if (typeof frostGoal === 'function') { const fg = frostGoal(); if (fg) return fg; } /* Frost Peaks in the big island test: its next step (frost.js) */
   if (flutter && !flutter.caught && !inCave) return [flutter.g.position.x, flutter.g.position.z]; /* the golden butterfly */
   if (enLow()) return [TENT_RING.x, TENT_RING.z]; /* too tired to work: off to the tent */
   if (rising || hpBar.sp.visible) return null; /* no arrow over the thing Pip is busy with */
@@ -20418,6 +20419,29 @@ ISLE_KEYS.push({ id: 'frost_fire', ok: () => !!BIG && FR.built && frCampClear() 
   open: () => { frS().fire = 1; frCampModel(); Snd.play('secret', { gain: 0.5 }); save(); } });
 ISLE_KEYS.push({ id: 'frost_tent', ok: () => !!BIG && FR.built && !!frS().fire && !frS().tent, x: FR_CAMP.x + 1.0, z: FR_CAMP.z + 1.0, cost: FR_CAMP.tent,
   open: () => { frS().tent = 1; frCampModel(); foundIt('leanto'); frDriftNodes(); save(); } });
+/* finding the way (Leon 2026-12-14: "I'm having trouble finding the campsites"): on Frost Peaks the guide arrow points at the
+   next step, a tall flag stands over the overgrown camp spot, and the dog runs ahead to it the first time Pip arrives */
+function frostGoal() {
+  if (!BIG || !FR.built || inCave) return null; const pp = pip.position, S = frS(); if (pp.x < FR_Q.x0 - 6 || pp.x > FR_Q.x1 + 2) return null;
+  const near = (L) => { let b = null, bd = 1e9; L.forEach((n) => { if (n.st !== 'ready') return; const d = Math.hypot(pp.x - n.x, pp.z - n.z); if (d < bd) { bd = d; b = n; } }); return b; };
+  if (!frCampClear()) { const n = near(nodes.filter((q) => q.gate === 'frost_brush')); return n ? [n.x, n.z + 0.9] : null; }
+  if (!S.fire) return [FR_CAMP.x - 0.6, FR_CAMP.z + 2.0]; if (!S.tent) return [FR_CAMP.x + 1.0, FR_CAMP.z + 1.0];
+  if (!frDriftOpen()) { const n = near(FR.drift); return n ? [n.x, n.z + 1.0] : null; }
+  if (!S.barn) return FR_BARN.sign;
+  if (!frIceOpen()) { const n = near(FR.ice); return n ? [n.x - 1.0, n.z] : null; }
+  return null;
+}
+function frFlag() { /* a tall pole with an orange flag, seen from the landing and over the trees */
+  const g = FR.flag = new T.Group(); g.position.set(FR_CAMP.x + 1.6, 0, FR_CAMP.z - 1.4); sc.add(g);
+  const pole = new T.Mesh(new T.CylinderGeometry(0.06, 0.07, 4.2, 6), FR_MAT.wood); pole.position.y = 2.1; g.add(pole);
+  const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(1.3, -0.35); sh.lineTo(0, -0.75); const f = FR.flagCloth = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: '#ff7a2e', side: T.DoubleSide })); f.position.set(0.04, 4.15, 0); g.add(f);
+}
+ISLE_STEPS.push((dt) => {
+  if (!BIG || !FR.built || inCave) return; const pp = pip.position, S = frS();
+  if (!FR.flag && !S.tent) frFlag(); if (FR.flag) { FR.flag.visible = !S.tent; if (FR.flagCloth) FR.flagCloth.rotation.y = Math.sin(FR.t * 2.2) * 0.35; }
+  if (!S.led && pp.x > FR_Q.x0 && !frCampClear() && typeof DG !== 'undefined' && !DG.mode && typeof leadBy === 'function') {
+    S.led = 1; const L = leadBy(FR_CAMP.x, FR_CAMP.z + 2.6, 0.5, 'leanto'); L.t = 'log'; L.T = 0; L.w = 0; DG.lead = L; DG.mode = 'lead'; if (typeof bark === 'function') bark(0.55); save(); }
+});
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };
 let started = false;
 function start(data) {
