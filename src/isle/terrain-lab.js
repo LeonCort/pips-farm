@@ -108,7 +108,7 @@ function terrainScene(meadow) {
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
-  scene.add(sea);
+  sea.name='Ocean';scene.add(sea);
   const obstacles=[];
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
@@ -242,9 +242,12 @@ function terrainScene(meadow) {
   blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
   const grass=new T.Mesh(blades,meadow.river?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
+  // Register terrain and vegetation before adding water, pickups and actors.
+  const sight=valley?terrainSight(scene):null;
   const falls=stream && stream.build(scene,f.at,piece);
-  islandMix(parts,'stone',scene);
-  return {scene,ground,light,fill,obstacles,falls};
+  const rocks=islandMix(parts,'stone',scene);
+  if(sight) sight.include(rocks);
+  return {scene,ground,light,fill,obstacles,falls,sight};
 }
 
 function terrainLab() {
@@ -258,7 +261,7 @@ function terrainLab() {
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
-  const canyon=!!span || terrainMode==='canyon' || !!river, meadow=basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)), {scene,ground,light,fill,obstacles,falls}=terrainScene(meadow);
+  const canyon=!!span || terrainMode==='canyon' || !!river, meadow=basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)), {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
   const east=[0,1,0,-1], south=[1,0,-1,0];
@@ -313,6 +316,7 @@ function terrainLab() {
   home();
   function weather() {
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
+    if(sight) sight.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
@@ -425,7 +429,8 @@ function terrainLab() {
         // A floor tap always stays on the lower trail, even through faded planks.
         const highHit=inland && (valley.above(p) || p.y>1.8) && ray.intersectObject(inland.high.mesh)[0];
         const deck=highHit || (footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0]);
-        let hit=ray.intersectObject(ground)[0];
+        const groundHits=ray.intersectObject(ground);
+        let hit=sight?groundHits.find(h=>!sight.obscures(h.point)):groundHits[0];
         if(inland){
           // Tap the visible surface, not the bed behind the crystal.
           const lake=ray.intersectObject(inland.water)[0];
@@ -586,7 +591,7 @@ function terrainLab() {
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
-      if(!fixed && !flat && !(span && span.above(p)) && !(valley && valley.above(p))) for(let lane=-1;lane<=1;lane++) {
+      if(!sight && !fixed && !flat && !(span && span.above(p))) for(let lane=-1;lane<=1;lane++) {
         const x=p.x+lane*.78*sz(), z=p.z-lane*.78*sx(), y=valley?Math.max(p.y,at(x,z)):at(x,z);
         for(let dz=.25;dz<=back;dz+=.25) {
           const t=dz/back;
@@ -605,6 +610,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
+    if(sight) sight.update(p,cam,sx(),sz(),!wide);
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
@@ -627,6 +633,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn};
+  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

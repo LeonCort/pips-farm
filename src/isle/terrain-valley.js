@@ -75,7 +75,7 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    const spot={ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
     if(spot) p.set(spot[0],field.at(...spot),spot[1]);
   }
   function dress(piece,place){

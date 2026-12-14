@@ -863,7 +863,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214111153">
+<meta name="app-ver" content="20261214112331">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -20883,7 +20883,7 @@ function terrainValley(params){
   }
   const start=params.get('start');
   function spawn(p){
-    const spot={lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
+    const spot={ramp:[cx,5.08],lake:[4.85,3],depth:[cx,-2.1],ridge:[cx+5.68,0],jump:[ledge.x,ledge.z]}[start];
     if(spot) p.set(spot[0],field.at(...spot),spot[1]);
   }
   function dress(piece,place){
@@ -20982,6 +20982,72 @@ function terrainValley(params){
   }
   const valley={sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
   return {...basin,points,distance,valley,ledge,face:blocked};
+}
+/* A foreground cutaway for fixed views. Work in metres relative to Pip's
+   feet. Keep the floor, the far bank and anything outside the sightline.
+   Only the scenery colour pass is affected, never collision or shadow maps. */
+function terrainSight(scene){
+  const origin={value:new T.Vector4()},axis={value:new T.Vector3()};
+  const variants=new Map();
+  function attach(source){
+    if(variants.has(source)) return variants.get(source);
+    // Rocks share a finish with bridge planks. Only the scenery gets the mask.
+    const m=source.clone();
+    variants.set(source,m);
+    const compile=source.onBeforeCompile,key=source.customProgramCacheKey();
+    m.customProgramCacheKey=()=>key+'-valley-sight';
+    m.onBeforeCompile=function(sh,renderer){
+      compile.call(this,sh,renderer);
+      sh.uniforms.uSight=origin;
+      sh.uniforms.uFacing=axis;
+      const header='uniform vec4 uSight; uniform vec3 uFacing; varying vec3 vSight;\n';
+      // mvPosition already includes the instance matrix and any blade sway.
+      sh.vertexShader=header+sh.vertexShader.replace('#include <project_vertex>',`
+        #include <project_vertex>
+        vec3 deltaSight=(mvPosition.xyz-(viewMatrix*vec4(uSight.xyz,1.)).xyz)*mat3(viewMatrix);
+        float frontSight=dot(deltaSight.xz,uFacing.xy);
+        vSight=vec3(dot(deltaSight.xz,vec2(-uFacing.y,uFacing.x)),deltaSight.y,frontSight);
+      `);
+      sh.fragmentShader=header+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
+        #include <clipping_planes_fragment>
+        if(uSight.w>0. && vSight.z>.08 && vSight.y>.06){
+          float hSight=vSight.y-vSight.z*uFacing.z;
+          float edgeSight=length(vec2(vSight.x*.35,(hSight-.62)*.42));
+          float openSight=(1.-smoothstep(.76,1.15,edgeSight))
+            *smoothstep(.06,.32,vSight.y)*smoothstep(.08,.38,vSight.z);
+          // A stable screen-door edge avoids sorting or a second scene pass.
+          float grainSight=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+          if(openSight>grainSight) discard;
+        }
+      `);
+    };
+    return m;
+  }
+  function weather(){
+    for(const [src,m] of variants){
+      if(src.color) m.color.copy(src.color);
+      m.roughness=src.roughness;
+    }
+  }
+  function include(o){
+    if(!o.isMesh || o.name==='Ocean') return;
+    o.material=Array.isArray(o.material)?o.material.map(attach):attach(o.material);
+  }
+  scene.traverse(include);
+  function update(p,cam,dx,dz,enabled){
+    const distance=(cam.position.x-p.x)*dx+(cam.position.z-p.z)*dz;
+    origin.value.set(p.x,p.y,p.z,+enabled);
+    axis.value.set(dx,dz,(cam.position.y-p.y)/Math.max(.5,distance));
+  }
+  // Match the centre of the visual feather when picking through the near rim.
+  function obscures(v){
+    const o=origin.value,a=axis.value;
+    const x=v.x-o.x,y=v.y-o.y,z=v.z-o.z,d=x*a.x+z*a.y;
+    if(!o.w || d<=.08 || y<=.06) return false;
+    const edge=Math.hypot((z*a.x-x*a.y)*.35,(y-d*a.z-.62)*.42);
+    return (1-smooth(.76,1.15,edge))*smooth(.06,.32,y)*smooth(.08,.38,d)>.5;
+  }
+  return {include,update,obscures,weather};
 }
 // The main island uses a flat road mask. Here the height mesh already
 // separates trail and lawn, so sample its meadow paint directly in world space.
@@ -21093,7 +21159,7 @@ function terrainScene(meadow) {
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
-  scene.add(sea);
+  sea.name='Ocean';scene.add(sea);
   const obstacles=[];
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
@@ -21227,9 +21293,12 @@ function terrainScene(meadow) {
   blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
   const grass=new T.Mesh(blades,meadow.river?terrainMeadowFinish(true):islandScatterFinish('grass',T.DoubleSide));
   grass.receiveShadow=true; scene.add(grass);
+  // Register terrain and vegetation before adding water, pickups and actors.
+  const sight=valley?terrainSight(scene):null;
   const falls=stream && stream.build(scene,f.at,piece);
-  islandMix(parts,'stone',scene);
-  return {scene,ground,light,fill,obstacles,falls};
+  const rocks=islandMix(parts,'stone',scene);
+  if(sight) sight.include(rocks);
+  return {scene,ground,light,fill,obstacles,falls,sight};
 }
 
 function terrainLab() {
@@ -21243,7 +21312,7 @@ function terrainLab() {
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
-  const canyon=!!span || terrainMode==='canyon' || !!river, meadow=basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)), {scene,ground,light,fill,obstacles,falls}=terrainScene(meadow);
+  const canyon=!!span || terrainMode==='canyon' || !!river, meadow=basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)), {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
   const east=[0,1,0,-1], south=[1,0,-1,0];
@@ -21298,6 +21367,7 @@ function terrainLab() {
   home();
   function weather() {
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
+    if(sight) sight.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
@@ -21410,7 +21480,8 @@ function terrainLab() {
         // A floor tap always stays on the lower trail, even through faded planks.
         const highHit=inland && (valley.above(p) || p.y>1.8) && ray.intersectObject(inland.high.mesh)[0];
         const deck=highHit || (footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0]);
-        let hit=ray.intersectObject(ground)[0];
+        const groundHits=ray.intersectObject(ground);
+        let hit=sight?groundHits.find(h=>!sight.obscures(h.point)):groundHits[0];
         if(inland){
           // Tap the visible surface, not the bed behind the crystal.
           const lake=ray.intersectObject(inland.water)[0];
@@ -21571,7 +21642,7 @@ function terrainLab() {
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
-      if(!fixed && !flat && !(span && span.above(p)) && !(valley && valley.above(p))) for(let lane=-1;lane<=1;lane++) {
+      if(!sight && !fixed && !flat && !(span && span.above(p))) for(let lane=-1;lane<=1;lane++) {
         const x=p.x+lane*.78*sz(), z=p.z-lane*.78*sx(), y=valley?Math.max(p.y,at(x,z)):at(x,z);
         for(let dz=.25;dz<=back;dz+=.25) {
           const t=dz/back;
@@ -21590,6 +21661,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
+    if(sight) sight.update(p,cam,sx(),sz(),!wide);
     if(inland) inland.tick(p,q,cam,elapsed,dt);
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
@@ -21612,7 +21684,7 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn};
+  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };

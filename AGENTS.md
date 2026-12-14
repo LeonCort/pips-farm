@@ -110,8 +110,9 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
 
 Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
-Use `terrain=valley` for the continuous river, lake and dry canyon. Add `start=lake|depth|ridge|jump`
+Use `terrain=valley` for the continuous river, lake and dry canyon. Add `start=lake|depth|ridge|jump|ramp`
 to inspect a feature. Play starts the through route. Lake crystals and the swim ring are preview-only.
+Check `start=ramp&side=east&camera=close` against the near rim. Rotation is for lab inspection only.
 When changing the basins, keep ocean cutout edges buried beneath dry land and recheck both decks.
 Use `terrain=river` to test the mountain source from four directions with `side=north|east|south|west`.
 Use `mouth=1` for direct entry at the estuary. The default mixed tour wades across, follows the deep reach and returns on the bridge.

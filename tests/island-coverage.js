@@ -133,6 +133,26 @@ assert.equal(fpsCap,60);
 const ocean=new T.Mesh(v.sea(),new T.MeshBasicMaterial({side:T.DoubleSide}));
 function oceanAt(x,z){return new T.Raycaster(new T.Vector3(x,10,z),new T.Vector3(0,-1,0)).intersectObject(ocean).length>0;}
 assert(!oceanAt(-10,0) && !oceanAt(9,4.5) && oceanAt(0,20));
+assert(lab.turn);
+valleyStart(-10,5.08);
+const savedSide=lab.meadow.river.side;
+for(let side=0;side<4;side++){
+ if(side) lab.turn.onclick();
+ for(let preset=0;preset<2;preset++){
+  lab.nearBtn.onclick();advance(80);
+  const toCamera=cam.position.clone().sub(foot);
+  const horizontal=Math.hypot(toCamera.x,toCamera.z);
+  const sample=foot.clone().addScaledVector(toCamera,2.9/horizontal);
+  assert(lab.sight.obscures(sample));
+  assert(!lab.sight.obscures(sample.clone().setY(foot.y)));
+  assert(!lab.sight.obscures(foot.clone().sub(toCamera)));
+  const forward=cam.getWorldDirection(new T.Vector3());
+  assert(Math.abs(Math.asin(-forward.y)-CURVE_ALT.pitch*Math.PI/180)<.082);
+  lab.view.onclick();advance(1);assert(!lab.sight.obscures(sample));
+  lab.view.onclick();advance(1);
+ }
+}
+lab.meadow.river.side=savedSide;
 lab.play.onclick();
 let high=false,low=false;
 for(let i=0;i<1650;i++){
