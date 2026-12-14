@@ -111,7 +111,7 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 
 Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
 Use `terrain=river` to test the mountain source from four directions with `side=north|east|south|west`.
-The default mixed tour wades across, follows the deep reach and returns on the bridge.
+Use `mouth=1` for direct entry at the estuary. The default mixed tour wades across, follows the deep reach and returns on the bridge.
 Set `crossing=mixed|ford|bridge|deep`, `width=normal|wide` and `bank=1` for direct entry. The turn button
 rotates the view and inputs together. The crossing and width buttons reload the selected combination.
 The channel profile in `src/isle/terrain-stream.js` drives the water, bed and banks. Deck geometry,

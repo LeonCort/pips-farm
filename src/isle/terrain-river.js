@@ -17,7 +17,17 @@ function terrainRiver(params){
   }
   const {mid,left,right}=span(station), bridge=span(bridgeZ);
   const aprons=crossings.map(c=>span(c.z));
-  const source=stream.center(-3.04), edge=terrainEdge;
+  const source=stream.center(-3.04);
+  // Round the two spits where the river valley opens into the island shelf.
+  // Use this same coastline for beach colour, vegetation and foot clearance.
+  function edge(x,z){
+    const coast=terrainEdge(x,z);
+    if(z<=11.4) return coast;
+    const inlet=-.75-1.42*stream.bank(x,z);
+    const overlap=Math.max(0,1.9-Math.abs(coast-inlet));
+    const joined=Math.max(coast,inlet)+overlap*overlap/7.6;
+    return coast+(joined-coast)*smooth(11.4,13,z);
+  }
   // Cut a shelf into the foot of the ridge. Its crest continues upstream
   // behind the lip, and the eastern buttress carries the cantilever.
   function mountain(x,z){
@@ -29,13 +39,16 @@ function terrainRiver(params){
     return Math.max(buttress,ridge)*(2.92+.84*smooth(.75,3.8,Math.abs(dx))+.21*Math.sin(x*1.26+z*.5));
   }
   const field=terrainField(-22,-22,176,176,.25,(x,z)=>{
-    const e=edge(x,z),fade=1-smooth(-5,-1,e);
+    const e=terrainEdge(x,z),fade=1-smooth(-5,-1,e);
     let y=.73-1.6*smooth(-2.2,1.3,e)+fade*(mountain(x,z)+.09*Math.sin(x*.9)*Math.cos(z*.75));
     for(const {station,half,mid} of aprons){
       const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
       y+=(.74-y)*apron;
     }
-    return stream.bed(x,z,y);
+    const cut=stream.bed(x,z,y);
+    if(z<=11.4) return cut;
+    const shelf=.73-1.6*smooth(-2.2,1.3,edge(x,z));
+    return cut+(shelf-cut)*smooth(11.4,16,z);
   });
   const points=[new T.Vector3(-.6,0,-.7),new T.Vector3(left-.83,0,station)];
   if(kind!=='deep') points.push(new T.Vector3(right+.86,0,station));

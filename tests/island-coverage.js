@@ -139,7 +139,22 @@ for(let i=0;i<4;i++){
  assert(foot.clone().sub(origin).applyQuaternion(cam.quaternion.clone().invert()).x>0);
  lab.home();advance(3);
 }
-lab.play.onclick();advance(285);
+// The coast closes the guard even beyond the end of the water mesh.
+for(let z=11;z<=18;z+=.125){
+ const x=stream.center(z);
+ assert(!clear(x-6,z,x+6,z));
+ assert(field.at(x,z)<stream.level(z));
+ assert(Math.abs(field.at(x,z)-field.at(x,z+.125))<.2);
+}
+assert.equal(!!lab.falls.steps,r.ford);
+lab.play.onclick();
+let wake=false;
+for(let frame=0;frame<285;frame++){
+ advance(1);
+ if(lab.falls.steps && lab.falls.steps.mesh.visible) wake=true;
+}
+assert.equal(wake,r.ford);
+assert(!lab.falls.steps?.mesh.visible);
 console.log('River tour',r.kind,r.broad,foot,dogFoot);
 if(r.kind==='mixed'){
  const b=r.bridge;

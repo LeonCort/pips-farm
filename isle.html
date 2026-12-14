@@ -862,7 +862,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214105236">
+<meta name="app-ver" content="20261214110014">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -20430,7 +20430,8 @@ function terrainStream(config=null){
     if(!config) return base;
     const pool=config.mixed ? .62*(1-smooth(.3,2.4,Math.abs(z+1.65)))*smooth(-3.6,-2,z):0;
     const reach=config.mixed ? .94*smooth(4.4,8,z):0;
-    return base+pool+reach+(.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z);
+    const fan=1.38*smooth(11.2,17,z);
+    return base+pool+reach+fan+(.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z);
   }
   const level=z=>.51-.017*(z-start)-.21*smooth(12,mouth,z);
   function bank(x,z){
@@ -20488,12 +20489,19 @@ function terrainStream(config=null){
     let cover=1;
     for(let i=0;i<64;i++){
       const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
-      const x=center(z)+side*(width(z)+.055);
+      // Break up the stone border with clumps, gaps and reeds on both banks.
+      if(config && hash(i,84)<.29) continue;
+      const offset=config ? .025+.13*hash(i,148):.055;
+      const x=center(z)+side*(width(z)+offset);
       if(crossings.some(c=>Math.abs(z-c.z)<1.25)) continue;
       if(z>14 || (side<0 && z<-.6 && z>-2)) continue;
       const r=.075+.147*hash(i,223), y=at(x,z);
       piece(stoneForm(r,854+i,true).scale(1,.75,1.3).translate(x,y,z),i%3?'#8f8372':'#b89f75','stone');
-      if(!gfxLow && i%4===0) for(let j=0;j<3;j++){
+      if(config && i%3===0){
+        const b=z+.19,a=center(b)+side*(width(b)+.03);
+        piece(stoneForm(r*.59,451+i,true).scale(1,.64,1.08).translate(a,at(a,b),b),'#a79277','stone');
+      }
+      if(!gfxLow && (config ? i%5<2:i%4===0)) for(let j=0;j<3;j++){
         const a=x+side*(.14+j*.047),b=z+j*.055,h=.32+hash(i+j,92)*.27;
         piece(new T.ConeGeometry(.055,h,4).rotateZ(.33-j*.3).translate(a,at(a,b)+h*.4,b),'#699a44','grass');
       }
@@ -20572,7 +20580,9 @@ function terrainStream(config=null){
     scene.add(gem);
     const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
     let found=false,age=0;
-    function tick(p,time,dt){
+    const steps=shallows.length && !reduced ? terrainWakes(scene,level,ford):null;
+    function tick(p,time,dt,dogFoot){
+      if(steps) steps.tick(p,dogFoot,dt);
       const behind=p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
       const target=behind ? .025:1;
       cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));
@@ -20591,9 +20601,63 @@ function terrainStream(config=null){
       gem.scale.setScalar(1+rise*.75);
       if(!reduced) gem.rotation.y=time*1.5;
     }
-    return {tick,sheet,river,roof,found:()=>found};
+    return {tick,sheet,river,roof,steps,found:()=>found};
   }
   return {bank,bed,blocked,build,center,level,width,ford};
+}
+
+// Small broken rings follow actual foot travel. Each actor has a distance
+// counter and the whole ford shares a fixed pool and one dynamic draw.
+function terrainWakes(scene,level,ford){
+  const count=gfxLow?4:8, segments=gfxLow?12:22;
+  const rings=Array.from({length:count},()=>({age:1}));
+  const walkers=[0,1].map(()=>({last:new T.Vector3(),distance:0,wet:false}));
+  const geo=new T.BufferGeometry();
+  const pos=new T.BufferAttribute(new Float32Array(count*segments*6),3);
+  geo.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
+  const mesh=new T.LineSegments(geo,new T.LineBasicMaterial({
+    color:'#dbfff5',transparent:true,opacity:.76,depthWrite:false
+  }));
+  mesh.name='Ford ripples';mesh.frustumCulled=false;mesh.visible=false;
+  mesh.renderOrder=3;scene.add(mesh);
+  let next=0;
+  function reset(){
+    for(const ring of rings) ring.age=1;
+    for(const w of walkers) w.wet=false;
+    mesh.visible=false;
+  }
+  function tick(p,q,dt){
+    for(let i=0;i<2;i++){
+      const v=i?q:p,w=walkers[i],d=w.last.distanceTo(v);
+      const wet=ford(v.z)===1 && v.y<level(v.z)-.012;
+      if(!wet || !w.wet || d>.5) w.distance=0;
+      else w.distance+=d;
+      if(wet && (!w.wet || w.distance>.53)){
+        const ring=rings[next];
+        next=(next+1)%count;
+        ring.x=v.x;ring.z=v.z;ring.age=0;ring.size=i ? .31:.44;
+        w.distance=0;
+      }
+      w.last.copy(v);w.wet=wet;
+    }
+    let n=0;
+    for(const ring of rings){
+      if(ring.age>=1) continue;
+      const t=ring.age,r=.09+ring.size*t;
+      ring.age+=dt/.48;
+      for(let j=0;j<segments;j++){
+        if(j%5===0) continue;
+        for(let k=0;k<2;k++){
+          const a=(j+k*(1-t*t))*Math.PI*2/segments;
+          const z=ring.z+.1*t+Math.sin(a)*r*.82;
+          pos.setXYZ(n++,ring.x+Math.cos(a)*r,level(z)+.018,z);
+        }
+      }
+    }
+    mesh.visible=n>0;
+    if(n){geo.setDrawRange(0,n);pos.needsUpdate=true;}
+  }
+  return {tick,mesh,reset};
 }
 /* Leon, 14 Dec. One channel, three crossing rules, two widths. Keep all
    distances in the river's own frame so rotating the view cannot change play. */
@@ -20614,7 +20678,17 @@ function terrainRiver(params){
   }
   const {mid,left,right}=span(station), bridge=span(bridgeZ);
   const aprons=crossings.map(c=>span(c.z));
-  const source=stream.center(-3.04), edge=terrainEdge;
+  const source=stream.center(-3.04);
+  // Round the two spits where the river valley opens into the island shelf.
+  // Use this same coastline for beach colour, vegetation and foot clearance.
+  function edge(x,z){
+    const coast=terrainEdge(x,z);
+    if(z<=11.4) return coast;
+    const inlet=-.75-1.42*stream.bank(x,z);
+    const overlap=Math.max(0,1.9-Math.abs(coast-inlet));
+    const joined=Math.max(coast,inlet)+overlap*overlap/7.6;
+    return coast+(joined-coast)*smooth(11.4,13,z);
+  }
   // Cut a shelf into the foot of the ridge. Its crest continues upstream
   // behind the lip, and the eastern buttress carries the cantilever.
   function mountain(x,z){
@@ -20626,13 +20700,16 @@ function terrainRiver(params){
     return Math.max(buttress,ridge)*(2.92+.84*smooth(.75,3.8,Math.abs(dx))+.21*Math.sin(x*1.26+z*.5));
   }
   const field=terrainField(-22,-22,176,176,.25,(x,z)=>{
-    const e=edge(x,z),fade=1-smooth(-5,-1,e);
+    const e=terrainEdge(x,z),fade=1-smooth(-5,-1,e);
     let y=.73-1.6*smooth(-2.2,1.3,e)+fade*(mountain(x,z)+.09*Math.sin(x*.9)*Math.cos(z*.75));
     for(const {station,half,mid} of aprons){
       const apron=(1-smooth(1.05,1.8,Math.abs(z-station)))*(1-smooth(half+.2,half+1.4,Math.abs(x-mid)));
       y+=(.74-y)*apron;
     }
-    return stream.bed(x,z,y);
+    const cut=stream.bed(x,z,y);
+    if(z<=11.4) return cut;
+    const shelf=.73-1.6*smooth(-2.2,1.3,edge(x,z));
+    return cut+(shelf-cut)*smooth(11.4,16,z);
   });
   const points=[new T.Vector3(-.6,0,-.7),new T.Vector3(left-.83,0,station)];
   if(kind!=='deep') points.push(new T.Vector3(right+.86,0,station));
@@ -20807,6 +20884,10 @@ function terrainScene(meadow) {
     const bank=stream && stream.bank(x,z)<.28;
     if(bank) {
       c.lerp(sand,.76);
+      if(meadow.river){
+        const wet=1-smooth(.06,.32,f.values[i]-stream.level(z));
+        c.multiplyScalar(1-.26*wet);
+      }
       if(meadow.river && f.values[i]<stream.level(z))
         c.set('#52796b').multiplyScalar(.66+.48*n);
     }
@@ -21002,6 +21083,7 @@ function terrainLab() {
   const trail=canyon?Array.from({length:64},()=>new T.Vector3()):null;
   let tail=0,count=0;
   function home() {
+    if(falls && falls.steps) falls.steps.reset();
     p.set(0,at(0,8),8); pip.rotation.y=-.35;
     q.set(1,at(1,7.7),7.7); pup.rotation.y=-.5;
     if(canyon) {
@@ -21013,6 +21095,10 @@ function terrainLab() {
       if(stream && last===0 && params.has('shelf')) p.set(1.96,at(1.96,-5.1),-5.1);
       if(stream && last===0 && params.has('pool')) p.set(-.42,at(-.42,-.8),-.8);
       if(river && last===0 && params.has('bank')) p.set(river.left-.83,at(river.left-.83,river.station),river.station);
+      if(river && last===0 && params.has('mouth')){
+        const z=12.4,x=stream.center(z)-stream.width(z)-1.12;
+        p.set(x,at(x,z),z);
+      }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
@@ -21081,7 +21167,7 @@ function terrainLab() {
     function variant(key,value){
       const url=new URL(location.href);
       url.searchParams.set(key,value);url.searchParams.set('side',river.sides[river.side]);
-      url.searchParams.set('bank','1');url.searchParams.delete('pool');url.searchParams.delete('shelf');
+      url.searchParams.set('bank','1');url.searchParams.delete('mouth');url.searchParams.delete('pool');url.searchParams.delete('shelf');
       for(const [k,on] of [['wide',wide],['rain',rain]]) {
         if(on) url.searchParams.set(k,'1');else url.searchParams.delete(k);
       }
@@ -21292,7 +21378,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(falls) falls.tick(p,elapsed,dt);
+    if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!gfxLow&&!reduced;
     if(shower.visible) {

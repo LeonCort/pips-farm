@@ -79,6 +79,10 @@ function terrainScene(meadow) {
     const bank=stream && stream.bank(x,z)<.28;
     if(bank) {
       c.lerp(sand,.76);
+      if(meadow.river){
+        const wet=1-smooth(.06,.32,f.values[i]-stream.level(z));
+        c.multiplyScalar(1-.26*wet);
+      }
       if(meadow.river && f.values[i]<stream.level(z))
         c.set('#52796b').multiplyScalar(.66+.48*n);
     }
@@ -274,6 +278,7 @@ function terrainLab() {
   const trail=canyon?Array.from({length:64},()=>new T.Vector3()):null;
   let tail=0,count=0;
   function home() {
+    if(falls && falls.steps) falls.steps.reset();
     p.set(0,at(0,8),8); pip.rotation.y=-.35;
     q.set(1,at(1,7.7),7.7); pup.rotation.y=-.5;
     if(canyon) {
@@ -285,6 +290,10 @@ function terrainLab() {
       if(stream && last===0 && params.has('shelf')) p.set(1.96,at(1.96,-5.1),-5.1);
       if(stream && last===0 && params.has('pool')) p.set(-.42,at(-.42,-.8),-.8);
       if(river && last===0 && params.has('bank')) p.set(river.left-.83,at(river.left-.83,river.station),river.station);
+      if(river && last===0 && params.has('mouth')){
+        const z=12.4,x=stream.center(z)-stream.width(z)-1.12;
+        p.set(x,at(x,z),z);
+      }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
@@ -353,7 +362,7 @@ function terrainLab() {
     function variant(key,value){
       const url=new URL(location.href);
       url.searchParams.set(key,value);url.searchParams.set('side',river.sides[river.side]);
-      url.searchParams.set('bank','1');url.searchParams.delete('pool');url.searchParams.delete('shelf');
+      url.searchParams.set('bank','1');url.searchParams.delete('mouth');url.searchParams.delete('pool');url.searchParams.delete('shelf');
       for(const [k,on] of [['wide',wide],['rain',rain]]) {
         if(on) url.searchParams.set(k,'1');else url.searchParams.delete(k);
       }
@@ -564,7 +573,7 @@ function terrainLab() {
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
-    if(falls) falls.tick(p,elapsed,dt);
+    if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!gfxLow&&!reduced;
     if(shower.visible) {

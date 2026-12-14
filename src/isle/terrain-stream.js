@@ -15,7 +15,8 @@ function terrainStream(config=null){
     if(!config) return base;
     const pool=config.mixed ? .62*(1-smooth(.3,2.4,Math.abs(z+1.65)))*smooth(-3.6,-2,z):0;
     const reach=config.mixed ? .94*smooth(4.4,8,z):0;
-    return base+pool+reach+(.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z);
+    const fan=1.38*smooth(11.2,17,z);
+    return base+pool+reach+fan+(.56+(config.broad?1.31:0))*smooth(-2.2,1.8,z);
   }
   const level=z=>.51-.017*(z-start)-.21*smooth(12,mouth,z);
   function bank(x,z){
@@ -73,12 +74,19 @@ function terrainStream(config=null){
     let cover=1;
     for(let i=0;i<64;i++){
       const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
-      const x=center(z)+side*(width(z)+.055);
+      // Break up the stone border with clumps, gaps and reeds on both banks.
+      if(config && hash(i,84)<.29) continue;
+      const offset=config ? .025+.13*hash(i,148):.055;
+      const x=center(z)+side*(width(z)+offset);
       if(crossings.some(c=>Math.abs(z-c.z)<1.25)) continue;
       if(z>14 || (side<0 && z<-.6 && z>-2)) continue;
       const r=.075+.147*hash(i,223), y=at(x,z);
       piece(stoneForm(r,854+i,true).scale(1,.75,1.3).translate(x,y,z),i%3?'#8f8372':'#b89f75','stone');
-      if(!gfxLow && i%4===0) for(let j=0;j<3;j++){
+      if(config && i%3===0){
+        const b=z+.19,a=center(b)+side*(width(b)+.03);
+        piece(stoneForm(r*.59,451+i,true).scale(1,.64,1.08).translate(a,at(a,b),b),'#a79277','stone');
+      }
+      if(!gfxLow && (config ? i%5<2:i%4===0)) for(let j=0;j<3;j++){
         const a=x+side*(.14+j*.047),b=z+j*.055,h=.32+hash(i+j,92)*.27;
         piece(new T.ConeGeometry(.055,h,4).rotateZ(.33-j*.3).translate(a,at(a,b)+h*.4,b),'#699a44','grass');
       }
@@ -157,7 +165,9 @@ function terrainStream(config=null){
     scene.add(gem);
     const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
     let found=false,age=0;
-    function tick(p,time,dt){
+    const steps=shallows.length && !reduced ? terrainWakes(scene,level,ford):null;
+    function tick(p,time,dt,dogFoot){
+      if(steps) steps.tick(p,dogFoot,dt);
       const behind=p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
       const target=behind ? .025:1;
       cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));
@@ -176,7 +186,61 @@ function terrainStream(config=null){
       gem.scale.setScalar(1+rise*.75);
       if(!reduced) gem.rotation.y=time*1.5;
     }
-    return {tick,sheet,river,roof,found:()=>found};
+    return {tick,sheet,river,roof,steps,found:()=>found};
   }
   return {bank,bed,blocked,build,center,level,width,ford};
+}
+
+// Small broken rings follow actual foot travel. Each actor has a distance
+// counter and the whole ford shares a fixed pool and one dynamic draw.
+function terrainWakes(scene,level,ford){
+  const count=gfxLow?4:8, segments=gfxLow?12:22;
+  const rings=Array.from({length:count},()=>({age:1}));
+  const walkers=[0,1].map(()=>({last:new T.Vector3(),distance:0,wet:false}));
+  const geo=new T.BufferGeometry();
+  const pos=new T.BufferAttribute(new Float32Array(count*segments*6),3);
+  geo.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
+  const mesh=new T.LineSegments(geo,new T.LineBasicMaterial({
+    color:'#dbfff5',transparent:true,opacity:.76,depthWrite:false
+  }));
+  mesh.name='Ford ripples';mesh.frustumCulled=false;mesh.visible=false;
+  mesh.renderOrder=3;scene.add(mesh);
+  let next=0;
+  function reset(){
+    for(const ring of rings) ring.age=1;
+    for(const w of walkers) w.wet=false;
+    mesh.visible=false;
+  }
+  function tick(p,q,dt){
+    for(let i=0;i<2;i++){
+      const v=i?q:p,w=walkers[i],d=w.last.distanceTo(v);
+      const wet=ford(v.z)===1 && v.y<level(v.z)-.012;
+      if(!wet || !w.wet || d>.5) w.distance=0;
+      else w.distance+=d;
+      if(wet && (!w.wet || w.distance>.53)){
+        const ring=rings[next];
+        next=(next+1)%count;
+        ring.x=v.x;ring.z=v.z;ring.age=0;ring.size=i ? .31:.44;
+        w.distance=0;
+      }
+      w.last.copy(v);w.wet=wet;
+    }
+    let n=0;
+    for(const ring of rings){
+      if(ring.age>=1) continue;
+      const t=ring.age,r=.09+ring.size*t;
+      ring.age+=dt/.48;
+      for(let j=0;j<segments;j++){
+        if(j%5===0) continue;
+        for(let k=0;k<2;k++){
+          const a=(j+k*(1-t*t))*Math.PI*2/segments;
+          const z=ring.z+.1*t+Math.sin(a)*r*.82;
+          pos.setXYZ(n++,ring.x+Math.cos(a)*r,level(z)+.018,z);
+        }
+      }
+    }
+    mesh.visible=n>0;
+    if(n){geo.setDrawRange(0,n);pos.needsUpdate=true;}
+  }
+  return {tick,mesh,reset};
 }
