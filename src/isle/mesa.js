@@ -8,10 +8,16 @@ const mesaTop = (m) => m.y0 + m.h;
 const mesaIn = (m, x, z, pad) => Math.abs(x - m.x) < m.w / 2 + pad && Math.abs(z - m.z) < m.d / 2 + pad;
 function mesaModel(m, fresh) {
   const g = new T.Group(); g.position.set(m.x, m.y0, m.z); sc.add(g); const L = [], sd = m.sd || (m.sd = 3400 + MS.list.length * 40); let q;
-  /* the table: a block with a rough rim, banded sides and a pale flat top */
-  q = new T.BoxGeometry(m.w, m.h, m.d, Math.max(2, Math.round(m.w / 0.9)), 2, Math.max(2, Math.round(m.d / 0.9))); q.translate(0, m.h / 2, 0);
-  { const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = hash(Math.round(x * 7) + Math.round(z * 13) * 31, sd + Math.round(y * 5)); if (y < m.h - 0.01) { const out = 0.1 + k * 0.16 * (y < 0.01 ? 1.6 : 1); if (Math.abs(Math.abs(x) - m.w / 2) < 0.01) P.setX(i, x + Math.sign(x) * out); if (Math.abs(Math.abs(z) - m.d / 2) < 0.01) P.setZ(i, z + Math.sign(z) * out); } } }
-  L.push(fac(q, (cx, cy, cz, i) => (cy > m.h - 0.02 ? tone(hash(i, sd) > 0.75 ? '#a3ad92' : '#aeab9b', i, 0.4) : shadeY(Math.floor(cy / 0.32 + hash(i, 3) * 0.6) % 2 ? '#b9b2a2' : '#cfc8b8', cy, -0.4, m.h, i, 0.4)), sd));
+  if (stoneOutdoor) {
+    const coast = m.blow || m.A.biome === 'lagoon';
+    L.push(rockFormation({family:coast?'coast':'cliff', seed:sd, w:m.w, d:m.d, h:m.h,
+      strata:coast?2:3, weathering:coast ? .95:.48}));
+  } else {
+    /* the table: a block with a rough rim, banded sides and a pale flat top */
+    q = new T.BoxGeometry(m.w, m.h, m.d, Math.max(2, Math.round(m.w / 0.9)), 2, Math.max(2, Math.round(m.d / 0.9))); q.translate(0, m.h / 2, 0);
+    { const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), k = hash(Math.round(x * 7) + Math.round(z * 13) * 31, sd + Math.round(y * 5)); if (y < m.h - 0.01) { const out = 0.1 + k * 0.16 * (y < 0.01 ? 1.6 : 1); if (Math.abs(Math.abs(x) - m.w / 2) < 0.01) P.setX(i, x + Math.sign(x) * out); if (Math.abs(Math.abs(z) - m.d / 2) < 0.01) P.setZ(i, z + Math.sign(z) * out); } } }
+    L.push(fac(q, (cx, cy, cz, i) => (cy > m.h - 0.02 ? tone(hash(i, sd) > 0.75 ? '#a3ad92' : '#aeab9b', i, 0.4) : shadeY(Math.floor(cy / 0.32 + hash(i, 3) * 0.6) % 2 ? '#b9b2a2' : '#cfc8b8', cy, -0.4, m.h, i, 0.4)), sd));
+  }
   /* on top: a pale rim of slabs, pebbles and patches of moss, so it is not a bare lid */
   for (let k = 0; k < 14; k++) { const ex = k % 2, t = (hash(k, sd + 30) - 0.5), px = ex ? Math.sign(hash(k, sd + 31) - 0.5) * (m.w / 2 - 0.14) : t * m.w * 0.94, pz = ex ? t * m.d * 0.94 : Math.sign(hash(k, sd + 32) - 0.5) * (m.d / 2 - 0.14);
     if (pz > 0 && Math.abs(px - m.lx) < 0.6) continue; q = ico(0.2 + hash(k, sd + 33) * 0.14, 0, sd + 34 + k); q.scale(1.3, 0.35, 1.1); q.translate(px, m.h + 0.03, pz); L.push(fac(q, (cx, cy, cz, i) => tone('#c9c3b2', i + k, 0.4), sd + 34 + k)); }
