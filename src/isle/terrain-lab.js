@@ -363,7 +363,7 @@ function terrainLab() {
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         if(discovery) pip.rotation.y=Math.PI;
-        const spot=discovery?{...(world?{east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        const spot=discovery?{...(world?{slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);

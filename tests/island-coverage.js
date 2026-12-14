@@ -133,6 +133,31 @@ assert.equal(m.world.span,8*GS);
 assert(!m.deck.visible && !m.eastDeck.visible && m.mouth.visible && !m.interior.visible);
 assert(Number.isNaN(m.travel(new T.Vector3(13.6,2,28),16,28)));
 assert(m.wall(0,2.79) && !m.wall(-5,2.79));
+// A diagonal climb can have a small rise per step on a steep face.
+for(const step of [.125,.2]){
+ const plane=terrainField(-1,-1,16,16,step,(x,z)=>.8*x+.8*z);
+ assert(!plane.walkable(0,0));
+ assert(plane.walkable(0,0,1.2));
+}
+const pupFoot=dog.g.position;
+for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
+ lab.home();
+ foot.set(6,m.field.at(6,-4.75),-4.75);
+ pupFoot.set(5.45,m.field.at(5.45,-4.15),-4.15);
+ lab.goal.set(10.15,0,-4.75+offset);
+ for(let i=0;i<2*hz;i++){
+   lab.tick(1/hz);
+   for(const v of [foot,pupFoot]){
+     assert(m.field.walkable(v.x,v.z));
+     assert(Math.abs(v.y-m.field.at(v.x,v.z))<.001);
+   }
+ }
+ assert(foot.x>8 && foot.x<8.5,JSON.stringify({hz,offset,foot}));
+ assert(pupFoot.x>6 && pupFoot.x<foot.x);
+ lab.goal.set(6,0,-4.75);
+ for(let i=0;i<2*hz;i++) lab.tick(1/hz);
+ assert(Math.abs(foot.x-6)<.02);
+}
 for(const portrait of [true,false]){
  wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
  lab.home();lab.play.onclick();

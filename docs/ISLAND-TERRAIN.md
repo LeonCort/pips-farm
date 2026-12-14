@@ -29,6 +29,12 @@ tile ownership or save data changes.
 - Give blocked edges a distinct soil or stone face and a readable lip. Keep
   Pip back from drops, including on the summit and at waterfall crests.
   Mark deliberate one-way descents and provide a return route.
+- In Northwest, test exposed ground with field.walkable after checking walls.
+  Sample 0.2 world units on either side of the foot in both axes. The combined
+  grade limit is 1 (45 degrees), so diagonal input cannot bypass a steep face.
+  This is a local surface test for ordinary steps (at most 0.18 units per
+  frame). Keep authored guards for cliffs and water. Resolve decks and the
+  cave floor separately, since the mesh above them is a different surface.
 - Fit lots and doors on level ground. Keep visual variation off foundations,
   path junctions and deck ends. Sample the same ground triangles for feet,
   shadows and props. Keep distant scenery outside the reachable area.
@@ -80,6 +86,7 @@ Open isle.html?terrain=northwest&nolog=1 and try the following views.
 | &start=river | Unopened bridge and visible cave from the far bank |
 | &start=falls | Unmarked mouth through the curtain before entry |
 | &start=cave | Interior floor, roof cutaway and exit |
+| &start=slope | Walk right toward the steep bank, stop above the drop, then walk back left |
 | &start=summit | Walkable roof and bridge unlock |
 | &start=west | Regional crossing before unlock |
 

@@ -85,7 +85,10 @@ function terrainTerraces(discovery=false,world=null){
       if(chamber(x,z)>.98) return NaN;
       if(z< -1.32) return floor(x,z);
     }else if(v.y<2.6 && v.z>=-1.32 && z< -1.32 && Math.abs(x-2)<.83) return floor(x,z);
-    return wall(x,z)?NaN:at(x,z);
+    // Decks and the lower passage have their own support. Only test the
+    // exposed mesh here, so the slope of a roof never traps Pip below it.
+    if(wall(x,z) || (world && !field.walkable(x,z))) return NaN;
+    return at(x,z);
   }
   function paint(c,pos,i,x,z,e,n){
     const y=pos.getY(i),a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];

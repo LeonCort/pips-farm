@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214142107">
+<meta name="app-ver" content="20261214150612">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -21224,7 +21224,14 @@ function terrainField(x0,z0,nx,nz,step,sample) {
     return s+t<=1 ? values[k]*(1-s-t)+b*s+c*t :
       values[k+pitch+1]*(s+t-1)+b*(1-t)+c*(1-s);
   }
-  return {x0,z0,nx,nz,step,values,at};
+  // Sample a foot-sized patch across both axes. Testing just the rise along
+  // a step lets a diagonal approach zigzag up a cliff. Use the same physical
+  // footprint on coarse and fine grids, independent of the frame interval.
+  function walkable(x,z,grade=1){
+    const r=.2, dx=at(x+r,z)-at(x-r,z), dz=at(x,z+r)-at(x,z-r);
+    return dx*dx+dz*dz<=4*r*r*grade*grade;
+  }
+  return {x0,z0,nx,nz,step,values,at,walkable};
 }
 
 function terrainEdge(x,z) {
@@ -22786,7 +22793,10 @@ function terrainTerraces(discovery=false,world=null){
       if(chamber(x,z)>.98) return NaN;
       if(z< -1.32) return floor(x,z);
     }else if(v.y<2.6 && v.z>=-1.32 && z< -1.32 && Math.abs(x-2)<.83) return floor(x,z);
-    return wall(x,z)?NaN:at(x,z);
+    // Decks and the lower passage have their own support. Only test the
+    // exposed mesh here, so the slope of a roof never traps Pip below it.
+    if(wall(x,z) || (world && !field.walkable(x,z))) return NaN;
+    return at(x,z);
   }
   function paint(c,pos,i,x,z,e,n){
     const y=pos.getY(i),a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
@@ -23859,7 +23869,7 @@ function terrainLab() {
       if(valley && last===0) valley.spawn(p);
       if(terraces && last===0){
         if(discovery) pip.rotation.y=Math.PI;
-        const spot=discovery?{...(world?{east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
+        const spot=discovery?{...(world?{slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
