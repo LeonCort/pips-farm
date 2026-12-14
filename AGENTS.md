@@ -81,6 +81,7 @@ any material API changes.
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
+node tests/island-coverage.js ultra canyon  # cliff guard, dog, jump and return route (also low and full)
 node tests/island-coverage.js ultra terrain # guided climb, height and finish checks (also low and full)
 node tests/island-coverage.js low            # repeat with full and ultra (default)
 python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
@@ -106,6 +107,7 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
 
 Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
+Use `terrain=canyon` for the one-way ledge and walking loop, with optional `&jump=1` to start at the mark.
 Use `terrain=flat` for the same layout without hills. Tap ground or drag to walk, or use WASD.
 The preview defaults to Ultra at 60 FPS. Use quality=low or quality=full for comparisons.
 The magnifier toggles close and follow views. Add &ridge=1 to start behind the hill,

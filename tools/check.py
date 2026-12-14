@@ -37,3 +37,6 @@ for test in ('island-finishes', 'stone', 'island-coverage'):
 
 print('Running terrain preview', flush=True)
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terrain'], cwd=ROOT, check=True)
+
+print('Running canyon traversal', flush=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'canyon'], cwd=ROOT, check=True)

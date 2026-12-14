@@ -16,6 +16,10 @@ function terrainField(x0,z0,nx,nz,step,sample) {
   return {x0,z0,nx,nz,step,values,at};
 }
 
+function terrainEdge(x,z) {
+    return Math.hypot(x,z*1.12)-19+.72*Math.sin(x*.48+z*.18)+.58*Math.sin(z*.7-x*.16);
+  }
+
 /* The survey trail leads from a level camp through the saddle to the flag.
    The same line drives the earth colour, scatter exclusion and guided walk. */
 function terrainMeadow(flat) {
@@ -31,9 +35,7 @@ function terrainMeadow(flat) {
     }
     return d;
   }
-  function edge(x,z) {
-    return Math.hypot(x,z*1.12)-19+.72*Math.sin(x*.48+z*.18)+.58*Math.sin(z*.7-x*.16);
-  }
+  const edge=terrainEdge;
   function mound(x,z,rx,rz) {return Math.exp(-x*x/(rx*rx)-z*z/(rz*rz));}
   const field=terrainField(-22,-22,176,176,.25,(x,z)=>{
     const e=edge(x,z);
@@ -46,4 +48,45 @@ function terrainMeadow(flat) {
     return base+(ridge+side-valley)*lawn*(1-smooth(-7,-2.2,e));
   });
   return {field,edge,distance,points};
+}
+
+// Leon, 14 Dec: a safe lookout, a deliberate shortcut and a walk home.
+// The north saddle unites both rims with the floor. Keep the floor above sea.
+function terrainCanyon() {
+  const edge=terrainEdge;
+  const points=new T.CatmullRomCurve3([[-6,8],[-5,4],[-5.7,0],[-6,-6],
+    [-5,-10],[-2.5,-11],[0,-9],[.6,-4],[0,0],[-1.3,3]].map(([x,z])=>new T.Vector3(x,0,z))).getPoints(84);
+  const ledge={x:-4.25,z:3,end:-1.3};
+  function distance(x,z) {
+    let d=segD(x,z,-5,4,ledge.x,ledge.z);
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i];
+      if(Math.abs(z-a.z)<d+1) d=Math.min(d,segD(x,z,a.x,a.z,b.x,b.z));
+    }
+    return d;
+  }
+  function wall(x,z) {
+    return Math.abs(x)-(x<0?3.2+.22*Math.sin((z-3)*.65):3.6+.55*Math.sin(z*.56));
+  }
+  function face(x,z) {return z>-9.5 && Math.abs(wall(x,z))<.55;}
+  const field=terrainField(-22,-22,176,176,.25,(x,z)=>{
+    const e=edge(x,z), rim=smooth(-10,-1,z)*smooth(-.32,.32,wall(x,z));
+    const top=x<0?4.3:5.7+.6*Math.sin(z*.54);
+    return .72-1.6*smooth(-2.2,1.3,e)+(1-smooth(-5,-2.2,e))*
+      (rim*top+.13*Math.cos(x*1.1)*Math.sin(z*.73));
+  });
+  // Reject the whole swept footprint, including sideways motion and obstacle
+  // pushes. Only the authored jump may cross this band, in one direction.
+  function clear(x,z,u,v) {
+    const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.12));
+    for(let i=1;i<=n;i++) {
+      const a=x+(u-x)*i/n,b=z+(v-z)*i/n;
+      if(edge(a,b)>-.55 || (b>-9.5 && Math.abs(wall(a,b))<.82)) return false;
+      const h=field.at(a,b);
+      for(let j=-1;j<=1;j+=2)
+        if(Math.abs(field.at(a+j*.32,b)-h)>.34 || Math.abs(field.at(a,b+j*.32)-h)>.34) return false;
+    }
+    return true;
+  }
+  return {field,edge,points,distance,face,clear,ledge};
 }

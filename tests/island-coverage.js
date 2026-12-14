@@ -84,7 +84,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -121,7 +121,62 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='terrain' ? `
+const test = process.argv[3]==='canyon' ? `
+const lab=window.__farmTest.terrain, {field,clear,ledge}=lab.meadow;
+const foot=pip.position, dogFoot=dog.g.position;
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(fpsCap,60);
+lab.tick(.02);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert(Math.abs(cam.rotation.x+CURVE_ALT.pitch*Math.PI/180)<.001);
+function advance(n,dt=.02){
+ for(let i=0;i<n;i++) lab.tick(dt);
+}
+lab.leap.onclick(); advance(50);assert.equal(foot.x,-6);
+lab.play.onclick();advance(770);
+console.log('Walk',foot,dogFoot);
+assert(foot.distanceTo(new T.Vector3(ledge.end,field.at(ledge.end,3),3))<.13);
+assert(foot.distanceTo(dogFoot)<1.3);
+for(const side of [-1,1]) for(let z=-6;z<10;z+=.25) {
+ assert(!clear(0,z,side*6,z));assert(!clear(side*6,z,0,z+.55));
+}
+lab.home();
+lab.goal.set(-4.25,0,3);advance(130);
+assert.equal(lab.leap.style.display,'grid');
+lab.held.add('d');advance(45,.05);lab.held.clear();
+assert(foot.x<-3.95 && foot.y>4.7);
+lab.goal.set(0,0,3);advance(90);
+assert(foot.x<-3.95);
+lab.leap.onclick();lab.leap.onclick();
+let high=0;
+for(let i=0;i<120;i++){
+ lab.tick(.02);high=Math.max(high,foot.y);
+ for(const v of [foot,dogFoot]) assert(v.y>=field.at(v.x,v.z)-.001);
+}
+console.log('Jump',foot,dogFoot);
+assert(high>5.2 && Math.abs(foot.x-ledge.end)<.01 && dogFoot.x>-2.7);
+assert.equal(dogFoot.y,field.at(dogFoot.x,dogFoot.z));
+assert(foot.distanceTo(dogFoot)>.6);
+lab.goal.set(-5.1,0,3);advance(45);
+assert(foot.x>-2.6);
+lab.leap.onclick();lab.held.add('a');advance(55,.05);lab.held.clear();
+assert(foot.x>-2.6 && foot.y<1);
+lab.home();lab.held.add('d');lab.held.add('w');advance(65,.05);lab.held.clear();
+assert(foot.x<-3.6 && foot.y>3);
+for(const dt of [.05,1/60,1/120]){
+ lab.home();lab.goal.set(-5.1,0,3);advance(Math.ceil(3/dt),dt);
+ lab.leap.onclick(); advance(Math.ceil(2.6/dt),dt);
+ assert.equal(foot.x,ledge.end);
+ assert(dogFoot.x>-2.7 && dogFoot.y===field.at(dogFoot.x,dogFoot.z));
+ lab.goal.set(0,0,-10.8);advance(Math.ceil(5/dt),dt);
+ lab.goal.set(-5,0,-10.8);advance(Math.ceil(2/dt),dt);
+ lab.goal.set(-5,0,3);advance(Math.ceil(6/dt),dt);
+ assert(foot.y>4.7 && foot.z>2.9);
+}
+lab.skyBtn.onclick();lab.nearBtn.onclick();advance(30);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+console.log('Canyon passed',requestedLevel);
+` : process.argv[3]==='terrain' ? `
 const lab=window.__farmTest.terrain;
 assert(started && lab);
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);
