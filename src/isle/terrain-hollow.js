@@ -75,9 +75,11 @@ function terrainHollow(cx,front){
         .multiplyScalar(.86+.09*Math.sin(x*2+z)+.18*hash(i,55));
       colors.push(paint.r,paint.g,paint.b);
     }
-    for(let i=0;i<ix.length;i+=3){
+    // Keep both triangles of each boundary cell, including the front row.
+    for(let i=0;i<ix.length;i+=6){
       const x=pos.getX(ix[i]),z=pos.getZ(ix[i]);
-      if(z<=-6.75 && z>=-15.5 && x>=-4 && x<=8.25) faces.push(ix[i],ix[i+1],ix[i+2]);
+      if(z<=-6.75 && z>=-15.5 && x>=-4 && x<8.25)
+        for(let j=0;j<6;j++) faces.push(ix[i+j]);
     }
     geo.setIndex(faces);geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
     const roof=new T.Mesh(geo,islandTint('grass',{vertexColors:true}));scene.add(roof);
@@ -103,12 +105,28 @@ function terrainHollow(cx,front){
     const flagY=top.at(cx,-10.65);
     add(lid,new T.CylinderGeometry(.047,.064,1.94,8).translate(cx,flagY+.96,-10.65),'#885334','wood');
     add(lid,new T.SphereGeometry(.09,8,6).translate(cx,flagY+1.94,-10.65),'#f8bb43','brass');
-    for(let j=0;j<8;j++) add(lid,new T.BoxGeometry(.111,.57-.058*j,.052)
-      .translate(cx+.08+j*.102,flagY+1.53,-10.65+.08*Math.sin(j*.72)),j<2?'#ffcd55':'#f26338','cloth');
-    // Keep this overhang below the walkable crown.
+    const pennant=new T.PlaneGeometry(1,1,16,1),cloth=pennant.attributes.position;
+    for(let i=0;i<cloth.count;i++){
+      const t=cloth.getX(i)+.5;
+      cloth.setXYZ(i,cx+.85*t,flagY+1.53+cloth.getY(i)*.56*(1-t)+.053*Math.sin(t*5),
+        -10.65+.08*Math.sin(t*6));
+    }
+    add(lid,pennant,'#f25931','cloth');
+    add(lid,new T.BoxGeometry(.115,.54,.04).translate(cx+.067,flagY+1.55,-10.62),'#ffcd55','cloth');
+    // Seal the front edge to the lintel without cutting into the walkway.
+    // The full skirt fades with the roof, leaving the passage clear inside.
+    const skirt=new T.PlaneGeometry(8,1,32,1),rim=skirt.attributes.position;
+    for(let i=0;i<rim.count;i++){
+      const x=2+rim.getX(i);
+      rim.setXYZ(i,x,rim.getY(i)>0?top.at(x,-6.5)+.01:2.87,-6.5);
+    }
+    add(lid,skirt,'#92624b');
+    for(let i=-4;i<=4;i++){
+      const x=i*.86;
+      rock(lid,x,3.54,.95,.89,.73,.68,i%2?'#966b52':'#a77b54');
+      rock(lid,x,4.01,1.08,.72,.24,.63,i%2?'#90b549':'#85ab43','grass');
+    }
     rock(lid,.08,3.38,.67,1.93,.62,.94,'#826153');
-    for(let i=-1;i<=1;i++)
-      rock(lid,i*1.14,3.85,1.18,.98,.79,.78,i?'#886656':'#987565');
     for(const sign of [-1,1]){
       for(let j=0;j<3;j++)
         rock(walls,sign*1.52,.85+j*.76,.69,.52,.65,.82,['#604956','#785767','#936e58'][j]);
