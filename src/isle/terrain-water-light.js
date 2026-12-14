@@ -102,12 +102,11 @@ function terrainWaterLight(bank,level,impacts,backdrop){
         const metal='#include <metalnessmap_fragment>',ao='#include <aomap_fragment>';
         sh.fragmentShader=v+'uniform vec3 uWaterTint;\n'+islandPatch(sh.fragmentShader,metal,metal+`
           float damp=vWaterContact.x*(1.-${mixed?'uFinishFilm':'uRainFilm'}.x);
-          diffuseColor.rgb*=1.-damp*${mixed?'vAbsorb':'vBank.z'};
-          roughnessFactor=max(.14,roughnessFactor-damp*${mixed?'vCoat.w':'vBank.y'});
+          ${stoneFilm('damp',mixed?'vec3(1.-vAbsorb)':'vec3(1.-vBank.z)',
+            mixed?'max(.14,roughnessFactor-vCoat.w)':'max(.14,roughnessFactor-vBank.y)')}
         `);
         sh.fragmentShader=islandPatch(sh.fragmentShader,ao,ao+`
-          reflectedLight.indirectDiffuse+=uWaterTint*diffuseColor.rgb*vWaterContact.y*
-            (.18+.62*uIslandLight.x);
+          ${stoneBounce('uWaterTint','vWaterContact.y','.18+.62*uIslandLight.x','reflectedLight.indirectDiffuse')}
         `);
       };
     }

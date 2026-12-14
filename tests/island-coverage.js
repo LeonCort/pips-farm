@@ -73,7 +73,7 @@ const C = {
       constructor() {
         return Object.assign(element(), {
           shadowMap: {},
-          capabilities: { getMaxAnisotropy: () => 4 },
+          capabilities: { isWebGL2:true, getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
           render: (scene,camera) => camera.updateMatrixWorld(),
@@ -254,6 +254,74 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
      assert(uv.toArray().every(n=>n>0 && n<1));
    }
    lab.view.onclick();advance(1);assert.equal(shadow.camera.right,24);
+ }
+ // Check the actual geometry received by the renderer. The original must
+ // remain available to picking after every frame, even a failed render.
+ {
+   const land=lab.scene.children.find(o=>o.geometry?.attributes.bankFilm);
+   const full=land.geometry, source=full.index, render=renderer.render;
+   const sea=lab.scene.children.find(o=>o.name==='Ocean');
+   const meshes=[land,sea,m.riverMesh], originals=meshes.map(o=>o.geometry);
+   const total=originals.reduce((n,g)=>n+g.index.count,0);
+   let count=0, last;
+   stand(0,5.25);
+   renderer.render=(s,c)=>{
+     const g=land.geometry;
+     assert.notEqual(g,full);
+     assert.equal(g.attributes.position,full.attributes.position);
+     assert.equal(g.attributes.waterContact,full.attributes.waterContact);
+     assert.equal(g.groups.length,full.groups.length);
+     let start=0;
+     for(let i=0;i<g.groups.length;i++){
+       const group=g.groups[i];
+       assert.equal(group.start,start);assert.equal(group.count%3,0);
+       assert.equal(group.materialIndex,full.groups[i].materialIndex);
+       start+=group.count;
+     }
+     assert.equal(start,g.drawRange.count);
+     count=meshes.reduce((n,o)=>n+o.geometry.drawRange.count,0);
+     last=g;render(s,c);
+   };
+   advance(1);
+   assert(count>0 && count<total);
+   console.log('Northwest surface triangles',requestedLevel,total/3,count/3);
+   const version=last.index.version;
+   advance(1);assert.equal(last.index.version,version);
+   renderer.render=()=>{throw Error('test interrupted draw');};
+   assert.throws(()=>advance(1),/test interrupted draw/);
+   for(let i=0;i<meshes.length;i++) assert.equal(meshes[i].geometry,originals[i]);
+   assert.equal(full.index,source);
+   renderer.render=()=>assert.equal(land.geometry,full);
+   lab.view.onclick();advance(1);lab.view.onclick();
+   renderer.render=render;
+ }
+ // A camera tile and a shadow-only tile in separate finish groups.
+ // Tall corners and the third vertex of a straddling triangle count too.
+ {
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute([
+     0,0,0, 1,0,0, 1,12,0, 30,0,0, 31,0,0, 30,1,1
+   ],3));
+   g.setIndex([0,1,2,3,4,5]);g.addGroup(0,3,2);g.addGroup(3,3,1);
+   const visible=islandTiles(g,true), no={intersectsBox:()=>false};
+   const near={intersectsBox:b=>b.max.y>10}, far={intersectsBox:b=>b.min.x>=25};
+   assert.equal(visible(no).drawRange.count,0);
+   assert.equal(visible(near,far).drawRange.count,6);
+   const view=visible(far);
+   assert.deepEqual(view.groups,[{start:0,count:0,materialIndex:2},{start:0,count:3,materialIndex:1}]);
+   assert.deepEqual(Array.from(view.index.array.slice(0,3)),[3,4,5]);
+   assert.equal(visible(no).drawRange.count,0);
+   const editable=g.toNonIndexed();editable.clearGroups();
+   const campaign=islandTiles(editable);
+   const v=campaign(far);assert.equal(v.drawRange.count,3);
+   editable.attributes.position.setY(3,2);
+   assert.equal(v.attributes.position.getY(3),2);
+   const light=new T.DirectionalLight(), follow=sunTracker(light);
+   for(const h of [0,2]){
+     follow(new T.Vector3(12,h,-7),new T.Vector3(-3,10,5));
+     assert.deepEqual(light.position.toArray(),[9,10,-2]);
+     assert.deepEqual(light.target.position.toArray(),[12,h,-7]);
+   }
  }
  const north=new T.Vector3(-3.4,2,.24),south=new T.Vector3(-3.4,2,5.25);
  // Project the curved far bank into the actual camera, then exercise the

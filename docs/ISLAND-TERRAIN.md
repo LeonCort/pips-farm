@@ -172,3 +172,67 @@ plus height clearance. Return to local coverage when walking. Reuse the same
 Check `&start=east`, `&start=west` and the southern trail in daylight.
 Switch to overview and back, then toggle rain. Look at nearby cast shadows
 and the direction of light on faces. Verify coverage again when resizing.
+
+## Rendering audit and shared paths
+
+The lab starts from a fresh state in `src/isle/start.js` and runs its own
+input, weather and camera loop. It does not enter the campaign frame loop.
+Share the rendering work below that boundary. Keep travel, unlocks, camera
+starts and the local rain switch in the lab.
+
+| System | Existing implementation | Shared behavior and remaining differences |
+| --- | --- | --- |
+| Sun | `engine/scene.js`, `engine/loop-end.js` | `sunTracker` moves the light and its target. Farm, Zoo and Island keep the solar arc's absolute altitude and the curve camera's forward shift. Northwest opts into a texel-aligned window and supplies its overview bounds. |
+| Sky and rain | `isle/foundation.js` | Both loops publish direction, tint, zenith and horizon through `islandSkyInputs` and use `islandWeather` for the wet film. The campaign owns time, drying, seasons and indoor state. The lab selects dry or rainy conditions. |
+| Contact and bounce | `isle/stone.js` | `stoneFilm` and `stoneBounce` generate the shared finish response. The grotto samples a draining pool per pixel and retains its emissive contribution. Fixed outdoor banks bake proximity and facing per vertex and use indirect diffuse light. |
+| Water shapes | `engine/sea.js`, `isle/terrain-water-light.js` | The ocean uses the editable shore texture and lagoon mask. Rivers use signed channel distances, impact points and curtain opacity. Keep these shape inputs separate. Both use the Island finish and pigment resources. |
+| Visibility | `isle/cinema.js` | `islandTiles` and `islandTilePass` serve both the campaign and Northwest. Keep this adapter in Island while it depends on Island rendering rules. |
+
+### Using the visibility pass
+
+Use the default path for editable non-indexed campaign surfaces. Their live
+vertex attributes stay shared. Keep their height envelope conservative while
+land rises. Only opt fixed, world-aligned surfaces into the indexed path.
+It bins triangles into 6 m cells while preserving material groups. The bounds
+include all three corners and a fixed vertical offset. Rebuild the pass if
+positions, topology, group membership or the offset changes. Rotated or
+scaled objects must first bake their transforms.
+
+Northwest passes the ground, ocean and river together. Evaluate the camera
+after it moves, include the light frustum for shadow casters, and account for
+world curvature in both views. Upload indices only when tile membership
+changes. Restore the original geometries even when drawing throws. Overview
+uses the complete meshes. Unsupported 32-bit indices skip filtering.
+Do not use the filtered view for picking, navigation or collision.
+
+### Reproducing the comparison
+
+Open `isle.html?terrain=northwest&start=river&quality=ultra&nolog=1`.
+Append `&tiles=off` for the unfiltered reference. Repeat with Low, Full and
+`&start=east`. Check the shadow at the tree, the river edges, cliff and
+cave opening. Turn overview on and off, then walk between tiles.
+
+Chromium, 390 × 690, one frozen scene per comparison. Read the canvas after
+each render without advancing simulation time. Counts come from Three's
+renderer.info.render and exclude separate shadow-map costs.
+
+| View | Tier | Unfiltered triangles | Filtered triangles | Calls in both | Changed pixels |
+| --- | --- | ---: | ---: | ---: | ---: |
+| River | Low | 393,359 | 150,247 | 55 | 0 |
+| River | Full | 471,342 | 343,460 | 62 | 0 |
+| River | Ultra | 583,641 | 455,759 | 62 | 0 |
+| Eastern ford | Ultra | 574,783 | 447,535 | 61 | 0 |
+
+These are submission counts for the compact 64 m scene. Measure frame times,
+index upload cost, battery use and sustained movement on physical tablets
+before inferring a frame-rate improvement or scaling to the 96 m target.
+
+### Remaining engine dependencies
+
+The strict name scans for Farm and Island still flag the same names as the
+pre-convergence branch. Zoo passes. The scanner finds local names such as
+`goal` in Pip's pose and `keyOf` in the batcher as well as real game hooks
+such as `camCut`, `seaLagoon` and `radioMood`. Audit scope before converting
+optional callbacks to explicit engine inputs. Avoid adding local names to
+the engine contract. No changes to the contract or gameplay are required
+for the rendering paths above.

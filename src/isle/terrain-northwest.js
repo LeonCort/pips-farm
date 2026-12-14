@@ -59,7 +59,7 @@ function northwestMap(){
     g.setIndex(ix);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const river=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity:.72,side:T.DoubleSide}));
     if(m.optics) m.optics.surface(river,'river');
-    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);
+    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);m.riverMesh=river;
     const bridge=terrainBridge(2.025),deck=bridge.build(scene).mesh;
     deck.scale.x=2.7/bridge.end;deck.position.set(mid,0,28);deck.visible=false;
     m.eastDeck=deck;

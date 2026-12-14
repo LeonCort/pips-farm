@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214171351">
+<meta name="app-ver" content="20261214173216">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1961,6 +1961,37 @@ const HERE_SHADOW = 640;
 sc.add(new T.HemisphereLight(0xc4d6f2, 0xa8a070, 0.6));
 const sun = new T.DirectionalLight(0xffd6a0, 1.05); sun.position.set(-11, 9, 7.5); sun.castShadow = true; sun.shadow.mapSize.set(HERE_SHADOW, HERE_SHADOW);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun); sc.add(sun.target);
+// The campaign supplies a changing solar offset with an absolute altitude.
+// A local scene can specify a fixed direction and a square shadow window.
+// Both move the existing directional light and target as a pair.
+function sunTracker(light,windowRadius=0){
+  const camera=light.shadow.camera, target=light.target.position;
+  const direction=new T.Vector3(), right=new T.Vector3(), up=new T.Vector3();
+  return function follow(focus,offset,half=windowRadius){
+    target.copy(focus);
+    if(!half){
+      light.position.set(target.x+offset.x,offset.y,target.z+offset.z);
+      return;
+    }
+    const distance=half+12;
+    if(camera.right!==half || camera.far!==distance*2){
+      Object.assign(camera,{left:-half,right:half,top:half,bottom:-half,far:distance*2});
+      camera.updateProjectionMatrix();
+    }
+    // Snap only perpendicular to the sun. Sub-texel motion leaves the grid stable.
+    direction.copy(offset).normalize();
+    right.crossVectors(camera.up,direction).normalize();
+    up.crossVectors(direction,right);
+    const step=2*half/light.shadow.mapSize.x;
+    const x=focus.dot(right),y=focus.dot(up);
+    target.addScaledVector(right,Math.round(x/step)*step-x);
+    target.addScaledVector(up,Math.round(y/step)*step-y);
+    light.position.copy(target).addScaledVector(direction,distance);
+    light.target.updateMatrixWorld();
+  };
+}
+const followSun=sunTracker(sun);
+
 const sky = new T.Mesh(new T.SphereGeometry(150, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new T.Color('#7db7dd') }, hor: { value: new T.Color('#ffe2c4') } }, vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 vD; uniform vec3 top; uniform vec3 hor; void main(){ float y = max(normalize(vD).y, 0.0); gl_FragColor = vec4(mix(hor, top, pow(y, 0.55)), 1.0); }' })); sc.add(sky);
 
 /* ground: a flat plateau that drops to the sea at the edges.
@@ -2226,14 +2257,17 @@ const islandStudio={
   uCampFlame:{value:new T.Vector3()},
   uEvening:{value:new T.Vector4()}
 };
+function islandSkyInputs(direction,tint,zenith,horizon){
+  islandStudio.uKeyDir.value.copy(direction).normalize();
+  islandStudio.uKeyTint.value.copy(tint);
+  islandStudio.uZenith.value.copy(zenith);
+  islandStudio.uHorizon.value.copy(horizon);
+}
 function islandLightStep(day,outside) {
   if(!islandFinish.lighting && !islandFinish.surfaces) return;
   if(islandCoats) islandWeather(outside && !gfxLow ? wet : 0, !gfxLow);
   const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
-  islandStudio.uKeyDir.value.copy(SUN_OFF).normalize();
-  islandStudio.uKeyTint.value.copy(sun.color);
-  islandStudio.uZenith.value.copy(sky.material.uniforms.top.value);
-  islandStudio.uHorizon.value.copy(sky.material.uniforms.hor.value);
+  islandSkyInputs(SUN_OFF,sun.color,sky.material.uniforms.top.value,sky.material.uniforms.hor.value);
   islandStudio.uEvening.value.set(dusk,nightAmt,campLit()?gfxLv:0,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
   if(!islandFinish.lighting || !outside) return;
   // A warm key with cooler fill. Weather already attenuates day.
@@ -19051,58 +19085,103 @@ function riseCut() {
   if (RFX.k <= 0) return null; const e = RFX.k * RFX.k * (3 - 2 * RFX.k), p = pip.position;
   RFX.cv.set(p.x + (RFX.ax - p.x) * 0.3 * e, 0, p.z + (RFX.az - p.z) * 0.3 * e); RFX.cv.zoom = 1 + 0.22 * e; return RFX.cv;
 }
-/* Patches the r128 point-light loop in lights_fragment_begin for Island only.
-   Island exterior light and terrain. Keep the game simulation's non-indexed
-   geometry for sculpting, seasonal paints and expansion. Only the render view
-   has an index. It shares the live attributes, even while a square rises. */
-function islandTiles(source) {
-  const pos=source.attributes.position, bins=new Map(), size=10;
-  for(let i=0;i<pos.count;i+=3) {
-    const x=Math.floor(pos.getX(i)/size)*size, z=Math.floor(pos.getZ(i)/size)*size;
-    const id=x*10000+z;
-    let bin=bins.get(id);
-    if(!bin) {
-      bin={box:new T.Box3(new T.Vector3(x-2,-4,z-2),new T.Vector3(x+size+2,4,z+size+2)),ids:[]};
-      bins.set(id,bin);
+// One render index per surface. Editable campaign triangles keep their live
+// attributes and height envelope. Fixed terrain can use tighter bounds and
+// indexed material groups. Neither path changes the raycast or simulation mesh.
+function islandTiles(source, fixed=false, yOffset=0) {
+  const pos=source.attributes.position, ids=source.index && source.index.array;
+  const count=ids ? ids.length : pos.count, size=fixed?6:10;
+  const groups=source.groups.length ? source.groups : [{start:0,count,materialIndex:0}];
+  const bins=new Map(), point=new T.Vector3();
+  for(let j=0;j<groups.length;j++){
+    const group=groups[j];
+    for(let i=group.start;i<group.start+group.count;i+=3){
+      const k=ids?ids[i]:i;
+      const x=Math.floor(pos.getX(k)/size)*size, z=Math.floor(pos.getZ(k)/size)*size;
+      const id=x*10000+z;
+      let bin=bins.get(id);
+      if(!bin){
+        const box=fixed?new T.Box3():new T.Box3(new T.Vector3(x-2,-5,z-2),new T.Vector3(x+size+2,4,z+size+2));
+        bin={box,parts:[],seen:false};bins.set(id,bin);
+      }
+      const part=bin.parts[j] || (bin.parts[j]=[]);
+      for(let t=i;t<i+3;t++){
+        const v=ids?ids[t]:t;
+        part.push(v);
+        if(fixed) bin.box.expandByPoint(point.fromBufferAttribute(pos,v));
+      }
     }
-    bin.ids.push(i,i+1,i+2);
   }
-  const geo=new T.BufferGeometry(), index=new T.BufferAttribute(new Uint32Array(pos.count),1);
-  index.setUsage(T.DynamicDrawUsage);
-  geo.setIndex(index);
+  const geo=new T.BufferGeometry(), Index=ids?ids.constructor:Uint32Array;
+  const index=new T.BufferAttribute(new Index(count),1).setUsage(T.DynamicDrawUsage);
+  geo.setIndex(index);geo.setDrawRange(0,0);
   for(const name in source.attributes) geo.setAttribute(name,source.attributes[name]);
-  for(const b of bins.values()) b.ids=new Uint32Array(b.ids);
-  return frustum=>{
+  for(const g of source.groups) geo.addGroup(0,0,g.materialIndex);
+  const tiles=Array.from(bins.values());
+  for(const b of tiles){
+    b.bottom=b.box.min.y+yOffset; b.top=b.box.max.y+yOffset;
+    b.parts=b.parts.map(part=>new Index(part));
+  }
+  return (frustum,shadow)=>{
     const o=CURVE.u.origin.value;
     let changed=false;
-    for(const b of bins.values()) {
+    for(const b of tiles){
       const {min:a,max:c}=b.box;
-      // Bound the entire bent tile, including the nearest point inside it.
-      a.y=-5-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
-      c.y=4-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const seen=frustum.intersectsBox(b.box);
-      if(seen!==b.seen) { b.seen=seen; changed=true; }
+      // The farthest vertex bounds the drop. The nearest point bounds the crest.
+      a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
+      c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
+      const seen=frustum.intersectsBox(b.box) || !!(shadow && shadow.intersectsBox(b.box));
+      if(seen!==b.seen){b.seen=seen;changed=true;}
     }
-    if(changed) {
+    if(changed){
       let n=0;
-      for(const b of bins.values()) if(b.seen) { index.array.set(b.ids,n); n+=b.ids.length; }
+      for(let j=0;j<groups.length;j++){
+        const start=n;
+        for(const b of tiles){
+          const part=b.parts[j];
+          if(b.seen && part){index.array.set(part,n);n+=part.length;}
+        }
+        if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
+      }
       geo.setDrawRange(0,n);
-      if(n) { index.updateRange.count=n; index.needsUpdate=true; }
+      if(n){index.updateRange.count=n;index.needsUpdate=true;}
     }
     return geo;
   };
 }
-function islandRenderSetup() {
-  const draw=fxFrame, tiles=new WeakMap(), frustum=new T.Frustum(), vp=new T.Matrix4();
-  function visible(g) {
-    if(g.index || g.attributes.position.count<60000 ||
-       (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('OES_element_index_uint'))) return g;
-    if(!tiles.has(g)) tiles.set(g,islandTiles(g));
-    return tiles.get(g)(frustum);
-  }
-  fxFrame=function(dt) {
+
+// Fixed surfaces must be world-aligned. Only a vertical offset is supported.
+// A shadow pass can still need ground behind the camera. Include those tiles.
+function islandTilePass(meshes,draw,fixed=false){
+  const tiles=new WeakMap(), frustum=new T.Frustum(), vp=new T.Matrix4(), originals=[];
+  return function render(dt,light){
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    let shadow=null;
+    if(light && light.castShadow){
+      light.updateMatrixWorld();light.target.updateMatrixWorld();
+      light.shadow.updateMatrices(light);shadow=light.shadow.getFrustum();
+    }
+    try {
+      for(let i=0;i<meshes.length;i++){
+        const mesh=meshes[i], g=mesh.geometry;
+        originals[i]=g;
+        if(!fixed && (g.index || g.attributes.position.count<60000)) continue;
+        if((!g.index || g.index.array instanceof Uint32Array) && !renderer.capabilities.isWebGL2 &&
+           !renderer.extensions.has('OES_element_index_uint')) continue;
+        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y));
+        mesh.geometry=tiles.get(g)(frustum,mesh.castShadow?shadow:null);
+      }
+      draw(dt,frustum);
+    } finally {
+      for(let i=0;i<originals.length;i++) meshes[i].geometry=originals[i];
+      originals.length=0;
+    }
+  };
+}
+function islandRenderSetup() {
+  const draw=fxFrame;
+  fxFrame=islandTilePass([ground,water],(dt,frustum)=>{
     // Use this frame's camera, including look-ahead. Keep snowy roofs and the bent shore in bounds.
     const a=snxBounds.min, b=snxBounds.max;
     if(a.x<=b.x) {
@@ -19110,12 +19189,8 @@ function islandRenderSetup() {
       b.y=32;
     }
     SNX.u.uSnow.value=(!inCave && a.x<=b.x && frustum.intersectsBox(snxBounds)) ? 1 : 0;
-    const land=ground.geometry, sea=water.geometry;
-    try {
-      ground.geometry=visible(land); water.geometry=visible(sea);
-      draw(dt);
-    } finally { ground.geometry=land; water.geometry=sea; }
-  };
+    draw(dt);
+  });
   // Render the most expensive opaque backgrounds after the depth buffer
   // contains the props. Keep transparency and the HUD in their normal pass.
   ground.renderOrder=10; water.renderOrder=11; sky.renderOrder=12;
@@ -19905,8 +19980,14 @@ function stonePlace(src,x,y,z,r,gain) {
 }
 /* Diffuse return is strongest on faces turned towards the reflecting surface.
    Preserve cool crystal light even when the soil is warm. */
-function stoneBounce(light, tint, weight) {
-  return 'totalEmissiveRadiance += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+function stoneBounce(light, tint, weight, destination='totalEmissiveRadiance') {
+  return destination+' += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+}
+// Shared contact response. The grotto supplies a live radial film, while
+// outdoor receivers supply a baked bank mask minus the existing rain film.
+function stoneFilm(amount,wetTint,wetRoughness){
+  return `diffuseColor.rgb *= mix(vec3(1.),${wetTint},${amount});
+          roughnessFactor = mix(roughnessFactor,min(${wetRoughness},roughnessFactor),${amount});`;
 }
 function stoneDamp(sh, src) {
   if (!stonePass) return;
@@ -19925,8 +20006,7 @@ function stoneDamp(sh, src) {
           float grain = texture2D(uPigment, vGrotW.xz * .38 + delta.y * .17).g - .5;
           float film = (1. - smoothstep(.02,.85,edge + grain*.4)) *
             (1. - smoothstep(.05,uStoneReach,delta.y + grain*.24)) * uStoneGain;
-          diffuseColor.rgb *= mix(vec3(1.),vec3(.58,.71,.77),film);
-          roughnessFactor = mix(roughnessFactor,min(${saturated.toFixed(3)},roughnessFactor),film);
+          ${stoneFilm('film','vec3(.58,.71,.77)',saturated.toFixed(3))}
           stoneReturn = uStoneGain * (1.-smoothstep(.0,1.65,edge)) *
             (1.-smoothstep(.0,uStoneReach*1.6,delta.y)) * (.68 + grain*.25);
         }
@@ -21146,7 +21226,7 @@ function step(dt) {
   seaStep(dt); /* the sea's swell, foam and ripples (sea.js) */
   /* the camera keeps up closely, so it stops with Pip instead of gliding on after the finger lifts */ camFocus.lerp((typeof camCut === 'function' && camCut()) || pip.position, 1 - Math.exp(-dt * 10)); /* camCut: a game may show a far place for a moment (isle gold.js) */ if (inBarn) camFocus.z = Math.min(camFocus.z, BI.z + 0.9); if (inStore) camFocus.z = Math.min(camFocus.z, SI.z + 1.2);
   dressT += ((dressing ? 1 : 0) - dressT) * Math.min(1, dt * 5); const k = (aspect < 1 ? 1.5 : 1.15) * (1 - 0.7 * dressT) * (inBarn ? 1.22 : 1); cam.position.set(camFocus.x, 9.5 * k, camFocus.z + 8.5 * k); cam.lookAt(camFocus.x + (aspect < 1 ? 0 : 0.75) * dressT, 0.55 * dressT, camFocus.z + 0.3 + (aspect < 1 ? 0.55 : -0.1) * dressT);
-  sun.position.set(camFocus.x + SUN_OFF.x, SUN_OFF.y, camFocus.z + SUN_OFF.z); sun.target.position.copy(camFocus); curveFrame(aspect < 1 ? 1.15 : 1, dt); skyFrame(dt);
+  followSun(camFocus,SUN_OFF); curveFrame(aspect < 1 ? 1.15 : 1, dt); skyFrame(dt);
   if (buyCam(dt)) {} else if (window.__camTop) { const c = window.__camTop; cam.position.set(c[0], c[2], c[1] + (c[3] || 0)); cam.lookAt(c[0], 0, c[1]); cam.far = 300; }
   if (ED.on) edRender(dt); else fxFrame(dt);
   $('coins').textContent = fmt(state.coins);
@@ -22810,12 +22890,11 @@ function terrainWaterLight(bank,level,impacts,backdrop){
         const metal='#include <metalnessmap_fragment>',ao='#include <aomap_fragment>';
         sh.fragmentShader=v+'uniform vec3 uWaterTint;\n'+islandPatch(sh.fragmentShader,metal,metal+`
           float damp=vWaterContact.x*(1.-${mixed?'uFinishFilm':'uRainFilm'}.x);
-          diffuseColor.rgb*=1.-damp*${mixed?'vAbsorb':'vBank.z'};
-          roughnessFactor=max(.14,roughnessFactor-damp*${mixed?'vCoat.w':'vBank.y'});
+          ${stoneFilm('damp',mixed?'vec3(1.-vAbsorb)':'vec3(1.-vBank.z)',
+            mixed?'max(.14,roughnessFactor-vCoat.w)':'max(.14,roughnessFactor-vBank.y)')}
         `);
         sh.fragmentShader=islandPatch(sh.fragmentShader,ao,ao+`
-          reflectedLight.indirectDiffuse+=uWaterTint*diffuseColor.rgb*vWaterContact.y*
-            (.18+.62*uIslandLight.x);
+          ${stoneBounce('uWaterTint','vWaterContact.y','.18+.62*uIslandLight.x','reflectedLight.indirectDiffuse')}
         `);
       };
     }
@@ -23498,7 +23577,7 @@ function northwestMap(){
     g.setIndex(ix);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const river=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity:.72,side:T.DoubleSide}));
     if(m.optics) m.optics.surface(river,'river');
-    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);
+    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);m.riverMesh=river;
     const bridge=terrainBridge(2.025),deck=bridge.build(scene).mesh;
     deck.scale.x=2.7/bridge.end;deck.position.set(mid,0,28);deck.visible=false;
     m.eastDeck=deck;
@@ -23971,35 +24050,7 @@ function terrainScene(meadow) {
     meadow.optics.receive(rocks,true);
   }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
-  return {scene,ground,light,fill,obstacles,falls,sight};
-}
-
-// Keep the walking view detailed as a map grows. Snap the shadow centre in
-// the sun's coordinate system so a slow walk doesn't slide the texel grid.
-function terrainSunWindow(light,world){
-  const camera=light.shadow.camera, sun=light.position.clone().normalize();
-  const right=new T.Vector3().crossVectors(camera.up,sun).normalize();
-  const up=new T.Vector3().crossVectors(sun,right);
-  const target=light.target.position, centre=new T.Vector3();
-  const radius=camera.right, axes=[right,up];
-  return function track(focus,overview){
-    const half=overview ? Math.ceil(Math.SQRT2*world.span)+6 : radius;
-    const step=2*half/light.shadow.mapSize.x;
-    const distance=half+12;
-    if(camera.right!==half || camera.far!==distance*2){
-      Object.assign(camera,{left:-half,right:half,top:half,bottom:-half,far:distance*2});
-      camera.updateProjectionMatrix();
-    }
-    if(overview) centre.set(world.mid,2,world.mid);
-    else centre.copy(focus);
-    target.copy(centre);
-    for(const axis of axes){
-      const v=centre.dot(axis);
-      target.addScaledVector(axis,Math.round(v/step)*step-v);
-    }
-    light.position.copy(target).addScaledVector(sun,distance);
-    light.target.updateMatrixWorld();
-  };
+  return {scene,ground,sea,light,fill,obstacles,falls,sight};
 }
 
 function terrainLab() {
@@ -24021,8 +24072,11 @@ function terrainLab() {
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
-  let {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
-  const trackSun=world && !gfxLow ? terrainSunWindow(light,world) : null;
+  let {scene,ground,sea,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
+  const sunlight=light.position.clone();
+  const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
+  const mapRadius=world && Math.ceil(Math.SQRT2*world.span)+6;
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
   const east=[0,1,0,-1], south=[1,0,-1,0];
@@ -24117,10 +24171,7 @@ function terrainLab() {
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
     scene.background.copy(scene.fog.color);
-    islandStudio.uKeyDir.value.copy(light.position).sub(light.target.position).normalize();
-    islandStudio.uKeyTint.value.copy(light.color);
-    islandStudio.uZenith.value.copy(fill.color);
-    islandStudio.uHorizon.value.copy(scene.fog.color);
+    islandSkyInputs(sunlight,light.color,fill.color,scene.fog.color);
     cinema.light.value.set(rain ? .4:1,0,0,+!gfxLow);
   }
   weather();
@@ -24304,9 +24355,18 @@ function terrainLab() {
   if(leap) {leap.style.display='none';leap.className='ledgeJump';}
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
+  function drawScene(){
+    if(sight) sight.draw();else renderer.render(scene,cam);
+  }
+  const tiles=world && params.get('tiles')!=='off' ?
+    islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
+  function drawLab(){
+    if(tiles && !wide) tiles(0,light);
+    else drawScene();
+  }
   // A review capture uses the real render buffer without the page controls.
   if(params.has('capture')) control('Spara bild','<path d="M4 10H10L12 6H20L22 10H28V26H4Z"/><circle cx="16" cy="18" r="5"/>',()=>{
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    drawLab();
     const link=document.createElement('a'); link.href=canvas.toDataURL('image/png');
     link.download=flat?'Island-Flat.png':'Island-Hills.png'; link.click();
   });
@@ -24624,7 +24684,10 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
-    if(trackSun) trackSun(focus,wide || (vista && !terraces.below(p)));
+    if(trackSun){
+      if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
+      else trackSun(focus,sunlight);
+    }
     if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
@@ -24647,7 +24710,7 @@ function terrainLab() {
       }
       showerGeo.attributes.position.needsUpdate=true;
     }
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    drawLab();
   }
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {
