@@ -871,7 +871,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214164210">
+<meta name="app-ver" content="20261214173216">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1961,6 +1961,37 @@ const HERE_SHADOW = 640;
 sc.add(new T.HemisphereLight(0xc4d6f2, 0xa8a070, 0.6));
 const sun = new T.DirectionalLight(0xffd6a0, 1.05); sun.position.set(-11, 9, 7.5); sun.castShadow = true; sun.shadow.mapSize.set(HERE_SHADOW, HERE_SHADOW);
 Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 12, bottom: -12, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; sc.add(sun); sc.add(sun.target);
+// The campaign supplies a changing solar offset with an absolute altitude.
+// A local scene can specify a fixed direction and a square shadow window.
+// Both move the existing directional light and target as a pair.
+function sunTracker(light,windowRadius=0){
+  const camera=light.shadow.camera, target=light.target.position;
+  const direction=new T.Vector3(), right=new T.Vector3(), up=new T.Vector3();
+  return function follow(focus,offset,half=windowRadius){
+    target.copy(focus);
+    if(!half){
+      light.position.set(target.x+offset.x,offset.y,target.z+offset.z);
+      return;
+    }
+    const distance=half+12;
+    if(camera.right!==half || camera.far!==distance*2){
+      Object.assign(camera,{left:-half,right:half,top:half,bottom:-half,far:distance*2});
+      camera.updateProjectionMatrix();
+    }
+    // Snap only perpendicular to the sun. Sub-texel motion leaves the grid stable.
+    direction.copy(offset).normalize();
+    right.crossVectors(camera.up,direction).normalize();
+    up.crossVectors(direction,right);
+    const step=2*half/light.shadow.mapSize.x;
+    const x=focus.dot(right),y=focus.dot(up);
+    target.addScaledVector(right,Math.round(x/step)*step-x);
+    target.addScaledVector(up,Math.round(y/step)*step-y);
+    light.position.copy(target).addScaledVector(direction,distance);
+    light.target.updateMatrixWorld();
+  };
+}
+const followSun=sunTracker(sun);
+
 const sky = new T.Mesh(new T.SphereGeometry(150, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, uniforms: { top: { value: new T.Color('#7db7dd') }, hor: { value: new T.Color('#ffe2c4') } }, vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'varying vec3 vD; uniform vec3 top; uniform vec3 hor; void main(){ float y = max(normalize(vD).y, 0.0); gl_FragColor = vec4(mix(hor, top, pow(y, 0.55)), 1.0); }' })); sc.add(sky);
 
 /* ground: a flat plateau that drops to the sea at the edges.
@@ -2226,14 +2257,17 @@ const islandStudio={
   uCampFlame:{value:new T.Vector3()},
   uEvening:{value:new T.Vector4()}
 };
+function islandSkyInputs(direction,tint,zenith,horizon){
+  islandStudio.uKeyDir.value.copy(direction).normalize();
+  islandStudio.uKeyTint.value.copy(tint);
+  islandStudio.uZenith.value.copy(zenith);
+  islandStudio.uHorizon.value.copy(horizon);
+}
 function islandLightStep(day,outside) {
   if(!islandFinish.lighting && !islandFinish.surfaces) return;
   if(islandCoats) islandWeather(outside && !gfxLow ? wet : 0, !gfxLow);
   const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
-  islandStudio.uKeyDir.value.copy(SUN_OFF).normalize();
-  islandStudio.uKeyTint.value.copy(sun.color);
-  islandStudio.uZenith.value.copy(sky.material.uniforms.top.value);
-  islandStudio.uHorizon.value.copy(sky.material.uniforms.hor.value);
+  islandSkyInputs(SUN_OFF,sun.color,sky.material.uniforms.top.value,sky.material.uniforms.hor.value);
   islandStudio.uEvening.value.set(dusk,nightAmt,campLit()?gfxLv:0,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
   if(!islandFinish.lighting || !outside) return;
   // A warm key with cooler fill. Weather already attenuates day.
@@ -19051,58 +19085,103 @@ function riseCut() {
   if (RFX.k <= 0) return null; const e = RFX.k * RFX.k * (3 - 2 * RFX.k), p = pip.position;
   RFX.cv.set(p.x + (RFX.ax - p.x) * 0.3 * e, 0, p.z + (RFX.az - p.z) * 0.3 * e); RFX.cv.zoom = 1 + 0.22 * e; return RFX.cv;
 }
-/* Patches the r128 point-light loop in lights_fragment_begin for Island only.
-   Island exterior light and terrain. Keep the game simulation's non-indexed
-   geometry for sculpting, seasonal paints and expansion. Only the render view
-   has an index. It shares the live attributes, even while a square rises. */
-function islandTiles(source) {
-  const pos=source.attributes.position, bins=new Map(), size=10;
-  for(let i=0;i<pos.count;i+=3) {
-    const x=Math.floor(pos.getX(i)/size)*size, z=Math.floor(pos.getZ(i)/size)*size;
-    const id=x*10000+z;
-    let bin=bins.get(id);
-    if(!bin) {
-      bin={box:new T.Box3(new T.Vector3(x-2,-4,z-2),new T.Vector3(x+size+2,4,z+size+2)),ids:[]};
-      bins.set(id,bin);
+// One render index per surface. Editable campaign triangles keep their live
+// attributes and height envelope. Fixed terrain can use tighter bounds and
+// indexed material groups. Neither path changes the raycast or simulation mesh.
+function islandTiles(source, fixed=false, yOffset=0) {
+  const pos=source.attributes.position, ids=source.index && source.index.array;
+  const count=ids ? ids.length : pos.count, size=fixed?6:10;
+  const groups=source.groups.length ? source.groups : [{start:0,count,materialIndex:0}];
+  const bins=new Map(), point=new T.Vector3();
+  for(let j=0;j<groups.length;j++){
+    const group=groups[j];
+    for(let i=group.start;i<group.start+group.count;i+=3){
+      const k=ids?ids[i]:i;
+      const x=Math.floor(pos.getX(k)/size)*size, z=Math.floor(pos.getZ(k)/size)*size;
+      const id=x*10000+z;
+      let bin=bins.get(id);
+      if(!bin){
+        const box=fixed?new T.Box3():new T.Box3(new T.Vector3(x-2,-5,z-2),new T.Vector3(x+size+2,4,z+size+2));
+        bin={box,parts:[],seen:false};bins.set(id,bin);
+      }
+      const part=bin.parts[j] || (bin.parts[j]=[]);
+      for(let t=i;t<i+3;t++){
+        const v=ids?ids[t]:t;
+        part.push(v);
+        if(fixed) bin.box.expandByPoint(point.fromBufferAttribute(pos,v));
+      }
     }
-    bin.ids.push(i,i+1,i+2);
   }
-  const geo=new T.BufferGeometry(), index=new T.BufferAttribute(new Uint32Array(pos.count),1);
-  index.setUsage(T.DynamicDrawUsage);
-  geo.setIndex(index);
+  const geo=new T.BufferGeometry(), Index=ids?ids.constructor:Uint32Array;
+  const index=new T.BufferAttribute(new Index(count),1).setUsage(T.DynamicDrawUsage);
+  geo.setIndex(index);geo.setDrawRange(0,0);
   for(const name in source.attributes) geo.setAttribute(name,source.attributes[name]);
-  for(const b of bins.values()) b.ids=new Uint32Array(b.ids);
-  return frustum=>{
+  for(const g of source.groups) geo.addGroup(0,0,g.materialIndex);
+  const tiles=Array.from(bins.values());
+  for(const b of tiles){
+    b.bottom=b.box.min.y+yOffset; b.top=b.box.max.y+yOffset;
+    b.parts=b.parts.map(part=>new Index(part));
+  }
+  return (frustum,shadow)=>{
     const o=CURVE.u.origin.value;
     let changed=false;
-    for(const b of bins.values()) {
+    for(const b of tiles){
       const {min:a,max:c}=b.box;
-      // Bound the entire bent tile, including the nearest point inside it.
-      a.y=-5-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
-      c.y=4-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const seen=frustum.intersectsBox(b.box);
-      if(seen!==b.seen) { b.seen=seen; changed=true; }
+      // The farthest vertex bounds the drop. The nearest point bounds the crest.
+      a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
+      c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
+      const seen=frustum.intersectsBox(b.box) || !!(shadow && shadow.intersectsBox(b.box));
+      if(seen!==b.seen){b.seen=seen;changed=true;}
     }
-    if(changed) {
+    if(changed){
       let n=0;
-      for(const b of bins.values()) if(b.seen) { index.array.set(b.ids,n); n+=b.ids.length; }
+      for(let j=0;j<groups.length;j++){
+        const start=n;
+        for(const b of tiles){
+          const part=b.parts[j];
+          if(b.seen && part){index.array.set(part,n);n+=part.length;}
+        }
+        if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
+      }
       geo.setDrawRange(0,n);
-      if(n) { index.updateRange.count=n; index.needsUpdate=true; }
+      if(n){index.updateRange.count=n;index.needsUpdate=true;}
     }
     return geo;
   };
 }
-function islandRenderSetup() {
-  const draw=fxFrame, tiles=new WeakMap(), frustum=new T.Frustum(), vp=new T.Matrix4();
-  function visible(g) {
-    if(g.index || g.attributes.position.count<60000 ||
-       (!renderer.capabilities.isWebGL2 && !renderer.extensions.has('OES_element_index_uint'))) return g;
-    if(!tiles.has(g)) tiles.set(g,islandTiles(g));
-    return tiles.get(g)(frustum);
-  }
-  fxFrame=function(dt) {
+
+// Fixed surfaces must be world-aligned. Only a vertical offset is supported.
+// A shadow pass can still need ground behind the camera. Include those tiles.
+function islandTilePass(meshes,draw,fixed=false){
+  const tiles=new WeakMap(), frustum=new T.Frustum(), vp=new T.Matrix4(), originals=[];
+  return function render(dt,light){
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    let shadow=null;
+    if(light && light.castShadow){
+      light.updateMatrixWorld();light.target.updateMatrixWorld();
+      light.shadow.updateMatrices(light);shadow=light.shadow.getFrustum();
+    }
+    try {
+      for(let i=0;i<meshes.length;i++){
+        const mesh=meshes[i], g=mesh.geometry;
+        originals[i]=g;
+        if(!fixed && (g.index || g.attributes.position.count<60000)) continue;
+        if((!g.index || g.index.array instanceof Uint32Array) && !renderer.capabilities.isWebGL2 &&
+           !renderer.extensions.has('OES_element_index_uint')) continue;
+        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y));
+        mesh.geometry=tiles.get(g)(frustum,mesh.castShadow?shadow:null);
+      }
+      draw(dt,frustum);
+    } finally {
+      for(let i=0;i<originals.length;i++) meshes[i].geometry=originals[i];
+      originals.length=0;
+    }
+  };
+}
+function islandRenderSetup() {
+  const draw=fxFrame;
+  fxFrame=islandTilePass([ground,water],(dt,frustum)=>{
     // Use this frame's camera, including look-ahead. Keep snowy roofs and the bent shore in bounds.
     const a=snxBounds.min, b=snxBounds.max;
     if(a.x<=b.x) {
@@ -19110,12 +19189,8 @@ function islandRenderSetup() {
       b.y=32;
     }
     SNX.u.uSnow.value=(!inCave && a.x<=b.x && frustum.intersectsBox(snxBounds)) ? 1 : 0;
-    const land=ground.geometry, sea=water.geometry;
-    try {
-      ground.geometry=visible(land); water.geometry=visible(sea);
-      draw(dt);
-    } finally { ground.geometry=land; water.geometry=sea; }
-  };
+    draw(dt);
+  });
   // Render the most expensive opaque backgrounds after the depth buffer
   // contains the props. Keep transparency and the HUD in their normal pass.
   ground.renderOrder=10; water.renderOrder=11; sky.renderOrder=12;
@@ -19905,8 +19980,14 @@ function stonePlace(src,x,y,z,r,gain) {
 }
 /* Diffuse return is strongest on faces turned towards the reflecting surface.
    Preserve cool crystal light even when the soil is warm. */
-function stoneBounce(light, tint, weight) {
-  return 'totalEmissiveRadiance += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+function stoneBounce(light, tint, weight, destination='totalEmissiveRadiance') {
+  return destination+' += diffuseColor.rgb * ('+light+') * ('+tint+') * ('+weight+');';
+}
+// Shared contact response. The grotto supplies a live radial film, while
+// outdoor receivers supply a baked bank mask minus the existing rain film.
+function stoneFilm(amount,wetTint,wetRoughness){
+  return `diffuseColor.rgb *= mix(vec3(1.),${wetTint},${amount});
+          roughnessFactor = mix(roughnessFactor,min(${wetRoughness},roughnessFactor),${amount});`;
 }
 function stoneDamp(sh, src) {
   if (!stonePass) return;
@@ -19925,8 +20006,7 @@ function stoneDamp(sh, src) {
           float grain = texture2D(uPigment, vGrotW.xz * .38 + delta.y * .17).g - .5;
           float film = (1. - smoothstep(.02,.85,edge + grain*.4)) *
             (1. - smoothstep(.05,uStoneReach,delta.y + grain*.24)) * uStoneGain;
-          diffuseColor.rgb *= mix(vec3(1.),vec3(.58,.71,.77),film);
-          roughnessFactor = mix(roughnessFactor,min(${saturated.toFixed(3)},roughnessFactor),film);
+          ${stoneFilm('film','vec3(.58,.71,.77)',saturated.toFixed(3))}
           stoneReturn = uStoneGain * (1.-smoothstep(.0,1.65,edge)) *
             (1.-smoothstep(.0,uStoneReach*1.6,delta.y)) * (.68 + grain*.25);
         }
@@ -21146,7 +21226,7 @@ function step(dt) {
   seaStep(dt); /* the sea's swell, foam and ripples (sea.js) */
   /* the camera keeps up closely, so it stops with Pip instead of gliding on after the finger lifts */ camFocus.lerp((typeof camCut === 'function' && camCut()) || pip.position, 1 - Math.exp(-dt * 10)); /* camCut: a game may show a far place for a moment (isle gold.js) */ if (inBarn) camFocus.z = Math.min(camFocus.z, BI.z + 0.9); if (inStore) camFocus.z = Math.min(camFocus.z, SI.z + 1.2);
   dressT += ((dressing ? 1 : 0) - dressT) * Math.min(1, dt * 5); const k = (aspect < 1 ? 1.5 : 1.15) * (1 - 0.7 * dressT) * (inBarn ? 1.22 : 1); cam.position.set(camFocus.x, 9.5 * k, camFocus.z + 8.5 * k); cam.lookAt(camFocus.x + (aspect < 1 ? 0 : 0.75) * dressT, 0.55 * dressT, camFocus.z + 0.3 + (aspect < 1 ? 0.55 : -0.1) * dressT);
-  sun.position.set(camFocus.x + SUN_OFF.x, SUN_OFF.y, camFocus.z + SUN_OFF.z); sun.target.position.copy(camFocus); curveFrame(aspect < 1 ? 1.15 : 1, dt); skyFrame(dt);
+  followSun(camFocus,SUN_OFF); curveFrame(aspect < 1 ? 1.15 : 1, dt); skyFrame(dt);
   if (buyCam(dt)) {} else if (window.__camTop) { const c = window.__camTop; cam.position.set(c[0], c[2], c[1] + (c[3] || 0)); cam.lookAt(c[0], 0, c[1]); cam.far = 300; }
   if (ED.on) edRender(dt); else fxFrame(dt);
   $('coins').textContent = fmt(state.coins);
@@ -22706,6 +22786,121 @@ function terrainHillsideMaterials(geo,layer,names){
     return m;
   });
 }
+/* Phase B, 14 Dec 2026. A static water body owns its optical response.
+   Pass signed bank distance (negative inside), water height, and impacts
+   in unbent world coordinates. No scene capture or new lights. */
+function terrainWaterLight(bank,level,impacts,backdrop){
+  if(gfxLow || !islandCinema || !islandCoats || !islandFinish.lighting ||
+     new URLSearchParams(location.search).get('waterLight')==='previous') return null;
+  const clock={value:0}, sky={value:backdrop}, rain=islandFilm;
+  const crest=new T.Color('#83e1d7'), tint={value:crest};
+  function splash(x,z){
+    let s=0;
+    for(let i=0;i<impacts.length;i++){
+      const a=impacts[i],dx=(x-a.x)/a.radius,dz=(z-a.z)/a.radius;
+      s=Math.max(s,1-smooth(.16,2.4,dx*dx+dz*dz));
+    }
+    return s;
+  }
+  // Body meshes are unique to this scene. Chain the existing transmission
+  // mask on the curtain so the cave stays readable from either bank.
+  function surface(mesh,kind){
+    const m=mesh.material, old=m.onBeforeCompile, key=m.customProgramCacheKey();
+    const sheet=kind==='sheet', river=kind==='river', pool=kind==='pool';
+    const g=mesh.geometry,p=g.attributes.position;
+    if(river || pool){
+      const edge=new Uint8Array(p.count);
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i);
+        edge[i]=255*(pool?splash(x,z):1-smooth(.02,.38,Math.abs(bank(x,z))));
+      }
+      g.setAttribute('waterRim',new T.BufferAttribute(edge,1,true));
+    }
+    m.customProgramCacheKey=()=>key+'-water-'+kind;
+    m.onBeforeCompile=function(sh,r){
+      old.call(this,sh,r);
+      Object.assign(sh.uniforms,{uWaterClock:clock,uWaterSky:sky,uWaterWeather:rain,
+        uWaterPattern:cinema.pigment,uWaterTint:tint});
+      const v='varying vec3 vWaterCoord;\n',begin='#include <begin_vertex>';
+      sh.vertexShader=v+(river||pool?'attribute float waterRim;\n':'')+
+        islandPatch(sh.vertexShader,begin,begin+'\n vWaterCoord=vec3('+
+          (sheet?'position.xy':'position.xz')+','+(river||pool?'waterRim':'0.')+');');
+      const light='#include <aomap_fragment>';
+      sh.fragmentShader=v+`uniform float uWaterClock;
+        uniform vec2 uWaterWeather;
+        uniform vec3 uWaterSky,uWaterTint;
+        uniform sampler2D uWaterPattern;
+      `+islandPatch(sh.fragmentShader,light,light+`
+        // Use the same two filtered noise reads at every camera distance.
+        vec2 st=vWaterCoord.xy*${sheet?'vec2(.55,.085)':'vec2(.070,.31)'};
+        float phase=uWaterClock;
+        vec3 flow=texture2D(uWaterPattern,st+${sheet?'vec2(0.,phase*.09)':'vec2(.013,-.028)*phase'}).rgb;
+        vec3 wave=texture2D(uWaterPattern,st*1.41+flow.rg*.046+
+          ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;
+        float flicker=smoothstep(.62,.81,flow.g*.56+wave.g*.44);
+        float skyAmount=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
+        float sunAmount=1.-.72*uWaterWeather.x;
+        // Keep sky colour at grazing angles and preserve the deeper blue below.
+        vec3 skyWash=uWaterSky*vec3(.46,.79,1.)*(.012+.14*skyAmount*skyAmount+.05*flow.r);
+        float froth=${sheet?'smoothstep(.65,.92,flow.g)*.26':
+          pool?'vWaterCoord.z*smoothstep(.29,.83,wave.g)*.68':
+          river?'vWaterCoord.z*smoothstep(.39,.73,flow.g)*.45':'0.'};
+        float waterShade=1.-.12*sunAmount+.57*(wave.r-.5)+.32*(flow.g-.5);
+        reflectedLight.directDiffuse*=waterShade;
+        reflectedLight.indirectDiffuse*=waterShade;
+        reflectedLight.indirectSpecular+=skyWash*(.42+.58*sunAmount)
+          +uWaterTint*(froth+flicker*.75)*sunAmount;
+      `);
+    };
+    return mesh;
+  }
+  // Bake contact and directional colour return into two bytes per vertex
+  // for fixed terrain and world-space rock batches. Do not double-wet in rain.
+  function receive(mesh,mixed){
+    const g=mesh.geometry,p=g.attributes.position,n=g.attributes.normal;
+    const mask=new Uint8Array(p.count*2),stone=islandFinishIds.indexOf('stone');
+    for(let i=0;i<p.count;i++){
+      if(mixed && g.attributes.coat.getX(i)!==stone) continue;
+      const x=p.getX(i),z=p.getZ(i),h=p.getY(i)-level(x,z);
+      if(h>1.8 || h<-.65) continue;
+      const d=bank(x,z),s=splash(x,z);
+      if(d>1.6 && !s) continue;
+      const wet=Math.max((1-smooth(.02,.48,d))*(1-smooth(.04,.34,h)),s*(1-smooth(.1,1.08,h)));
+      const dx=bank(x-.08,z)-bank(x+.08,z),dz=bank(x,z-.08)-bank(x,z+.08);
+      const face=Math.max(0,(dx*n.getX(i)+dz*n.getZ(i))/.16-.32*n.getY(i));
+      const reach=Math.max(s,1-smooth(.02,1.6,d))*(1-smooth(.08,1.8,h));
+      mask[2*i]=255*wet;
+      mask[2*i+1]=255*reach*(.15+.85*Math.min(1,face));
+    }
+    g.setAttribute('waterContact',new T.BufferAttribute(mask,2,true));
+    if(mixed){
+      const base=mesh.material,copy=base.clone();
+      copy.onBeforeCompile=base.onBeforeCompile;copy.customProgramCacheKey=base.customProgramCacheKey;
+      mesh.material=copy;
+    }
+    const list=mixed?[mesh.material]:mesh.material;
+    for(const m of list){
+      const old=m.onBeforeCompile,key=m.customProgramCacheKey();
+      m.customProgramCacheKey=()=>key+'-shore';
+      m.onBeforeCompile=function(sh,r){
+        old.call(this,sh,r);
+        sh.uniforms.uWaterTint=tint;
+        const v='varying vec2 vWaterContact;\n',begin='#include <begin_vertex>';
+        sh.vertexShader=v+'attribute vec2 waterContact;\n'+islandPatch(sh.vertexShader,begin,begin+'\n vWaterContact=waterContact;');
+        const metal='#include <metalnessmap_fragment>',ao='#include <aomap_fragment>';
+        sh.fragmentShader=v+'uniform vec3 uWaterTint;\n'+islandPatch(sh.fragmentShader,metal,metal+`
+          float damp=vWaterContact.x*(1.-${mixed?'uFinishFilm':'uRainFilm'}.x);
+          ${stoneFilm('damp',mixed?'vec3(1.-vAbsorb)':'vec3(1.-vBank.z)',
+            mixed?'max(.14,roughnessFactor-vCoat.w)':'max(.14,roughnessFactor-vBank.y)')}
+        `);
+        sh.fragmentShader=islandPatch(sh.fragmentShader,ao,ao+`
+          ${stoneBounce('uWaterTint','vWaterContact.y','.18+.62*uIslandLight.x','reflectedLight.indirectDiffuse')}
+        `);
+      };
+    }
+  }
+  return {surface,receive,clock,tint,tick(time){clock.value=reduced?0:time;}};
+}
 // Twin Falls. The beach is zero. Both tributaries empty into the same river.
 // The lower passage and the summit deliberately share a horizontal footprint.
 function terrainTerraces(discovery=false,world=null){
@@ -22836,7 +23031,7 @@ function terrainTerraces(discovery=false,world=null){
     return beach>.5?2:track>.5?1:0;
   }
   const cut={value:0};
-  let interior,upper,steps,clock,pennant,mouth;
+  let interior,upper,steps,clock,pennant,mouth,optics;
   function dress(scene,piece,place){
     upper=new T.Group();scene.add(upper);
     for(const [x,z] of [[-8,8],[6,8.2],[8,6],[-7,5.9],[5,-.4],[-8,-1],[-7,-6],world?[5.7,-10.8]:[7,-5],[-3,-10],[3,-10],[7,-9],[-7,-9]]){
@@ -22950,7 +23145,9 @@ function terrainTerraces(discovery=false,world=null){
       mouth=new T.Mesh(recess,islandTint('stone',{vertexColors:true}));
       mouth.position.set(2,2.46,-3.18);scene.add(mouth);
     }
-    const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world);
+    const impacts=falls.map(f=>({x:f.x,z:front+1.18,radius:f.w+.48}));
+    optics=terrainWaterLight(bank,world?world.surface:()=>water,impacts,scene.background);
+    const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world,optics);
     clock=stream.tick;
     steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && ford(x)<.9?1:0);
   }
@@ -22983,13 +23180,14 @@ function terrainTerraces(discovery=false,world=null){
     clock(time,open);
   }
   return {terraces:true,hybrid:true,headwater,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
-    get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
+    get optics(){return optics;},get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
-function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world){
+function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world,optics){
   const bow=(f,t)=>discovery && f===falls[1]?.55*Math.sin(Math.PI*t):0;
   const sheets=[],foam=new T.Color('#d5fff2');
-  function ribbon(parent,n,m,sample,fall=false){
+  function ribbon(parent,n,m,sample,kind='source'){
+    const fall=kind==='sheet';
     const g=new T.PlaneGeometry(1,1,n,m),p=g.attributes.position;
     const colors=[],alpha=[];
     for(let j=0;j<=m;j++) for(let i=0;i<=n;i++){
@@ -23006,13 +23204,14 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
         .replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.a*=vAlpha;');
     };
     const mesh=new T.Mesh(g,material);mesh.receiveShadow=!gfxLow;mesh.renderOrder=fall?2:1;
+    if(optics) optics.surface(mesh,kind);
     parent.add(mesh);return mesh;
   }
   if(!world) ribbon(scene,132,18,(u,v)=>{
     const x=(u-.5)*17.74,a=v*2-1,w=width(x);
     const c=new T.Color('#086784').lerp(foam,.065+.43*Math.pow(Math.abs(a),4)+.04*Math.sin(3*x+4*a));
     return [x,water,channel(x)+a*(w+.32),c,.55+.37*smooth(.63,1.76,ford(x)+.19*Math.sin(7*a+x))];
-  });
+  },'river');
   for(const f of falls){
     const top=water+f.h,lip=front-.51,drop=front+1.18;
     if(world && f===falls[0]){
@@ -23030,13 +23229,13 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
       const a=2*u-1,z=front+.49+(channel(f.x)-width(f.x)-.53-front)*v;
       const span=Math.max(.58*f.w+.11*Math.cos(3*z), (f.w+.35)*Math.sqrt(Math.max(0,1-Math.pow((z-front-1.11)/1.02,2))));
       return [f.x+a*(span+.24),water+.002,z,new T.Color('#208ba1').lerp(foam,.4*Math.pow(Math.abs(a),4)+.3*(1-v)),world?.68*(1-smooth(.97,1,v)):.68];
-    });
+    },'pool');
     const sheet=ribbon(scene,32,28,(u,t)=>{
       const a=2*u-1,x=f.x+a*(f.w-.08+.09*t);
       const c=new T.Color('#4abed8').lerp(foam,.22+.38*hash(Math.round(u*32),11)+.34*smooth(.78,1,t));
       const veil=discovery && f===falls[1]?.43+.46*smooth(.4,.96,Math.abs(a)):.91;
       return [x,top+.018-(f.h+.04)*t*t,lip+(drop-lip)*t+bow(f,t)+.023*Math.sin(21*a),c,veil];
-    },true);
+    },'sheet');
     sheets.push(sheet);
   }
   const n=gfxLow?72:216,geo=new T.BufferGeometry(),buf=new T.BufferAttribute(new Float32Array(n*18),3);
@@ -23044,6 +23243,7 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
   const flecks=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#e4ffff',side:T.DoubleSide,transparent:true,opacity:.79,depthWrite:false}));
   flecks.frustumCulled=false;flecks.renderOrder=3;scene.add(flecks);
   function tick(time,open){
+    if(optics) optics.tick(time);
     sheets[1].material.opacity=open?.12:.94;
     for(let i=0;i<n;i++){
       const f=falls[i%2],a=hash(i,8)*2-1,mode=Math.floor(i/2)%3;
@@ -23376,7 +23576,8 @@ function northwestMap(){
     }
     g.setIndex(ix);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const river=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity:.72,side:T.DoubleSide}));
-    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);
+    if(m.optics) m.optics.surface(river,'river');
+    river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);m.riverMesh=river;
     const bridge=terrainBridge(2.025),deck=bridge.build(scene).mesh;
     deck.scale.x=2.7/bridge.end;deck.position.set(mid,0,28);deck.visible=false;
     m.eastDeck=deck;
@@ -23844,8 +24045,12 @@ function terrainScene(meadow) {
   const sight=valley?terrainSight(scene,f):null;
   const falls=stream && stream.build(scene,f.at,piece,valley && valley.cave);
   const rocks=islandMix(parts,'stone',scene);
+  if(meadow.optics){
+    meadow.optics.receive(ground,false);
+    meadow.optics.receive(rocks,true);
+  }
   if(sight){sight.include(rocks);cliffParts.forEach(sight.cliff);}
-  return {scene,ground,light,fill,obstacles,falls,sight};
+  return {scene,ground,sea,light,fill,obstacles,falls,sight};
 }
 
 function terrainLab() {
@@ -23867,7 +24072,11 @@ function terrainLab() {
   const compare=terrainMode==='compare', canyon=!!reach || !!terraces || compare || !!span || terrainMode==='canyon' || !!river;
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
-  let {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  let {scene,ground,sea,light,fill,obstacles,falls,sight}=terrainScene(meadow);
+  const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
+  const sunlight=light.position.clone();
+  const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
+  const mapRadius=world && Math.ceil(Math.SQRT2*world.span)+6;
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
   const east=[0,1,0,-1], south=[1,0,-1,0];
@@ -23962,10 +24171,7 @@ function terrainLab() {
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
     scene.background.copy(scene.fog.color);
-    islandStudio.uKeyDir.value.copy(light.position).normalize();
-    islandStudio.uKeyTint.value.copy(light.color);
-    islandStudio.uZenith.value.copy(fill.color);
-    islandStudio.uHorizon.value.copy(scene.fog.color);
+    islandSkyInputs(sunlight,light.color,fill.color,scene.fog.color);
     cinema.light.value.set(rain ? .4:1,0,0,+!gfxLow);
   }
   weather();
@@ -24149,9 +24355,18 @@ function terrainLab() {
   if(leap) {leap.style.display='none';leap.className='ledgeJump';}
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
+  function drawScene(){
+    if(sight) sight.draw();else renderer.render(scene,cam);
+  }
+  const tiles=world && params.get('tiles')!=='off' ?
+    islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
+  function drawLab(){
+    if(tiles && !wide) tiles(0,light);
+    else drawScene();
+  }
   // A review capture uses the real render buffer without the page controls.
   if(params.has('capture')) control('Spara bild','<path d="M4 10H10L12 6H20L22 10H28V26H4Z"/><circle cx="16" cy="18" r="5"/>',()=>{
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    drawLab();
     const link=document.createElement('a'); link.href=canvas.toDataURL('image/png');
     link.download=flat?'Island-Flat.png':'Island-Hills.png'; link.click();
   });
@@ -24469,6 +24684,10 @@ function terrainLab() {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
+    if(trackSun){
+      if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
+      else trackSun(focus,sunlight);
+    }
     if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
@@ -24491,7 +24710,7 @@ function terrainLab() {
       }
       showerGeo.attributes.position.needsUpdate=true;
     }
-    if(sight) sight.draw();else renderer.render(scene,cam);
+    drawLab();
   }
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {

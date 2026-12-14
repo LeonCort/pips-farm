@@ -11,9 +11,22 @@ return paths from above. Mark what Pip can see before each unlock and what
 becomes reachable afterward. Walk the route in both directions. A child should
 be able to predict the next walkable surface before testing it.
 
-The northwest experiment uses four 8 × 8 regions. Each square spans GS = 4
-world units, so one region spans 32 and the full scene spans 64. Use this grid
-for placement. Author the shore, streams and trails across its boundaries.
+### Island scale
+
+| Unit | Grid | Size |
+| --- | --- | --- |
+| Square | GS = 4 | 4 × 4 m |
+| Area | 3 × 3 squares | 12 × 12 m |
+| Region | 4 × 4 areas = 12 × 12 squares | 48 × 48 m |
+| Island | 2 × 2 regions = 8 × 8 areas = 24 × 24 squares | 96 × 96 m |
+
+Use this scale for new island plans, matching the big-island test in PR #108
+(`?big=8x2`). The Northwest lab still uses four 32 × 32 m quarters on a
+64 × 64 m test map. When resizing, update the terrain and river sampling
+bounds, crossing anchors, camera starts and route tests together. Keep Pip's
+stride and the width of walkable passages in world units.
+
+Author the shore, streams and trails across grid boundaries.
 Gate a connected area at a visible crossing. Test the coastline for bypasses.
 In this preview the western ford is open from the start. The summit flag opens
 the cave bridge and the eastern crossing together until reload. No campaign
@@ -123,3 +136,103 @@ Inspect daylight and rain in portrait and landscape. The guided walk exercises
 the intended route. Also try it without guidance, walk into blocked edges and
 tap near both ends of each bridge. Measure frame times on target devices
 separately from the 60 FPS cap.
+
+
+## Water lighting in the terrain lab
+
+Northwest, Discovery and Twin Falls use `terrainWaterLight` on Full and Ultra.
+Pass the signed bank distance (negative inside), surface elevation at x,z,
+waterfall impact centres and radii, and the scene background colour. Bind each
+unique water mesh as river, pool, source or sheet. Tick once per body. Keep
+the existing transparency mask so Pip can see the recess through the curtain.
+
+Use fixed world-space hillside geometry and merged stone batches as receivers.
+Bake wetness and directional colour return once before bending the world.
+Contact darkens and smooths the existing finish near the waterline. Rain
+fills the remaining dryness. Keep the effect off high ground and non-stone
+props. Rebuild the masks if the channel or water level changes.
+
+Sky colour and two moving samples of the shared pigment texture suggest
+reflections, glints and foam without another camera or render pass. Reduced
+motion freezes the pattern. Low, classic rendering and previous finishes
+skip the effect. Append `&waterLight=previous` for the same view without it.
+
+## Sun coverage on larger maps
+
+On Full and Ultra, Northwest follows the walking camera focus with a 48 m
+shadow window. This width controls detail independently of region size.
+Translate the light and target together to preserve the sun direction when
+weather changes. Snap the centre along the two shadow camera axes to whole
+texels so slow movement keeps the shadow grid aligned to the ground.
+
+For an overview or fixed vista, centre on the map and allow for the diagonal
+plus height clearance. Return to local coverage when walking. Reuse the same
+1024² Full or 2048² Ultra map. Low keeps the contact blobs only.
+
+Check `&start=east`, `&start=west` and the southern trail in daylight.
+Switch to overview and back, then toggle rain. Look at nearby cast shadows
+and the direction of light on faces. Verify coverage again when resizing.
+
+## Rendering audit and shared paths
+
+The lab starts from a fresh state in `src/isle/start.js` and runs its own
+input, weather and camera loop. It does not enter the campaign frame loop.
+Share the rendering work below that boundary. Keep travel, unlocks, camera
+starts and the local rain switch in the lab.
+
+| System | Existing implementation | Shared behavior and remaining differences |
+| --- | --- | --- |
+| Sun | `engine/scene.js`, `engine/loop-end.js` | `sunTracker` moves the light and its target. Farm, Zoo and Island keep the solar arc's absolute altitude and the curve camera's forward shift. Northwest opts into a texel-aligned window and supplies its overview bounds. |
+| Sky and rain | `isle/foundation.js` | Both loops publish direction, tint, zenith and horizon through `islandSkyInputs` and use `islandWeather` for the wet film. The campaign owns time, drying, seasons and indoor state. The lab selects dry or rainy conditions. |
+| Contact and bounce | `isle/stone.js` | `stoneFilm` and `stoneBounce` generate the shared finish response. The grotto samples a draining pool per pixel and retains its emissive contribution. Fixed outdoor banks bake proximity and facing per vertex and use indirect diffuse light. |
+| Water shapes | `engine/sea.js`, `isle/terrain-water-light.js` | The ocean uses the editable shore texture and lagoon mask. Rivers use signed channel distances, impact points and curtain opacity. Keep these shape inputs separate. Both use the Island finish and pigment resources. |
+| Visibility | `isle/cinema.js` | `islandTiles` and `islandTilePass` serve both the campaign and Northwest. Keep this adapter in Island while it depends on Island rendering rules. |
+
+### Using the visibility pass
+
+Use the default path for editable non-indexed campaign surfaces. Their live
+vertex attributes stay shared. Keep their height envelope conservative while
+land rises. Only opt fixed, world-aligned surfaces into the indexed path.
+It bins triangles into 6 m cells while preserving material groups. The bounds
+include all three corners and a fixed vertical offset. Rebuild the pass if
+positions, topology, group membership or the offset changes. Rotated or
+scaled objects must first bake their transforms.
+
+Northwest passes the ground, ocean and river together. Evaluate the camera
+after it moves, include the light frustum for shadow casters, and account for
+world curvature in both views. Upload indices only when tile membership
+changes. Restore the original geometries even when drawing throws. Overview
+uses the complete meshes. Unsupported 32-bit indices skip filtering.
+Do not use the filtered view for picking, navigation or collision.
+
+### Reproducing the comparison
+
+Open `isle.html?terrain=northwest&start=river&quality=ultra&nolog=1`.
+Append `&tiles=off` for the unfiltered reference. Repeat with Low, Full and
+`&start=east`. Check the shadow at the tree, the river edges, cliff and
+cave opening. Turn overview on and off, then walk between tiles.
+
+Chromium, 390 × 690, one frozen scene per comparison. Read the canvas after
+each render without advancing simulation time. Counts come from Three's
+renderer.info.render and exclude separate shadow-map costs.
+
+| View | Tier | Unfiltered triangles | Filtered triangles | Calls in both | Changed pixels |
+| --- | --- | ---: | ---: | ---: | ---: |
+| River | Low | 393,359 | 150,247 | 55 | 0 |
+| River | Full | 471,342 | 343,460 | 62 | 0 |
+| River | Ultra | 583,641 | 455,759 | 62 | 0 |
+| Eastern ford | Ultra | 574,783 | 447,535 | 61 | 0 |
+
+These are submission counts for the compact 64 m scene. Measure frame times,
+index upload cost, battery use and sustained movement on physical tablets
+before inferring a frame-rate improvement or scaling to the 96 m target.
+
+### Remaining engine dependencies
+
+The strict name scans for Farm and Island still flag the same names as the
+pre-convergence branch. Zoo passes. The scanner finds local names such as
+`goal` in Pip's pose and `keyOf` in the batcher as well as real game hooks
+such as `camCut`, `seaLagoon` and `radioMood`. Audit scope before converting
+optional callbacks to explicit engine inputs. Avoid adding local names to
+the engine contract. No changes to the contract or gameplay are required
+for the rendering paths above.
