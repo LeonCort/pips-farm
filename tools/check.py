@@ -59,3 +59,4 @@ for quality in ('low', 'full', 'ultra'):
     subprocess.run(['node', 'tests/island-coverage.js', quality, 'valley'], cwd=ROOT, check=True)
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'valley', 'mountain'], cwd=ROOT, check=True)
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'compare'], cwd=ROOT, check=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terraces'], cwd=ROOT, check=True)

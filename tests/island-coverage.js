@@ -133,6 +133,11 @@ for(const [x,z,y] of [[0,11,0],[0,8,1],[0,5.25,2],[0,3,1.68],[-5,3,1.68],[-5,-5,
  assert(Math.abs(m.field.at(x,z)-y)<.05,[x,z,m.field.at(x,z)]);
 for(const [x,z] of [[4,3],[-2,2.7],[-2,-1],[-2,-2.35],[-2,-4],[2,-4],[5,-2.35],[0,-6]]) assert(m.wall(x,z),[x,z]);
 assert(Number.isNaN(m.travel(new T.Vector3(2,6,-5),2,-4.95)));
+for(const x of [-9,-8,-4,-3,-2,1.5,4,6,8,9]) assert(m.wall(x,2.79),x);
+const roof=m.field.at(4.4,-4.85);
+assert(roof>5.9);
+assert.equal(m.travel(new T.Vector3(4.38,2,-4.85),4.4,-4.85),2);
+assert.equal(m.travel(new T.Vector3(4.38,roof,-4.85),4.4,-4.85),roof);
 for(const portrait of [false,true]){
  wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
  lab.home();lab.play.onclick();advance(1120);

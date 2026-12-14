@@ -384,7 +384,8 @@ function terrainLab() {
     close=wide||!close; wide=false; pressed(view,false);pressed(nearBtn,close);
   });
   pressed(nearBtn,close&&!wide);
-  const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{vista=false;wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
+  let postcard=null;
+  const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{vista=false;if(postcard) pressed(postcard,false);wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
   const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{rain=!rain;weather();pressed(skyBtn,rain);});
   pressed(skyBtn,rain);
@@ -427,7 +428,7 @@ function terrainLab() {
   }
   if(terraces){
     nearBtn.style.display='none';
-    const postcard=control('Vy över fallen','<path d="M2 25L12 8L19 19L23 13L30 25Z"/><circle cx="23" cy="7" r="3"/>',()=>{
+    postcard=control('Vy över fallen','<path d="M2 25L12 8L19 19L23 13L30 25Z"/><circle cx="23" cy="7" r="3"/>',()=>{
       vista=!vista;wide=false;pressed(view,false);pressed(postcard,vista);
     });
     pressed(postcard,vista);
@@ -435,7 +436,7 @@ function terrainLab() {
     const title=document.createElement('button');title.type='button';
     label.appendChild(title);document.body.appendChild(label);
     const stops=[[0,11,'Strand'],[0,7.96,'Äng +1'],[0,4.76,'Flod +2'],[0,2,'Vadställe'],[-5,.25,'Stig +2'],[2,-.55,'Grottfall +4'],[2,-4.5,'Grotta'],[4.4,-5.45,'Utsikt']];
-    let index=0;
+    let index=({river:2,falls:3,path:4,cave:6,summit:7})[params.get('start')]||0;
     title.setAttribute('aria-label','Nästa plats');
     title.onclick=()=>{
       stopTour();held.clear();pointer=null;tail=count=0;
@@ -445,7 +446,8 @@ function terrainLab() {
     };
     terraces.status=()=>{
       const zone=terraces.below(p)?'Grotta':p.z>9.75?'Strand':p.z<5.3 && p.y<1.83?'Vadställe':'Mark';
-      title.textContent=zone+'  ·  '+(p.y>=0?'+':'')+p.y.toFixed(1)+'   ›';
+      const caption=zone+'  ·  '+(p.y>=0?'+':'')+p.y.toFixed(1)+'   ›';
+      if(title.textContent!==caption) title.textContent=caption;
     };
   }
   let compareUI=null,blocked=false;
