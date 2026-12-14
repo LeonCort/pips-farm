@@ -3,7 +3,7 @@
    with grain, iron with a dull shine, lanterns with a flame behind glass, crystals that glow from inside. The mine
    (cave.js mineBuild) was flat-painted triangles. Here:
    - mineFloorMat: the stone sheet under all six rooms keeps its room colours (vertex colours) as a tint, and gets packed
-     earth with worn hollows, flat stones lying in it in patches, pebbles, grit, a few crystal chips that glint, and
+     earth with worn hollows, flat stones lying in it in patches, pebbles, grit, and
      relief that fades with distance (off on Low).
    - the wall boulders use the Grotto's layered rock (grotto.js grotRockMat), the timber the island's wood, the rails
      and cart bands the island's metal (surfaces.js).
@@ -15,22 +15,22 @@ for (let k = 0; k < MART.n; k++) { MART.u.uMineL.value.push(new T.Vector4(0, -50
 /* the mine's own lights for its rock and floor: the eight nearest lanterns, crystals, mushrooms and Pip's torch, each a
    coloured pool that falls off to nothing at its reach (uMineL: xyz + reach, uMineC: colour). Added after the normal is
    known, so lumps and pebbles catch it. The sun does not come down here: mineArtStep dims it. */
-const MINE_GLOW_HEAD = 'uniform vec4 uMineL[8]; uniform vec3 uMineC[8]; uniform float uMineAir;\n';
+const MINE_GLOW_HEAD = 'uniform vec4 uMineL[8]; uniform vec3 uMineC[8]; uniform float uMineAir, uMineLevel;\n';
 const MINE_GLOW = (rock, flat, gain) => `
       {
         vec3 mWn = inverseTransformDirection(normal, viewMatrix), mGl = vec3(0.), mGf = vec3(0.);
-        for (int i = 0; i < 8; i++) { vec3 d = uMineL[i].xyz - vGrotW; float l = length(d), a = clamp(1. - l / uMineL[i].w, 0., 1.); a *= a;
+        for (int i = 0; i < 8; i++) { if (i >= 3 && uMineLevel < .5) break; vec3 d = uMineL[i].xyz - vGrotW; float l = length(d), a = clamp(1. - l / uMineL[i].w, 0., 1.); a *= ${rock ? '(.58 + .42 * a)' : 'a'};
           mGf += uMineC[i] * a; mGl += uMineC[i] * a * (.3 + .7 * max(dot(mWn, d / max(l, .001)), 0.)); }
         totalEmissiveRadiance += diffuseColor.rgb * mGl * ${(gain || 1).toFixed(2)};
         ${flat ? '' : `/* light off the floor: what the lamps throw on the earth comes back up, warm, onto sides and undersides near it */
         float mTop = smoothstep(-.35, .85, mWn.y);
         totalEmissiveRadiance += diffuseColor.rgb * mGf * vec3(.8, .52, .3) * .5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y));`}
         ${rock ? `/* the cave's own dim air, from above: tops read lighter than sides, undersides sink away */
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(.215, .2, .255) * (.18 + .82 * mTop) * uMineAir;` : ''}
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(.26, .265, .35) * (.18 + .82 * mTop) * uMineAir;` : ''}
       }`;
 function mineLightPatch(sh, rock, flat, gain) {
-  const em = '#include <emissivemap_fragment>'; if (sh.fragmentShader.indexOf(em) < 0) return;
-  sh.uniforms.uMineL = MART.u.uMineL; sh.uniforms.uMineC = MART.u.uMineC; sh.uniforms.uMineAir = MART.u.uMineAir;
+  const em = '#include <emissivemap_fragment>'; if (sh.fragmentShader.indexOf(em) < 0) throw Error('Mine lighting shader changed');
+  sh.uniforms.uMineLevel = GROT.u.uGrotLv; sh.uniforms.uMineL = MART.u.uMineL; sh.uniforms.uMineC = MART.u.uMineC; sh.uniforms.uMineAir = MART.u.uMineAir;
   sh.fragmentShader = MINE_GLOW_HEAD + (sh.fragmentShader.indexOf('varying vec3 vGrotW') < 0 ? 'varying vec3 vGrotW;\n' : '') + sh.fragmentShader.replace(em, em + MINE_GLOW(rock, flat, gain));
 }
 /* any of the island's materials, with the mine's lights added: timber, iron, the odds and ends on the floor */
@@ -56,24 +56,26 @@ function mineFloorMat() {
         vec3 tint = diffuseColor.rgb;                                    /* the room's own colour, darker under the walls */
         /* packed earth: warm, mottled, worn into soft hollows */
         float hol = smoothstep(.35, .7, pg.g * .7 + pm.r * .5);
-        vec3 earth = tint * vec3(.98, .94, .87) * (.8 + .35 * pf.b + .12 * pg.r) * (1. - .16 * hol);
+        vec3 earth = tint * vec3(.98, .94, .87) * (.86 + .14 * pf.b + .15 * pg.r) * (1. - .16 * hol);
         /* flat stones lying in the earth, in patches */
-        vec4 c = grotCell(w / 1.05 + (pg.rg - .5) * 1.5 + (pm.rg - .5) * 2.);
-        float slabZone = smoothstep(.62, .74, pm.g * .75 + pm.b * .4);
-        float slab = slabZone * smoothstep(.1, .2, c.y - c.x) * step(.62, grotHash(c.zw + 4.));
-        vec3 stone = tint * mix(vec3(.92, .9, .9), vec3(1.12, 1.06, .98), grotHash(c.zw)) * (.85 + .25 * pf.a);
-        float rim = slabZone * (1. - smoothstep(.04, .12, c.y - c.x)) * step(.62, grotHash(c.zw + 4.));
+        if (uGrotLv > .5) {
+        vec4 c = grotCell(w / 1.32 + (pg.rg - .5) * 1.5 + (pm.rg - .5) * 2.);
+        float slabZone = smoothstep(.46, .71, pm.g * .75 + pm.b * .4);
+        float slab = slabZone * smoothstep(.1, .2, c.y - c.x) * step(.46, grotHash(c.zw + 4.));
+        vec3 stone = tint * mix(vec3(.86, .86, .88), vec3(1.17, 1.12, 1.05), grotHash(c.zw)) * (.85 + .25 * pf.a);
+        float rim = slabZone * (1. - smoothstep(.04, .12, c.y - c.x)) * step(.46, grotHash(c.zw + 4.));
         /* pebbles, more of them where the earth is worn */
         vec4 s2 = grotCell(w / .14 + (pf.gb - .5) * .7);
-        float has = step(.95 - .05 * hol, grotHash(s2.zw + 11.)), sr = .14 + .28 * grotHash(s2.zw + 2.);
+        float has = step(.986 - .021 * hol, grotHash(s2.zw + 11.)), sr = .14 + .28 * grotHash(s2.zw + 2.);
         float peb = has * (1. - smoothstep(sr - .06, sr, s2.x)), dome = peb * (1. - s2.x / sr);
-        vec3 pcol = tint * mix(vec3(.62, .58, .54), vec3(.95, .86, .74), grotHash(s2.zw + 5.)) * (.55 + .8 * dome);
-        float ring = .35 * has * smoothstep(sr - .02, sr + .03, s2.x) * (1. - smoothstep(sr + .03, sr + .14, s2.x));
+        vec3 pcol = tint * mix(vec3(.62, .58, .54), vec3(.95, .86, .74), grotHash(s2.zw + 5.)) * (.78 + .48 * dome);
+        float ring = .12 * has * smoothstep(sr - .02, sr + .03, s2.x) * (1. - smoothstep(sr + .03, sr + .14, s2.x));
         vec3 col = mix(earth, stone, slab) * (1. - .14 * rim) * (1. - .25 * ring);
         col = mix(col, pcol, peb);
         diffuseColor.rgb = col;
         roughnessFactor = mix(.92, .7, slab) - .25 * dome;
-        mTilt = ((pf.rg - .5) * .45 + (pg.ba - .5) * .5) * rel + (pf.ba - .5) * dome * .8 * rel + (pg.rg - .5) * slab * .3 * rel;
+        mTilt = ((pf.rg - .5) * .13 + (pg.ba - .5) * .21) * rel + (pf.ba - .5) * dome * .8 * rel + (pg.rg - .5) * slab * .15 * rel;
+        } else diffuseColor.rgb = earth;
       }`)
       .replace(nm, '/* the floor is level: start from straight up, so its big triangles do not show as facets */\nnormal = normalize(mat3(viewMatrix) * vec3(mTilt.x, 1., mTilt.y));\n' + nm);
     mineLightPatch(sh, 0, 1);
@@ -81,25 +83,57 @@ function mineFloorMat() {
 }
 /* crystals: brighter at the rims (they catch the light through their faces), a slow breath, and a glint that runs over
    the facets as the camera moves */
-function mineCrystal(m) {
-  if (!mineArtOn() || !m || m.userData.mineArt) return m;
-  m.userData.mineArt = 1; m.roughness = 0.12; m.metalness = 0.05;
+function mineCrystal(m, cuts) {
+  if (!mineArtOn() || !m || m.onBeforeCompile.mineArt) return m;
+  m.userData.mineArt = 1; m.roughness = 0.32; m.metalness = 0.05;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
     sh.uniforms.uMineT = MART.u.uMineT;
     const em = '#include <emissivemap_fragment>';
-    if (sh.fragmentShader.indexOf(em) < 0 || sh.fragmentShader.indexOf('#include <normal_fragment_begin>') < 0) return;
+    const begin = '#include <begin_vertex>';
+    if (!sh.fragmentShader.includes(em) || !sh.vertexShader.includes(begin)) throw Error('Mine crystal shader changed');
+    if (cuts) {
+      sh.vertexShader = 'attribute vec2 cutUV; varying vec2 vCut;\n' + sh.vertexShader.replace(begin, begin + '\nvCut = cutUV;');
+      sh.fragmentShader = 'varying vec2 vCut;\n' + sh.fragmentShader;
+    }
     sh.fragmentShader = 'uniform float uMineT;\n' + sh.fragmentShader.replace(em, em + `
       {
-        vec3 vd = normalize(vViewPosition), fn = normalize(vNormal);
-        float fres = pow(1. - abs(dot(fn, vd)), 2.2);
-        float glint = pow(max(0., sin(dot(fn, vec3(7.1, 5.3, 9.7)) * 3. + uMineT * .7)), 24.);
-        vec3 deep = pow(diffuseColor.rgb, vec3(1.8)) * vec3(1.5, 1.25, 2.1);          /* the colour deep inside, richer than the face */
-        totalEmissiveRadiance += deep * (.6 + .12 * sin(uMineT * 1.1)) + diffuseColor.rgb * fres * 1.6 + vec3(1.) * glint * .9;
+        vec3 fn = normalize(vNormal);
+        float fres = pow(max(0., 1. - abs(dot(fn, normalize(vViewPosition)))), 2.);
+        float pulse = .96 + .04 * sin(uMineT * 1.1);
+        vec3 gem = diffuseColor.rgb;
+        diffuseColor.rgb *= .58;
+        totalEmissiveRadiance *= .65;
+        totalEmissiveRadiance += gem * (.24 * pulse + .52 * fres);
+        ${cuts ? `/* The six faces share a luminous shoulder, with a cooler core and a dark root. */
+        float edge = min(vCut.x, 1. - vCut.x);
+        float seam = 1. - smoothstep(.0, .075, min(edge, abs(vCut.y - .72) * 3.));
+        float hot = smoothstep(.1, .95, vCut.y);
+        float shine = pow(max(0., sin(dot(fn, vec3(7., 5., 9.)) + uMineT * .7)), 14.);
+        totalEmissiveRadiance += gem * hot * .47 + mix(gem, vec3(1.), .54) * seam * (.24 + hot * (.72 + shine));
+        diffuseColor.rgb *= .52 + .48 * hot;` : ''}
       }`);
   };
-  m.customProgramCacheKey = () => 'mineCrystal' + (m.emissive ? m.emissive.getHexString() : ''); m.needsUpdate = true; return m;
+  m.onBeforeCompile.mineArt = true;
+  m.customProgramCacheKey = () => cuts ? 'mineCuts' : 'mineCrystal'; m.needsUpdate = true; return m;
+}
+/* merged() keeps position, colour and normal only. Restore coordinates per prism face, without
+   drawing the diagonal that splits each side into triangles. Cylinder then cone, as in cvCrystal. */
+function mineCuts(mesh, parts) {
+  const a = new Float32Array(mesh.geometry.attributes.position.count * 2); let o = 0;
+  parts.forEach((g, k) => {
+    const uv = g.attributes.uv, tip = k % 2;
+    for (let i = 0; i < uv.count; i += 3) {
+      const lo = Math.min(uv.getX(i), uv.getX(i+1), uv.getX(i+2));
+      for (let j = i; j < i+3; j++) {
+        const cap = i >= (tip ? 18 : 36);
+        a[o++] = cap ? .5 : clamp((uv.getX(j) - lo) * 6, 0, 1);
+        a[o++] = cap ? 0 : tip ? .72 + .28 * uv.getY(j) : .72 * uv.getY(j);
+      }
+    }
+  });
+  mesh.geometry.setAttribute('cutUV', new T.BufferAttribute(a, 2));
 }
 /* a lantern's glass, made into a lantern: dark bars at the corners, a peaked cap with a ring, a flame, and a halo */
 function mineLanternArt(L, GL, x, y, z, sd) {
@@ -132,10 +166,10 @@ function mineWallCol(col, k) { return new T.Color(col).lerp(new T.Color('#49454f
 function mineRoof(x, z, s, k, c0) {
   let q; const dark = c0.clone().multiplyScalar(0.62);
   if (s > 0.9 && hash(k, 31) > 0.35) { const r = 1.15 + hash(k, 32) * 0.5, h = 3.4 + hash(k, 33) * 1.3; q = mineBoulder(r, 5200 + k); q.scale(1, h / r * 0.6, 1); q.translate(x, h * 0.45, z - 0.5); CV.rockA.push(mineFlat(q, dark, 0.12, 1)); }
-  if (s > 0.55 && s < 1.5 && hash(k, 34) > 0.55) { const y = 3.5 + hash(k, 35) * 0.7, r = 1.0 + hash(k, 36) * 0.5;
-    q = mineBoulder(r, 5300 + k); q.scale(1.25, 0.42, 1); q.translate(x, y + r * 0.3, z + 0.25); CV.rockA.push(mineFlat(q, dark, 0.12, 1));
-    const n = 1 + Math.floor(hash(k, 37) * 3); for (let j = 0; j < n; j++) { const h = 0.5 + hash(k, 40 + j) * 1.0, rr = 0.11 + h * 0.13; q = new T.ConeGeometry(rr, h, 6, 2); jit(q, rr * 0.12, 5400 + k + j); q.rotateX(Math.PI);
-      q.translate(x + (hash(k, 44 + j) - 0.5) * 1.3, y + 0.12 - h / 2, z + 0.25 + (hash(k, 48 + j) - 0.5) * 0.6); CV.rockA.push(fac(cvQ(q), () => (j % 2 ? dark : c0), 5400 + k + j)); } }
+  if (s > 0.46 && s < 1.5 && mineSdf(x,z+s+.35,true) < 0 && hash(k, 34) > 0.36) { const y = 3.05 + hash(k, 35) * 0.6, r = 1.0 + hash(k, 36) * 0.5;
+    q = mineBoulder(r, 5300 + k); q.scale(1.25, 0.42, 1); q.translate(x, y + r * 0.3, z + s + 0.18); CV.rockA.push(mineFlat(q, dark, 0.12, 1));
+    const n = 1 + Math.floor(hash(k, 37) * 3); for (let j = 0; j < n; j++) { const h = 0.52 + hash(k, 40 + j) * 0.86, rr = 0.11 + h * 0.13; q = new T.ConeGeometry(rr, h, 6, 2); jit(q, rr * 0.12, 5400 + k + j); q.rotateX(Math.PI);
+      q.translate(x + (hash(k, 44 + j) - 0.5) * 1.3, y + 0.36 - h / 2, z + s + .18 + r * (.58 + hash(k, 48 + j) * .17)); CV.rockA.push(fac(cvQ(q), () => (j % 2 ? dark : c0), 5400 + k + j)); } }
 }
 /* loose stones lying at the foot of the walls, thinning toward the middle of the room */
 function mineScree(x, z, s, k, col) {
@@ -201,11 +235,12 @@ function mineArtMerge(g) {
   CV.solid.forEach((q) => { if (!q[3]) mineContact(q[0], q[1], q[2] * 1.7 + 0.15); }); mineContacts(g);
   CV.wood = CV.iron = CV.rockA = CV.rope = CV.fern = null;
 }
-const MINE_C = { lamp: [1.1, 0.66, 0.3], crystal: [0.85, 0.45, 1.5], torch: [0.9, 0.66, 0.42], soft: [0.3, 0.3, 0.38] };
+const MINE_C = { lamp: [1.25, 0.75, 0.32], crystal: [0.85, 0.45, 1.5], torch: [0.9, 0.66, 0.42], soft: [0.3, 0.3, 0.38] };
 function mineArtStep(dt) {
   if (!MART.floor && !MART.halos) return;
-  MART.u.uMineT.value += dt; const tm = MART.u.uMineT.value;
-  if (MART.halos) for (const o of MART.halos) o.h.material.opacity = 0.48 + 0.07 * Math.sin(tm * 7 + o.sd) * Math.sin(tm * 3.1 + o.sd * 2);
+  if (!reduced && inCave) MART.u.uMineT.value += dt; const tm = MART.u.uMineT.value;
+  if (inCave && MART.halos) for (const o of MART.halos) o.h.material.opacity = 0.48 + 0.07 * Math.sin(tm * 7 + o.sd) * Math.sin(tm * 3.1 + o.sd * 2);
+  if (MART.pool) mineDripStep(dt);
   const da = CV.da || 0; if (da < 0.02 || !CV.g) { if (MART.torch) MART.torch.intensity = 0; return; }
   /* under the hill there is no sky: the sun all but goes, what is left of the air is dim and violet */
   if (!MART.air) { MART.air = new T.Color('#5c5470'); MART.gnd = new T.Color('#33262a'); MART.cc = new T.Color(); }
@@ -218,7 +253,7 @@ function mineArtStep(dt) {
   const fl = reduced ? 1 : 1 + 0.05 * Math.sin(tm * 9) + 0.04 * Math.sin(tm * 5.3);
   put(pp.x + 0.25, 0.95, pp.z + 0.1, (typeof MINE_R === 'function' ? MINE_R() : 4.4) * 0.8, MINE_C.torch, 0.6 * fl);
   CV.lights.forEach((q) => { if ((q.on && !q.on()) || (q.z > 122.4) !== cath) return;
-    if (q.fl) put(q.x, q.y, q.z, q.r * 1.35, MINE_C.lamp, reduced ? 1 : 1 + 0.06 * Math.sin(tm * 7 + q.fl)); else if (q.c) put(q.x, q.y, q.z, q.r * 1.3, q.c, 1); else put(q.x, q.y, q.z, q.r, MINE_C.soft, 1); });
+    if (q.fl) put(q.x, q.y, q.z, q.r * 1.55, MINE_C.lamp, reduced ? 1 : 1 + 0.06 * Math.sin(tm * 7 + q.fl)); else if (q.c) put(q.x, q.y, q.z, q.r * 1.3, q.c, 1); else put(q.x, q.y, q.z, q.r, MINE_C.soft, 1); });
   nodes.forEach((o) => { if (!o.mine || o.st !== 'ready' || o.gate || (o.z > 122.4) !== cath) return; if (o.kind === 'crystal') put(o.x, 0.45, o.z, 3.3, MINE_C.crystal, 0.9 + (reduced ? 0 : 0.1 * Math.sin(tm * 1.3 + o.seed))); else if (o.kind === 'glow') put(o.x, 0.45, o.z, 2.6, [1.0, 0.7, 0.2], 0.8); });
   if (MART.great && !cath) put(MART.great[0], 1.3, MART.great[1] + 0.5, CV.lit ? 7 : 4.6, CV.lit ? [1.1, 0.85, 0.5] : MINE_C.crystal, CV.lit ? 1 : 0.75);
   Q.length = n; Q.sort((a, b) => a.d - b.d);
@@ -229,5 +264,102 @@ function mineArtStep(dt) {
     nodes.forEach((o) => { if (!o.mine || !o.main || !o.main.isMesh || (o.kind !== 'rock' && o.kind !== 'boulder')) return; const m = o.main.material; if (!m || !m.color || m.userData.mineDim) return;
       let c = M.get(m); if (!c) { c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = Object.assign({}, m.userData, { mineDim: 1 }); c.color.multiply(new T.Color('#8f86a6')); M.set(m, c); } o.main.material = c; }); }
   /* Pip's torch, for Pip and everything not made of the mine's own rock */
-  if (MART.torch) { MART.torch.position.set(pp.x + 0.3, 1.25, pp.z + 0.35); MART.torch.intensity = 1.15 * da * fl; }
+  if (MART.torch) { MART.torch.position.set(pp.x + 0.3, 1.25, pp.z + 0.35); MART.torch.intensity = 0.78 * da * fl; }
+}
+/* The room tint and wall shadow used to change on a triangle boundary. Share the
+   paint at coincident corners, retaining the non-indexed mesh and the rail bed. */
+function mineBlendFloor(g) {
+  const P = g.attributes.position, C = g.attributes.color, M = new Map(), ids = new Array(P.count);
+  for (let i = 0; i < P.count; i++) {
+    const key = Math.round(P.getX(i) * 100) * 10000 + Math.round(P.getZ(i) * 100);
+    let v = M.get(key); if (!v) { v = new T.Vector4(0,0,0,0); M.set(key, v); }
+    v.x += C.getX(i); v.y += C.getY(i); v.z += C.getZ(i); v.w++; ids[i] = v;
+  }
+  for (let i = 0; i < P.count; i++) { const v = ids[i]; C.setXYZ(i, v.x/v.w, v.y/v.w, v.z/v.w); }
+}
+/* Leon, 14 Dec: wet stones at the lake. Fit the long axis along the bank,
+   leave the jetty clear and batch them with the walls. No new colliders. */
+function mineShore(K) {
+  /* The ore gallery sits behind this wall. Its low cutaway cannot carry a
+     permanent roof. Show the two hanging shelves only from the lake side. */
+  const A = AREA_BY.cave5, R = MINE_ROOM.cave5, shelf = [];
+  for (const side of [-1, 1]) {
+    const x = A.cx + side * R.hx * .59, z = A.cz - R.hz + .54, y = 2.98;
+    const lip = mineBoulder(1.13, 9300+side); lip.scale(1.22,.55,1); lip.translate(x,y+.3,z-.46);
+    shelf.push(mineFlat(lip, new T.Color('#413e50'), .1, 1));
+    for (let j = 0; j < 4; j++) {
+      const h = .46 + .93*hash(j,side,93), rr = .11 + .105*h;
+      const q = new T.ConeGeometry(rr,h,7,3); q.rotateX(Math.PI);
+      jit(q,rr*.11,9303+j); q.translate(x + side*(j-1.5)*.37,y+.2-h/2,z+.19*hash(j,side));
+      shelf.push(mineFlat(q,new T.Color('#787080'),.12,1));
+    }
+  }
+  MART.shelf = merged(shelf,grotRockMat(1),CV.g); MART.shelf.castShadow = false;
+  MART.shelf.visible = false;
+  for (let k = 0; k < 30; k++) {
+    const a = (k + .19 * hash(k, 33)) * Math.PI / 15, sn = Math.sin(a), cs = Math.cos(a);
+    if (sn < -.97) continue;
+    const r = K.r + .13 + .09 * hash(k, 44), x = K.x + cs*r, z = K.z + sn*r;
+    const w = .29 + .09 * hash(k, 35), h = .2 + .21 * hash(k, 36);
+    const q = mineBoulder(w, 3404+k); q.scale(1, h/w, .83 + hash(k, 37)*.29);
+    q.rotateY(-a - Math.PI/2); q.translate(x, MINE_Y + h*.23, z);
+    const col = new T.Color('#66747b').lerp(new T.Color('#a29273'), hash(k, 38)*.7);
+    CV.rockA.push(mineFlat(q, col, .09, 1)); mineContact(x,z,w*1.35);
+  }
+}
+/* The lake stays one transparent disc, so the waterline and the ripple shrink
+   along with the drain animation. Keep the existing glint visible under it. */
+function mineWater(K, g) {
+  const m = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, fog: false });
+  const pool = MART.pool = { age: 0, impact: { value: new T.Vector3(0,0,2) }, radius: { value: K.r } };
+  const drop = pool.drop = new T.Mesh(new T.SphereGeometry(.036, 6, 4), new T.MeshBasicMaterial({color:'#c1ffff'}));
+  drop.visible = false; g.add(drop);
+  m.customProgramCacheKey = () => 'mineSpring';
+  m.onBeforeCompile = function(sh) {
+    const b = '#include <begin_vertex>', c = '#include <color_fragment>';
+    if (!sh.vertexShader.includes(b) || !sh.fragmentShader.includes(c)) throw Error('Mine spring shader changed');
+    Object.assign(sh.uniforms, { uImpact: pool.impact, uRadius: pool.radius, uMineT: MART.u.uMineT, uLevel: GROT.u.uGrotLv, uPigment: cinema.pigment });
+    sh.vertexShader = 'varying vec2 vPool;\n' + sh.vertexShader.replace(b, b+'\nvPool = position.xz;');
+    sh.fragmentShader = 'varying vec2 vPool; uniform vec3 uImpact; uniform float uRadius, uMineT, uLevel; uniform sampler2D uPigment;\n' + sh.fragmentShader.replace(c, c+`
+      vec2 p = vPool / uRadius;
+      float r = length(p);
+      vec3 waterCol = mix(vec3(.021,.22,.33), vec3(.09,.62,.62), smoothstep(.5,1.05,r));
+      if (uLevel > .5) {
+        vec2 n = texture2D(uPigment, p * .29 + uMineT * vec2(.009,-.014)).rg;
+        float w = texture2D(uPigment, p * .4 + n * .15 - uMineT * .011).b;
+        float lace = 1. - smoothstep(.0,.057,abs(n.x - w));
+        waterCol += vec3(.34,.85,1.) * (lace * .23 + (w - .5) * .26);
+        float lip = abs(r - .98 - .06*(n.y-.5));
+        waterCol += vec3(.34,.58,.56) * (1.-smoothstep(.0,.025,lip));
+        float d = length(p - uImpact.xy), t = uImpact.z;
+        float ring = 1.-smoothstep(.002,.012,abs(d - t*.28));
+        ring += .58*(1.-smoothstep(.002,.009,abs(d - t*.22)));
+        waterCol += vec3(.55,.9,1.) * ring * (1.-smoothstep(.08,1.12,t));
+      }
+      diffuseColor.rgb = waterCol;
+      diffuseColor.a *= .76 + .21*smoothstep(.55,1.,r);`);
+  };
+  return m;
+}
+/* One drop from the unseen ceiling at a time. Use the same impact point and
+   clock for gravity and both wavefronts. No particles or timers on slow devices. */
+function mineDripStep(dt) {
+  const p = MART.pool, d = p.drop, v = p.impact.value, K = MINE_LAKE;
+  MART.shelf.visible = inCave && !gfxLow && camFocus.z > AREA_BY.cave5.cz - MINE_ROOM.cave5.hz && Math.abs(camFocus.x-K.x) < 7;
+  if (!inCave || gfxLow || reduced || !CV.water.visible || CV.drain || Math.abs(camFocus.z-K.z)>7 || Math.abs(camFocus.x-K.x)>7) {
+    d.visible = false; v.z = 2; p.age = 0; return;
+  }
+  if (!p.age) {
+    p.seed = (p.seed || 0) + 1;
+    const a = p.seed*2.4, r = .34 + .27*hash(p.seed, 905);
+    v.set(r*Math.cos(a),r*Math.sin(a),2);
+  }
+  p.age += dt;
+  const t = p.age - .85;
+  d.visible = t < 0;
+  if (d.visible) {
+    d.position.set(K.x + v.x*K.r, CV.water.position.y + 4.9*(.85*.85 - p.age*p.age), K.z + v.y*K.r);
+    d.scale.y = 1 + p.age*1.8;
+  } else v.z = t;
+  if (t > 1.7 + hash(p.seed,906)*1.6) p.age = 0;
 }
