@@ -118,4 +118,6 @@ market.js
 step.js
 ../engine/loop-end.js
 cursor.js
+terrain.js
+terrain-lab.js
 start.js

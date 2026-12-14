@@ -84,7 +84,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='terrain' ? '?terrain=1' : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -121,7 +121,35 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = `
+const test = process.argv[3]==='terrain' ? `
+const lab=window.__farmTest.terrain;
+assert(started && lab);
+lab.tick(.016);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+lab.play.onclick();
+for(let i=0;i<580;i++){
+  lab.tick(.02);
+  for(const v of [pip.position,dog.g.position])
+    assert.equal(v.y,lab.meadow.field.at(v.x,v.z));
+}
+console.log("Summit",pip.position, dog.g.position);
+assert(pip.position.y>5 && dog.g.position.y>4.5);
+lab.view.onclick();lab.skyBtn.onclick();lab.tick(.016);lab.home();
+assert(pip.position.z===8);
+// Exercise the detached terrain preview with the same production materials.
+for(const flat of [true,false]){
+ const meadow=terrainMeadow(flat), {scene,ground}=terrainScene(meadow);
+ assert.deepEqual(islandFinishAudit(scene).gaps,[]);
+ const height=meadow.field.at;
+ assert(Math.abs(height(0,8)-.62)<1e-5);
+ assert(flat ? height(0,-9)<.7 : height(0,-9)>5);
+ const cast=new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0));
+ for(const p of meadow.points.filter((_,i)=>i%6===0)){
+   cast.ray.origin.set(p.x,20,p.z);
+   assert(Math.abs(cast.intersectObject(ground)[0].point.y-height(p.x,p.z))<1e-5);
+ }
+}
+` : `
 while(jobBusy())jobRun(JOBS.q.shift());
 assert(started);
 assert.equal(GFX_NAMES[gfxLv], requestedLevel);

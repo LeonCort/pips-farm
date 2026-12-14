@@ -2,6 +2,7 @@ if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), 
 let started = false;
 function start(data) {
   if (started) return; started = true;
+  if(terrainPreview) { state=fresh(); state.sound=false; terrainLab(); return; }
   const hot = data && data.state && data.state.v === 1 ? data.state : null;
   state = load() || hot || fresh(); /* the saved game first: a live-update snapshot can be from an older map (Leon's sunken middle, 2026-11-23) */
   isleInit(); { const c = document.querySelector(".coins"); if (c) c.style.display = "none"; }

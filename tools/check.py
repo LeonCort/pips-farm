@@ -34,3 +34,6 @@ if bad:
 for test in ('island-finishes', 'stone', 'island-coverage'):
     print('Running', test, flush=True)
     subprocess.run(['node', 'tests/' + test + '.js'], cwd=ROOT, check=True)
+
+print('Running terrain preview', flush=True)
+subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terrain'], cwd=ROOT, check=True)

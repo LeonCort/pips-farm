@@ -27,3 +27,9 @@ body .h2dock .sun {background:#ffcf38;border-color:#fff5c3;box-shadow:0 2px 3px 
 body #edPanel .sw.on {outline:3px solid #1a9d8a; outline-offset:1px}
 body #edPanel .sw:not(.on) {background:var(--camp-ivory);border-color:#996445}
 body #scene .vig {background:radial-gradient(ellipse at 50% 49%,transparent 53%,rgba(16,71,77,.15) 100%)}
+/* Picture controls for the isolated terrain test. */
+body.terrainLab > :not(#scene):not(#boot):not(#terrainControls) { display:none!important }
+#terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
+#terrainControls button {display:grid;place-items:center;width:clamp(44px,14vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
+#terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+#terrainControls button[aria-pressed=true] {background:#25786d;color:#fff7d4}

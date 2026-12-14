@@ -81,6 +81,7 @@ any material API changes.
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
+node tests/island-coverage.js ultra terrain # guided climb, height and finish checks (also low and full)
 node tests/island-coverage.js low            # repeat with full and ultra (default)
 python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
@@ -103,6 +104,12 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `window.__farmTest.isle().run("<js>")` evaluates code **inside the game scope** (see `isleTest()` in `src/isle/isle.js`).
 `smoke.js` does not catch GLSL compile errors: after shader edits, run `tests/glsl.js` on every page you touched.
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
+
+Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
+Use `terrain=flat` for the same layout without hills. Tap ground or drag to walk, or use WASD.
+The tent resets, play walks the trail, corners toggle overview, the drop toggles wet weather and
+the peaks switch relief. Add `&capture=1` for a frame download button. Changes belong in
+`src/isle/terrain.js` (height grid and sample map) and `src/isle/terrain-lab.js` (preview).
 
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
