@@ -110,7 +110,9 @@ const C = {
   __farmTest: 1,
 };
 C.window = C;
-C.localStorage.setItem('pips-gfx', process.argv[2] || 'ultra');
+const level = process.argv[2] || 'ultra';
+assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
+C.localStorage.setItem('pips-gfx', level);
 C.localStorage.setItem('pips-fps', '60');
 const src = fs
   .readFileSync(__dirname + '/../isle.html', 'utf8')
@@ -122,6 +124,8 @@ const src = fs
 const test = `
 while(jobBusy())jobRun(JOBS.q.shift());
 assert(started);
+assert.equal(GFX_NAMES[gfxLv], requestedLevel);
+assert(islandCoats, 'Material profiles must be enabled during coverage');
 const check=()=>{
  const {counts,gaps,effects}=isleTest().finishes();
  assert.deepEqual(gaps,[]);
@@ -159,5 +163,6 @@ assert(end.test(src));
 new Function(
   ...Object.keys(C),
   'assert',
+  'requestedLevel',
   src.replace(end, () => test + '})();'),
-)(...Object.values(C), assert);
+)(...Object.values(C), assert, level);
