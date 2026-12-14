@@ -259,7 +259,7 @@ function islandShaders() {
         #include <roughnessmap_fragment>
       `);
   };
-  const sea=water.material, ocean=sea.onBeforeCompile;
+  const sea=islandSpecial(water.material,'water'), ocean=sea.onBeforeCompile;
   sea.onBeforeCompile=(sh,r)=>{
     ocean(sh,r); sh.uniforms.uPigment=cinema.pigment;
     sh.fragmentShader='uniform sampler2D uPigment;\n'+sh.fragmentShader.replace('/* shallows */',`
@@ -455,10 +455,10 @@ function islandContacts() {
 function islandBank() {
   const pose=new T.Object3D();
   const rock=woodlandBatch(fac(prChisel(1,723,1,.84,.86,7,1),(x,y,z)=>new T.Color('#667882')
-    .lerp(new T.Color('#ffe2bb'),smoothstep(-.25,.92,y)*.72)),MAT,140,'Tide stones');
-  const green=MAT.clone(); green.side=T.DoubleSide;
+    .lerp(new T.Color('#ffe2bb'),smoothstep(-.25,.92,y)*.72)),islandScatterFinish('stone'),140,'Tide stones');
+  const green=islandCoats ? islandScatterFinish('leaf',T.DoubleSide) : MAT.clone(); green.side=T.DoubleSide;
   const sedge=woodlandBatch(woodlandPlant('fern'),green,55,'Bank fronds');
-  const wild=woodlandBatch(woodlandPlant('flower'),green,80,'Wild borders');
+  const wild=woodlandBatch(woodlandPlant('flower'),islandCoats ? islandScatterFinish('petal',T.DoubleSide) : green,80,'Wild borders');
   let last=-1;
   return open=>{
     const near=open && Math.abs(camFocus.x)<22 && Math.abs(camFocus.z)<24;

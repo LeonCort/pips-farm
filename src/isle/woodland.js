@@ -57,9 +57,10 @@ function woodlandPlant(type) {
 }
 function woodlandInit() {
   const mat=MAT.clone(); mat.side=T.DoubleSide;
+  const finish=name=>islandCoats ? islandScatterFinish(name==='moss'?'moss':name==='flower'?'petal':'leaf',T.DoubleSide) : mat;
   const beds={};
   for(const name of ['fern','moss','clover','flower'])
-    beds[name]=woodlandBatch(woodlandPlant(name),mat,80,name);
+    beds[name]=woodlandBatch(woodlandPlant(name),finish(name),80,name);
   const slab=p2Lathe([[.94,-.5],[1,.2],[.86,.8],[.54,1],[0,1.08]],8).toNonIndexed();
   const stones=woodlandBatch(islandUV(fac(slab,(x,y)=>new T.Color('#dccaaa').multiplyScalar(.75+.21*y)),.45),
     islandMaterial('stone'),1500,'Street cobbles');
@@ -207,8 +208,17 @@ T.ShaderChunk.fog_fragment=T.ShaderChunk.fog_fragment.replace('gl_FragColor.rgb 
 const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{value:new T.Color()},fill:{value:0}};
 {
   const m=p2Felt(), prev=m.onBeforeCompile;
+  if(islandCoats) m.userData.islandFinish='actor';
   m.onBeforeCompile=sh=>{
     prev(sh);
+    if(islandCoats) {
+      sh.uniforms.actorRain=islandFilm;
+      sh.vertexShader='attribute vec4 actor; varying vec4 vActor;\n'+islandPatch(sh.vertexShader,
+        '#include <begin_vertex>', '#include <begin_vertex>\n vActor=actor;');
+      const mm='#include <metalnessmap_fragment>';
+      sh.fragmentShader='varying vec4 vActor; uniform vec2 actorRain;\n'+islandPatch(sh.fragmentShader,mm,
+        mm+'\n metalnessFactor=vActor.y; diffuseColor.rgb*=1.-actorRain.x*vActor.z;');
+    }
     sh.uniforms.islandRim=islandLight.rim;
     sh.uniforms.actorFill=islandLight.fill;
     for(const token of ['#include <common>','#include <roughnessmap_fragment>','gl_FragColor = vec4( outgoingLight, diffuseColor.a );']) {
@@ -216,7 +226,7 @@ const islandLight={sun:new T.Color('#ffcc8d'),air:new T.Color('#8ddadf'),rim:{va
     }
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 islandRim; uniform float actorFill;')
       .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-        roughnessFactor=mix(.48,.94,smoothstep(.04,.9,vFeltA));`)
+        roughnessFactor=${islandCoats ? 'max(.14,vActor.x-actorRain.x*vActor.w)' : 'mix(.48,.94,smoothstep(.04,.9,vFeltA))'};`)
       .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
         float edge=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
         // Lift the shadow side in the garment's own colour. Keep sunlit fabric and dark eyes intact.

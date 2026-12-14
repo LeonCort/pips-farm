@@ -25,12 +25,13 @@ function mkMesh() {
   q = new T.BoxGeometry(1.7, 0.7, 0.05); q.translate(0, 0.35, 0.36); L.push(fac(q, '#a8774f', 3701));
   [-0.85, 0.85].forEach((px) => [-0.35, 0.35].forEach((pz) => { q = new T.CylinderGeometry(0.04, 0.05, 1.9, 6); q.translate(px, 0.95, pz); L.push(fac(q, '#7a5230', 3702)); }));
   for (let s = 0; s < 6; s++) { q = new T.BoxGeometry(0.32, 0.04, 1.0); q.rotateX(-0.3); q.translate(-0.8 + s * 0.32, 1.95, 0.05); O.push(fac(q, s % 2 ? '#fff6e4' : '#e9684a', 3710 + s)); } /* the striped awning */
+  islandTag(O,0,'cloth');
   [['log', -0.55], ['berry', 0], ['stone', 0.55]].forEach(([t, px], k) => { q = new T.CylinderGeometry(0.2, 0.15, 0.16, 10); q.translate(px, 0.88, 0); O.push(fac(q, '#b98a52', 3720 + k));
-    for (let b = 0; b < 4; b++) { q = ico(0.07, 1, 3730 + b); q.translate(px + (b % 2 - 0.5) * 0.12, 0.98, (b > 1 ? 0.06 : -0.06)); O.push(fac(q, { log: '#9b6d41', berry: '#d6406a', stone: '#9aa3a8' }[t], 3730 + b)); } });
+    for (let b = 0; b < 4; b++) { q = ico(0.07, 1, 3730 + b); q.translate(px + (b % 2 - 0.5) * 0.12, 0.98, (b > 1 ? 0.06 : -0.06)); O.push(fac(q, { log: '#9b6d41', berry: '#d6406a', stone: '#9aa3a8' }[t], 3730 + b)); islandTag(O,O.length-1,t==='log'?'wood':t==='berry'?'fruit':'stone'); } });
   q = new T.BoxGeometry(1.9, 0.5, 0.9); q.translate(0, 1.05, 0); S.push(fac(q, (cx, cy, cz, i) => tone('#b8a27a', i, 0.25), 3740)); /* the cloth when it is shut */
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
-  MARKET.open = new T.Group(); g.add(MARKET.open); merged(O.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, MARKET.open);
-  MARKET.shut = new T.Group(); g.add(MARKET.shut); merged(S.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, MARKET.shut);
+  islandMix(L,'boards', g);
+  MARKET.open = new T.Group(); g.add(MARKET.open); islandMix(O,'wood', MARKET.open);
+  MARKET.shut = new T.Group(); g.add(MARKET.shut); islandMix(S,'cloth', MARKET.shut);
   MARKET.sp = isleSprite(null, 1.0); MARKET.sp.scale.set(1.4, 0.5, 1); MARKET.sp.position.set(x, 2.5, z); sc.add(MARKET.sp);
   lookFoot(x, z, 1.1, 0.6); LOOK.solid.push([x - 0.5, z, 0.5, 'market'], [x + 0.5, z, 0.5, 'market']); LOOK.market = g;
 }

@@ -31,14 +31,15 @@ const LOOK = { solid: [], flames: [], feet: [], all: [] };
     for (let j = 0; j < 9; j++) P(ico(0.06, 1, 2670 + j), ['#f6b8c8', '#fffbf4', '#e9684a', '#f2c14a'][j % 4], 2670 + j, (j % 3 - 1) * 0.16, 0.55 + hash(j, 3) * 0.05, (Math.floor(j / 3) - 1) * 0.12);
     P(fluff(0.14, 2699, 4).scale(1.6, 0.6, 1.2), '#6a9a4c', 2699, 0, 0.5, 0);
     LOOK.solid.push([x, z, 0.45, 'barrow']); }
-  const mb = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); mb.castShadow = true; mb.receiveShadow = true; LOOK.barrow = mb;
-  const m = merged(L0.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; /* a new island shows these with the storage yard (camp.js) */
+  const mb = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish('boards')); mb.castShadow = true; mb.receiveShadow = true; LOOK.barrow = mb;
+  const m = merged(L0.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish('wood')); m.castShadow = true; m.receiveShadow = true; LOOK.camp = m; /* a new island shows these with the storage yard (camp.js) */
   LOOK.solid.forEach(([x, z, r]) => lookFoot(x, z, r));
   lookFoot(TENT.x, TENT.z, 1.15); lookFoot(KENNEL.x, KENNEL.z, 0.6); lookFoot(STORE.x, STORE.z, 1.25, 0.8);
 }
 /* ---------- building kit (2026-11-25): walls of separate stones, plank boards and shingle rows, so buildings hold up
    at the highest graphics level instead of being flat boxes. Everything is plain geometry in the one merged mesh. ---------- */
 function kitStone(L, w, h, d, x, y0, z, seed, o) { /* courses of stones round a dark core; o.hole = [x0, x1, y0, y1] leaves a gap in the front */
+  const start=L.length;
   o = o || {}; const n = Math.max(1, Math.round(h / (o.ch || 0.2))), hh = h / n, th = o.th || 0.1, cols = o.cols || ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'];
   let q = new T.BoxGeometry(w - th * 1.3, h - 0.012, d - th * 1.3); q.translate(x, y0 + h / 2, z); L.push(fac(q, () => new T.Color(o.core || '#5f584d'), seed));
   for (let r = 0; r < n; r++) { const yl = hh * (r + 0.5), odd = (r % 2) && !(o.hole && yl < o.hole[3]);
@@ -49,8 +50,10 @@ function kitStone(L, w, h, d, x, y0, z, seed, o) { /* courses of stones round a 
           const b = new T.BoxGeometry((side ? th + out : ww - 0.022), hh - 0.022, (side ? ww - 0.022 : th + out));
           b.translate(side ? x + s * (w / 2 - th / 2) : x + c, y0 + yl, side ? z + c : z + s * (d / 2 - th / 2));
           L.push(fac(b, (cx, cy) => shadeY(col, cy, y0 - 0.1, y0 + h + 0.9, sd, 0.55), sd)); }); } }); }
+  islandTag(L,start,'stone');
 }
 function kitPlanks(L, w, h, d, y0, seed, o) { /* walls of upright boards with corner posts and beams */
+  const start=L.length;
   o = o || {}; const cols = o.cols || ['#c99158', '#b9824c', '#d4a06a', '#b07a48'], th = 0.04;
   let q = new T.BoxGeometry(w - 0.03, h, d - 0.03); q.translate(0, y0 + h / 2, 0); L.push(fac(q, () => new T.Color('#5e4028'), seed));
   [[w, d / 2, 0], [d, w / 2, 1]].forEach(([len, off, side]) => { const m = Math.round(len / 0.17), bw = len / m;
@@ -60,6 +63,7 @@ function kitPlanks(L, w, h, d, y0, seed, o) { /* walls of upright boards with co
   [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => { const sd = seed + 900 + sx * 2 + sz; q = new T.BoxGeometry(0.11, h + 0.02, 0.11); q.translate(sx * w / 2, y0 + h / 2, sz * d / 2); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, y0 - 0.2, y0 + h * 1.4, sd, 0.4), sd)); }));
   [0.04, h - 0.04].forEach((y, j) => { [-1, 1].forEach((s) => { q = new T.BoxGeometry(w + 0.04, 0.07, 0.06); q.translate(0, y0 + y, s * (d / 2 + 0.015)); L.push(fac(q, () => tone('#8a5f3c', seed + j + s, 0.5), seed + 950 + j));
     q = new T.BoxGeometry(0.06, 0.07, d + 0.04); q.translate(s * (w / 2 + 0.015), y0 + y, 0); L.push(fac(q, () => tone('#8a5f3c', seed + j + s + 9, 0.5), seed + 960 + j)); }); });
+  islandTag(L,start,'boards');
 }
 function kitRoof(L, len, span, y0, rise, seed, o) { /* rows of overlapping shingles on a solid roof, ridge along x; o.one = one slope only (high side at -z); o.x, o.z, o.ry place it */
   o = o || {}; const G = [], cols = o.cols || ['#b5562f', '#a84c2a', '#c4673a', '#9c4527'], sides = o.one ? [1] : [-1, 1], half = o.one ? span : span / 2, zr = o.one ? -span / 2 : 0;
@@ -70,6 +74,7 @@ function kitRoof(L, len, span, y0, rise, seed, o) { /* rows of overlapping shing
       const q = o.tile ? o.tile(ww-.008,sl/n*1.43,s) : new T.BoxGeometry(ww - 0.011, 0.048, sl / n * 1.35); q.rotateX(s * (a + 0.135)); q.translate(c, y0 + rise * u + 0.04 + hash(sd, 2) * 0.012, zr + s * half * (1 - u));
       G.push(fac(q, () => col, sd)); } } });
   const sh = new T.Shape(); if (o.one) { sh.moveTo(-span / 2, y0); sh.lineTo(span / 2, y0); sh.lineTo(-span / 2, y0 + rise); } else { sh.moveTo(-half, y0); sh.lineTo(half, y0); sh.lineTo(0, y0 + rise); } sh.closePath();
+  islandTag(G,0,'shingle');
   const D = len - 0.16, core = new T.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false }); core.rotateY(-Math.PI / 2); core.translate(D / 2, -0.02, 0); /* shape x is now z */
   G.push(fac(core, (cx, cy, cz) => Math.abs(cx) > D / 2 - 0.01 ? shadeY(Math.floor((cz + 9) / 0.17) % 2 ? (o.gable || '#c99158') : '#b9824c', cy, y0 - 0.6, y0 + rise + 0.4, Math.floor((cz + 9) / 0.17), 0.4) : new T.Color('#4a3020'), seed + 990));
   if (!o.one) { const q = new T.BoxGeometry(len + 0.05, 0.06, 0.12); q.translate(0, y0 + rise + 0.06, 0); G.push(fac(q, () => new T.Color('#8a3d22'), seed + 991)); }

@@ -19,6 +19,7 @@ function mesaModel(m, fresh) {
   for (let k = 0; k < 9; k++) { const a = hash(k, sd + 1) * 6.28, ex = Math.abs(Math.cos(a)) > Math.abs(Math.sin(a)), px = ex ? Math.sign(Math.cos(a)) * (m.w / 2 + 0.25) : (hash(k, sd + 2) - 0.5) * m.w, pz = ex ? (hash(k, sd + 3) - 0.5) * m.d : Math.sign(Math.sin(a)) * (m.d / 2 + 0.25);
     if (!ex && pz > 0 && Math.abs(px - m.lx) < 0.9) continue; /* not at the ladder's foot */
     q = ico(0.22 + hash(k, sd + 4) * 0.2, 0, sd + 5 + k); q.scale(1.2, 0.7, 1); q.translate(px, 0.1, pz); L.push(fac(q, (cx, cy, cz, i) => tone('#8a8478', i + k, 0.5), sd + 5 + k)); }
+  islandTag(L,0,'stone');
   /* the ladder on the south face */
   const lz = m.d / 2 + 0.34, top = m.h + 0.35, len = Math.hypot(top, 0.32);
   if (m.locked) { /* a sealed table (the High Table): only the top of its ladder still hangs there, the rest lies broken at the foot */
@@ -28,7 +29,7 @@ function mesaModel(m, fresh) {
   } else if (!m.blow) { /* a sea cliff (sunlagoon.js) has no ladder: a blowhole throws Pip up, and he jumps down into the lagoon */
   [-0.26, 0.26].forEach((s, k) => { q = new T.BoxGeometry(0.075, len, 0.075); q.rotateX(Math.atan2(0.32, top)); q.translate(m.lx + s, top / 2, lz - 0.16); L.push(fac(q, (cx, cy, cz, i) => tone(m.seal ? '#e0bf86' : '#a8774f', i, 0.3), sd + 20 + k)); });
   for (let y = 0.28; y < m.h + 0.1; y += 0.3) { q = new T.BoxGeometry(0.6, 0.06, 0.07); q.translate(m.lx, y, lz - 0.32 * (y / top)); L.push(fac(q, (cx, cy, cz, i) => tone('#c0935f', i, 0.3), sd + 24)); } }
-  const mesh = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (mesh && mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  const mesh = islandMix(L,'wood',g); if (mesh && mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
   if (!m.par) lookFoot(m.x, m.z, m.w / 2 + 0.5, m.d / 2 + 0.5);
   if (fresh) { g.scale.setScalar(0.01); m.pop = 0.001; } m.g = g;
 }

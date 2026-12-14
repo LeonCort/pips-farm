@@ -15,17 +15,17 @@ function marshFill(A, fresh) {
     for (let p = 0; p < 4; p++) { q = new T.BoxGeometry(0.34, 0.07, 1.25); q.translate(jx - s * (0.7 - p * 0.36), 0.03 - p * 0.012, jz); L.push(fac(q, () => tone(['#b08454', '#c0935f', '#a87a4c'][p % 3], p + k * 4, 0.3), 5300 + p + k * 4)); }
     [-0.56, 0.56].forEach((dz, j) => { q = new T.CylinderGeometry(0.07, 0.08, 1.0, 7); q.translate(jx + s * 0.45, -0.25, jz + dz); L.push(fac(q, (cx, cy) => shadeY(PAL.trunk, cy, -0.8, 0.3, k + j, 0.4), 5310 + k * 2 + j)); });
     lookFoot(jx - s * 1.0, jz, 0.7, 0.7); });
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT);
+  islandMix(L,'boards');
   /* the raft: seven logs lashed together, a lantern post at one corner, and the pole */
   const g = RF.g = new T.Group(), R = [];
   for (let k = 0; k < 7; k++) { q = new T.CylinderGeometry(0.125, 0.135, 1.7 + hash(k, 5321) * 0.16, 8); q.rotateX(Math.PI / 2); q.translate(-0.75 + k * 0.25, -0.145, (hash(k, 5322) - 0.5) * 0.1);
     R.push(fac(q, (cx, cy, cz, f) => (Math.abs(cz) > 0.8 ? tone('#e7c48f', f, 0.3) : shadeY(k % 2 ? '#9a6b43' : '#8a5f3c', cy, -0.3, 0, f, 0.4)), 5320 + k)); }
   [-0.55, 0.55].forEach((dz, k) => { q = new T.BoxGeometry(1.75, 0.045, 0.16); q.translate(0, -0.012, dz); R.push(fac(q, () => tone('#c9a871', k, 0.3), 5330 + k)); });
   q = new T.CylinderGeometry(0.035, 0.04, 0.95, 6); q.translate(0.72, 0.45, -0.72); R.push(fac(q, (cx, cy) => shadeY('#7d5e4e', cy, 0, 1, 3, 0.4), 5333));
-  q = new T.BoxGeometry(0.16, 0.2, 0.16); q.translate(0.72, 1.0, -0.72); R.push(fac(q, '#3a2a1e', 5334));
-  merged(R.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  q = new T.BoxGeometry(0.16, 0.2, 0.16); q.translate(0.72, 1.0, -0.72); R.push(fac(q, '#3a2a1e', 5334)); islandTag(R,R.length-1,'metal');
+  islandMix(R,'wood', g);
   const lamp = new T.Mesh(new T.SphereGeometry(0.075, 10, 8), new T.MeshBasicMaterial({ color: '#ffe07a' })); lamp.position.set(0.72, 1.0, -0.72); g.add(lamp);
-  const pole = RF.pole = new T.Group(); q = new T.CylinderGeometry(0.028, 0.034, 2.9, 6); q.translate(0, 0.75, 0); merged([fac(q, (cx, cy) => shadeY('#b98a5a', cy, -0.7, 2.2, 5, 0.4), 5335).toNonIndexed()], MAT, pole); pole.position.set(-0.7, 0, 0.6); pole.rotation.x = 0.12; g.add(pole);
+  const pole = RF.pole = new T.Group(); q = new T.CylinderGeometry(0.028, 0.034, 2.9, 6); q.translate(0, 0.75, 0); islandMix([fac(q, (cx, cy) => shadeY('#b98a5a', cy, -0.7, 2.2, 5, 0.4), 5335)],'wood',pole); pole.position.set(-0.7, 0, 0.6); pole.rotation.x = 0.12; g.add(pole);
   g.position.set(RAFT.x, 0, RAFT.z); sc.add(g);
   if (fresh) { g.scale.setScalar(0.01); RF.pop = 0.001; }
 }

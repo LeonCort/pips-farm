@@ -152,7 +152,7 @@ if (sandOn) {
           pc = mix(pc, pc * vec3(.6, .62, .62), wet * .85);
           c = mix(c, pc, poolS / max(sw, .001));
           diffuseColor.rgb = mix(base, c, sw);
-          roughnessFactor = mix(roughnessFactor, mix(.95, .56, wet), sw);
+          roughnessFactor = mix(roughnessFactor, mix(${islandCoats ? islandProfiles.sand.rough : .95}, ${islandCoats ? (islandProfiles.sand.rough-islandProfiles.sand.gloss).toFixed(3) : .56}, wet), sw);
           /* the ripples catch the low sun a little (normal tilt, not on Low) */
           if (uSandLv > .5) sandTilt = vec2(dir.x, dir.y) * cos(dot(vGw, dir) * 8.2 + broad.g * 7.) * (1. - compact) * lagS * sw * .1 + dn * rel * sw * .5;
         }
@@ -178,8 +178,9 @@ let sandNearW = null;
 function sandNearInit() {
   /* no instance colours (three r128 keeps one program per material and crashes when instanced meshes on it differ in
      that); the pebbles come in three baked tones instead */
-  const mat = MAT.clone(), mat2 = MAT.clone(); mat2.side = T.DoubleSide;
-  const mk = (geo, n, cap) => { const m = new T.InstancedMesh(geo, n === 'grass' ? mat2 : mat, cap); m.name = 'Sand ' + n; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = n !== 'grass';
+  const mat = islandSpecial(MAT.clone(),'stone'), mat2 = islandSpecial(MAT.clone(),'leaf');
+  const shellMat = islandCoats ? islandSpecial(MAT.clone(),'shell') : mat; mat2.side = T.DoubleSide;
+  const mk = (geo, n, cap) => { const m = new T.InstancedMesh(geo, n === 'grass' ? mat2 : n === 'shell' ? shellMat : mat, cap); m.name = 'Sand ' + n; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = n !== 'grass';
     m.instanceMatrix.setUsage(T.DynamicDrawUsage); sc.add(m); return m; };
   const peb = ico(1, 1, 7301, 0.1); peb.scale(1.2, 0.55, 1); peb.translate(0, 0.12, 0);
   const pebG = (c) => fac(peb.clone(), (x, y, z, i) => new T.Color(c).multiplyScalar(0.78 + 0.22 * clamp(y * 1.6 + 0.2, 0, 1) + (hash(i, 7302) - 0.5) * 0.06), 7301);

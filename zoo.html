@@ -819,7 +819,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214064510">
+<meta name="app-ver" content="20261214075421">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -2277,8 +2277,9 @@ function p2Hull(g, w) {
   const h = new T.BufferGeometry(); h.setAttribute('position', new T.BufferAttribute(out, 3)); return h;
 }
 /* X: small details (nose, thumbs, zips, buttons) that are part of the mesh but get no outline of their own */
-function p2Mesh(parent, L, line, mat, X) {
+function p2Mesh(parent, L, line, mat, X, finish) {
   const g = p2Merge(X && X.length ? L.concat(X) : L), m = new T.Mesh(g, mat || p2Felt()); m.castShadow = !mat; m.receiveShadow = !mat; parent.add(m);
+  if (!mat && p2Mesh.finish) p2Mesh.finish(g, L, X, finish);
   if (line) { const h = new T.Mesh(p2Hull(X && X.length ? p2Merge(L) : g, line), p2LineMat); h.userData.hull = 1; m.add(h); }
   return m;
 }
@@ -2396,7 +2397,8 @@ function buildPip2() {
       if (bs === 'shorts') { g = p2Lathe([[0, 0.03], [0.06, 0.026], [0.094, 0], [0.099, -0.14], [0.101, -0.2], [0.096, -0.214], [0.07, -0.214]], 14, 12); p2Paint(g, p2G(bc, -0.22, 0.05, 0.8, 1.04)); L.push(g); }
       if (ss !== 'sandaler') { g = p2Lathe([[0.06, -0.455], [0.074, -0.46], [0.075, -0.5], [0.074, -0.545], [0.06, -0.55]], 12, 8); p2Paint(g, p2G('#fff6e4', -0.55, -0.45, 0.88, 1)); L.push(g); }
     }
-    const sole = (col, th) => { const s = p2Lathe([[0, -0.642], [0.084, -0.642], [0.095, -0.634], [0.096, -0.642 + th - 0.006], [0.086, -0.642 + th], [0, -0.642 + th]], 16, 0); s.scale(film ? 1.03 : 1, 1, p2Style ? 1.71 : film ? 1.78 : 1.5); s.translate(0, 0, 0.04); p2Paint(s, p2G(col, -0.65, -0.6, 0.86, 1)); L.push(s); };
+    const shoeStart = L.length;
+    const sole = (col, th) => { const s = p2Lathe([[0, -0.642], [0.084, -0.642], [0.095, -0.634], [0.096, -0.642 + th - 0.006], [0.086, -0.642 + th], [0, -0.642 + th]], 16, 0); s.scale(film ? 1.03 : 1, 1, p2Style ? 1.71 : film ? 1.78 : 1.5); s.translate(0, 0, 0.04); p2Paint(s, p2G(col, -0.65, -0.6, 0.86, 1)); s.userData.coat = 'rubber'; L.push(s); };
     if (ss === 'sandaler') {
       g = p2Ball(1, 0.072, 0.04, 0.125, 12, 8); g.translate(0, -0.595, 0.04); p2Paint(g, p2G(skin, -0.64, -0.55, 0.86, 1.02)); L.push(g); sole(shoe, 0.03);
       [0.085, -0.005].forEach((z) => { g = new T.TorusGeometry(0.074, 0.014, 6, 12, Math.PI); g.scale(1, 0.62, 1); g.translate(0, -0.612, z); p2Paint(g, p2G(shoe, -0.62, -0.55, 0.9, 1.05)); L.push(g); });
@@ -2412,7 +2414,8 @@ function buildPip2() {
       } else if (ss === 'stovlar') { g = p2Lathe([[0.084, -0.6], [0.09, -0.52], [0.093, -0.44], [0.096, -0.422], [0.088, -0.412], [0.07, -0.414]], 14, 10); p2Paint(g, p2G(shoe, -0.6, -0.41, 0.84, 1.06)); L.push(g); sole('#3a2c28', 0.04); }
       else sole('#fff6e4', 0.034);
     }
-    p2Mesh(leg, L, ln);
+    if (p2Mesh.finish) for (const piece of L.slice(shoeStart)) if (!piece.userData.coat) piece.userData.coat = 'leather';
+    p2Mesh(leg, L, ln, null, null, 'cloth');
   });
   /* ----- hips (or a skirt) and the basket on the back: stays on under the raincoat ----- */
   L = [];
@@ -2424,7 +2427,7 @@ function buildPip2() {
   if (typeof NO_BASKET === 'undefined') { /* the carrying frame on Pip's back; a game where nothing is carried leaves it off (the island) */
     g = new T.BoxGeometry(0.44, 0.08, 0.3); g.translate(0, 0.82, -0.34); p2Paint(g, p2G(PAL.trunk, 0.78, 0.86, 0.86, 1.06)); L.push(g);
     [-0.17, 0.17].forEach((x) => { g = new T.BoxGeometry(0.045, 0.4, 0.045); g.translate(x, 0.98, -0.17); p2Paint(g, p2G(PAL.trunk, 0.78, 1.18, 0.82, 1.04)); L.push(g); }); }
-  p2Mesh(pb, L, ln);
+  p2Mesh(pb, L, ln, null, null, 'cloth');
   /* ----- the top: jacket (hood roll, zip, slanted pockets), striped jumper, or hoodie (hood, pouch pocket, strings) ----- */
   const S = p2Style ? p2Style.surface() : p2Surf(film ? P2_JACKET : P2_TORSO, film ? .83 : .74), dark = new T.Color(sh).multiplyScalar(0.66), band = p2Mix(sh, '#fff6e4', 0.72); L = [];
   g = S.geo(22, ts === 'randig' ? p2Edges([0.8, 0.92, 1.04], 0.0275) : null);
@@ -2449,12 +2452,12 @@ function buildPip2() {
     g = S.strip(0.752, 0.88, 0.006, -0.6, 0.6, 8); p2Paint(g, p2G(sh, 0.75, 0.88, 0.8, 0.9)); X.push(g);
     [-0.05, 0.05].forEach((x) => { g = new T.CylinderGeometry(0.009, 0.009, 0.13, 6); g.translate(x, 1.03, S.z(x, 1.03, 0.007)); p2Paint(g, p2G('#fff6e4', 0.96, 1.1, 0.9, 1)); X.push(g); g = p2Ball(0.012, 1, 1.3, 1, 6, 5); g.translate(x, 0.962, S.z(x, 0.96, 0.008)); p2Paint(g, p2G('#fff6e4', 0.94, 0.98, 0.9, 1)); X.push(g); });
   }
-  refs.torso = p2Mesh(pb, L, ln, null, X);
+  refs.torso = p2Mesh(pb, L, ln, null, X, ts === 'luva' ? 'wool' : 'cloth');
   /* ----- arms: a sleeve, a cuff and a mitten hand with a thumb; they hang slightly outward ----- */
   (p2Style ? [-.211, .211] : [-0.275, 0.275]).forEach((x, k) => {
     const arm = new T.Group(); arm.position.set(x, p2Style ? 1.042 : 1.08, 0); arm.rotation.z = (k ? 1 : -1) * (p2Style ? .14 : .1); pb.add(arm); limbs.push({ g: arm, s: k ? -1 : 1, arm: true }); L = []; X = [];
     p2Arm(L, sh, ts === 'randig' ? sh : new T.Color(sh).multiplyScalar(0.84), skin, 0, ts === 'randig' ? band : null, k ? 1 : -1, X);
-    refs.armG.push(arm); refs.arms.push(p2Mesh(arm, L, ln, null, X));
+    refs.armG.push(arm); refs.arms.push(p2Mesh(arm, L, ln, null, X, ts === 'luva' ? 'wool' : 'cloth'));
   });
   /* ----- head: one smooth ball with soft cheeks, ears and a nose; eyes stay separate so they can blink ----- */
   const hsz = look.head, hg = new T.Group(); hg.position.set(0, 1.3 + Math.max(0, hsz - 1.16) * 0.25, 0); hg.scale.setScalar(hsz); pb.add(hg); pb.userData.head = hg; refs.hg = hg; const lh = ln / hsz;
@@ -2474,7 +2477,7 @@ function buildPip2() {
   L.push(g);
   [-1, 1].forEach((s) => { g = p2Ball(0.056, 0.5, 1, 0.8, 8, 8); g.translate(s * 0.264, 0.055, -0.01); p2Paint(g, p2G(p2Mix(skin, '#c9603e', 0.14), 0, 0.11, 0.9, 1.02)); L.push(g); });
   g = p2Style ? p2Ball(1, .023, .020, .030, 10, 8) : look.face ? p2Ball(1, 0.04, 0.042, 0.05, 10, 8) : p2Ball(1, 0.027, 0.033, 0.046, 10, 8); g.translate(0, p2Style ? .046 : .056, p2Style ? .263 : .258); p2Paint(g, p2G(p2Mix(skin, '#d2683a', look.face ? 0.36 : 0.22), 0.01, 0.1, 0.94, 1.05));
-  p2Mesh(hg, L, lh, null, [g]);
+  p2Mesh(hg, L, lh, null, [g], 'skin');
   const er = p2Style ? .037 : film ? .039 : look.face ? 0.041 : 0.034;
   [-0.096, 0.096].forEach((x) => {
     const e = new T.Mesh(new T.SphereGeometry(er, 12, 10), ink); e.scale.set(0.86, 1.15, 0.5); e.position.set(x, p2Style ? .091 : film ? .098 : .116, film ? .24 : .236); e.rotation.y = x * 3.4; hg.add(e); eyes.push(e);
@@ -2552,7 +2555,7 @@ function buildPip2() {
     g = p2Lathe([[0.268, -0.05], [0.299, -0.053], [0.314, -0.03], [0.316, 0.03], [0.305, 0.062], [0.28, 0.067]], 36, 8); p2Paint(g, p2G(bc0, -0.05, 0.07, 0.78, 0.96)); p2Rib(g, 18, 0.012, 0.08); B.push(g);
     B.forEach((q) => { q.rotateX(-0.2); q.translate(0, 0.222, -0.015); top.push(q); }); }
   if (p2Style && hat) p2Style.fringe(L, hp);
-  p2Mesh(hg, L, lh); refs.top = top.length ? p2Mesh(hg, top, lh) : null;
+  p2Mesh(hg, L, lh, null, null, 'hair'); refs.top = top.length ? p2Mesh(hg, top, lh, null, null, hat ? 'wool' : 'hair') : null;
   if (p2Style) p2Style.bind(refs, ts);
   p2Count();
 }
@@ -2567,13 +2570,13 @@ function pip2Rain(R) {
   g = new T.TorusGeometry(0.135, 0.05, 10, 22); g.rotateX(Math.PI / 2); g.scale(1.06, 1, 0.9); g.rotateX(0.2); g.translate(0, 1.155, -0.012); p2Paint(g, p2G(YD, 1.08, 1.22, 0.86, 1.04)); L.push(g);
   const X = []; g = S.strip(0.6, 1.11, 0.004, -0.07, 0.07, 2); p2Paint(g, p2G(YD, 0.6, 1.1, 0.9, 1.05)); X.push(g);
   [1.05, 0.9, 0.75].forEach((y) => { g = p2Ball(0.021, 1, 1, 0.6, 8, 6); g.translate(0, y, S.z(0, y, 0.008)); p2Paint(g, p2G('#3a2a1e', y - 0.02, y + 0.02, 0.9, 1.3)); X.push(g); });
-  add(p2Mesh(pb, L, ln, null, X)); hide(refs.torso);
-  refs.armG.forEach((arm, k) => { L = []; const X2 = []; p2Arm(L, Y, YD, refs.skin, 0.006, null, k ? 1 : -1, X2); add(p2Mesh(arm, L, ln, null, X2)); hide(refs.arms[k]); });
+  add(p2Mesh(pb, L, ln, null, X, 'rubber')); hide(refs.torso);
+  refs.armG.forEach((arm, k) => { L = []; const X2 = []; p2Arm(L, Y, YD, refs.skin, 0.006, null, k ? 1 : -1, X2); add(p2Mesh(arm, L, ln, null, X2, 'rubber')); hide(refs.arms[k]); });
   L = []; g = p2Lathe([[0.3, -0.012], [0.4, -0.04], [0.416, -0.03], [0.34, 0.012], [0.306, 0.04], [0.302, 0.1], [0.272, 0.2], [0.2, 0.28], [0.1, 0.325], [0, 0.336]], 24, 18);
   { const p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) < 0 && Math.hypot(p.getX(i), p.getZ(i)) > 0.31) p.setZ(i, p.getZ(i) * 1.22); }
   { const a = p2G(Y, 0, 0.33, 0.84, 1.08), b = p2G(YD, 0, 0.1, 0.92, 1.02); p2Paint(g, (x, y, z, c) => { if (y > 0.036 && y < 0.078) b(x, y, z, c); else { a(x, y, z, c); if (y < 0.03) c.multiplyScalar(0.9 + 0.1 * p2S(-0.3, 0.3, z)); } }); }
   if (look.film) p2Shade(g,(x,y,z) => 1 + .27*Math.exp(-Math.pow((x+.122)/.055,2))*p2S(.06,.18,y) - .25*p2S(.025,-.03,y));
-  g.rotateX(-0.2); g.translate(0, 0.165, -0.012); L.push(g); add(p2Mesh(refs.hg, L, ln / look.head)); hide(refs.top);
+  g.rotateX(-0.2); g.translate(0, 0.165, -0.012); L.push(g); add(p2Mesh(refs.hg, L, ln / look.head, null, null, 'rubber')); hide(refs.top);
   PIP2.fd = 1; return true;
 }
 /* Use only roll here. Riding, tools, beds and crawling own the pitch.
@@ -3113,9 +3116,12 @@ function companionArt(d, meshes) {
   }
   paint(face,ball(cat ? .023:.046,cat ? .017:.031,.026),cat?'#ae504c':'#352323',0,-.026,cat ? .179:.222,0);
   paint(face,ball(.021,.022,.012,10,6),'#ed7773',0,cat?-.082:-.098,cat ? .155:.19,.2);
+  face[face.length-1].userData.coat = 'skin';
   const collar = new T.TorusGeometry(cat ? .143:.175,.024,7,20).rotateX(Math.PI/2+.24);
   paint(H,collar,cat?'#29899e':'#d93032',0,cat?-.115:-.134,-.047,.4);
+  collar.userData.coat = 'leather';
   paint(face,ball(.039,.039,.018),'#ffbc32',0,cat?-.179:-.209,cat ? .1:.13,.08);
+  face[face.length-1].userData.coat = 'gold';
   join(d.head,H,face);
 
   // Sweep one continuous tail through the wag pivot, with a rounded contrasting tip.
