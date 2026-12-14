@@ -281,7 +281,7 @@ function terrainLab() {
   const baseEye=new T.Vector3();
   const meter=valley && params.has('meter') ? document.createElement('output') : null;
   if(meter){
-    meter.style.cssText='position:fixed;right:14px;top:15px;z-index:9999;pointer-events:none;background:#241c18cc;color:white;padding:8px 13px;border-radius:20px;font:bold 14px system-ui';
+    meter.style.cssText='display:block!important;position:fixed;right:14px;top:15px;z-index:9999;pointer-events:none;background:#241c18cc;color:white;padding:8px 13px;border-radius:20px;font:bold 14px system-ui';
     document.body.appendChild(meter);
   }
   let last=0, elapsed=0;

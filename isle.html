@@ -863,7 +863,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214115839">
+<meta name="app-ver" content="20261214115953">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -21439,7 +21439,7 @@ function terrainLab() {
   const baseEye=new T.Vector3();
   const meter=valley && params.has('meter') ? document.createElement('output') : null;
   if(meter){
-    meter.style.cssText='position:fixed;right:14px;top:15px;z-index:9999;pointer-events:none;background:#241c18cc;color:white;padding:8px 13px;border-radius:20px;font:bold 14px system-ui';
+    meter.style.cssText='display:block!important;position:fixed;right:14px;top:15px;z-index:9999;pointer-events:none;background:#241c18cc;color:white;padding:8px 13px;border-radius:20px;font:bold 14px system-ui';
     document.body.appendChild(meter);
   }
   let last=0, elapsed=0;
