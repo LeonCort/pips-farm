@@ -192,8 +192,12 @@ if(lab.falls){
  lab.goal.set(1.96,0,-5.1);advance(80);
  assert(lab.falls.found());
  assert(lab.falls.sheet.material.opacity<.25);
+ assert(lab.falls.roof.material.transparent && lab.falls.roof.material.opacity<.04);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ lab.goal.set(2,0,-6.5);advance(40);
+ assert(lab.falls.roof.material.opacity<.04);
  lab.goal.set(0,0,-5.1);advance(90);
- assert(lab.falls.sheet.material.opacity>.8);
+ assert(lab.falls.sheet.material.opacity>.8 && !lab.falls.roof.material.transparent);
  assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  console.log('Stream passed',requestedLevel);
 }

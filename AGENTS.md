@@ -109,7 +109,7 @@ hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the 
 `tests/old/` holds stale scratch checks that point at old paths; ignore them.
 
 Terrain playground (Island only, no game progress): `isle.html?terrain=1&quality=ultra&nolog`.
-Use `terrain=falls` for the stream and optional discovery in `src/isle/terrain-stream.js`. Add `&pool=1` for direct entry.
+Use `terrain=falls` for the stream and optional discovery in `src/isle/terrain-stream.js`. Add `&pool=1` for the bank or `&shelf=1` for the hidden shelf.
 Use `terrain=bridge` to walk over and under the same span. Add `&cross=1` or `&below=1` for direct entry.
 The paw shows the two ramps. The play button walks across the bridge, down and underneath it.
 Use `terrain=canyon` for the one-way ledge and walking loop, with optional `&jump=1` to start at the mark.

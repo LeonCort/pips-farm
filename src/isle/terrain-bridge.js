@@ -72,7 +72,7 @@ function terrainBridge(){
       const intercept=p.z+(cam.position.z-p.z)*t;
       const hide=p.y<base-1 && Math.abs(p.x)<end &&
         ((t>0 && t<1.4 && Math.abs(intercept)<width+1.9) || Math.abs(p.z)<width+.65);
-      const target=hide ? .13:1;
+      const target=hide ? .033:1;
       opacity+=(target-opacity)*(reduced?1:1-Math.exp(-dt*13));
       if(Math.abs(target-opacity)<.005) opacity=target;
       veil.opacity=opacity;

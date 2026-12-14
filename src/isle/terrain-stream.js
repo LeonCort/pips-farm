@@ -19,21 +19,31 @@ function terrainStream(){
   function blocked(x,z){return z<mouth && bank(x,z)<.18;}
   function build(scene,at,piece){
     const x0=center(drop), pool=level(drop);
+    const shelf=[];
+    function cap(g,color,kind){
+      const i=shelf.length;shelf.push(fac(g,color,450+i));islandTag(shelf,i,kind);
+    }
     // The lip projects from the east wall, leaving a pocket beneath it.
     for(let i=0;i<5;i++){
       const x=1.46+i*.5;
-      piece(stoneForm(.67,814+i,false).scale(1.05,.48,.94).translate(x,top-.35,lip-.29),
+      cap(stoneForm(.67,814+i,false).scale(1.05,.48,.94).translate(x,top-.44,lip-.49),
         i%2?'#845a46':'#97664b','stone');
-      piece(stoneForm(.45,524+i,false).scale(1.18,.32,1).translate(x,top-.08,lip-.45),'#78a949','grass');
+      cap(stoneForm(.45,524+i,false).scale(1.18,.32,1).translate(x,top-.08,lip-.55),'#78a949','grass');
     }
     // A spring pool connects the curtain to the rock face.
-    piece(new T.SphereGeometry(1,20,8).scale(1.09,.105,.48)
-      .translate(x0+.39,top-.045,lip-.265),'#5dccdc','water');
+    cap(new T.SphereGeometry(1,20,8).scale(1.14,.11,.59)
+      .translate(x0+.39,top-.04,lip-.305),'#5dccdc','water');
     for(let i=0;i<7;i++){
       const x=1.19+i*.35;
-      piece(stoneForm(.32+.1*hash(i,44),701+i,false).scale(1,.93,1.12)
+      cap(stoneForm(.32+.1*hash(i,44),701+i,false).scale(1,.93,1.12)
         .translate(x,top+.035,lip-.65),'#756347','stone');
     }
+    // Fade only the stone lip, never the main terrain's cached material.
+    const roof=islandMix(shelf,'stone',scene),solid=roof.material,ghost=solid.clone();
+    ghost.onBeforeCompile=solid.onBeforeCompile;ghost.customProgramCacheKey=solid.customProgramCacheKey;
+    ghost.transparent=true;ghost.depthWrite=false;
+    roof.castShadow=roof.receiveShadow=!gfxLow;
+    let cover=1;
     for(let i=0;i<64;i++){
       const z=drop+.45+i*.276+.16*hash(i,94),side=i%2?1:-1;
       const x=center(z)+side*(width(z)+.055);
@@ -56,7 +66,7 @@ function terrainStream(){
         if(fall){
           const z=lip+(drop-lip)*t;
           pos.setXYZ(k,x0+a*(.57+.07*t)+.026*Math.sin(13*t+4*a),
-            top-(top-pool+.035)*t*t+.035*Math.cos(23*a),z+.04*Math.sin(18*a));
+            top+.045-(top-pool+.08)*t*t+.035*Math.cos(23*a),z+.04*Math.sin(18*a));
           c.set('#55cce2').lerp(foam,.18+.38*hash(i,7)+.4*smooth(.82,1,t));
         } else {
           const z=start+t*(mouth-start);
@@ -85,7 +95,7 @@ function terrainStream(){
           w=.014;h=-.004;d=.12+.21*hash(i,88);
         } else if(i%3===1){
           x=x0+a*.53;y=top-(top-pool)*t*t+.045;z=lip+(drop-lip)*t+.09;
-          w=.013+.02*hash(i,15);h=-.13-.32*t;d=.072;
+          w=.007+.012*hash(i,15);h=-.065-.19*t;d=.043;
         } else {
           x=x0+a*.55;z=drop+.43*t;y=pool+.065+(gfxLow?0:1.34*t*(1-t)*hash(i,4));
           w=.038+.053*(1-t);h=.052;d=.04;
@@ -104,10 +114,14 @@ function terrainStream(){
     const gx=1.96,gz=lip-1.11,gy=at(gx,gz);
     let found=false,age=0;
     function tick(p,time,dt){
-      const behind=p.z<lip && p.z>lip-3.1 && Math.abs(p.x-x0)<1.36 && p.y<2;
+      const behind=p.z<lip+.32 && p.z>lip-4.9 && Math.abs(p.x-x0)<1.62 && p.y<2;
+      const target=behind ? .025:1;
+      cover+=(target-cover)*(reduced?1:1-Math.exp(-dt*15));
+      if(Math.abs(target-cover)<.005) cover=target;
+      ghost.opacity=cover; roof.material=cover===1?solid:ghost;
       const alpha=behind ? .17:.86;
       sheet.material.opacity+=(alpha-sheet.material.opacity)*(reduced?1:1-Math.exp(-dt*12));
-      glints.material.opacity=sheet.material.opacity;
+      glints.material.opacity=.62*sheet.material.opacity;
       if(!reduced) flow(time);
       if(!found && Math.hypot(p.x-gx,p.z-gz)<.68 && p.y<2){
         found=true;Snd.play('secret');
@@ -118,7 +132,7 @@ function terrainStream(){
       gem.scale.setScalar(1+rise*.75);
       if(!reduced) gem.rotation.y=time*1.5;
     }
-    return {tick,sheet,river,found:()=>found};
+    return {tick,sheet,river,roof,found:()=>found};
   }
   return {bank,bed,blocked,build,center,level};
 }

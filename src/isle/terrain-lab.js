@@ -204,6 +204,7 @@ function terrainLab() {
       p.set(start.x,at(start.x,start.z),start.z);
       if(span && last===0 && params.has('cross')) p.set(-5.85,at(-5.85,0),0);
       if(span && last===0 && params.has('below')) p.set(0,at(0,-2),-2);
+      if(stream && last===0 && params.has('shelf')) p.set(1.96,at(1.96,-5.1),-5.1);
       if(stream && last===0 && params.has('pool')) p.set(-.42,at(-.42,-.8),-.8);
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
     } else if(params.has('ridge') && tour===-1 && last===0) {
