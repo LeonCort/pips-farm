@@ -128,47 +128,18 @@ function weatherStep(dt) {
   mistAmt += ((k === 'mist' ? 1 : 0) - mistAmt) * Math.min(1, dt * 0.25);
   if (!(windAmt >= 0)) windAmt = 0.12; if (!isFinite(wxAng)) wxAng = 0; /* a weather kind without a wind value, or no direction yet, must not turn the wind (and with it the 3D grass) into NaN */
   windAmt += ((WX_WIND[k] == null ? 0.12 : WX_WIND[k]) - windAmt) * Math.min(1, dt * 0.35);
-  /* wind: a slowly turning direction and soft gusts */
-  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
-  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
-  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+  weatherWind(dt,wx,time);
   if (!reduced && out) sway();
   gustStep(dt, windAmt > 0.45 && out && !reduced && !raining());
   /* light: grey under rain, pale and soft in snow and mist, never brighter than the night */
-  const nf = 1 - 0.65 * nightAmt;
-  if (rainAmt > 0.005) {
-    /* overcast: a dark, cool grey-blue sky; the sun goes dim and the ambient light turns cool */
-    const q = Math.min(1, rainAmt * 0.88); _wc.copy(GREY).multiplyScalar(nf); sc.background.lerp(_wc, q); sky.material.uniforms.hor.value.lerp(_wc, q);
-    _wc.copy(GREY_TOP).multiplyScalar(nf); sky.material.uniforms.top.value.lerp(_wc, q);
-    sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
-  }
-  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
-  if (pale > 0.005) {
-    const q = pale * (1 - 0.85 * nightAmt); sc.background.lerp(PALE, q); sky.material.uniforms.hor.value.lerp(PALE, q); sky.material.uniforms.top.value.lerp(PALE_TOP, q);
-    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
-  }
+  skyOvercast(sky.material.uniforms, sun, hemi, rainAmt, nightAmt, sc.background);
+  skyPale(sky.material.uniforms,sun,sc.background,nightAmt,snowAmt,mistAmt);
   sc.fog.color.copy(sc.background);
   /* fog: autumn, early mornings, rain, snow and mist */
-  const f = dayFrac(), fogT = clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
+  const fogT = weatherFog(dayFrac(),out);
   fogAmt += (fogT - fogAmt) * Math.min(1, dt * 0.3); { const fN = curveLive() ? CURVE.fogNear : 28, fF = curveLive() ? Math.max(CURVE.fogFar, fN + 4) : 70; sc.fog.near = fN * (1 - 0.714 * fogAmt * CURVE.wxFog); sc.fog.far = fF * (1 - 0.6 * fogAmt * CURVE.wxFog); /* wxFog < 1 in ultra graphics: weather leaves only a thin haze */ }
   rainStep(dt, out); /* streaks, puddles, splashes, drips, wet ground, Pip's rain gear (rain.js) */
-  /* the falling snow */
-  const sn = out ? Math.round(SNOW_N * snowAmt * (reduced ? 0.35 : 1)) : 0;
-  for (let k = sn; k < snowN; k++) snowPos[k * 3 + 1] = -99;
-  snowN = sn; snowPts.visible = sn > 0;
-  if (sn > 0) {
-    const sp = reduced ? 0.5 : 1, dx = WIND.x * WIND.g * 2.4, dz = WIND.z * WIND.g * 2.4;
-    for (let k = 0; k < sn; k++) {
-      let x = snowPos[k * 3], y = snowPos[k * 3 + 1], z = snowPos[k * 3 + 2];
-      if (y < -50) { y = Math.random() * 9; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
-      y -= dt * sp * (0.7 + hash(k, 5) * 0.5); x += dt * sp * (dx + Math.sin(time * 1.1 + k) * 0.35); z += dt * sp * dz;
-      if (y < 0) { y = 7.5 + Math.random() * 2; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
-      if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26;
-      if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
-      snowPos[k * 3] = x; snowPos[k * 3 + 1] = y; snowPos[k * 3 + 2] = z;
-    }
-    snowGeo.setDrawRange(0, sn); snowGeo.attributes.position.needsUpdate = true;
-  }
+  weatherSnow(dt,out,camFocus,time);
   /* mist banks drift slowly along with the wind */
   const mAmt = Math.max(mistAmt, rainAmt * 0.6), mv = mAmt > 0.01 && out;
   /* the banks take the fog's own colour (a touch lighter by day), so mist, fog and sky read as one haze at dawn, dusk, night and in rain */
@@ -206,4 +177,51 @@ function weatherStep(dt) {
   /* far out past the horizon and a little to one side; it follows the view like a real rainbow does */
   if (rainbow.visible) { const kk = aspect < 1 ? 0.55 : 1; rainbow.position.set(camFocus.x + 5.6 * kk, 0, camFocus.z - 24.5); rainbow.scale.setScalar(0.9); rainbowMat.uniforms.uAmt.value = rainbowAmt; rainbowMat.uniforms.uGrow.value = RBOW.grow; }
   for (let i = ripples.length - 1; i >= 0; i--) { const r = ripples[i]; r.t += dt; r.m.scale.setScalar(1 + r.t * 5); r.m.material.opacity = 0.8 * (1 - r.t / 0.9); if (r.t > 0.9) { sc.remove(r.m); ripples.splice(i, 1); } }
+}
+
+// Apply once after sampling the clear palette, so toggling rain never compounds.
+function skyOvercast(uniforms, sun, hemi, rainAmt, nightAmt, background) {
+  const nf = 1 - 0.65 * nightAmt;
+  if (rainAmt > 0.005) {
+    /* overcast: a dark, cool grey-blue sky; the sun goes dim and the ambient light turns cool */
+    const q = Math.min(1, rainAmt * 0.88); _wc.copy(GREY).multiplyScalar(nf); background.lerp(_wc, q); uniforms.hor.value.lerp(_wc, q);
+    _wc.copy(GREY_TOP).multiplyScalar(nf); uniforms.top.value.lerp(_wc, q);
+    sun.intensity *= 1 - 0.62 * rainAmt; if (hemi) { hemi.intensity *= 1 - 0.18 * rainAmt; hemi.color.lerp(RAIN_HEMI, 0.6 * rainAmt); hemi.groundColor.lerp(RAIN_HEMI_G, 0.5 * rainAmt); }
+  }
+}
+function skyPale(uniforms,sun,background,nightAmt,snowAmt,mistAmt) {
+  const pale = Math.max(snowAmt * 0.5, mistAmt * 0.55);
+  if (pale > 0.005) {
+    const q = pale * (1 - 0.85 * nightAmt); background.lerp(PALE, q); uniforms.hor.value.lerp(PALE, q); uniforms.top.value.lerp(PALE_TOP, q);
+    sun.intensity *= 1 - 0.3 * Math.max(snowAmt, mistAmt);
+  }
+}
+function weatherWind(dt,wx,time) {
+  /* wind: a slowly turning direction and soft gusts */
+  let da = (isFinite(wx.dir) ? wx.dir : wxAng) - wxAng; da = Math.atan2(Math.sin(da), Math.cos(da)); wxAng += da * Math.min(1, dt * 0.25);
+  WIND.x = Math.cos(wxAng); WIND.z = Math.sin(wxAng) * 0.6; WIND.amt = windAmt;
+  WIND.g = windAmt * (0.7 + 0.3 * Math.sin(time * 0.63) * Math.sin(time * 1.7 + 1));
+}
+
+function weatherSnow(dt,out,camFocus,time){
+  /* the falling snow */
+  const sn = out ? Math.round(SNOW_N * snowAmt * (reduced ? 0.35 : 1)) : 0;
+  for (let k = sn; k < snowN; k++) snowPos[k * 3 + 1] = -99;
+  snowN = sn; snowPts.visible = sn > 0;
+  if (sn > 0) {
+    const sp = reduced ? 0.5 : 1, dx = WIND.x * WIND.g * 2.4, dz = WIND.z * WIND.g * 2.4;
+    for (let k = 0; k < sn; k++) {
+      let x = snowPos[k * 3], y = snowPos[k * 3 + 1], z = snowPos[k * 3 + 2];
+      if (y < -50) { y = Math.random() * 9; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
+      y -= dt * sp * (0.7 + hash(k, 5) * 0.5); x += dt * sp * (dx + Math.sin(time * 1.1 + k) * 0.35); z += dt * sp * dz;
+      if (y < 0) { y = 7.5 + Math.random() * 2; x = camFocus.x + (Math.random() - 0.5) * 26; z = camFocus.z + (Math.random() - 0.5) * 20; }
+      if (x - camFocus.x > 13) x -= 26; else if (x - camFocus.x < -13) x += 26;
+      if (z - camFocus.z > 10) z -= 20; else if (z - camFocus.z < -10) z += 20;
+      snowPos[k * 3] = x; snowPos[k * 3 + 1] = y; snowPos[k * 3 + 2] = z;
+    }
+    snowGeo.setDrawRange(0, sn); snowGeo.attributes.position.needsUpdate = true;
+  }
+}
+function weatherFog(f,out){
+  return clamp((season === 'autumn' ? 0.55 : 0) + (f < 0.12 ? 0.3 : 0) + rainAmt * 0.85 + (out ? mistAmt * 0.4 + snowAmt * 0.3 : 0), 0, 1);
 }

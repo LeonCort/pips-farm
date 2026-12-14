@@ -21,9 +21,13 @@ function islandSkyInputs(direction,tint,zenith,horizon){
 function islandLightStep(day,outside) {
   if(!islandFinish.lighting && !islandFinish.surfaces) return;
   if(islandCoats) islandWeather(outside && !gfxLow ? wet : 0, !gfxLow);
-  const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
+
   islandSkyInputs(SUN_OFF,sun.color,sky.material.uniforms.top.value,sky.material.uniforms.hor.value);
-  islandStudio.uEvening.value.set(dusk,nightAmt,campLit()?gfxLv:0,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
+  islandKeyFill(sun,hemi,day,dayFrac(),nightAmt,outside,campLit()?gfxLv:0);
+}
+function islandKeyFill(sun,hemi,day,f,nightAmt,outside,lanterns){
+  const dusk=smoothstep(.43,.62,f)*(1.-smoothstep(.88,.97,f));
+  islandStudio.uEvening.value.set(dusk,nightAmt,lanterns,+outside); /* z: the lantern strings' glow, off until they hang (camp.js) */
   if(!islandFinish.lighting || !outside) return;
   // A warm key with cooler fill. Weather already attenuates day.
   sun.color.lerp(islandWarm,.16*day);

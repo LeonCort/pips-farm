@@ -214,5 +214,5 @@ function m2Page(on) {
   ['pointerdown', 'touchstart'].forEach((ev) => inn.addEventListener(ev, (e) => e.stopPropagation()));
 }
 /* ---------- screen 3: the dev bar shows the frame rate next to the clock, as on the mockup ---------- */
-{ let n = 0, t0 = performance.now(); const cnt = () => { n++; const now = performance.now(); if (now - t0 >= 1000) { M2.fps = Math.round(n * 1000 / (now - t0)); n = 0; t0 = now; } requestAnimationFrame(cnt); }; requestAnimationFrame(cnt);
+{ let n = 0, t0 = performance.now(); const cnt = () => { n++; const now = performance.now(); if (now - t0 >= 1000) { M2.fps = Math.round(n * 1000 / (now - t0)); n = 0; t0 = now; } requestAnimationFrame(cnt); }; if(!terrainPreview) requestAnimationFrame(cnt);
   const st = document.createElement('style'); st.textContent = '.m2bar{width:272px}.m2bar span{min-width:96px;white-space:nowrap}'; document.head.appendChild(st); }

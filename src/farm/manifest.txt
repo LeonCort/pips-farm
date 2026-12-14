@@ -38,6 +38,7 @@ econ0.js
 market.js
 ../engine/guest2.js
 hours.js
+../engine/pollen.js
 ../engine/cozy.js
 restyle.js
 interior.js
