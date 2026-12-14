@@ -13,6 +13,7 @@ const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
 /* a test link that starts Pip at a spot (Leon 2026-12-13: "a link that takes me directly to the position"): isle.html?open=1&at=1.2,24 */
 /* ?grotto=1 with ?open=1: the Whale Grotto (l8) rises at once, for test links of its art (only on the open island's own save) */
 const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(location.search);
+const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
 /* ?try=<state>: a test link that starts from a ready-made moment (trial.js), on its own save, so the real island is never touched */
 /* PIPS_TRY = 1: a published test page that cannot take a question mark keeps the picked state in localStorage instead */
