@@ -16,9 +16,9 @@ const SKG_TAB = { tie: [-1.95, -1.45], ring: [-1.5, -0.15] }; /* on the High Tab
 const SKG_WIND = [-0.8, 0.6]; /* the way the wind blows up here */
 const skgS = () => state.isle.sky || (state.isle.sky = {});
 const skgWon = () => !!skgS().won;
-const skgCloudMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: new T.Color('#dbe6f2'), emissiveIntensity: 0.32 });
-const skgKiteMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, emissive: new T.Color('#5a3a30'), emissiveIntensity: 0.35 });
-const skgIronMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55, emissive: new T.Color('#5d6c7e'), emissiveIntensity: 0.25 });
+const skgCloudMat = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, emissive: new T.Color('#dbe6f2'), emissiveIntensity: 0.32 }),'cloud');
+const skgKiteMat = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide, emissive: new T.Color('#5a3a30'), emissiveIntensity: 0.35 }),'cloth');
+const skgIronMat = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0.55, emissive: new T.Color('#5d6c7e'), emissiveIntensity: 0.25 }),'metal');
 ISLE_ICON.kite = (x) => {
   x.beginPath(); x.moveTo(0, 13); x.quadraticCurveTo(9, 15, 6, 21); x.quadraticCurveTo(4, 25, 11, 25); x.lineWidth = 2.4; x.stroke(); x.lineWidth = 3;
   [[7, 17, '#5cc4f4'], [6, 24, '#ffd24a']].forEach(([a, b, c]) => { x.beginPath(); x.moveTo(a - 4, b - 3); x.lineTo(a + 4, b + 3); x.lineTo(a + 4, b - 3); x.lineTo(a - 4, b + 3); x.closePath(); x.fillStyle = c; x.fill(); x.lineWidth = 1.6; x.stroke(); x.lineWidth = 3; });
@@ -41,13 +41,13 @@ function skgKiteMake(c0, c1) {
   q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(P, 3)); q.setAttribute('color', new T.Float32BufferAttribute(C, 3)); q.computeVertexNormals();
   const sm = new T.Mesh(q, skgKiteMat); sm.castShadow = true; sail.add(sm);
   q = new T.BoxGeometry(0.04, 2.25, 0.04); q.translate(0, -0.125, 0.03); L.push(fac(q, '#8a5f3c', 9701)); q = new T.BoxGeometry(1.6, 0.04, 0.04); q.translate(0, 0.2, 0.03); L.push(fac(q, '#8a5f3c', 9702));
-  skgFlat(L, MAT, sail); L = [];
+  skgFlat(L, islandScatterFinish('cloth'), sail); L = [];
   for (let k = 0; k < 5; k++) { const y = -0.3 - k * 0.3, x = Math.sin(k * 1.1) * 0.1;
     q = new T.CylinderGeometry(0.012, 0.012, 0.32, 4); q.translate(x * 0.5, y + 0.16, 0); L.push(fac(q, '#fff3d6', 9710 + k));
     [-1, 1].forEach((s) => { q = new T.ConeGeometry(0.09, 0.17, 4); q.rotateZ(s * Math.PI / 2); q.translate(x + s * 0.085, y, 0); L.push(fac(q, () => new T.Color([c0, '#5cc4f4', '#ffd24a'][k % 3]), 9720 + k)); }); }
   tail.position.set(0, -1.25, 0); skgFlat(L, skgKiteMat, tail); sail.add(tail); sail.rotation.order = 'YXZ'; g.add(sail);
   const line = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 1, 4).translate(0, 0.5, 0), new T.MeshBasicMaterial({ color: '#fff6e4' })); g.add(line);
-  L = []; q = new T.BoxGeometry(0.5, 0.055, 0.055); L.push(fac(q, '#8a5f3c', 9730)); skgFlat(L, MAT, g);
+  L = []; q = new T.BoxGeometry(0.5, 0.055, 0.055); L.push(fac(q, '#8a5f3c', 9730)); skgFlat(L, islandScatterFinish('wood'), g);
   g.userData = { sail, tail, line, up: 2.7, fwd: 1.3 }; return g;
 }
 /* place the sail over the handle: up and ahead (along the group's own +z), always showing its face to us */
@@ -66,7 +66,7 @@ function skgTieGeo(L, x, y, z, sd) {
 /* ---- on the High Table: the tether stone, the kite and its rope ring ---- */
 function skgTableMake(m) {
   const top = mesaTop(m), L = [], g = new T.Group(); sc.add(g); SKG.tg = g;
-  skgTieGeo(L, m.x + SKG_TAB.tie[0], top, m.z + SKG_TAB.tie[1], 9740); skgFlat(L, MAT, g);
+  skgTieGeo(L, m.x + SKG_TAB.tie[0], top, m.z + SKG_TAB.tie[1], 9740); skgFlat(L, islandScatterFinish('wood'), g);
   SKG.tie = [m.x + SKG_TAB.tie[0], top + 0.56, m.z + SKG_TAB.tie[1]]; SKG.T = [m.x + SKG_TAB.ring[0], top, m.z + SKG_TAB.ring[1]]; SKG.m = m;
   SKG.kite = skgKiteMake('#f2604f', '#fff3d6'); sc.add(SKG.kite);
   SKG.rT = ringMake({ x: SKG.T[0], z: SKG.T[2], y: top, icon: 'kite', ok: () => !m.locked && !m.pop && !SKG.pend && MS.on === m, go: (r) => {
@@ -120,7 +120,7 @@ function skgGiant(g, L) {
   q = ico(1.15, 2, 9532, 0.04); q.scale(1.25, 0.9, 1.12); q.translate(0.8, 0.78, 0); P.push(fac(q, (cx, cy, cz, i) => (cy > 1.35 && hash(i, 9533) > 0.3 ? tone(hash(i, 3) > 0.5 ? '#8fae6a' : '#9cc071', i, 0.4) : st(cx, cy, cz, i)), 9532));
   for (let k = 0; k < 9; k++) { const x = -0.2 + hash(k, 9540) * 1.9, z = (hash(k, 9541) - 0.3) * 1.0; q = ico(0.07, 0, 9542 + k); q.translate(x, 1.8 - Math.abs(x - 0.8) * 0.12 - z * z * 0.25, z); P.push(fac(q, () => new T.Color(['#ffffff', '#ffd24a', '#f6c1d0'][k % 3]), 9542 + k)); }
   q = ico(0.14, 1, 9552); q.scale(1.2, 1, 1); q.translate(0.2, 1.93, 0.25); P.push(fac(q, () => new T.Color('#e8704a'), 9552)); q = ico(0.09, 1, 9553); q.translate(0.34, 2.05, 0.25); P.push(fac(q, () => new T.Color('#6a4a3a'), 9553)); q = new T.ConeGeometry(0.03, 0.09, 4); q.rotateZ(-Math.PI / 2); q.translate(0.46, 2.05, 0.25); P.push(fac(q, () => new T.Color('#f2c23c'), 9554));
-  skgFlat(P, MAT, tor);
+  skgFlat(P, islandScatterFinish('stone'), tor);
   /* the head lies on its side on the pillow, the face turned to us */
   const hd = SKG.head = new T.Group(); hd.position.set(-4.05, 0.98, Z + 0.1); hd.rotation.set(-0.62, 0, Math.PI / 2); g.add(hd); P = [];
   q = ico(0.85, 2, 9560, 0.035); q.scale(1, 1.06, 0.95); P.push(fac(q, (cx, cy, cz, i) => (cy > 0.42 + hash(i, 9561) * 0.2 ? tone(hash(i, 5) > 0.5 ? '#8fae6a' : '#7c9c5c', i, 0.4) : st(cx, cy, cz, i)), 9560));
@@ -130,19 +130,19 @@ function skgGiant(g, L) {
     q = ico(0.15, 1, 9568 + s); q.scale(1, 0.8, 0.3); q.translate(s * 0.52, -0.2, 0.7); P.push(fac(q, () => new T.Color('#e3b9a8'), 9568 + s)); });
   for (let k = 0; k < 9; k++) { const a = -1.3 + k * 0.325; q = ico(0.2 + hash(k, 9570) * 0.07, 1, 9571 + k, 0.03); q.translate(Math.sin(a) * 0.62, -0.5 - Math.cos(a) * 0.3, 0.5 + Math.cos(a) * 0.12); P.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#8fae6a' : '#7c9c5c', i + k, 0.4), 9571 + k)); }
   [[-0.3, 0.86, 0.2, '#ffd24a'], [0.2, 0.9, 0.1, '#ffffff'], [0.45, 0.76, 0.3, '#f6c1d0'], [-0.5, 0.7, 0.35, '#ffffff'], [-0.3, -0.92, 0.5, '#ffffff'], [0.25, -0.95, 0.55, '#ffd24a']].forEach(([x, y, z, c], k) => { q = ico(0.075, 0, 9590 + k); q.translate(x, y, z); P.push(fac(q, () => new T.Color(c), 9590 + k)); });
-  skgFlat(P, MAT, hd);
-  P = []; [-1, 1].forEach((s) => { q = new T.TorusGeometry(0.13, 0.032, 4, 8, Math.PI); q.rotateZ(Math.PI); q.translate(s * 0.33, 0.2, 0.8); P.push(fac(q, () => new T.Color('#4a4238'), 9600)); }); SKG.eyeC = skgFlat(P, MAT, hd); SKG.eyeC.castShadow = false;
-  P = []; [-1, 1].forEach((s) => { q = new T.SphereGeometry(0.125, 10, 8); q.scale(1, 1.1, 0.5); q.translate(s * 0.33, 0.14, 0.78); P.push(fac(q, () => new T.Color('#ffffff'), 9601)); q = new T.SphereGeometry(0.065, 8, 6); q.scale(1, 1, 0.5); q.translate(s * 0.33 + 0.02, 0.12, 0.84); P.push(fac(q, () => new T.Color('#3a2c24'), 9602)); }); SKG.eyeO = skgFlat(P, MAT, hd); SKG.eyeO.castShadow = false;
-  P = []; q = new T.TorusGeometry(0.2, 0.032, 4, 9, Math.PI); q.rotateZ(Math.PI); q.translate(0, -0.34, 0.8); P.push(fac(q, () => new T.Color('#4a4238'), 9603)); SKG.mouC = skgFlat(P, MAT, hd); SKG.mouC.castShadow = false;
-  P = []; q = new T.SphereGeometry(0.2, 10, 8); q.scale(1, 1.15, 0.4); P.push(fac(q, () => new T.Color('#5a3b34'), 9604)); q = new T.SphereGeometry(0.11, 8, 6); q.scale(1.1, 0.6, 0.4); q.translate(0, -0.12, 0.04); P.push(fac(q, () => new T.Color('#e88a8a'), 9605)); SKG.mouO = skgFlat(P, MAT, hd); SKG.mouO.position.set(0, -0.44, 0.78); SKG.mouO.castShadow = false;
+  skgFlat(P, islandScatterFinish('stone'), hd);
+  P = []; [-1, 1].forEach((s) => { q = new T.TorusGeometry(0.13, 0.032, 4, 8, Math.PI); q.rotateZ(Math.PI); q.translate(s * 0.33, 0.2, 0.8); P.push(fac(q, () => new T.Color('#4a4238'), 9600)); }); SKG.eyeC = skgFlat(P, islandScatterFinish('stone'), hd); SKG.eyeC.castShadow = false;
+  P = []; [-1, 1].forEach((s) => { q = new T.SphereGeometry(0.125, 10, 8); q.scale(1, 1.1, 0.5); q.translate(s * 0.33, 0.14, 0.78); P.push(fac(q, () => new T.Color('#ffffff'), 9601)); q = new T.SphereGeometry(0.065, 8, 6); q.scale(1, 1, 0.5); q.translate(s * 0.33 + 0.02, 0.12, 0.84); P.push(fac(q, () => new T.Color('#3a2c24'), 9602)); }); SKG.eyeO = skgFlat(P, islandScatterFinish('glaze'), hd); SKG.eyeO.castShadow = false;
+  P = []; q = new T.TorusGeometry(0.2, 0.032, 4, 9, Math.PI); q.rotateZ(Math.PI); q.translate(0, -0.34, 0.8); P.push(fac(q, () => new T.Color('#4a4238'), 9603)); SKG.mouC = skgFlat(P, islandScatterFinish('stone'), hd); SKG.mouC.castShadow = false;
+  P = []; q = new T.SphereGeometry(0.2, 10, 8); q.scale(1, 1.15, 0.4); P.push(fac(q, () => new T.Color('#5a3b34'), 9604)); q = new T.SphereGeometry(0.11, 8, 6); q.scale(1.1, 0.6, 0.4); q.translate(0, -0.12, 0.04); P.push(fac(q, () => new T.Color('#e88a8a'), 9605)); SKG.mouO = skgFlat(P, islandScatterFinish('stone'), hd); SKG.mouO.position.set(0, -0.44, 0.78); SKG.mouO.castShadow = false;
   /* the hand: palm up on the lawn, four fingers and a thumb curled over what he holds */
   const h = SKG.hand = new T.Group(); h.position.set(SKG_HAND[0], 0, SKG_HAND[1]); h.rotation.y = -Math.PI / 4; g.add(h); P = [];
-  q = ico(0.6, 1, 9610, 0.04); q.scale(1, 0.32, 0.9); q.translate(0, 0.2, 0); P.push(fac(q, st, 9610)); q = skgLimb([-0.75, 0.28, 0], [-0.3, 0.22, 0], 0.27, 0.3); P.push(fac(q, st, 9611)); skgFlat(P, MAT, h);
+  q = ico(0.6, 1, 9610, 0.04); q.scale(1, 0.32, 0.9); q.translate(0, 0.2, 0); P.push(fac(q, st, 9610)); q = skgLimb([-0.75, 0.28, 0], [-0.3, 0.22, 0], 0.27, 0.3); P.push(fac(q, st, 9611)); skgFlat(P, islandScatterFinish('stone'), h);
   SKG.fing = []; [-0.39, -0.13, 0.13, 0.39].forEach((z, k) => { const a = new T.Group(), b = new T.Group(), len = k === 0 || k === 3 ? 0.36 : 0.42; a.position.set(0.44, 0.3, z); b.position.set(len, 0, 0); h.add(a); a.add(b);
-    let R = []; q = new T.CylinderGeometry(0.125, 0.135, len, 7); q.rotateZ(-Math.PI / 2); q.translate(len / 2, 0, 0); R.push(fac(q, st, 9620 + k)); q = ico(0.14, 1, 9624 + k); R.push(fac(q, st, 9624 + k)); skgFlat(R, MAT, a);
-    R = []; q = new T.CylinderGeometry(0.105, 0.12, 0.34, 7); q.rotateZ(-Math.PI / 2); q.translate(0.17, 0, 0); R.push(fac(q, st, 9630 + k)); q = ico(0.125, 1, 9634 + k); R.push(fac(q, st, 9634 + k)); q = ico(0.115, 1, 9638 + k); q.translate(0.34, 0, 0); R.push(fac(q, st, 9638 + k)); skgFlat(R, MAT, b);
+    let R = []; q = new T.CylinderGeometry(0.125, 0.135, len, 7); q.rotateZ(-Math.PI / 2); q.translate(len / 2, 0, 0); R.push(fac(q, st, 9620 + k)); q = ico(0.14, 1, 9624 + k); R.push(fac(q, st, 9624 + k)); skgFlat(R, islandScatterFinish('stone'), a);
+    R = []; q = new T.CylinderGeometry(0.105, 0.12, 0.34, 7); q.rotateZ(-Math.PI / 2); q.translate(0.17, 0, 0); R.push(fac(q, st, 9630 + k)); q = ico(0.125, 1, 9634 + k); R.push(fac(q, st, 9634 + k)); q = ico(0.115, 1, 9638 + k); q.translate(0.34, 0, 0); R.push(fac(q, st, 9638 + k)); skgFlat(R, islandScatterFinish('stone'), b);
     SKG.fing.push({ a, b }); });
-  { const a = SKG.thumb = new T.Group(); a.position.set(-0.05, 0.3, 0.5); h.add(a); const R = []; q = new T.CylinderGeometry(0.115, 0.14, 0.42, 7); q.rotateZ(-Math.PI / 2); q.translate(0.21, 0, 0); R.push(fac(q, st, 9645)); q = ico(0.15, 1, 9646); R.push(fac(q, st, 9646)); q = ico(0.125, 1, 9647); q.translate(0.42, 0, 0); R.push(fac(q, st, 9647)); skgFlat(R, MAT, a); }
+  { const a = SKG.thumb = new T.Group(); a.position.set(-0.05, 0.3, 0.5); h.add(a); const R = []; q = new T.CylinderGeometry(0.115, 0.14, 0.42, 7); q.rotateZ(-Math.PI / 2); q.translate(0.21, 0, 0); R.push(fac(q, st, 9645)); q = ico(0.15, 1, 9646); R.push(fac(q, st, 9646)); q = ico(0.125, 1, 9647); q.translate(0.42, 0, 0); R.push(fac(q, st, 9647)); skgFlat(R, islandScatterFinish('stone'), a); }
   SKG.gold = new T.Mesh(goldGeo('hammer'), goldMat); SKG.gold.position.set(0.02, 0.62, 0); SKG.gold.scale.setScalar(0.85); h.add(SKG.gold);
   /* his snores: three small puffs of cloud */
   SKG.zz = []; for (let k = 0; k < 3; k++) { const m = new T.Mesh(skgPuff(0.3, 9650 + k, 1.2, 0.8, 1), skgCloudMat); m.visible = false; g.add(m); SKG.zz.push(m); }
@@ -155,8 +155,8 @@ function skgHoop(g, L, k) {
   q = new T.TorusGeometry(0.8, 0.2, 6, 16); jit(q, 0.025, sd); q.translate(0, 0.72, 0); put(q, (cx, cy, cz, i) => (cy > 1.25 && hash(i, sd) > 0.6 ? tone('#8fae6a', i, 0.4) : shadeY(hash(i, sd + 1) > 0.5 ? '#c4bdac' : '#d6cfbf', cy, -0.2, 1.7, i, 0.35)), sd);
   [-1, 1].forEach((s) => { q = ico(0.3, 1, sd + 2 + s, 0.05); q.scale(1.1, 0.7, 1.2); q.translate(s * 0.86, 0.1, 0); put(q, skgRock('#a9a393', sd + 2, 0.75), sd + 2 + s); });
   for (let j = 0; j < 7; j++) [-1, 1].forEach((s) => { const a = 0.35 + j * 0.41; q = ico(0.055, 0, sd + 4 + j); q.translate(Math.cos(a) * 0.8, 0.72 + Math.sin(a) * 0.8, s * 0.2); put(q, () => new T.Color(col), sd + 4 + j); });
-  const mat = new T.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: new T.Color(col), emissiveIntensity: 0.15 }), gem = new T.Mesh(new T.OctahedronGeometry(0.17, 0), mat); gem.scale.set(1, 1.35, 1); gem.position.set(x, 1.86, z); gem.castShadow = true; g.add(gem);
-  const rg = new T.PlaneGeometry(0.8, 0.11, 6, 1); rg.translate(0.4, 0, 0); const rib = new T.Mesh(rg, new T.MeshStandardMaterial({ color: col, roughness: 0.7, side: T.DoubleSide, emissive: new T.Color(col), emissiveIntensity: 0.25 })); rib.position.set(x, 1.6, z); rib.rotation.y = -Math.atan2(SKG_WIND[1], SKG_WIND[0]); g.add(rib);
+  const mat = islandSpecial(new T.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: new T.Color(col), emissiveIntensity: 0.15 }),'gemstone'), gem = new T.Mesh(new T.OctahedronGeometry(0.17, 0), mat); gem.scale.set(1, 1.35, 1); gem.position.set(x, 1.86, z); gem.castShadow = true; g.add(gem);
+  const rg = new T.PlaneGeometry(0.8, 0.11, 6, 1); rg.translate(0.4, 0, 0); const rib = new T.Mesh(rg, islandSpecial(new T.MeshStandardMaterial({ color: col, roughness: 0.7, side: T.DoubleSide, emissive: new T.Color(col), emissiveIntensity: 0.25 }),'cloth')); rib.position.set(x, 1.6, z); rib.rotation.y = -Math.atan2(SKG_WIND[1], SKG_WIND[0]); g.add(rib);
   SKG.hoops.push({ k, x, z, nx, nz, gem, mat, rib, lit: 0, fl: 0, armed: true }); SKG.solid.push([x + nz * 0.86, z - nx * 0.86, 0.3], [x - nz * 0.86, z + nx * 0.86, 0.3]);
 }
 /* ---- the garden itself (SECRET_FILL: called when it has risen, and when a save that owns it loads) ---- */
@@ -214,7 +214,7 @@ function skgFill(A, fresh) {
   skgTieGeo(L, SKG_TIE[0], 0, SKG_TIE[1], 9840); SKG.solid.push([SKG_TIE[0], SKG_TIE[1], 0.42]);
   SKG.tieG = [A.cx + SKG_TIE[0], 0.56, A.cz + SKG_TIE[1]]; SKG.G = [A.cx + SKG_RING[0], 0, A.cz + SKG_RING[1]];
   skgGiant(g, L); for (let k = 0; k < 4; k++) skgHoop(g, L, k);
-  const mesh = skgFlat(L, MAT, g); mesh.castShadow = true; mesh.receiveShadow = true;
+  const mesh = skgFlat(L, islandScatterFinish('stone'), g); mesh.castShadow = true; mesh.receiveShadow = true;
   skgClouds(g);
   /* streaks of wind, and the wisp that knows the tune: a head and a tail of pale beads */
   for (let k = 0; k < 5; k++) { q = new T.PlaneGeometry(1.7, 0.045, 10, 1); { const P = q.attributes.position; for (let i = 0; i < P.count; i++) P.setY(i, P.getY(i) + Math.sin(P.getX(i) * 3.2 + k) * 0.09); }
@@ -269,7 +269,7 @@ function skgTableGarden(m) {
     q = ico(0.065, 0, sd + 70 + k); q.translate(x, -len + 0.02, z + 0.04); L.push(fac(q, () => new T.Color(k % 2 ? '#ffffff' : '#8fc6f2'), sd + 70 + k)); }
   const fx = (m.lx > 0 ? -1 : 1) * (hx - 0.5), fz = hz - 0.5;
   q = new T.CylinderGeometry(0.03, 0.04, 0.34, 5); q.translate(fx, 0.17, fz); L.push(fac(q, '#4f7a40', sd + 80)); [0.8, 3.9].forEach((a, k) => { q = ico(0.13, 0, sd + 81 + k); q.scale(1.5, 0.2, 0.8); q.rotateY(a); q.translate(fx + Math.cos(a) * 0.14, 0.06, fz - Math.sin(a) * 0.14); L.push(fac(q, '#5f9a45', sd + 81 + k)); });
-  const mesh = skgFlat(L, MAT, g); mesh.castShadow = true; mesh.receiveShadow = true;
+  const mesh = skgFlat(L, islandScatterFinish('wood'), g); mesh.castShadow = true; mesh.receiveShadow = true;
   const F = []; for (let k = 0; k < 6; k++) { q = new T.ConeGeometry(0.075, 0.24, 4); q.scale(1, 1, 0.35); q.translate(0, 0.12, 0); q.rotateX(1.05); q.rotateY(k / 6 * 6.283); F.push(fac(q, (cx, cy, cz, i) => new T.Color(i % 2 ? '#dfe7ef' : '#b9c6d4'), sd + 90 + k)); }
   q = ico(0.085, 0, sd + 97); F.push(fac(q, (cx, cy, cz, i) => new T.Color(i % 2 ? '#8fa0b4' : '#5d6c7e'), sd + 97)); const fl = skgFlat(F, skgIronMat, g); fl.position.set(fx, 0.4, fz); fl.castShadow = true;
   const T2 = { m, g, fl, x: m.x + fx, z: m.z + fz, t: 0, s: 1 }; SKG.tabs.push(T2); m.skg = T2;

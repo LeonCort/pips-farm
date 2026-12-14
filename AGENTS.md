@@ -31,11 +31,57 @@ Consequences:
 - Engine files must not start using new game names: `src/engine/contract.txt` lists the allowed ones and
   `python3 tools/refs.py farm --strict` enforces it.
 
+## Island materials (required for every contributor)
+
+Read the [Island visual roadmap](docs/ISLAND-VISUAL-ROADMAP.md) before changing visuals, shared engine
+interfaces or map assets. Coordinate gameplay state and placement with the gameplay stream. Keep asset
+builders reusable across maps and defer terrain elevation until the planned map reset.
+
+If your branch predates [PR #106](https://github.com/LeonCort/pips-farm/pull/106), check its status and
+coordinate with that work before editing Island visuals. Bring the system into your branch before shipping.
+After integrating parallel changes, rebuild and rerun the audits on the combined result.
+
+Every new or changed lit surface in Pips Island needs a named finish, including assets from the shared engine,
+hidden areas, alternate outfits, seasonal versions and low-detail models. Choose the finish by what the piece
+represents. A mesh can pass coverage and still look wrong. Check the actual result in daylight and rain.
+
+- Start with `islandProfiles` in `src/isle/foundation.js`. Reuse an existing profile or derive a genuinely new
+  surface with `islandProfile(base, overrides)`. Keep roughness, metalness, grain, depth and wet response there.
+  Plain `MAT`, generic paint, a manually set label or a local roughness constant alone do not count.
+- For mixed props, call `islandTag(parts, start, 'brass')` right after adding the brass parts, then
+  `islandMix(parts, 'wood', parent)` for the whole prop. The default covers untagged parts. Preserve UVs and
+  the coat attribute through batching. For single expanded geometries use `islandPiece` or `islandSkin`.
+  `islandMerge` in `src/isle/surfaces.js` supports dedicated wood, stone, metal and cloth textures.
+- Use `islandScatterFinish` for repeated small details. Treat cached materials as shared. For custom lit
+  materials use `islandSpecial(material, name)` and preserve maps, shader hooks and metadata when cloning.
+  It sets base roughness and metalness. Handle any additional weather response in the shader where needed.
+- Actors use the Island-only `p2Mesh.finish` hook in `src/isle/finishes.js`. Set the piece's `userData.coat`
+  or pass the finish as the sixth `p2Mesh` argument. Preserve actor and felt attributes. Keep Island-specific
+  logic out of Farm and Zoo. Preserve Low mode, `?finish=previous` and `?render=classic`.
+- Genuine unlit effects, overlays and independent shader effects are counted separately. Do not switch a
+  physical surface to an effect or weaken the audit to make it pass.
+
+**Before submitting work**, rebuild and run `python3 tools/check.py`. It compares all active pages and runs
+the finish and coverage tests. Run coverage on Low and Full too for rendering changes. Report the results
+and any untested states in the PR. Fix every gap before handoff.
+
+The coverage test visits the unlocked island, hidden areas and rain gear with a stubbed browser and renderer.
+For a new state that it misses, exercise that state in `tests/island-coverage.js` and call `check()` while
+the asset is present. For detached assets use `islandFinishAudit(root)`. In a running test page inspect
+`window.__farmTest.isle().finishes().gaps` after triggering the feature. Keep the shader and browser checks
+below. The audit checks assignments. Verify appearance and frame rate separately.
+
+The `Island materials` workflow runs on pull requests and pushes to main. Treat a failing check as unfinished
+work. If CI cannot run, report that and provide the local results. Keep this guide and the tests in sync with
+any material API changes.
+
 ## Commands
 
 ```bash
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
-python3 tools/check.py                      # rebuild + compare with committed pages (bondgard, zoo, index; NOT isle)
+python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
+node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
+node tests/island-coverage.js low            # repeat with full and ultra (default)
 python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
 node tests/smoke.js                         # farm: loads build/test-bondgard.html headless, fails on any page error
@@ -60,7 +106,7 @@ node tests/radio.js | logsend.js | compare.js            # farm checks
 python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
 ```
 
-Tests run Chromium with SwiftShader (`--use-gl=swiftshader`), take 10–90 s each, and drive the game through a test
+The material tests run in Node with the bundled Three.js. Browser tests run Chromium with SwiftShader (`--use-gl=swiftshader`), take 10–90 s each, and drive the game through a test
 hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the island
 `window.__farmTest.isle().run("<js>")` evaluates code **inside the game scope** (see `isleTest()` in `src/isle/isle.js`).
 `smoke.js` does not catch GLSL compile errors: after shader edits, run `tests/glsl.js` on every page you touched.
@@ -75,7 +121,7 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 2. Edit `src/`, run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
    your change (`signs.js` whenever land, signs or coasts move). **Any change under `src/engine/` touches all three
    games: run `smoke.js` for `bondgard.html`, `isle.html` and `zoo.html`**, every time (see "Shared engine" below).
-3. `python3 stamp.py`, then commit **sources and built pages together**.
+3. Run `python3 tools/check.py`, then `python3 stamp.py`, then commit **sources and built pages together**.
 4. Open **one PR per ready change, right away**, so Leon can play it. He reviews by playing, on the **ULTRA**
    graphics level, often on an iPad or iPhone. Never ask him to merge something that has no PR.
 5. Merging to `main` is going live (GitHub Pages). Only Leon merges.

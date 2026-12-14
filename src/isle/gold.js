@@ -22,8 +22,8 @@ function goldGeo(id) {
   let n = 0; P.forEach((p) => { n += p.attributes.position.count; }); const A = new Float32Array(n * 3); let o = 0; P.forEach((p) => { A.set(p.attributes.position.array, o); o += p.attributes.position.count * 3; });
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(A, 3)); g.computeVertexNormals(); return g;
 }
-const goldMat = new T.MeshStandardMaterial({ color: '#f6c63c', roughness: 0.3, metalness: 0.55, emissive: new T.Color('#a8741a'), emissiveIntensity: 0.55, side: T.DoubleSide });
-const goldGhost = new T.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.95, side: T.DoubleSide }); /* a grey stone carving of what is still out there */
+const goldMat = islandSpecial(new T.MeshStandardMaterial({ color: '#f6c63c', roughness: 0.3, metalness: 0.55, emissive: new T.Color('#a8741a'), emissiveIntensity: 0.55, side: T.DoubleSide }),'gold');
+const goldGhost = islandSpecial(new T.MeshStandardMaterial({ color: '#8d8a84', roughness: 0.95, side: T.DoubleSide }),'stone'); /* a grey stone carving of what is still out there */
 function goldBuild() {
   if (GO.g || !HAS.h3) return; const g = GO.g = new T.Group(); sc.add(g); const L = []; let q;
   GOLD.forEach((G, k) => { const [x, z] = goldSpot(k);
@@ -31,7 +31,7 @@ function goldBuild() {
     q = new T.CylinderGeometry(0.2, 0.24, 0.5, 8); q.translate(x, 0.39, z); L.push(fac(q.toNonIndexed(), (cx, cy, cz, i) => shadeY('#d6cebd', cy, 0.1, 0.7, i, 0.3), 9610 + k));
     q = new T.CylinderGeometry(0.3, 0.22, 0.1, 8); q.translate(x, 0.69, z); L.push(fac(q.toNonIndexed(), (cx, cy, cz, i) => tone('#c9c0ae', i, 0.3), 9620 + k));
     const m = new T.Mesh(goldGeo(G.id), golds()[G.id] ? goldMat : goldGhost); m.position.set(x, 1.15, z); m.castShadow = !!golds()[G.id]; g.add(m); GO.items[G.id] = m; lookFoot(x, z, 0.4, 0.4); });
-  const mesh = merged(L, MAT, g); if (mesh && mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
+  const mesh = merged(L, islandScatterFinish('stone'), g); if (mesh && mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; }
 }
 /* ---- "found it!" (Leon 2026-11-28: every one-time find is held up, "like it does with Zelda: Pip turns around and lifts it
    up. We celebrate the fact that we found something useful") ----

@@ -24,7 +24,7 @@ const MINE_GLOW = (rock, flat, gain) => `
         totalEmissiveRadiance += diffuseColor.rgb * mGl * ${(gain || 1).toFixed(2)};
         ${flat ? '' : `/* light off the floor: what the lamps throw on the earth comes back up, warm, onto sides and undersides near it */
         float mTop = smoothstep(-.35, .85, mWn.y);
-        totalEmissiveRadiance += diffuseColor.rgb * mGf * vec3(.8, .52, .3) * .5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y));`}
+        ${stoneBounce('mGf', stonePass ? 'uMineLevel < .5 ? vec3(.8,.52,.3) : mix(vec3(.94,.64,.41),vec3(.66,.79,1.),smoothstep(.0,.25,mGf.b-mGf.r))' : 'vec3(.8,.52,.3)', '.5 * (1. - .8 * mTop) * (1. - smoothstep(.1, 2.4, vGrotW.y))')}`}
         ${rock ? `/* the cave's own dim air, from above: tops read lighter than sides, undersides sink away */
         totalEmissiveRadiance += diffuseColor.rgb * vec3(.26, .265, .35) * (.18 + .82 * mTop) * uMineAir;` : ''}
       }`;
@@ -73,19 +73,20 @@ function mineFloorMat() {
         vec3 col = mix(earth, stone, slab) * (1. - .14 * rim) * (1. - .25 * ring);
         col = mix(col, pcol, peb);
         diffuseColor.rgb = col;
-        roughnessFactor = mix(.92, .7, slab) - .25 * dome;
+        roughnessFactor = mix(${islandCoats ? 'roughnessFactor + .12' : '.92'}, .7, slab) - .25 * dome;
         mTilt = ((pf.rg - .5) * .13 + (pg.ba - .5) * .21) * rel + (pf.ba - .5) * dome * .8 * rel + (pg.rg - .5) * slab * .15 * rel;
         } else diffuseColor.rgb = earth;
       }`)
       .replace(nm, '/* the floor is level: start from straight up, so its big triangles do not show as facets */\nnormal = normalize(mat3(viewMatrix) * vec3(mTilt.x, 1., mTilt.y));\n' + nm);
     mineLightPatch(sh, 0, 1);
+    stoneDamp(sh, stoneLake);
   }));
 }
 /* crystals: brighter at the rims (they catch the light through their faces), a slow breath, and a glint that runs over
    the facets as the camera moves */
 function mineCrystal(m, cuts) {
   if (!mineArtOn() || !m || m.onBeforeCompile.mineArt) return m;
-  m.userData.mineArt = 1; m.roughness = 0.32; m.metalness = 0.05;
+  m.userData.mineArt = 1; m.roughness = 0.32; m.metalness = 0.05; islandSpecial(m,'gemstone');
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = function (sh, r) {
     if (prev) prev.call(this, sh, r);
@@ -147,6 +148,7 @@ function mineLanternArt(L, GL, x, y, z, sd) {
 function mineHalo() { if (MART.halo) return MART.halo; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), gr = x.createRadialGradient(32, 32, 1, 32, 32, 31); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); return (MART.halo = new T.CanvasTexture(c)); }
 /* a wall boulder: few, large faces left flat (no smoothing), so it reads as cut planes with lit tops, like the reference */
 function mineBoulder(r, sd) {
+  if (stonePass) return stoneForm(r, sd, false);
   const q = ico(r, 1, sd, r * 0.13), P = q.attributes.position;
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.1 * Math.sin(vx * 3.7 / r + sd) * Math.cos(vz * 3.1 / r + vy * 2.1 / r); P.setXYZ(i, vx * k, vy, vz * k); }
   return q;
@@ -228,7 +230,7 @@ function mineArtMerge(g) {
   if (CV.wood && CV.wood.length) { const m = merged(CV.wood.map(cvQ), mineMatLit(islandMaterial('wood'), 'wood'), g); islandUV(m.geometry, 0.9); m.castShadow = m.receiveShadow = true; }
   if (CV.iron && CV.iron.length) { const m = merged(CV.iron.map(cvQ), mineMatLit(islandMaterial('metal'), 'metal'), g); islandUV(m.geometry, 0.6); m.castShadow = true; m.receiveShadow = true; }
   if (CV.rope && CV.rope.length) { const m = merged(CV.rope.map(cvQ), mineMatLit(islandMaterial('cloth'), 'cloth'), g); islandUV(m.geometry, 2.2); m.castShadow = false; m.receiveShadow = true; }
-  if (CV.fern && CV.fern.length) { const m = merged(CV.fern, mineMatLit(MAT, 'fern', T.DoubleSide), g); m.castShadow = false; m.receiveShadow = true; }
+  if (CV.fern && CV.fern.length) { const m = merged(CV.fern, mineMatLit(islandScatterFinish('leaf'), 'fern', T.DoubleSide), g); m.castShadow = false; m.receiveShadow = true; }
   if (CV.rockA && CV.rockA.length) { const m = merged(CV.rockA.map(cvQ), grotRockMat(1), g); m.castShadow = m.receiveShadow = true; }
   /* nothing of the sea or the island shows past the walls: black rock under and around everything */
   { const q = new T.PlaneGeometry(76, 60, 38, 30); q.rotateX(-Math.PI / 2); q.translate(0, 0.02, 112); const m = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#0a0810', fog: false })); g.add(m); }

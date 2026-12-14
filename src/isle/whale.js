@@ -32,7 +32,7 @@ const WG_LAND = [0.5, 32.4]; /* the Landing's beach, where the ride ends */
 const WG_PATH = [[0.7, 73.3], [-1.2, 76.2], [-7, 77], [-14, 75.2], [-19, 70.5], [-21.5, 63], [-21.5, 54], [-20, 49], [-14, 47.8], [-6, 47.6], [-1, 44.5], [0.5, 39.5], [0.5, 35.6]];
 const wgS = () => { const I = slS(); return I.wg || (I.wg = {}); };
 const wgL = (x, z) => [AREA_BY.l8.cx + x, AREA_BY.l8.cz + z];
-const wgGlowMat = (c, k) => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, emissive: new T.Color(c), emissiveIntensity: k == null ? 0.9 : k, transparent: false });
+const wgGlowMat = (c, k) => islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, emissive: new T.Color(c), emissiveIntensity: k == null ? 0.9 : k, transparent: false }),'gemstone');
 const wgBells = () => ['B1', 'B2', 'B3'].map((id) => !!slBellS().bell[id]);
 const wgReady = () => wgBells().every((b) => b) && !!wgS().tb;
 
@@ -61,7 +61,7 @@ ISLE_ICON.conch = (x) => {
    on its back (moss, corals, barnacles, a starfish) and a small red crab lives there. Its body glows faintly, so it never
    sinks into a dark shape at night or in shade (Leon, 2026-11-30: "increase the fidelity of both the whale and the
    environment"). Built at size 1 with the head toward +z; the group is scaled by WG_S. */
-function wgBodyMat() { if (WG.bodyMat) return WG.bodyMat; const m = MAT.clone(); m.roughness = 0.55; m.emissive = new T.Color('#24406a'); m.emissiveIntensity = 0.45; m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); }; return (WG.bodyMat = grotSkin(m)); /* wet skin (grotto.js) */ }
+function wgBodyMat() { if (WG.bodyMat) return WG.bodyMat; const m = MAT.clone(); m.roughness = 0.55; islandSpecial(m,'skin'); m.emissive = new T.Color('#24406a'); m.emissiveIntensity = 0.45; m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); }; return (WG.bodyMat = grotSkin(m)); /* wet skin (grotto.js) */ }
 function wgWhaleModel() {
   const g = new T.Group(), body = new T.Group(), L = [], BM = wgBodyMat(); g.add(body); let q;
   q = new T.SphereGeometry(1, 40, 24); const P = q.attributes.position;
@@ -83,7 +83,7 @@ function wgWhaleModel() {
   [[-0.2, 0.88, 0.55, 0.3], [0.35, 0.8, -0.3, 0.26], [-0.1, 0.78, -0.85, 0.24], [0.3, 0.9, 0.75, 0.2]].forEach(([x, y, z, r], k) => { q = ico(r, 1, 7990 + k, r * 0.15); q.scale(1.3, 0.3, 1.1); q.translate(x, y, z); GD.push(fac(q, (cx, cy, cz, i) => tone(i % 3 ? '#6fb47c' : '#8fcf7f', i, 0.5), 7990 + k)); });
   for (let k = 0; k < 5; k++) { const a = -0.8 + hash(k, 7996) * 1.6, zz = 1.2 + hash(k, 7997) * 1.0; q = new T.CylinderGeometry(0.04, 0.065, 0.06, 6); q.translate(Math.sin(a) * 0.7, 0.5 + Math.cos(a) * 0.36, zz); GD.push(fac(q, '#f3ecdb', 8000 + k)); }
   { for (let j = 0; j < 5; j++) { q = new T.ConeGeometry(0.05, 0.2, 4); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.1); q.rotateY(j / 5 * 6.283); q.scale(1, 0.4, 1); q.translate(-0.42, 0.8, 0.05); GD.push(fac(q, '#ff8a6b', 8010 + j)); } }
-  merged(GD, MAT, body).castShadow = true;
+  merged(GD, islandScatterFinish('gold'), body).castShadow = true;
   /* glowing spots along the back: they shine at night */
   const SP = []; for (let k = 0; k < 12; k++) { const zz = -2.0 + k * 0.3, side = k % 2 ? 1 : -1; const s = new T.SphereGeometry(0.04 + hash(k, 7950) * 0.02, 8, 6); s.translate(side * 0.62 * (1 - Math.max(0, -zz) * 0.2), 0.68 - Math.max(0, -zz) * 0.13, zz); SP.push(fac(s, '#cff8ff', 7952 + k)); }
   const spots = merged(SP, wgGlowMat('#7fe3ff', 0.9), body); spots.castShadow = false;
@@ -101,7 +101,7 @@ function wgWhaleModel() {
   [-1, 1].forEach((sd) => { const ex = sd * 1.0, ey = 0.14, ez = 1.5, ry = sd * 1.2;
     const c = new T.Mesh(new T.TorusGeometry(0.17, 0.035, 6, 14, Math.PI), ink); c.position.set(ex, ey - 0.02, ez); c.rotation.set(0, ry, Math.PI); eyeC.add(c);
     [-0.6, 0, 0.6].forEach((a) => { const l = new T.Mesh(new T.CylinderGeometry(0.014, 0.014, 0.1, 4), ink); l.position.set(ex + sd * 0.02, ey - 0.2 - Math.cos(a) * 0.03, ez + Math.sin(a) * 0.17 * 0.9); l.rotation.x = a * 0.6; eyeC.add(l); });
-    const w = new T.Mesh(new T.SphereGeometry(0.21, 14, 12), new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: new T.Color('#8a8a8a'), emissiveIntensity: 0.5 })); w.position.set(ex - sd * 0.05, ey, ez); w.scale.set(0.5, 1, 1); eyeO.add(w);
+    const w = new T.Mesh(new T.SphereGeometry(0.21, 14, 12), islandSpecial(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.35, emissive: new T.Color('#8a8a8a'), emissiveIntensity: 0.5 }),'glaze')); w.position.set(ex - sd * 0.05, ey, ez); w.scale.set(0.5, 1, 1); eyeO.add(w);
     const p = new T.Mesh(new T.SphereGeometry(0.14, 12, 10), ink); p.position.set(ex + sd * 0.03, ey, ez + 0.03); p.scale.set(0.45, 1, 1); eyeO.add(p);
     const h = new T.Mesh(new T.SphereGeometry(0.045, 6, 5), new T.MeshBasicMaterial({ color: '#ffffff' })); h.position.set(ex + sd * 0.09, ey + 0.07, ez + 0.08); eyeO.add(h);
     const ck = new T.Mesh(new T.CircleGeometry(0.2, 16), new T.MeshBasicMaterial({ color: '#ff9fb4', transparent: true, opacity: 0.6, depthWrite: false })); ck.position.set(sd * 1.08, -0.16, 1.18); ck.rotation.y = sd * 1.35; body.add(ck); });
@@ -109,7 +109,7 @@ function wgWhaleModel() {
   const crab = new T.Group(), CR = []; q = ico(0.11, 1, 8040, 0.004); q.scale(1.3, 0.55, 1); CR.push(fac(q, '#e8503e', 8040));
   [-1, 1].forEach((sd, k) => { q = ico(0.055, 1, 8041 + k, 0.003); q.translate(sd * 0.17, 0.02, 0.1); CR.push(fac(q, '#f26a52', 8041 + k)); for (let n = 0; n < 3; n++) { q = new T.CylinderGeometry(0.012, 0.012, 0.13, 4); q.rotateZ(sd * 1.0); q.translate(sd * 0.16, -0.03, -0.06 + n * 0.05); CR.push(fac(q, '#c7402f', 8043 + n)); }
     q = new T.SphereGeometry(0.022, 6, 5); q.translate(sd * 0.045, 0.09, 0.08); CR.push(fac(q, '#2a1a14', 8047 + k)); });
-  merged(CR, MAT, crab).castShadow = true; crab.position.set(0, 0.93, -0.1); body.add(crab);
+  merged(CR, islandScatterFinish('shell'), crab).castShadow = true; crab.position.set(0, 0.93, -0.1); body.add(crab);
   eyeO.visible = false; g.userData = { body, tail, eyeC, eyeO, spots, fins, crab }; g.scale.setScalar(WG_S); return g;
 }
 function wgConchGeo() { const q = new T.ConeGeometry(0.22, 0.62, 14, 6); const P = q.attributes.position; for (let i = 0; i < P.count; i++) { const y = P.getY(i), a = (y + 0.31) * 9; P.setX(i, P.getX(i) + Math.sin(a) * 0.02); P.setZ(i, P.getZ(i) + Math.cos(a) * 0.02); } q.rotateZ(1.2); q.computeVertexNormals(); return q; }
@@ -122,11 +122,11 @@ function wgStoneMake() {
   /* a whale carved on the sea side (south: the side the camera sees) */
   q = ico(0.3, 1, 7973, 0.01); q.scale(1.3, 0.55, 0.25); q.translate(0, 1.35, 0.5); L.push(fac(q, '#6f8fa6', 7973));
   q = new T.ConeGeometry(0.18, 0.3, 4); q.rotateZ(-Math.PI / 2); q.scale(1, 1, 0.3); q.translate(0.48, 1.42, 0.5); L.push(fac(q, '#6f8fa6', 7974));
-  merged(L, MAT, g).castShadow = true;
+  merged(L, islandScatterFinish('boards'), g).castShadow = true;
   /* the hooks: three small (the sunken bells) round a big one (the tide bell) at the top */
   WG.hooks = [[-0.55, 1.05], [0.55, 1.05], [0, 0.72], [0, 2.05]].map(([hx, hy], k) => { const big = k === 3, h = new T.Group(); h.position.set(hx, hy, 0.55); g.add(h);
     const hk = new T.Mesh(new T.TorusGeometry(0.06, 0.015, 5, 10), ink); hk.position.y = 0.05; h.add(hk);
-    const b = new T.Group(), bq = new T.CylinderGeometry(big ? 0.1 : 0.06, big ? 0.24 : 0.14, big ? 0.32 : 0.2, 12, 1, true); const bm = new T.Mesh(bq, new T.MeshStandardMaterial({ color: '#f6c63c', roughness: 0.3, metalness: 0.5, emissive: new T.Color('#a8741a'), emissiveIntensity: 0.4, side: T.DoubleSide })); bm.position.y = big ? -0.18 : -0.11; b.add(bm);
+    const b = new T.Group(), bq = new T.CylinderGeometry(big ? 0.1 : 0.06, big ? 0.24 : 0.14, big ? 0.32 : 0.2, 12, 1, true); const bm = new T.Mesh(bq, islandSpecial(new T.MeshStandardMaterial({ color: '#f6c63c', roughness: 0.3, metalness: 0.5, emissive: new T.Color('#a8741a'), emissiveIntensity: 0.4, side: T.DoubleSide }),'gold')); bm.position.y = big ? -0.18 : -0.11; b.add(bm);
     const cl = new T.Mesh(new T.SphereGeometry(big ? 0.05 : 0.035, 6, 5), ink); cl.position.y = big ? -0.36 : -0.22; b.add(cl); h.add(b); b.visible = false; return { h, b, t: 0, big }; });
   WG.stoneRing = ringMake({ x: WG_STONE.ring[0], z: WG_STONE.ring[1], icon: 'tidebell', ok: () => !HAS.l8 && wgReady() && !WG.cut, go: () => wgTideStart() });
   WG.solid.push([x, z, 0.9, 1]);
@@ -214,7 +214,7 @@ function wgRock(L, x, z, r, h, sd) {
   const g = fac(q, (cx, cy, cz, i) => { const k = hash(i, sd), up = clamp(cy / Math.max(0.6, h * 0.62) * 0.5 + 0.5, 0, 1), c = tone(WG_ROCK[(i + sd) % 4], i, 0.5).multiplyScalar(0.6 + 0.62 * up);
     if (k > 0.92) c.lerp(new T.Color(i % 2 ? '#7fe3d8' : '#c9a0f0'), 0.55); else if (k < 0.14) c.lerp(new T.Color('#4f9a80'), 0.5); return c; }, sd); g.translate(x, h * 0.3, z); L.push(g);
 }
-function wgSwayMat() { const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: T.DoubleSide }); WG.uT = WG.uT || { value: 0 };
+function wgSwayMat() { const m = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: T.DoubleSide }),'leaf'); WG.uT = WG.uT || { value: 0 };
   m.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); sh.uniforms.uWgT = WG.uT;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uWgT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat wgH = max(0.0, position.y - 0.05);\ntransformed.x += (sin(uWgT * 1.15 + position.x * 0.9 + position.z * 1.7 + position.y * 1.3) * 0.07 + sin(uWgT * 0.5 + position.z * 0.6) * 0.04) * wgH;\ntransformed.z += cos(uWgT * 0.9 + position.x * 1.3 + position.y * 1.1) * 0.045 * wgH;'); };
   return m; }
@@ -226,11 +226,11 @@ function wgFallTex() { if (WG.fallTex) return WG.fallTex; const c = document.cre
 function wgShellMake(k) {
   const sg = new T.Group(), col = WG_COL[k], q = new T.SphereGeometry(0.66, 36, 7, 0, Math.PI * 2, 0, Math.PI / 2), P = q.attributes.position;
   for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, x), rim = 1 - y / 0.66, w = 1 + Math.sin(a * 11) * 0.06 * rim; P.setXYZ(i, x * w * 1.12, y * 0.36 + Math.max(0, Math.sin(a * 11)) * 0.05 * rim, z * w); } q.computeVertexNormals();
-  const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new T.Color(col), emissiveIntensity: 0.12 }); mat.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); };
+  const mat = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, emissive: new T.Color(col), emissiveIntensity: 0.12 }),'shell'); mat.onBeforeCompile = function (sh, r) { if (typeof MAT.onBeforeCompile === 'function') MAT.onBeforeCompile.call(MAT, sh, r); };
   const m = new T.Mesh(fac(q, (cx, cy, cz, i) => { const a = Math.atan2(cz, cx), c = tone(col, i, 0.2).multiplyScalar(Math.sin(a * 11) > 0 ? 1.08 : 0.82); if (Math.hypot(cx, cz) > 0.62) c.lerp(new T.Color('#fff6e4'), 0.6); return c; }, 8700 + k), mat); m.castShadow = m.receiveShadow = true; sg.add(m);
   const L = []; let h = new T.CylinderGeometry(0.2, 0.26, 0.14, 10); h.translate(0, 0.05, -0.66); L.push(fac(h, (cx, cy, cz, i) => tone(col, i, 0.2).multiplyScalar(0.8), 8710 + k));
-  const C = new T.CatmullRomCurve3([[0, 0.05, -0.75], [0.05, 0.5, -0.95], [0, 0.95, -0.9], [-0.02, 1.15, -0.7]].map((v) => new T.Vector3(v[0], v[1], v[2]))); L.push(fac(new T.TubeGeometry(C, 12, 0.03, 5), '#7fae8c', 8720 + k)); merged(L, MAT, sg).castShadow = true;
-  const bm = new T.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: new T.Color(col), emissiveIntensity: 0.5 }), bulb = new T.Mesh(new T.SphereGeometry(0.13, 12, 10), bm); bulb.position.set(-0.02, 1.08, -0.66); sg.add(bulb);
+  const C = new T.CatmullRomCurve3([[0, 0.05, -0.75], [0.05, 0.5, -0.95], [0, 0.95, -0.9], [-0.02, 1.15, -0.7]].map((v) => new T.Vector3(v[0], v[1], v[2]))); L.push(fac(new T.TubeGeometry(C, 12, 0.03, 5), '#7fae8c', 8720 + k)); merged(L, islandScatterFinish('brass'), sg).castShadow = true;
+  const bm = islandSpecial(new T.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: new T.Color(col), emissiveIntensity: 0.5 }),'glass'), bulb = new T.Mesh(new T.SphereGeometry(0.13, 12, 10), bm); bulb.position.set(-0.02, 1.08, -0.66); sg.add(bulb);
   const halo = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: col, transparent: true, opacity: 0.3, depthWrite: false, blending: T.AdditiveBlending })); halo.position.copy(bulb.position); halo.scale.setScalar(0.9); sg.add(halo);
   return { g: sg, m, mat, bm, halo };
 }
@@ -260,6 +260,7 @@ SECRET_FILL.l8 = (A, fresh) => {
   { const ft = wgFallTex(), mk = (w, h, x, z, op, rep) => { const t = ft.clone(); t.needsUpdate = true; t.repeat.set(rep, h / 2.2); const pq = new T.PlaneGeometry(w, h, 8, 10), PP = pq.attributes.position; for (let i = 0; i < PP.count; i++) { const px = PP.getX(i), v = 0.5 - PP.getY(i) / h, bow = 1 - Math.pow(px / (w / 2), 2); PP.setX(i, px * (0.75 + v * 0.5)); PP.setZ(i, bow * 0.22 + v * v * 0.55); } const m = new T.Mesh(pq, wgBasic({ map: t, color: '#ffffff', opacity: op, side: T.DoubleSide })); m.position.set(x, h / 2 - 0.25, z); m.renderOrder = 3; g.add(m); return m; };
     WG.falls = [mk(1.25, 3.1, -5.0, -1.72, 0.85, 1), mk(0.9, 3.0, -4.95, -1.68, 0.5, 0.7)];
     q = ico(0.6, 1, 9090, 0.08); q.scale(1.3, 0.35, 0.8); q.translate(-5.1, 3.05, -2.0); R.push(fac(q, (cx, cy, cz, i) => tone(WG_ROCK[i % 4], i, 0.5), 9090));
+    if (art && stonePass) { const f = WG.falls[0]; stonePlace(stoneFall, A.cx + f.position.x, 0, A.cz + f.position.z, f.geometry.parameters.width * .55, 1); }
     WG.mist = [0, 1, 2].map((k) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: '#eafcff', transparent: true, opacity: 0.5, depthWrite: false })); sp.position.set(-5.0 + k * 0.3, 0.3, -1.5); sp.scale.setScalar(1.4); g.add(sp); return sp; }); }
   /* corals and sea plants along the walls, every one set by hand */
   [[-4.6, -3.9, 1.2, 0], [-2.2, -4.2, 0.9, 3], [-0.5, -4.2, 0.8, 1], [3.0, -4.3, 0.9, 4], [4.6, -3.6, 1.2, 2], [4.75, -2.3, 1.0, 5], [4.8, 2.0, 1.1, 6], [4.6, 4.7, 0.9, 0], [2.6, 4.9, 0.7, 3]].forEach(([x, z, s, c], k) => sgBranch(L, x, 0.05, z, s, C[c], 9100 + k * 10));
@@ -278,7 +279,7 @@ SECRET_FILL.l8 = (A, fresh) => {
     if (k % 3 === 0) { for (let j = 0; j < 5; j++) { q = new T.ConeGeometry(0.055, 0.2, 4); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.1); q.rotateY(j / 5 * 6.283 + hash(k, 9702)); q.scale(1, 0.45, 1); q.translate(x, 0.085, z); L.push(fac(q, (cx, cy, cz, i) => tone(C[k % 7], i, 0.3), 9710 + k)); } }
     else if (k % 3 === 1) { q = ico(0.07 + hash(k, 9703) * 0.05, 1, 9740 + k); q.scale(1.2, 0.5, 0.9); q.rotateY(hash(k, 9704) * 6); q.translate(x, 0.08, z); L.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#e9f4f6' : '#ffd3df', i, 0.3), 9740 + k)); }
     else { q = ico(0.06 + hash(k, 9705) * 0.06, 1, 9770 + k); q.scale(1.2, 0.6, 1); q.translate(x, 0.07, z); L.push(fac(q, '#5d7688', 9770 + k)); } }
-  const lm = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lm.castShadow = lm.receiveShadow = true;
+  const lm = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('stone'), g); lm.castShadow = lm.receiveShadow = true;
   if (art) { const fm = merged(FL, grotFloorMat(), g); fm.receiveShadow = true; const rm = merged(R.map((p) => (p.index ? p.toNonIndexed() : p)), grotRockMat(), g); rm.castShadow = rm.receiveShadow = true; }
   const sm = merged(S.map((p) => (p.index ? p.toNonIndexed() : p)), WG.swayMat || (WG.swayMat = wgSwayMat()), g); sm.castShadow = false;
   const glow = merged(GL, wgGlowMat('#7fffd0', 0.85), g); glow.castShadow = false; WG.glowMat = glow.material;
@@ -310,7 +311,7 @@ SECRET_FILL.l8 = (A, fresh) => {
 };
 function wgJellyMake(col, s) {
   col = col || '#8ff3ff'; const g = new T.Group(), q = new T.SphereGeometry(0.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); q.scale(1, 0.8, 1);
-  const mat = new T.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: new T.Color(col), emissiveIntensity: 0.9, transparent: true, opacity: 0.85 }); const d = new T.Mesh(q, mat); g.add(d);
+  const mat = islandSpecial(new T.MeshStandardMaterial({ color: col, roughness: 0.3, emissive: new T.Color(col), emissiveIntensity: 0.9, transparent: true, opacity: 0.85 }),'gemstone'); const d = new T.Mesh(q, mat); g.add(d);
   const tm = new T.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.6 }); g.userData.ten = [];
   for (let k = 0; k < 5; k++) { const t = new T.Mesh(new T.CylinderGeometry(0.012, 0.006, 0.42, 4), tm); const a = k / 5 * 6.283; t.position.set(Math.cos(a) * 0.12, -0.2, Math.sin(a) * 0.12); g.add(t); g.userData.ten.push(t); }
   const halo = new T.Sprite(new T.SpriteMaterial({ map: wgHaloTex(), color: col, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending })); halo.scale.setScalar(1.1); g.add(halo);

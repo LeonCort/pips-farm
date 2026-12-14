@@ -3,9 +3,8 @@ const islandCinema = new URLSearchParams(location.search).get('render') !== 'cla
 /* Island surfaces. Keep the painted vertex palettes and bake four small,
    seamless height fields once. All instances share the textures. */
 const islandSurfaces = new Map();
-function islandMaterial(kind) {
-  if (islandSurfaces.has(kind)) return islandSurfaces.get(kind);
-  const N = typeof campCraft!=='undefined' && campCraft && (kind==='wood' || kind==='cloth') ? 256 : 128, H = new Float32Array(N*N), pixels = new Uint8Array(N*N*4);
+function islandGrain(kind,N) {
+  const H = new Float32Array(N*N);
   const wave = t => Math.sin(2*Math.PI*t);
   for (let j=0; j<N; j++) for (let i=0; i<N; i++) {
     const u=i/N, v=j/N, grain = hash(i,j,214)-.5;
@@ -17,6 +16,12 @@ function islandMaterial(kind) {
       kind==='metal' ? .08*wave(v*22+u)+.09*grain :
       .27*wave(3*u+wave(2*v))+.21*wave(6*v+wave(5*u))+.2*grain+.13*wave(13*v+9*u);
   }
+  return H;
+}
+function islandMaterial(kind) {
+  if (islandSurfaces.has(kind)) return islandSurfaces.get(kind);
+  const N = typeof campCraft!=='undefined' && campCraft && (kind==='wood' || kind==='cloth') ? 256 : 128;
+  const H=islandGrain(kind,N), pixels=new Uint8Array(N*N*4);
   const at = (i,j) => H[((j+N)%N)*N+(i+N)%N];
   const rough = islandFinish.surfaces ? islandFinishes[kind].rough : {cloth:.87, wood:.71, stone:.83, metal:.36}[kind];
   for (let j=0; j<N; j++) for (let i=0; i<N; i++) {
@@ -30,12 +35,13 @@ function islandMaterial(kind) {
   tex.magFilter=T.LinearFilter; tex.minFilter=T.LinearMipmapLinearFilter;
   tex.generateMipmaps=true; tex.needsUpdate=true;
   const m = MAT.clone();
+  m.userData.islandFinish=kind;
   m.normalMap=tex; m.normalScale.setScalar(kind==='cloth' ? .52 : .68);
   m.roughness=rough; m.metalness=kind==='metal' ? .48 : 0;
   m.onBeforeCompile = sh => {
     sh.uniforms.islandRelief={value:tex};
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D islandRelief;')
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+    sh.fragmentShader=islandPatch(sh.fragmentShader,'#include <common>', '#include <common>\nuniform sampler2D islandRelief;');
+    sh.fragmentShader=islandPatch(sh.fragmentShader,'#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         float tooth = texture2D(islandRelief,vUv).a;
         diffuseColor.rgb *= 1.0 + (roughness - tooth)*.82;
         roughnessFactor = tooth;`);
@@ -61,6 +67,7 @@ function islandUV(g, scale=1) {
   g.setAttribute('uv',new T.BufferAttribute(uv,2)); return g;
 }
 function islandMerge(list, kind, parent, scale) {
+  if(islandCoats && list.some(g=>g.userData.coat)) return islandMix(list,kind,parent,scale);
   const m=merged(list,islandMaterial(kind),parent);
   islandUV(m.geometry,scale);
   return m;
@@ -154,7 +161,18 @@ function crownFringe(list,x,y,z,r,seed) {
 function crownMaterial() {
   if(crownMaterial.shared) return crownMaterial.shared;
   const m=MAT.clone();
+  if(islandCoats) {
+    m.roughness=islandProfiles.leaf.rough;
+    m.userData.islandFinish='leaf';
+  }
   m.onBeforeCompile=sh=>{
+    if(islandCoats) {
+      sh.uniforms.uFinishFilm=islandFilm;
+      const rm='#include <roughnessmap_fragment>';
+      sh.fragmentShader='uniform vec2 uFinishFilm;\n'+islandPatch(sh.fragmentShader,rm,rm+`
+        roughnessFactor-=uFinishFilm.x*${islandProfiles.leaf.gloss};
+        diffuseColor.rgb*=1.-uFinishFilm.x*${islandProfiles.leaf.absorb};`);
+    }
     sh.vertexShader='varying vec3 vBud;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vBud=position;

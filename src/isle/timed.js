@@ -1,7 +1,7 @@
 /* ---------- things that only come at certain times (Leon's idea list, 2026-11-23) ----------
    At night, glowing moon mushrooms pop up near Pip: one pick each, coins (and now and then a gem). They are gone by morning.
    At dawn, a golden butterfly flutters by: catch it (walk into it) and it leaves a gem. One each morning. */
-const shroomMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, emissive: new T.Color('#3fb8e8'), emissiveIntensity: 0.9 });
+const shroomMat = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0, emissive: new T.Color('#3fb8e8'), emissiveIntensity: 0.9 }),'skin');
 const SHROOM_GEO = (() => {
   const L = [];
   [[0, 0, 1], [0.16, 0.1, 0.7], [-0.13, 0.12, 0.6]].forEach(([x, z, s], k) => {

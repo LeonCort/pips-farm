@@ -40,7 +40,7 @@ function plotPriceBoard(s) {
     uv.setXY(i,u,position.getZ(i)>.07 ? .5+position.getY(i)/.44 : .02);
   }
   const map=new T.CanvasTexture(canvas);
-  const board=new T.Mesh(geo,new T.MeshStandardMaterial({map,roughness:.96,metalness:0}));
+  const board=new T.Mesh(geo,islandSpecial(new T.MeshStandardMaterial({map,roughness:.96,metalness:0}),'boards'));
   board.castShadow=board.receiveShadow=true;
   board.position.set(0,.99,.123); board.rotation.set(-.4,0,.035*Math.sin(s.x+s.z));
   s.g.add(board); return board;

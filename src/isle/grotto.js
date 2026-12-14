@@ -35,7 +35,7 @@ const GROT_CELL = `
 `;
 function grotMat(base, fn) {
   if (!grotOn()) return MAT;
-  const m = new T.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness, metalness: 0 });
+  const m = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: base.roughness, metalness: 0 }),'stone');
   m.onBeforeCompile = function (sh, r) { grotChain(sh, r); grotVert(sh); fn(sh); };
   m.customProgramCacheKey = () => base.key; return m;
 }
@@ -82,7 +82,7 @@ function grotFloorMat() {
         /* the floor near the pool: wetter, darker */
         grotWet = max(grotWet, smoothstep(.03, -.2, vGrotW.y));
         diffuseColor.rgb = mix(diffuseColor.rgb, col, .92);
-        roughnessFactor = mix(.78 - .25 * und - .2 * dome, .14, grotWet);
+        roughnessFactor = mix(${islandCoats ? 'roughnessFactor - .02' : '.78'} - .25 * und - .2 * dome, .14, grotWet);
         /* glowing algae: specks in the joints that breathe slowly */
         float sp = step(.93, grotHash(floor(w * 22.))) * max(crack, pit) * smoothstep(.35, .7, pg.r);
         grotGlow = sp * (.55 + .45 * sin(uGrotT * 1.3 + grotHash(floor(w * 22.) + 3.) * 6.28));
@@ -91,6 +91,7 @@ function grotFloorMat() {
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * vec3(grotTilt.x, 0., grotTilt.y));\n' + nm)
       .replace(em, em + '\ntotalEmissiveRadiance += vec3(.25, .95, .85) * grotGlow * 1.6 + vec3(.02, .08, .09) * grotWet * .6;');
+    stoneDamp(sh, stoneFall);
   }));
 }
 /* the rock */
@@ -123,15 +124,21 @@ function grotRockMat(mine) {
         col = mix(col, ${veinC}, vein * ${mine ? '.12' : '.35'} * smoothstep(.4, .6, a.b));
         ${mine ? 'col = mix(col, vec3(.2, .27, .15) * (.8 + .5 * b.a), smoothstep(.6, .9, wn.y) * smoothstep(.58, .72, a.g) * .6); /* moss on a few tops */' : ''}
         diffuseColor.rgb = col;
-        roughnessFactor = mix(.9 - .25 * strat, .28, foot * ${mine ? '.2' : '.85'});
+        roughnessFactor = mix(${islandCoats ? 'roughnessFactor + .1' : '.9'} - .25 * strat, .28, foot * ${mine ? '.2' : '.85'});
         grotTiltR = (vec3(a.g - .5, (b.r - .5) * .6, a.b - .5) * .55 + vec3(0., cos(p.y * 7.5 + a.r * 5.) * .2 * strat, 0.)) * rel;
       }`)
       .replace(nm, 'normal = normalize(normal + mat3(viewMatrix) * grotTiltR);\n' + nm);
+    stoneDamp(sh, mine ? stoneLake : stoneFall);
     if (mine) mineLightPatch(sh, 1); /* lantern and crystal light (mineart.js) */
   }));
 }
 /* a lumpier rock than wgRock's: more faces and bigger dents, painted plain (the shader does the colour) */
 function grotRock(L, x, z, r, h, sd) {
+  if (stonePass) {
+    const stone = stoneForm(r, sd, true), tint = new T.Color(WG_ROCK[sd % 4]).multiplyScalar(1.12);
+    stone.scale(1, h / (1.6*r), 1); stone.translate(x, h*.3, z);
+    L.push(fac(stone, () => tint, sd)); return;
+  }
   const q = ico(r, 2, sd, r * 0.16); q.scale(1, h / (1.6 * r), 1); q.rotateY(hash(sd, 2) * 6);
   const P = q.attributes.position; /* broad dents, so the outline is not a plain egg */
   for (let i = 0; i < P.count; i++) { const vx = P.getX(i), vy = P.getY(i), vz = P.getZ(i), k = 1 + 0.12 * Math.sin(vx * 4.1 / r + sd) * Math.cos(vz * 3.7 / r + vy * 2.3 / r);

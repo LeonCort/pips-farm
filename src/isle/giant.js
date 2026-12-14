@@ -40,7 +40,7 @@ function giBumble(s) { const g = new T.Group(), L = []; let q;
   [['#f6c63c', 0.34, -0.36], ['#3a2c1c', 0.4, -0.12], ['#f6c63c', 0.42, 0.14], ['#3a2c1c', 0.36, 0.42]].forEach(([c, r, z], k) => { q = ico(r, 1, 9700 + k, 0.1); q.scale(1, 0.92, 0.75); q.translate(0, 0, z); L.push(fac(q, (cx, cy, cz, i) => tone(c, i, 0.2), 9700 + k)); });
   q = ico(0.26, 1, 9710, 0.06); q.translate(0, 0.02, 0.66); L.push(fac(q, (cx, cy, cz, i) => tone('#4a3826', i, 0.2), 9710));
   [[-0.11, 0.1, 0.86], [0.11, 0.1, 0.86]].forEach(([x, y, z], k) => { q = ico(0.05, 1, 9712 + k); q.translate(x, y, z); L.push(fac(q, '#fffdf4', 9712)); });
-  const m = merged(L, MAT, g); m.castShadow = true; const wm = new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.6, side: T.DoubleSide, depthWrite: false }); g.userData.w = [];
+  const m = merged(L, islandScatterFinish('fur'), g); m.castShadow = true; const wm = new T.MeshBasicMaterial({ color: '#eaf6ff', transparent: true, opacity: 0.6, side: T.DoubleSide, depthWrite: false }); g.userData.w = [];
   [-1, 1].forEach((sd) => { const w = new T.Mesh(new T.CircleGeometry(0.42, 10), wm); w.geometry.scale(1, 0.55, 1); w.geometry.translate(0.4, 0, 0); w.rotation.x = -Math.PI / 2; const p = new T.Group(); p.position.set(sd * 0.12, 0.34, 0.02); p.scale.x = sd; p.add(w); g.add(p); g.userData.w.push(p); });
   g.scale.setScalar(s || 1); return g; }
 SECRET_FILL.m5 = (A, fresh) => {
@@ -62,30 +62,30 @@ SECRET_FILL.m5 = (A, fresh) => {
   const sx = X + GIANT.sun[0], sz = Z + GIANT.sun[1]; giStalk(L, [[sx, 0, sz], [sx - 0.15, 2.0, sz], [sx, 4.3, sz + 0.25]], 0.17, '#5d8a48', 9940); giLeaf(L, sx, 1.3, sz, 2.2, 0.3, 9941, '#4f8a40'); giLeaf(L, sx, 2.1, sz, 2.0, 3.3, 9942, '#4f8a40'); giLeaf(L, sx, 2.9, sz, 1.6, 1.4, 9943, '#5f9a46');
   /* the bell flowers' arched stalks */
   GIANT.bells.forEach(([bx, bz], k) => { const x = X + bx, z = Z + bz; giStalk(L, [[x - 0.9, 0, z - 0.5], [x - 0.8, 1.8, z - 0.45], [x - 0.35, 2.75, z - 0.2], [x, 2.6, z]], 0.07, '#5d8a48', 9950 + k); giLeaf(L, x - 0.9, 0.5, z - 0.5, 1.2, 2.6 + k, 9955 + k); });
-  const mesh = merged(L.map(giQ), MAT, g); mesh.castShadow = true; mesh.receiveShadow = true;
+  const mesh = merged(L.map(giQ), islandScatterFinish('leaf'), g); mesh.castShadow = true; mesh.receiveShadow = true;
   [[-3.9, -4.1, 1.2], [-1.7, -4.7, 1.3], [2.6, -4.5, 1.3], [-4.3, 3.1, 1.2], [4.7, 3.0, 1.0], [GIANT.sun[0], GIANT.sun[1], 1.6]].forEach(([x, z, r]) => lookFoot(X + x, Z + z, r, r));
   /* the sunflower's head: a wide seed disc, two rings of petals, and a green bud cap that falls away when it wakes */
   { const h = GI.sun = new T.Group(); h.position.set(sx, 4.3, sz + 0.3); g.add(h); const P = [];
     q = new T.CylinderGeometry(1.0, 1.0, 0.24, 20); q.rotateX(Math.PI / 2); P.push(fac(giQ(q), (cx, cy, cz, i) => tone(Math.hypot(cx, cy) < 0.55 ? '#6a4324' : '#8a5a2e', i, 0.3), 9960));
     for (let k = 0; k < 40; k++) { const a = k * 2.4, d = Math.sqrt(k / 40) * 0.9; q = ico(0.07, 0, 9961 + k); q.translate(Math.cos(a) * d, Math.sin(a) * d, 0.13); P.push(fac(q, k % 3 ? '#5a3a1e' : '#a87238', 9961)); }
     q = new T.CylinderGeometry(1.12, 0.5, 0.3, 14); q.rotateX(Math.PI / 2); q.translate(0, 0, -0.22); P.push(fac(giQ(q), (cx, cy, cz, i) => tone('#5d8a48', i, 0.25), 9962));
-    const m = merged(P, MAT, h); m.castShadow = true;
-    for (let k = 0; k < 22; k++) { const p = new T.Group(), a = k / 22 * 6.283 + (k % 2 ? 0.14 : 0); q = ico(0.5, 1, 9970 + k, 0.04); q.scale(0.95, 0.34, 0.08); q.translate(0.45, 0, 0); const pm = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#f7c21c' : '#fbd64a', i, 0.14), 9970 + k), MAT); pm.castShadow = true; p.add(pm); p.rotation.z = a; p.position.set(Math.cos(a) * 0.95, Math.sin(a) * 0.95, k % 2 ? -0.04 : 0.02); h.add(p); GI.pet.push(p); }
-    q = new T.SphereGeometry(1.2, 12, 8, 0, 6.283, 0, 1.75); q.rotateX(Math.PI / 2); q.scale(1, 1, 0.85); GI.bud = new T.Mesh(fac(giQ(q), (cx, cy, cz, i) => tone(['#5d8a48', '#4f8a40', '#6a9a50'][i % 3], i, 0.2), 9990), MAT); GI.bud.position.z = 0.1; GI.bud.castShadow = true; h.add(GI.bud);
+    const m = merged(P, islandScatterFinish('petal'), h); m.castShadow = true;
+    for (let k = 0; k < 22; k++) { const p = new T.Group(), a = k / 22 * 6.283 + (k % 2 ? 0.14 : 0); q = ico(0.5, 1, 9970 + k, 0.04); q.scale(0.95, 0.34, 0.08); q.translate(0.45, 0, 0); const pm = new T.Mesh(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#f7c21c' : '#fbd64a', i, 0.14), 9970 + k), islandScatterFinish('petal')); pm.castShadow = true; p.add(pm); p.rotation.z = a; p.position.set(Math.cos(a) * 0.95, Math.sin(a) * 0.95, k % 2 ? -0.04 : 0.02); h.add(p); GI.pet.push(p); }
+    q = new T.SphereGeometry(1.2, 12, 8, 0, 6.283, 0, 1.75); q.rotateX(Math.PI / 2); q.scale(1, 1, 0.85); GI.bud = new T.Mesh(fac(giQ(q), (cx, cy, cz, i) => tone(['#5d8a48', '#4f8a40', '#6a9a50'][i % 3], i, 0.2), 9990), islandScatterFinish('petal')); GI.bud.position.z = 0.1; GI.bud.castShadow = true; h.add(GI.bud);
     GI.comb = new T.Mesh(goldGeo('comb'), goldMat); GI.comb.position.set(0, 0, 0.5); GI.comb.scale.setScalar(1.25); GI.comb.visible = false; h.add(GI.comb); }
   /* the three bells */
   GIANT.bells.forEach(([bx, bz, note], k) => { const b = new T.Group(); b.position.set(X + bx, 2.6, Z + bz); g.add(b); const P = [], col = ['#7d8ff0', '#b48be0', '#6fc3ee'][k];
     q = new T.CylinderGeometry(0.16, 0.62, 0.85, 10, 2, true); { const A2 = q.attributes.position; for (let i = 0; i < A2.count; i++) if (A2.getY(i) < -0.3) { const a = Math.atan2(A2.getZ(i), A2.getX(i)); A2.setY(i, A2.getY(i) - Math.abs(Math.cos(a * 2.5)) * 0.14); } } q.translate(0, -0.5, 0); P.push(fac(giQ(q), (cx, cy, cz, i) => shadeY(col, cy, -1, 0, i, 0.2), 10000 + k));
     q = new T.SphereGeometry(0.17, 8, 5, 0, 6.283, 0, 1.6); q.translate(0, -0.08, 0); P.push(fac(giQ(q), (cx, cy, cz, i) => tone('#5d8a48', i, 0.2), 10010 + k)); q = ico(0.11, 1, 10020 + k); q.translate(0, -0.98, 0); P.push(fac(q, '#f7dc8a', 10020));
-    const bm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: T.DoubleSide, emissive: new T.Color(col), emissiveIntensity: 0 }), m = merged(P, bm, b); m.castShadow = true; GI.bells.push({ b, m: bm, x: X + bx, z: Z + bz, note, sw: 0, lit: 0, in: false }); });
+    const bm = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: T.DoubleSide, emissive: new T.Color(col), emissiveIntensity: 0 }),'leaf'), m = merged(P, bm, b); m.castShadow = true; GI.bells.push({ b, m: bm, x: X + bx, z: Z + bz, note, sw: 0, lit: 0, in: false }); });
   /* a snail as big as a cart, a ladybird, dew on the leaves */
   { const s = GI.snail = new T.Group(), P = []; q = ico(0.5, 2, 10040, 0.04); q.scale(1.7, 0.42, 0.6); q.translate(0.1, 0.2, 0); P.push(fac(q, (cx, cy, cz, i) => tone('#e9d2a6', i, 0.14), 10040));
     q = new T.TorusGeometry(0.34, 0.2, 7, 14); q.translate(-0.15, 0.72, 0); P.push(fac(giQ(q), (cx, cy, cz, i) => tone(i % 5 < 2 ? '#c9774a' : '#e09a62', i, 0.15), 10041)); q = ico(0.2, 1, 10042); q.scale(1, 1, 0.9); q.translate(-0.15, 0.72, 0); P.push(fac(q, '#a85f3a', 10042));
     [-0.12, 0.12].forEach((z, k) => { q = new T.CylinderGeometry(0.025, 0.03, 0.42, 5); q.rotateZ(-0.5); q.translate(0.92, 0.55, z); P.push(fac(giQ(q), '#e9d2a6', 10043)); q = ico(0.06, 1, 10044 + k); q.translate(1.03, 0.75, z); P.push(fac(q, '#3a2c1c', 10044)); });
-    const m = merged(P, MAT, s); m.castShadow = true; g.add(s);
+    const m = merged(P, islandScatterFinish('leaf'), s); m.castShadow = true; g.add(s);
     const l = GI.lady = new T.Group(), Q = []; q = new T.SphereGeometry(0.2, 10, 6, 0, 6.283, 0, 1.5); q.scale(1.15, 0.8, 1); Q.push(fac(giQ(q), (cx, cy, cz, i) => tone('#e2463a', i, 0.12), 10050)); q = ico(0.1, 1, 10051); q.translate(0.2, 0.04, 0); Q.push(fac(q, '#2c2018', 10051));
-    [[-0.05, 0.1], [0.07, -0.09], [-0.12, -0.06], [0.03, 0.02]].forEach(([x, z], k) => { q = ico(0.04, 0, 10052 + k); q.scale(1, 0.4, 1); q.translate(x, 0.15 - Math.hypot(x, z) * 0.25, z); Q.push(fac(q, '#2c2018', 10052)); }); merged(Q, MAT, l); g.add(l);
-    const dm = new T.MeshStandardMaterial({ color: '#cfeeff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, emissive: new T.Color('#9fd8ff'), emissiveIntensity: 0.35 });
+    [[-0.05, 0.1], [0.07, -0.09], [-0.12, -0.06], [0.03, 0.02]].forEach(([x, z], k) => { q = ico(0.04, 0, 10052 + k); q.scale(1, 0.4, 1); q.translate(x, 0.15 - Math.hypot(x, z) * 0.25, z); Q.push(fac(q, '#2c2018', 10052)); }); merged(Q, islandScatterFinish('moss'), l); g.add(l);
+    const dm = islandSpecial(new T.MeshStandardMaterial({ color: '#cfeeff', roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, emissive: new T.Color('#9fd8ff'), emissiveIntensity: 0.35 }),'water');
     [[-3.6, 1.25, -3.6, 0.2], [-1.2, 0.95, -4.3, 0.15], [3.2, 1.35, -4.1, 0.22], [-4.9, 0.6, 0.6, 0.16], [4.4, 0.72, 1.5, 0.18], [1.0, 1.42, -1.5, 0.17], [-0.9, 2.2, -1.9, 0.14]].forEach(([x, y, z, r]) => { const d = new T.Mesh(new T.SphereGeometry(r, 10, 8), dm); d.position.set(X + x, y, Z + z); g.add(d); GI.drops.push(d); }); }
   /* what grows here: berries the size of Pip's head, a wild hive, and a chest under a leaf */
   [['bush', -1.9, -2.9], ['bush', 2.2, -3.2], ['bush', -3.0, 2.2], ['hive', 3.7, 2.0]].forEach(([k, x, z], n) => { const nd = makeNode(k, X + x, Z + z, 10100 + n); if (k === 'bush') nd.g.scale.setScalar(1.35); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } });
@@ -109,7 +109,7 @@ function giantSprout(anim) {
   ['m0', 'm1', 'm2', 'm3', 'm4'].forEach((id, ai) => { const A = AREA_BY[id]; if (!HAS[id]) return; let got = 0;
     for (let k = 0; k < 40 && got < 4; k++) { const x = A.cx + (hash(k, 10200 + ai) - 0.5) * 10.4, z = A.cz + (hash(k, 10210 + ai) - 0.5) * 10.4; if (walkSdf(x, z) > -0.8 || !areaClear(x, z) || trailNear(x, z).d < 1.1 || near(x, z)) continue;
       giDaisy(L, x, z, 1.5 + hash(k, 10220 + ai) * 1.2, 0.5 + hash(k, 10230 + ai) * 0.22, 10240 + ai * 50 + k, ['#fffaf0', '#fde0ea', '#e5d8ff', '#fff3c4'][(k + ai) % 4]); lookFoot(x, z, 0.5, 0.5); got++; n++; } });
-  if (n) { const m = merged(L.map(giQ), MAT, g); m.castShadow = true; } if (anim) { g.scale.set(1, 0.01, 1); GI.outPop = 0.001; }
+  if (n) { const m = merged(L.map(giQ), islandScatterFinish('leaf'), g); m.castShadow = true; } if (anim) { g.scale.set(1, 0.01, 1); GI.outPop = 0.001; }
 }
 function giantStep(dt) {
   const pp = pip.position, S = giantS();

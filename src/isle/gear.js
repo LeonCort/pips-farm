@@ -104,7 +104,7 @@ function webModel() {
   [-1, 1].forEach((s) => { const p = new T.Mesh(new T.CylinderGeometry(0.04, 0.05, 1.9, 6), MAT_POST); p.position.set(s * 0.92, 0.95, 0); o.add(p); });
   return o;
 }
-const MAT_POST = new T.MeshLambertMaterial({ color: '#8a6a4a' });
+const MAT_POST = islandTint('wood',{ color: '#8a6a4a' });
 function webSync() {
   const I = state.isle;
   WEB_AT.forEach((id) => {
@@ -127,13 +127,13 @@ function webBurn(W) {
 }
 
 /* ---- the bees at the orchard cottage ---- */
-const beeGeo = new T.SphereGeometry(0.1, 8, 6), beeMat = new T.MeshLambertMaterial({ color: '#f2c23c' }), beeWing = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7 });
+const beeGeo = new T.SphereGeometry(0.1, 8, 6), beeMat = islandTint('fur',{ color: '#f2c23c' }), beeWing = new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7 });
 function beesMake(R) {
   const g = new T.Group(); sc.add(g); const list = [];
   for (let k = 0; k < 10; k++) { const b = new T.Mesh(beeGeo, beeMat); b.scale.set(1, 0.85, 1.3); const w = new T.Mesh(new T.CircleGeometry(0.08, 8), beeWing); w.position.set(0, 0.05, 0); w.rotation.x = -1.2; b.add(w);
-    const st = new T.Mesh(new T.TorusGeometry(0.085, 0.024, 4, 10), new T.MeshLambertMaterial({ color: '#2c2438' })); st.scale.set(1, 1, 1); b.add(st); g.add(b); list.push({ m: b, a: k / 10 * 6.283, r: 0.35 + (k % 3) * 0.18, h: 0.7 + (k % 4) * 0.22, sp: 2.5 + (k % 3) }); }
+    const st = new T.Mesh(new T.TorusGeometry(0.085, 0.024, 4, 10), islandTint('fur',{ color: '#2c2438' })); st.scale.set(1, 1, 1); b.add(st); g.add(b); list.push({ m: b, a: k / 10 * 6.283, r: 0.35 + (k % 3) * 0.18, h: 0.7 + (k % 4) * 0.22, sp: 2.5 + (k % 3) }); }
   /* a hive hanging by the door */
-  const hv = new T.Mesh(new T.SphereGeometry(0.22, 10, 8), new T.MeshLambertMaterial({ color: '#e0a83c' })); hv.scale.set(1, 1.3, 1); const c = Math.cos(R.rot), s = Math.sin(R.rot);
+  const hv = new T.Mesh(new T.SphereGeometry(0.22, 10, 8), islandTint('rope',{ color: '#e0a83c' })); hv.scale.set(1, 1.3, 1); const c = Math.cos(R.rot), s = Math.sin(R.rot);
   hv.position.set(R.x + s * 1.0 + c * 0.75, 1.25, R.z + c * 1.0 - s * 0.75); sc.add(hv);
   GE.bees = { R, g, list, hv, calm: 0, x: R.x + s * 1.35, z: R.z + c * 1.35 };
 }
