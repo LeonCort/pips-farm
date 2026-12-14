@@ -31,7 +31,7 @@ function frogModel(col) {
     q = new T.SphereGeometry(0.035, 6, 5); q.translate(s * 0.095, 0.31, 0.175); L.push(fac(q, () => new T.Color('#22303c'), 8013 + s));
     q = new T.SphereGeometry(0.06, 6, 5); q.scale(1.4, 0.5, 1.2); q.translate(s * 0.17, 0.04, 0.12); L.push(fac(q, () => new T.Color(col).multiplyScalar(0.8), 8015 + s)); });
   q = new T.SphereGeometry(0.1, 8, 6); q.scale(1.3, 0.35, 0.6); q.translate(0, 0.13, 0.2); L.push(fac(q, () => new T.Color('#f3e7b5'), 8017)); /* the throat that puffs */
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); return g;
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('skin'), g); return g;
 }
 function frogStoneGeo(r) { const q = new T.CylinderGeometry(r, r * 1.1, 0.16, 9); q.translate(0, 0.08, 0); return q; }
 function frogMake(A) {
@@ -42,7 +42,7 @@ function frogMake(A) {
   for (let k = 0; k < 4; k++) { const a = k / 4 * 6.28 + at[2], x = Math.cos(a) * FROG_R, z = Math.sin(a) * FROG_R;
     q = frogStoneGeo(0.32); q.translate(x, 0, z); L.push(fac(q, () => new T.Color('#8b968b'), 8022 + k));
     const f = frogModel(FROG_COL[k]); f.position.set(x, 0.16, z); f.rotation.y = Math.atan2(-x, -z); g.add(f); frogs.push({ g: f, x: at[0] + x, z: at[1] + z, lit: 0, hop: 0, no: 0 }); }
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lookFoot(at[0], at[1], 0.7, 0.7);
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('wood'), g); lookFoot(at[0], at[1], 0.7, 0.7);
   return { id: A.id, x: at[0], z: at[1], g, frogs };
 }
 /* a frog sings: it hops, its throat puffs, its note plays */

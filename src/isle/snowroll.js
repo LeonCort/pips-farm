@@ -21,14 +21,14 @@ function snowPick(A, salt, far) {
 /* the ice block: a clear blue box with crystals inside */
 function snowIce(x, z) {
   const g = new T.Group(); g.position.set(x, 0, z); sc.add(g);
-  const ice = new T.Mesh(new T.BoxGeometry(1.1, 0.95, 1.1), new T.MeshStandardMaterial({ color: '#bfe6ff', roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.55 }));
+  const ice = new T.Mesh(new T.BoxGeometry(1.1, 0.95, 1.1), islandSpecial(new T.MeshStandardMaterial({ color: '#bfe6ff', roughness: 0.15, metalness: 0.05, transparent: true, opacity: 0.55 }),'ice'));
   ice.position.y = 0.48; ice.rotation.y = 0.3; g.add(ice);
   const L = []; for (let k = 0; k < 4; k++) { const q = new T.OctahedronGeometry(0.16 + hash(k, 8310) * 0.06, 0); q.scale(0.7, 1.6, 0.7); q.rotateZ((hash(k, 8311) - 0.5) * 0.6); q.translate((hash(k, 8312) - 0.5) * 0.5, 0.36, (hash(k, 8313) - 0.5) * 0.5); L.push(fac(q, () => new T.Color('#8fd8ff'), 8314 + k)); }
   merged(L, crystalMat, g); lookFoot(x, z, 0.7, 0.7);
   return { g, ice, x, z, wob: 0 };
 }
 function snowBall(x, z) {
-  const m = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshStandardMaterial({ color: '#f7fbff', roughness: 0.9 })); m.castShadow = true; m.receiveShadow = true; sc.add(m);
+  const m = new T.Mesh(new T.SphereGeometry(1, 16, 12), islandSpecial(new T.MeshStandardMaterial({ color: '#f7fbff', roughness: 0.9 }),'snow')); m.castShadow = true; m.receiveShadow = true; sc.add(m);
   return { m, x, z, r: SNOW_R0, vx: 0, vz: 0, spin: new T.Quaternion() };
 }
 function snowMake(A) {

@@ -15,6 +15,7 @@ place/*.js
 ../engine/kit.js
 foundation.js
 surfaces.js
+finishes.js
 palm.js
 craft.js
 ../engine/icons.js

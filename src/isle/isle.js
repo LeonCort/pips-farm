@@ -82,7 +82,7 @@ function isleBubble(t) {
 /* a ring of rope lying on the grass, like the farm's, where Pip stands to pay or to use something */
 function ropeRing(r0, r1) {
   const R = (r0 + r1) / 2, g = new T.TorusGeometry(R, 0.065, 6, 44); g.scale(1, 1, 0.5);
-  const m = new T.Mesh(fac(g, (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cy, cx) + 3.15) * R * 9) % 2 ? '#fff0c8' : '#e0bf86', i, 0.2), 1490), MAT); m.receiveShadow = true; m.add(new T.Mesh(new T.RingGeometry(r0 - 0.04, r1 + 0.04, 28), ringMat)); return m; /* the pale band under the rope keeps it easy to see */
+  const m = islandPiece(fac(g, (cx, cy, cz, i) => tone(Math.floor((Math.atan2(cy, cx) + 3.15) * R * 9) % 2 ? '#fff0c8' : '#e0bf86', i, 0.2), 1490), 'rope'); m.receiveShadow = true; m.add(new T.Mesh(new T.RingGeometry(r0 - 0.04, r1 + 0.04, 28), ringMat)); return m; /* the pale band under the rope keeps it easy to see */
 }
 function isleSprite(tex, s) { const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false })); sp.scale.set(s, s, 1); return sp; }
 
@@ -102,7 +102,7 @@ function itemGeo(t) {
   else { const L = [[-0.05, 0, 0.02], [0.06, 0.01, -0.02], [0.0, 0.07, 0.0], [0.02, -0.01, 0.07]].map(([x, y, z], k) => new T.SphereGeometry(0.06, 8, 6).translate(x, y + 0.06, z)); g = fac(mergeGeos(L), (cx, cy, cz, i) => tone('#d6406a', i, 0.7), 1102); }
   ITEM_GEO[t] = g; return g;
 }
-function itemModel(t) { const m = new T.Group(); const me = new T.Mesh(itemGeo(t), MAT); me.castShadow = true; m.add(me); m.userData.type = t; return m; }
+function itemModel(t) { const m = new T.Group(); const me = new T.Mesh(itemGeo(t), islandItemMat(t)); me.castShadow = true; m.add(me); m.userData.type = t; return m; }
 
 /* ---- the ground: lift a square out of the sea ---- */
 function isleGroundTo(idx, t) {
@@ -191,20 +191,22 @@ const CLAY_GEO = (() => { const g = ico(0.5, 1, 1410, 0.06); g.scale(1.0, 0.62, 
 const BOULDER_GEOS = [0, 1].map(propBoulderGeo);
 [...ROCK_GEOS,...BOULDER_GEOS].forEach(g=>islandUV(g,1.3));
 const BERRY_GEO = new T.SphereGeometry(0.075, 8, 6);
-const berryMat = new T.MeshStandardMaterial({ color: '#d6406a', roughness: 0.4 });
+const berryMat = islandSpecial(new T.MeshStandardMaterial({ color: '#d6406a', roughness: 0.4 }),'fruit');
 function makeNode(kind, x, z, seed) {
   const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = hash(seed, 3) * 6.28; sc.add(g);
   const n = { kind, x, z, g, st: 'ready', hp: HITS[kind], t: 0, grow: 1, shake: 0, fall: 0, pop: 0, seed };
   if (FIND_NODE[kind]) findNode(n, g);
-  else if (kind === 'tall') { n.main = new T.Mesh(TALL_GEO, MAT); n.main.receiveShadow = true; /* no shadow of its own: there are many */ n.full = 0.92 + hash(seed, 4) * 0.2; n.main.scale.setScalar(n.full); g.add(n.main); }
+  else if (kind === 'tall') { n.main = new T.Mesh(TALL_GEO, islandSkin(TALL_GEO,'leaf')); n.main.receiveShadow = true; /* no shadow of its own: there are many */ n.full = 0.92 + hash(seed, 4) * 0.2; n.main.scale.setScalar(n.full); g.add(n.main); }
   else if (kind === 'shroom') { n.main = new T.Mesh(SHROOM_GEO, shroomMat); n.full = 1; g.add(n.main); }
   else if (kind === 'crystal') { n.main = new T.Mesh(CRYSTAL_GEO, crystalMat); n.full = 0.9 + hash(seed, 4) * 0.3; n.main.scale.setScalar(n.full); g.add(n.main); }
-  else if (kind === 'planks') { n.main = new T.Mesh(RUIN_BOARDS, MAT); n.main.castShadow = true; n.full = 1; g.add(n.main); }
+  else if (kind === 'planks') { n.main = new T.Mesh(RUIN_BOARDS, islandSkin(RUIN_BOARDS,'boards')); n.main.castShadow = true; n.full = 1; g.add(n.main); }
   else if (kind === 'tree') { n.main = propTree(areaAt(x, z) && (areaAt(x, z).biome === 'lagoon' || areaAt(x, z).biome === 'pools') ? 'palm' : hash(seed, 2) > 0.7 || (areaAt(x, z) && areaAt(x, z).biome === 'snow') ? 'pine' : 'tree', seed, SHOW_T.tier || nodeTier('tree', x, z)); n.main.scale.setScalar(1.05 + hash(seed, 9) * 0.25); n.full = n.main.scale.x; g.add(n.main);
-    n.stump = new T.Mesh(STUMP_GEO, MAT); n.stump.castShadow = true; n.stump.receiveShadow = true; n.stump.visible = false; g.add(n.stump); }
-  else if (kind === 'rock' || kind === 'ore' || kind === 'boulder' || kind === 'clay' || kind === 'grass') { n.main = new T.Mesh(kind === 'ore' ? ORE_GEO : kind === 'rock' ? ROCK_GEOS[seed % 3] : kind === 'boulder' ? BOULDER_GEOS[seed % 2] : kind === 'clay' ? CLAY_GEO : GRASS_GEO, kind === 'rock' || kind === 'boulder' ? islandMaterial('stone') : MAT); n.main.castShadow = kind !== 'clay'; n.main.receiveShadow = true;
+    n.stump = new T.Mesh(STUMP_GEO, islandSkin(STUMP_GEO,'bark')); n.stump.castShadow = true; n.stump.receiveShadow = true; n.stump.visible = false; g.add(n.stump); }
+  else if (kind === 'rock' || kind === 'ore' || kind === 'boulder' || kind === 'clay' || kind === 'grass') { const rock=kind==='rock' || kind==='boulder';
+    const geo=kind==='rock' ? ROCK_GEOS[seed % 3] : kind==='boulder' ? BOULDER_GEOS[seed % 2] : kind==='clay' ? CLAY_GEO : kind==='grass' ? GRASS_GEO : oreItemGeo();
+    n.main = rock ? new T.Mesh(geo,islandMaterial('stone')) : islandPiece(geo,kind==='grass'?'leaf':kind); n.main.castShadow = kind !== 'clay'; n.main.receiveShadow = true;
     n.full = kind === 'grass' ? 0.9 + hash(seed, 4) * 0.3 : 0.9 + hash(seed, 4) * 0.25; n.main.scale.setScalar(n.full); g.add(n.main); }
-  else { n.main = new T.Mesh(BUSH_GEOS[Math.floor(hash(seed, 110) * BUSH_GEOS.length)], MAT); n.main.castShadow = true; n.main.receiveShadow = true; n.full = 1; g.add(n.main); n.berries = new T.InstancedMesh(BERRY_GEO, berryMat, 7);
+  else { n.main = islandPiece(BUSH_GEOS[Math.floor(hash(seed, 110) * BUSH_GEOS.length)],'leaf'); n.main.castShadow = true; n.main.receiveShadow = true; n.full = 1; g.add(n.main); n.berries = new T.InstancedMesh(BERRY_GEO, berryMat, 7);
     g.add(n.berries);
     n.fruit = Array.from({length:7}, (_, k) => {
       const a = k / 7 * 6.28 + hash(seed,k), r = .32 + hash(k,seed) * .1;
@@ -334,7 +336,10 @@ function* areaDecorJob(A) {
   if (b === 'coral' || ((b === 'lagoon' || b === 'pools') && palmPrev)) coralDecor(A, L, base);
   else if (b === 'lagoon' || b === 'pools') { coralDecor(A, L, base, 1); shoreDecor(A, L, base); } /* Sun Lagoon: its own beach dressing, the coral only in the water (shore.js) */
   if (b === 'ember') emberDecor(A, L, base);
-  if (L.length) { const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), MAT); m.castShadow = false; m.receiveShadow = true; }
+  if (L.length) {
+    // Tiny petals and loose gravel share the biome's sheen without a UV buffer per flower.
+    const finish=green || b==='marsh' || b==='mangrove' ? 'leaf' : b==='clay' ? 'clay' : b==='snow' ? 'snow' : 'stone';
+    const m = merged(L.map((g) => (g.index ? g.toNonIndexed() : g)), islandScatterFinish(finish)); m.castShadow = false; m.receiveShadow = true; }
 }
 const campNear = (x, z, r) => [TENT, KENNEL, STORE, FORGE, ANVIL, ANVIL_RING, OVEN, OVEN_RING, BOARD, TENT_RING, WELL, FERRY, CARGO.pile, BARROW, MARKET_AT].some((o) => Math.hypot(o.x - x, o.z - z) < r) || (x > PLOT_BOX[0] - r && x < PLOT_BOX[2] + r && z > PLOT_BOX[1] - r && z < PLOT_BOX[3] + r) || loopNear(x, z, r) || spotNear(x, z, r) || hamNear(x, z, r) || giftNear(x, z, r); /* the camp's buildings, the friends' houses, the monuments */
 const walkSdfArea = (A, x, z) => Math.abs(x - A.cx) > 5.55 || Math.abs(z - A.cz) > 5.55; /* keep the dressing off the cliff edge */
@@ -346,8 +351,8 @@ const campFlame = (() => {
   const f2 = new T.Mesh(new T.ConeGeometry(0.09, 0.26, 6), new T.MeshBasicMaterial({ color: '#ffe07a' })); f2.position.y = 0.26; g.add(f2);
   /* the tent */
   const t = new T.Group(); t.position.set(TENT.x, 0, TENT.z); t.rotation.y = 0.5; sc.add(t);
-  let q = new T.ConeGeometry(0.85, 1.15, 4); q.rotateY(Math.PI / 4); q.translate(0, 0.575, 0); part(fac(q, (cx, cy, cz, i) => shadeY('#e9684a', cy, 0, 1.2, i, 0.4), 1320), t);
-  q = new T.PlaneGeometry(0.42, 0.62); q.translate(0, 0.31, 0.62); part(fac(q, '#7a3a2a', 1321), t, 0, 0, 0, true);
+  let q = new T.ConeGeometry(0.85, 1.15, 4); q.rotateY(Math.PI / 4); q.translate(0, 0.575, 0); part(fac(q, (cx, cy, cz, i) => shadeY('#e9684a', cy, 0, 1.2, i, 0.4), 1320), t).material=islandScatterFinish('cloth');
+  q = new T.PlaneGeometry(0.42, 0.62); q.translate(0, 0.31, 0.62); part(fac(q, '#7a3a2a', 1321), t, 0, 0, 0, true).material=islandScatterFinish('cloth');
   return { g, f, f2, t };
 })();
 
@@ -391,15 +396,19 @@ const POST_GEO = (() => { const L = [];
   [0.74, 0.79, 0.84].forEach((y) => { const r = new T.TorusGeometry(0.068, 0.016, 5, 10); r.rotateX(Math.PI / 2); r.translate(0, y, 0); L.push(r); });
   [[0.13, 0.05, 0.085], [-0.1, 0.09, 0.07], [-0.04, -0.12, 0.075], [0.1, -0.08, 0.05]].forEach(([x, z, r], k) => { const b = ico(r, 1, 1503 + k, r * 0.1); b.scale(1.2, 0.7, 1); b.translate(x, r * 0.4, z); L.push(b); });
   for (let k = 0; k < 4; k++) { const b = new T.ConeGeometry(0.022, 0.2, 3); b.translate(0, 0.1, 0); b.rotateZ((k - 1.5) * 0.3); b.rotateY(k * 1.7); b.translate(-0.15 + k * 0.02, 0, 0.12); L.push(b); }
-  return fac(mergeGeos(L), (cx, cy, cz, i) => { const d = Math.hypot(cx, cz);
+  const geo = fac(mergeGeos(L), (cx, cy, cz, i) => { const d = Math.hypot(cx, cz);
     if (cy < 0.2 && d > 0.085) return cy > 0.11 && cx < -0.08 && cz > 0.06 ? tone('#6fae4c', i, 0.4) : shadeY('#b3b9bf', cy, 0, 0.12, i, 0.4);
     if (cy > 0.72 && cy < 0.86 && d > 0.06) return tone('#ead9b0', i, 0.3);
-    return shadeY(PAL.trunk, cy, 0, 1.3, i, 0.4); }, 1500); })();
+    return shadeY(PAL.trunk, cy, 0, 1.3, i, 0.4); }, 1500);
+  if(islandCoats) { islandTag(L,2,'rope'); islandTag(L,5,'stone'); islandTag(L,9,'leaf'); }
+  return islandDress(geo,L,'wood'); })();
 const BOARD_GEO = (() => { const L = [];
   [[1.09, 0.02, 0.03], [0.87, -0.015, -0.04]].forEach(([y, x, rz], k) => { const q = new T.BoxGeometry(0.74, 0.2, 0.06, 4, 1, 1); jit(q, 0.008, 1501 + k); q.rotateZ(rz); q.translate(x, y, 0.07); L.push(q);
     [-0.29, 0.29].forEach((nx) => { const n = new T.CylinderGeometry(0.018, 0.018, 0.02, 6); n.rotateX(Math.PI / 2); n.translate(x + nx, y, 0.105); L.push(n); }); });
   const b = new T.BoxGeometry(0.07, 0.46, 0.035); b.translate(0, 0.98, 0.03); L.push(b);
-  return fac(mergeGeos(L), (cx, cy, cz, i) => cz > 0.1 ? new T.Color('#4a4038') : cz < 0.05 ? tone('#8a6a4a', i, 0.3) : shadeY(cy > 0.98 ? '#ecca94' : '#e0b87c', cy, 0.7, 1.25, i, 0.25), 1501); })();
+  const geo = fac(mergeGeos(L), (cx, cy, cz, i) => cz > 0.1 ? new T.Color('#4a4038') : cz < 0.05 ? tone('#8a6a4a', i, 0.3) : shadeY(cy > 0.98 ? '#ecca94' : '#e0b87c', cy, 0.7, 1.25, i, 0.25), 1501);
+  if(islandCoats) { for(const i of [1,2,4,5]) L[i].userData.coat='metal'; }
+  return islandDress(geo,L,'boards'); })();
 /* a sign's price: a home square costs by how many squares are bought; a bridge or a bonus piece has its own price */
 const signCost = (s) => s.cost;
 const costKinds = (s) => KINDS.concat(FINDS).filter((t) => signCost(s)[t] > 0); /* a price may ask for a find too (the ember bridge: pearls) */
@@ -433,7 +442,7 @@ const ghostRound = (() => { const c = document.createElement('canvas'); c.width 
   x.fillStyle = 'rgba(236,211,160,0.35)'; x.beginPath(); x.arc(64, 64, 56, 0, 7); x.fill(); x.setLineDash([12, 9]); x.lineWidth = 5; x.strokeStyle = 'rgba(255,246,228,0.95)'; x.stroke();
   return new T.CanvasTexture(c); })();
 function signMake(o) {
-  const g = new T.Group(); g.position.set(o.x, 0, o.z); sc.add(g); part(POST_GEO, g); if (o.kind !== 'area') part(BOARD_GEO, g);
+  const g = new T.Group(); g.position.set(o.x, 0, o.z); sc.add(g); part(POST_GEO, g).material=islandSkin(POST_GEO,'wood'); if (o.kind !== 'area') part(BOARD_GEO, g).material=islandSkin(BOARD_GEO,'boards');
   g.scale.setScalar(1.3);
   const sp = isleSprite(null, 1); sp.position.y = 2.2; sp.material.opacity = 0; sp.visible = false; g.add(sp);
   const sm = isleSprite(null, 1); sm.position.y = 1.62; g.add(sm);
@@ -556,16 +565,18 @@ const RAIL_GEO = (() => { const L = []; for (let k = 0; k < 8; k++) { const t0 =
 const BPOST_GEO = (() => { const L = []; let q = new T.CylinderGeometry(0.075, 0.095, 1.5, 8, 3); jit(q, 0.008, 1802); q.translate(0, -0.35, 0); L.push(q);
   q = new T.SphereGeometry(0.095, 8, 6); q.scale(1, 0.75, 1); q.translate(0, 0.42, 0); L.push(q);
   [0.2, 0.25].forEach((y) => { const r = new T.TorusGeometry(0.09, 0.018, 5, 10); r.rotateX(Math.PI / 2); r.translate(0, y, 0); L.push(r); });
-  return fac(mergeGeos(L), (cx, cy, cz, i) => cy > 0.17 && cy < 0.28 && Math.hypot(cx, cz) > 0.08 ? tone('#ead9b0', i, 0.3) : shadeY(PAL.trunk, cy, -1.1, 0.5, i, 0.4), 1802); })();
+  const geo = fac(mergeGeos(L), (cx, cy, cz, i) => cy > 0.17 && cy < 0.28 && Math.hypot(cx, cz) > 0.08 ? tone('#ead9b0', i, 0.3) : shadeY(PAL.trunk, cy, -1.1, 0.5, i, 0.4), 1802);
+  if(islandCoats) { islandTag(L,2,'rope'); }
+  return islandDress(geo,L,'wood'); })();
 function bridgeMesh(A) {
   const B = A.bridge, L = Math.hypot(B.x1 - B.x0, B.z1 - B.z0), ux = (B.x1 - B.x0) / L, uz = (B.z1 - B.z0) / L, g = new T.Group(); g.position.set(B.x0, 0, B.z0); g.rotation.y = Math.atan2(ux, uz); sc.add(g);
   if (B.tide) return (A.bm = coralStones(g, L)); /* stepping stones that the tide covers (coral.js) */
   const n = Math.ceil(L / 0.42), planks = [];
-  for (let k = 0; k < n; k++) { const m = new T.Mesh(PLANK_GEOS[Math.floor(hash(k, 7) * 3)], MAT); m.position.set((hash(k, 3) - 0.5) * 0.06, 0.04, 0.21 + k * 0.42); m.rotation.y = (hash(k, 4) - 0.5) * 0.05; m.receiveShadow = true; m.castShadow = true; g.add(m); planks.push(m); }
+  for (let k = 0; k < n; k++) { const m = islandPiece(PLANK_GEOS[Math.floor(hash(k, 7) * 3)],'boards'); m.position.set((hash(k, 3) - 0.5) * 0.06, 0.04, 0.21 + k * 0.42); m.rotation.y = (hash(k, 4) - 0.5) * 0.05; m.receiveShadow = true; m.castShadow = true; g.add(m); planks.push(m); }
   const rails = new T.Group(); g.add(rails);
   const zs = []; for (let k = 0; k <= Math.floor(L / 1.6); k++) zs.push(Math.min(L - 0.2, 0.2 + k * 1.6));
-  zs.forEach((z) => [-0.85, 0.85].forEach((x) => { const p = new T.Mesh(BPOST_GEO, MAT); p.position.set(x, 0.59, z); p.castShadow = true; rails.add(p); }));
-  for (let k = 0; k + 1 < zs.length; k++) if (zs[k + 1] - zs[k] > 0.2) [-0.85, 0.85].forEach((x) => { const r = new T.Mesh(RAIL_GEO, MAT); r.scale.z = zs[k + 1] - zs[k]; r.position.set(x, 0.82, zs[k]); rails.add(r); });
+  zs.forEach((z) => [-0.85, 0.85].forEach((x) => { const p = new T.Mesh(BPOST_GEO, islandSkin(BPOST_GEO,'wood')); p.position.set(x, 0.59, z); p.castShadow = true; rails.add(p); }));
+  for (let k = 0; k + 1 < zs.length; k++) if (zs[k + 1] - zs[k] > 0.2) [-0.85, 0.85].forEach((x) => { const r = new T.Mesh(RAIL_GEO, islandSkin(RAIL_GEO,'rope')); r.scale.z = zs[k + 1] - zs[k]; r.position.set(x, 0.82, zs[k]); rails.add(r); });
   return { g, planks, rails };
 }
 /* a bridge grows as it is paid for (Leon, 2026-11-25): every piece handed over lays its share of the planks, from the
@@ -736,10 +747,11 @@ function isleInit() {
   I.store = I.store || { log: 0, stone: 0, berry: 0 }; tierMigrate(I); toolPics(); TOOL.re(); if (typeof I.en !== 'number') I.en = enMax(); invBuild(); enBuild(); bldInit(); xpBuild(); peopleInit(); gearInit(); mapInit(); packInit(); spotInit(); giftSync(false);
   isleSigns();
   pip.position.set(0, 0, 0.4); target.copy(pip.position); camFocus.copy(pip.position);
-  dog.g.position.set(-1.2, 0, -0.6); petsInit(); campInit();
+  dog.g.position.set(-1.2, 0, -0.6); petsInit(); islandSharedFinishes(); campInit();
 }
 function isleTest() {
-  return { work: work ? [work.kind, +work.t.toFixed(2)] : null, arms: limbs.filter((l) => l.arm).map((l) => [+l.g.position.x.toFixed(2), +l.g.rotation.x.toFixed(2)]), tool: [TOOL.axe.visible, !!TOOL.axe.parent], store: Object.assign({}, state.isle.store), inv: INV.el ? INV.el.textContent : '', areas: Object.keys(state.isle.areas).join(','), tools: state.isle.tools, signs: signs.length, nodes: nodes.map((n) => n.kind[0] + (n.st === 'ready' ? '' : '-')).join(''), drops: drops.length, rising: !!rising,
+  return { finishes:()=>islandFinishAudit(sc),
+    work: work ? [work.kind, +work.t.toFixed(2)] : null, arms: limbs.filter((l) => l.arm).map((l) => [+l.g.position.x.toFixed(2), +l.g.rotation.x.toFixed(2)]), tool: [TOOL.axe.visible, !!TOOL.axe.parent], store: Object.assign({}, state.isle.store), inv: INV.el ? INV.el.textContent : '', areas: Object.keys(state.isle.areas).join(','), tools: state.isle.tools, signs: signs.length, nodes: nodes.map((n) => n.kind[0] + (n.st === 'ready' ? '' : '-')).join(''), drops: drops.length, rising: !!rising,
     give: (t, n) => { for (let q = 0; q < n && carry.count() < cap(); q++) carry.add(itemModel(t)); },
     signs: () => signs.map((s) => ({ key: s.key, x: s.x, z: s.z, paid: signPaid(s) })),
     nodesAt: () => nodes.map((n) => ({ kind: n.kind, x: n.x, z: n.z, st: n.st })),
@@ -778,13 +790,14 @@ const storeG = (() => {
     const base = ['#cf9a60', '#c08a52', '#d6a56c'][k % 3]; L.push(fac(q, (cx, cy, cz, i) => tone(base, Math.round(cz * 6) + k, 0.3), 1604 + k)); }
   /* two stakes that hold the log stack, and two sacks leaning on the deck */
   [-0.82, 0.24].forEach((x, k) => [-0.66, 0.06].forEach((z, n) => { q = new T.CylinderGeometry(0.035, 0.045, 0.75, 6); q.translate(x, 0.45, z); L.push(fac(q, (cx, cy, cz, i) => shadeY('#7d5e4e', cy, 0, 0.8, i, 0.35), 1620 + k * 2 + n)); }));
+  const sacks=L.length;
   [[-1.32, 0.2, 0.2], [-1.26, -0.2, 0.17]].forEach(([x, z, r], k) => { q = ico(r, 2, 1650 + k, 0.012); q.scale(1, 1.25, 0.9); q.translate(x, r * 1.1, z); L.push(fac(q, (cx, cy, cz, i) => shadeY(k ? '#d9c39a' : '#e3d0a8', cy, 0, 0.5, i, 0.2), 1650 + k));
     q = new T.TorusGeometry(r * 0.42, 0.016, 5, 10); q.rotateX(Math.PI / 2); q.translate(x, r * 2.2, z); L.push(fac(q, '#a8743f', 1654 + k)); q = ico(r * 0.4, 1, 1656 + k); q.scale(1, 0.7, 1); q.translate(x, r * 2.35, z); L.push(fac(q, '#d9c39a', 1656 + k)); });
   L.forEach((g2, k) => { if (g2.index) L[k] = g2.toNonIndexed(); });
-  merged(L, MAT, g);
+  islandMix(islandTag(L,sacks,'cloth'),'boards',g);
   /* the piles: one instanced mesh per kind, showing as many pieces as the number in the counter calls for */
   const pile = {}, M4 = new T.Matrix4(), Q4 = new T.Quaternion(), E4 = new T.Euler(), V4 = new T.Vector3(), S4 = new T.Vector3();
-  Object.keys(YARD_FULL).forEach((t) => { const P = yardSpots(t), m = new T.InstancedMesh(itemGeo(t), MAT, P.length); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
+  Object.keys(YARD_FULL).forEach((t) => { const P = yardSpots(t), m = new T.InstancedMesh(itemGeo(t), islandItemMat(t), P.length); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     P.forEach(([x, y, z, ry, sc0], k) => { E4.set(0, ry, 0); Q4.setFromEuler(E4); m.setMatrixAt(k, M4.compose(V4.set(x, y, z), Q4, S4.set(sc0, sc0, sc0))); });
     m.instanceMatrix.needsUpdate = true; m.count = 0; g.add(m); pile[t] = { m, n: P.length, at: P, shown: 0, pop: 0 }; });
   return { g, pile };
@@ -891,7 +904,7 @@ const TOOL = (() => {
     else if (kind === 'sickle') { const c = new T.TorusGeometry(0.13, 0.022, 5, 12, Math.PI * 1.2); c.rotateY(Math.PI / 2); c.translate(0, -0.9, 0.1); L.push(fac(c, () => tc('#d4dade'), 1709)); }
 
     let sh = 0; try { sh = kind === 'axe' || kind === 'pick' ? toolSharp(kind) : 0; } catch (e) {}
-    merged(L, MAT, g); g.scale.setScalar(1.35 * (1 + 0.08 * sh)); /* a sharpened tool is a little bigger */ g.position.y = 0.12; g.visible = false; return g; };
+    islandTag(L,1,'rope'); islandTag(L,2,tt===4?'glaze':'metal'); islandMix(L,'wood',g); g.scale.setScalar(1.35 * (1 + 0.08 * sh)); /* a sharpened tool is a little bigger */ g.position.y = 0.12; g.visible = false; return g; };
   const o = { axe: mk('axe'), pick: mk('pick'), shovel: mk('shovel'), sickle: mk('sickle') };
   /* the smith's better tools: the same shapes with copper, then crystal heads */
   o.re = () => ['axe', 'pick', 'shovel', 'sickle'].forEach((k) => { const g = o[k], v = g.visible; while (g.children.length) g.remove(g.children[0]); mk(k, g); g.visible = v; });

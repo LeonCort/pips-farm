@@ -110,7 +110,7 @@ function loopFolkModel(id) {
   if (id === 'glass') { q = new T.TorusGeometry(0.2, 0.03, 5, 16); q.rotateX(Math.PI / 2); q.translate(0, 0.84, 0); L.push(fac(q, () => new T.Color('#4a3a2e'), 4150));
     [-0.08, 0.08].forEach((dx, k) => { q = new T.CylinderGeometry(0.065, 0.065, 0.05, 10); q.rotateX(Math.PI / 2); q.translate(dx, 0.86, 0.19); L.push(fac(q, () => new T.Color('#7fd3ef'), 4151 + k)); });
     q = new T.CylinderGeometry(0.2, 0.25, 0.4, 12, 1, true, -1.1, 2.2); q.translate(0, 0.38, 0.03); L.push(fac(q, (cx, cy, cz, i) => shadeY('#6e4a36', cy, 0.15, 0.6, i, 0.4), 4153)); }
-  const ap = new T.Group(); ap.scale.setScalar(1.3); if (L.length) merged(L, MAT, ap); g.add(ap);
+  const ap = new T.Group(); ap.scale.setScalar(1.3); if (L.length) merged(L, islandScatterFinish('cloth'), ap); g.add(ap);
   if (id === 'miner') { const lamp = new T.Mesh(new T.SphereGeometry(0.05, 8, 6), new T.MeshBasicMaterial({ color: '#fff3c4' })); lamp.position.set(0, 1.2, 0.2); g.add(lamp); }
   sc.add(g); return g;
 }
@@ -141,7 +141,7 @@ function loopHouse(id, anim) {
   if (id === 'knitter') { q = new T.CylinderGeometry(0.22, 0.17, 0.2, 12); q.translate(-1.2, 0.1, 0.55); L.push(fac(q, (cx, cy, cz, i) => tone('#c99158', i, 0.4), seed + 80)); [[-1.27, 0.55, '#e9849e'], [-1.12, 0.5, '#7fbfe0'], [-1.2, 0.64, '#f6d24a']].forEach(([x, z, c], k) => { q = ico(0.09, 1, seed + 82 + k); q.translate(x, 0.24, z); L.push(fac(q, () => new T.Color(c), seed + 82 + k)); }); }
   if (id === 'miner') { q = new T.BoxGeometry(0.5, 0.22, 0.36); q.translate(-1.25, 0.24, 0.5); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.4), seed + 80)); [-0.18, 0.18].forEach((dx, k) => { q = new T.CylinderGeometry(0.11, 0.11, 0.05, 10); q.rotateX(Math.PI / 2); q.translate(-1.25 + dx, 0.11, 0.7); L.push(fac(q, () => new T.Color('#4a3a2e'), seed + 84 + k)); });
     for (let k = 0; k < 4; k++) { q = new T.OctahedronGeometry(0.08, 0); q.scale(1, 1.6, 1); q.translate(-1.4 + k * 0.1, 0.44, 0.5); L.push(fac(q, () => new T.Color(k % 2 ? '#9f7ff0' : '#7fd3ef'), seed + 86 + k)); } }
-  merged(L, MAT, g);
+  islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
   P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
 }
@@ -162,7 +162,7 @@ function monMake(id, anim) {
     for (let a = 0; a < 4; a++) { const arm = new T.BoxGeometry(0.1, 1.9, 0.06); arm.translate(0, 1.0, 0); arm.rotateZ(a * Math.PI / 2); SP.push(fac(arm, () => new T.Color('#8a5f3c'), 4420 + a));
       for (let r = 0; r < 5; r++) { const sl = new T.BoxGeometry(0.46, 0.3, 0.02); sl.translate(0.3, 0.45 + r * 0.32, 0.03); sl.rotateZ(a * Math.PI / 2); SP.push(fac(sl, () => tone(r % 2 ? '#fff6e4' : '#f3e6cc', a + r, 0.2), 4430 + a * 5 + r)); } }
     q = new T.CylinderGeometry(0.16, 0.16, 0.14, 12); q.rotateX(Math.PI / 2); SP.push(fac(q, () => new T.Color('#5a3a22'), 4460));
-    merged(SP, MAT, sp); g.add(sp); M.spin = sp;
+    islandMix(SP,'wood', sp); g.add(sp); M.spin = sp;
   }
   if (id === 'lighthouse') {
     kitStone(L, 2.1, 0.55, 2.1, 0, 0, 0, 4500, { ch: 0.18, bl: 0.35 });
@@ -201,7 +201,7 @@ function monMake(id, anim) {
     q = new T.SphereGeometry(0.55, 14, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); q.scale(1.7, 0.6, 0.75); BG.push(fac(q, (cx, cy) => new T.Color(cy > -0.08 ? '#fbf3e4' : '#d9573f'), 4800));
     q = new T.CylinderGeometry(0.03, 0.03, 1.5, 6); q.translate(0, 0.72, 0); BG.push(fac(q, () => new T.Color('#8a5f3c'), 4801));
     q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute([0, 1.4, 0.02, 0, 0.15, 0.02, 0.75, 0.15, 0.02, 0, 1.4, -0.02, 0.75, 0.15, -0.02, 0, 0.15, -0.02], 3)); q.computeVertexNormals(); BG.push(fac(q, () => new T.Color('#fff6e4'), 4802));
-    merged(BG, MAT, boat); g.add(boat); M.boat = boat;
+    islandMix(BG,'boards', boat); g.add(boat); M.boat = boat;
     const lm = new T.Mesh(new T.BoxGeometry(0.14, 0.18, 0.14), new T.MeshBasicMaterial({ color: '#ffe6a8' })); lm.position.set(-4.6, 1.78, 0.62); g.add(lm);
   }
   if (id === 'sluice') { /* a mill house on a stone foot by the channel, and a big water wheel turning out over the water */
@@ -213,7 +213,7 @@ function monMake(id, anim) {
     [0, 0.34].forEach((dz, k) => { const rim = new T.TorusGeometry(1.0, 0.055, 5, 22); rim.translate(0, 0, dz - 0.17); WG.push(fac(rim, (cx, cy, cz, i) => tone('#a8774f', i, 0.3), 5060 + k)); });
     for (let a = 0; a < 8; a++) { const sp = new T.BoxGeometry(0.07, 2.0, 0.07); sp.rotateZ(a * Math.PI / 8); if (a < 4) WG.push(fac(sp, () => new T.Color('#8a5f3c'), 5064 + a));
       const pd = new T.BoxGeometry(0.34, 0.05, 0.44); pd.translate(1.0, 0, 0); pd.rotateZ(a * Math.PI / 4); WG.push(fac(pd, (cx, cy, cz, i) => tone(a % 2 ? '#c99f6c' : '#b08454', i, 0.3), 5070 + a)); }
-    merged(WG.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, wh); g.add(wh); M.wheel = wh;
+    islandMix(WG,'wood', wh); g.add(wh); M.wheel = wh;
   }
   if (id === 'bell') { /* two stone pillars with shells, a beam, and a big bronze bell that sways */
     kitStone(L, 2.4, 0.3, 1.3, 0, 0, 0, 5100, { ch: 0.16, bl: 0.3 });
@@ -226,7 +226,7 @@ function monMake(id, anim) {
     q = new T.SphereGeometry(0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2); q.translate(0, -0.22, 0); BG.push(fac(q, () => new T.Color('#eab552'), 5131));
     q = new T.TorusGeometry(0.52, 0.045, 5, 18); q.rotateX(Math.PI / 2); q.translate(0, -1.02, 0); BG.push(fac(q, () => new T.Color('#c48a28'), 5132));
     q = new T.SphereGeometry(0.1, 8, 6); q.translate(0, -1.1, 0); BG.push(fac(q, () => new T.Color('#6e4426'), 5133)); q = new T.CylinderGeometry(0.03, 0.03, 0.2, 5); q.translate(0, -0.1, 0); BG.push(fac(q, () => new T.Color('#4a3a2e'), 5134));
-    merged(BG.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, bl); g.add(bl); M.bell = bl;
+    islandMix(BG,'brass', bl); g.add(bl); M.bell = bl;
   }
   if (id === 'hearth') { /* a round stone furnace with a glowing mouth, a dome and a chimney: the glassblower's great hearth */
     q = new T.CylinderGeometry(1.15, 1.25, 1.2, 12, 3); q.translate(0, 0.6, 0); L.push(fac(q, (cx, cy, cz, i) => shadeY(['#8f8378', '#7d7268', '#9c9084'][i % 3], cy, 0, 1.3, i, 0.4), 5200));
@@ -251,12 +251,12 @@ function monMake(id, anim) {
     const bl = new T.Group(); bl.position.set(0, 4.92, 0); const BG = [];
     q = new T.CylinderGeometry(0.16, 0.42, 0.62, 14, 2); q.translate(0, -0.42, 0); BG.push(fac(q, (cx, cy, cz, i) => shadeY('#f2c23c', cy, -0.8, -0.1, i, 0.3), 5340));
     q = new T.TorusGeometry(0.42, 0.04, 5, 16); q.rotateX(Math.PI / 2); q.translate(0, -0.73, 0); BG.push(fac(q, () => new T.Color('#d9a520'), 5341)); q = new T.SphereGeometry(0.08, 8, 6); q.translate(0, -0.8, 0); BG.push(fac(q, () => new T.Color('#6e4426'), 5342));
-    merged(BG.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, bl); g.add(bl); M.bell = bl;
+    islandMix(BG,'brass', bl); g.add(bl); M.bell = bl;
   }
   /* a pennant on top once it stands: the island is finished */
   const top = { belfry: 6.35, windmill: 4.15, lighthouse: 5.75, tower: 5.4, harbor: 2.0, sluice: 2.3, bell: 3.05, hearth: 3.05 }[id];
   q = new T.CylinderGeometry(0.02, 0.02, 0.7, 5); q.translate(id === 'harbor' ? 0.5 : 0, top + 0.35, id === 'harbor' ? -0.2 : 0); L.push(fac(q, () => new T.Color('#5a3a22'), 4890));
-  merged(L, MAT, g);
+  islandMix(L,'paint', g);
   const fq = new T.BufferGeometry(); fq.setAttribute('position', new T.Float32BufferAttribute([0, 0.12, 0, 0.5, 0, 0, 0, -0.12, 0], 3)); fq.computeVertexNormals();
   const flag = new T.Mesh(fq, new T.MeshBasicMaterial({ color: '#f2c23c', side: T.DoubleSide })); flag.position.set(id === 'harbor' ? 0.5 : 0, top + 0.6, id === 'harbor' ? -0.2 : 0); g.add(flag); M.flag = flag;
   lookFoot(S.x, S.z, id === 'harbor' ? 0.9 : 1.15);

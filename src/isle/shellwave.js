@@ -22,7 +22,7 @@ function shellSpot(A, k0) {
 function shellMake(x, z, k) {
   if (!SW.geo) { const q = new T.SphereGeometry(0.25, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2); q.scale(1, 0.6, 1.1); SW.geo = q; }
   const col = ['#ffd2dc', '#fff1c9', '#cfe8ff'][k % 3], g = new T.Group();
-  const m = new T.Mesh(SW.geo, new T.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.1, emissive: col, emissiveIntensity: 0.35 })); m.castShadow = true; g.add(m);
+  const m = new T.Mesh(SW.geo, islandSpecial(new T.MeshStandardMaterial({ color: col, roughness: 0.35, metalness: 0.1, emissive: col, emissiveIntensity: 0.35 }),'shell')); m.castShadow = true; g.add(m);
   for (let r = 0; r < 5; r++) { const s = new T.Mesh(new T.BoxGeometry(0.018, 0.05, 0.46), new T.MeshBasicMaterial({ color: '#c99a8a' })); s.rotation.y = (r - 2) * 0.32; s.position.y = 0.08; g.add(s); } /* the ribs */
   g.position.set(x, 0.04, z); g.rotation.y = hash(k, 8210) * 6.28; g.scale.setScalar(0.01); sc.add(g);
   return { g, x, z, t: 0, got: 0 };
@@ -30,7 +30,7 @@ function shellMake(x, z, k) {
 /* the string over Pip's head: five beads, lit one by one */
 function shellBeads() {
   const g = new T.Group(), L = [];
-  for (let k = 0; k < SHELL_NEED; k++) { const a = (k / (SHELL_NEED - 1) - 0.5) * 2.2, b = new T.Mesh(new T.SphereGeometry(0.075, 10, 8), new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, transparent: true, opacity: 0.3, emissive: '#fff4e0', emissiveIntensity: 0 }));
+  for (let k = 0; k < SHELL_NEED; k++) { const a = (k / (SHELL_NEED - 1) - 0.5) * 2.2, b = new T.Mesh(new T.SphereGeometry(0.075, 10, 8), islandSpecial(new T.MeshStandardMaterial({ color: '#ffffff', roughness: 0.25, transparent: true, opacity: 0.3, emissive: '#fff4e0', emissiveIntensity: 0 }),'shell'));
     b.position.set(Math.sin(a) * 0.42, Math.cos(a) * 0.2, 0); g.add(b); L.push(b); }
   g.userData.b = L; g.visible = false; sc.add(g); return g;
 }

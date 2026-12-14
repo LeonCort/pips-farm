@@ -53,7 +53,7 @@ function hollowFrostParts(L, k) {
   q = ico(0.045, 0, 5640); q.translate(0, 0.36, 0); L.push(fac(q, () => new T.Color('#4aa6e0'), 5640));
   [1.2, 4.1].forEach((a, i) => { q = new T.ConeGeometry(0.05, 0.22, 4); q.scale(1, 1, 0.35); q.translate(0, 0.11, 0); q.rotateZ(0.85); q.rotateY(a); q.translate(0, 0.06, 0); L.push(fac(q, (cx, cy, cz, f) => tone('#7fbfae', f + i, 0.3), 5650 + i)); });
 }
-function hollowFrostMat() { if (!HL.frostMat) { HL.frostMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.05, emissive: new T.Color('#2f7fb8'), emissiveIntensity: 0.4 }); HL.frostMat.userData = { noSnow: 1 }; } return HL.frostMat; }
+function hollowFrostMat() { if (!HL.frostMat) { HL.frostMat = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.05, emissive: new T.Color('#2f7fb8'), emissiveIntensity: 0.4 }),'ice'); HL.frostMat.userData.noSnow = 1; } return HL.frostMat; }
 
 /* ---- where it is warm (0 to 1): the hollow and the gap in the wall, the far vent, and after the sun stone is found
    the winter trails and a ring round the frozen lake. The ground tint and the snow map both ask this. ---- */
@@ -82,10 +82,10 @@ function hollowPaint() {
 /* ---- small helpers ---- */
 function hollowMats() {
   if (HL.ice) return;
-  HL.ice = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.1, emissive: new T.Color('#2f6f8c'), emissiveIntensity: 0.4, transparent: true, opacity: 0.82 }); HL.ice.userData = { noSnow: 1 };
-  HL.iceWall = HL.ice.clone(); HL.iceWall.userData = { noSnow: 1 }; HL.iceWall.opacity = 0.66; HL.iceWall.emissiveIntensity = 0.22; HL.iceWall.depthWrite = false; /* the glow in its heart shows through */
-  HL.water = new T.MeshStandardMaterial({ color: '#63cbd6', roughness: 0.08, metalness: 0.25, emissive: new T.Color('#1f8f9c'), emissiveIntensity: 0.4, transparent: true, opacity: 0.9 }); HL.water.userData = { noSnow: 1 };
-  HL.glass = new T.MeshStandardMaterial({ color: '#f2fdff', roughness: 0.05, metalness: 0.45, emissive: new T.Color('#7fd6f6'), emissiveIntensity: 0.3 }); HL.glass.userData = { noSnow: 1 };
+  HL.ice = islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.1, emissive: new T.Color('#2f6f8c'), emissiveIntensity: 0.4, transparent: true, opacity: 0.82 }),'ice'); HL.ice.userData.noSnow = 1;
+  HL.iceWall = HL.ice.clone(); HL.iceWall.userData.noSnow = 1; HL.iceWall.opacity = 0.66; HL.iceWall.emissiveIntensity = 0.22; HL.iceWall.depthWrite = false; /* the glow in its heart shows through */
+  HL.water = islandSpecial(new T.MeshStandardMaterial({ color: '#63cbd6', roughness: 0.08, metalness: 0.25, emissive: new T.Color('#1f8f9c'), emissiveIntensity: 0.4, transparent: true, opacity: 0.9 }),'water'); HL.water.userData.noSnow = 1;
+  HL.glass = islandSpecial(new T.MeshStandardMaterial({ color: '#f2fdff', roughness: 0.05, metalness: 0.45, emissive: new T.Color('#7fd6f6'), emissiveIntensity: 0.3 }),'glass'); HL.glass.userData.noSnow = 1;
   HL.beam = new T.MeshBasicMaterial({ color: '#fff6c8', transparent: true, opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending });
   HL.halo = new T.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.3, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide });
   HL.jet = new T.MeshBasicMaterial({ color: '#e4fbff', transparent: true, opacity: 0.8, depthWrite: false });
@@ -95,7 +95,7 @@ function hollowGlowTex(c0, c1) {
   g.addColorStop(0, c0); g.addColorStop(0.4, c1); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new T.CanvasTexture(c);
 }
 function hollowGlow(tex, s, op) { const sp = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: op })); sp.scale.set(s, s, 1); return sp; }
-const hollowPut = (L, par, mat) => { const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), mat || MAT, par); m.castShadow = true; m.receiveShadow = true; return m; };
+const hollowPut = (L, par, mat) => { const m = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), mat || islandScatterFinish('stone'), par); m.castShadow = true; m.receiveShadow = true; return m; };
 function hollowPush(p, x, z, r) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz); if (d >= r || d < 1e-4) return; p.x = x + dx / d * r; p.z = z + dz / d * r; }
 /* a flower: a stem, a flat head of petals and a heart */
 function hollowFlower(L, x, z, col, h, sd) {
@@ -116,7 +116,7 @@ function hollowOutside(anim) {
     q = new T.CylinderGeometry(0.15, 0.2, 0.56, 7); q.translate(x, 0.44, z); L.push(fac(q, (cx, cy, cz, i) => shadeY(i % 3 ? '#a39c94' : '#b3aca4', cy, 0, 0.8, i, 0.35), 5710 + k));
     q = new T.CylinderGeometry(0.46, 0.2, 0.3, 8); jit(q, 0.012, 5720 + k); q.translate(x, 0.86, z); L.push(fac(q, (cx, cy, cz, i) => (cy > 0.97 ? tone('#4a4038', i, 0.3) : shadeY('#a8a199', cy, 0.6, 1.05, i, 0.35)), 5720 + k));
     for (let j = 0; j < 5; j++) { q = ico(0.1, 0, 5730 + k * 9 + j); q.translate(x + Math.cos(j * 1.3) * 0.2, 1.02, z + Math.sin(j * 1.3) * 0.2); L.push(fac(q, (cx, cy, cz, i) => tone(i % 3 ? '#3a322e' : '#5a3a2a', i, 0.3), 5730 + j)); }
-    const cap = ico(0.3, 1, 5760 + k); cap.scale(1.05, 0.5, 1.05); cap.translate(x, 1.07, z); const cm = new T.Mesh(fac(cap, (cx, cy, cz, i) => tone('#f4f9ff', i, 0.2), 5760 + k), MAT); cm.castShadow = true; g.add(cm);
+    const cap = ico(0.3, 1, 5760 + k); cap.scale(1.05, 0.5, 1.05); cap.translate(x, 1.07, z); const cm = new T.Mesh(fac(cap, (cx, cy, cz, i) => tone('#f4f9ff', i, 0.2), 5760 + k), islandScatterFinish('snow')); cm.castShadow = true; g.add(cm);
     const fl = kitFlame(g, x, 1.02, z, 1.25); fl.visible = false; const gl = hollowGlow(HL.warmTex || (HL.warmTex = hollowGlowTex('rgba(255,214,120,0.95)', 'rgba(255,150,60,0.35)')), 1.7, 0); gl.position.set(x, 1.2, z); g.add(gl);
     HL.braz.push({ x, z, cap: cm, fl, gl, on: false }); HL.solid.push([x, z, 0.5]); lookFoot(x, z, 0.5, 0.5);
   });
@@ -213,8 +213,8 @@ function hollowFill(A, fresh) {
     q = new T.CylinderGeometry(0.3, 0.36, 0.2, 8); q.translate(0, 0.24, 0); P.push(fac(q, (cx, cy2, cz, i) => tone(i % 2 ? '#cfc6b3' : '#bdb3a0', i, 0.3), 6280 + k));
     q = new T.CylinderGeometry(0.055, 0.075, 0.42, 6); q.translate(0, 0.52, 0); P.push(fac(q, (cx, cy2, cz, i) => tone('#b5ab98', i, 0.3), 6290 + k));
     q = new T.CylinderGeometry(0.5, 0.5, 0.09, 6); q.rotateX(Math.PI / 2); q.translate(0, 1.12, 0); P.push(fac(q, (cx, cy2, cz, i) => tone(i % 2 ? '#e8c860' : '#d8b24a', i, 0.25), 6300 + k));
-    hollowPut(P, tg); const fm = HL.glass.clone(); fm.userData = { noSnow: 1 }; q = new T.CylinderGeometry(0.41, 0.41, 0.12, 6); q.rotateX(Math.PI / 2); const face = new T.Mesh(q, fm); face.position.y = 1.12; tg.add(face);
-    const pm = new T.CylinderGeometry(0.4, 0.43, 0.07, 8); pm.rotateY(0.4); const plate = new T.Mesh(fac(pm, (cx, cy2, cz, i) => (cy2 > 0.03 ? tone('#e8d9a0', i, 0.2) : tone('#b5ab98', i, 0.3)), 6310 + k), MAT); plate.position.set(px, 0.075, pz); plate.receiveShadow = true; g.add(plate);
+    hollowPut(P, tg); const fm = HL.glass.clone(); fm.userData.noSnow = 1; q = new T.CylinderGeometry(0.41, 0.41, 0.12, 6); q.rotateX(Math.PI / 2); const face = new T.Mesh(q, fm); face.position.y = 1.12; tg.add(face);
+    const pm = new T.CylinderGeometry(0.4, 0.43, 0.07, 8); pm.rotateY(0.4); const plate = new T.Mesh(fac(pm, (cx, cy2, cz, i) => (cy2 > 0.03 ? tone('#e8d9a0', i, 0.2) : tone('#b5ab98', i, 0.3)), 6310 + k), islandScatterFinish('ceramic')); plate.position.set(px, 0.075, pz); plate.receiveShadow = true; g.add(plate);
     const ar = new T.Mesh(new T.PlaneGeometry(0.62, 0.62), new T.MeshBasicMaterial({ map: hollowTurnTex(), transparent: true, depthWrite: false })); ar.rotation.x = -Math.PI / 2; ar.position.y = 0.04; plate.add(ar);
     HL.mir.push({ g: tg, face, plate, x: mx, z: mz, px: wx(px), pz: wz(pz), base: Math.atan2(tz - mz, tx - mx), src: [sx - mx, sz - mz], to: [tx, tz], yaw: null, armed: true, lit: false });
     HL.solid.push([wx(mx), wz(mz), 0.58]); lookFoot(wx(mx), wz(mz), 0.6, 0.6); lookFoot(wx(px), wz(pz), 0.5, 0.5, 0); });
@@ -230,7 +230,7 @@ function hollowFill(A, fresh) {
     for (let k = 0; k < 44; k++) { const a = hash(k, 6901) * 6.283, r = Math.sqrt(hash(k, 6902)) * 4.5, x = Math.cos(a) * r, z = Math.sin(a) * r; if (taken(x, z)) continue;
       for (let j = 0; j < 4; j++) { const h = 0.16 + hash(k * 4 + j, 6903) * 0.16; q = new T.ConeGeometry(0.035, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k + j, 6904) - 0.5) * 0.7); q.rotateY(j * 1.6); q.translate(x + (hash(k + j, 6905) - 0.5) * 0.14, 0, z + (hash(k + j, 6906) - 0.5) * 0.14); L.push(fac(q, (cx, cy2, cz, i) => shadeY(j % 2 ? '#5f9a45' : '#74b04f', cy2, 0, 0.3, i + k, 0.4), 6910 + k * 4 + j)); } } }
   const mesh = hollowPut(L, g); mesh.castShadow = true;
-  if (I.length) { const ig = mergeGeos(I); ig.computeVertexNormals(); const im = new T.Mesh(ig, HL.icicle || (HL.icicle = new T.MeshStandardMaterial({ color: '#dff4ff', roughness: 0.1, metalness: 0.1, emissive: new T.Color('#4aa3d0'), emissiveIntensity: 0.45, transparent: true, opacity: 0.88 }))); HL.icicle.userData = { noSnow: 1 }; g.add(im); }
+  if (I.length) { const ig = mergeGeos(I); ig.computeVertexNormals(); const im = new T.Mesh(ig, HL.icicle || (HL.icicle = islandSpecial(new T.MeshStandardMaterial({ color: '#dff4ff', roughness: 0.1, metalness: 0.1, emissive: new T.Color('#4aa3d0'), emissiveIntensity: 0.45, transparent: true, opacity: 0.88 }),'ice'))); HL.icicle.userData.noSnow = 1; g.add(im); }
   /* what can be gathered: berry bushes in the warm, frost flowers in the shade of the rim and in the snow outside it,
      two pines in the west corners; and a chest under the apple tree */
   const pop = (n) => { if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } };

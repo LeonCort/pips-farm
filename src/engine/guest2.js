@@ -21,7 +21,7 @@ function guestModel2(kind) {
   else { put(p2Ball(0.085, 1, 0.78, 0.7, 12, 8), kind === 'fox' ? PAL.paper : kind === 'bunny' ? '#fbe6e2' : kind === 'frog' ? lite : PAL.blush, 0, 0.73, 0.2, { lo: 0.9 });
     if (kind !== 'frog') put(p2Ball(0.026, 1.25, 0.85, 0.8, 8, 6), kind === 'bunny' ? '#f08a96' : '#2a2220', 0, 0.755, 0.262, { x: 1, felt: 0.1, lo: 1 }); }
   if (kind === 'frog') { eye(-0.095, 0.975, 0.118, 0.032); eye(0.095, 0.975, 0.118, 0.032); } else { eye(-0.085, 0.845, 0.203, 0.031); eye(0.085, 0.845, 0.203, 0.031); }
-  p2Mesh(g, L, look.line * 0.9, null, X);
+  p2Mesh(g, L, look.line * 0.9, null, X, kind === 'frog' ? 'skin' : 'fur');
   return g;
 }
 { const gm0 = guestModel; G2.gm0 = gm0; guestModel = function (kind) { const g = PIP2.v ? guestModel2(kind) : gm0(kind); G2.list.push({ g, kind, own: g.children.slice() }); return g; }; }

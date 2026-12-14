@@ -42,11 +42,11 @@ function emberFill(A, fresh) {
   for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, r = ico(0.35 + hash(k, 7110) * 0.3, 1, 7111 + k); r.scale(1.2, 0.8, 1); r.translate(vx + Math.cos(a) * (vr - 0.1), 0.15, vz + Math.sin(a) * (vr - 0.1)); L.push(fac(r, (cx, cy, cz, i) => shadeY('#453c37', cy, 0, 0.6, i, 0.4), 7111 + k)); }
   const cr = new T.Mesh(new T.CircleGeometry(0.86, 14), lm); cr.rotation.x = -Math.PI / 2; cr.position.set(vx, 2.6, vz); g.add(cr);
   lookFoot(vx, vz, vr + 0.4, vr + 0.4);
-  const bm = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
+  const bm = merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('stone'), g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
   /* each crossing: the slab that the lava sets into, and the ring to stand in while it is still hot */
   EMBER.cross.forEach((C, s) => { const S = [], dx = C.b[0] - C.a[0], dz = C.b[1] - C.a[1];
     for (let k = 0; k < 6; k++) { const u = (k + 0.5) / 6, e = new T.CylinderGeometry(0.5, 0.56, 0.16, 8); jit(e, 0.03, 7200 + k + s * 10); e.rotateY(hash(k, 7201 + s) * 6); e.translate(C.a[0] + dx * u + (k % 2 ? 0.28 : -0.28) * (dz / Math.hypot(dx, dz)), 0.05, C.a[1] + dz * u - (k % 2 ? 0.28 : -0.28) * (dx / Math.hypot(dx, dz))); S.push(fac(e, (cx, cy, cz, i) => tone(cy > 0.1 ? (i % 4 === 0 ? '#6a6460' : '#58524e') : '#3a3431', i + k, 0.3), 7200 + k)); }
-    const sg = new T.Group(); g.add(sg); const sm = merged(S.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, sg); if (sm && sm.isMesh) { sm.castShadow = true; sm.receiveShadow = true; } sg.visible = !!EMBER.cool[C.id]; EM.slabs[C.id] = sg;
+    const sg = new T.Group(); g.add(sg); const sm = merged(S.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('stone'), sg); if (sm && sm.isMesh) { sm.castShadow = true; sm.receiveShadow = true; } sg.visible = !!EMBER.cool[C.id]; EM.slabs[C.id] = sg;
     if (!EMBER.cool[C.id]) { const ring = ropeRing(0.42, 0.56); ring.rotation.x = -Math.PI / 2; ring.position.set(C.ring[0], 0.035, C.ring[1]); sc.add(ring); const sp = isleSprite(emberTex(C.n, false), 1); sp.scale.set(1.3, 0.74, 1); sp.position.set(C.ring[0], 1.75, C.ring[1]); sc.add(sp); EM.rings[C.id] = { ring, sp, can: false }; lookFoot(C.ring[0], C.ring[1], 0.7, 0.7); } });
 }
 const emberKeep = (a, x, z) => a.id === 'e0' && (emberLava(x, z) < 0.3 || Math.hypot(x - EMBER.cone[0], z - EMBER.cone[1]) < EMBER.cone[2] + 0.5 || EMBER.cross.some((C) => Math.hypot(x - C.ring[0], z - C.ring[1]) < 1.1 || segD(x, z, C.a[0], C.a[1], C.b[0], C.b[1]) < 1.25));

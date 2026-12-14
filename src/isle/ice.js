@@ -6,7 +6,7 @@
    The lake is set per area (rules.js: ice, as { dx, dz, nx, nz, stop: [[col, row]], gem: [[col, row]] }; col 0 is west,
    row 0 is north). */
 const IC = { L: null, rest: null, s: null, seen: false };
-const iceMat = new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#2f6f8c', emissiveIntensity: 0.3, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.95 }); iceMat.userData = { noSnow: 1 };
+const iceMat = islandSpecial(new T.MeshStandardMaterial({ color: '#ffffff', emissive: '#2f6f8c', emissiveIntensity: 0.3, roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.95 }),'ice'); iceMat.userData.noSnow = 1;
 const iceCell = (L, x, z) => [Math.floor(x - L.x0), Math.floor(z - L.z0)];
 const iceIn = (L, c, r) => c >= 0 && r >= 0 && c < L.nx && r < L.nz;
 const iceBlock = (L, c, r) => iceIn(L, c, r) && L.grid[r * L.nx + c] === 1;
@@ -19,7 +19,7 @@ function iceFill(A, fresh) {
   const gr = x.createLinearGradient(0, 0, c.width, c.height); gr.addColorStop(0, '#d9f3fb'); gr.addColorStop(0.5, '#a9dcf0'); gr.addColorStop(1, '#c6ecf8'); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
   x.strokeStyle = 'rgba(255,255,255,.75)'; x.lineCap = 'round'; for (let k = 0; k < 46; k++) { const px = hash(k, 3601) * c.width, pz = hash(k, 3602) * c.height, l = 30 + hash(k, 3603) * 90, a = hash(k, 3604) * 0.7 - 0.35 + (k % 2 ? 1.57 : 0); x.lineWidth = 1.5 + hash(k, 3605) * 3; x.beginPath(); x.moveTo(px, pz); x.lineTo(px + Math.cos(a) * l, pz + Math.sin(a) * l); x.stroke(); }
   x.strokeStyle = 'rgba(70,140,175,.28)'; x.lineWidth = 3; for (let q = 1; q < D.nx; q++) { x.beginPath(); x.moveTo(q * 96, 0); x.lineTo(q * 96, c.height); x.stroke(); } for (let q = 1; q < D.nz; q++) { x.beginPath(); x.moveTo(0, q * 96); x.lineTo(c.width, q * 96); x.stroke(); }
-  const m = iceMat.clone(); m.userData = { noSnow: 1 }; m.map = new T.CanvasTexture(c);
+  const m = iceMat.clone(); m.userData.noSnow = 1; m.map = new T.CanvasTexture(c);
   const sheet = new T.Mesh(new T.PlaneGeometry(D.nx, D.nz, D.nx * 3, D.nz * 3), m); /* cut fine, so it bends with the curved world like the ground under it */ sheet.rotation.x = -Math.PI / 2; sheet.position.set(L.x0 + D.nx / 2, 0.08, L.z0 + D.nz / 2); sheet.receiveShadow = true; g.add(sheet);
   /* a low bank of snow round the shore */
   const B = []; const bank = (px, pz, k) => { const q = ico(0.32 + hash(k, 3610) * 0.18, 1, 3611 + k); q.scale(1.5, 0.45, 1.3); q.translate(px, 0.05, pz); B.push(fac(q, (cx, cy, cz, i) => tone('#f4f9ff', i, 0.25), 3611 + k)); };
@@ -27,7 +27,7 @@ function iceFill(A, fresh) {
   /* the rocks that stop a slide: frozen in, with a cap of snow */
   (D.stop || []).forEach(([cc, r], q) => { L.grid[r * D.nx + cc] = 1; const [px, pz] = iceAt(L, cc, r), geo = ROCK_GEOS[q % 3].clone(); geo.scale(0.85, 0.95, 0.85); geo.rotateY(hash(q, 3640) * 6.28); geo.translate(px, 0, pz); B.push(geo);
     const cap = ico(0.36, 1, 3650 + q); cap.scale(1.1, 0.4, 1.0); cap.translate(px, 0.62, pz); B.push(fac(cap, (cx, cy, cz, i) => tone('#ffffff', i, 0.2), 3650 + q)); });
-  const bm = merged(B.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
+  const bm = merged(B.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('snow'), g); if (bm && bm.isMesh) { bm.castShadow = true; bm.receiveShadow = true; }
   /* the crystal frozen into the lake: an ordinary crystal to mine, on its own square */
   (D.gem || []).forEach(([cc, r], q) => { L.grid[r * D.nx + cc] = 1; const [px, pz] = iceAt(L, cc, r), n = makeNode('crystal', px, pz, 3670 + q); n.g.position.y = 0.07; n.ice = 1; if (fresh) { n.pop = 0.001; n.g.scale.setScalar(0.01); } });
   for (let r = 0; r < D.nz; r++) for (let cc = 0; cc < D.nx; cc++) { const [px, pz] = iceAt(L, cc, r); lookFoot(px, pz, 0.8, 0.8); } /* no deep snow or grass over the ice */

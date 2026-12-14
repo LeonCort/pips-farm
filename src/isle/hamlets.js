@@ -35,7 +35,7 @@ function hamHouse(id, k) {
   q = new T.BoxGeometry(0.46, 0.05, 0.07); q.translate(-0.32, y0 + 0.59, zf + 0.04); L.push(fac(q, () => new T.Color('#6e4426'), seed + 44));
   [[0.36, 0.62, 0.4, 0.05], [0.36, 0.32, 0.4, 0.05], [0.18, 0.47, 0.05, 0.34], [0.54, 0.47, 0.05, 0.34]].forEach(([wx, wy, ww, wh], j) => { q = new T.BoxGeometry(ww, wh, 0.05); q.translate(wx, y0 + wy, zf + 0.04); L.push(fac(q, () => new T.Color('#f4ecd8'), seed + 50 + j)); });
   /* a chimney on one, a wood pile or a barrel by the others, so the three do not look stamped */
-  if (look === 0) { q = new T.BoxGeometry(0.22, 0.5, 0.22); q.translate(0.42, y0 + h + 0.5, -0.12); L.push(fac(q, (cx, cy, cz, i) => tone('#a9a08d', i, 0.4), seed + 60)); }
+  if (look === 0) { q = new T.BoxGeometry(0.22, 0.5, 0.22); q.translate(0.42, y0 + h + 0.5, -0.12); L.push(fac(q, (cx, cy, cz, i) => tone('#a9a08d', i, 0.4), seed + 60)); islandTag(L,L.length-1,'stone'); }
   if (look === 1) for (let j = 0; j < 4; j++) { q = new T.CylinderGeometry(0.08, 0.08, 0.5, 7); q.rotateZ(Math.PI / 2); q.translate(0.95, 0.09 + (j > 1 ? 0.15 : 0), zf - 0.2 - (j % 2) * 0.17 - (j > 1 ? 0.08 : 0)); L.push(fac(q, (cx, cy, cz, i) => tone('#a8774f', i + j, 0.4), seed + 62 + j)); }
   if (look === 2) { q = new T.CylinderGeometry(0.17, 0.15, 0.36, 10); q.translate(-0.95, 0.18, zf - 0.1); L.push(fac(q, (cx, cy, cz, i) => tone('#a8714d', i, 0.4), seed + 70)); }
   islandMerge(L,'wood',g);
@@ -67,7 +67,7 @@ function hamLamp(x, z, seed) {
   q = new T.CylinderGeometry(0.045, 0.06, 1.25, 6); q.translate(0, 0.62, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#6e4426', i, 0.3), seed));
   q = new T.BoxGeometry(0.3, 0.05, 0.3); q.translate(0, 1.27, 0); L.push(fac(q, () => new T.Color('#4a4f57'), seed + 1));
   q = new T.ConeGeometry(0.22, 0.16, 4); q.rotateY(Math.PI / 4); q.translate(0, 1.6, 0); L.push(fac(q, () => new T.Color('#4a4f57'), seed + 2));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  islandMix(islandTag(L,1,'metal'),'wood',g);
   const w = new T.Mesh(new T.BoxGeometry(0.2, 0.24, 0.2), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.y = 1.41; g.add(w); return g;
 }
 function hamFlag(id, x, z) {
@@ -75,7 +75,7 @@ function hamFlag(id, x, z) {
   q = new T.CylinderGeometry(0.04, 0.055, 2.6, 6); q.translate(0, 1.3, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.3), 5990));
   q = new T.SphereGeometry(0.08, 8, 6); q.translate(0, 2.64, 0); L.push(fac(q, () => new T.Color('#f4c542'), 5991));
   q = new T.BoxGeometry(0.72, 0.42, 0.03); q.translate(0.4, 2.3, 0); L.push(fac(q, (cx) => new T.Color(cx > 0.4 ? D.roof[2] : D.roof[0]), 5992));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); return g;
+  islandTag(L,1,'brass'); islandTag(L,2,'cloth'); islandMix(L,'wood',g); return g;
 }
 function hamExtras(id, lv) {
   const A = HAMLET_AT[id], V = HAM.v[id], c = A.crate, made = [], have = V.extras.length;

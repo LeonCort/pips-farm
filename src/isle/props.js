@@ -22,7 +22,7 @@ function propChest(g, lid) {
   const L = [], W = 0.7, H = 0.42, D = 0.48, wood = ['#b07a48', '#a36f40', '#bd8650', '#aa7444'], iron = '#4b5360', dk = '#6d4628', gold = '#f2c23c';
   prBox(L, W + 0.05, 0.05, D + 0.05, 0, 0.025, 0, dk, 1400);
   prBox(L, W - 0.08, H - 0.06, D - 0.08, 0, H / 2 - 0.01, 0, prCol('#4a2f1e'), 1401);
-  prBox(L, W - 0.1, 0.02, D - 0.1, 0, H - 0.035, 0, '#a8433a', 1402, { t: 0.1 }); /* red cloth inside, seen when the lid is up */
+  prBox(L, W - 0.1, 0.02, D - 0.1, 0, H - 0.035, 0, '#a8433a', 1402, { t: 0.1 }); /* red cloth inside, seen when the lid is up */ islandTag(L,L.length-1,'cloth');
   const bh = (H - 0.05) / 4;
   for (let r = 0; r < 4; r++) { const y = 0.05 + bh * (r + 0.5);
     [-1, 1].forEach((s) => { prBox(L, W - 0.02, bh - 0.008, 0.035, 0, y, s * (D / 2 - 0.0175), wood[(r + (s > 0 ? 0 : 2)) % 4], 1410 + r * 4 + s, { sh: [0, H] });
@@ -34,6 +34,7 @@ function propChest(g, lid) {
     const q = new T.TorusGeometry(0.055, 0.013, 5, 12); q.rotateY(Math.PI / 2); q.translate(sx * (W / 2 + 0.014), 0.2, 0); L.push(fac(q, prCol(iron), 1480 + sx));
     prBox(L, 0.014, 0.05, 0.1, sx * (W / 2 + 0.007), 0.25, 0, iron, 1484 + sx, { t: 0.15 }); });
   prBox(L, 0.13, 0.15, 0.03, 0, 0.33, D / 2 + 0.015, gold, 1490, { t: 0.15 }); prBox(L, 0.03, 0.055, 0.01, 0, 0.32, D / 2 + 0.033, prCol('#3a2a1a'), 1491);
+  if(islandCoats) L[L.length-2].userData.coat='brass';
   islandMerge(boards,'wood',g);
   islandMerge(L,'metal',g);
   /* the lid: its hinge is the back edge, so everything is drawn from z 0 (back) to D (front) */
@@ -43,8 +44,9 @@ function propChest(g, lid) {
   for (let k = 0; k < N; k++) { const a0 = k / N * Math.PI, a1 = (k + 1) / N * Math.PI, z0 = D / 2 - RZ * Math.cos(a0), y0 = RY * Math.sin(a0), z1 = D / 2 - RZ * Math.cos(a1), y1 = RY * Math.sin(a1);
     const cl = Math.hypot(z1 - z0, y1 - y0), th = Math.atan2(-(y1 - y0), z1 - z0), my = (y0 + y1) / 2, mz = (z0 + z1) / 2, ny = Math.cos(th), nz = Math.sin(th);
     prBox(M, W, 0.03, cl + 0.004, 0, my, mz, wood[k % 4], 1510 + k, { rx: th, sh: [-0.1, 0.2] });
-    [-1, 1].forEach((s) => prBox(M, 0.055, 0.012, cl + 0.012, s * 0.2, my + ny * 0.02, mz + nz * 0.02, iron, 1520 + k * 2 + s, { rx: th, t: 0.15 })); }
+    [-1, 1].forEach((s) => prBox(M, 0.055, 0.012, cl + 0.012, s * 0.2, my + ny * 0.02, mz + nz * 0.02, iron, 1520 + k * 2 + s, { rx: th, t: 0.15 })); islandTag(M,M.length-2,'metal'); }
   prBox(M, W + 0.012, 0.04, 0.03, 0, 0.012, D + 0.004, dk, 1540); prBox(M, 0.09, 0.09, 0.02, 0, 0.0, D + 0.026, gold, 1541, { t: 0.15 });
+  islandTag(M,M.length-1,'brass');
   islandMerge(M,'wood',lid);
 }
 
@@ -75,18 +77,19 @@ function propBoat(parent) {
   [0.56, 0.9].forEach((u, k) => prBox(L, 0.17, 0.03, wAt(u, 0.03) * 2 + 0.03, XO + (u - 0.5) * LEN, 0.03, 0, wood[2], 5070 + k));
   /* the bow post and its lantern */
   const bx = XO - LEN / 2 - 0.22; prBox(L, 0.06, 0.2, 0.06, bx + 0.02, gy(0) + 0.07, 0, dk, 5075);
-  prBox(L, 0.11, 0.025, 0.11, bx + 0.02, gy(0) + 0.3, 0, '#3a3f48', 5076, { t: 0.1 });
+  prBox(L, 0.11, 0.025, 0.11, bx + 0.02, gy(0) + 0.3, 0, '#3a3f48', 5076, { t: 0.1 }); islandTag(L,L.length-1,'metal');
   const lm = new T.Mesh(new T.BoxGeometry(0.085, 0.11, 0.085), new T.MeshBasicMaterial({ color: '#ffe07a' })); lm.position.set(bx + 0.02, gy(0) + 0.23, 0); parent.add(lm);
   /* mast, boom, sail (both faces), pennant */
   const mx = XO + 0.25 * LEN, top = 1.95; let q = new T.CylinderGeometry(0.022, 0.034, top + 0.14, 7); q.translate(mx, top / 2 - 0.07, 0); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, -0.2, 1.6, 4, 0.3), 5080));
   q = new T.CylinderGeometry(0.018, 0.022, 0.96, 6); q.rotateZ(Math.PI / 2); q.translate(mx + 0.46, 0.3, 0); L.push(fac(q, prCol('#7a5232'), 5081));
   prBox(L, 0.3, 0.025, 0.025, xs - 0.17, 0.2, 0, dk, 5082); prBox(L, 0.04, 0.34, 0.03, xs + 0.02, -0.06, 0, dk, 5083);
+  const fabric=L.length;
   const sail = (a, b) => { const w = 0.9 * (1 - b); return [mx + 0.03 + w * a, 0.34 + 1.5 * b + 0.03 * a * (1 - b), 0.1 * Math.sin(Math.PI * a) * Math.sin(Math.PI * (0.15 + 0.85 * b)) * (1 - b * 0.5)]; };
   const sc0 = (cx, cy) => tone(Math.floor((cy - 0.34) / 0.25) % 2 ? '#ee7a5a' : '#fff6e4', Math.floor(cy / 0.21), 0.15);
   prGrid(L, sail, 5, 10, [0, 0, 1], sc0, 5085); prGrid(L, sail, 5, 10, [0, 0, -1], sc0, 5086);
   const pen = (a, b) => [mx + 0.02 + 0.3 * a, top - 0.02 + (b - 0.5) * 0.15 * (1 - a), 0.02 * Math.sin(a * 5)];
   prGrid(L, pen, 3, 1, [0, 0, 1], prCol('#f2c23c'), 5088); prGrid(L, pen, 3, 1, [0, 0, -1], prCol('#f2c23c'), 5089);
-  return merged(L, MAT, parent);
+  return islandMix(islandTag(L,fabric,'cloth'),'boards',parent);
 }
 
 /* ----- the old cottage: walls of single stones with broken, mossy tops, a timber door frame, a window with a hanging
@@ -113,12 +116,14 @@ function propRuin(L, g, idx) {
   run(-1.06, -0.85, -1.06, 0.85, (c, px, pz, n) => 1.36 + 0.62 * (1 - Math.abs(pz) / 0.95) + n * 0.03, S0 + 20);
   run(1.06, -0.85, 1.06, 0.85, (c, px, pz, n) => 0.92 - 0.55 * (c / 1.7) + n * 0.22, S0 + 30);
   run(-1.15, 0.95, 1.15, 0.95, (c, px, pz, n) => (px < 0.42 ? 1.36 + n * 0.05 : 1.08 - 0.62 * (px - 0.42) / 0.73 + n * 0.16), S0 + 40, [[0.74, 1.56, 0, 1.24], [0.2, 0.56, 0.5, 0.86]]);
+  const timberStart=L.length;
   /* timber: the door frame and the window */
   [-1, 1].forEach((s) => prBox(L, 0.085, 1.12, 0.24, s * 0.365, 0.56, 0.95, timber, S0 + 50 + s, { sh: [0, 1.2] }));
   prBox(L, 0.98, 0.13, 0.27, 0, 1.165, 0.95, timber, S0 + 53, { j: 0.008 });
   prBox(L, 0.44, 0.04, 0.27, -0.77, 0.49, 0.95, timber, S0 + 54); prBox(L, 0.42, 0.04, 0.24, -0.77, 0.875, 0.95, timber, S0 + 55);
   prBox(L, 0.025, 0.36, 0.025, -0.77, 0.68, 0.95, timber, S0 + 56);
   [0, 1, 2].forEach((k) => prBox(L, 0.075, 0.36, 0.022, -0.5 + k * 0.082, 0.6 - k * 0.012, 1.075, ['#6f9a94', '#62897f', '#7aa39b'][k], S0 + 57 + k, { rz: 0.16 }));
+  islandTag(L,timberStart,'wood'); const roofStart=L.length;
   /* the roof: ridge along x, whole at the left end, fallen in towards the right */
   const yE = 1.25, rise = 0.75, half = 1.15, sl = Math.hypot(half, rise), a = Math.atan2(rise, half), nr = 7, sw = 0.25, cols = ['#8a6a4a', '#7d6046', '#96744f', '#6e5a44', '#84704a'];
   [-1, 1].forEach((s) => { const edge = s < 0 ? 0.3 : -0.4, x0 = -1.3;
@@ -132,23 +137,27 @@ function propRuin(L, g, idx) {
   prBox(L, 1.95, 0.09, 0.09, -0.32, yE + rise + 0.03, 0, timber, S0 + 66, { rz: -0.035 });
   prBox(L, 0.07, 0.07, 1.35, 0.6, 0.36, 0.1, timber, S0 + 67, { rx: 0.5, ry: 0.5 });
   [[0.75, 0.3], [0.4, -0.35], [1.45, 0.75]].forEach(([x, z], k) => prBox(L, 0.22, 0.03, 0.24, x, 0.06, z, cols[k], S0 + 68 + k, { ry: k * 0.9, rz: 0.12 }));
+  islandTag(L,roofStart,'shingle');
   /* the chimney at the back, a stone knocked loose on top */
   kitStone(L, 0.4, 2.1, 0.32, -0.55, 0, -1.07, S0 + 100, { ch: 0.17, bl: 0.2, th: 0.08, cols: ['#a99f8c', '#9a917f', '#b5ab98'] });
   prBox(L, 0.2, 0.13, 0.18, -0.62, 2.17, -1.07, stone[1], S0 + 190, { rz: 0.22, ry: 0.4, j: 0.012 });
   /* rubble where the right wall came down, and a few stones inside */
   for (let k = 0; k < 13; k++) { const ins = k > 8, w = 0.16 + hash(k, S0 + 2) * 0.14, x = ins ? 0.35 + hash(k, 3) * 0.55 : 1.22 + hash(k, 3) * 0.5, z = ins ? -0.5 + hash(k, 4) * 1.0 : -0.3 + hash(k, 4) * 1.5;
     prBox(L, w, 0.13, w * 0.8, x, 0.065 + (k % 4 === 0 ? 0.11 : 0), z, stone[k % 5], S0 + 200 + k, { j: 0.02, ry: hash(k, 7) * 3, rz: (hash(k, 8) - 0.5) * 0.4 }); }
+  const ivyStart=L.length;
   /* ivy: leaves climbing the front wall, over the broken corner and down the inside of the back wall */
   const leaf = (x, y, z, k, flat) => { const q = new T.OctahedronGeometry(0.06 + hash(k, 2) * 0.035); if (flat) q.scale(0.4, 1, 1); else q.scale(1, 1, 0.4); q.rotateX(hash(k, 3) * 3); q.translate(x, y, z); L.push(fac(q, prCol(moss[k % 3]), S0 + 300 + k)); };
   for (let k = 0; k < 16; k++) leaf(-1.08 + Math.sin(k * 1.3) * 0.09 + k * 0.012, 0.08 + k * 0.085, 1.075, k, 0);
   for (let k = 0; k < 12; k++) leaf(0.55 + k * 0.045 + Math.sin(k * 1.7) * 0.07, 0.95 - k * 0.07 + Math.sin(k) * 0.04, -0.83, 20 + k, 0);
   for (let k = 0; k < 12; k++) leaf(1.18, 0.75 - Math.abs(k - 5) * 0.085 + Math.sin(k * 2.1) * 0.05, -0.75 + k * 0.1, 40 + k, 1);
+  islandTag(L,ivyStart,'leaf');
   /* the door leaf: old blue-green boards, hinged on the right post */
   const door = new T.Group(), D = []; door.position.set(0.31, 0.03, 0.9); g.add(door);
   for (let k = 0; k < 4; k++) prBox(D, 0.147, 1.04, 0.035, -0.0775 - k * 0.155, 0.52, 0, ['#6f9a94', '#62897f', '#7aa39b', '#5d8279'][k], S0 + 400 + k, { sh: [0, 1.1] });
   [0.2, 0.82].forEach((y, k) => prBox(D, 0.6, 0.075, 0.02, -0.31, y, 0.026, '#4f7068', S0 + 410 + k));
   prBox(D, 0.035, 0.1, 0.03, -0.53, 0.52, 0.03, '#3a3f48', S0 + 412, { t: 0.1 });
-  merged(D, MAT, door); return door;
+  islandTag(D,D.length-1,'metal');
+  islandMix(D,'boards', door); return door;
 }
 
 /* ----- the first two tents: cloth panels that sag between the poles (one sewn strip per stripe), crossed poles at each
@@ -381,8 +390,9 @@ function propFire(g) {
   const L = [];
   for (let k = 0; k < 10; k++) { const a = k / 10 * 6.283 + hash(k, 2) * 0.2, r = 0.1 + hash(k, 1300) * 0.035, q = prChisel(r, 1300 + k, 1.25, 0.8, 1, 7, 1); q.rotateY(-a); q.translate(Math.cos(a) * 0.38, 0.05, Math.sin(a) * 0.38); L.push(prFacet(fac(q, (cx, cy, cz, i) => shadeY(k % 3 ? '#a9b2bb' : '#8f98a1', cy, -0.05, 0.16, i, 0.3), 1300 + k))); }
   let q = new T.CylinderGeometry(0.3, 0.33, 0.03, 12); q.translate(0, 0.015, 0); L.push(fac(q, (cx, cy, cz, i) => tone(Math.hypot(cx, cz) < 0.16 ? '#3a3531' : '#5a544d', i, 0.3), 1311));
+  islandTag(L,0,'stone');
   for (let k = 0; k < 5; k++) { const a = k / 5 * 6.283 + 0.3; q = new T.CylinderGeometry(0.034, 0.045, 0.44, 6); q.translate(0, 0.22, 0); q.rotateZ(0.62); q.rotateY(-a); q.translate(Math.cos(a) * 0.2, 0.02, Math.sin(a) * 0.2); L.push(fac(q, (cx, cy) => (cy > 0.24 ? tone('#2f2a26', k, 0.2) : shadeY('#86592f', cy, -0.1, 0.4, k, 0.4)), 1312 + k)); }
-  merged(L, MAT, g);
+  islandMix(L,'bark', g);
   for (let k = 0; k < 5; k++) { const a = k * 1.9 + 0.5, e = new T.Mesh(new T.BoxGeometry(0.05, 0.03, 0.05), new T.MeshBasicMaterial({ color: k % 2 ? '#ff8a3c' : '#ffc45a' })); e.position.set(Math.cos(a) * 0.11, 0.04, Math.sin(a) * 0.11); e.rotation.y = a; g.add(e); }
 }
 /* what the bigger campfires add: split-log benches; then a tripod with a pot and a pile of firewood */

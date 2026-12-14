@@ -85,7 +85,7 @@ function spotBench(x, z) {
   q = new T.TorusGeometry(0.1, 0.03, 5, 10); q.translate(0.34, 1.03, -0.2); L.push(fac(q, () => new T.Color('#e0bf86'), 3316)); /* a coil of rope */
   q = new T.BoxGeometry(0.22, 0.14, 0.22); q.translate(0.25, 0.63, 0.02); L.push(fac(q, () => new T.Color('#8a5f3c'), 3317));
   q = new T.CylinderGeometry(0.03, 0.03, 0.34, 6); q.rotateZ(1.2); q.translate(-0.2, 0.6, 0.06); L.push(fac(q, () => new T.Color('#a8774f'), 3318)); /* a hammer handle */
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); lookFoot(x, z, 0.9, 0.6);
+  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('boards'), g); lookFoot(x, z, 0.9, 0.6);
 }
 function spotInit() {
   if (SPT.list.length || SHOW) return;

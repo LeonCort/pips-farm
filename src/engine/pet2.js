@@ -61,9 +61,12 @@ function companionArt(d, meshes) {
   }
   paint(face,ball(cat ? .023:.046,cat ? .017:.031,.026),cat?'#ae504c':'#352323',0,-.026,cat ? .179:.222,0);
   paint(face,ball(.021,.022,.012,10,6),'#ed7773',0,cat?-.082:-.098,cat ? .155:.19,.2);
+  face[face.length-1].userData.coat = 'skin';
   const collar = new T.TorusGeometry(cat ? .143:.175,.024,7,20).rotateX(Math.PI/2+.24);
   paint(H,collar,cat?'#29899e':'#d93032',0,cat?-.115:-.134,-.047,.4);
+  collar.userData.coat = 'leather';
   paint(face,ball(.039,.039,.018),'#ffbc32',0,cat?-.179:-.209,cat ? .1:.13,.08);
+  face[face.length-1].userData.coat = 'gold';
   join(d.head,H,face);
 
   // Sweep one continuous tail through the wag pivot, with a rounded contrasting tip.
