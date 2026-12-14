@@ -99,11 +99,12 @@ function enPit() {
   /* the hump: a low mossy rock over the tunnel, its moss the lawn's own green a shade darker, with a few stones round it */
   q = ico(1, 1, 2880, 0.09); q.scale(1.5, 0.5, 1.05); q.translate(x, 0.06, z0 - 1.0); L.push(fac(q, (cx, cy, cz, i) => (hash(i, 2880) > 0.3 ? groundCol(cx, 0, cz, i).multiplyScalar(0.62 + 0.22 * hash(i, 7)) : tone('#a9a090', i, 0.6).multiplyScalar(0.9)), 2880));
   [[-1.2, -0.5, 0.26], [1.15, -0.7, 0.22], [0.4, -1.75, 0.2], [-0.7, -1.7, 0.17]].forEach(([dx, dz, r], k) => { q = ico(r, 0, 2890 + k); q.scale(1.2, 0.7, 1); q.translate(x + dx, r * 0.3, z0 + dz); L.push(fac(q, (cx, cy, cz, i) => tone('#a9a090', i + k, 0.6), 2890 + k)); });
+  islandTag(L,0,'stone');
   /* the mouth's timber: two posts and a beam */
   [-1, 1].forEach((s, k) => { q = new T.BoxGeometry(0.13, D + mt + 0.02, 0.14); jit(q, 0.008, 2900 + k); q.translate(x + s * (mw - 0.02), (mt - D) / 2, z0 + 0.2); L.push(fac(q, (cx, cy, cz, i) => tone('#8a5f3c', i, 0.5).multiplyScalar(0.6 + 0.4 * clamp((cy + D) / D, 0, 1)), 2900 + k)); });
   q = new T.BoxGeometry(mw * 2 + 0.34, 0.15, 0.18); jit(q, 0.008, 2902); q.translate(x, mt + 0.05, z0 + 0.2); L.push(fac(q, (cx, cy, cz, i) => tone('#a9774a', i, 0.5), 2902));
   const lamps = [lanternMake(x0 - 0.42, z1 + 0.28, L), lanternMake(x1 + 0.42, z1 + 0.28, L)]; lamps.forEach((l) => l.forEach((m) => g.add(m)));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  islandMix(L,'wood', g);
   /* the tunnel: a dark box behind the mouth, and warm light coming out of it over the landing */
   const tun = new T.Mesh(new T.BoxGeometry(mw * 2 + 0.1, D + mt + 0.22, 1.45), enDark); tun.position.set(x, (mt - D - 0.18) / 2, z0 - 0.72); g.add(tun);
   let w = enWarm(1.0, 1.3); w.position.set(x, -D + 0.62, z0 - 0.5); g.add(w);
@@ -121,16 +122,18 @@ function enMound(x, z, s, go) {
   q = ico(1, 1, 2912, 0.1); q.scale(1.6, 1.45, 0.82); rock(at(q, 0, 1.0, -1.05), 2912);
   q = ico(1, 1, 2913, 0.09); q.scale(1.65, 0.56, 1.2); rock(at(q, 0, 2.3, -0.3), 2913);
   [[-1.75, 0.2, 0.95, 0.42], [1.85, 0.18, 0.85, 0.4], [-0.6, 2.7, -0.7, 0.46], [1.0, 2.55, -0.8, 0.4], [-2.1, 0.2, -0.6, 0.45], [2.1, 0.2, -0.8, 0.42]].forEach(([x, y, z, r], k) => { q = ico(r, 0, 2920 + k); q.scale(1.15, 0.85, 1); rock(at(q, x, y, z), 2920 + k); });
+  islandTag(L,0,'stone');
   /* the timber frame in the mouth */
   [-1, 1].forEach((sd, k) => { q = new T.BoxGeometry(0.15, 1.8, 0.17); jit(q, 0.01, 2940 + k); at(q, sd * 0.7, 0.9, 1.12); L.push(fac(q, (cx, cy, cz, i) => tone(sd < 0 ? '#7d5534' : '#8a5f3c', i, 0.5), 2940 + k)); });
   q = new T.BoxGeometry(1.78, 0.17, 0.21); jit(q, 0.01, 2942); at(q, 0, 1.86, 1.12); L.push(fac(q, (cx, cy, cz, i) => tone('#a9774a', i, 0.5), 2942));
   [-1, 1].forEach((sd, k) => { q = new T.BoxGeometry(0.07, 0.5, 0.08); q.rotateZ(sd * 0.78); at(q, sd * 0.52, 1.62, 1.13); L.push(fac(q, '#7d5534', 2944 + k)); });
   /* rails and sleepers running out of the mouth */
   for (let k = 0; k < 7; k++) { q = new T.BoxGeometry(0.86, 0.045, 0.13); at(q, 0, 0.03, -0.1 + k * 0.42); L.push(fac(q, (cx, cy, cz, i) => tone('#7d5534', i + k, 0.6), 2950 + k)); }
+  const railStart=L.length;
   [-0.3, 0.3].forEach((rx, k) => { q = new T.BoxGeometry(0.05, 0.05, 3.0); at(q, rx, 0.075, 1.1); L.push(fac(q, '#6a625a', 2960 + k)); });
   /* the lantern under the beam */
   q = new T.BoxGeometry(0.03, 0.14, 0.03); at(q, 0, 1.7, 1.14); L.push(fac(q, '#3b3348', 2970)); q = new T.BoxGeometry(0.2, 0.05, 0.2); at(q, 0, 1.62, 1.14); L.push(fac(q, '#3b3348', 2971));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  islandMix(islandTag(L,railStart,'metal'),'wood',g);
   const lan = new T.Mesh(new T.BoxGeometry(0.15 * s, 0.17 * s, 0.15 * s), enGlow); lan.position.set(M.x, 1.51 * s, M.z + 1.14 * s); g.add(lan); nightLamp(M.x, M.z + 1.5 * s, 3.8);
   /* the tunnel, and its light */
   const tun = new T.Mesh(new T.BoxGeometry(1.28 * s, 1.8 * s, 1.5 * s), enDark); tun.position.set(M.x, 0.89 * s, M.z + 0.4 * s); g.add(tun);

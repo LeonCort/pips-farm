@@ -3,14 +3,14 @@
     python3 tools/check.py
 
 Passes when every page is identical apart from the version stamp (app-ver).
-Run it before every commit that should not change the game.
+Also check Island finish inheritance and scene coverage using Node.js.
 """
-import os, re, sys, tempfile
+import os, re, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build import build, ROOT
+from build import build, GAMES, ROOT
 
-PAGES = ('bondgard.html', 'zoo.html', 'index.html')
+PAGES = (*GAMES, 'index.html')
 ver = lambda s: re.sub(r'<meta name="app-ver" content="[^"]*">', '', s)
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -27,4 +27,10 @@ with tempfile.TemporaryDirectory() as tmp:
         print('DIFFERS', p, 'at char', i)
         print('  built: ', repr(new[max(0, i - 120):i + 120]))
         print('  commit:', repr(old[max(0, i - 120):i + 120]))
-sys.exit(1 if bad else 0)
+if bad:
+    sys.exit(1)
+
+# Coverage loads the committed Island bundle. Check its source parity first.
+for test in ('island-finishes', 'island-coverage'):
+    print('Running', test, flush=True)
+    subprocess.run(['node', 'tests/' + test + '.js'], cwd=ROOT, check=True)

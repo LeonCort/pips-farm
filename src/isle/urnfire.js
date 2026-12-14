@@ -29,19 +29,19 @@ function urnMake(A) {
   /* the vent: a ring of dark rocks round a glowing pool */
   const g = new T.Group(); g.position.set(v[0], 0, v[1]); sc.add(g); const L = [];
   for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, q = new T.DodecahedronGeometry(0.17 + hash(k, 8410) * 0.06, 0); q.translate(Math.cos(a) * 0.5, 0.1, Math.sin(a) * 0.5); L.push(fac(q, () => new T.Color('#3d3434'), 8411 + k)); }
-  merged(L, MAT, g);
+  merged(L, islandScatterFinish('stone'), g);
   const pool = new T.Mesh(new T.CircleGeometry(0.42, 16), new T.MeshBasicMaterial({ color: '#ff7a1e' })); pool.rotation.x = -Math.PI / 2; pool.position.y = 0.05; g.add(pool);
   lookFoot(v[0], v[1], 0.7, 0.7);
   const urns = at.slice(1).map(([x, z], k) => { const u = new T.Group(); u.position.set(x, 0, z); sc.add(u); const M = [];
     let q = new T.CylinderGeometry(0.26, 0.18, 0.5, 9); q.translate(0, 0.25, 0); M.push(fac(q, () => new T.Color('#7d6f66'), 8420 + k));
     q = new T.TorusGeometry(0.26, 0.05, 5, 12); q.rotateX(Math.PI / 2); q.translate(0, 0.5, 0); M.push(fac(q, () => new T.Color('#5b4f49'), 8423 + k));
-    merged(M.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, u); const f = urnFlame(); f.position.y = 0.48; f.visible = false; u.add(f); lookFoot(x, z, 0.4, 0.4);
+    merged(M.map((p) => (p.index ? p.toNonIndexed() : p)), islandScatterFinish('ceramic'), u); const f = urnFlame(); f.position.y = 0.48; f.visible = false; u.add(f); lookFoot(x, z, 0.4, 0.4);
     return { g: u, f, x, z, lit: 0 }; });
   return { id: A.id, vx: v[0], vz: v[1], g, pool, urns };
 }
 /* the pot over Pip's head */
 function urnPot() {
-  const g = new T.Group(), b = new T.Mesh(new T.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), new T.MeshStandardMaterial({ color: '#4a3a33', roughness: 0.8, side: T.DoubleSide }));
+  const g = new T.Group(), b = new T.Mesh(new T.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), islandSpecial(new T.MeshStandardMaterial({ color: '#4a3a33', roughness: 0.8, side: T.DoubleSide }),'ceramic'));
   const e = new T.Mesh(new T.SphereGeometry(0.15, 10, 8), new T.MeshBasicMaterial({ color: '#ff8a2a' })); e.position.y = 0.02; const f = urnFlame(); f.position.y = 0.05; f.scale.setScalar(0.8);
   g.add(b, e, f); g.userData = { e, f }; g.visible = false; sc.add(g); return g;
 }

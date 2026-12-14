@@ -16,7 +16,7 @@ function makeRuin(A, fresh) {
   /* the doorway: dark until it opens */
   q = new T.PlaneGeometry(0.62, 1.08); q.translate(0, 0.54, 0.86);
   const dark = new T.Mesh(q, new T.MeshBasicMaterial({ color: '#2a2420' })); g.add(dark);
-  merged(L.map((q) => (q.index ? q.toNonIndexed() : q)), MAT, g);
+  islandMix(L,'stone', g);
   /* a warm glow inside, seen through the door once it is open */
   const glow = new T.Mesh(new T.PlaneGeometry(0.62, 1.08), new T.MeshBasicMaterial({ color: '#ffd77a', transparent: true, opacity: 0, depthWrite: false })); glow.position.set(0, 0.54, 0.87); g.add(glow);
   const c = Math.cos(rot), s = Math.sin(rot), dx = x + s * 1.25, dz = z + c * 1.25;
