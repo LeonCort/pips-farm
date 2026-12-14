@@ -16,11 +16,15 @@ const ISLE_OPEN = !SHOW && (ISLE_EDIT || /[?&]open=1\b/.test(location.search));
 const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(location.search);
 const ISLE_MINE = /[?&]mine=1/.test(location.search) && /[?&]open=1/.test(location.search) ? { t: 0 } : null; /* ?open=1&mine=1: start in the mine hall (test links) */
 const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.search); return m ? { x: +m[1], z: +m[2], done: 0 } : null; })();
-const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_EDIT ? 'pip-isle-edit' : ISLE_OPEN ? 'pip-isle-open' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+/* ?try=<state>: a test link that starts from a ready-made moment (trial.js), on its own save, so the real island is never touched */
+/* PIPS_TRY = 1: a published test page that cannot take a question mark keeps the picked state in localStorage instead */
+const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try=([a-z0-9]+)/.exec(location.search); let t = m ? m[1] : null;
+  try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
+const SAVE_KEY = SHOW ? 'pip-isle-show' : ISLE_EDIT ? 'pip-isle-edit' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
-const MAP_V = 'areas-3'; /* the map's version: a save made for another map starts over (areas-2 saves are moved over, below) */
+const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
-const GI0 = -18, GWN = 52; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
+const GI0 = -21, GWN = 55; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
 const gIn = (i, j) => i >= GI0 && i < GI0 + GWN && j >= GI0 && j < GI0 + GWN;
 const gCell = (x) => Math.round(x / GS);
@@ -37,39 +41,39 @@ const AREAS = [
   /* the home island grew (Leon 2026-12-13: "the starting island, and even the grid size, is too small"): five more squares
      wrap round the start's west and north, so the camp sits in the middle of a 3 x 3 home. The islands to the north and
      west moved 12 m out to make room; Coral, Ember, Sun Lagoon and the mine stayed where they were. */
-  { id: 'h7', i: -4, j: -1, biome: 'rocks', cost: { log: 6, berry: 2 } }, /* the west shore: the docks, the farm boat and the cargo quay */
-  { id: 'h5', i: -1, j: -4, biome: 'home', cost: { log: 12, stone: 6, berry: 4 } }, /* the north wood: the bridge to the Meadow */
+  { id: 'h7', i: -7, j: -1, biome: 'rocks', cost: { log: 10, stone: 4, berry: 3 } }, /* the west shore: the docks, the farm boat and the cargo quay (2026-12-13 areas-4: moved out one area, h11 took its old place) */
+  { id: 'h5', i: -1, j: -7, biome: 'home', cost: { log: 12, stone: 6, berry: 4 } }, /* the north gate: the bridge to the Meadow (areas-4: moved out, h9 took its old place) */
   { id: 'h6', i: 2, j: -4, biome: 'home', cost: { log: 14, stone: 6, berry: 6 } }, /* the wild grove */
-  { id: 'h8', i: -4, j: 2, biome: 'berry', cost: { log: 14, stone: 8, berry: 6 } }, /* the reed edge: the bridge to the Marsh */
-  { id: 'h4', i: -4, j: -4, biome: 'meadow', cost: { log: 16, stone: 8, berry: 8 } }, /* the north-west corner, open land for the home plot later */
-  { id: 'm0', chest: { coin: 8, berry: 6 }, i: -1, j: -8, biome: 'meadow', cost: { log: 18, stone: 10, berry: 6 }, finds: [['hive', -3.6, -2.0], ['hive', 3.7, -3.5], ['hive', 4.3, 4.9]], tall: [[-5.4, 1.5, 5.4, 3.9]], bridge: { from: 'h5', x0: 0, z0: -17.4, x1: 0, z1: -22.6 } },
-  { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.4, 3.4], i: -4, j: -8, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -2.0, -3.4], ['hive', -3.0, 2.6]], tall: [[1.5, -5.4, 3.9, 5.4]] },
-  { id: 'm2', i: 2, j: -9, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2] },
-  { id: 'm3', i: -1, j: -11, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[-5.4, 1.5, 5.4, 3.9]] },
-  { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [3.2, 2.6], i: -4, j: -11, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 3.4, -3.6], ['hive', -3.8, 3.2]], tall: [[3.4, -5.4, 5.4, -1.6]], ponds: [[-1.6, 0.6, 2.0]] },
+  { id: 'h8', i: -7, j: 2, biome: 'berry', cost: { log: 14, stone: 8, berry: 6 } }, /* the reed edge: the bridge to the Marsh (areas-4: moved out, h12 took its old place) */
+  { id: 'h4', i: -4, j: -4, biome: 'field', cost: { log: 16, stone: 8, berry: 8 } }, /* the first farm field (FARM_AREAS), with the home plot (plot.js) */
+  { id: 'm0', chest: { coin: 8, berry: 6 }, i: -1, j: -11, biome: 'meadow', cost: { log: 18, stone: 10, berry: 6 }, finds: [['hive', -3.6, -2.0], ['hive', 3.7, -3.5], ['hive', 4.3, 4.9]], tall: [[-5.4, 1.5, 5.4, 3.9]], bridge: { from: 'h5', x0: 0, z0: -29.4, x1: 0, z1: -34.6 } },
+  { id: 'm1', chest: { coin: 10, berry: 8, gear: 'coat' }, chestAt: [-0.4, 3.4], i: -4, j: -11, biome: 'meadow', cost: { log: 16, stone: 8, berry: 10 }, finds: [['hive', -2.0, -3.4], ['hive', -3.0, 2.6]], tall: [[1.5, -5.4, 3.9, 5.4]] },
+  { id: 'm2', i: 2, j: -12, biome: 'orchard', cost: { log: 20, berry: 12, stone: 10 }, ruin: [0.4, 0, 0.2] },
+  { id: 'm3', i: -1, j: -14, biome: 'meadow', cost: { log: 24, stone: 10, berry: 14, honey: 3 }, tall: [[-5.4, 1.5, 5.4, 3.9]] },
+  { id: 'm4', chest: { coin: 15, honey: 2 }, chestAt: [3.2, 2.6], i: -4, j: -14, biome: 'meadow', cost: { log: 30, berry: 20, stone: 14, honey: 4 }, finds: [['hive', 3.4, -3.6], ['hive', -3.8, 3.2]], tall: [[3.4, -5.4, 5.4, -1.6]], ponds: [[-1.6, 0.6, 2.0]] },
   /* the stone island has no bridge: the only way there is the mine's tunnel under the sea, and the lift at its end (cave.js) */
-  { id: 's0', i: -11, j: -5, biome: 'stone', cost: { log: 28, berry: 14, stone: 16 }, lift: [3.1, -0.3], mesas: [{ id: 's0a', dx: -2.8, dz: -2.6, w: 4.6, d: 4.0, h: 1.3, finds: [['iron', -0.8, -0.3], ['iron', 0.9, 0.1]] }] },
-  { id: 's1', i: -11, j: -8, biome: 'stone', cost: { stone: 30, log: 20, crystal: 4 }, ruin: [0.8, -0.8, 0.3], mesas: [{ id: 's1a', dx: -2.7, dz: 2.6, w: 5.0, d: 4.6, h: 1.3, lx: 1.4, finds: [['iron', 1.2, 0.5]] }, { id: 's1b', par: 's1a', dx: -3.7, dz: 1.9, w: 2.8, d: 2.9, h: 1.2, finds: [['iron', 0, -0.1]] }] },
-  { id: 's2', i: -11, j: -2, biome: 'clay', cost: { stone: 30, log: 20, berry: 12 }, finds: [['iron', -3.2, -2.2]] },
+  { id: 's0', i: -14, j: -11, biome: 'stone', cost: { log: 28, berry: 14, stone: 16 }, lift: [3.1, -0.3], mesas: [{ id: 's0a', dx: -2.8, dz: -2.6, w: 4.6, d: 4.0, h: 1.3, finds: [['iron', -0.8, -0.3], ['iron', 0.9, 0.1]] }] },
+  { id: 's1', i: -14, j: -14, biome: 'stone', cost: { stone: 30, log: 20, crystal: 4 }, ruin: [0.8, -0.8, 0.3], mesas: [{ id: 's1a', dx: -2.7, dz: 2.6, w: 5.0, d: 4.6, h: 1.3, lx: 1.4, finds: [['iron', 1.2, 0.5]] }, { id: 's1b', par: 's1a', dx: -3.7, dz: 1.9, w: 2.8, d: 2.9, h: 1.2, finds: [['iron', 0, -0.1]] }] },
+  { id: 's2', i: -14, j: -8, biome: 'clay', cost: { stone: 30, log: 20, berry: 12 }, finds: [['iron', -3.2, -2.2]] },
   /* the islands grew (Leon, 2026-11-27: every island at least five squares): the stone island runs on west */
-  { id: 's3', chest: { coin: 18, iron: 2 }, chestAt: [-2.6, -0.6], i: -14, j: -5, biome: 'stone', cost: { stone: 40, log: 26, berry: 16, iron: 2 }, mesas: [{ id: 's3a', dx: 2.4, dz: 2.6, w: 4.8, d: 4.2, h: 1.3, finds: [['iron', -0.9, 0.2], ['iron', 1.0, -0.3]] }], finds: [['iron', -3.6, -3.4]] },
-  { id: 's4', chest: { coin: 22, crystal: 5 }, chestAt: [3.6, 2.4], i: -14, j: -8, biome: 'clay', cost: { stone: 50, log: 30, crystal: 6, iron: 3 }, finds: [['iron', 3.0, -2.6], ['iron', -3.4, 2.8]], ponds: [[0.6, 0.8, 1.7]],
+  { id: 's3', chest: { coin: 18, iron: 2 }, chestAt: [-2.6, -0.6], i: -17, j: -11, biome: 'stone', cost: { stone: 40, log: 26, berry: 16, iron: 2 }, mesas: [{ id: 's3a', dx: 2.4, dz: 2.6, w: 4.8, d: 4.2, h: 1.3, finds: [['iron', -0.9, 0.2], ['iron', 1.0, -0.3]] }], finds: [['iron', -3.6, -3.4]] },
+  { id: 's4', chest: { coin: 22, crystal: 5 }, chestAt: [3.6, 2.4], i: -17, j: -14, biome: 'clay', cost: { stone: 50, log: 30, crystal: 6, iron: 3 }, finds: [['iron', 3.0, -2.6], ['iron', -3.4, 2.8]], ponds: [[0.6, 0.8, 1.7]],
     /* the High Table (mesa.js): the tallest rock on the island, its ladder broken. A rope ladder of marsh reed opens it: the island's sealed place, for the visit after the marsh */
     mesas: [{ id: 's4a', dx: -2.9, dz: -2.7, w: 4.8, d: 4.0, h: 2.3, seal: { reed: 6, log: 14 }, chest: [{ coin: 40, iron: 4 }, 1.5, -1.0], finds: [['iron', -0.2, -1.3], ['iron', 1.4, 1.0], ['iron', -0.7, 1.1]] }] }, /* the west end of its top is kept for the giant's kite (sky.js) */
   /* the winter island, east of the orchard, over a bridge */
-  { id: 'w0', i: 6, j: -9, biome: 'snow', cost: { log: 34, berry: 16, stone: 20 }, bridge: { from: 'm2', x0: 17.4, z0: -28, x1: 22.6, z1: -28 },
+  { id: 'w0', i: 6, j: -12, biome: 'snow', cost: { log: 34, berry: 16, stone: 20 }, bridge: { from: 'm2', x0: 17.4, z0: -40, x1: 22.6, z1: -40 },
     ice: { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[0, 2], [6, 2], [3, 0], [3, 5], [0, 3], [1, 4], [4, 3]], gem: [[3, 2]] } },
-  { id: 'w1', i: 6, j: -12, biome: 'snow', cost: { log: 40, stone: 30, crystal: 8 }, ruin: [-2.5, 1.5, 0], finds: [['frostflower', -4.6, -0.4]] },
-  { id: 'w2', chest: { coin: 20, crystal: 6 }, i: 9, j: -9, biome: 'snow', cost: { log: 44, stone: 34, berry: 20, crystal: 4 }, finds: [['frostflower', -4.2, -3.8], ['frostflower', 1.0, -2.2]] },
-  { id: 'w3', chest: { coin: 25, crystal: 8 }, i: 9, j: -12, biome: 'snow', cost: { log: 50, stone: 40, crystal: 10 }, finds: [['frostflower', -4.2, 2.6], ['frostflower', 3.8, -3.8]] },
-  { id: 'w4', chest: { coin: 35, crystal: 12 }, i: 9, j: -15, biome: 'snow', cost: { log: 60, stone: 44, crystal: 12 }, finds: [['frostflower', -4.2, 3.8], ['frostflower', 2.4, -0.6]] },
+  { id: 'w1', i: 6, j: -15, biome: 'snow', cost: { log: 40, stone: 30, crystal: 8 }, ruin: [-2.5, 1.5, 0], finds: [['frostflower', -4.6, -0.4]] },
+  { id: 'w2', chest: { coin: 20, crystal: 6 }, i: 9, j: -12, biome: 'snow', cost: { log: 44, stone: 34, berry: 20, crystal: 4 }, finds: [['frostflower', -4.2, -3.8], ['frostflower', 1.0, -2.2]] },
+  { id: 'w3', chest: { coin: 25, crystal: 8 }, i: 9, j: -15, biome: 'snow', cost: { log: 50, stone: 40, crystal: 10 }, finds: [['frostflower', -4.2, 2.6], ['frostflower', 3.8, -3.8]] },
+  { id: 'w4', chest: { coin: 35, crystal: 12 }, i: 9, j: -18, biome: 'snow', cost: { log: 60, stone: 44, crystal: 12 }, finds: [['frostflower', -4.2, 3.8], ['frostflower', 2.4, -0.6]] },
   /* the marsh island, west of the bakery over a bridge (marsh.js). holes: squares of the block that stay water. A channel
      runs through the first square from north to south: the only way over is the pole raft. The second has a pond. */
-  { id: 'r0', i: -8, j: 2, biome: 'marsh', cost: { log: 30, stone: 18, berry: 14 }, holes: [[1, 0], [1, 1], [1, 2]], finds: [['reeds', -4.7, -3.4], ['reeds', -3.1, -0.4], ['reeds', -4.8, 1.6]], bridge: { from: 'h8', x0: -17.4, z0: 16.6, x1: -22.6, z1: 16.6 } },
-  { id: 'r1', i: -11, j: 2, biome: 'marsh', cost: { log: 36, stone: 24, crystal: 4, reed: 2 }, holes: [[1, 1]], ruin: [4.3, -3.0, 0.1], finds: [['reeds', -2.7, -1.6], ['reeds', 2.8, 1.2], ['reeds', 0.8, 3.0], ['reeds', -1.2, -3.1]] },
-  { id: 'r2', chest: { coin: 18, reed: 3, gear: 'boots' }, chestAt: [3.6, -3.6], i: -11, j: 5, biome: 'marsh', cost: { log: 40, stone: 26, berry: 18 }, holes: [[1, 1]], finds: [['reeds', -2.6, 0.4], ['reeds', 1.2, -2.6], ['reeds', -0.6, 3.6]] },
-  { id: 'r3', chest: { coin: 22, crystal: 4 }, chestAt: [2.8, 0.2], i: -14, j: 2, biome: 'marsh', cost: { log: 46, stone: 30, crystal: 6, reed: 3 }, holes: [[0, 1]], finds: [['reeds', -1.4, -1.8], ['reeds', -1.2, 2.2]] },
-  { id: 'r4', chest: { coin: 28, reed: 4 }, chestAt: [-3.4, -3.4], i: -14, j: 5, biome: 'marsh', cost: { log: 52, stone: 34, reed: 4 }, holes: [[1, 1], [2, 2]], finds: [['reeds', -2.7, 0.2], ['reeds', 0.2, -2.7], ['reeds', 2.6, 1.4], ['reeds', 1.0, 2.8]] },
+  { id: 'r0', i: -11, j: 2, biome: 'marsh', cost: { log: 30, stone: 18, berry: 14 }, holes: [[1, 0], [1, 1], [1, 2]], finds: [['reeds', -4.7, -3.4], ['reeds', -3.1, -0.4], ['reeds', -4.8, 1.6]], bridge: { from: 'h8', x0: -29.4, z0: 16.6, x1: -34.6, z1: 16.6 } },
+  { id: 'r1', i: -14, j: 2, biome: 'marsh', cost: { log: 36, stone: 24, crystal: 4, reed: 2 }, holes: [[1, 1]], ruin: [4.3, -3.0, 0.1], finds: [['reeds', -2.7, -1.6], ['reeds', 2.8, 1.2], ['reeds', 0.8, 3.0], ['reeds', -1.2, -3.1]] },
+  { id: 'r2', chest: { coin: 18, reed: 3, gear: 'boots' }, chestAt: [3.6, -3.6], i: -14, j: 5, biome: 'marsh', cost: { log: 40, stone: 26, berry: 18 }, holes: [[1, 1]], finds: [['reeds', -2.6, 0.4], ['reeds', 1.2, -2.6], ['reeds', -0.6, 3.6]] },
+  { id: 'r3', chest: { coin: 22, crystal: 4 }, chestAt: [2.8, 0.2], i: -17, j: 2, biome: 'marsh', cost: { log: 46, stone: 30, crystal: 6, reed: 3 }, holes: [[0, 1]], finds: [['reeds', -1.4, -1.8], ['reeds', -1.2, 2.2]] },
+  { id: 'r4', chest: { coin: 28, reed: 4 }, chestAt: [-3.4, -3.4], i: -17, j: 5, biome: 'marsh', cost: { log: 52, stone: 34, reed: 4 }, holes: [[1, 1], [2, 2]], finds: [['reeds', -2.7, 0.2], ['reeds', 0.2, -2.7], ['reeds', 2.6, 1.4], ['reeds', 1.0, 2.8]] },
   /* the coral beach, east of the village green over a bridge (coral.js). Its second square is an islet across a strait:
      the way there is a row of stepping stones that the tide covers and bares again (bridge.tide) */
   { id: 'c0', i: 6, j: 2, biome: 'coral', cost: { log: 44, stone: 30, reed: 3 }, finds: [['clam', 3.6, 3.8], ['clam', -3.8, 2.6]], bridge: { from: 'h3', x0: 17.4, z0: 7.5, x1: 22.6, z1: 7.5 } },
@@ -93,10 +97,10 @@ const AREAS = [
   { id: 'cave3', i: -4, j: 25, biome: 'cave', cave: 1, secret: 1, finds: [['glow', -0.8, -4.0], ['glow', 3.6, 3.4], ['glow', -3.9, 3.6], ['glow', -3.6, -3.6]] },
   /* the hidden worlds (Leon, 2026-11-28; secret.js): no sign, not on the map, each rises from the sea when its island's sealed
      place is opened with something from another island. ALWAYS add new areas at the end: every area's random layout hangs on its place in this list. */
-  { id: 'm5', i: -4, j: -14, biome: 'meadow', secret: 1 }, /* the Garden of Giant Flowers, behind the Bee Queen's garden (giant.js) */
-  { id: 's5', i: -17, j: -8, biome: 'stone', secret: 1 }, /* the Giant's Sky Garden, west of the High Table (sky.js) */
-  { id: 'w5', i: 12, j: -12, biome: 'snow', season: 'summer', secret: 1 }, /* the Summer Hollow, behind the ice wall (hollow.js) */
-  { id: 'r5', i: -11, j: 8, biome: 'marsh', secret: 1, ponds: [[-5.2, -4.8, 2.3], [-2.6, -4.8, 2.3], [0, -4.8, 2.3], [2.6, -4.8, 2.3], [5.2, -4.8, 2.3], [0.3, 3.9, 3.5]] }, /* Heron Isle and the Firefly Tree, across Lily Lake (heron.js): the first five ponds are the lake between the marsh and the isle, the last is the frogs' bay */
+  { id: 'm5', i: -4, j: -17, biome: 'meadow', secret: 1 }, /* the Garden of Giant Flowers, behind the Bee Queen's garden (giant.js) */
+  { id: 's5', i: -20, j: -14, biome: 'stone', secret: 1 }, /* the Giant's Sky Garden, west of the High Table (sky.js) */
+  { id: 'w5', i: 12, j: -15, biome: 'snow', season: 'summer', secret: 1 }, /* the Summer Hollow, behind the ice wall (hollow.js) */
+  { id: 'r5', i: -14, j: 8, biome: 'marsh', secret: 1, ponds: [[-5.2, -4.8, 2.3], [-2.6, -4.8, 2.3], [0, -4.8, 2.3], [2.6, -4.8, 2.3], [5.2, -4.8, 2.3], [0.3, 3.9, 3.5]] }, /* Heron Isle and the Firefly Tree, across Lily Lake (heron.js): the first five ponds are the lake between the marsh and the isle, the last is the frogs' bay */
   { id: 'c5', i: 12, j: -2, biome: 'coral', secret: 1 }, /* the Sea Garden, under the lagoon (seagarden.js) */
   { id: 'e5', i: 12, j: 9, biome: 'ash', secret: 1 }, /* the Glass Forest, past the great lava river (glass.js) */
   /* the mine grew (Leon, 2026-11-28): a second row of rooms south of the first, all under one hill, and under the lake the
@@ -126,14 +130,27 @@ const AREAS = [
   { id: 'l7', chest: { coin: 24, pearl: 2 }, chestAt: [3.4, 3.4], i: -4, j: 13, biome: 'lagoon', cost: { shell: 16, stone: 28, log: 26 }, mesas: [{ id: 'l7a', dx: -1.0, dz: -0.4, w: 3.6, d: 3.4, h: 2.4, lx: 0.6, finds: [] }] },
   /* the Whale Grotto (hidden world, sunlagoon.js): south of the sea cliff, risen once the Coral tide bell and all three
      sunken bells have rung. A great whale sleeps in its pool (holes); five giant shells on its beach are an organ */
-  { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] }
+  { id: 'l8', i: -1, j: 16, biome: 'pools', secret: 1, holes: [[0, 1], [1, 1], [0, 2], [1, 2]] },
+  /* the home grew again (Leon 2026-12-13 evening, "F1": a village you lay out yourself and a big farm, Animal Crossing meets
+     Stardew): home is 4 x 4 areas now. A row was added on the north and a column on the west; the shore areas (h5 the
+     Meadow bridge, h7 the docks, h8 the Marsh bridge) moved out to the new edge, and these took their old places. The
+     north-west quarter is the farm: h4 and the three fields hf1-hf3 (FARM_AREAS), bought one by one. The Meadow and Winter
+     moved 12 m north again, the Stone and Marsh 12 m west. */
+  { id: 'h9', i: -1, j: -4, biome: 'home', cost: { log: 10, stone: 4, berry: 3 } }, /* the north wood, with the kennel (was h5's place) */
+  { id: 'h10', i: 2, j: -7, biome: 'home', cost: { log: 18, stone: 10, berry: 8 } }, /* the north-east wood */
+  { id: 'h11', i: -4, j: -1, biome: 'rocks', cost: { log: 6, berry: 2 } }, /* the inner west, on the way to the docks (was h7's place) */
+  { id: 'h12', i: -4, j: 2, biome: 'berry', cost: { log: 12, stone: 6, berry: 5 } }, /* the inner south-west (was h8's place) */
+  { id: 'hf1', i: -7, j: -4, biome: 'field', cost: { log: 18, stone: 10, berry: 10 } }, /* the farm's west field */
+  { id: 'hf2', i: -4, j: -7, biome: 'field', cost: { log: 18, stone: 10, berry: 10 } }, /* the farm's north field */
+  { id: 'hf3', i: -7, j: -7, biome: 'field', cost: { log: 24, stone: 14, berry: 12 } } /* the farm's far corner field: the stone island's shortcut lands here */
 ];
+const FARM_AREAS = ['h4', 'hf1', 'hf2', 'hf3']; /* the farm quarter of home (steps to come: hoe, seeds, water, grow, ship) */
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
    The stone island: the mine and its lift are the first way there; after that a bridge runs to the west meadow. */
 /* the Bee Queen's walled garden in the far corner of the meadow (garden.js): the wall's box, the gate's place along the east wall, the hive and the chest inside */
-const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -44.9, z1: -41.5, gate: -43.2, hive: [-15.6, -43.2], chest: [-12.6, -44.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
-const SHORTS = [{ id: 'sm', need: ['s1', 'm1'], bridge: { x0: -34.6, z0: -28.2, x1: -17.4, z1: -28.2 } }]; /* 2026-12-13: the islands moved apart, so the shortcut is a long bridge from the stone's second square */
+const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -56.9, z1: -53.5, gate: -55.2, hive: [-15.6, -55.2], chest: [-12.6, -56.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
+const SHORTS = [{ id: 'sm', need: ['s2', 'hf3'], bridge: { x0: -46.6, z0: -26.2, x1: -29.4, z1: -26.2 } }]; /* 2026-12-13 (areas-4): the home grew to 4 x 4, so the stone's shortcut lands in the farm's far corner field (hf3) */
 /* the special finds (finds.js): what each find node gives, how many, and the tool level it needs */
 const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost', 'shell'];
 const FIND_NODE = { hive: { t: 'honey', n: 1, tier: 1 }, copper: { t: 'copper', n: 2, tier: 1 }, iron: { t: 'iron', n: 2, tier: 2 }, glow: { t: 'glow', n: 1, tier: 3 }, reeds: { t: 'reed', n: 2, tier: 1, hand: 1 }, clam: { t: 'pearl', n: 1, tier: 1, hand: 1 }, cinder: { t: 'ember', n: 1, tier: 3 } };
@@ -155,24 +172,29 @@ const TIDE = { low: true, u: 0 }; /* the coral beach's tide (coral.js): low = th
 FIND_NODE.hive.hand = 1;
 FIND_NODE.frostflower = { t: 'frost', n: 1, tier: 1, hand: 1 }; /* frost flowers in the winter island's snow (hollow.js) */
 /* the marsh raft (marsh.js): where it lies at the east bank and at the west bank, and where it is now (on: lying still, so Pip may step on) */
-const RAFT = { e: [-26.95, 7.6], w: [-29.05, 16.4], x: -26.95, z: 7.6, on: true };
+const RAFT = { e: [-38.95, 7.6], w: [-41.05, 16.4], x: -38.95, z: 7.6, on: true };
 /* a square's chest: a tool (a word) or a treasure (what is inside). Every square holds something worth the price (Leon,
    2026-11-27): a friend, a wonder, a way on, or at least a treasure chest. It stands in the middle unless chestAt says where. */
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
 const BIOME_BEACH = { mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], field: ['#c8d873', 0.3], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
 const HAS = {}; /* areas owned */
 /* ?new=1 starts a new island (for testing) */
 try { if (/[?&]new=1/.test(location.search)) localStorage.removeItem(SAVE_KEY); } catch (e) {}
+/* a ?try save made for another state starts over, so each state is set up on a clean island (trial.js) */
+try { if (ISLE_TRY) { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && (!s.isle || s.isle.tryAs !== ISLE_TRY)) localStorage.removeItem(SAVE_KEY); } } catch (e) {}
 /* 2026-12-13 the home grew to 3 x 3 squares and the islands to the north and west moved out (areas-3). A save made on the
    areas-2 map keeps everything it has; it is given the five new home squares, since the Meadow and Marsh bridges now start on them. */
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-  if (s && s.isle && s.isle.map === 'areas-2') { s.isle.map = MAP_V; s.isle.areas = s.isle.areas || {}; if (Object.keys(s.isle.areas).length > 1) ['h4', 'h5', 'h6', 'h7', 'h8'].forEach((k) => { s.isle.areas[k] = 1; }); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } } catch (e) {}
+  if (s && s.isle && s.isle.map === 'areas-2') { s.isle.map = 'areas-3'; s.isle.areas = s.isle.areas || {}; if (Object.keys(s.isle.areas).length > 1) ['h4', 'h5', 'h6', 'h7', 'h8'].forEach((k) => { s.isle.areas[k] = 1; }); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); }
+  /* 2026-12-13 evening the home grew to 4 x 4 (areas-4): h5, h7 and h8 moved out to the new edge and h9, h11 and h12 took
+     their old places. A save that owned one of them is given both, so nothing it had sinks and its bridges still start on land. */
+  if (s && s.isle && s.isle.map === 'areas-3') { s.isle.map = MAP_V; const A = s.isle.areas = s.isle.areas || {}; [['h5', 'h9'], ['h7', 'h11'], ['h8', 'h12']].forEach(([o, n]) => { if (A[o]) A[n] = 1; }); localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } } catch (e) {}
 function areaSquares(a, f) { for (let i = a.i; i < a.i + 3; i++) for (let j = a.j; j < a.j + 3; j++) { if (a.holes && a.holes.some((h) => h[0] === i - a.i && h[1] === j - a.j)) continue; f(i, j); } }
 function areaMark(a) { HAS[a.id] = 1; areaSquares(a, (i, j) => { WALK[gIdx(i, j)] = 1; if (!a.cave) LAND[gIdx(i, j)] = 1; }); if (typeof seaShoreDirty === 'function') seaShoreDirty(); }
 AREAS.forEach((a, k) => { areaSquares(a, (i, j) => { AREA_AT[gIdx(i, j)] = k; if (a.bridge || a.lift) LAND[gIdx(i, j)] = 1; /* the mine is not land: from outside there is only sea there (Leon 2026-11-28: the mine must not be seen from the shores) */ }); });
@@ -222,10 +244,10 @@ function gSdfBox(on, x, z) {
    straight line, and its sign stands there), in the mine, and round everything that stands near a shore (COAST.keep). */
 const COAST = { st: 0.5, x0: (GI0 - 0.5) * GS - 2, n: 0, F: null,
   /* things set by hand near a shore that the lists below do not know: [x, z, r] */
-  keep: [[0, 0, 3.4], [54.6, 6.4, 2.6], [-64.6, -28, 8.2]] }; /* the Sky Garden keeps a square rim under its cloud bank (sky.js); the second: the diver's stand on the lagoon shore (seagarden.js) */
+  keep: [[0, 0, 3.4], [54.6, 6.4, 2.6], [-76.6, -52, 8.2]] }; /* the Sky Garden keeps a square rim under its cloud bank (sky.js); the second: the diver's stand on the lagoon shore (seagarden.js) */
 COAST.keep.push([12.8, 45.2, 2.0]); /* Coconut Isle's big palm on its south shore (sunlagoon.js: SL_PALM) */
 for (let k = 0; k <= 6; k++) COAST.keep.push([46 + k * 2, -10, 1.7], [46 + k * 2, 2, 1.7], [58, -10 + k * 2, 1.7]); /* the Sea Garden's reef rim stands on a straight shore */
-for (let k = 0; k < 8; k++) COAST.keep.push([52 + Math.cos(k * 0.7854) * 5.2, -44 + Math.sin(k * 0.7854) * 5.2, 1.5]); COAST.keep.push([47.2, -49, 1.4], [47.2, -39, 1.4]); /* the Summer Hollow's rim and its two west corners (hollow.js) */
+for (let k = 0; k < 8; k++) COAST.keep.push([52 + Math.cos(k * 0.7854) * 5.2, -56 + Math.sin(k * 0.7854) * 5.2, 1.5]); COAST.keep.push([47.2, -61, 1.4], [47.2, -51, 1.4]); /* the Summer Hollow's rim and its two west corners (hollow.js) */
 const sstep = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 function coastMake() {
   const st = COAST.st, n = COAST.n = Math.ceil((GWN * GS + 4) / st) + 1, F = COAST.F = new Float32Array(n * n), K = COAST.keep.slice();
@@ -272,9 +294,9 @@ const drawSdf = (x, z) => gSdfOf(drawn, x, z);
    waits on the marsh shore and where it lands on the isle (each: the heron, and the ring Pip stands on), the lily bud, the
    Firefly Tree, the giant lily pads Pip can walk on ([x, z, r]; the first five are the frog choir's), and the stretches of
    the isle's coast that must not wander */
-const HERON = { shore: [-37.7, 29.4], ring0: [-36.4, 28.9], bud: [-36.9, 31.2], land: [-44.5, 34.4], ring1: [-43.2, 35.0], tree: [-40, 34.8], bay: [-39.7, 39.9, 4.0],
-  pads: [[-42.43, 39.12, 0.8], [-41.55, 37.44, 0.8], [-39.7, 36.54, 0.8], [-37.94, 37.57, 0.8], [-36.87, 39.09, 0.8], [-42.15, 41.35, 1], [-40.92, 41.55, 1], [-39.7, 41.4, 1], [-38.47, 41.55, 1], [-37.25, 41.35, 1]],
-  keep: [[-46, 31.2, 1.5], [-46, 33, 1.5], [-46, 34.6, 1.4], [-46, 38.6, 1.5], [-46, 40.6, 1.4], [-44.6, 42, 1.4], [-41.4, 42, 1.3], [-39.7, 42, 1.3], [-38, 42, 1.3], [-34, 31.2, 1.5], [-34, 33, 1.5], [-34, 34.9, 1.4], [-34, 38.3, 1.6], [-34, 40.8, 1.4], [-35.4, 42, 1.4]] };
+const HERON = { shore: [-49.7, 29.4], ring0: [-48.4, 28.9], bud: [-48.9, 31.2], land: [-56.5, 34.4], ring1: [-55.2, 35.0], tree: [-52, 34.8], bay: [-51.7, 39.9, 4.0],
+  pads: [[-54.43, 39.12, 0.8], [-53.55, 37.44, 0.8], [-51.7, 36.54, 0.8], [-49.94, 37.57, 0.8], [-48.87, 39.09, 0.8], [-54.15, 41.35, 1], [-52.92, 41.55, 1], [-51.7, 41.4, 1], [-50.47, 41.55, 1], [-49.25, 41.35, 1]],
+  keep: [[-58, 31.2, 1.5], [-58, 33, 1.5], [-58, 34.6, 1.4], [-58, 38.6, 1.5], [-58, 40.6, 1.4], [-56.6, 42, 1.4], [-53.4, 42, 1.3], [-51.7, 42, 1.3], [-50, 42, 1.3], [-46, 31.2, 1.5], [-46, 33, 1.5], [-46, 34.9, 1.4], [-46, 38.3, 1.6], [-46, 40.8, 1.4], [-47.4, 42, 1.4]] };
 COAST.keep.push(...HERON.keep);
 for (let k = 0; k <= 4; k++) COAST.keep.push([-6 + k * 2, 66, 1.7], [2, 66 + k * 2, 1.7], [-6, 62 + k, 1.6]); for (let k = 0; k <= 6; k++) COAST.keep.push([6, 62 + k * 2, 1.7]); COAST.keep.push([4, 74, 1.7], [6, 74, 1.7]); /* the Whale Grotto's shelf (whale.js): rock walls stand along it, its pool is a clean corner */
 /* where Pip may walk: owned areas, and the bridges built to them. m: keep that much further in from the coast (the pets do,
@@ -289,7 +311,7 @@ function walkSdf(x, z, m) {
   if (HAS.r0) { d = Math.min(d, segD(x, z, RAFT.e[0] + 1.5, RAFT.e[1], RAFT.e[0] + 0.5, RAFT.e[1]) - 0.6, segD(x, z, RAFT.w[0] - 1.5, RAFT.w[1], RAFT.w[0] - 0.5, RAFT.w[1]) - 0.6); /* the raft's two jetties, and the raft while it lies still */
     if (RAFT.on) d = Math.min(d, Math.hypot(x - RAFT.x, z - RAFT.z) - 0.85); }
   if (HAS.r5 && z > 30) for (const q of HERON.pads) d = Math.min(d, Math.hypot(x - q[0], z - q[1]) - q[2]); /* the giant lily pads round Heron Isle */
-  if (HAS.r5 && z > 35 && z < 42.6 && x > -44.6 && x < -34.8) d = Math.min(d, Math.max(Math.hypot(x - HERON.bay[0], z - HERON.bay[1]) - HERON.bay[2], z - 41.9)); /* the frogs' bay is shallow: Pip wades straight from frog to frog (Leon 2026-12-02: no bad pathing) */
+  if (HAS.r5 && z > 35 && z < 42.6 && x > -56.6 && x < -46.8) d = Math.min(d, Math.max(Math.hypot(x - HERON.bay[0], z - HERON.bay[1]) - HERON.bay[2], z - 41.9)); /* the frogs' bay is shallow: Pip wades straight from frog to frog (Leon 2026-12-02: no bad pathing) */
   if (HAS.e0 && x > 21 && z > 21) d = Math.max(d, -emberLava(x, z) - 0.2, EMBER.cone[2] - Math.hypot(x - EMBER.cone[0], z - EMBER.cone[1]) - 0.2); /* lava and the volcano are no ground to walk on */
   return d;
 }
@@ -309,7 +331,7 @@ function wClamp(v, m, sw) {
   if (s >= -0.2 && typeof pip !== 'undefined' && pip) { const px = pip.position.x, pz = pip.position.z; for (let k = 0; k < 12 && s >= -0.2; k++) { v.x += (px - v.x) * 0.35; v.z += (pz - v.z) * 0.35; s = f(v.x, v.z, m); } }
   return v;
 }
-const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2432, maskH: 2048, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
+const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2816, maskH: 2432, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
     /* the settlement fills the whole first island (Leon, 2026-11-25): an east street to the smithy (h1), a south street to the bakery (h2), two cross streets that meet at the village green (h3) */
     [1.9, 0, 6, 0, 0.5, 1], [6, 0, 8.4, 2.2, 0.5, 1], [8.4, 2.2, 16.2, 2.2, 0.5, 1], [0, 1.9, 0, 6, 0.5, 1], [0, 6, 1.2, 8, 0.5, 1], [1.2, 8, 1.2, 16.2, 0.5, 1],
     [7.5, 1.5, 7.5, 11, 0.45, 1], [1.0, 7.5, 16.2, 7.5, 0.45, 1], [7.5, 7.5, 7.51, 7.5, 1.7, 2], [15.3, 2.2, 15.3, -0.7, 0.36, 1], [1.2, 15.1, -1.2, 15.1, 0.36, 1]],
@@ -318,7 +340,7 @@ const ISLAND = { a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
-  gw: 148, gh: 140, gx: -12, gz: 8, /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
+  gw: 172, gh: 164, gx: -24, gz: -4, /* (2026-12-13 areas-4: 24 m more west and north) */ /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };
@@ -343,17 +365,17 @@ const BOARD = { x: 10.2, z: 8.4 }; /* the friends board stands on the village gr
    their sign stands, mx/mz: their travel mat), the camp's travel mat by the fire, and where the miner sits in the cave */
 const HOUSES = { mason: { x: 11, z: 4.9 }, knitter: { x: 14, z: 4.9 }, miner: { x: 17, z: 4.9 },
   fisher: { x: 4.2, z: 9.6, area: 'h2' }, diver: { x: 4.2, z: 12.4, area: 'h2' }, glass: { x: 4.2, z: 15.2, area: 'h2' } }; /* the three from the far islands live on the bakery's lane (Leon 2026-11-27: every island holds a friend the ending needs) */
-const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -42, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
-  lighthouse: { x: -43.4, z: -2.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -46, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
+const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -54, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
+  lighthouse: { x: -55.4, z: -26.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -58, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
   /* the far islands' wonders (Leon 2026-11-27): a sluice wheel on the marsh channel, a tide bell on the coral beach, a great hearth by the volcano */
-  sluice: { x: -36.7, z: 24.3, sx: 0.9, sz: 1.8, mx: 0.9, mz: -2.0 }, /* Leon 2026-11-28: out on the marsh's south side by r2's pool, not next to the settlement */ bell: { x: 40.0, z: 9.5, sx: -1.7, sz: 0.9, mx: 0.2, mz: -2.0 } /* Leon 2026-11-28: out on the coral's second square (c2), not by the bridge from the settlement */, hearth: { x: 36.5, z: 28.0, sx: -1.7, sz: 0.3, mx: -1.4, mz: -1.8 } /* Leon 2026-11-28: out on the ember isle's second square (e1) */,
+  sluice: { x: -48.7, z: 24.3, sx: 0.9, sz: 1.8, mx: 0.9, mz: -2.0 }, /* Leon 2026-11-28: out on the marsh's south side by r2's pool, not next to the settlement */ bell: { x: 40.0, z: 9.5, sx: -1.7, sz: 0.9, mx: 0.2, mz: -2.0 } /* Leon 2026-11-28: out on the coral's second square (c2), not by the bridge from the settlement */, hearth: { x: 36.5, z: 28.0, sx: -1.7, sz: 0.3, mx: -1.4, mz: -1.8 } /* Leon 2026-11-28: out on the ember isle's second square (e1) */,
   belfry: { x: 13.0, z: 9.7, sx: -1.9, sz: 1.0, mx: 0, mz: 0 } }; /* the bell tower on the village green: the last wonder, made of one find from every island */
 /* the island villages (hamlets.js): once an island's monument stands, a few houses and neighbours move in beside it.
    Each house is [x, z, turn]; the crate is where the village stacks what it gathers. Nothing grows on these plots. */
 const HAMLET_AT = {
-  windmill: { h: [[-3.8, -43.0], [2.8, -36.4], [3.6, -33.8]], crate: [-1.7, -41.7], more: [[-5.6, -36.6], [10.2, -28.2], [-13.6, -34.6], [-8.8, -44.4]] },
-  lighthouse: { h: [[-36.4, -8.8], [-42.6, -8.6], [-35.8, -6.2]], crate: [-38.6, -5.5], more: [[-41.4, -14.8], [-35.6, -24.2], [-48.6, -21], [-55.6, -22.8]] },
-  tower: { h: [[31.6, -38.6], [25.4, -46.4], [28.6, -38.4]], crate: [29.4, -42.9], more: [[41.6, -29], [40.4, -40.6], [36, -48.4], [41.6, -53]] }
+  windmill: { h: [[-3.8, -55.0], [2.8, -48.4], [3.6, -45.8]], crate: [-1.7, -53.7], more: [[-5.6, -48.6], [10.2, -40.2], [-13.6, -46.6], [-8.8, -56.4]] },
+  lighthouse: { h: [[-48.4, -32.8], [-54.6, -32.6], [-47.8, -30.2]], crate: [-50.6, -29.5], more: [[-53.4, -38.8], [-47.6, -48.2], [-60.6, -45], [-67.6, -46.8]] },
+  tower: { h: [[31.6, -50.6], [25.4, -58.4], [28.6, -50.4]], crate: [29.4, -54.9], more: [[41.6, -41], [40.4, -52.6], [36, -60.4], [41.6, -65]] }
 };
 /* ---------- trails (Leon, 2026-11-27: "creating paths and making it more interesting and explorationable") ----------
    Every island has dirt trails that wind from where Pip arrives, past its wonder, out to its far squares. The village's
@@ -362,26 +384,26 @@ const HAMLET_AT = {
    that has risen (ISLAND.roadShow), so a trail that runs off into the sea says: there is more land that way. */
 const TRAILS = [
   /* meadow: the main street from the bridge to the windmill, west to the stone shortcut, east to the winter bridge, a loop through the pond square */
-  [[0, -22.8], [1.4, -25.5], [1.6, -30], [0.4, -34.5], [-1, -38], [-0.5, -39.6]],
-  [[1.2, -31.6], [-3, -32.6], [-7, -31.4], [-11.5, -29.6], [-15, -28], [-16.8, -25]],
-  [[1.6, -30.4], [5.6, -29.4], [9, -30.6], [13, -29.4], [17.2, -28]],
-  [[-1, -38], [-5.5, -38.9], [-8.2, -40.2], [-9.8, -42.4], [-10.9, -43.2]],
-  [[-11.5, -29.6], [-11.6, -33], [-10.9, -36], [-10.7, -38.6], [-8.2, -40.2]],
-  [[-0.5, -39.6], [0.2, -43], [0.4, -45.6]],
+  [[0, -34.8], [1.4, -37.5], [1.6, -42], [0.4, -46.5], [-1, -50], [-0.5, -51.6]],
+  [[1.2, -43.6], [-3, -44.6], [-7, -43.4], [-11.5, -41.6], [-15, -40], [-16.8, -37]],
+  [[1.6, -42.4], [5.6, -41.4], [9, -42.6], [13, -41.4], [17.2, -40]],
+  [[-1, -50], [-5.5, -50.9], [-8.2, -52.2], [-9.8, -54.4], [-10.9, -55.2]],
+  [[-11.5, -41.6], [-11.6, -45], [-10.9, -48], [-10.7, -50.6], [-8.2, -52.2]],
+  [[-0.5, -51.6], [0.2, -55], [0.4, -57.6]],
   /* stone: from the lift south to the lighthouse, north to the ruin, west round the mesas to the far squares */
-  [[-36.9, -14.9], [-38.2, -13.6], [-38, -11.8], [-39.4, -7.6], [-41.4, -4.6]], /* from the mine mouth */
-  [[-38.2, -13.6], [-39.4, -15.2], [-39.4, -17.8], [-38.2, -21], [-37.4, -25.6], [-37.6, -30.6]], /* round the boulder's west side */
-  [[-38, -12], [-42.5, -11.6], [-45.6, -13.4], [-47, -17.4], [-50.6, -18.2], [-52.8, -21.4], [-53.6, -24.2], [-54.8, -27.5]], /* ends at the foot of the High Table's ladder */
-  [[-41.4, -4.6], [-41.2, -1], [-43, 0.6], [-45.6, 0.5]],
+  [[-48.9, -38.9], [-50.2, -37.6], [-50, -35.8], [-51.4, -31.6], [-53.4, -28.6]], /* from the mine mouth */
+  [[-50.2, -37.6], [-51.4, -39.2], [-51.4, -41.8], [-50.2, -45], [-49.4, -49.6], [-49.6, -54.6]], /* round the boulder's west side */
+  [[-50, -36], [-54.5, -35.6], [-57.6, -37.4], [-59, -41.4], [-62.6, -42.2], [-64.8, -45.4], [-65.6, -48.2], [-66.8, -51.5]], /* ends at the foot of the High Table's ladder */
+  [[-53.4, -28.6], [-53.2, -25], [-55, -23.4], [-57.6, -23.5]],
   /* winter: round the frozen lake to the tower, along the south shore to the far squares, and a link between the two */
-  [[23.2, -28.2], [23.4, -33], [23.8, -37.6], [26.4, -40.2], [29.4, -40.2], [32.2, -41.8], [34.5, -43.2], [37.6, -44.2]], [[27.8, -40.2], [27.4, -43.6], [27.6, -45.8], [28.8, -48.4], [29.4, -49.6]],
-  [[23.2, -28.2], [27, -27.3], [32, -27.5], [36, -29], [38.4, -30.8], [37.6, -35], [38, -40], [37.6, -44.2], [38.4, -50.5], [39, -55]],
-  [[37.6, -44.2], [39.4, -45.8], [41.8, -45.5], [43.2, -44.3], [46.6, -44], [49.6, -44]], /* to the ice wall, and on into the Summer Hollow behind it (hollow.js) */
+  [[23.2, -40.2], [23.4, -45], [23.8, -49.6], [26.4, -52.2], [29.4, -52.2], [32.2, -53.8], [34.5, -55.2], [37.6, -56.2]], [[27.8, -52.2], [27.4, -55.6], [27.6, -57.8], [28.8, -60.4], [29.4, -61.6]],
+  [[23.2, -40.2], [27, -39.3], [32, -39.5], [36, -41], [38.4, -42.8], [37.6, -47], [38, -52], [37.6, -56.2], [38.4, -62.5], [39, -67]],
+  [[37.6, -56.2], [39.4, -57.8], [41.8, -57.5], [43.2, -56.3], [46.6, -56], [49.6, -56]], /* to the ice wall, and on into the Summer Hollow behind it (hollow.js) */
   /* marsh: the east bank down to the raft, the west bank past the ruin, and on round the ponds */
-  [[-22.8, 16.4], [-22.8, 13], [-22.8, 9.6], [-24.2, 7.5], [-25.3, 7.6]], [[-23.4, 8.4], [-23.6, 6.4]],
-  [[-30.7, 16.4], [-32, 16.9], [-33.8, 15.6], [-34.2, 12], [-33.9, 9.4], [-35, 7.2], [-40, 7.4], [-44, 8], [-46.5, 8.4], [-51, 7.8], [-55, 7.8]],
-  [[-44, 8], [-44.6, 13], [-44.4, 19], [-44.6, 24], [-43, 28], [-39, 28.6], [-36, 27.5]],
-  [[-46.5, 8.4], [-47, 14], [-48.4, 17], [-48.6, 20.5], [-52, 19.6], [-54, 19.6]],
+  [[-34.8, 16.4], [-34.8, 13], [-34.8, 9.6], [-36.2, 7.5], [-37.3, 7.6]], [[-35.4, 8.4], [-35.6, 6.4]],
+  [[-42.7, 16.4], [-44, 16.9], [-45.8, 15.6], [-46.2, 12], [-45.9, 9.4], [-47, 7.2], [-52, 7.4], [-56, 8], [-58.5, 8.4], [-63, 7.8], [-67, 7.8]],
+  [[-56, 8], [-56.6, 13], [-56.4, 19], [-56.6, 24], [-55, 28], [-51, 28.6], [-48, 27.5]],
+  [[-58.5, 8.4], [-59, 14], [-60.4, 17], [-60.6, 20.5], [-64, 19.6], [-66, 19.6]],
   /* coral: from the bridge to the stepping stones and the ember bridge, east past the bell to the lagoon; the islet's own trail */
   [[22.8, 7.5], [25, 8.2], [27.6, 8], [27.2, 12], [27.8, 16.8]],
   [[31.6, 8.4], [31.8, 6.4]], [[27.6, 8], [32, 8.4], [36, 9.4], [40, 8.8], [42.4, 9.8], [45, 12.6], [47.5, 14.6], [50, 16], [53.2, 16.2]],
@@ -400,20 +422,20 @@ Object.values(HAMLET_AT).forEach((A) => A.h.concat(A.more).forEach((h) => { cons
    each on a square further from the wonder. The village's own upgrade ring lies in front of its crate. */
 const HAM_KEY = {};
 Object.keys(HAMLET_AT).forEach((id) => { const A = HAMLET_AT[id]; A.more.forEach((m) => { A.h.push(m); }); HAM_KEY['ham_' + id] = id; });
-const FERRY = { x: -17.15, z: 3.05, pad: -2.45 }; /* the dock where the boat to the farm leaves (ferry.js) */
+const FERRY = { x: -29.15, z: 3.05, pad: -2.45 }; /* the dock where the boat to the farm leaves (ferry.js) */
 /* the docks the island boat sails between (docks.js): where the planks leave the shore, the way they run (out), and the
    way the boat sails off (go: along the shore, the channels between the islands are narrow) */
-const DOCKS = { camp: { x: -18, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-20.3, -6.6], [-23.5, -7.7], [-28.5, -6.8]] }, /* lane: the way out to open water (docks.js; default: straight along go) */ windmill: { x: 0.4, z: -46, out: [0, -1], go: [1, 0] }, lighthouse: { x: -46, z: 0.5, out: [-1, 0], go: [0, -1], lane: [[-50.5, -0.6], [-56, -2.6], [-66, -3.6]] } /* Leon 2026-12-02: no boat course into a dead-end cove; straight out west to open sea */, tower: { x: 29.4, z: -50, out: [0, -1], go: [-1, 0] },
-  sluice: { x: -33.6, z: 27.2, out: [1, 0], go: [0, 1], lane: [[-32.2, 29.6], [-32.2, 39.5], [-30.8, 44], [-30.6, 48]] } /* down the middle of the strait, not along the lagoon's shore */, bell: { x: 40.0, z: 6.3, out: [0, -1], go: [1, 0], lane: [[46, 4.0], [58, 4.0], [64, 4.5]] }, hearth: { x: 36.5, z: 22.0, out: [0, -1], go: [1, 0], lane: [[37.5, 19.6], [50, 20], [62, 20]] } }, DOCK_ON = {};
+const DOCKS = { camp: { x: -30, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-32.3, -6.6], [-35.5, -7.7], [-40.5, -6.8]] }, /* lane: the way out to open water (docks.js; default: straight along go) */ windmill: { x: 0.4, z: -58, out: [0, -1], go: [1, 0] }, lighthouse: { x: -58, z: -23.5, out: [-1, 0], go: [0, -1], lane: [[-62.5, -24.6], [-68, -26.6], [-78, -27.6]] } /* Leon 2026-12-02: no boat course into a dead-end cove; straight out west to open sea */, tower: { x: 29.4, z: -62, out: [0, -1], go: [-1, 0] },
+  sluice: { x: -45.6, z: 27.2, out: [1, 0], go: [0, 1], lane: [[-44.2, 29.6], [-44.2, 39.5], [-42.8, 44], [-42.6, 48]] } /* down the middle of the strait, not along the lagoon's shore */, bell: { x: 40.0, z: 6.3, out: [0, -1], go: [1, 0], lane: [[46, 4.0], [58, 4.0], [64, 4.5]] }, hearth: { x: 36.5, z: 22.0, out: [0, -1], go: [1, 0], lane: [[37.5, 19.6], [50, 20], [62, 20]] } }, DOCK_ON = {};
 /* the shipping lane (cargo.js, Leon 2026-11-28): the villages' cargo boats sail in from the west channel between Stone and
    the Marsh, across the bay, and nose in at the end of the quay on the camp's west shore, between the camp's dock and the
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
-const CARGO = { on: 0, z: -1.0, x0: -17.7, x1: -20.5, berth: [-21.45, -1.0], pile: { x: -18.55, z: -1.0 }, lane: [[-23.4, -1.0], [-26.5, 0.3], [-32, 3.9], [-41, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
+const CARGO = { on: 0, z: -1.0, x0: -29.7, x1: -32.5, berth: [-33.45, -1.0], pile: { x: -30.55, z: -1.0 }, lane: [[-35.4, -1.0], [-38.5, 0.3], [-44, 3.9], [-53, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
 const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], gear: [14.0, 1.0], crate: [3.0, -1.25], stump: [2.1, 2.5] }; /* 2026-12-13: the dog's ring by the kennel in the north wood, the gear bench by the smithy (h1) */ /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
 SPOT_AT.tool3 = [HOUSES.mason.x + 1.35, HOUSES.mason.z + 1.3]; SPOT_AT.tool4 = [HOUSES.diver.x + 1.5, HOUSES.diver.z]; /* the mason and the pearl diver forge the next pair of tools at their door (tiers.js TOOL_FORGE) */
-const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h5) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
+const KENNEL = { x: -2.5, z: -10.5 }; /* the pet's kennel, in the north wood (h9, was h5 before areas-4) by the path to the Meadow bridge (2026-12-13: out of the crowded camp) */
 const BARROW = { x: -4.6, z: 11.5 }, MARKET_AT = { x: 6.8, z: 10.6 }; /* MARKET_AT: the market stall on the village green (h3), market.js */
 /* the home plot in h4 (plot.js): six lots inside a fence with a gate to the east; each lot's rope ring stands in front of it */
 const PLOT_LOTS = [[-15, -14], [-12, -14], [-9, -14], [-15, -10], [-12, -10], [-9, -10]], PLOT_BOX = [-16.8, -16.2, -7.2, -7.6];
