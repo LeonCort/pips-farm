@@ -38,7 +38,7 @@ function smithModel() {
   const h = new T.Group(); h.position.set(0.36, 0.56, 0.1); const H = [];
   q = new T.CylinderGeometry(0.028, 0.03, 0.42, 6); q.translate(0, 0.0, 0); q.rotateX(Math.PI / 2); q.translate(0, 0, 0.18); H.push(fac(q, '#a8774f', 2925));
   q = new T.BoxGeometry(0.11, 0.11, 0.22); q.rotateY(Math.PI / 2); q.translate(0, 0, 0.4); H.push(fac(q, '#4b535c', 2926));
-  merged(H, MAT, h); h.rotation.x = -0.7; g.add(h); SM.hammer = h;
+  islandMix(islandTag(H,1,'metal'),'wood',h); h.rotation.x = -0.7; g.add(h); SM.hammer = h;
   sc.add(g); return g;
 }
 /* where the smith stands now: by the cottage door (a step to the side, so the treasure can roll out), or at the camp */
@@ -75,14 +75,16 @@ function forgeBuild(anim) {
   /* the anvil on a log, in front and to the side */
   const ax = ANVIL.x - FORGE.x, az = ANVIL.z - FORGE.z;
   q = new T.CylinderGeometry(0.22, 0.26, 0.4, 12); q.translate(ax, 0.2, az); L.push(fac(q, (cx, cy, cz, i) => cy > 0.38 ? new T.Color('#e7c48f') : shadeY(Math.floor((Math.atan2(cz - az, cx - ax) + 3.15) / 0.5) % 2 ? '#9a6a3e' : '#8a5c34', cy, 0, 0.5, i, 0.3), 2940));
+  const anvilStart=L.length;
   q = new T.BoxGeometry(0.26, 0.05, 0.2); q.translate(ax, 0.425, az); L.push(fac(q, () => new T.Color('#353b42'), 2945));
   q = new T.BoxGeometry(0.16, 0.12, 0.13); q.translate(ax, 0.5, az); L.push(fac(q, () => new T.Color('#3e454d'), 2941));
   q = new T.BoxGeometry(0.48, 0.13, 0.22); q.translate(ax, 0.62, az); L.push(fac(q, (cx, cy) => new T.Color(cy > 0.66 ? '#8c96a0' : '#4b535c'), 2942));
   q = new T.ConeGeometry(0.075, 0.26, 8); q.rotateZ(-Math.PI / 2); q.translate(ax + 0.36, 0.64, az); L.push(fac(q, () => new T.Color('#4b535c'), 2943));
+  islandTag(L,anvilStart,'metal');
   /* a quench bucket by the hearth */
   q = new T.CylinderGeometry(0.19, 0.15, 0.32, 12); q.translate(1.0, 0.16, -0.25); L.push(fac(q, (cx, cy, cz, i) => Math.abs(cy - 0.08) < 0.03 || Math.abs(cy - 0.25) < 0.03 ? new T.Color('#4a4f57') : shadeY(Math.floor((Math.atan2(cz + 0.25, cx - 1.0) + 3.15) / 0.52) % 2 ? '#a8774f' : '#96683f', cy, 0, 0.4, i, 0.3), 2944));
-  q = new T.CylinderGeometry(0.16, 0.16, 0.01, 12); q.translate(1.0, 0.3, -0.25); L.push(fac(q, () => new T.Color('#4f8fae'), 2946));
-  merged(L, MAT, g);
+  q = new T.CylinderGeometry(0.16, 0.16, 0.01, 12); q.translate(1.0, 0.3, -0.25); L.push(fac(q, () => new T.Color('#4f8fae'), 2946)); islandTag(L,L.length-1,'glaze');
+  islandMix(L,'wood', g);
   /* the mouth of the hearth: dark, deep, with glowing coals; a coal bed with a flame on top */
   q = new T.PlaneGeometry(0.72, 0.42); q.translate(0, 0.2, 0.33); g.add(new T.Mesh(q, new T.MeshBasicMaterial({ color: '#1f1712' })));
   { const C = []; for (let k = 0; k < 8; k++) { const c = ico(0.05 + hash(k, 8) * 0.03, 0, 3500 + k); c.translate(-0.24 + k * 0.07, 0.05 + hash(k, 2) * 0.03, 0.38 + hash(k, 5) * 0.08); C.push(c); }

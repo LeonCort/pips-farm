@@ -91,12 +91,12 @@ function pathGeo(P, seed) { /* stepping stones along a line of points, leaving t
     for (let d = 0.2; d < len; d += 0.42) { if ((k === 0 && d < 0.65) || (k === P.length - 2 && len - d < 0.65)) continue;
       const sd = seed + c++, j = (hash(sd, 1) - 0.5) * 0.24, x = x0 + ux * d - uz * j, z = z0 + uz * d + ux * j, r = 0.15 + hash(sd, 2) * 0.07;
       const q = prChisel(r,sd,1,.13+.09*hash(sd,8),.85,6,1); q.rotateY(hash(sd, 3) * 3); q.translate(x, 0.015, z); L.push(fac(q, tone('#d8cfbd', sd, 0.8), sd)); } }
-  return L;
+  return islandTag(L,0,'stone');
 }
 function lanternMake(x, z, L) {
   let q = new T.CylinderGeometry(0.045, 0.06, 1.5, 7); q.translate(x, 0.75, z); L.push(fac(q, '#5a4636', 3100));
   q = new T.BoxGeometry(0.34, 0.06, 0.06); q.translate(x + 0.15, 1.48, z); L.push(fac(q, '#5a4636', 3101));
-  q = new T.ConeGeometry(0.17, 0.14, 4); q.rotateY(Math.PI / 4); q.translate(x + 0.3, 1.45, z); L.push(fac(q, '#3e454d', 3102));
+  q = new T.ConeGeometry(0.17, 0.14, 4); q.rotateY(Math.PI / 4); q.translate(x + 0.3, 1.45, z); L.push(fac(q, '#3e454d', 3102)); islandTag(L,L.length-1,'metal');
   const lamp = new T.Mesh(new T.BoxGeometry(0.16, 0.2, 0.16), new T.MeshBasicMaterial({ color: '#ffe6a8' })); lamp.position.set(x + 0.3, 1.3, z);
   const glow = new T.Sprite(new T.SpriteMaterial({ map: softTex(32, 32), color: '#ffd27a', transparent: true, opacity: 0, depthWrite: false })); glow.position.set(x + 0.3, 1.3, z); glow.scale.set(1.3, 1.3, 1);
   VG.lamps.push({ lamp, glow }); nightLamp(x + 0.3, z, 3.6); return [lamp, glow];
@@ -109,14 +109,16 @@ function buntingGeo(a, b, seed) { /* a sagging string with little flags between 
   for (let k = 0; k < 12; k++) { const t0 = k / 12, t1 = (k + 1) / 12, P = [t0, t1].map((t) => [a[0] + (b[0] - a[0]) * t, 1.5 - Math.sin(t * Math.PI) * 0.35 + 0.01, a[1] + (b[1] - a[1]) * t]);
     const q = new T.CylinderGeometry(0.012, 0.012, Math.hypot(P[1][0] - P[0][0], P[1][1] - P[0][1], P[1][2] - P[0][2]), 4); q.rotateZ(Math.PI / 2);
     q.rotateZ(Math.atan2(P[1][1] - P[0][1], Math.hypot(P[1][0] - P[0][0], P[1][2] - P[0][2]))); q.rotateY(-Math.atan2(P[1][2] - P[0][2], P[1][0] - P[0][0])); q.translate((P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2, (P[0][2] + P[1][2]) / 2); L.push(fac(q, '#f4ecd8', seed + 50 + k)); }
-  return L;
+  return islandTag(L,0,'cloth');
 }
 function flowerBox(x, z, r, L, seed) {
   let q = new T.BoxGeometry(0.9, 0.22, 0.4); q.rotateY(r); q.translate(x, 0.11, z); L.push(fac(q, (cx, cy, cz, i) => tone('#a8774f', i, 0.5), seed));
+  const flowers=L.length;
   const COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0', '#e9684a'];
   for (let k = 0; k < 7; k++) { const t = (k / 6 - 0.5) * 0.75, fx = x + Math.cos(r) * t, fz = z - Math.sin(r) * t, h = 0.3 + hash(seed, k) * 0.15;
     const st = new T.CylinderGeometry(0.012, 0.012, h, 3); st.translate(fx, 0.2 + h / 2, fz); L.push(fac(st, '#5d8a3a', seed + 10 + k));
     const b = ico(0.07, 0, seed + 20 + k); b.translate(fx, 0.22 + h, fz); L.push(fac(b, COLS[k % 5], seed + 20 + k)); }
+  islandTag(L,flowers,'leaf');
 }
 /* which pieces the camp has earned, and how each is made */
 const VILLAGE = {
@@ -168,12 +170,15 @@ function benchMake(x, z, r, L, seed) {
 }
 /* a stone well with a little shingle roof and a bucket */
 function wellMake(x, z, L, seed) {
+  const start=L.length;
   for (let r = 0; r < 3; r++) for (let k = 0; k < 9; k++) { const a = (k + r * 0.5) / 9 * 6.283, q = new T.BoxGeometry(0.3, 0.17, 0.2, 2, 1, 1); jit(q, 0.02, seed + r * 9 + k); q.rotateY(-a + Math.PI / 2); q.translate(x + Math.cos(a) * 0.46, 0.09 + r * 0.17, z + Math.sin(a) * 0.46); L.push(fac(q, (cx, cy, cz, i) => tone(['#b9b3a6', '#a7a297', '#c6c0b2'][(k + r) % 3], i + k, 0.5), seed + r * 9 + k)); }
+  islandTag(L,start,'stone');
   let q = new T.CylinderGeometry(0.4, 0.4, 0.04, 12); q.translate(x, 0.3, z); L.push(fac(q, '#3f7f9c', seed + 40)); /* water */
+  islandTag(L,L.length-1,'glaze');
   [-1, 1].forEach((s, k) => { q = new T.BoxGeometry(0.09, 1.25, 0.09); q.translate(x + s * 0.5, 0.95, z); L.push(fac(q, (cx, cy, cz, i) => shadeY('#8a6a4a', cy, 0.3, 1.6, i, 0.4), seed + 41 + k)); });
   q = new T.CylinderGeometry(0.045, 0.045, 1.1, 6); q.rotateZ(Math.PI / 2); q.translate(x, 1.3, z); L.push(fac(q, '#6e4c30', seed + 44));
   kitRoof(L, 1.3, 0.95, 1.52, 0.42, seed + 50, { x, z });
-  q = new T.CylinderGeometry(0.008, 0.008, 0.55, 3); q.translate(x + 0.1, 1.02, z); L.push(fac(q, '#e8dcc0', seed + 60));
+  q = new T.CylinderGeometry(0.008, 0.008, 0.55, 3); q.translate(x + 0.1, 1.02, z); L.push(fac(q, '#e8dcc0', seed + 60)); islandTag(L,L.length-1,'rope');
   q = new T.CylinderGeometry(0.11, 0.085, 0.17, 8); q.translate(x + 0.1, 0.68, z); L.push(fac(q, (cx, cy, cz, i) => tone('#a8774f', i, 0.5), seed + 61));
 }
 function signpost(x, z, L, seed, turn) { turn = turn || 0;
@@ -192,15 +197,18 @@ function fenceRun(x0, z0, x1, z1, L, seed) {
 function villageCobbles() { let ch = 0; ISLAND.roads.forEach((r) => { if (r[5] === 1 && r[4] >= 0.45) { r[5] = 2; ch = 1; } }); if (ch) lookRepaint(); }
 function stonePlanter(x, z, L, seed) {
   kitStone(L, 0.8, 0.34, 0.8, x, 0, z, seed, { ch: 0.12, bl: 0.3 });
+  const flowers=L.length;
   const COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0'];
   for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283, b = ico(0.11, 1, seed + 10 + k); b.translate(x + Math.cos(a) * 0.2, 0.42, z + Math.sin(a) * 0.2); L.push(fac(b, '#5f8f40', seed + 10 + k));
     const f = ico(0.05, 0, seed + 20 + k); f.translate(x + Math.cos(a) * 0.22, 0.52, z + Math.sin(a) * 0.22); L.push(fac(f, COLS[k % 4], seed + 20 + k)); }
+  islandTag(L,flowers,'leaf');
 }
 function poleMake(x, z, L, seed) { const q = new T.CylinderGeometry(0.04, 0.055, 1.55, 6); q.translate(x, 0.775, z); L.push(fac(q, (cx, cy, cz, i) => shadeY('#8a6a4a', cy, 0, 1.6, i, 0.4), seed)); }
 /* a crystal lamp: a stone post with a glowing crystal on top */
 function crystLamp(x, z, L, g, seed) {
   let q = new T.CylinderGeometry(0.07, 0.1, 1.1, 6); q.translate(x, 0.55, z); L.push(fac(q, (cx, cy, cz, i) => shadeY('#9a9184', cy, 0, 1.1, i, 0.4), seed));
   q = new T.CylinderGeometry(0.14, 0.1, 0.1, 6); q.translate(x, 1.12, z); L.push(fac(q, '#7d756a', seed + 1));
+  islandTag(L,L.length-2,'stone');
   const c = new T.Mesh(CRYSTAL_GEO, crystalMat); c.scale.setScalar(0.55); c.position.set(x, 1.12, z); g.add(c);
   const glow = new T.Sprite(new T.SpriteMaterial({ map: softTex(32, 32), color: '#9fe6ff', transparent: true, opacity: 0, depthWrite: false })); glow.position.set(x, 1.35, z); glow.scale.set(1.5, 1.5, 1); g.add(glow);
   VG.clamps = VG.clamps || []; VG.clamps.push(glow);
@@ -213,7 +221,7 @@ function villageSync(anim) {
   let n = 0;
   Object.keys(VILLAGE).forEach((k) => {
     const P = VILLAGE[k]; if (VG.parts[k] || !P.ok()) return;
-    const g = new T.Group(); sc.add(g); const L = []; P.make(g, L); if (L.length) { merged(L.map((q) => (q.index ? q.toNonIndexed() : q)), MAT, g); }
+    const g = new T.Group(); sc.add(g); const L = []; P.make(g, L); if (L.length) { islandMix(L,'wood', g); }
     VG.parts[k] = g;
     if (anim) { g.visible = false; VG.pops.push({ g, t: -0.9 * n++, at: P.at }); }
   });

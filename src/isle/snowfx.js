@@ -101,7 +101,7 @@ function snxStamp(x, z, r, amt) {
 }
 /* Pip, the dog and the friends keep their own colours: they get a copy of the shared material that the snow leaves alone */
 const SNX_MAT = MAT.clone(); SNX_MAT.userData = { noSnow: 1 }; SNX_MAT.onBeforeCompile = function (sh, r) { return MAT.onBeforeCompile.call(MAT, sh, r); };
-function snxKeep(g) { if (g && !g.userData.snx) { g.userData.snx = 1; g.traverse((o) => { if (o.isMesh && o.material === MAT) o.material = SNX_MAT; else if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.userData.noSnow) { o.material = o.material.clone(); o.material.userData = Object.assign({}, o.material.userData, { noSnow: 1 }); } }); } }
+function snxKeep(g) { if (g && !g.userData.snx) { g.userData.snx = 1; g.traverse((o) => { if (o.isMesh && o.material === MAT) o.material = SNX_MAT; else if (o.isMesh && o.material && o.material.isMeshStandardMaterial && !o.material.userData.noSnow) { const base=o.material; o.material = base.clone(); if(base.userData.islandFinish==='mixed') { o.material.onBeforeCompile=base.onBeforeCompile; o.material.customProgramCacheKey=base.customProgramCacheKey; } o.material.userData = Object.assign({}, o.material.userData, { noSnow: 1 }); } }); } }
 function snxStep(dt) {
   const pp = pip.position, W = SNX.TW, c = SNX.TS / W, d = SNX.trail;
   SNX.u.uSnow.value = inCave ? 0 : 1;

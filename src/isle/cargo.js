@@ -27,22 +27,22 @@ ISLE_ICON.cargo = (x) => {
 function cargoCrate(seed, col) {
   const g = new T.Group(), L = []; let q = new T.BoxGeometry(0.34, 0.3, 0.34); q.translate(0, 0.15, 0); L.push(fac(q, (cx, cy, cz, i) => shadeY(tone('#c08a52', i + seed, 0.25).getStyle(), cy, 0, 0.3, i, 0.35), 9100 + seed % 7));
   q = new T.BoxGeometry(0.36, 0.05, 0.36); q.translate(0, 0.3, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#a8714d', i, 0.2), 9110));
-  q = new T.BoxGeometry(0.352, 0.07, 0.352); q.translate(0, 0.13, 0); L.push(fac(q, () => new T.Color(col || '#8a5f3c'), 9111));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g).castShadow = true; return g;
+  q = new T.BoxGeometry(0.352, 0.07, 0.352); q.translate(0, 0.13, 0); L.push(fac(q, () => new T.Color(col || '#8a5f3c'), 9111)); islandTag(L,L.length-1,'metal');
+  islandMix(L,'boards', g).castShadow = true; return g;
 }
 /* the quay: planks from the shore out over the water, two posts with a rope between them at the end, and a little crane */
 function cargoQuay() {
   if (CG.quay) return; CARGO.on = 1; const g = new T.Group(), L = [], len = CARGO.x0 - CARGO.x1, n = Math.ceil(len / 0.37); let q; g.position.set(CARGO.x0, 0, CARGO.z); sc.add(g);
   for (let k = 0; k < n; k++) { q = new T.BoxGeometry(0.36, 0.08, 1.25); q.translate(-0.18 - k * 0.37, 0.12, 0); L.push(fac(q, () => tone(['#c0935f', '#b08454', '#c99f6c'][k % 3], k + 40, 0.3), 9200 + k % 9)); }
   for (let k = 0; k < 3; k++) [-0.58, 0.58].forEach((dz, j) => { q = new T.CylinderGeometry(0.075, 0.085, 1.4, 7); q.translate(-0.55 - k * 1.05, -0.25 + (k === 2 ? 0.3 : 0), dz); L.push(fac(q, (cx, cy) => shadeY(PAL.trunk, cy, -1, 0.6, k + j, 0.4), 9220 + k * 2 + j)); });
-  q = new T.TorusGeometry(0.1, 0.03, 5, 10); q.rotateX(Math.PI / 2); q.translate(-len + 0.25, 0.47, -0.58); L.push(fac(q.toNonIndexed(), () => new T.Color('#e6d3a8'), 9230));
+  q = new T.TorusGeometry(0.1, 0.03, 5, 10); q.rotateX(Math.PI / 2); q.translate(-len + 0.25, 0.47, -0.58); L.push(fac(q.toNonIndexed(), () => new T.Color('#e6d3a8'), 9230)); islandTag(L,L.length-1,'rope');
   /* the crane: a post, an arm out over the berth, a rope and a hook */
   q = new T.CylinderGeometry(0.07, 0.09, 1.7, 7); q.translate(-len + 0.55, 0.95, 0.5); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0, 1.8, 3, 0.4), 9231));
   q = new T.BoxGeometry(1.15, 0.08, 0.08); q.translate(-len + 0.1, 1.76, 0.5); L.push(fac(q, () => new T.Color('#8a5f3c'), 9232));
   q = new T.BoxGeometry(0.06, 0.62, 0.06); q.rotateZ(0.75); q.translate(-len + 0.34, 1.52, 0.5); L.push(fac(q, () => new T.Color('#7a4e2c'), 9233));
-  q = new T.CylinderGeometry(0.012, 0.012, 0.5, 4); q.translate(-len - 0.4, 1.5, 0.5); L.push(fac(q, () => new T.Color('#e6d3a8'), 9234));
-  q = new T.TorusGeometry(0.06, 0.018, 4, 8, 4.4); q.translate(-len - 0.4, 1.2, 0.5); L.push(fac(q.toNonIndexed(), () => new T.Color('#5d6670'), 9235));
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  q = new T.CylinderGeometry(0.012, 0.012, 0.5, 4); q.translate(-len - 0.4, 1.5, 0.5); L.push(fac(q, () => new T.Color('#e6d3a8'), 9234)); islandTag(L,L.length-1,'rope');
+  q = new T.TorusGeometry(0.06, 0.018, 4, 8, 4.4); q.translate(-len - 0.4, 1.2, 0.5); L.push(fac(q.toNonIndexed(), () => new T.Color('#5d6670'), 9235)); islandTag(L,L.length-1,'metal');
+  islandMix(L,'boards', g);
   /* a post with the crate picture on the shore: goods come in here */
   const sp = isleSprite(isleBubble('cargo'), 0.85); sp.position.set(CARGO.x0 + 0.35, 1.7, CARGO.z - 0.75); sc.add(sp);
   CG.quay = { g, sp }; CG.lane = laneMake([CARGO.berth].concat(CARGO.lane));

@@ -14,6 +14,7 @@ const islandStudio={
 };
 function islandLightStep(day,outside) {
   if(!islandFinish.lighting && !islandFinish.surfaces) return;
+  if(islandCoats) islandWeather(outside && !gfxLow ? wet : 0, !gfxLow);
   const dusk=smoothstep(.43,.62,dayFrac())*(1.-smoothstep(.88,.97,dayFrac()));
   islandStudio.uKeyDir.value.copy(SUN_OFF).normalize();
   islandStudio.uKeyTint.value.copy(sun.color);
@@ -84,12 +85,57 @@ function islandGrade() {
 
 // Roughness, metalness, normal strength and pigment contrast. Shared UVs
 // and packed relief keep each family to a single reusable texture.
+// Island finishes (Leon, December 2026). Every painted mesh inherits a dry
+// base. Specialist shaders (felt, sea, crystals, etc.) keep their own response.
+const islandCoats = islandFinish.surfaces && new URLSearchParams(location.search).get('finish') !== 'previous';
+const islandPaint = Object.freeze({rough:.84,metal:0,depth:.25,contrast:.55,absorb:.08,gloss:.12,grain:1,scale:1});
+const islandProfile = (base,values)=>Object.freeze({...base,...values});
 const islandFinishes={
-  cloth:{rough:.91,metal:0,depth:.39,contrast:.68},
-  wood:{rough:.63,metal:0,depth:.57,contrast:1.75},
-  metal:{rough:.28,metal:.67,depth:.32,contrast:.64},
-  stone:{rough:.8,metal:0,depth:.61,contrast:1.32}
+  cloth:islandProfile(islandPaint,{rough:.91,depth:.39,contrast:.68,grain:2,absorb:.23,gloss:.06}),
+  wood:islandProfile(islandPaint,{rough:.63,depth:.57,contrast:1.75,grain:0,absorb:.22,gloss:.24}),
+  metal:islandProfile(islandPaint,{rough:.28,metal:.67,depth:.32,contrast:.64,grain:3,absorb:.02,gloss:.09}),
+  stone:islandProfile(islandPaint,{rough:.8,depth:.61,contrast:1.32,grain:1,absorb:.26,gloss:.46})
 };
+const islandProfiles={...islandFinishes,paint:islandPaint,
+  bark:islandProfile(islandFinishes.wood,{rough:.86,depth:.84,scale:.71,gloss:.19}),
+  boards:islandProfile(islandFinishes.wood,{rough:.52,contrast:1.12,depth:.38}),
+  shingle:islandProfile(islandFinishes.wood,{rough:.74,scale:1.54,absorb:.16}),
+  rope:islandProfile(islandFinishes.cloth,{depth:.65,scale:1.9}),
+  clay:islandProfile(islandFinishes.stone,{rough:.94,depth:.28,contrast:.62,gloss:.32}),
+  ore:islandProfile(islandFinishes.stone,{rough:.49,metal:.31}),
+  brass:islandProfile(islandFinishes.metal,{rough:.23,metal:.76}),
+  leaf:islandProfile(islandPaint,{rough:.67,depth:.12,contrast:.29,gloss:.34}),
+  fruit:islandProfile(islandPaint,{rough:.41,depth:.08,contrast:.16,gloss:.15}),
+  glaze:islandProfile(islandPaint,{rough:.22,depth:.035,contrast:.09,gloss:.04})
+};
+const islandFilm={value:new T.Vector2(0,1)};
+if(islandCoats) {
+  MAT.roughness=islandPaint.rough;
+  MAT.userData.islandFinish='paint';
+}
+const islandScatterMats=[];
+function islandScatterFinish(name) {
+  if(!islandCoats) return MAT;
+  for(const entry of islandScatterMats) if(entry.name===name) return entry.m;
+  const m=MAT.clone(), p=islandProfiles[name];
+  m.userData.islandFinish=name; m.roughness=p.rough; m.metalness=p.metal;
+  islandScatterMats.push({m,p,name});
+  return m;
+}
+function islandWeather(amount,detail) {
+  // The same wetness accumulator as the ground, including drying between showers.
+  islandFilm.value.set(amount,+detail);
+  MAT.roughness=islandPaint.rough-amount*islandPaint.gloss;
+  for(let i=0;i<islandScatterMats.length;i++) {
+    const {m,p}=islandScatterMats[i];
+    m.roughness=p.rough-amount*p.gloss;
+    m.color.setScalar(1-amount*p.absorb);
+  }
+}
+function islandPatch(src,token,body) {
+  if(!src.includes(token)) throw Error('Island material missing '+token);
+  return src.replace(token,body);
+}
 function islandSurfaceFinish(m,kind) {
   const profile=islandFinishes[kind], base=m.onBeforeCompile;
   m.roughness=profile.rough; m.metalness=profile.metal;
@@ -97,13 +143,20 @@ function islandSurfaceFinish(m,kind) {
   m.customProgramCacheKey=()=> 'island-finish-'+kind;
   m.onBeforeCompile=sh=>{
     base(sh);
-    sh.fragmentShader=sh.fragmentShader.replace(
+    sh.fragmentShader=islandPatch(sh.fragmentShader,
       'diffuseColor.rgb *= 1.0 + (roughness - tooth)*.82;',`
       float relief=(roughness-tooth)*${profile.contrast.toFixed(2)};
       diffuseColor.rgb*=1.+relief;
       ${kind==='wood' ? 'diffuseColor.rgb*=vec3(1.05,.94,.82)+relief*vec3(.0,.21,.38);' : ''}
       ${kind==='stone' ? 'diffuseColor.rgb*=mix(vec3(.86,.92,1.02),vec3(1.09,1.03,.94),smoothstep(-.12,.14,relief));' : ''}
-      `).replace('#include <aomap_fragment>',`
+      `);
+    if(islandCoats) {
+      sh.uniforms.uFinishFilm=islandFilm;
+      sh.fragmentShader='uniform vec2 uFinishFilm;\n'+islandPatch(sh.fragmentShader,'roughnessFactor = tooth;',`
+        roughnessFactor=max(.14,tooth-uFinishFilm.x*${profile.gloss.toFixed(2)});
+        diffuseColor.rgb*=1.-uFinishFilm.x*${profile.absorb.toFixed(2)};`);
+    }
+    sh.fragmentShader=islandPatch(sh.fragmentShader,'#include <aomap_fragment>',`
         #include <aomap_fragment>
         float edge=1.-abs(dot(normal,normalize(vViewPosition)));
         ${kind==='cloth' ? 'reflectedLight.indirectDiffuse+=sqrt(max(diffuseColor.rgb,vec3(0.)))*edge*edge*(.045+.21*uIslandLight.x);' : ''}

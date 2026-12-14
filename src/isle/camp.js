@@ -82,11 +82,12 @@ function campLeanTo(t) {
     q = new T.CylinderGeometry(0.025, 0.03, 0.26, 5); q.rotateZ(k ? -0.5 : 0.5); q.translate(x + (k ? 0.05 : -0.05), 1.12, -0.05); L.push(fac(q, '#7a5230', 3402 + k)); }); /* the fork */
   q = new T.CylinderGeometry(0.04, 0.04, 1.7, 6); q.rotateZ(Math.PI / 2); q.translate(0, 1.03, -0.05); L.push(fac(q, '#8a5f3c', 3404)); /* the ridge pole */
   for (let k = 0; k < 8; k++) { const x = -0.66 + k * 0.19 + (hash(k, 3405) - 0.5) * 0.04; q = new T.CylinderGeometry(0.03, 0.04, 1.4, 5); q.rotateX(a); q.translate(x, 0.52, -0.5); L.push(fac(q, (cx, cy, cz, i) => tone(k % 2 ? '#8a6038' : '#9b6d41', k, 0.3), 3406 + k)); }
+  const covering=L.length;
   for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) { const k = r * 4 + c, u = (r + 0.5) / 4; q = new T.BoxGeometry(0.46, 0.035, 0.42); q.rotateY((hash(k, 3420) - 0.5) * 0.35); q.rotateX(a); q.translate(-0.57 + c * 0.38 + (r % 2) * 0.08, 0.06 + u * 0.98 + 0.05, -0.92 + u * 0.9 - 0.04);
     L.push(fac(q, (cx, cy, cz, i) => tone(['#5d8a3a', '#6f9a42', '#4f7d34', '#7da64a'][(k + r) % 4], i, 0.3), 3422 + k)); } /* the leaf thatch, in overlapping rows like shingles */
   q = new T.BoxGeometry(1.2, 0.03, 0.7); q.translate(0, 0.015, -0.42); L.push(fac(q, (cx, cy, cz, i) => tone('#8fb35a', i, 0.3), 3440)); /* a bed of leaves */
   q = new T.CylinderGeometry(0.09, 0.09, 0.46, 10); q.rotateZ(Math.PI / 2); q.translate(-0.25, 0.11, -0.45); L.push(fac(q, (cx, cy, cz, i) => shadeY(Math.floor((cx + 1) / 0.07) % 2 ? '#5b88b8' : '#f4f8fb', cy, 0, 0.2, i, 0.3), 3441)); /* the bedroll */
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, t);
+  islandMix(islandTag(L,covering,'leaf'),'wood',t);
 }
 
 /* ---- pictures: the lean-to, the storage yard, the kennel ---- */
@@ -185,11 +186,11 @@ function campStumpMesh() {
   q = new T.CylinderGeometry(0.34, 0.42, 0.42, 12); q.translate(0, 0.21, 0); L.push(fac(q, (cx, cy, cz, i) => shadeY('#8a5f3c', cy, 0, 0.42, i, 0.4), 3460));
   q = new T.CylinderGeometry(0.3, 0.3, 0.014, 12); q.translate(0, 0.425, 0); L.push(fac(q, '#e7c48f', 3461)); q = new T.CylinderGeometry(0.14, 0.14, 0.016, 10); q.translate(0.02, 0.428, 0.01); L.push(fac(q, '#d3a66c', 3462));
   [0, 1.6, 3.4, 4.8].forEach((a, k) => { q = new T.CylinderGeometry(0.04, 0.1, 0.36, 5); q.translate(0, 0.18, 0); q.rotateZ(-0.95); q.rotateY(a); q.translate(Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.28); L.push(fac(q, '#7a5230', 3463 + k)); }); /* roots */
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
+  islandMix(L,'bark', g);
   const ax = new T.Group(); ax.position.set(0.05, 0.42, 0); ax.rotation.z = 0.45; g.add(ax); const A = [];
   q = new T.CylinderGeometry(0.025, 0.03, 0.55, 6); q.translate(0, 0.27, 0); A.push(fac(q, '#a8774f', 3470));
   q = new T.BoxGeometry(0.2, 0.12, 0.04); q.translate(0.06, 0.02, 0); A.push(fac(q, '#9aa3a8', 3471)); /* a stone head, lashed on */
   q = new T.TorusGeometry(0.035, 0.012, 4, 8); q.rotateX(Math.PI / 2); q.translate(0, 0.06, 0); A.push(fac(q, '#c9a66b', 3472));
-  merged(A.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, ax); ax.visible = bldLv('stump') >= 1; CAMP.axe = ax;
+  islandTag(A,1,'stone'); islandTag(A,2,'rope'); islandMix(A,'wood',ax); ax.visible = bldLv('stump') >= 1; CAMP.axe = ax;
   lookFoot(g.position.x, g.position.z, 0.5); LOOK.solid.push([g.position.x, g.position.z, 0.42]);
 }

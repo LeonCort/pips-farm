@@ -14,7 +14,7 @@ function coralStones(g, L) {
   if (!CORAL_STONE.length) for (let k = 0; k < 3; k++) { const q = new T.CylinderGeometry(0.47, 0.54, 0.62, 9); jit(q, 0.03, 6100 + k); q.translate(0, -0.27, 0);
     CORAL_STONE.push(fac(q, (cx, cy, cz, f) => (cy > 0.02 ? tone(f % 4 === 0 ? '#f0b9a8' : '#e9dcc0', f + k, 0.4) : shadeY('#b9a98c', cy, -0.6, 0, f, 0.4)), 6100 + k)); }
   const planks = [], n = Math.ceil(L / 0.6);
-  for (let k = 0; k < n; k++) { const m = new T.Mesh(CORAL_STONE[k % 3], MAT); m.position.set((k % 2 ? 0.3 : -0.3) + (hash(k, 6103) - 0.5) * 0.1, 0, 0.3 + k * 0.6); m.rotation.y = hash(k, 6104) * 6.28; m.receiveShadow = true; m.castShadow = true; g.add(m); planks.push(m); }
+  for (let k = 0; k < n; k++) { const m = islandPiece(CORAL_STONE[k % 3],'stone'); m.position.set((k % 2 ? 0.3 : -0.3) + (hash(k, 6103) - 0.5) * 0.1, 0, 0.3 + k * 0.6); m.rotation.y = hash(k, 6104) * 6.28; m.receiveShadow = true; m.castShadow = true; g.add(m); planks.push(m); }
   const rails = new T.Group(); g.add(rails); return { g, planks, rails };
 }
 function coralFill(A, fresh) {

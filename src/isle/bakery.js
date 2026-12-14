@@ -89,16 +89,21 @@ function ovenBuild(anim) {
   kitStone(L, 0.27, 0.5, 0.27, 0.2, 0.98, -0.45, 3910, { ch: 0.085, bl: 0.135, th: 0.07, cols: BR, core: '#5a3a28' }); /* brick chimney */
   q = new T.BoxGeometry(0.34, 0.05, 0.34); q.translate(0.2, 1.5, -0.45); L.push(fac(q, () => new T.Color('#8a806e'), 3960));
   /* a side table under a striped awning, the peel leaning on it, flour sacks and firewood */
+  const tableStart=L.length;
   [0, 1, 2].forEach((k) => { q = new T.BoxGeometry(0.56, 0.05, 0.125); q.translate(-0.97, 0.6, 0.02 + k * 0.13); L.push(fac(q, () => tone(k % 2 ? '#b9824c' : '#a8774f', k, 0.5), 2973 + k)); });
   [[-1.2, -0.02], [-0.74, -0.02], [-1.2, 0.3], [-0.74, 0.3]].forEach(([x, z], k) => { const l = new T.BoxGeometry(0.055, 0.58, 0.055); l.translate(x, 0.29, z); L.push(fac(l, () => new T.Color('#8a6a4e'), 2976 + k)); });
   [[-1.45, -0.25, 1.18], [-1.45, 0.6, 1.18], [-0.7, -0.25, 1.5], [-0.7, 0.6, 1.5]].forEach(([x, z, h], k) => { q = new T.CylinderGeometry(0.028, 0.034, h, 6); q.translate(x, h / 2, z); L.push(fac(q, (cx, cy) => shadeY('#8a5f3c', cy, 0, 1.6, k, 0.4), 3970 + k)); });
+  islandTag(L,tableStart,'wood'); const awning=L.length;
   for (let k = 0; k < 7; k++) { q = new T.BoxGeometry(0.92, 0.022, 0.134); q.rotateZ(0.4); q.translate(-1.075, 1.36, -0.3 + k * 0.137 + 0.067); L.push(fac(q, () => tone(k % 2 ? '#f6ead0' : '#d9573f', k, 0.4), 3980 + k));
     const fr = new T.BoxGeometry(0.022, 0.1, 0.134); fr.translate(-1.5, 1.14, -0.3 + k * 0.137 + 0.067); L.push(fac(fr, () => tone(k % 2 ? '#f6ead0' : '#d9573f', k, 0.4), 3990 + k)); }
+  islandTag(L,awning,'cloth');
   q = new T.CylinderGeometry(0.02, 0.02, 0.9, 5); q.rotateZ(0.35); q.translate(-0.55, 0.45, 0.48); L.push(fac(q, () => new T.Color('#c99158'), 2978));
-  q = new T.BoxGeometry(0.22, 0.02, 0.22); q.rotateZ(0.35); q.translate(-0.72, 0.03, 0.48); L.push(fac(q, () => new T.Color('#c99158'), 2979));
+  q = new T.BoxGeometry(0.22, 0.02, 0.22); q.rotateZ(0.35); q.translate(-0.72, 0.03, 0.48); L.push(fac(q, () => new T.Color('#c99158'), 2979)); islandTag(L,L.length-2,'wood');
   [[-1.05, 0.72, 0.17], [-1.27, 0.66, 0.14]].forEach(([x, z, r], k) => { q = ico(r, 1, 4000 + k, 0.01); q.scale(1, 1.15, 0.85); q.translate(x, r * 1.0, z); L.push(fac(q, (cx, cy, cz, i) => shadeY('#e8dcc0', cy, 0, 0.4, i, 0.3), 4000 + k)); });
+  islandTag(L,L.length-2,'cloth'); const logs=L.length;
   for (let k = 0; k < 5; k++) { const row = k < 3 ? 0 : 1; q = new T.CylinderGeometry(0.075, 0.075, 0.42, 8); q.rotateZ(Math.PI / 2); q.translate(0.98, 0.075 + row * 0.13, -0.5 + (k - row * 3) * 0.155 + row * 0.08); L.push(fac(q, () => tone(k % 2 ? '#a8774f' : '#96683f', k + 3, 0.6), 4010 + k)); }
-  merged(L, MAT, g);
+  islandTag(L,logs,'bark');
+  islandMix(L,'clay', g);
   /* the mouth: dark, with fire */
   const mouth = new T.Mesh(new T.CircleGeometry(0.225, 16, 0, Math.PI), new T.MeshBasicMaterial({ color: '#1f1410' })); mouth.position.set(0, dy, 0.385); g.add(mouth);
   ovenFire = new T.Mesh(new T.CircleGeometry(0.15, 12, 0, Math.PI), new T.MeshBasicMaterial({ color: '#ff8a3a' })); ovenFire.position.set(0, dy, 0.39); g.add(ovenFire);

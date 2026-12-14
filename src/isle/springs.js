@@ -11,7 +11,7 @@ function springMake(x, z) {
   const col = new T.Mesh(new T.CylinderGeometry(0.12, 0.3, 1, 12, 1, true), springMat); col.position.y = 0.5; g.add(col);
   const top = new T.Mesh(new T.SphereGeometry(0.28, 12, 8), springMat); g.add(top);
   const stones = []; for (let k = 0; k < 7; k++) { const a = k / 7 * 6.28, q = ico(0.1 + hash(k, 2) * 0.06, 0, 2600 + k); q.scale(1.2, 0.6, 1); q.translate(Math.cos(a) * 0.9, 0.04, Math.sin(a) * 0.9); stones.push(fac(q, tone('#a9b2bb', k, 0.6), 2600 + k)); }
-  merged(stones.map((q) => (q.index ? q.toNonIndexed() : q)), MAT, g);
+  islandMix(stones,'stone', g);
   g.scale.setScalar(0.01);
   return { x, z, g, pool, rim, col, top, t: 0, life: 28, used: false, h: 0 };
 }

@@ -53,22 +53,25 @@ function tentShape(lv) {
     kitPlanks(L, W, H, D, y0, 1350);
     kitRoof(L, W + 0.42, D + 0.56, y0 + H - 0.05, 0.86, 1360);
     kitStone(masonry, 0.36, 1.0, 0.36, 0.55, 1.3, -0.32, 1500, { ch: 0.14, bl: 0.18, th: 0.08, cols: ['#a99f8c', '#9a917f', '#b5ab98'] });
-    q = new T.BoxGeometry(0.46, 0.07, 0.46); q.translate(0.55, 2.33, -0.32); L.push(fac(q, () => new T.Color('#8a806e'), 1540));
+    q = new T.BoxGeometry(0.46, 0.07, 0.46); q.translate(0.55, 2.33, -0.32); L.push(fac(q, () => new T.Color('#8a806e'), 1540)); islandTag(L,L.length-1,'stone');
     /* the door */
     [-1, 0, 1].forEach((k) => { q = new T.BoxGeometry(0.14, 0.68, 0.04); q.translate(-0.42 + k * 0.146, y0 + 0.36, zf + 0.035); L.push(fac(q, (cx, cy) => shadeY('#8a4a32', cy, 0, 1.2, k, 0.5), 1550 + k)); });
     [[-0.67, 0.37, 0.07, 0.78], [-0.17, 0.37, 0.07, 0.78], [-0.42, 0.76, 0.57, 0.07]].forEach(([x, y, w, h], k) => { q = new T.BoxGeometry(w, h, 0.07); q.translate(x, y0 + y, zf + 0.04); L.push(fac(q, () => tone('#6e4426', k, 0.5), 1555 + k)); });
     [0.18, 0.56].forEach((y, k) => { q = new T.BoxGeometry(0.44, 0.045, 0.02); q.translate(-0.42, y0 + y, zf + 0.062); L.push(fac(q, () => new T.Color('#4a4f57'), 1560 + k)); });
-    q = ico(0.028, 1, 1563); q.translate(-0.28, y0 + 0.36, zf + 0.075); L.push(fac(q, () => new T.Color('#f2c23c'), 1563));
-    q = ico(0.3, 1, 1564, 0.02); q.scale(1, 0.12, 0.7); q.translate(-0.42, 0.03, zf + 0.42); L.push(fac(q, () => new T.Color('#b3b9bf'), 1564)); /* a doorstep stone */
+    q = ico(0.028, 1, 1563); q.translate(-0.28, y0 + 0.36, zf + 0.075); L.push(fac(q, () => new T.Color('#f2c23c'), 1563)); islandTag(L,L.length-1,'brass');
+    q = ico(0.3, 1, 1564, 0.02); q.scale(1, 0.12, 0.7); q.translate(-0.42, 0.03, zf + 0.42); L.push(fac(q, () => new T.Color('#b3b9bf'), 1564)); /* a doorstep stone */ islandTag(L,L.length-1,'stone');
     /* the window: frame, cross, shutters, a flower box */
     [[0.5, 0.78, 0.5, 0.05], [0.5, 0.4, 0.5, 0.05], [0.27, 0.59, 0.05, 0.43], [0.73, 0.59, 0.05, 0.43], [0.5, 0.59, 0.03, 0.36], [0.5, 0.59, 0.42, 0.03]].forEach(([x, y, w, h], k) => { q = new T.BoxGeometry(w, h, 0.05); q.translate(x, y0 + y, zf + 0.04); L.push(fac(q, () => tone('#f4ecd8', k, 0.3), 1570 + k)); });
     [-1, 1].forEach((s) => [0, 1].forEach((k) => { q = new T.BoxGeometry(0.085, 0.4, 0.03); q.translate(0.5 + s * (0.3 + k * 0.09), y0 + 0.59, zf + 0.035); L.push(fac(q, () => tone('#5d8a5a', s + k, 0.6), 1580 + s + k * 3)); }));
     q = new T.BoxGeometry(0.56, 0.1, 0.13); q.translate(0.5, y0 + 0.3, zf + 0.09); L.push(fac(q, () => new T.Color('#8a5f3c'), 1590));
+    const flowers=L.length;
     for (let k = 0; k < 6; k++) { q = ico(0.045, 0, 1591 + k); q.translate(0.28 + k * 0.088, y0 + 0.39 + hash(k, 2) * 0.03, zf + 0.1); L.push(fac(q, () => new T.Color(['#ffffff', '#f6d24a', '#f29ab8', '#e9684a'][k % 4]), 1591 + k));
       q = ico(0.05, 0, 1600 + k); q.translate(0.26 + k * 0.094, y0 + 0.35, zf + 0.09); L.push(fac(q, () => new T.Color('#5d8a3a'), 1600 + k)); }
+    islandTag(L,flowers,'leaf');
     /* a lantern on a bracket by the door */
     q = new T.BoxGeometry(0.03, 0.03, 0.2); q.translate(-0.82, y0 + 0.82, zf + 0.1); L.push(fac(q, () => new T.Color('#3e454d'), 1610));
     q = new T.ConeGeometry(0.07, 0.06, 4); q.rotateY(Math.PI / 4); q.translate(-0.82, y0 + 0.79, zf + 0.18); L.push(fac(q, () => new T.Color('#3e454d'), 1611));
+    islandTag(L,L.length-2,'metal');
     islandMerge(masonry,'stone',t);
     islandMerge(L,'wood',t);
     const w = new T.Mesh(new T.PlaneGeometry(0.42, 0.34), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.5, y0 + 0.59, zf + 0.03); t.add(w);

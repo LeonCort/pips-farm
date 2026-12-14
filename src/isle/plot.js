@@ -44,13 +44,13 @@ function plotFence() {
   const rail = (ax, az, bx, bz) => { const len = Math.hypot(bx - ax, bz - az); [0.35, 0.62].forEach((y) => { q = new T.BoxGeometry(len, 0.06, 0.05); q.rotateY(-Math.atan2(bz - az, bx - ax)); q.translate((ax + bx) / 2, y, (az + bz) / 2); L.push(fac(q, '#a8774f', 3560)); }); };
   const run = (ax, az, bx, bz) => { const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / 1.2)); for (let s = 0; s <= n; s++) post(ax + (bx - ax) * s / n, az + (bz - az) * s / n); rail(ax, az, bx, bz); };
   run(x0, z0, x1, z0); run(x0, z0, x0, z1); run(x0, z1, x1, z1); run(x1, z0, x1, -11.6); run(x1, -10.0, x1, z1); /* the gate gap faces the north wood */
-  const g = new T.Group(); sc.add(g); merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g); PLOT.fence = g;
+  const g = new T.Group(); sc.add(g); islandMix(L,'wood', g); PLOT.fence = g;
 }
 /* ---- the pieces ---- */
 function plotMesh(n) {
   const S = plotS()[n]; if (!S || PLOT.m[n]) return; const [x, z] = PLOT_LOTS[n], g = new T.Group(); g.position.set(x, 0, z); sc.add(g); PLOT.m[n] = g; const L = [], R = []; let q;
-  const soil = () => { q = new T.BoxGeometry(2.0, 0.16, 1.5); q.translate(0, 0.08, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#6b4a3c', i, 0.3), 3600 + n));
-    [-1, 1].forEach((s) => { q = new T.BoxGeometry(2.1, 0.2, 0.08); q.translate(0, 0.1, s * 0.78); L.push(fac(q, '#a8774f', 3610)); q = new T.BoxGeometry(0.08, 0.2, 1.6); q.translate(s * 1.03, 0.1, 0); L.push(fac(q, '#a8774f', 3611)); }); };
+  const soil = () => { q = new T.BoxGeometry(2.0, 0.16, 1.5); q.translate(0, 0.08, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#6b4a3c', i, 0.3), 3600 + n)); islandTag(L,L.length-1,'clay');
+    [-1, 1].forEach((s) => { q = new T.BoxGeometry(2.1, 0.2, 0.08); q.translate(0, 0.1, s * 0.78); L.push(fac(q, '#a8774f', 3610)); q = new T.BoxGeometry(0.08, 0.2, 1.6); q.translate(s * 1.03, 0.1, 0); L.push(fac(q, '#a8774f', 3611)); }); islandTag(L,1,'wood'); };
   if (S.kind === 'bed') { soil(); for (let k = 0; k < 3; k++) { const bx = -0.6 + k * 0.6; q = ico(0.26, 1, 3620 + k, 0.03); q.scale(1, 0.8, 1); q.translate(bx, 0.36, 0); L.push(fac(q, (cx, cy, cz, i) => tone('#5d8a3a', i, 0.35), 3620 + k));
       for (let b = 0; b < 5; b++) { const a = b / 5 * 6.283 + k; q = ico(0.06, 1, 3630 + b); q.translate(bx + Math.cos(a) * 0.2, 0.42 + Math.sin(b * 2.1) * 0.08, Math.sin(a) * 0.2); R.push(fac(q, '#d6406a', 3630 + b)); } } }
   else if (S.kind === 'flowers') { soil(); for (let k = 0; k < 12; k++) { const fx = -0.8 + (k % 4) * 0.53, fz = -0.45 + Math.floor(k / 4) * 0.45; q = new T.CylinderGeometry(0.012, 0.015, 0.4, 4); q.translate(fx, 0.36, fz); L.push(fac(q, '#4f7d34', 3640));
@@ -61,8 +61,8 @@ function plotMesh(n) {
     q = new T.ConeGeometry(0.75, 0.32, 4); q.rotateY(Math.PI / 4); q.translate(0, 1.18, 0); L.push(fac(q, '#b5562f', 3653));
     q = new T.BoxGeometry(0.2, 0.05, 0.05); q.translate(0, 0.42, 0.41); L.push(fac(q, '#3a2414', 3654));
     q = new T.CylinderGeometry(0.14, 0.12, 0.2, 10); q.translate(0.62, 0.1, 0.45); R.push(fac(q, '#f2a13c', 3655)); q = new T.CylinderGeometry(0.15, 0.15, 0.04, 10); q.translate(0.62, 0.21, 0.45); R.push(fac(q, '#fff6e4', 3656)); }
-  merged(L.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, g);
-  const r = new T.Group(); g.add(r); if (R.length) merged(R.map((p) => (p.index ? p.toNonIndexed() : p)), MAT, r); g.userData.ripe = r;
+  islandMix(L,S.kind==='bed'||S.kind==='flowers'?'leaf':'boards', g);
+  const r = new T.Group(); g.add(r); if (R.length) islandMix(R,'fruit', r); g.userData.ripe = r;
   const sp = isleSprite(isleBubble(PLOT_KIND[S.kind].give[0][0]), 0.75); sp.position.set(x, 1.7, z + 0.3); sc.add(sp); PLOT.sp[n] = sp;
   lookFoot(x, z, 1.1, 0.85); LOOK.solid.push([x - 0.5, z, 0.55, 'plot'], [x + 0.5, z, 0.55, 'plot']);
 }

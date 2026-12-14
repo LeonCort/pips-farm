@@ -194,7 +194,7 @@ function slTreeFell(n) {
   /* the water nearest the palm: it falls away from Pip, toward the lagoon */
   let best = null, bd = 9; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.283, x = n.x + Math.cos(a) * 2.0, z = n.z + Math.sin(a) * 2.0; if (slSdf(x, z) > -0.4 || walkSdf(x, z) < 0.45) continue; const d = Math.hypot(x - pip.position.x, z - pip.position.z); if (!best || d > bd) { best = [x, z, a]; bd = d; } }
   if (!best || SLF.logs.length >= 4) return;
-  const m = new T.Mesh(SLF.logGeo || (slFlowBuild(), SLF.logGeo), MAT); m.castShadow = true; m.position.set(best[0], -0.32, best[1]); m.rotation.y = -best[2]; sc.add(m);
+  const m = islandPiece(SLF.logGeo || (slFlowBuild(), SLF.logGeo),'bark'); m.castShadow = true; m.position.set(best[0], -0.32, best[1]); m.rotation.y = -best[2]; sc.add(m);
   SLF.logs.push({ m, vx: Math.cos(best[2]) * 0.6, vz: Math.sin(best[2]) * 0.6, t: 0 }); splash(best[0], -0.2, best[1], 10); Snd.play('swish', { gain: 0.4, f: 160 });
 }
 function slFlowStep(dt) {
