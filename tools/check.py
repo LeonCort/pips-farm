@@ -40,3 +40,7 @@ subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terrain'], cwd=ROO
 
 print('Running canyon traversal', flush=True)
 subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'canyon'], cwd=ROOT, check=True)
+
+print('Running bridge traversal', flush=True)
+for quality in ('low', 'full', 'ultra'):
+    subprocess.run(['node', 'tests/island-coverage.js', quality, 'bridge'], cwd=ROOT, check=True)

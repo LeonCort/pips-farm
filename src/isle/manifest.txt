@@ -119,5 +119,6 @@ step.js
 ../engine/loop-end.js
 cursor.js
 terrain.js
+terrain-bridge.js
 terrain-lab.js
 start.js

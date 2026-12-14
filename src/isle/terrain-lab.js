@@ -24,10 +24,15 @@ function terrainScene(meadow) {
     const pad=1-smooth(1.5,2.4,Math.hypot(x+1.6,z-8));
     c.copy(green).lerp(lime,.45+.25*Math.sin(x*.71+z*.54)+.18*Math.cos(z*1.2-x*.43));
     c.lerp(dirt,Math.max(path,pad)).lerp(sand,shore).multiplyScalar(.91+.12*n);
-    if(ledge && face(x,z) && e<-2.2) {
+    if(meadow.span && z>-8 && Math.abs(meadow.wall(x,z))<1.12 && path<.25) c.lerp(sand,.38+.18*n);
+    // Expose rock where the outer banks become too steep for walking.
+    const steep=meadow.span && (Math.abs(f.at(x+.32,z)-f.at(x-.32,z))>.68 ||
+      Math.abs(f.at(x,z+.32)-f.at(x,z-.32))>.68);
+    const rock=ledge && (steep || face(x,z)) && e<-2.2;
+    if(rock) {
       c.set('#bb7852').multiplyScalar(.86+.13*Math.sin(pos.getY(i)*5)+.12*n);
     }
-    col.setXYZ(i,c.r,c.g,c.b); layer[i]=ledge && face(x,z) && e<-2.2 ? 3 : shore>.5 ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
+    col.setXYZ(i,c.r,c.g,c.b); layer[i]=rock ? 3 : shore>.5 ? 2 : Math.max(path,pad)>.5 ? 1 : 0;
   }
   geo.setAttribute('color',col); geo.computeVertexNormals();
   // Group by finish without splitting the shared normals or height samples.
@@ -55,6 +60,29 @@ function terrainScene(meadow) {
     const i=parts.length; parts.push(fac(q,color,75+i)); islandTag(parts,i,coat);
   }
   if(ledge) {
+    if(meadow.span) {
+      // Cairns and buttercups repeat along each ramp. Leave a break in the
+      // rocky lip at the bridge and at the jump, without fencing the canyon.
+      for(const side of [-1,1]) {
+        for(let i=0;i<32;i++) {
+          const b=-7.6+i*.57;
+          if(Math.abs(b)<1.55 || (side<0 && Math.abs(b-ledge.z)<1.15)) continue;
+          const a=side*(.56-meadow.wall(side*.001,b)),r=.16+.18*hash(i,55);
+          piece(stoneForm(r,360+i,false).scale(.9,.67,1.3).translate(a,f.at(a,b)-.015,b),
+            i%3?'#ac7556':'#db9869','stone');
+        }
+        for(const [a,b] of [[7,-1.7],[7.24,-5.4],[6.6,-8.7],[2.65,-11.9]]) {
+          const x=a*side,y=f.at(x,b);
+          for(let j=0;j<3;j++)
+            piece(stoneForm(.33-.064*j,500+j,false).scale(1,.49,1).translate(x,y+.08+.24*j,b),'#c3ab85','stone');
+          for(let j=0;j<5;j++) {
+            const u=x+side*(.28+hash(j,57)*.32),v=b+.85*hash(j,78)-.35;
+            piece(new T.SphereGeometry(.103,6,4).scale(1,.76,1).translate(u,f.at(u,v)+.14,v),
+              j%2?'#fff6bb':'#ffb528','petal');
+          }
+        }
+      }
+    }
     // Brass chevrons point into the gorge. A matching ring marks the landing.
     const {x,z,end}=ledge;
     for(const step of [0,-.46]) for(const side of [-1,1]) {
@@ -136,7 +164,9 @@ function terrainLab() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,gfxLow?1:1.5));
   renderer.shadowMap.enabled=!gfxLow; resize();
   islandSharedFinishes();
-  const canyon=terrainMode==='canyon', meadow=canyon?terrainCanyon():terrainMeadow(flat), {scene,ground,light,fill,obstacles}=terrainScene(meadow);
+  const span=terrainMode==='bridge'?terrainBridge():null;
+  const canyon=!!span || terrainMode==='canyon', meadow=canyon?terrainCanyon(span):terrainMeadow(flat), {scene,ground,light,fill,obstacles}=terrainScene(meadow);
+  const crossing=span && span.build(scene);
   const {at}=meadow.field, p=pip.position, pup=dog.g, q=pup.position;
   scene.add(pip,pup); pup.visible=pip.visible=true;
   const goal=new T.Vector3(), focus=new T.Vector3(), dir=new T.Vector3();
@@ -167,6 +197,8 @@ function terrainLab() {
       flight=-1; tail=count=0; landing=false;
       const start=last===0 && params.has('jump')?pad:meadow.points[0];
       p.set(start.x,at(start.x,start.z),start.z);
+      if(span && last===0 && params.has('cross')) p.set(-5.85,at(-5.85,0),0);
+      if(span && last===0 && params.has('below')) p.set(0,at(0,-2),-2);
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
@@ -219,6 +251,13 @@ function terrainLab() {
     if(!fixed) url.searchParams.set('camera',close?'close':'follow');
     return url.href;
   }
+  let tracks=null;
+  const guide=span?control('Visa tasspår','<g fill="currentColor" stroke="none"><ellipse cx="16" cy="21" rx="9" ry="7"/><circle cx="6" cy="13" r="3"/><circle cx="13" cy="7" r="3"/><circle cx="21" cy="8" r="3"/><circle cx="27" cy="15" r="3"/></g>',()=>{
+    if(!tracks) tracks=span.pawTrail(scene,at);
+    else tracks.visible=!tracks.visible;
+    pressed(guide,tracks.visible);
+  }):null;
+  if(guide) {pressed(guide,false);if(params.has('guide')) guide.onclick();}
   function canLeap() {
     return canyon && flight<0 && Math.hypot(p.x-pad.x,p.z-pad.z)<.94 && p.x<=pad.x+.25;
   }
@@ -252,7 +291,13 @@ function terrainLab() {
         const r=canvas.getBoundingClientRect();
         ndc.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
         ray.setFromCamera(ndc,cam);
+        // A floor tap always stays on the lower trail, even through faded planks.
+        const deck=crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0];
         const hit=ray.intersectObject(ground)[0];
+        if(deck && (!hit || deck.distance<hit.distance)) {
+          goal.set(clamp(deck.point.x,-span.end,span.end),0,clamp(deck.point.z,-span.rail,span.rail));
+          pointer=null;return;
+        }
         if(hit && meadow.edge(hit.point.x,hit.point.z)<-.4) goal.copy(hit.point);
       }
       pointer=null;
@@ -303,20 +348,30 @@ function terrainLab() {
     const l=Math.hypot(dx,dz); if(l<.015) return false;
     const dist=Math.min(dt*3.6,l), x=p.x+dx/l*dist,z=p.z+dz/l*dist;
     // Keep speed measured along the hillside. Slide around trunks and the tent.
-    const scale=dist/Math.hypot(dist,at(x,z)-p.y);
+    const support=span && (span.above(p) || (p.y>4 && Math.abs(x)<=span.end && Math.abs(z)<=span.rail))?span.height(x):at(x,z);
+    const scale=dist/Math.hypot(dist,support-p.y);
     let u=p.x+(x-p.x)*scale,v=p.z+(z-p.z)*scale;
     for(const [ox,oz,r] of obstacles) {
       const d=Math.hypot(u-ox,v-oz);
       if(d<r && d>0) {u=ox+(u-ox)*r/d; v=oz+(v-oz)*r/d;}
     }
-    if(canyon && !meadow.clear(p.x,p.z,u,v)) {
+    let surface;
+    if(span) {
+      surface=span.travel(p,u,v,meadow);
+      if(!Number.isFinite(surface)) {
+        surface=span.travel(p,u,p.z,meadow);
+        if(Number.isFinite(surface) && Math.abs(u-p.x)>.0001) v=p.z;
+        else {u=p.x;surface=span.travel(p,u,v,meadow);}
+        if(!Number.isFinite(surface)) {goal.copy(p);return false;}
+      }
+    } else if(canyon && !meadow.clear(p.x,p.z,u,v)) {
       if(meadow.clear(p.x,p.z,p.x,v)) u=p.x;
       else if(meadow.clear(p.x,p.z,u,p.z)) v=p.z;
       else {goal.copy(p);return false;}
     }
     if(meadow.edge(u,v)>-.4 || Math.hypot(u-p.x,v-p.z)<.0001) {goal.copy(p);return false;}
     pip.rotation.y=Math.atan2(u-p.x,v-p.z);
-    p.set(u,at(u,v),v);
+    p.set(u,span?surface:at(u,v),v);
     if(pointer || held.size) goal.copy(p);
     return true;
   }
@@ -341,7 +396,7 @@ function terrainLab() {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || q.y>at(q.x,q.z)+.001)){
+      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && q.y>at(q.x,q.z)+.001))){
         const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
         q.copy(next);tail=(tail+1)%64; count--;
       }
@@ -350,7 +405,13 @@ function terrainLab() {
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
-      m.position.copy(v);m.position.y=at(v.x,v.z)+.022;
+      m.position.copy(v);
+      if(span && span.above(v)) {
+        m.position.y+=.022;
+        dir.set(span.height(v.x-.12)-span.height(v.x+.12),.24,0).normalize();
+        m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
+      }
+      m.position.y=at(v.x,v.z)+.022;
       dir.set(at(v.x-.12,v.z)-at(v.x+.12,v.z),.24,at(v.x,v.z-.12)-at(v.x,v.z+.12)).normalize();
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
@@ -372,7 +433,7 @@ function terrainLab() {
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
-      if(!fixed && !flat) for(let lane=-1;lane<=1;lane++) {
+      if(!fixed && !flat && !(span && span.above(p))) for(let lane=-1;lane<=1;lane++) {
         const x=p.x+lane*.78, y=at(x,p.z);
         for(let dz=.25;dz<=back;dz+=.25) {
           const t=dz/back;
@@ -391,6 +452,7 @@ function terrainLab() {
       cam.lookAt(focus.x,cam.position.y-radius*Math.sin(aim),cam.position.z-radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
+    if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!gfxLow&&!reduced;
     if(shower.visible) {
       for(let i=0;i<drops.length;i+=6) {
@@ -410,6 +472,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held};
+  if(window.__farmTest) window.__farmTest.terrain={tick,scene,meadow,play,home,skyBtn,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
