@@ -23,7 +23,8 @@ function terrainMeadowFinish(blade){
         float tuft=texture2D(uTurf,vPatch*.16+.027*(paint.rg-.5)).r-.502;
         vec3 tint=meadowTint(growth)*(1.-.11*growth);
         tint*=1.+tuft*vec3(.86,.64,.34)*(1.12-.45*growth);
-        diffuseColor.rgb*=tint*(1.+vBreeze*vec3(.32,.19,.055)*(.45+paint.g));
+        float lawn=smoothstep(.01,.17,vColor.g-vColor.r);
+        diffuseColor.rgb*=mix(vec3(1.),tint*(1.+vBreeze*vec3(.32,.19,.055)*(.45+paint.g)),lawn);
       `);
   };
   return m;
@@ -38,7 +39,7 @@ function terrainPlants(scene,meadow){
     for(let i=0;i<count*3 && mesh.count<count;i++){
       const z=hash(i,seed)*17-4;
       const x=meadow.stream.center(z)+(i%2?1:-1)*(meadow.stream.width(z)+.54+5*Math.pow(hash(i,seed+20),2));
-      if(meadow.distance(x,z)<1.07 || meadow.edge(x,z)>-3 || meadow.stream.bank(x,z)<.49) continue;
+      if(meadow.river.approach(x,z) || meadow.distance(x,z)<1.07 || meadow.edge(x,z)>-3 || meadow.stream.bank(x,z)<.49) continue;
       woodlandPlace(mesh,pose,x,meadow.field.at(x,z),z,hash(i,54)*6.28,.68+.69*hash(i,89));
     }
     scene.add(mesh);
@@ -192,9 +193,10 @@ function terrainScene(meadow) {
   if(meadow.river && !gfxLow) terrainPlants(scene,meadow);
   const lush=meadow.river && !gfxLow;
   const verts=[],colors=[],indices=[];
-  for(let i=0;i<(lush?(gfxLv===2?22500:9800):gfxLow?1400:gfxLv===2?7600:4200);i++){
+  for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
     if(stream && stream.bank(x,z)<.15) continue;
+    if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
     if(edge(x,z)>-2.8 || distance(x,z)<.9 || (!meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);

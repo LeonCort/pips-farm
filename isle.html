@@ -862,7 +862,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261214105001">
+<meta name="app-ver" content="20261214105236">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -20518,13 +20518,15 @@ function terrainStream(config=null){
           c.set(config?'#076685':'#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
           // Only transmittance changes at the ford. Keep the stream hue continuous.
           const f=ford(z+.1*Math.sin(a*5+z));
-          depth.setX(k,1-.48*f);
+          // Let the sea take over before the sloped ribbon intersects it.
+          const estuary=smooth(.008,.1,level(z));
+          depth.setX(k,(1-.48*f)*estuary);
         }
         colors.setXYZ(k,c.r,c.g,c.b);
       }
       geo.setAttribute('color',colors);geo.computeVertexNormals();
       const m=islandTint('water',{vertexColors:true,side:T.DoubleSide,transparent:fall,opacity:fall ? .86:1,depthWrite:!fall});
-      if(!fall && shallows.length){
+      if(!fall && config){
         geo.setAttribute('waterOpacity',depth);
         m.transparent=true;
         m.onBeforeCompile=sh=>{
@@ -20645,6 +20647,9 @@ function terrainRiver(params){
     return d;
   }
   function onDeck(x,z){return deck && Math.abs(z-bridgeZ)<=.71 && x>=bridge.left && x<=bridge.right;}
+  function approach(x,z){
+    return deck && Math.abs(z-bridgeZ)<1.23 && x>bridge.left-.28 && x<bridge.right+.28;
+  }
   function surface(x,z){return onDeck(x,z) ? .79:field.at(x,z);}
   function clear(x,z,u,v){
     const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.1));
@@ -20717,7 +20722,7 @@ function terrainRiver(params){
     }
     return islandMix(parts,'wood',scene);
   }
-  const river={kind,broad,bridge,station,mid,left,right,deck,ford,surface,onDeck,buildDeck,dress,sides,kinds,
+  const river={kind,broad,bridge,station,mid,left,right,deck,ford,surface,approach,onDeck,buildDeck,dress,sides,kinds,
     side:Math.max(0,sides.indexOf(params.get('side')))};
   return {river,stream,field,edge,points,distance,clear};
 }
@@ -20746,7 +20751,8 @@ function terrainMeadowFinish(blade){
         float tuft=texture2D(uTurf,vPatch*.16+.027*(paint.rg-.5)).r-.502;
         vec3 tint=meadowTint(growth)*(1.-.11*growth);
         tint*=1.+tuft*vec3(.86,.64,.34)*(1.12-.45*growth);
-        diffuseColor.rgb*=tint*(1.+vBreeze*vec3(.32,.19,.055)*(.45+paint.g));
+        float lawn=smoothstep(.01,.17,vColor.g-vColor.r);
+        diffuseColor.rgb*=mix(vec3(1.),tint*(1.+vBreeze*vec3(.32,.19,.055)*(.45+paint.g)),lawn);
       `);
   };
   return m;
@@ -20761,7 +20767,7 @@ function terrainPlants(scene,meadow){
     for(let i=0;i<count*3 && mesh.count<count;i++){
       const z=hash(i,seed)*17-4;
       const x=meadow.stream.center(z)+(i%2?1:-1)*(meadow.stream.width(z)+.54+5*Math.pow(hash(i,seed+20),2));
-      if(meadow.distance(x,z)<1.07 || meadow.edge(x,z)>-3 || meadow.stream.bank(x,z)<.49) continue;
+      if(meadow.river.approach(x,z) || meadow.distance(x,z)<1.07 || meadow.edge(x,z)>-3 || meadow.stream.bank(x,z)<.49) continue;
       woodlandPlace(mesh,pose,x,meadow.field.at(x,z),z,hash(i,54)*6.28,.68+.69*hash(i,89));
     }
     scene.add(mesh);
@@ -20915,9 +20921,10 @@ function terrainScene(meadow) {
   if(meadow.river && !gfxLow) terrainPlants(scene,meadow);
   const lush=meadow.river && !gfxLow;
   const verts=[],colors=[],indices=[];
-  for(let i=0;i<(lush?(gfxLv===2?22500:9800):gfxLow?1400:gfxLv===2?7600:4200);i++){
+  for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
     const x=hash(i,11)*36-18,z=hash(i,13)*32-16;
     if(stream && stream.bank(x,z)<.15) continue;
+    if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
     if(edge(x,z)>-2.8 || distance(x,z)<.9 || (!meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);

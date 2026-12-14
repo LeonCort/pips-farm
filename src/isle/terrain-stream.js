@@ -103,13 +103,15 @@ function terrainStream(config=null){
           c.set(config?'#076685':'#168eaa').lerp(foam,.12+.53*Math.pow(Math.abs(a),3)+.09*Math.sin(z+4*a));
           // Only transmittance changes at the ford. Keep the stream hue continuous.
           const f=ford(z+.1*Math.sin(a*5+z));
-          depth.setX(k,1-.48*f);
+          // Let the sea take over before the sloped ribbon intersects it.
+          const estuary=smooth(.008,.1,level(z));
+          depth.setX(k,(1-.48*f)*estuary);
         }
         colors.setXYZ(k,c.r,c.g,c.b);
       }
       geo.setAttribute('color',colors);geo.computeVertexNormals();
       const m=islandTint('water',{vertexColors:true,side:T.DoubleSide,transparent:fall,opacity:fall ? .86:1,depthWrite:!fall});
-      if(!fall && shallows.length){
+      if(!fall && config){
         geo.setAttribute('waterOpacity',depth);
         m.transparent=true;
         m.onBeforeCompile=sh=>{

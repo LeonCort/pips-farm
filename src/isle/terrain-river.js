@@ -50,6 +50,9 @@ function terrainRiver(params){
     return d;
   }
   function onDeck(x,z){return deck && Math.abs(z-bridgeZ)<=.71 && x>=bridge.left && x<=bridge.right;}
+  function approach(x,z){
+    return deck && Math.abs(z-bridgeZ)<1.23 && x>bridge.left-.28 && x<bridge.right+.28;
+  }
   function surface(x,z){return onDeck(x,z) ? .79:field.at(x,z);}
   function clear(x,z,u,v){
     const n=Math.max(1,Math.ceil(Math.hypot(u-x,v-z)/.1));
@@ -122,7 +125,7 @@ function terrainRiver(params){
     }
     return islandMix(parts,'wood',scene);
   }
-  const river={kind,broad,bridge,station,mid,left,right,deck,ford,surface,onDeck,buildDeck,dress,sides,kinds,
+  const river={kind,broad,bridge,station,mid,left,right,deck,ford,surface,approach,onDeck,buildDeck,dress,sides,kinds,
     side:Math.max(0,sides.indexOf(params.get('side')))};
   return {river,stream,field,edge,points,distance,clear};
 }
