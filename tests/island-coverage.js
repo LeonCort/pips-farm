@@ -86,7 +86,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -123,7 +123,40 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='rises' ? `
+const test = process.argv[3]==='reach' ? `
+const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
+function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
+assert.equal(terrainLevelY(2),1.5);
+assert.equal(m.open,false);
+assert.equal(m.deck.visible,false);
+assert.equal(fpsCap,60);assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert(Math.abs(m.field.at(1.6,-9)-1.5)<.001);
+assert(Math.abs(m.field.at(1.6,-4.4))<.001);
+assert(m.wall(4,-6.58));
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+for(let x=-13;x<=13;x+=.05){
+ let blocked=false;
+ for(let z=4;z>=-4;z-=.1) if(m.wall(x,z)){blocked=true;break;}
+ assert(blocked);
+}
+lab.goal.set(0,0,-3);advance(160);
+assert(foot.z>2.12 && foot.z<2.3,JSON.stringify(foot));
+lab.home();m.buildButton.onclick();
+assert(m.open && m.deck.visible);
+assert(Number.isNaN(m.travel(new T.Vector3(.84,.5,0),.91,0)));
+assert(Number.isNaN(m.travel(new T.Vector3(2,0,0),2,0)));
+for(const portrait of [true,false]){
+ wrap.clientWidth=portrait?390:844;wrap.clientHeight=portrait?844:390;resize();
+ lab.home();lab.play.onclick();advance(360);
+ assert(Math.hypot(foot.x-3.5,foot.z+9.6,foot.y-1.5)<.12,JSON.stringify(foot));
+ for(const point of [...m.points].reverse()){
+   lab.goal.copy(point);advance(130);
+   assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
+ }
+ lab.skyBtn.onclick();
+}
+console.log('River bridge unlock passed',requestedLevel);
+` : process.argv[3]==='rises' ? `
 const lab=window.__farmTest.terrain,foot=pip.position;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 assert.equal(lab.meadow.layout,'1');

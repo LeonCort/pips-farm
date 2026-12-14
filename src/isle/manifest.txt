@@ -127,5 +127,6 @@ terrain-valley.js
 terrain-sight.js
 terrain-compare.js
 terrain-terraces.js
+terrain-reach.js
 terrain-lab.js
 start.js
