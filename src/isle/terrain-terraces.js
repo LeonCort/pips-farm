@@ -60,7 +60,8 @@ function terrainTerraces(discovery=false,world=null){
   const field=world?terrainField(world.lo,world.lo,320,320,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
   const chamber=(x,z)=>Math.min(Math.hypot((x-2.85)/2.32,(z+5.25)/2.16),
     Math.max(Math.abs(x-2)/.87,Math.abs(z+2.86)/1.78));
-  const below=v=>v.z< -1.32 && v.y<2.6 && chamber(v.x,v.z)<1.02;
+  const passage=(x,z)=>z< -1.32 && chamber(x,z)<1.02;
+  const below=v=>v.y<2.6 && passage(v.x,v.z);
   const floor=(x,z)=>1.68+.32*smooth(1.32,2.94,-z);
   function wall(x,z){
     if(!world && Math.abs(x)>7.64 && Math.abs(z-channel(x))<.84) return true;
@@ -276,7 +277,7 @@ function terrainTerraces(discovery=false,world=null){
     if(steps) steps.tick(p,q,dt);
     clock(time,open);
   }
-  return {terraces:true,hybrid:true,headwater,bank,field,points,edge,distance,paint,wall,travel,below,floor,dress,install,tick,
+  return {terraces:true,hybrid:true,headwater,bank,field,points,edge,distance,paint,wall,travel,below,passage,floor,dress,install,tick,
     get optics(){return optics;},get mouth(){return mouth;},get interior(){return interior;},get pennant(){return pennant;},sea,water};
 }
 
