@@ -74,6 +74,11 @@ function terrainScene(meadow) {
     const pad=meadow.river?0:1-smooth(1.5,2.4,Math.hypot(x+1.6,z-8));
     c.copy(green).lerp(lime,.45+.25*Math.sin(x*.71+z*.54)+.18*Math.cos(z*1.2-x*.43));
     c.lerp(dirt,Math.max(path,pad)).lerp(sand,shore).multiplyScalar(.91+.12*n);
+    if(meadow.hybrid){
+      layer[i]=meadow.paint(c,pos,i,x,z,e,n);
+      col.setXYZ(i,c.r,c.g,c.b);
+      continue;
+    }
     if(meadow.span && z>-8 && Math.abs(meadow.wall(x,z))<1.12 && path<.25) c.lerp(sand,.38+.18*n);
     // Expose rock where the outer banks become too steep for walking.
     const steep=meadow.span && (Math.abs(f.at(x+.32,z)-f.at(x-.32,z))>.68 ||
@@ -218,7 +223,7 @@ function terrainScene(meadow) {
     if(stream && stream.bank(x,z)<.15) continue;
     if(meadow.river && meadow.river.approach(x,z)) continue;
     if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
-    if(edge(x,z)>-2.8 || distance(x,z)<.9 || (!meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
+    if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
     const y=f.at(x,z), h=.09+.19*hash(i,121);
     if(lush){
       const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
@@ -270,7 +275,7 @@ function terrainLab() {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const compare=terrainMode==='compare', canyon=compare || !!span || terrainMode==='canyon' || !!river;
-  let meadow=compare?terrainCompare(params.get('layout')==='tiers'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat));
+  let meadow=compare?terrainCompare(params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat));
   let {scene,ground,light,fill,obstacles,falls,sight}=terrainScene(meadow);
   const valley=meadow.valley, inland=valley && valley.build(scene);
   const crossing=span && span.build(scene), footbridge=river && river.buildDeck(scene);
@@ -412,7 +417,7 @@ function terrainLab() {
   let compareUI=null,blocked=false;
   if(compare){
     nearBtn.style.display='none';
-    const worlds=new Map([[meadow.tiered,{meadow,scene,ground,light,fill,obstacles}]]);
+    const worlds=new Map([[meadow.layout,{meadow,scene,ground,light,fill,obstacles}]]);
     function showBlocked(){
       if(blocked && !meadow.mask){
         meadow.mask=terrainBlockedOverlay(meadow,obstacles);
@@ -424,13 +429,13 @@ function terrainLab() {
       blocked=!blocked;pressed(eye,blocked);showBlocked();
     });
     pressed(eye,false);
-    function switchLayout(tiered){
-      if(tiered===meadow.tiered) return;
-      if(!worlds.has(tiered)){
-        const other=terrainCompare(tiered);
-        worlds.set(tiered,{meadow:other,...terrainScene(other)});
+    function switchLayout(layout){
+      if(layout===meadow.layout) return;
+      if(!worlds.has(layout)){
+        const other=terrainCompare(layout);
+        worlds.set(layout,{meadow:other,...terrainScene(other)});
       }
-      ({meadow,scene,ground,light,fill,obstacles}=worlds.get(tiered));
+      ({meadow,scene,ground,light,fill,obstacles}=worlds.get(layout));
       at=meadow.field.at;
       scene.add(pip,pup,shower,...shadows);
       stopTour();pointer=null;held.clear();tail=count=0;
@@ -451,7 +456,7 @@ function terrainLab() {
       }
       focus.copy(p);goal.copy(p);weather();showBlocked();
     }
-    compareUI=terrainCompareUI(meadow.tiered,switchLayout);
+    compareUI=terrainCompareUI(meadow.layout,switchLayout);
     compareUI.eye=eye;
   }
   if(valley && !params.has('dev')){

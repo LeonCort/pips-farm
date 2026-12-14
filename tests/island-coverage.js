@@ -126,8 +126,17 @@ const src = fs
 const test = process.argv[3]==='compare' ? `
 const lab=window.__farmTest.terrain,foot=pip.position;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
-for(const tiered of [false,true]){
- lab.compareUI.select(tiered);lab.home();
+let reference;
+for(const layout of ['free','tiers','hybrid']){
+ const tiered=layout!=='free';
+ lab.compareUI.select(layout);
+ assert.equal(lab.meadow.layout,layout);
+ if(layout==='tiers') reference=lab.meadow;
+ if(layout==='hybrid'){
+   for(let x=-9;x<=9;x+=.125) for(let z=-13;z<=13;z+=.125)
+     assert.equal(lab.meadow.wall(x,z),reference.wall(x,z));
+   assert(Math.abs(lab.meadow.field.at(-4,9)-reference.field.at(-4,9))>.01);
+ }lab.home();
  assert.equal(lab.meadow.tiered,tiered);
  lab.compareUI.eye.onclick();
  assert(lab.meadow.mask.visible && lab.meadow.mask.geometry.attributes.position.count>0);
@@ -159,11 +168,11 @@ for(const tiered of [false,true]){
    }
  }
 }
-lab.compareUI.select(false);lab.home();
-const compareStart=foot.clone();lab.compareUI.select(true);assert(compareStart.distanceTo(foot)<.001);
-lab.compareUI.select(false);
+lab.compareUI.select('free');lab.home();
+const compareStart=foot.clone();lab.compareUI.select('tiers');assert(compareStart.distanceTo(foot)<.001);
+lab.compareUI.select('free');
 foot.set(-.35,lab.meadow.field.at(-.35,6),6);
-lab.compareUI.select(true);
+lab.compareUI.select('tiers');
 assert(!lab.meadow.wall(foot.x,foot.z));
 console.log('Elevation comparison passed',requestedLevel);
 ` : process.argv[3]==='valley' ? `

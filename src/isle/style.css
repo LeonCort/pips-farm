@@ -43,7 +43,7 @@ body.terrainLab > :not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):
   #terrainControls.riverControls button:nth-child(n) {width:44px}
 }
 #terrainCompare {position:fixed;z-index:20;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:3px;padding:4px;background:var(--camp-ivory);border-radius:28px;box-shadow:var(--camp-edge)}
-#terrainCompare button {background:none;border:none;border-radius:22px;font:700 15px system-ui;color:#654833;padding:11px 16px;touch-action:manipulation}
+#terrainCompare button {background:none;border:none;border-radius:22px;font:700 15px system-ui;color:#654833;padding:11px clamp(7px,2.5vw,16px);touch-action:manipulation}
 #terrainCompare button[aria-pressed=true] {color:white;background:#23776d}
 #terrainCompare .routeGoal {position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);background:#44342ae6;color:#fff4ce;font:650 13px system-ui;border-radius:16px;padding:5px 13px;pointer-events:none}
 @media (max-height:500px){

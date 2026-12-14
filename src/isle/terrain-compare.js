@@ -1,6 +1,7 @@
-// One set of landmarks, two ways to specify where Pip can travel.
+// One set of landmarks, three ways to specify where Pip can travel.
 // The logical levels are relative to the starting meadow. Sea is below it.
-function terrainCompare(tiered){
+function terrainCompare(layout){
+  const hybrid=layout==='hybrid',tiered=hybrid || layout==='tiers';
   const rises=[{x:-1.75,z:6},{x:2,z:0},{x:-1.5,z:-6}];
   const walk=[[0,10],[-1.75,8.35],[-1.75,3.65],[2,2.4],[2,-2.4],[-1.5,-3.65],[-1.5,-8.4],[.65,-9.6]];
   const points=walk.map(([x,z])=>new T.Vector3(x,0,z));
@@ -23,7 +24,11 @@ function terrainCompare(tiered){
       const offset=Math.abs(x-r.x),along=rim(r,x)-z;
       if(tiered){
         const ramp=smooth(-2,2,along),wall=smooth(-.32,.32,along);
-        y+=2*(ramp+(wall-ramp)*smooth(1.13,1.68,offset));
+        // Tuck the turf back around the opening and let the shoulders
+        // spread into the meadow at both ends of the incline.
+        const side=hybrid?smooth(1,1.82,offset):smooth(1.13,1.68,offset);
+        const rise=hybrid?smooth(-.59,.59,along+.09*Math.sin(x*3+r.z)*side):wall;
+        y+=2*(ramp+(rise-ramp)*side);
       }else{
         const run=2.28-smooth(1.14,3.2,offset)*(.97+.42*Math.cos(x*1.26+r.z));
         y+=2*smooth(-run,run,along);
@@ -37,10 +42,16 @@ function terrainCompare(tiered){
       y+=(2-y)*(1-smooth(1.46,2.2,tent(x,z)));
       y+=(4-y)*(1-smooth(1.05,1.48,pond));
     }
+    if(hybrid){
+      // Low rolling ground fades out over paths, tent foundations and water.
+      const relief=.18*Math.sin(.93*x+.52*z)+.12*Math.cos(1.6*z-.6*x);
+      y+=relief*smooth(.85,2.4,distance(x,z))*smooth(1.4,2.25,tent(x,z))*smooth(1.08,1.55,pond)
+        *smooth(.62,1.62,Math.min(...rises.map(r=>Math.abs(z-rim(r,x)))));
+    }
     if(pond<1.04) y=3.12+(y-3.12)*smooth(.62,1.04,pond);
     return y+(-1.65-y)*smooth(-1.3,.55,edge(x,z));
   }
-  const field=terrainField(-22,-22,176,176,.25,sample),at=field.at;
+  const field=hybrid?terrainField(-12,-16,192,256,.125,sample):terrainField(-22,-22,176,176,.25,sample),at=field.at;
   function wall(x,z){
     if(edge(x,z)>-1.4 || lake(x,z)<1.07) return true;
     if(!tiered){
@@ -58,6 +69,57 @@ function terrainCompare(tiered){
     for(let i=1;i<=n;i++) if(wall(x+(u-x)*i/n,z+(v-z)*i/n)) return false;
     return true;
   }
+  // Paint exposed soil on the terrain itself. Only the blocked face can
+  // project outwards, leaving foot positions and the grassy crest intact.
+  const trail=new T.Color('#c39053'),moss=new T.Color('#679535'),sand=new T.Color('#e3bd83');
+  function paint(c,pos,i,x,z,e,n){
+    const y=pos.getY(i),d=distance(x,z);
+    const r=rises[clamp(Math.round((6-z)/6),0,2)];
+    const along=z-rim(r,x),side=Math.abs(x-r.x);
+    const worn=1-smooth(.34,.83,d+.065*Math.sin(4*z+2*x)+.07*n);
+    const shore=smooth(-2.2,-1.28,e);
+    c.set('#66a440').lerp(moss,.45+.25*Math.sin(x*1.35+z)+.2*Math.cos(z*2.15-x*.8))
+      .lerp(trail,worn).lerp(sand,shore).multiplyScalar(.89+.14*n+.09*Math.sin(x*1.5+z*.55));
+    if(lake(x,z)<1.07) {c.set('#527f70');return 3;}
+    if(e< -1.32 && Math.abs(along)<1.96 && side>1){
+      const h=(y-(6-r.z)/3)*.5;
+      const exposed=smooth(.008,.11,h)*(1-smooth(.82,.94,h))*smooth(1.04,1.47,side);
+      const rib=Math.sin(6*x+.67*Math.sin(3*x)+r.z);
+      if(exposed>0){
+        const clay=new T.Color('#985333').lerp(sand,.54*smooth(.02,.72,h));
+        clay.multiplyScalar((.89+.08*rib+.06*Math.sin(11*x+h)+.07*n)
+          *(1-.29*smooth(.69,.85,h))*(1-.12*(1-smooth(.29,.34,h+.03*rib))));
+        c.lerp(clay,exposed);
+      }
+      if(side>1.6 && Math.abs(along)<.63){
+        const lip=smooth(.68,.92,h)*(1-smooth(.92,1,h));
+        pos.setZ(i,z+(.17*lip+.036*rib*exposed)*smooth(1.6,2.2,side));
+      }
+      c.multiplyScalar(1-.27*(1-smooth(.39,1.16,Math.abs(along)))*smooth(1.15,1.8,side));
+      if(exposed>.42) return 3;
+    }
+    return shore>.5?2:worn>.5?1:0;
+  }
+  function borders(scene){
+    const pose=new T.Object3D();
+    for(const [name,coat] of [['flower','petal'],['fern','leaf'],['moss','moss'],['clover','leaf']]){
+      const count=gfxLow?24:gfxLv===2?128:68;
+      const mesh=new T.InstancedMesh(woodlandPlant(name),islandScatterFinish(coat,T.DoubleSide),count);
+      mesh.name='Hillside '+name;mesh.count=0;mesh.receiveShadow=true;mesh.frustumCulled=false;
+      const seed=name.charCodeAt(1)+name.length;
+      for(let i=0;i<4*count && mesh.count<count;i++){
+        const r=rises[i%3],sign=i%2?1:-1;
+        const shoulder=i%5===0;
+        const x=shoulder?r.x+sign*(1.13+.48*hash(i,seed)):hash(i,seed)*16-8;
+        const z=shoulder?r.z+(i%4<2?1:-1)*(1.55+.58*hash(i,7)):
+          rim(r,x)+(i%4<2?1:-1)*(.57+1.6*Math.pow(hash(i,seed+20),3));
+        if(edge(x,z)>-2 || distance(x,z)<.94 || lake(x,z)<1.15 || tent(x,z)<1.48) continue;
+        if(!shoulder && wall(x,z) && Math.abs(x-r.x)<1.82) continue;
+        woodlandPlace(mesh,pose,x,at(x,z)-.02,z,i*2.4,.74+.58*hash(i,89));
+      }
+      scene.add(mesh);
+    }
+  }
   function dress(scene,piece,place){
     const t=new T.Group();propTent(t,1.25,.84,1.8,true);place(t,-4.35,3.1,1.4).rotation.y=.39;
     const pond=new T.Mesh(new T.CircleGeometry(1,56).rotateX(-Math.PI/2).scale(1.86,1,1.33),
@@ -72,8 +134,9 @@ function terrainCompare(tiered){
       const tree=propTree(i%3?'pine':'tree',610+i,1);
       tree.scale.setScalar(.68+.28*hash(i,65));place(tree,x,z,.59).rotation.y=i*1.92;
     });
+    if(hybrid) borders(scene);
     for(const r of rises){
-      if(tiered){
+      if(tiered && !hybrid){
         // Keep a continuous turf lip over exposed strata. The opening at each
         // ramp is cut from the same rim as the collision boundary.
         const base=2*rises.indexOf(r);
@@ -100,10 +163,11 @@ function terrainCompare(tiered){
         const x=-8+j*.66+.24*hash(j,r.z),z=rim(r,x);
         if(Math.abs(x-r.x)<1.86 || edge(x,z)>-1.82 || !wall(x,z)) continue;
         if(tiered && hash(j,43+r.z)<.67) continue;
-        const size=.21+.29*hash(j,16+r.z),front=z+(tiered?.44:.24);
+        const size=.21+.29*hash(j,16+r.z),front=z+(hybrid?.61:tiered?.44:.24);
         piece(stoneForm(size,310+j,false).scale(1.32,tiered?.67:1.55,.91)
           .translate(x,at(x,front),front),j%2?'#a88366':'#95715a','stone');
       }
+      if(hybrid) continue;
       for(const sign of [-1,1]) for(const dir of [-1,1]){
         const x=r.x+sign*1.27,z=r.z+dir*2.08,y=at(x,z);
         for(let k=0;k<3;k++) piece(stoneForm(.245-.05*k,641+k,false).scale(1,.53,1)
@@ -122,22 +186,23 @@ function terrainCompare(tiered){
     }
     piece(flag,'#f34d2b','cloth');
   }
-  return {comparison:true,tiered,field,points,edge,distance,clear,wall,dress};
+  return {comparison:true,layout,hybrid,paint,tiered,field,points,edge,distance,clear,wall,dress};
 }
 
-// Keep the A/B controls out of the game menu and all persistent preferences.
+// Keep the comparison controls out of the game menu and all persistent preferences.
 function terrainCompareUI(initial,switchLayout){
   const panel=document.createElement('div'),target=document.createElement('div');
   panel.id='terrainCompare';target.className='routeGoal';
-  const tabs=[false,true].map(tiered=>{
+  const layouts=['free','tiers','hybrid'];
+  const tabs=layouts.map((layout,i)=>{
     const button=document.createElement('button');
-    button.type='button';button.textContent=tiered?'B · Nivåer':'A · Fri terräng';
-    button.onclick=()=>select(tiered);
+    button.type='button';button.textContent=['A · Fri','B · Nivåer','C · Natur'][i];
+    button.onclick=()=>select(layout);
     panel.appendChild(button);return button;
   });
-  function select(tiered){
-    switchLayout(tiered);
-    tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(!!i===tiered)));
+  function select(layout){
+    switchLayout(layout);
+    tabs.forEach((b,i)=>b.setAttribute('aria-pressed',String(layouts[i]===layout)));
   }
   panel.appendChild(target);document.body.appendChild(panel);select(initial);
   function update(p,blocked){
