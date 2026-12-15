@@ -608,7 +608,7 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
     return night;
   }
-  return {apply,frame,get name(){return stops[index][0];},
+  return {apply,frame,rewind(){state.clock=stops[index][2]*DAY;},get name(){return stops[index][0];},
     get label(){
       const f=dayFrac();
       return stops[f<.075?3:f<.53?0:f<.68?1:2][1];
@@ -788,6 +788,7 @@ function terrainLab() {
   }
   home();
   const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate):null;
+  if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
     snxKeep(pip);snxKeep(pup);
@@ -820,7 +821,7 @@ function terrainLab() {
   control('Till lägret','<path d="M3 26L18 5M29 26L14 5M4 25H28M12 25L16 17L20 25"/>',()=>{home();pressed(play,false);});
   const play=control('Följ stigen','<path d="M10 6L25 16L10 26Z" fill="currentColor"/>',()=>{
     if(tour>=0) { tour=-1; goal.copy(p); if(district) district.reset(); }
-    else { if(district){wide=false;pressed(view,false);} home(); tour=1; }
+    else { if(district){wide=false;pressed(view,false);if(!timeHold) atmosphere.rewind();} home(); tour=1; }
     pressed(play,tour>=0);
   });
   const nearBtn=control('Nära Pip','<circle cx="13" cy="13" r="8"/><path d="M19 19L27 27M9 13H17M13 9V17"/>',()=>{
@@ -830,6 +831,8 @@ function terrainLab() {
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
   if(district){
+    const toggleShadow=district.caster.onclick;
+    district.caster.onclick=()=>{stopTour();goal.copy(p);toggleShadow();};
     const toggleDetail=district.detail.onclick;
     district.detail.onclick=()=>{stopTour();goal.copy(p);toggleDetail();};
     district.buttons.forEach((b,i)=>b.onclick=()=>{
@@ -857,7 +860,10 @@ function terrainLab() {
       timeBtn.setAttribute('aria-label','Byt tid på dygnet, nu '+atmosphere.label);
     };
     updateTimeLabel=label;
-    timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();label();});
+    timeBtn=control('Byt tid på dygnet','',()=>{
+      const resume=district && !timeHold;
+      atmosphere.next();if(resume) timeHold=false;label();
+    });
     timeBtn.className='terrainTime';label();
     document.body.classList.add('terrainSky');
     const dev=document.createElement('button');
@@ -1048,6 +1054,10 @@ function terrainLab() {
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
   function drawScene(){
+    if(district) return district.shadow.draw(drawWorld);
+    drawWorld();
+  }
+  function drawWorld(){
     if(atmosphere) fxCompose(scene,light,focus);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }

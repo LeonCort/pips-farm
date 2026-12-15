@@ -36,6 +36,82 @@ function villagePlan(){
   return {lots,route,path,inside,count:Number(raw)};
 }
 
+// Depth-only outline shared by distant lots. Preserve the chimney, curved
+// eaves and gable overhangs. The visible roof and snow never use this mesh.
+function villageCaster(winter){
+  const parts=[box(4.1,2.85,3.32).translate(0,1.25,0),
+    box(.63,1.57,.68).translate(1.26,4.14,-.81),
+    box(.76,winter?.29:.16,.79).translate(1.26,winter?4.94:4.86,-.81),
+    box(1.58,.36,.95).translate(0,.18,2.08)];
+  const y=x=>4.55-1.08*x+.095*x*x;
+  const gable=new T.Shape();
+  gable.moveTo(-2,2.55);gable.lineTo(-2,2.77);gable.lineTo(0,4.55);
+  gable.lineTo(2,2.77);gable.lineTo(2,2.55);gable.closePath();
+  parts.push(new T.ExtrudeGeometry(gable,{depth:3.26,bevelEnabled:false}).translate(0,0,-1.63));
+  for(const s of [-1,1]) for(let i=0;i<4;i++){
+    const step=2.57/4,a=i*step,b=a+step,dy=y(b)-y(a);
+    parts.push(box(Math.hypot(step,dy)+.1,winter?.53:.35,4.4,1,1,3)
+      .rotateZ(s*Math.atan2(dy,step)).translate(s*(a+b)/2,(y(a)+y(b))/2+(winter?.17:.09),0));
+  }
+  parts.push(box(.31,.28,4.46,1,1,3).translate(0,winter?4.89:4.8,0));
+  return mergeGeos(parts);
+}
+
+// Three r128 builds its colour list before drawing shadows. Scope the
+// depth-only instances and counters to the village's shadow pass, restoring
+// the renderer even if a draw fails. Never pause or cache the shadow map.
+function villageShadowPass(scene,models){
+  const stats={calls:0,tris:0,passes:0};
+  const geometry=gfxLow?[]:[villageCaster(false)];
+  const batch=gfxLow?null:new T.InstancedMesh(geometry[0],new T.MeshBasicMaterial(),models.length);
+  if(batch){
+    batch.count=0;batch.visible=false;batch.castShadow=true;batch.frustumCulled=false;
+    scene.add(batch);
+  }
+  // Twelve stationary lots. Upload matrices only when the set changes.
+  let previousMask=-1;
+  function sync(enabled){
+    if(!batch) return;
+    let mask=0;
+    for(let i=0;i<models.length;i++){
+      const h=models[i].model,proxy=enabled && h.root.visible && h.distant.visible;
+      h.distant.castShadow=h.cap.castShadow=h.panes.castShadow=!proxy;
+      if(proxy) mask|=1<<i;
+    }
+    const idx=+(season==='winter');
+    if(!geometry[idx]) geometry[idx]=villageCaster(true);
+    batch.geometry=geometry[idx];
+    if(previousMask===mask) return;
+    previousMask=mask;batch.count=0;
+    for(let i=0;i<models.length;i++) if(mask & (1<<i)){
+      const root=models[i].model.root;
+      root.updateMatrix();
+      batch.setMatrixAt(batch.count++,root.matrix);
+    }
+    batch.instanceMatrix.needsUpdate=true;
+  }
+  let original;
+  function shadow(lights,world,camera){
+    if(world!==scene || !lights.length) return original.call(this,lights,world,camera);
+    const info=renderer.info.render,calls=info.calls,tris=info.triangles;
+    batch.visible=batch.count>0;
+    try {return original.call(this,lights,world,camera);}
+    finally {
+      batch.visible=false;
+      stats.calls+=info.calls-calls;stats.tris+=info.triangles-tris;
+      if(info.calls>calls) stats.passes++;
+    }
+  }
+  function draw(render){
+    stats.calls=stats.tris=stats.passes=0;
+    const map=renderer.shadowMap;
+    if(!batch || !map.enabled || !map.render) return render();
+    original=map.render;map.render=shadow;
+    try {return render();} finally {map.render=original;}
+  }
+  return {draw,sync,stats,batch};
+}
+
 function villageBuild(plan,scene,m,blocks){
   const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
   const decor=[];
@@ -107,7 +183,17 @@ function villageBuild(plan,scene,m,blocks){
     controls.appendChild(b);buttons.push(b);
   }
   const detail=document.createElement('button');
-  let automatic=new URLSearchParams(location.search).get('lod')!=='0';
+  const params=new URLSearchParams(location.search),shadow=villageShadowPass(scene,models);
+  let automatic=params.get('lod')!=='0',simple=params.get('caster')!=='full';
+  const caster=document.createElement('button');
+  caster.style.cssText='border:0;border-radius:22px;padding:0 7px;background:#fff8df;color:#432b18;font:700 12px system-ui;touch-action:manipulation';
+  function shadowLabel(){
+    caster.textContent=simple?'S↓':'S1:1';
+    caster.title=simple?'Förenklade skuggor':'Detaljerade skuggor';
+    caster.setAttribute('aria-label','Förenklade skuggor');
+    caster.setAttribute('aria-pressed',String(simple));
+  }
+  caster.onclick=()=>{simple=!simple;shadowLabel();reset();};
   detail.style.cssText='border:0;border-radius:22px;padding:0 10px;background:#fff8df;color:#432b18;font:700 14px system-ui;touch-action:manipulation';
   function label(){
     detail.textContent=automatic?'Auto':'Full';
@@ -115,9 +201,11 @@ function villageBuild(plan,scene,m,blocks){
     detail.setAttribute('aria-pressed',String(automatic));
   }
   label();controls.appendChild(detail);
+  if(!gfxLow){shadowLabel();controls.appendChild(caster);}
   detail.onclick=()=>{automatic=!automatic;label();reset();};
   const times=new Float32Array(4096);
   let count=0,last=0,start=0,frames=0,draws=0,tris=0,walking=false,finished=false;
+  let depthCalls=0,depthTris=0,passes=0;
   function reset(){
     last=start=frames=draws=tris=0;walking=finished=false;out.textContent='';
   }
@@ -147,17 +235,23 @@ function villageBuild(plan,scene,m,blocks){
       if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
+    shadow.sync(simple && automatic);
   }
   function report(now,summary){
     if(!frames) return;
     const sample=times.slice(0,Math.min(frames,times.length)).sort();
     const p95=sample[Math.ceil(sample.length*.95)-1];
     out.textContent=(summary?'✓ ':'')+Math.round(1000*frames/(now-start))+' fps  ·  p95 '+p95.toFixed(1)+' ms\n'+Math.round(draws/frames)+' draws  ·  '+Math.round(tris/frames/1000)+'k tris';
+    const minutes=Math.floor((360+dayFrac()*1440)%1440);
+    out.textContent+='\n'+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')+(timeHold?' Ⅱ':' ▶')+
+      (gfxLow?' · skugga av':' · S '+Math.round(depthCalls/frames)+' / '+Math.round(depthTris/frames/1000)+'k · '+(passes/frames).toFixed(1)+'×');
   }
   function measure(now,onTour){
     if(onTour&&!walking){reset();walking=true;}
     if(finished) return;
     if(!last || now-last>1000){last=start=now;frames=draws=tris=0;return;}
+    if(!frames) depthCalls=depthTris=passes=0;
+    depthCalls+=shadow.stats.calls;depthTris+=shadow.stats.tris;passes+=shadow.stats.passes;
     times[frames%times.length]=now-last;last=now;frames++;
     draws+=renderer.info.render.calls;tris+=renderer.info.render.triangles;
     if(walking&&!onTour){report(now,true);finished=true;return;}
@@ -165,5 +259,5 @@ function villageBuild(plan,scene,m,blocks){
     else if(walking && frames%30===0) report(now,false);
   }
   select(plan.count);
-  return {select,models,buttons,keys,detail,frame,measure,reset,out};
+  return {select,models,buttons,keys,detail,caster,shadow,frame,measure,reset,out};
 }
