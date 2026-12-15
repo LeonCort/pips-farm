@@ -429,7 +429,7 @@ function islandGrassWindow(root){
       if(dx*dx+dz*dz>limit*limit) continue;
       const wx=x+dx, wz=z+dz;
       if(root){
-        if(!root(wx,wz,count)) continue;
+        if(!root(wx,wz,count,i)) continue;
       }else{
         const u=Math.floor((wx-GRX0)*W/GRW-.5), v=Math.floor((wz-GRZ0)*H/GRH-.5);
         if(u<0 || v<0 || u>=W-1 || v>=H-1) continue;
