@@ -227,10 +227,23 @@ assert.equal(motes.parent,lab.scene);
  }
  assert.deepEqual(col.array,spring);
  lab.skyBtn.onclick();advance(1);
- const soaked=wet;
- assert(soaked>=.8 && rainAmt===1 && !pollen.visible);
- lab.skyBtn.onclick();advance(1);
- assert(!rainAmt && wet>0 && wet<soaked);
+ const shower=lab.scene.getObjectByName('Terrain shower');
+ const heavy=shower.geometry.drawRange.count;
+ assert.equal(shower.visible,!gfxLow && !reduced);
+ if(!gfxLow && !reduced){
+   assert.equal(heavy,gfxLv===2?900:570);
+   assert(shower.geometry.attributes.position.array.every(Number.isFinite));
+   assert(shower.geometry.attributes.position.updateRange.count===heavy*3);
+ }
+ const heavyWet=wet;
+ assert(heavyWet>=.8 && rainAmt===1 && !pollen.visible);
+ if(!gfxLow && !reduced){
+   previewWeather('rain',true);advance(1);
+   assert(shower.geometry.drawRange.count>0 && shower.geometry.drawRange.count<heavy);
+   previewWeather('heavy',true);
+ }
+ const soaked=wet;lab.skyBtn.onclick();advance(1);
+ assert(!shower.visible && !rainAmt && wet>0 && wet<soaked);
  assert.equal(islandFilm.value.x,gfxLow?0:wet);
  surfaceMoisture(101,true,false,false,'clear');advance(1);
  assert.equal(wet,0);assert.equal(islandFilm.value.x,0);
@@ -268,6 +281,10 @@ lab.scene.traverse(o=>{
    assert.equal(sh.uniforms.uWaterTint,m.optics.tint);
    if(waterContact) assert(sh.fragmentShader.includes('vWaterContact.x'));
    else assert.equal(sh.uniforms.uWaterClock,m.optics.clock);
+   if(key.endsWith('-water-river')){
+     assert(o.geometry.attributes.waterCurrent.normalized);
+     assert(sh.vertexShader.includes('vCurrent=waterCurrent') && sh.fragmentShader.includes('fract(cycle+.5)'));
+   }
    if(key.endsWith('-water-sheet')){sheets++;assert(sh.fragmentShader.includes('diffuseColor.a*=vAlpha'));}
  }
 });
@@ -296,7 +313,13 @@ assert(tree.parts.some(v=>v.crown && !v.o.visible));
 assert(tree.parts.some(v=>!v.crown && v.o.visible && v.veil.opacity>.3));
 for(let i=0;i<12;i++) terrainTreeView([tree],standing,eye,true,.05);
 assert(tree.alpha===1 && tree.parts.every(v=>v.o.visible && v.o.material===v.base));
-standing.z+=2;
+standing.set(tree.x-1,tree.g.position.y,tree.z);
+eye.copy(standing).add(new T.Vector3(8,4,0));
+terrainTreeView([tree],standing,eye,false,.05);
+assert(tree.alpha<.7);
+for(let i=0;i<12;i++) terrainTreeView([tree],standing,eye,true,.05);
+standing.set(tree.x,tree.g.position.y,tree.z+1);
+eye.set(tree.x,tree.g.position.y+4,tree.z+7);
 terrainTreeView([tree],standing,eye,false,.05);
 assert.equal(tree.alpha,1);
 assert(!m.trees.some(t=>Math.abs(t.z+4.75)<1.9 && t.x>6 && t.x<8.5));

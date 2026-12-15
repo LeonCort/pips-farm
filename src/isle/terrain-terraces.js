@@ -241,7 +241,7 @@ function terrainTerraces(discovery=false,world=null){
       mouth.position.set(2,2.46,-3.18);scene.add(mouth);
     }
     const impacts=falls.map(f=>({x:f.x,z:front+1.18,radius:f.w+.48}));
-    optics=terrainWaterLight(bank,world?world.surface:()=>water,impacts,scene.background);
+    optics=terrainWaterLight(bank,world?world.surface:()=>water,impacts,scene.background,channel,world && world.split);
     const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world,optics);
     clock=stream.tick;
     steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && ford(x)<.9?1:0);
