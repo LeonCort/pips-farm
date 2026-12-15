@@ -91,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]+(process.argv[4]==='follow'?'&follow=1':''):process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -128,7 +128,194 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='northwest' ? `
+const test = process.argv[3]==='district' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
+assert.equal(d.models.length,12);
+const sample=d.models[0].model;
+console.log('Village buffers and construction',d.profile);
+assert(d.profile.shapes<d.models.length);
+assert.equal(sample.fixed.geometry.attributes.position,d.models[1].model.fixed.geometry.attributes.position);
+assert.notEqual(sample.fixed.geometry.attributes.color,d.models[1].model.fixed.geometry.attributes.color);
+assert.notEqual(sample.fixed.geometry.attributes.position,d.models[5].model.fixed.geometry.attributes.position);
+assert.notEqual(sample.leaf,d.models[1].model.leaf);
+assert.equal(sample.leaf.geometry,d.models[1].model.leaf.geometry);
+assert.equal(sample.cap.geometry,d.models[1].model.cap.geometry);
+const unshared=[];
+for(const [i,h] of m.world.village.lots.entries()){
+ const {x,z,c,s}=h,at=m.field.at,y=at(x,z),scale=1.07;
+ const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
+ const model=cottageBuild(floor,h.paint,true);
+ unshared.push({model});
+ for(const key of ['fixed','distant','leaf','panes','cap']){
+   const attrs=model[key].geometry.attributes,actual=d.models[i].model[key].geometry.attributes;
+   for(const name in attrs){
+     const a=attrs[name].array,b=actual[name].array;
+     assert.equal(a.length,b.length);
+     for(let j=0;j<a.length;j++) if(Math.abs(a[j]-b[j])>.00001 || !Number.isFinite(b[j]))
+       assert.fail('Cottage '+i+' '+key+' '+name+' changed at '+j+': '+a[j]+' vs '+b[j]);
+   }
+ }
+}
+console.log('Unshared buffers',villageBytes(unshared,null));
+assert(d.profile.bytes<villageBytes(unshared,null)*.55);
+unshared.length=0;
+const verts=o=>o.geometry.attributes.position.count;
+const full=verts(sample.fixed)+verts(sample.leaf)+verts(sample.panes);
+console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
+assert(verts(sample.distant)<full*(requestedLevel==='low'?.65:.42));
+assert.equal(verts(sample.distant)-sample.opaque,verts(sample.panes));
+const probe=(x,night=0)=>d.frame(night,sample.root.position.clone().add(new T.Vector3(x,0,0)));
+probe(9);
+assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
+probe(6.5,1);
+assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
+probe(6);
+assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
+probe(6.5);
+assert(!sample.distant.visible);
+probe(8);
+assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
+d.detail.onclick();probe(12);assert(!sample.distant.visible);
+d.detail.onclick();probe(12);assert(sample.distant.visible);
+d.frame(0,pip.position,true);
+assert(d.models.every(h=>h.model.distant.visible));
+const batch=d.shadow.batch;
+if(gfxLow) assert.equal(batch,null);
+else {
+ assert.equal(batch.count,12);
+ assert(!batch.visible && batch.castShadow && !sample.distant.castShadow);
+ assert(batch.geometry.attributes.position.count/3<400);
+ const savedSeason=season,summer=batch.geometry;
+ season='winter';d.frame(1,pip.position,true);
+ assert(sample.cap.visible && !sample.cap.castShadow && !sample.panes.castShadow);
+ assert.notEqual(batch.geometry,summer);
+ season=savedSeason;
+ d.select(6);d.frame(0,pip.position,true);assert.equal(batch.count,6);
+ d.select(0);d.frame(0,pip.position,true);assert.equal(batch.count,0);
+ d.select(12);d.frame(0,sample.root.position);assert(sample.fixed.castShadow && sample.panes.castShadow);
+ d.caster.onclick();d.frame(0,pip.position,true);
+ assert.equal(batch.count,0);assert(sample.distant.castShadow);
+ d.caster.onclick();d.frame(0,pip.position,true);
+ const map=renderer.shadowMap,original=map.render;
+ const mock=()=>{assert(batch.visible);renderer.info.render.calls++;renderer.info.render.triangles+=19;};
+ map.render=mock;
+ d.shadow.draw(()=>map.render([{}],lab.scene,cam));
+ assert.equal(d.shadow.stats.passes,1);assert.equal(d.shadow.stats.tris,19);
+ assert.equal(map.render,mock);assert(!batch.visible);
+ map.render=()=>{throw Error('shadow failure')};
+ assert.throws(()=>d.shadow.draw(()=>map.render([{}],lab.scene,cam)),/shadow failure/);
+ assert(!batch.visible);map.render=original;
+}
+if(d.instances){
+ const oldSeason=season;
+ season='winter';d.frame(1,pip.position,true);
+ lab.tick(.04);d.frame(1,pip.position,true);
+ d.instances.draw(()=>{
+   const panes=d.instances.groups.find(g=>g.key==='panes');
+   assert(panes.mesh.visible && panes.mesh.count>0);
+   assert.equal(panes.mesh.count,d.models.filter(h=>!h.model.panes.visible).length);
+ });
+ assert(d.models.every(h=>h.model.panes.visible && h.model.cap.visible));
+ d.select(0);d.frame(1);
+ d.instances.draw(()=>assert(d.instances.groups.every(g=>!g.mesh.visible)));
+ d.select(12);season=oldSeason;d.frame(0);
+}
+const initialClock=state.clock;
+lab.tick(.04);assert.equal(state.clock,initialClock);
+timeHold=false;
+const sunLight=lab.scene.children.find(o=>o.isDirectionalLight);
+const angle=()=>sunLight.position.clone().sub(sunLight.target.position).normalize();
+const startDirection=angle();
+for(let i=0;i<20;i++) lab.tick(.05);
+assert(Math.abs(state.clock-initialClock-1/DAY_STRETCH)<.00001);
+assert(angle().distanceTo(startDirection)>.001);
+lab.play.onclick();assert.equal(state.clock,initialClock);lab.play.onclick();
+timeHold=true;
+for(const h of d.models){
+ d.frame(0,h.model.root.position);
+ assert(h.model.fixed.visible && !h.model.distant.visible);
+}
+const preset=location.search.includes('follow')?CURVE_ALT:{pitch:23,dist:10.65,ahead:1.55};
+const rad=preset.pitch*Math.PI/180;
+function checkVillageCamera(){
+ lab.tick(.05);
+ const offset=cam.position.clone().sub(lab.focus);
+ assert(Math.abs(offset.y-(.4+preset.dist*Math.sin(rad)))<.001,'camera height '+offset.y);
+ assert(Math.abs(offset.z-(preset.dist*Math.cos(rad)-preset.ahead))<.001,'camera depth '+offset.z);
+ assert.equal(cam.fov,preset===CURVE_ALT?36:42);
+ assert(Math.abs(cam.getWorldDirection(new T.Vector3()).y+Math.sin(rad))<.001);
+}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const p=pip.position;
+for(const i of [0,1,2,3]){
+ d.buttons[i].onclick();
+ checkVillageCamera();
+ assert.equal(d.models.filter(h=>h.model.root.visible).length,d.keys[i]);
+ for(const [j,h] of m.world.village.lots.entries()){
+   assert.equal(m.support.blocked(p,h.x,h.z),j<d.keys[i]);
+   assert(m.field.walkable(h.x,h.z));
+ }
+ assert(p.distanceTo(m.points[0])<.001);
+}
+for(const h of m.world.village.lots){
+ const u=h.x+3.1*h.s,v=h.z+3.1*h.c;
+ assert(!m.support.blocked(p,u,v),'blocked door '+u+' '+v);
+ assert(m.field.walkable(u,v));
+}
+lab.play.onclick();
+let maxZ=0,minZ=50,west=0,east=0;
+for(let i=0;i<320;i++){
+ lab.tick(.05);maxZ=Math.max(maxZ,p.z);minZ=Math.min(minZ,p.z);west=Math.min(west,p.x);east=Math.max(east,p.x);
+}
+console.log('Village walk',minZ,maxZ,west,east,p);
+assert(minZ<17.6 && maxZ>34.6 && west< -4 && east>4 && p.distanceTo(m.points[0])<.2);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+d.measure(100,true);d.measure(116,true);d.measure(132,true);d.measure(148,false);
+assert(d.out.textContent.includes('p95 16.0 ms'));
+console.log('Village passed',requestedLevel);
+` : process.argv[3]==='house' ? `
+const lab=window.__farmTest.terrain;
+const sample=lab?lab.houseTest:cottageVillage;
+assert(sample);
+assert.equal(SAVE_KEY,lab?'pip-terrain-lab':'pip-house-review');
+assert.equal(gfxLv,GFX_NAMES.indexOf(requestedLevel));
+assert.deepEqual(islandFinishAudit(sample.model.root).gaps,[]);
+assert.deepEqual(islandFinishAudit(sample.original).gaps,[]);
+assert(sample.model.root.position.equals(sample.original.position));
+const doorBox=new T.Box3().setFromObject(sample.model.root);
+sample.model.leaf.geometry.computeBoundingBox();
+const leafSize=sample.model.leaf.geometry.boundingBox.getSize(new T.Vector3()).multiplyScalar(sample.model.root.scale.y);
+assert(leafSize.y>1.8 && leafSize.x>1 && doorBox.max.y-doorBox.min.y>5);
+assert(sample.near(pip.position)===1);
+const feet=pip.position.clone(),eye=cam.position.clone();
+assert(sample.model.root.visible && !sample.original.visible);
+sample.button.onclick();
+assert(!sample.model.root.visible && sample.original.visible);
+assert(feet.equals(pip.position) && eye.equals(cam.position));
+sample.button.onclick();
+assert(sample.model.root.visible && !sample.original.visible);
+if(lab){
+ lab.tick(.017);
+ const {x,z}=lab.meadow.world.lot;
+ assert(!Number.isFinite(lab.meadow.support.step(pip.position,x,z)));
+ console.log('Site height',lab.meadow.field.at(x,z),feet);
+}else{
+ assert.equal(SAVE_KEY,'pip-house-review');
+ assert(LP.folk.knitter.house && LP.folk.miner.house);
+}
+console.log('House comparison passed',requestedLevel);
+` : process.argv[3]==='cottage' ? `
+const {scene,house}=window.__farmTest.cottage;
+assert.deepEqual(islandFinishAudit(scene).gaps,[]);
+assert.equal(house.cap.visible,false);
+assert.equal(fpsCap,60);
+let intercepted=0;
+for(const type of ['pointerdown','pointermove','pointerup']){
+ wrap.captured[type]({type,pointerId:1,clientX:intercepted*30,clientY:100,stopImmediatePropagation(){intercepted++;}});
+}
+assert.equal(intercepted,3);
+console.log('Cottage preview passed',requestedLevel);
+` : process.argv[3]==='northwest' ? `
 const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
@@ -1323,6 +1510,18 @@ const check=()=>{
  return counts;
 };
 check();
+{
+ const model=cottageBuild((x,z)=>.16*Math.sin(x)*Math.cos(z));
+ model.cap.visible=true;
+ model.leaf.rotation.y=-1.35;
+ assert.deepEqual(islandFinishAudit(model.root).gaps,[]);
+ assert.equal(model.root.children.length,4);
+ assert.notEqual(model.lit,islandMixed());
+ assert.equal(model.fixed.geometry.attributes.uv.count,model.fixed.geometry.attributes.coat.count);
+ const tris=showTris(model.root);
+ console.log('Cottage triangles including snow',tris);
+ assert(tris<(gfxLow?9000:16000));
+}
 for(const a of AREAS) if(a.secret && !HAS[a.id]){
  HAS[a.id]=true;
  areaFill(a,false);

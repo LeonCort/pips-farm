@@ -11,11 +11,17 @@ function start(data) {
     if(FPS_OPTS.includes(saved)) cap=saved;
     if(quality>=0) level=quality;
   } catch(e) {}
+  const params=new URLSearchParams(location.search);
+  if(cottageStreet){
+    const requested=GFX_NAMES.indexOf(params.get('quality'));
+    if(requested>=0) level=requested;
+    cap=60;
+  }
   fpsCap=cap; gfxLv=level; gfxLow=level===0;
   const hot = data && data.state && data.state.v === 1 ? data.state : null;
   state = load() || hot || fresh(); /* the saved game first: a live-update snapshot can be from an older map (Leon's sunken middle, 2026-11-23) */
   isleInit(); { const c = document.querySelector(".coins"); if (c) c.style.display = "none"; }
-  $('hint').hidden = !!state.moved; if (avNew) openWardrobe(true);
+  $('hint').hidden = !!state.moved; if(cottageStreet) cottageVillageStart(params); else if (avNew) openWardrobe(true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
   lastT = performance.now(); requestAnimationFrame(frame);

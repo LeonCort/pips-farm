@@ -121,13 +121,21 @@ function loopSpot(id) {
     const R = ruins.find((r) => r.A.id === D.ruin); if (R) { const c = Math.cos(R.rot), s = Math.sin(R.rot); return [R.x + s * 1.75 + c * 0.95, R.z + c * 1.75 - s * 0.95]; } return [0, 0]; }
   if (F === 2 && typeof planSlot === 'function' && !lotsS()[id]) { LP.folk[id].away = 0; return planSlot(id); } /* no plot yet: wait in the waiting yard (plan.js) */
   if (!HAS[H.area || 'h1']) { LP.folk[id].away = 1; return [-1.2 + Object.keys(LOOP_FOLK).indexOf(id) * 0.7, 1.9]; } /* the street is still under the sea: wait by the fire */
-  LP.folk[id].away = 0; return [H.x + 0.95, H.z + 1.45];
+  LP.folk[id].away = 0;
+  if(cottageStreet && id==='mason') return [H.x+2.6,H.z+2.1];
+  return [H.x + 0.95, H.z + 1.45];
 }
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
-  const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
+  const P = LP.folk[id]; if (P.house) return; const H=HOUSES[id], g=loopHouseModel(id,homeLv(id));
+  g.position.set(H.x,0,H.z);sc.add(g);
+  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+}
+// The Northwest comparison uses the exact village builder without quest state.
+function loopHouseModel(id,lv) {
+  const D = LOOP_FOLK[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const g = new T.Group(); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
   kitRoof(L, W + 0.4, Dp + 0.5, y0 + h - 0.05, 0.8, seed + 20, { cols: D.roof });
@@ -145,7 +153,7 @@ function loopHouse(id, anim) {
   homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
-  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+  return g;
 }
 
 /* ---- the monuments ---- */
@@ -408,7 +416,12 @@ function loopStep(dt) {
     if (d < 0.5 && d > 1e-4) { pp.x = g.position.x + (pp.x - g.position.x) / d * 0.5; pp.z = g.position.z + (pp.z - g.position.z) / d * 0.5; }
   });
   /* houses and monuments are solid */
-  Object.keys(LP.folk).forEach((id) => { if (!LP.folk[id].house) return; const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z; if (Math.abs(bx) < 1.15 && Math.abs(bz) < 0.9) { if (1.15 - Math.abs(bx) < 0.9 - Math.abs(bz)) pp.x = H.x + Math.sign(bx || 1) * 1.15; else pp.z = H.z + Math.sign(bz || 1) * 0.9; } });
+  Object.keys(LP.folk).forEach((id) => { if (!LP.folk[id].house) return; const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z; const big=cottageStreet && id==='mason' && cottageVillage && cottageVillage.model.root.visible;
+    const rx=big?2.45:1.15,rz=big?2.03:.9;
+    if(Math.abs(bx)<rx && Math.abs(bz)<rz){
+      if(rx-Math.abs(bx)<rz-Math.abs(bz)) pp.x=H.x+Math.sign(bx||1)*rx;
+      else pp.z=H.z+Math.sign(bz||1)*rz;
+    } });
   Object.keys(LP.mon).forEach((id) => { const M = LP.mon[id], S = LOOP_SITES[id], r = id === 'harbor' ? 0.95 : 1.25, dx = pp.x - S.x, dz = pp.z - S.z, d = Math.hypot(dx, dz);
     if (d < r && d > 1e-4) { pp.x = S.x + dx / d * r; pp.z = S.z + dz / d * r; }
     if (M.pop) { M.pop = Math.min(1, M.pop + dt * 1.2); M.g.scale.setScalar(M.pop < 0.7 ? M.pop / 0.7 * 1.08 : 1.08 - (M.pop - 0.7) / 0.3 * 0.08); if (M.pop >= 1) M.pop = 0; }
