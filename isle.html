@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215055238">
+<meta name="app-ver" content="20261215183311">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1246,7 +1246,8 @@ const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try
   try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
 const terrainPreview = terrainMode==='cottage' || terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
-const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+const cottageStreet=ISLE_OPEN && !terrainPreview && /[?&]house=(original|new)(&|$)/.test(location.search);
+const SAVE_KEY = cottageStreet ? 'pip-house-review' : terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
@@ -1434,6 +1435,9 @@ if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cav
 if (ISLE_OPEN) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) s = fresh();
+  if(cottageStreet){
+    s=fresh();s.sound=false;s.isle.folk={mason:3,knitter:3,miner:3};
+  }
   const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret) I.areas[a.id] = 1; });
   I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
   I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
@@ -11260,8 +11264,14 @@ function loopSpot(id) {
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
-  const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
+  const P = LP.folk[id]; if (P.house) return; const H=HOUSES[id], g=loopHouseModel(id,homeLv(id));
+  g.position.set(H.x,0,H.z);sc.add(g);
+  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+}
+// The Northwest comparison uses the exact village builder without quest state.
+function loopHouseModel(id,lv) {
+  const D = LOOP_FOLK[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const g = new T.Group(); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
   kitRoof(L, W + 0.4, Dp + 0.5, y0 + h - 0.05, 0.8, seed + 20, { cols: D.roof });
@@ -11279,7 +11289,7 @@ function loopHouse(id, anim) {
   homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
-  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+  return g;
 }
 
 /* ---- the monuments ---- */
@@ -11803,6 +11813,7 @@ Object.keys(LOOP_FOLK).forEach((id) => {
 const homeLv = (id) => (BLD['home_' + id] ? bldLv('home_' + id) : 1);
 /* the ring by a house (spots.js): only once the house stands, until the top level */
 function homeSpotKeys(sid) {
+  if(cottageStreet && sid==='home_mason') return []; // Keep the A/B lot at level one.
   if (sid.slice(0, 5) !== 'home_') return null; const id = sid.slice(5);
   return (folk()[id] || 0) >= 3 && homeLv(id) < 4 ? [sid] : [];
 }
@@ -21456,6 +21467,7 @@ function step(dt) {
   if (ISLE_MINE && ISLE_MINE.t >= 0 && !inCave && (ISLE_MINE.t += dt) > 1.5) { ISLE_MINE.t = -1; enGo(CAVE_IN); }
   if (ISLE_GROTTO && !HAS.l8 && !rising && typeof secretOpen === 'function') secretOpen('l8');
   isleStep(dt); slStep(dt); hud2Step(dt);
+  if(cottageVillage) cottageVillage.frame(nightAmt);
   campArtStep(); campContactStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep(); grotStep(dt); mineArtStep(dt);
   /* flying items */
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += dt / f.dur; const to = f.toFn().clone(), q = Math.min(1, f.t); f.m.position.lerpVectors(f.from, to, q); f.m.position.y += Math.sin(q * Math.PI) * 0.7; if (f.t >= 1) { flyers.splice(i, 1); f.done(); } }
@@ -23930,17 +23942,20 @@ function northwestMap(){
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       used.push([x,z]);
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<3) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<1.9) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  const lot=cottageCompare?{x:6,z:25.85}:null;
+  return {lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.
@@ -24473,6 +24488,65 @@ function cottageLab(params){
   }
   if(window.__farmTest) window.__farmTest.cottage={scene,house};
   requestAnimationFrame(frame);
+}
+// Phase C (Leon, Dec 15). Compare one occupied lot without replacing the
+// host camera, environment, clock, player movement or post-processing.
+const cottageReview=new URLSearchParams(location.search).get('house');
+const cottageCompare=cottageReview==='original'||cottageReview==='new';
+let cottageVillage=null;
+function cottageLot(scene,original,x,z,at){
+  // Normalise the wall width to the same 1.8 m plot as loopHouse.
+  const scale=1.8/4,y=at(x,z);
+  const model=cottageBuild((u,v)=>(at(x+scale*u,z+scale*v)-y)/scale);
+  model.root.scale.setScalar(scale);
+  model.root.position.set(x,y,z);
+  scene.add(model.root);
+  const button=document.createElement('button');
+  button.type='button';button.setAttribute('aria-label','Byt hus');
+  button.innerHTML='<svg width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"><path d="M2 16L16 4L30 16M6 13V28H26V13M10 20H22L18 16M22 20L18 24"/></svg>';
+  button.style.cssText='position:fixed;display:grid!important;place-items:center;top:39%;left:max(12px,env(safe-area-inset-left));width:52px;height:52px;z-index:45;border:3px solid #fff9dc;border-radius:50%;box-shadow:0 3px 6px #40200855;touch-action:manipulation';
+  document.body.appendChild(button);
+  const meter=new URLSearchParams(location.search).has('meter')?document.createElement('output'):null;
+  if(meter){
+    meter.style.cssText='display:block!important;position:fixed;left:12px;top:31%;pointer-events:none;z-index:45;background:#22303cdd;color:white;border-radius:9px;padding:5px;font:12px monospace;white-space:pre';
+    document.body.appendChild(meter);
+  }
+  let current,frames=0,since=0;
+  function select(on){
+    current=on;
+    frames=0;since=performance.now();
+    if(meter) meter.textContent='';
+    original.visible=!on; model.root.visible=on;
+    button.setAttribute('aria-pressed',String(on));
+    button.style.background=on?'#25786d':'#fff5d8';button.style.color=on?'#fff5d8':'#603e28';
+  }
+  select(cottageReview==='new');
+  button.onclick=()=>select(!current);
+  const amber=new T.Color('#ff9f3c');
+  function frame(night){
+    // fxCompose sums every pass. Read the last completed frame.
+    if(meter){
+      const now=performance.now();
+      frames++;
+      if(now-since>=1000){
+        const info=renderer.info.render;
+        meter.textContent=Math.round(1000*frames/(now-since))+' fps · '+info.calls+' draws\n'+info.triangles+' tris';
+        frames=0;since=now;
+      }
+    }
+    model.cap.visible=season==='winter';
+    model.lit.emissive.copy(amber).multiplyScalar(night);
+  }
+  return {model,original,button,frame};
+}
+function cottageVillageStart(params){
+  const h=HOUSES.mason;
+  pip.position.set(h.x,0,h.z+2.2);pip.rotation.y=Math.PI;
+  target.copy(pip.position);camFocus.copy(pip.position);
+  dog.g.position.set(h.x-.8,0,h.z+2.6);
+  timeHold=true;state.clock=({dawn:.025,dusk:.62,night:.8}[params.get('time')]||.29)*DAY;
+  previewWeather(params.has('rain')?'heavy':'clear',true);
+  cottageVillage=cottageLot(sc,LP.folk.mason.house,h.x,h.z,()=>0);
 }
 // The main island uses a flat road mask. Here the height mesh already
 // separates trail and lawn, so sample its meadow paint directly in world space.
@@ -25079,6 +25153,7 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     climate.frame(dt,scene,focus,t,inside,overview,night);
     if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
+    return night;
   }
   return {apply,frame,get name(){return stops[index][0];},
     get label(){
@@ -25107,6 +25182,14 @@ function terrainLab() {
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
+  let houseTest=null;
+  if(world && world.lot){
+    const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
+    original.position.set(x,at(x,z),z);scene.add(original);
+    houseTest=cottageLot(scene,original,x,z,at);
+    // Feed the same footprint to routing and manual movement in either view.
+    for(const dx of [-.54,0,.54]) for(const dz of [-.24,.24]) obstacles.push([x+dx,z+dz,.66]);
+  }
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
@@ -25221,6 +25304,10 @@ function terrainLab() {
         if(discovery) pip.rotation.y=Math.PI;
         const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[33.5,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
+      }
+      if(houseTest){
+        const {x,z}=world.lot;
+        p.set(x,at(x,z+2.2),z+2.2);pip.rotation.y=Math.PI;
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
       if(reach && last===0 && params.get('start')==='pool') q.set(4.62,at(4.62,-3.96),-3.96);
@@ -25811,7 +25898,8 @@ function terrainLab() {
       scene.fog.near=24;scene.fog.far=56;
     }
     if(atmosphere) {
-      atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      if(houseTest) houseTest.frame(darkness);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
     if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');
@@ -25857,7 +25945,7 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };
@@ -25873,11 +25961,17 @@ function start(data) {
     if(FPS_OPTS.includes(saved)) cap=saved;
     if(quality>=0) level=quality;
   } catch(e) {}
+  const params=new URLSearchParams(location.search);
+  if(cottageStreet){
+    const requested=GFX_NAMES.indexOf(params.get('quality'));
+    if(requested>=0) level=requested;
+    cap=60;
+  }
   fpsCap=cap; gfxLv=level; gfxLow=level===0;
   const hot = data && data.state && data.state.v === 1 ? data.state : null;
   state = load() || hot || fresh(); /* the saved game first: a live-update snapshot can be from an older map (Leon's sunken middle, 2026-11-23) */
   isleInit(); { const c = document.querySelector(".coins"); if (c) c.style.display = "none"; }
-  $('hint').hidden = !!state.moved; if (avNew) openWardrobe(true);
+  $('hint').hidden = !!state.moved; if(cottageStreet) cottageVillageStart(params); else if (avNew) openWardrobe(true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
   lastT = performance.now(); requestAnimationFrame(frame);

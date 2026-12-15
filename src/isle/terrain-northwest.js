@@ -102,15 +102,18 @@ function northwestMap(){
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       used.push([x,z]);
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<3) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<1.9) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  const lot=cottageCompare?{x:6,z:25.85}:null;
+  return {lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

@@ -603,6 +603,7 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     climate.frame(dt,scene,focus,t,inside,overview,night);
     if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
+    return night;
   }
   return {apply,frame,get name(){return stops[index][0];},
     get label(){
@@ -631,6 +632,14 @@ function terrainLab() {
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
+  let houseTest=null;
+  if(world && world.lot){
+    const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
+    original.position.set(x,at(x,z),z);scene.add(original);
+    houseTest=cottageLot(scene,original,x,z,at);
+    // Feed the same footprint to routing and manual movement in either view.
+    for(const dx of [-.54,0,.54]) for(const dz of [-.24,.24]) obstacles.push([x+dx,z+dz,.66]);
+  }
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
@@ -745,6 +754,10 @@ function terrainLab() {
         if(discovery) pip.rotation.y=Math.PI;
         const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[33.5,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
+      }
+      if(houseTest){
+        const {x,z}=world.lot;
+        p.set(x,at(x,z+2.2),z+2.2);pip.rotation.y=Math.PI;
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
       if(reach && last===0 && params.get('start')==='pool') q.set(4.62,at(4.62,-3.96),-3.96);
@@ -1335,7 +1348,8 @@ function terrainLab() {
       scene.fog.near=24;scene.fog.far=56;
     }
     if(atmosphere) {
-      atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      if(houseTest) houseTest.frame(darkness);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
     if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');
@@ -1381,6 +1395,6 @@ function terrainLab() {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }

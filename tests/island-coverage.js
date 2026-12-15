@@ -91,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -128,7 +128,33 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='cottage' ? `
+const test = process.argv[3]==='house' ? `
+const lab=window.__farmTest.terrain;
+const sample=lab?lab.houseTest:cottageVillage;
+assert(sample);
+assert.equal(SAVE_KEY,lab?'pip-terrain-lab':'pip-house-review');
+assert.equal(gfxLv,GFX_NAMES.indexOf(requestedLevel));
+assert.deepEqual(islandFinishAudit(sample.model.root).gaps,[]);
+assert.deepEqual(islandFinishAudit(sample.original).gaps,[]);
+assert(sample.model.root.position.equals(sample.original.position));
+const feet=pip.position.clone(),eye=cam.position.clone();
+assert(sample.model.root.visible && !sample.original.visible);
+sample.button.onclick();
+assert(!sample.model.root.visible && sample.original.visible);
+assert(feet.equals(pip.position) && eye.equals(cam.position));
+sample.button.onclick();
+assert(sample.model.root.visible && !sample.original.visible);
+if(lab){
+ lab.tick(.017);
+ const {x,z}=lab.meadow.world.lot;
+ assert(!Number.isFinite(lab.meadow.support.step(pip.position,x,z)));
+ console.log('Site height',lab.meadow.field.at(x,z),feet);
+}else{
+ assert.equal(SAVE_KEY,'pip-house-review');
+ assert(LP.folk.knitter.house && LP.folk.miner.house);
+}
+console.log('House comparison passed',requestedLevel);
+` : process.argv[3]==='cottage' ? `
 const {scene,house}=window.__farmTest.cottage;
 assert.deepEqual(islandFinishAudit(scene).gaps,[]);
 assert.equal(house.cap.visible,false);

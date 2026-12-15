@@ -126,8 +126,14 @@ function loopSpot(id) {
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
-  const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
+  const P = LP.folk[id]; if (P.house) return; const H=HOUSES[id], g=loopHouseModel(id,homeLv(id));
+  g.position.set(H.x,0,H.z);sc.add(g);
+  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+}
+// The Northwest comparison uses the exact village builder without quest state.
+function loopHouseModel(id,lv) {
+  const D = LOOP_FOLK[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const g = new T.Group(); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
   kitRoof(L, W + 0.4, Dp + 0.5, y0 + h - 0.05, 0.8, seed + 20, { cols: D.roof });
@@ -145,7 +151,7 @@ function loopHouse(id, anim) {
   homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
-  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+  return g;
 }
 
 /* ---- the monuments ---- */

@@ -145,5 +145,6 @@ terrain-discovery.js
 terrain-contact.js
 cottage.js
 cottage-lab.js
+cottage-world.js
 terrain-lab.js
 start.js
