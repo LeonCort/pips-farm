@@ -1621,3 +1621,19 @@ new Function(
   'requestedLevel',
   src.replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
+
+// Optional offline Blender fixture from the real, level first village plot.
+// Geometry is local to each part. Keep the hinge origin and lot scale separate.
+if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
+  const model=C.__farmTest.terrain.district.models[0].model;
+  const parts={};
+  for(const name of ['fixed','leaf','panes','cap','distant']){
+    const mesh=model[name],geometry=mesh.geometry;
+    assert(!geometry.index);
+    const attributes={};
+    for(const key of ['position','normal','color','uv','coat'])
+      attributes[key]=Array.from(geometry.attributes[key].array);
+    parts[name]={offset:mesh.position.toArray(),attributes};
+  }
+  fs.writeFileSync(process.env.PIPS_COTTAGE_FIXTURE,JSON.stringify({scale:model.root.scale.x,parts}));
+}
