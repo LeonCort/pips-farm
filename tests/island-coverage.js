@@ -91,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -128,7 +128,13 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='northwest' ? `
+const test = process.argv[3]==='cottage' ? `
+const {scene,house}=window.__farmTest.cottage;
+assert.deepEqual(islandFinishAudit(scene).gaps,[]);
+assert.equal(house.cap.visible,false);
+assert.equal(fpsCap,60);
+console.log('Cottage preview passed',requestedLevel);
+` : process.argv[3]==='northwest' ? `
 const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;
 function advance(n){for(let i=0;i<n;i++) lab.tick(.02);}
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
@@ -1323,6 +1329,18 @@ const check=()=>{
  return counts;
 };
 check();
+{
+ const model=cottageBuild((x,z)=>.16*Math.sin(x)*Math.cos(z));
+ model.cap.visible=true;
+ model.leaf.rotation.y=-1.35;
+ assert.deepEqual(islandFinishAudit(model.root).gaps,[]);
+ assert.equal(model.root.children.length,4);
+ assert.notEqual(model.lit,islandMixed());
+ assert.equal(model.fixed.geometry.attributes.uv.count,model.fixed.geometry.attributes.coat.count);
+ const tris=showTris(model.root);
+ console.log('Cottage triangles including snow',tris);
+ assert(tris<(gfxLow?9000:16000));
+}
 for(const a of AREAS) if(a.secret && !HAS[a.id]){
  HAS[a.id]=true;
  areaFill(a,false);

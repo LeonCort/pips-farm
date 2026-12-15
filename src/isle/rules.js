@@ -20,7 +20,7 @@ const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.
 const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try=([a-z0-9]+)/.exec(location.search); let t = m ? m[1] : null;
   try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
-const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
+const terrainPreview = terrainMode==='cottage' || terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
 const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */

@@ -618,6 +618,7 @@ function terrainLab() {
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
   renderer.shadowMap.enabled=!gfxLow; gfxApply();
   islandSharedFinishes();
+  if(terrainMode==="cottage") return cottageLab(params);
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;

@@ -143,5 +143,7 @@ terrain-support.js
 terrain-route.js
 terrain-discovery.js
 terrain-contact.js
+cottage.js
+cottage-lab.js
 terrain-lab.js
 start.js
