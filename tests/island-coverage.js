@@ -244,18 +244,25 @@ console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
 assert(verts(sample.distant)<full*(requestedLevel==='low'?.65:.42));
 assert.equal(verts(sample.distant)-sample.opaque,verts(sample.panes));
 const probe=(x,night=0)=>d.frame(night,sample.root.position.clone().add(new T.Vector3(x,0,0)));
-probe(10);
-assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
-probe(8.5,1);
-assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
-probe(6);
-assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
-probe(8.5);
-assert(!sample.distant.visible);
-probe(10);
-assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
-d.detail.onclick();probe(12);assert(!sample.distant.visible);
-d.detail.onclick();probe(12);assert(sample.distant.visible);
+if(requestedLevel==='ultra'){
+ for(const x of [30,12,8,6,9,20]){
+   probe(x,1);
+   assert(sample.fixed.visible && sample.leaf.visible && sample.panes.visible && !sample.distant.visible);
+ }
+}else{
+  probe(10);
+  assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
+  probe(8.5,1);
+  assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
+  probe(6);
+  assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
+  probe(8.5);
+  assert(!sample.distant.visible);
+  probe(10);
+  assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
+  d.detail.onclick();probe(12);assert(!sample.distant.visible);
+  d.detail.onclick();probe(12);assert(sample.distant.visible);
+}
 d.frame(0,pip.position,true);
 assert(d.models.every(h=>h.model.distant.visible));
 // Replay the primary approach in 5 cm increments, including the first
@@ -355,7 +362,9 @@ for(const h of m.world.village.lots){
 lab.play.onclick();
 let maxZ=0,minZ=50,west=0,east=0;
 for(let i=0;i<320;i++){
- lab.tick(.05);maxZ=Math.max(maxZ,p.z);minZ=Math.min(minZ,p.z);west=Math.min(west,p.x);east=Math.max(east,p.x);
+ lab.tick(.05);
+ if(requestedLevel==='ultra') assert(d.models.every(({model:h})=>h.fixed.visible && !h.distant.visible),'Ultra mesh swap at '+i);
+ maxZ=Math.max(maxZ,p.z);minZ=Math.min(minZ,p.z);west=Math.min(west,p.x);east=Math.max(east,p.x);
 }
 console.log('Village walk',minZ,maxZ,west,east,p);
 assert(minZ<17.6 && maxZ>34.6 && west< -4 && east>4 && p.distanceTo(m.points[0])<.2);

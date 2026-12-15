@@ -298,6 +298,9 @@ function villageBuild(plan,scene,m,blocks,asset){
     reset();
   }
   function frame(night,p=pip.position,overview=false){
+    // On Ultra, keep the same visible mesh for the entire walk. Three still
+    // frustum-culls each mesh, and distant shadows remain instanced.
+    const ultra=GFX_NAMES[gfxLv]==='ultra';
     for(let i=0;i<count;i++){
       const h=models[i].model;
       // Both meshes are resident. The village cameras face -Z. Reach down
@@ -305,7 +308,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       const dx=p.x-h.root.position.x,dz=p.z-h.root.position.z;
       const exit=!h.distant.visible;
       const width=exit?9.5:8,depth=dz>0?(exit?20:18):(exit?7:6);
-      const far=automatic && (overview || dx*dx/(width*width)+dz*dz/(depth*depth)>1);
+      const far=automatic && (overview || (!ultra && dx*dx/(width*width)+dz*dz/(depth*depth)>1));
       // Keep the original shadow budget independent of the visible mesh.
       const radius=models[i].proxy?6:7;
       models[i].proxy=overview || dx*dx+dz*dz>radius*radius;
