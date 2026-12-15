@@ -17,7 +17,7 @@ function rowanGeometry(buffer,forest=false,relief=null){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest,relief},names=['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     check(names.includes(node.name) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
@@ -27,10 +27,19 @@ function rowanGeometry(buffer,forest=false,relief=null){
     const ids=read(p.indices,'SCALAR',5123,1),n=coat.length;
     check(pos.length===3*n && norm.length===pos.length && rgba.length===4*n && ids.every(i=>i<n));
     const kinds=node.extras.finishes.split(','),uv=new Float32Array(2*n),color=new Float32Array(n*3);
+    const groups=node.extras.shutters?JSON.parse(node.extras.shutters).map(axis=>{
+      check(axis.length===3 && axis.every(Number.isFinite));
+      return {axis,vertices:[]};
+    }):[];
+    const finishes=kinds.map(kind=>{
+      const [name,tag]=kind.split('@');
+      return {name,id:islandFinishIds.indexOf(name),panel:groups[tag]};
+    });
     const authored=relief && a.TEXCOORD_0!==undefined ? read(a.TEXCOORD_0,'VEC2',5126,2):null;
     if(authored) check(authored.length===2*n);
     for(let i=0;i<n;i++){
-      const name=kinds[coat[i]],id=islandFinishIds.indexOf(name);
+      const {name,id,panel}=finishes[coat[i]];
+      if(panel) panel.vertices.push(i);
       check(id>=0);
       coat[i]=id;
       const scale=islandProfiles[name].scale,j=i*3;
@@ -61,6 +70,11 @@ function rowanGeometry(buffer,forest=false,relief=null){
       g.setAttribute(key,new T.BufferAttribute(data,width));
     g.computeBoundingSphere();
     parts[node.name]=g;
+    if(groups.length){
+      check(groups.every(panel=>panel.vertices.length>0));
+      for(const panel of groups) panel.vertices=Uint16Array.from(panel.vertices);
+      parts.shutters[node.name]=groups;
+    }
     if(node.name==='leaf') parts.hinge=new T.Vector3().fromArray(node.translation);
   }
   check(names.every(k=>parts[k]) && parts.hinge);
@@ -142,6 +156,14 @@ function rowanLibrary(parts){
         const shade=Math.round((a.color.getX(i)*255-187)/12);
         const tint=new T.Color(cottageTiles[paint][[4,0,2,1,3][clamp(shade,0,4)]]);
         c.setXYZ(i,tint.r,tint.g,tint.b);
+      }
+      if(parts.shutters[key]){
+        // Sage, marine blue, oxblood, ochre, pine. Reuse the roof variant.
+        const [r,g,b]=[[.74,1.08,.94],[.7,.91,1.46],[2.12,.42,.42],[2.36,1.04,.42],[.54,.74,.75]][paint];
+        for(const panel of parts.shutters[key]) for(const i of panel.vertices){
+          if(a.coat.getX(i)===islandFinishIds.indexOf('metal') || a.coat.getX(i)===islandFinishIds.indexOf('brass')) continue;
+          c.setXYZ(i,r*a.color.getX(i),g*a.color.getY(i),b*a.color.getZ(i));
+        }
       }
       colors.set(id,c);
     }

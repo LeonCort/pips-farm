@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215210422">
+<meta name="app-ver" content="20261215211330">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24888,7 +24888,7 @@ function rowanGeometry(buffer,forest=false,relief=null){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest,relief},names=['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     check(names.includes(node.name) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
@@ -24898,10 +24898,19 @@ function rowanGeometry(buffer,forest=false,relief=null){
     const ids=read(p.indices,'SCALAR',5123,1),n=coat.length;
     check(pos.length===3*n && norm.length===pos.length && rgba.length===4*n && ids.every(i=>i<n));
     const kinds=node.extras.finishes.split(','),uv=new Float32Array(2*n),color=new Float32Array(n*3);
+    const groups=node.extras.shutters?JSON.parse(node.extras.shutters).map(axis=>{
+      check(axis.length===3 && axis.every(Number.isFinite));
+      return {axis,vertices:[]};
+    }):[];
+    const finishes=kinds.map(kind=>{
+      const [name,tag]=kind.split('@');
+      return {name,id:islandFinishIds.indexOf(name),panel:groups[tag]};
+    });
     const authored=relief && a.TEXCOORD_0!==undefined ? read(a.TEXCOORD_0,'VEC2',5126,2):null;
     if(authored) check(authored.length===2*n);
     for(let i=0;i<n;i++){
-      const name=kinds[coat[i]],id=islandFinishIds.indexOf(name);
+      const {name,id,panel}=finishes[coat[i]];
+      if(panel) panel.vertices.push(i);
       check(id>=0);
       coat[i]=id;
       const scale=islandProfiles[name].scale,j=i*3;
@@ -24932,6 +24941,11 @@ function rowanGeometry(buffer,forest=false,relief=null){
       g.setAttribute(key,new T.BufferAttribute(data,width));
     g.computeBoundingSphere();
     parts[node.name]=g;
+    if(groups.length){
+      check(groups.every(panel=>panel.vertices.length>0));
+      for(const panel of groups) panel.vertices=Uint16Array.from(panel.vertices);
+      parts.shutters[node.name]=groups;
+    }
     if(node.name==='leaf') parts.hinge=new T.Vector3().fromArray(node.translation);
   }
   check(names.every(k=>parts[k]) && parts.hinge);
@@ -25014,6 +25028,14 @@ function rowanLibrary(parts){
         const tint=new T.Color(cottageTiles[paint][[4,0,2,1,3][clamp(shade,0,4)]]);
         c.setXYZ(i,tint.r,tint.g,tint.b);
       }
+      if(parts.shutters[key]){
+        // Sage, marine blue, oxblood, ochre, pine. Reuse the roof variant.
+        const [r,g,b]=[[.74,1.08,.94],[.7,.91,1.46],[2.12,.42,.42],[2.36,1.04,.42],[.54,.74,.75]][paint];
+        for(const panel of parts.shutters[key]) for(const i of panel.vertices){
+          if(a.coat.getX(i)===islandFinishIds.indexOf('metal') || a.coat.getX(i)===islandFinishIds.indexOf('brass')) continue;
+          c.setXYZ(i,r*a.color.getX(i),g*a.color.getY(i),b*a.color.getZ(i));
+        }
+      }
       colors.set(id,c);
     }
     return colors.get(id);
@@ -25086,6 +25108,30 @@ async function rowanPreview(model){
   }
   terrainLab(asset);
 }
+// Only the inspector moves the panels. The village keeps the original
+// shared vertex buffers and does no per-frame work for shutters.
+function cottageShutterMotion(mesh,panels){
+  const src=mesh.geometry,geom=new T.BufferGeometry();
+  geom.setIndex(src.index);
+  for(const [key,a] of Object.entries(src.attributes))
+    geom.setAttribute(key,key==='position'||key==='normal'?a.clone():a);
+  mesh.geometry=geom;
+  const {position:p,normal:n}=src.attributes;
+  const {position:out,normal:light}=geom.attributes;
+  return amount=>{
+    for(const {axis:[x,z,angle],vertices} of panels){
+      const c=Math.cos(amount*angle),s=Math.sin(amount*angle);
+      for(const i of vertices){
+        const dx=p.getX(i)-x,dz=p.getZ(i)-z;
+        out.setXYZ(i,x+dx*c+dz*s,p.getY(i),z+dz*c-dx*s);
+        light.setXYZ(i,n.getX(i)*c+n.getZ(i)*s,n.getY(i),n.getZ(i)*c-n.getX(i)*s);
+      }
+    }
+    out.needsUpdate=light.needsUpdate=true;
+    geom.boundingSphere=null;
+  };
+}
+
 // Leon, Phase C. ?terrain=cottage is an isolated turntable, never a campaign lot.
 function cottageLab(params,asset){
   document.body.classList.add('terrainLab');
@@ -25132,6 +25178,17 @@ function cottageLab(params,asset){
   const rainBtn=button('Regn','M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4Z',()=>{weather=weather===1?0:1;apply();});
   const snowBtn=button('Snö','M16 3V29M5 10L27 22M5 22L27 10M12 6L16 10L20 6M12 26L16 22L20 26',()=>{weather=weather===2?0:2;apply();});
   const doorBtn=button('Öppna dörren','M5 27H27M8 27V5H24V27M19 16H20',()=>{open=!open;apply();});
+  const panels=asset?.parts.shutters.fixed;
+  const swing=panels?cottageShutterMotion(house.fixed,panels):null;
+  let closed=params.get('shutters')==='closed',angle=0;
+  if(swing){
+    const shutter=button('Stäng fönsterluckorna','M3 5H29V27H3ZM16 5V27M4 10H15M17 10H28M4 22H15M17 22H28M4 22L15 10M17 10L28 22',()=>{
+      closed=!closed;
+      shutter.setAttribute('aria-pressed',String(closed));
+    });
+    shutter.setAttribute('aria-pressed',String(closed));
+    if(closed) swing(angle=1);
+  }
   button('Zooma','M22 14A9 9 0 1 1 4 14A9 9 0 1 1 22 14M20 21L27 28M9 14H17M13 10V18',()=>{distance=distance>10?8:12.8;});
   function apply(){
     [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
@@ -25174,6 +25231,11 @@ function cottageLab(params,asset){
     cam.position.set(d*Math.sin(yaw)*Math.cos(pitch),1.99+d*Math.sin(pitch),d*Math.cos(yaw)*Math.cos(pitch));
     cam.lookAt(0,1.99,0);
     house.leaf.rotation.y+=((open?-1.35:0)-house.leaf.rotation.y)*(reduced?1:1-Math.exp(-9*dt));
+    if(swing && angle!==+closed){
+      const delta=+closed-angle;
+      angle+=reduced || Math.abs(delta)<.001?delta:delta*(1-Math.exp(-7*dt));
+      swing(angle);
+    }
     if(shower.visible){
       const snow=weather===2;
       for(let j=0;j<dots.count;j++){

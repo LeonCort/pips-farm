@@ -163,6 +163,24 @@ for(const key of ['fixed','distant','leaf']){
 const forest=rowanLibrary(gfxLow?original:detailed);
 const hazel=forest.place(()=>0,0),tinted=forest.place(()=>0,1);
 assert.deepEqual(islandFinishAudit(hazel.root).gaps,[]);
+const panels=detailed.shutters.fixed;
+assert.equal(panels.length,8);
+assert.deepEqual(panels.map(p=>p.axis),detailed.shutters.distant.map(p=>p.axis));
+const sampleWindow=forest.place(()=>0,0),rest=hazel.fixed.geometry.attributes;
+const swing=cottageShutterMotion(sampleWindow.fixed,panels);
+swing(1);
+const moved=sampleWindow.fixed.geometry.attributes;
+assert.notEqual(moved.position,rest.position);
+for(const {axis:[x,z],vertices} of panels){
+  const front=Math.abs(z)>Math.abs(x);
+  for(const i of vertices){
+    const dist=front?moved.position.getZ(i)-z:moved.position.getX(i)-x;
+    assert(Math.abs(dist)<.095,'closed shutter misses the jamb');
+  }
+}
+swing(0);
+assert.deepEqual(moved.position.array,rest.position.array);
+assert.deepEqual(moved.normal.array,rest.normal.array);
 if(!gfxLow){
   const m=hazel.fixed.material;
   assert.equal(m.bumpMap,tinted.fixed.material.bumpMap);

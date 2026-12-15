@@ -1,5 +1,6 @@
 """Generate the forest cottage with Blender -b --factory-startup --python tools/hazel.py."""
 import sys
+import json
 import random
 from pathlib import Path
 from math import sin, cos, pi
@@ -34,6 +35,56 @@ def sash(x,y,w,h,z,cols,rows):
     plank(x,y-h/2-.117,z+.11,w+.31,.114,.29,cut,'wood',.035)
 
 
+# Tag the moving pieces in the finish table. They stay batched with the
+# wall in the village. Only the single-house inspector animates the leaves.
+pivots={'fixed':[], 'distant':[]}
+
+
+def shutters(x,y,width,height,z,opening):
+    if kit.part=='panes':
+        return
+    turn,depth=kit.turn,kit.depth
+    span=width*.5+.039
+    length=span-.006
+    for side in (-1,1):
+        angle=side*opening*pi/180
+        u=x+side*span
+        v=depth+z+.206
+        px,pz=u*cos(turn)+v*sin(turn),v*cos(turn)-u*sin(turn)
+        group=len(pivots[kit.part])
+        pivots[kit.part].append((px,pz,-angle))
+        # Fixed knuckles on the jamb.
+        if not kit.far:
+            for k in (-1,1):
+                plank(u,y+k*height*.343,z+.173,.047,.155,.087,'30241f','metal',.008)
+        start=len(kit.vertices)
+        kit.turn=turn+angle
+        kit.depth=0
+        count=1 if kit.far else 3
+        for j in range(count):
+            center=-side*(j+.5)*length/count
+            plank(center,y,0,length/count-.003,height+.014-.006*(j%2),.049,
+                  ('295947','34664e','25523e')[j],'boards',.013)
+        for k in (-1,1):
+            level=y+k*height*.343
+            plank(-side*length*.5,level,-.045,length-.012,.079,.041,'508064','boards',.012)
+            plank(-side*length*.31,level,.038,length*.62,.049,.027,'332621','metal',.012)
+            if not kit.far:
+                for t in (.11,.49):
+                    disk(-side*length*t,level,.055,.013,.012,'b2783b','brass',6)
+                disk(-side*length*.14,level,-.071,.019,.016,'36261f','metal',6)
+        bar(-side*.045,y-height*.304,-side*(length-.045),y+height*.304,
+            -.043,.061,.035,'457259')
+        for i in range(start,len(kit.vertices)):
+            a,b,c=kit.vertices[i]
+            kit.vertices[i]=(a+px,b-pz,c)
+            tag=kit.coats[kit.finishes[i]]+'@'+str(group)
+            if tag not in kit.coats:
+                kit.coats.append(tag)
+            kit.finishes[i]=kit.coats.index(tag)
+        kit.turn,kit.depth=turn,depth
+
+
 def bay():
     x=1.255
     if kit.part!='panes':
@@ -65,7 +116,15 @@ def footing(index,w):
             z=rng.uniform(.202,.249)
             pts=[(u+.045,y),(v-.055,y-.006),(v-.006,y+.043),(v-.018,top-.037),
                  (v-.076,top),(u+.06,top+.011),(u+.009,top-.053),(u,y+.055)]
-            relief(pts,z-.059,.133,rng.choice(stone),'stone')
+            rim=[(x,t,z-.025) for x,t in pts]
+            front=[(x*.88+(u+v)*.06,t*.80+(y+top)*.1,z+.009+.008*sin(27*x)) for x,t in pts]
+            rings=[(x,t,z-.125) for x,t in pts]+rim+front
+            faces=[tuple(range(7,-1,-1)),tuple(range(16,24))]
+            for base in (0,8):
+                for i in range(8):
+                    a,b=base+i,base+(i+1)%8
+                    faces.append((a,b,b+8,a+8))
+            kit.piece(rings,faces,rng.choice(stone),'stone')
             if rng.random()<.48:
                 bud(u+.12,top-.023,z,.116,.044,'576231','moss')
             u=v
@@ -74,7 +133,7 @@ def footing(index,w):
 def entry():
     if kit.part=='panes':
         arch(0,2.274,.41,2.265,.088,.034,'85968c','glass')
-        plank(-.696,2.003,.474,.139,.215,.145,'ffbf55','glass')
+        plank(-.694,2.27,.474,.139,.215,.145,'ffbf55','glass')
         return
     # Solid inner reveal with a shadowed threshold behind the working door.
     plank(0,1.385,-.355,1.1,1.942,.07,'22181a','boards')
@@ -88,10 +147,10 @@ def entry():
     plank(0,2.27,.113,1.078,.075,.149,cut)
     for i in range(3):
         plank(0,.369-i*.149,.306+i*.349,1.48+i*.155,.181,.446,stone[2-i],'stone',.041)
-    plank(-.696,2.168,.277,.043,.045,.508,shadow,'metal')
+    plank(-.694,2.435,.277,.043,.045,.508,shadow,'metal')
     for s in (-1,1):
-        plank(-.696,2.003+s*.13,.474,.207,.052,.21,shadow,'metal',.019)
-        plank(-.696+s*.082,2.003,.55,.019,.221,.024,shadow,'metal')
+        plank(-.694,2.27+s*.13,.474,.207,.052,.21,shadow,'metal',.019)
+        plank(-.694+s*.082,2.27,.55,.019,.221,.024,shadow,'metal')
     if not kit.far:
         for i in range(4):
             a=i*pi/2
@@ -119,14 +178,11 @@ def facade(index):
         dormer()
         kit.turn,kit.depth=orientation
     if side:
-        sash(0,1.566,1.226,1.073,.043,4,3)
-        if kit.part!='panes':
-            for s in (-1,1):
-                for i in range(3):
-                    plank(s*(.797+i*.134),1.584,.108,.13,1.224,.1,'466358','boards',.019)
-                for k in (-1,1): plank(s*.94,1.584+k*.398,.179,.416,.059,.068,oak)
+        sash(0,1.566,1.126,1.073,.043,4,3)
+        shutters(0,1.566,1.126,1.073,.043,161 if index==1 else 149)
         return
-    sash(-1.25,1.544,.789,.968,.032,2,3)
+    sash(-1.25,1.544,.655,.968,.032,2,3)
+    shutters(-1.25,1.544,.655,.968,.032,126)
     if index: sash(1.25,1.544,.789,.968,.032,2,3)
     else:
         bay()
@@ -149,7 +205,13 @@ def facade(index):
                 for i in range(8-j*2):
                     x=-1.945+.07*j+.047*sin(i*1.7)
                     y=2.58-.147*i
-                    bud(x,y,.173+.053*j,.103,.119,('365127','587233','6d833b')[(i+j)%3])
+                    z=.18+.054*j
+                    a=.086*cos(i*2.7+j)
+                    w=.072+.026*sin(i+j)
+                    leaf=[(x,y+.055,z),(x-w,y+.023,z+.026),(x-w*.72,y-.062,z+.053),
+                          (x+a,y-.151,z+.093),(x+w*.82,y-.069,z+.036),(x+w,y+.01,z+.021)]
+                    kit.solid(leaf,[(u,v,t-.013) for u,v,t in leaf],
+                              ('305024','567031','73893c')[(i+j)%3],'leaf')
             plank(-1.257,.87,.213,.994,.211,.349,oak,'boards',.043)
             for i in range(10):
                 x=-1.674+.093*i
@@ -236,7 +298,7 @@ def grain_uv(mesh):
     uv=mesh.uv_layers.new(name='Surface')
     coats=mesh.attributes['_COAT'].data
     for face in mesh.polygons:
-        kind=kit.coats[int(coats[face.vertices[0]].value)]
+        kind=kit.coats[int(coats[face.vertices[0]].value)].split('@')[0]
         normal=face.normal
         if kind in ('wood','boards'):
             points=[mesh.vertices[i].co for i in face.vertices]
@@ -262,6 +324,8 @@ def grain_uv(mesh):
 def bake(objects):
     for name in ('fixed','distant','leaf'):
         grain_uv(objects[name].data)
+    for key,axes in pivots.items():
+        objects[key]['shutters']=json.dumps(axes)
     # Local vertex occlusion stays fixed while direct sun moves in the game.
     # Measure each LOD separately. Exclude moving leaf, glass and seasonal snow.
     for name in ('fixed','distant'):
