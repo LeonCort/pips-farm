@@ -182,6 +182,19 @@ const bounds=[(lx-.5)*cell,(lz-.5)*cell,(rx+.5)*cell,(rz+.5)*cell];
 // A shipping adapter would also have to move the door, plan ghost and interaction points.
 const dx=-1.95,dz=1.35;
 assert(Math.abs(hx+dx)<cell/2 && Math.abs(hz+dz)<cell/2);
+// Optional west strip for a handcrafted workspace and a private yard.
+// Exercise the same clash rules as plan view without changing existing saves.
+const wideGarden=lotG(spec).slice();
+wideGarden[0]++;
+const wideLot=[0,0,spec.w,spec.d,wideGarden];
+const yardWest=lotBlock(wideLot)[0];
+assert.equal(yardWest,lx-1);
+for(const j of [lz,rz]){
+  assert(lotClash(wideLot,[yardWest,j,1,1]));
+  assert(!lotClash(wideLot,[yardWest-1,j,1,1]));
+}
+assert(!lotClash(wideLot,[rx-yardWest+1,0,spec.w,spec.d,wideGarden]));
+assert(lotClash(wideLot,[rx-yardWest,0,spec.w,spec.d,wideGarden]));
 for(const [lot,trade] of ['gardener','baker'].entries()){
   const envelope=new T.Box3(),origin=m.world.village.lots[lot];
   assert.equal(origin.turn,0);
@@ -196,6 +209,12 @@ for(const [lot,trade] of ['gardener','baker'].entries()){
     const local=yard.models[lot].walls.map(([x,z,r])=>[x-origin.x,z-origin.z,r]);
     for(const [x,z,r] of local.concat(extra.blocks)){
       for(const sign of [-1,1]) envelope.expandByPoint(new T.Vector3(x+sign*r,0,z+sign*r));
+    }
+    // Reserve a straight approach from the street edge to the lab steps.
+    // This is a geometric check, not a substitute for campaign pathfinding.
+    for(const [x,z,r] of local.concat(extra.blocks)){
+      const nearest=Math.max(2.7,Math.min(z,bounds[3]-hz-dz));
+      assert(Math.hypot(x,nearest-z)-r>=.6,trade+' obstructs the front walk at level '+level);
     }
     extra.dispose();
   }

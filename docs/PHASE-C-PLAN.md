@@ -16,7 +16,7 @@ These are examples across the world. Pick a focal point for each important view.
 
 1. **Fit one home.** Reuse the [placement system](VILLAGE-PLACEMENT.md) from [PR #100](https://github.com/LeonCort/pips-farm/pull/100). Start with the flat-ground measurements below. In an isolated preview, place one Hazel through the waiting yard, cancel, confirm, then reload. Check that the plan ghost matches the final house and garden. Walk from the street to the doorstep and back with a neighbouring plot occupied. Keep existing saves and the default campaign unchanged.
 2. **Prove player choice.** Use two adjacent eligible plots. Exchange the gardener and baker in the test fixture, then upgrade each independently through all four visual levels. Keep shared features fixed. Check path clearance, signs, pet and decor exclusions, collision, restored positions and the camera on both sides. Agree the gameplay handoff before changing any placement or unlock rule.
-3. **Prove three silhouettes.** Make a starter cottage, an established home with a dormer and an artisan home with a side workspace in Blender. Share finishes, door conventions and proven attachment points. Keep Pip at his current scale. Test maximum extensions first. If a wing cannot fit, adapt that design or reserve it for a specific site. Avoid shrinking every home. Validate from the primary portrait and landscape cameras, including approaches across LOD thresholds.
+3. **Prove two resident silhouettes.** Start with the glassblower and knitter in Blender. Both must remain identifiable at level one and at level four. Share finishes, door conventions and proven attachment points. Keep Pip at his current scale. Test maximum extensions first. If a wing cannot fit, adapt that design or reserve it for a specific site. Avoid shrinking every home. Validate from the primary portrait and landscape cameras, including approaches across LOD thresholds.
 4. **Compose the central island on paper.** Present a top-down plan for approval before changing terrain. Show the farm, exploration loop, gathering and return routes, five to six potential households, streets and the selected sightlines. Use the reference valley's winding approach and staggered heights. Keep the entrance readable and a distant destination visible. Mark fixed features separately from player choices. No requirement to reproduce every reference landmark.
 5. **Build one playable street.** Start with two homes and a bend leading to a chosen focal point. Connect real door paths to the authored street. Compare untouched ground, first arrival, growing neighbourhood and restored community from the same camera. These are comparison views. A household upgrade need not upgrade the square. Expand to six only after navigation and composition work.
 6. **Measure and simplify.** Retain the [Northwest comparison](SETTLEMENT-PREVIEW.md) with 0, 1, 6 and 12 homes. Compare six occupied plots with the farm, residents and the chosen landmark active. Profile the busiest angle and a moving route. Record viewport, quality, power, warm-up, p95 frame time, draws, shadow work, geometry and loading separately. Test live sun, rain, night and winter. Aim for 60 fps on Ultra and a sustained 30 fps on the oldest supported iPad over 20 minutes. Record missed targets before adding detail.
@@ -46,3 +46,34 @@ node tests/lots.js
 node tests/plan.js
 node tests/homes.js
 ```
+
+## Resident homes — proposed baseline for the next preview
+
+Use the existing 4 m grid. Test six equally sized **12 × 8 m** plots on home land so any resident can take any of the six places. The extra 4 × 8 m strip is on the west in the test. The street is south. Six plots cost 576 m² before streets, compared with 384 m² for six current plots. Check the longer frontage against a staggered pair of streets, camera framing and existing land unlocks before adopting it. Keep 8 × 8 m as a compact comparison. Never expand an existing save into a neighbour's land.
+
+| Reserved area | Purpose | Constraint |
+| --- | --- | --- |
+| 8 × 8 m core | House, eaves, stoop, flower boxes and small frontage | Include snow, shutters, collision and final upgrades. Preserve the approach. |
+| Rear side cell, 4 × 4 m | A resident-specific wing or workspace | Reserve at placement. A cell is a limit, not a 4 m building. Use space inside the core for a joining roof if needed. |
+| Front side cell, 4 × 4 m | Garden and player choices | Keep usable at every level. No automatic expansion, through route or shared furniture here. Verify access from the street. |
+
+**Evidence.** The current lab gardener and baker are size references only. Their conservative ground projections including blockers span roughly 5.90 × 6.96 m and 5.70 × 6.03 m. The existing lotClash function protects both extra cells in the test. The route probe checks 0.6 m clearance to either side of the centre line from local +Z 2.7 m to the south boundary, across four visual levels. It checks lab collision circles only. Neither trade has a new wing yet.
+
+**Remaining placement work.** The garden currently participates in overlap checks, but lotFree samples garden centres while testing house corners. Street and obstacle checks concentrate on the old small body. lotClear and growth exclusions also use different radii. Before integration, validate ground and street clearance over each occupied and reserved zone, keep a separate approach to the private garden and protect both from new through paths. Match the plan preview, built geometry, path endpoint, interactions and regrowth to one approved plot. Test neighbours, sloping shorelines, plots beside roads, cancelled previews, upgrades and reload. Retain the current planner and existing save semantics until these checks pass.
+
+### Six authored designs, one construction kit
+
+Reuse the existing four home levels and the residents' island stories in homes.js. Give each a recognisable roof or mass at the first level. Level two makes the porch useful, level three develops the upper floor and workplace, and level four recalls the island each friend came from. Preserve player-chosen garden details. No new resident IDs or progression keys.
+
+| Resident | Signature at a distance | Work and personal details |
+| --- | --- | --- |
+| Glassblower | Tall kiln stack and glazed lean-to | Warm workshop, coloured floats and a glass display |
+| Knitter | Broad low veranda under a dormer | Loom, dye bench and a line of jumpers |
+| Mason | Arched stone porch and sturdy plinth | Cutting bench and a dry-stone wall built in stages |
+| Miner | Steep narrow gable above heavy stonework | Sorting bench and a crystal-lit rock garden |
+| Fisher | Long boat shed with a shallow roof | Reed panels, mending nets and a boat under repair, even inland |
+| Pearl diver | Raised lookout window and curved canopy | Shell washing bench, wreath and anchor |
+
+Share the base stone courses, framing, wall panels, windows, shutters, doors, roof sections and material definitions. Author the roof composition, workspace, focal object and garden edge for each friend. Offer a few compatible finishes and garden choices. Use the bakery reference for the relationship between a working exterior and the street. Keep the existing six residents unless gameplay changes.
+
+**First art review.** Put the glassblower and knitter side by side, then swap their plots. Check recognition from the primary camera with colours muted, without signs or loose decoration. Confirm that Pip can reach the same front door and use the garden after every upgrade. Only then author the other four.
