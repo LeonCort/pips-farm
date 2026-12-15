@@ -147,6 +147,19 @@ const triangles=key=>row[key].geometry.index.count/3;
 const near=triangles('fixed')+triangles('leaf')+triangles('panes');
 assert(near<=13500 && triangles('distant')<near*.55);
 assert.equal(parts.opaque+parts.panes.index.count,parts.distant.index.count);
+// A top-only tile leaves a dark slot below its nose at the gameplay angle.
+// Check outward-facing vertical shingle edges on both slopes of every course.
+for(const mesh of [row.fixed,row.distant]){
+  const {position:p,normal:n,coat}=mesh.geometry.attributes;
+  const lips=new Set();
+  for(let i=0;i<p.count;i++){
+    if(coat.getX(i)!==islandFinishIds.indexOf('shingle') || Math.abs(n.getY(i))>.001) continue;
+    const x=p.getX(i),z=p.getZ(i),course=Math.round((Math.abs(x)-.37)/.319);
+    if(Math.abs(Math.abs(x)-(.37+course*.319))>.001 || x*n.getX(i)<=0) continue;
+    lips.add([Math.sign(x),course,Math.round(z*100)].join('/'));
+  }
+  assert.equal(lips.size,2*4*(10+11),'missing shingle lips');
+}
 console.log('Rowan triangles', near, triangles('distant'),triangles('cap'));
 const slope=library.place(()=>-1,0);
 slope.fixed.geometry.computeBoundingBox();

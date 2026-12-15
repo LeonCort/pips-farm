@@ -210,16 +210,23 @@ def roof():
                 a=i*.319-.056
                 b=a+.426
                 def point(x,v,dy=0):
-                    return (s*x,height(x)+.182+.33*(x-a)+.018*(z+v)**2+dy,z+v)
+                    return (s*x,height(x)+.182+.26*(x-a)+.018*(z+v)**2+dy,z+v)
                 pts=[point(a,-w),point(a,w),point(b-.065,w)]
                 if not far: pts.extend([point(b-.009,.63*w),point(b,0),point(b-.009,-.63*w)])
                 else: pts.append(point(b,0))
                 pts.append(point(b-.065,-w))
                 tint=random.choice(['bb512a','dc682f','d05a27','ed7f36','d97430','dd622c'])
+                # Each course lifts .26 * .319 m above the one below it.
+                # Extend past that step even at the curved ends of the tiles.
+                bottom=[(x,y-.103,t) for x,y,t in pts]
                 if far and i<7 and left>0 and right<10:
-                    piece(pts if s>0 else pts[::-1],[tuple(range(len(pts)))],tint,'shingle')
+                    # Keep both exposed lip faces. Omit only the concealed
+                    # underside, back and sides. Mirror winding on the left.
+                    faces=[(0,1,2,3,4),(3,2,5,6),(4,3,6,7)]
+                    if s<0: faces=[f[::-1] for f in faces]
+                    piece(pts+bottom[2:],faces,tint,'shingle')
                 else:
-                    solid(pts,[(x,y-.088,t) for x,y,t in pts],tint,'shingle')
+                    solid(pts,bottom,tint,'shingle')
     if frost:
         plank(1.34,4.998,-.81,.813,.16,.805,snow,'snow',.067)
         for s in (-1,1):
