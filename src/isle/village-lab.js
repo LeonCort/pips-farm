@@ -297,7 +297,7 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   const stageButton=preview?document.createElement('button'):null;
   if(stageButton){
     stageButton.type='button';
-    stageButton.style.cssText='position:fixed;left:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:42;border:2px solid #fff9dd;border-radius:22px;padding:0 15px;height:44px;background:#254e46;color:#fff9dd;font:700 14px system-ui;touch-action:manipulation';
+    stageButton.style.cssText='display:block!important;position:fixed;left:12px;bottom:calc(132px + env(safe-area-inset-bottom));z-index:42;border:2px solid #fff9dd;border-radius:22px;padding:0 15px;height:44px;background:#254e46;color:#fff9dd;font:700 14px system-ui;touch-action:manipulation';
     stageButton.onclick=()=>{phase=phase%3+1;select(count);};
     document.body.appendChild(stageButton);
   }
