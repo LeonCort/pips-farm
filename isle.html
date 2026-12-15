@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215055042">
+<meta name="app-ver" content="20261215200033">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1246,8 +1246,9 @@ const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.
 const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try=([a-z0-9]+)/.exec(location.search); let t = m ? m[1] : null;
   try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
-const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
-const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_EDIT ? 'pip-isle-edit' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+const terrainPreview = terrainMode==='cottage' || terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
+const cottageStreet=ISLE_OPEN && !terrainPreview && /[?&]house=(original|new)(&|$)/.test(location.search);
+const SAVE_KEY = cottageStreet ? 'pip-house-review' : terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_EDIT ? 'pip-isle-edit' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
@@ -1435,6 +1436,9 @@ if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cav
 if (ISLE_OPEN) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) s = fresh();
+  if(cottageStreet){
+    s=fresh();s.sound=false;s.isle.folk={mason:3,knitter:3,miner:3};
+  }
   const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret) I.areas[a.id] = 1; });
   I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
   I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
@@ -1592,6 +1596,8 @@ const BOARD = { x: 10.2, z: 8.4 }; /* the friends board stands on the village gr
    their sign stands, mx/mz: their travel mat), the camp's travel mat by the fire, and where the miner sits in the cave */
 const HOUSES = { mason: { x: 11, z: 4.9 }, knitter: { x: 14, z: 4.9 }, miner: { x: 17, z: 4.9 },
   fisher: { x: 4.2, z: 9.6, area: 'h2' }, diver: { x: 4.2, z: 12.4, area: 'h2' }, glass: { x: 4.2, z: 15.2, area: 'h2' } }; /* the three from the far islands live on the bakery's lane (Leon 2026-11-27: every island holds a friend the ending needs) */
+// The comparison needs space for a 5.6 m eave span. Keep campaign lots intact.
+if(cottageStreet) Object.assign(HOUSES.mason,{x:9.75,z:3.35});
 const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -54, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
   lighthouse: { x: -55.4, z: -26.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -58, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
   /* the far islands' wonders (Leon 2026-11-27): a sluice wheel on the marsh channel, a tide bell on the coral beach, a great hearth by the volcano */
@@ -9920,7 +9926,7 @@ const VILLAGE = {
   baker: { ok: () => housed('baker'), make: (g, L) => {
     lanternMake(OVEN_RING.x - 1.2, OVEN_RING.z + 0.4, L).forEach((m) => g.add(m)); flowerBox(OVEN.x + 1.5, OVEN.z - 0.9, -0.3, L, 3550); fenceRun(OVEN.x - 1.0, OVEN.z - 1.1, OVEN.x + 1.6, OVEN.z - 1.1, L, 3560); }, at: [OVEN.x, OVEN.z] },
   /* the mason paves the streets with cobbles and sets stone planters by the plaza */
-  mason: { ok: () => housed('mason'), make: (g, L) => { villageCobbles(); stonePlanter(6.7, 1.1, L, 3800); stonePlanter(1.1, 6.7, L, 3820); stonePlanter(HOUSES.mason.x - 1.3, HOUSES.mason.z + 1.5, L, 3840); }, at: [HOUSES.mason.x, HOUSES.mason.z] },
+  mason: { ok: () => housed('mason'), make: (g, L) => { villageCobbles(); stonePlanter(6.7, 1.1, L, 3800); stonePlanter(1.1, 6.7, L, 3820); stonePlanter(HOUSES.mason.x - (cottageStreet?2.65:1.3), HOUSES.mason.z + 1.5, L, 3840); }, at: [HOUSES.mason.x, HOUSES.mason.z] },
   /* the knitter hangs bunting down the streets (and knits a quilt for the tent: more energy, build.js) */
   knitter: { ok: () => housed('knitter'), make: (g, L) => {
     [[16.0, 8.25]].forEach(([x, z]) => poleMake(x, z, L, 3900)); poleMake(10.0, 8.25, L, 3905);
@@ -11290,13 +11296,21 @@ function loopSpot(id) {
     const R = ruins.find((r) => r.A.id === D.ruin); if (R) { const c = Math.cos(R.rot), s = Math.sin(R.rot); return [R.x + s * 1.75 + c * 0.95, R.z + c * 1.75 - s * 0.95]; } return [0, 0]; }
   if (F === 2 && typeof planSlot === 'function' && !lotsS()[id]) { LP.folk[id].away = 0; return planSlot(id); } /* no plot yet: wait in the waiting yard (plan.js) */
   if (!HAS[H.area || 'h1']) { LP.folk[id].away = 1; return [-1.2 + Object.keys(LOOP_FOLK).indexOf(id) * 0.7, 1.9]; } /* the street is still under the sea: wait by the fire */
-  LP.folk[id].away = 0; return [H.x + 0.95, H.z + 1.45];
+  LP.folk[id].away = 0;
+  if(cottageStreet && id==='mason') return [H.x+2.6,H.z+2.1];
+  return [H.x + 0.95, H.z + 1.45];
 }
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
 function loopHouse(id, anim) {
-  const P = LP.folk[id]; if (P.house) return; const lv = homeLv(id), D = LOOP_FOLK[id], H = HOUSES[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
-  const g = new T.Group(); g.position.set(H.x, 0, H.z); sc.add(g); let q;
+  const P = LP.folk[id]; if (P.house) return; const H=HOUSES[id], g=loopHouseModel(id,homeLv(id));
+  g.position.set(H.x,0,H.z);sc.add(g);
+  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+}
+// The Northwest comparison uses the exact village builder without quest state.
+function loopHouseModel(id,lv) {
+  const D = LOOP_FOLK[id], L = [], W = 1.8, Dp = 1.3, h = lv >= 3 ? 1.55 : 0.9, y0 = 0.14, zf = Dp / 2, seed = 4200 + Object.keys(LOOP_FOLK).indexOf(id) * 100;
+  const g = new T.Group(); let q;
   kitStone(L, W + 0.12, y0, Dp + 0.12, 0, 0, 0, seed, { ch: 0.14, bl: 0.3 });
   kitPlanks(L, W, h, Dp, y0, seed + 10, { cols: id === 'mason' ? ['#bdb3a0', '#a9a08d', '#c9c0ae', '#9f9684'] : undefined });
   kitRoof(L, W + 0.4, Dp + 0.5, y0 + h - 0.05, 0.8, seed + 20, { cols: D.roof });
@@ -11314,7 +11328,7 @@ function loopHouse(id, anim) {
   homeParts(id, lv, L, W, Dp, h, y0, seed); /* the upgrades (homes.js) */
   islandMix(L,'boards', g);
   const w = new T.Mesh(new T.PlaneGeometry(0.4, 0.32), new T.MeshBasicMaterial({ color: '#ffe07a' })); w.position.set(0.45, y0 + 0.56, zf + 0.03); g.add(w);
-  P.house = g; lookFoot(H.x, H.z, 1.0, 0.75); if (anim) { g.scale.setScalar(0.01); P.pop2 = 0.001; burst(H.x, 1.3, H.z, 12); }
+  return g;
 }
 
 /* ---- the monuments ---- */
@@ -11577,7 +11591,12 @@ function loopStep(dt) {
     if (d < 0.5 && d > 1e-4) { pp.x = g.position.x + (pp.x - g.position.x) / d * 0.5; pp.z = g.position.z + (pp.z - g.position.z) / d * 0.5; }
   });
   /* houses and monuments are solid */
-  Object.keys(LP.folk).forEach((id) => { if (!LP.folk[id].house) return; const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z; if (Math.abs(bx) < 1.15 && Math.abs(bz) < 0.9) { if (1.15 - Math.abs(bx) < 0.9 - Math.abs(bz)) pp.x = H.x + Math.sign(bx || 1) * 1.15; else pp.z = H.z + Math.sign(bz || 1) * 0.9; } });
+  Object.keys(LP.folk).forEach((id) => { if (!LP.folk[id].house) return; const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z; const big=cottageStreet && id==='mason' && cottageVillage && cottageVillage.model.root.visible;
+    const rx=big?2.45:1.15,rz=big?2.03:.9;
+    if(Math.abs(bx)<rx && Math.abs(bz)<rz){
+      if(rx-Math.abs(bx)<rz-Math.abs(bz)) pp.x=H.x+Math.sign(bx||1)*rx;
+      else pp.z=H.z+Math.sign(bz||1)*rz;
+    } });
   Object.keys(LP.mon).forEach((id) => { const M = LP.mon[id], S = LOOP_SITES[id], r = id === 'harbor' ? 0.95 : 1.25, dx = pp.x - S.x, dz = pp.z - S.z, d = Math.hypot(dx, dz);
     if (d < r && d > 1e-4) { pp.x = S.x + dx / d * r; pp.z = S.z + dz / d * r; }
     if (M.pop) { M.pop = Math.min(1, M.pop + dt * 1.2); M.g.scale.setScalar(M.pop < 0.7 ? M.pop / 0.7 * 1.08 : 1.08 - (M.pop - 0.7) / 0.3 * 0.08); if (M.pop >= 1) M.pop = 0; }
@@ -11838,6 +11857,7 @@ Object.keys(LOOP_FOLK).forEach((id) => {
 const homeLv = (id) => (BLD['home_' + id] ? bldLv('home_' + id) : 1);
 /* the ring by a house (spots.js): only once the house stands, until the top level */
 function homeSpotKeys(sid) {
+  if(cottageStreet && sid==='home_mason') return []; // Keep the A/B lot at level one.
   if (sid.slice(0, 5) !== 'home_') return null; const id = sid.slice(5);
   return (folk()[id] || 0) >= 3 && homeLv(id) < 4 ? [sid] : [];
 }
@@ -13572,7 +13592,7 @@ const goldShown = (id) => !!golds()[id] && !GO.wait[id];
    (Leon 2026-11-28: waiting until Pip left the mine felt like a bug): behind the cream the game steps out of the mine for
    the visit (inCave off, mine dark gone) and back in after, with Pip and the dog put back exactly where they stood. One
    found before the village green is bought waits until the pedestals stand. */
-const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null)); /* riseCut: the small pull-back while new land rises (risefx.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
+const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null) || (cottageStreet && cottageVillage ? cottageVillage.view() : null)); /* riseCut: the small pull-back while new land rises (risefx.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
 const goldCutFree = () => !GO.hold && !!GO.g && !caveT && !(typeof ferryBusy === 'function' && ferryBusy()) && !riding2() && !enSleep && !(typeof ED !== 'undefined' && ED.on);
 function goldCutStep(dt) {
   if (!GO.cut) { if (!GO.cuts.length || !goldCutFree()) return; const id = GO.cuts.shift(); if (!GO.wait[id]) return;
@@ -21491,6 +21511,7 @@ function step(dt) {
   if (ISLE_MINE && ISLE_MINE.t >= 0 && !inCave && (ISLE_MINE.t += dt) > 1.5) { ISLE_MINE.t = -1; enGo(CAVE_IN); }
   if (ISLE_GROTTO && !HAS.l8 && !rising && typeof secretOpen === 'function') secretOpen('l8');
   isleStep(dt); slStep(dt); hud2Step(dt);
+  if(cottageVillage) cottageVillage.frame(nightAmt);
   campArtStep(); campContactStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep(); grotStep(dt); mineArtStep(dt);
   /* flying items */
   for (let i = flyers.length - 1; i >= 0; i--) { const f = flyers[i]; f.t += dt / f.dur; const to = f.toFn().clone(), q = Math.min(1, f.t); f.m.position.lerpVectors(f.from, to, q); f.m.position.y += Math.sin(q * Math.PI) * 0.7; if (f.t >= 1) { flyers.splice(i, 1); f.done(); } }
@@ -24124,6 +24145,345 @@ function terrainReach(){
   return {reach:true,hybrid:true,wetBank,upper,bank,line,pick,field,points,edge,distance,wall,travel,paint,dress,onDeck,deckY,unlock,
     get deck(){return deck;},get open(){return open;},tick:t=>flow(t)};
 }
+// Phase C (Leon, December 2026). A repeatable village on the west bank.
+// Keep roads, scenery, lighting and camera identical across house counts.
+function villagePlan(){
+  const raw=new URLSearchParams(location.search).get('village');
+  if(!['0','1','6','12'].includes(raw)) return null;
+  const half=Math.PI/2;
+  // Grow in neighbourhoods. The first six face the northern market.
+  const lots=[
+    [-3.45,13.4,0,0],[3.45,13.1,0,1],[-8.3,21,half,2],[8.3,21,-half,3],
+    [-9.55,13,0,4],[9.55,13.6,0,0],
+    [-8,32,half,1],[8,32,-half,4],[-3.45,38.8,Math.PI,3],[3.45,38.6,Math.PI,2],
+    [-9.55,38.5,Math.PI,0],[9.55,38.6,Math.PI,1]
+  ].map(([x,z,turn,paint])=>({x,z,turn,paint,c:Math.round(Math.cos(turn)),s:Math.round(Math.sin(turn))}));
+  const route=[[0,29],[0,24],[0,17.4],[-4.3,17.4],[-4.3,26.8],[0,27.8],[4.3,26.8],[4.3,34.8],[0,34.8],[0,29]];
+  function path(x,z){
+    if(z<9 || z>44 || Math.abs(x)>13) return 100;
+    let d=Math.min(Math.abs(x)-.54,Math.hypot(x,(z-25)*1.12)-3.5,
+      segD(x,z,-10,17.4,10,17.4)-.21,segD(x,z,-10,34.8,10,34.8)-.21,
+      segD(x,z,-10,27.9,12,27.9)-.38);
+    for(const k of [-1,1]){
+      d=Math.min(d,segD(x,z,4.3*k,17.4,4.3*k,34.8)-.08);
+    }
+    for(const h of lots){
+      const u=x-h.x,v=z-h.z,f=u*h.s+v*h.c;
+      if(f>=1.55 && f<=4.2) d=Math.min(d,Math.abs(u*h.c-v*h.s));
+    }
+    return Math.max(0,d);
+  }
+  function inside(x,z,pad=0){
+    for(const h of lots){
+      const u=x-h.x,v=z-h.z;
+      if(Math.abs(u*h.c-v*h.s)<2.33+pad && Math.abs(u*h.s+v*h.c)<1.9+pad) return true;
+    }
+    return false;
+  }
+  return {lots,route,path,inside,count:Number(raw)};
+}
+
+// Depth-only outline shared by distant lots. Preserve the chimney, curved
+// eaves and gable overhangs. The visible roof and snow never use this mesh.
+function villageCaster(winter){
+  const parts=[box(4.1,2.85,3.32).translate(0,1.25,0),
+    box(.63,1.57,.68).translate(1.26,4.14,-.81),
+    box(.76,winter?.29:.16,.79).translate(1.26,winter?4.94:4.86,-.81),
+    box(1.58,.36,.95).translate(0,.18,2.08)];
+  const y=x=>4.55-1.08*x+.095*x*x;
+  const gable=new T.Shape();
+  gable.moveTo(-2,2.55);gable.lineTo(-2,2.77);gable.lineTo(0,4.55);
+  gable.lineTo(2,2.77);gable.lineTo(2,2.55);gable.closePath();
+  parts.push(new T.ExtrudeGeometry(gable,{depth:3.26,bevelEnabled:false}).translate(0,0,-1.63));
+  for(const s of [-1,1]) for(let i=0;i<4;i++){
+    const step=2.57/4,a=i*step,b=a+step,dy=y(b)-y(a);
+    parts.push(box(Math.hypot(step,dy)+.1,winter?.53:.35,4.4,1,1,3)
+      .rotateZ(s*Math.atan2(dy,step)).translate(s*(a+b)/2,(y(a)+y(b))/2+(winter?.17:.09),0));
+  }
+  parts.push(box(.31,.28,4.46,1,1,3).translate(0,winter?4.89:4.8,0));
+  return mergeGeos(parts);
+}
+
+// Three r128 builds its colour list before drawing shadows. Scope the
+// depth-only instances and counters to the village's shadow pass, restoring
+// the renderer even if a draw fails. Never pause or cache the shadow map.
+function villageShadowPass(scene,models){
+  const stats={calls:0,tris:0,passes:0};
+  const geometry=gfxLow?[]:[villageCaster(false)];
+  const batch=gfxLow?null:new T.InstancedMesh(geometry[0],new T.MeshBasicMaterial(),models.length);
+  if(batch){
+    batch.count=0;batch.visible=false;batch.castShadow=true;batch.frustumCulled=false;
+    scene.add(batch);
+  }
+  // Twelve stationary lots. Upload matrices only when the set changes.
+  let previousMask=-1;
+  function sync(enabled){
+    if(!batch) return;
+    let mask=0;
+    for(let i=0;i<models.length;i++){
+      const h=models[i].model,proxy=enabled && h.root.visible && h.distant.visible;
+      h.distant.castShadow=h.cap.castShadow=h.panes.castShadow=!proxy;
+      if(proxy) mask|=1<<i;
+    }
+    const idx=+(season==='winter');
+    if(!geometry[idx]) geometry[idx]=villageCaster(true);
+    batch.geometry=geometry[idx];
+    if(previousMask===mask) return;
+    previousMask=mask;batch.count=0;
+    for(let i=0;i<models.length;i++) if(mask & (1<<i)){
+      const root=models[i].model.root;
+      root.updateMatrix();
+      batch.setMatrixAt(batch.count++,root.matrix);
+    }
+    batch.instanceMatrix.needsUpdate=true;
+  }
+  let original;
+  function shadow(lights,world,camera){
+    if(world!==scene || !lights.length) return original.call(this,lights,world,camera);
+    const info=renderer.info.render,calls=info.calls,tris=info.triangles;
+    batch.visible=batch.count>0;
+    try {return original.call(this,lights,world,camera);}
+    finally {
+      batch.visible=false;
+      stats.calls+=info.calls-calls;stats.tris+=info.triangles-tris;
+      if(info.calls>calls) stats.passes++;
+    }
+  }
+  function draw(render){
+    stats.calls=stats.tris=stats.passes=0;
+    const map=renderer.shadowMap;
+    if(!batch || !map.enabled || !map.render) return render();
+    original=map.render;map.render=shadow;
+    try {return render();} finally {map.render=original;}
+  }
+  return {draw,sync,stats,batch};
+}
+
+// Batch only identical, non-shadow-casting parts of distant cottages.
+// Test each original bounding sphere so an off-camera street costs no extra
+// triangles. The full-detail and original shadow paths keep normal culling.
+function villageInstances(scene,models){
+  const groups=[],frustum=new T.Frustum(),vp=new T.Matrix4(),sphere=new T.Sphere();
+  for(const key of ['distant','panes','cap']){
+    const byGeometry=new Map();
+    for(const {model} of models){
+      const g=model[key].geometry;
+      if(!byGeometry.has(g)) byGeometry.set(g,[]);
+      byGeometry.get(g).push(model);
+    }
+    for(const [g,lots] of byGeometry){
+      if(lots.length<2) continue;
+      const mesh=new T.InstancedMesh(g,lots[0][key].material,lots.length);
+      mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;
+      scene.add(mesh);
+      groups.push({mesh,lots,key,mask:0});
+    }
+  }
+  function draw(render){
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    try {
+      for(const group of groups){
+        const {mesh,lots,key}=group;
+        let mask=0;
+        for(let i=0;i<lots.length;i++){
+          const h=lots[i],part=h[key];
+          if(!h.root.visible || !part.visible || part.castShadow) continue;
+          h.root.updateMatrixWorld();
+          sphere.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+          if(frustum.intersectsSphere(sphere)) mask|=1<<i;
+        }
+        if(mask!==group.mask){
+          group.mask=mask;mesh.count=0;
+          for(let i=0;i<lots.length;i++) if(mask & (1<<i)) mesh.setMatrixAt(mesh.count++,lots[i][key].matrixWorld);
+          mesh.instanceMatrix.needsUpdate=true;
+        }
+        mesh.visible=mask!==0;
+        for(let i=0;i<lots.length;i++) if(mask & (1<<i)) lots[i][key].visible=false;
+      }
+      return render();
+    } finally {
+      for(const {mesh,lots,key,mask} of groups){
+        mesh.visible=false;
+        for(let i=0;i<lots.length;i++) if(mask & (1<<i)) lots[i][key].visible=true;
+      }
+    }
+  }
+  return {groups,draw};
+}
+
+// Count backing stores once, including instance matrices. Excludes texture,
+// JS object and driver allocation overhead. Both LODs are resident.
+function villageBytes(models,instances){
+  const buffers=new Set();
+  for(const {model} of models) model.root.traverse(o=>{
+    if(!o.isMesh) return;
+    for(const attr of Object.values(o.geometry.attributes)) buffers.add(attr.array.buffer);
+    if(o.geometry.index) buffers.add(o.geometry.index.array.buffer);
+  });
+  if(instances) for(const {mesh} of instances.groups) buffers.add(mesh.instanceMatrix.array.buffer);
+  let bytes=0;
+  for(const buffer of buffers) bytes+=buffer.byteLength;
+  return bytes;
+}
+
+function villageBuild(plan,scene,m,blocks){
+  const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
+  const decor=[];
+  function piece(g,c,k){
+    decor.push(fac(g,c,decor.length+247));islandTag(decor,decor.length-1,k);
+  }
+  // Compass rose flush with the central plaza. Follow every rise in the turf.
+  function paving(g,c){
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++) p.setY(i,at(p.getX(i),p.getZ(i))+.022);
+    piece(g,c,'stone');
+  }
+  for(let i=0;i<36;i++){
+    const a=i*Math.PI/18;
+    paving(new T.RingGeometry(2.28,2.63,3,1,a,.165).rotateX(-Math.PI/2).translate(0,0,25),i%3?'#d7c19a':'#ab8968');
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    for(const s of [-1,1]){
+      const g=new T.BufferGeometry(),v=[0,0,0,s*.34,0,.39,0,0,i%2?1.33:2.08];
+      g.setAttribute('position',new T.Float32BufferAttribute(v,3));
+      g.setIndex(s>0?[0,2,1]:[0,1,2]);
+      paving(g.rotateY(a).translate(0,0,25),s>0?'#f3d9a1':'#997358');
+    }
+  }
+  // Roadside lanterns and two lines of bunting mark the ends of the square.
+  for(const z of [18.5,30.2]){
+    for(const x of [-3.1,3.1]){
+      const y=at(x,z);
+      piece(cyl(.067,.105,3.38,8).translate(x,y+1.66,z),'#854626','wood');
+      piece(cyl(.19,.24,.46,8).translate(x,y+.22,z),'#927a67','stone');
+      piece(cyl(.16,.14,.31,6).translate(x,y+3.46,z),'#ffce69','glass');
+      piece(cyl(.035,.25,.19,6).translate(x,y+3.71,z),'#466762','metal');
+      blocks.push([x,z,.48]);
+    }
+    for(let i=0;i<18;i++){
+      const x=-3.1+(i+.5)*6.2/18,t=x/3.1,y=at(-3.1,z)+(at(3.1,z)-at(-3.1,z))*(t+1)/2+2.69+.51*t*t;
+      piece(box(.354,.027,.025).rotateZ(.33*t).translate(x,y,z),'#82502f','rope');
+      piece(cyl(.14,.012,.31,3).rotateZ(.33*t).translate(x,y-.15,z),['#df6041','#ffcf59','#f5e4bd','#318b80'][i%4],'cloth');
+    }
+  }
+  islandMix(decor,'stone',scene);
+  const params=new URLSearchParams(location.search);
+  const started=performance.now(),shared=params.get('share')!=='0';
+  let library=shared?cottageLibrary():null;
+  const keep=blocks.length;
+  for(const h of plan.lots){
+    const {x,z,c,s}=h,y=at(x,z),scale=1.07;
+    const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
+    const model=shared?library.place(floor,h.paint):cottageBuild(floor,h.paint,true);
+    model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
+    scene.add(model.root);
+    const walls=[];
+    for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
+      walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
+    for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
+      const a=x+c*u+s*v,b=z+c*v-s*u;
+      m.anchors.push([a,b,at(a,b)]);
+    }
+    models.push({model,walls});
+  }
+  const instances=shared && !gfxLow?villageInstances(scene,models):null;
+  const profile={ms:performance.now()-started,bytes:villageBytes(models,instances),shapes:shared?library.shapes:models.length};
+  library=null; // Release the construction templates and temporary tint ranges.
+  m.points=plan.route.map(([x,z])=>new T.Vector3(x,at(x,z),z));
+  const controls=document.createElement('div'),out=document.createElement('output');
+  controls.style.cssText='display:flex!important;position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;padding:4px;gap:3px;border-radius:26px;background:#213439dd';
+  out.style.cssText='display:block!important;position:fixed;top:calc(68px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;background:#182e35db;color:#fff9de;border-radius:12px;padding:6px 12px;white-space:pre;font:600 11px/1.45 ui-monospace,monospace;text-align:center;pointer-events:none';
+  out.hidden=false;
+  document.body.appendChild(controls);document.body.appendChild(out);
+  const keys=[0,1,6,12],buttons=[];
+  for(const n of keys){
+    const b=document.createElement('button');b.type='button';b.textContent=String(n);
+    b.setAttribute('aria-label',n+' hus');
+    b.style.cssText='border:0;border-radius:50%;width:44px;height:44px;font:800 17px system-ui;touch-action:manipulation';
+    controls.appendChild(b);buttons.push(b);
+  }
+  const detail=document.createElement('button');
+  const shadow=villageShadowPass(scene,models);
+  let automatic=params.get('lod')!=='0',simple=params.get('caster')!=='full';
+  const caster=document.createElement('button');
+  caster.style.cssText='border:0;border-radius:22px;padding:0 7px;background:#fff8df;color:#432b18;font:700 12px system-ui;touch-action:manipulation';
+  function shadowLabel(){
+    caster.textContent=simple?'S↓':'S1:1';
+    caster.title=simple?'Förenklade skuggor':'Detaljerade skuggor';
+    caster.setAttribute('aria-label','Förenklade skuggor');
+    caster.setAttribute('aria-pressed',String(simple));
+  }
+  caster.onclick=()=>{simple=!simple;shadowLabel();reset();};
+  detail.style.cssText='border:0;border-radius:22px;padding:0 10px;background:#fff8df;color:#432b18;font:700 14px system-ui;touch-action:manipulation';
+  function label(){
+    detail.textContent=automatic?'Auto':'Full';
+    detail.setAttribute('aria-label','Automatisk detaljnivå');
+    detail.setAttribute('aria-pressed',String(automatic));
+  }
+  label();controls.appendChild(detail);
+  if(!gfxLow){shadowLabel();controls.appendChild(caster);}
+  detail.onclick=()=>{automatic=!automatic;label();reset();};
+  const times=new Float32Array(4096);
+  let count=0,last=0,start=0,frames=0,draws=0,tris=0,walking=false,finished=false;
+  let depthCalls=0,depthTris=0,passes=0;
+  function reset(){
+    last=start=frames=draws=tris=0;walking=finished=false;out.textContent='';
+  }
+  function select(n){
+    blocks.length=keep;count=n;
+    models.forEach(({model,walls},i)=>{
+      model.root.visible=i<n;
+      if(i<n) blocks.push(...walls);
+    });
+    buttons.forEach((b,i)=>{
+      const active=keys[i]===n;
+      b.setAttribute('aria-pressed',String(active));b.style.background=active?'#ffcd61':'transparent';b.style.color=active?'#432b18':'#fff8df';
+    });
+    reset();
+  }
+  function frame(night,p=pip.position,overview=false){
+    for(let i=0;i<count;i++){
+      const h=models[i].model;
+      // Keep full geometry around Pip. A one-metre band prevents
+      // repeated swaps when turning around near the boundary.
+      const dx=p.x-h.root.position.x,dz=p.z-h.root.position.z;
+      const radius=h.distant.visible?6:7;
+      const far=automatic && (overview || dx*dx+dz*dz>radius*radius);
+      h.distant.visible=far;
+      h.fixed.visible=h.leaf.visible=!far;
+      h.panes.visible=!far || night>0;
+      if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
+      h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
+    }
+    shadow.sync(simple && automatic);
+  }
+  function report(now,summary){
+    if(!frames) return;
+    const sample=times.slice(0,Math.min(frames,times.length)).sort();
+    const p95=sample[Math.ceil(sample.length*.95)-1];
+    out.textContent=(summary?'✓ ':'')+Math.round(1000*frames/(now-start))+' fps  ·  p95 '+p95.toFixed(1)+' ms\n'+Math.round(draws/frames)+' draws  ·  '+Math.round(tris/frames/1000)+'k tris';
+    const minutes=Math.floor((360+dayFrac()*1440)%1440);
+    out.textContent+='\n'+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')+(timeHold?' Ⅱ':' ▶')+
+      (gfxLow?' · skugga av':' · S '+Math.round(depthCalls/frames)+' / '+Math.round(depthTris/frames/1000)+'k · '+(passes/frames).toFixed(1)+'×');
+    if(params.has('profile')) out.textContent+='\n'+profile.shapes+' mallar · '+(profile.bytes/1048576).toFixed(2)+' MiB · '+Math.round(profile.ms)+' ms';
+  }
+  function measure(now,onTour){
+    if(onTour&&!walking){reset();walking=true;}
+    if(finished) return;
+    if(!last || now-last>1000){last=start=now;frames=draws=tris=0;return;}
+    if(!frames) depthCalls=depthTris=passes=0;
+    depthCalls+=shadow.stats.calls;depthTris+=shadow.stats.tris;passes+=shadow.stats.passes;
+    times[frames%times.length]=now-last;last=now;frames++;
+    draws+=renderer.info.render.calls;tris+=renderer.info.render.triangles;
+    if(walking&&!onTour){report(now,true);finished=true;return;}
+    if(now-start>=1500 && !walking){report(now,false);last=start=now;frames=draws=tris=0;}
+    else if(walking && frames%30===0) report(now,false);
+  }
+  select(plan.count);
+  return {select,models,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
+}
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
 // One monotone cross-section through the waterline. The old raised lip
@@ -24135,6 +24495,7 @@ function riverBankHeight(y,d,shallow,level){
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
 function northwestMap(){
+  const village=villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
@@ -24145,11 +24506,11 @@ function northwestMap(){
   const bank=(x,z)=>Math.min(Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
-  const trail=[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
+  const trail=village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
   const east=[[0,28],...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   function path(x,z){
-    let d=100;
+    let d=village?village.path(x,z):100;
     for(const line of [trail,east]) for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i];
       d=Math.min(d,segD(x,z,a[0],a[1],b[0],b[1]));
@@ -24173,6 +24534,12 @@ function northwestMap(){
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       const wade=1-smooth(.8,1.36,ford(x));
       y=riverBankHeight(y,d,wade,1.91);
+    }
+    // Grade the village terrace only. Preserve the existing riverbanks.
+    if(village && z>9 && z<44 && Math.abs(x)<13){
+      const blend=smooth(9,10.6,z)*(1-smooth(41.5,44,z))*(1-smooth(11.9,13,Math.abs(x)))*smooth(.15,.83,d);
+      y+=(2.08+.22*(1-smooth(16,23,z))+.12*smooth(30,36,z)-y)*blend;
+      return y+(Math.min(y-2.17,.03)-y)*s*(1-blend);
     }
     return y+(Math.min(y-2.17,.03)-y)*s;
   }
@@ -24227,18 +24594,23 @@ function northwestMap(){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
+      if(village && village.inside(x,z,1.9)) continue;
       used.push([x,z]);
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
+      if(village && village.inside(x,z,.85)) continue;
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  const lot=!village && cottageCompare?{x:6,z:24.6}:null;
+  return {village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.
@@ -24414,7 +24786,7 @@ function terrainDiscovery(world=null){
       piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }
     for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],world?[6.9,-12,1.2]:[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
-      if(world && m.headwater(x,z)) continue;
+      if(world && (m.headwater(x,z) || world.village && world.village.inside(x,z,1.7))) continue;
       const tree=propTree(z>9 && !world?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
@@ -24515,6 +24887,459 @@ function terrainContacts(m,layer,col,piece){
   }
   return {trunk,stone,get roots(){return roots;},get stones(){return stones;}};
 }
+// Phase C, Leon 2026-12-15. Assemble local-space parts, then batch by motion.
+// Facades use +Z outwards. All dimensions in metres, origin under the ridge.
+function cottageKit(lod,recordTiles){
+  const compact=[];
+  const shell=[],door=[],glass=[],snow=[],root=new T.Group();
+  let seed=410,turn=0,depth=0;
+  function put(g,c,k,x,y,z,list=shell,simplify,pigment){
+    const tint=tone(c,++seed,.42);
+    function place(src,target){
+      const part=fac(src,()=>tint).translate(x,y,z+depth);
+      if(turn) part.rotateY(turn);
+      if(recordTiles && pigment!==undefined) part.userData.shingle={seed,pigment};
+      target.push(part);islandTag(target,target.length-1,k);
+      return part;
+    }
+    const part=place(g,list);
+    if(lod && list===shell){
+      if(simplify) place(simplify(),compact);
+      else compact.push(part);
+    }
+  }
+  function block(x,y,z,w,h,d,c,k='wood',angle=0,list=shell){
+    // Small trim sits against a solid facade. At distance its painted
+    // front carries the pattern, while posts and lintels retain depth.
+    const flat=depth && d<=.16 && (w<.16 || h<.16);
+    put(box(w,h,d).rotateZ(angle),c,k,x,y,z,list,
+      flat?()=>new T.PlaneGeometry(w,h).rotateZ(angle).translate(0,0,d/2):undefined);
+  }
+  function oval(x,y,z,w,h,d,c,k,list=shell){
+    put(ico(1,0,seed,.065).scale(w,h,d),c,k,x,y,z,list,
+      k==='moss'?()=>new T.OctahedronGeometry(1).scale(w,h,d):undefined);
+  }
+  function beam(x,y,u,v,z,w,d,c,k='wood'){
+    block((x+u)/2,(y+v)/2,z,Math.hypot(u-x,v-y)+.025,w,d,c,k,Math.atan2(v-y,u-x));
+  }
+  function wall(angle,offset,fn){turn=angle;depth=offset;fn();turn=depth=0;}
+  function finish(){
+    const fixed=islandMix(shell,'wood',root);
+    const leaf=islandMix(door,'boards',root);
+    const panes=islandMix(glass,'glass',root);
+    // Keep the shared finish untouched when the lamps come on.
+    const m=panes.material,lit=m.clone();
+    lit.onBeforeCompile=m.onBeforeCompile;lit.customProgramCacheKey=m.customProgramCacheKey;
+    lit.userData={...m.userData};panes.material=lit;
+    const cap=islandMix(snow,'snow',root);
+    cap.visible=false;
+    // Append closed door and unlit windows to the distant shell. At dusk
+    // trim the glass tail and draw the original illuminated panes separately.
+    let distant=null,opaque=0;
+    if(lod){
+      for(const part of door){
+        const copy=part.clone().translate(-.492,1.375,1.66);
+        copy.userData.coat=part.userData.coat;
+        compact.push(copy);
+      }
+      opaque=compact.reduce((sum,g)=>sum+g.attributes.position.count,0);
+      distant=islandMix(compact.concat(glass),'wood',root);
+      distant.visible=false;
+    }
+    // Record tint ranges once, before batching loses the part boundaries.
+    function tiles(parts){
+      const ranges=[];
+      let offset=0;
+      for(const part of parts){
+        const count=part.attributes.position.count;
+        if(part.userData.shingle) ranges.push({...part.userData.shingle,offset,count});
+        offset+=count;
+      }
+      return ranges;
+    }
+    const roof=recordTiles?{fixed:tiles(shell),distant:tiles(compact)}:null;
+    return {root,leaf,lit,cap,fixed,panes,distant,opaque,roof};
+  }
+  return {put,block,oval,beam,wall,door,glass,snow,finish};
+}
+
+function cottageWindow(kit,x,y,flowers){
+  const {block,oval,glass}=kit;
+  block(x,y,.012,1.08,1.13,.09,'#57332a');
+  block(x,y,.07,.87,.94,.04,'#86b7bc','glass',0,glass);
+  for(const s of [-1,1]){
+    block(x+s*.46,y,.13,.09,1,.13,'#c4854a');
+    block(x,y+s*.5,.13,1.12,.1,.16,'#91512e');
+    block(x+s*.34,y+.19,.106,.12,.48,.026,'#ffe7bb','cloth',s*.19);
+    block(x+s*.34,y-.28,.106,.13,.34,.026,'#fbd99d','cloth',-s*.25);
+  }
+  block(x,y,.15,.045,.93,.055,'#fff0bd');
+  block(x,y+.04,.15,.87,.047,.055,'#fff0bd');
+  if(!flowers) return;
+  block(x,y-.56,.25,1.12,.23,.36,'#93502f','boards');
+  block(x,y-.47,.25,1.2,.06,.41,'#cd7840','boards');
+  for(let i=0;i<9;i++){
+    const u=x-.47+i*.117, v=y-.37+.08*Math.sin(i*4);
+    oval(u,v,.31,.14,.12,.15,i%2?'#659343':'#387350','leaf');
+    if(!gfxLow || i%2) oval(u,v+.076,.395,.072,.077,.068,['#ff8469','#ffcf45','#fff2c2'][i%3],'petal');
+  }
+}
+
+// Same geometry and finish, different pigments along the village street.
+const cottageTiles=[
+  ['#d97327','#ed9832','#e7862c','#f0a43b','#cb6023'],
+  ['#24696b','#488c80','#377879','#45968b','#27626b'],
+  ['#ad4835','#ce6443','#b75641','#d67456','#a44131'],
+  ['#515378','#6c7095','#5f6387','#737698','#494d70'],
+  ['#8e3f54','#bc5966','#a64a63','#c96475','#973d4a']
+];
+function cottageRoof(kit,paint){
+  const {block,beam,put,snow}=kit;
+  // A shallow kick at the eaves and a dipped ridge break the straight silhouette.
+  const height=x=>4.55-1.08*x+.095*x*x;
+  const rows=gfxLow?4:9, cols=gfxLow?5:12, step=2.57/rows, pitch=4.36/cols;
+  for(const s of [-1,1]){
+    for(let i=0;i<rows;i++){
+      const a=i*step,b=a+step,y=height(a),v=height(b),angle=s*Math.atan2(v-y,step);
+      const x=s*(a+b)/2,h=(y+v)/2,len=Math.hypot(step,v-y);
+      block(x,h,0,len+.035,.15,4.27,'#693522','wood',angle);
+      for(const z of [-2.16,2.16]) beam(s*a,y,s*b,v,z,.2,.16,'#aa582c');
+      for(let j=0;j<=cols;j++){
+        const left=Math.max(0,j-(i%2?.5:0)),right=Math.min(cols,j+1-(i%2?.5:0));
+        if(right<=left) continue;
+        const z=((left+right)/2-cols/2)*pitch,w=(right-left)*pitch;
+        const lift=.021*z*z+.025*hash(i,j+64);
+        const pigment=(j*3+i*7+Math.floor(hash(i,j)*5))%5,c=cottageTiles[paint][pigment];
+        // Clip the two downhill corners of each exposed shingle.
+        const g=box(len+.093,.087,w-.008,1,1,3),p=g.attributes.position;
+        for(let n=0;n<p.count;n++) if(s*p.getX(n)>0 && Math.abs(p.getZ(n))>w*.4)
+          p.setX(n,p.getX(n)-s*.058);
+        // Preserve each tile's tint, slope and stagger. At distance only
+        // the top, downhill lip and exposed verge need faces.
+        put(g.rotateZ(angle-s*.095),c,'shingle',x,h+.17+lift,z,undefined,()=>{
+          const tile=box(len+.093,.087,w-.008);
+          const faces=Array.from(tile.index.array);
+          const face=i=>faces.slice(i*6,i*6+6);
+          // Keep the underside and uphill face at both gables so the
+          // lifted edge remains solid when viewed from the street.
+          if(left!==0 && right!==cols) tile.setIndex([...face(2),...face(s>0?0:1)]);
+          return tile.rotateZ(angle-s*.095);
+        },pigment);
+      }
+      block(x,h+.36,0,len+.075,.16,4.42,'#e5f4ff','snow',angle,snow);
+    }
+    block(s*2.39,height(2.4)-.14,0,.19,.2,4.39,'#723b2a');
+    for(let i=-3;i<=3;i++) block(s*2.23,height(2.24)-.23,i*.61,.62,.14,.15,'#924b2b','wood',s*-.36);
+  }
+  for(let j=-5;j<=5;j++){
+    const y=4.76+.003*j*j;
+    put(cyl(.17,.18,.43,10).rotateX(Math.PI/2),'#ac4721','ceramic',0,y,j*.405,undefined,()=>new T.CylinderGeometry(.17,.18,.43,6,1,Math.abs(j)<5).rotateX(Math.PI/2));
+  }
+  for(let i=0;i<7;i++) block(1.26,3.54+i*.19,-.81,.59,.185,.64,i%2?'#ac5339':'#c56b45','clay');
+  block(1.26,4.86,-.81,.76,.16,.79,'#71392c','stone');
+  block(1.26,4.95,-.81,.46,.04,.5,'#362124','stone');
+  block(1.26,5,-.81,.79,.13,.81,'#f3f9ff','snow',0,snow);
+}
+
+function cottageFooting(at){
+  const bases=[];
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,z=i%2?2:1.6,half=i%2?1.6:2,count=i%2?6:8;
+    for(let j=0;j<count;j++){
+      const x=-half+2*half/count*(j+.5);
+      bases.push(at(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a))-.12);
+    }
+  }
+  return bases;
+}
+
+function cottageBuild(at,paint=0,lod=false,profile=null){
+  const bases=profile || cottageFooting(at);
+  let stoneIndex=0;
+  const kit=cottageKit(lod,!!profile),{put,block,oval,beam,wall,door,glass}=kit;
+  const dark='#643322', oak='#8d4929', plaster='#ffe4ad';
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2, z=i%2?2:1.6, half=i%2?1.6:2;
+    wall(a,z,()=>{
+      const count=i%2?6:8, width=2*half/count;
+      for(let j=0;j<count;j++){
+        const x=-half+width*(j+.5);
+        const base=bases[stoneIndex++];
+        const rock=jit(box(width-.012,.45-base,.34,2,2,2),.034,j+28);
+        put(rock,['#938777','#b2a18c','#817a77'][j%3],'stone',x,(base+.45)/2,-.048,undefined,()=>{
+          const stone=jit(box(width-.012,.45-base,.34),.034,j+28);
+          // Keep the outside, ends and top. The terrace covers the base.
+          const faces=Array.from(stone.index.array);
+          return stone.setIndex(faces.slice(0,18).concat(faces.slice(24,30)));
+        });
+        if(!gfxLow && j%3!==1) oval(x,base+.15,.138,.26,.13,.14,'#738e39','moss');
+      }
+      block(0,.49,0,half*2+.18,.15,.2,dark);
+      block(0,2.55,0,half*2+.16,.18,.21,oak);
+      if(i) block(0,1.51,-.09,2*half,2.03,.16,plaster,'clay');
+      else for(const s of [-1,1]) block(s*1.265,1.51,-.09,1.47,2.03,.16,plaster,'clay');
+      for(const s of [-1,1]){
+        block(s*(half-.04),1.51,0,.17,2.13,.2,oak);
+        beam(s*(half-.07),1.98,s*(half-.54),2.52,.04,.115,.1,oak);
+      }
+      if(i%2===0){
+        const shape=new T.Shape();
+        shape.moveTo(-2,2.55);shape.lineTo(2,2.55);shape.lineTo(2,2.78);
+        shape.lineTo(0,4.55);shape.lineTo(-2,2.78);shape.closePath();
+        put(new T.ExtrudeGeometry(shape,{depth:.15,bevelEnabled:false}),plaster,'clay',0,0,-.17);
+        for(const s of [-1,1]){
+          block(s*.82,3.08,.005,.12,1.06,.14,oak);
+          beam(s*.82,2.59,s*1.57,3.05,.014,.1,.14,oak);
+          cottageWindow(kit,s*1.21,1.48,!i);
+        }
+        put(cyl(.44,.44,.17,24).rotateX(Math.PI/2),dark,'wood',0,3.34,.04,undefined,()=>cyl(.44,.44,.17,12).rotateX(Math.PI/2));
+        put(cyl(.345,.345,.04,24).rotateX(Math.PI/2),'#83b1c0','glass',0,3.34,.14,glass);
+        for(const r of [0,Math.PI/2]) block(0,3.34,.18,.71,.054,.06,'#df9f60','wood',r);
+      } else cottageWindow(kit,0,1.48,true);
+    });
+  }
+  block(0,.38,0,4,.21,3.2,dark,'boards');
+  block(0,2.57,0,4,.15,3.2,dark);
+  block(0,2.39,1.57,1.16,.22,.21,oak);
+  for(const s of [-1,1]) block(s*.556,1.39,1.64,.122,1.89,.22,oak);
+  for(let j=0;j<6;j++) block(.082+j*.164,0,0,.161,1.75,.104,j%2?'#257b74':'#318d81','boards',0,door);
+  for(const s of [-1,1]){
+    block(.49,s*.65,.06,.94,.12,.05,'#185653','boards',0,door);
+    block(.15,s*.65,.1,.33,.069,.041,'#473531','metal',0,door);
+    put(cyl(.039,.039,.2),dark,'metal',0,s*.65,.094,door);
+  }
+  oval(.846,-.07,.124,.08,.08,.08,'#ffb733','brass',door);
+  put(cyl(.18,.18,.05,12).rotateX(Math.PI/2),'#ffc565','brass',.49,.29,.066,door);
+  put(cyl(.124,.124,.04,12).rotateX(Math.PI/2),'#305460','glass',.49,.29,.095,door);
+  for(let j=0;j<3;j++) block(0,.38-j*.15,1.9+j*.35,1.34+.16*j,.18,.42,'#b5a68e','stone');
+  cottageRoof(kit,paint);
+  const model=kit.finish();
+  model.leaf.position.set(-.492,1.375,1.66);
+  return model;
+}
+
+// One cache per district and quality level. Only pigments vary with paint.
+// Keep the two LODs separate and reuse each colour buffer across slopes.
+function cottageLibrary(){
+  const shapes=new Map(),palettes=new Map();
+  let common;
+  function painted(template,key,paint){
+    const src=template[key].geometry,g=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
+    const id=key+':'+paint;
+    if(!palettes.has(id)){
+      const color=paint===0?src.attributes.color:src.attributes.color.clone();
+      if(paint) for(const {offset,count,pigment,seed} of template.roof[key]){
+        const tint=tone(cottageTiles[paint][pigment],seed,.42);
+        for(let i=offset;i<offset+count;i++) color.setXYZ(i,tint.r,tint.g,tint.b);
+      }
+      palettes.set(id,color);
+    }
+    g.setAttribute('color',palettes.get(id));
+    // Finish ids follow the same part order on every foundation profile.
+    if(common[key].geometry.attributes.coat) g.setAttribute('coat',common[key].geometry.attributes.coat);
+    g.boundingSphere=src.boundingSphere;
+    return g;
+  }
+  function place(at,paint){
+    const bases=cottageFooting(at);
+    // Ignore floating point noise on level terraces, retaining sub-mm changes.
+    const key=bases.map(y=>Math.round(y*1e6)).join(',');
+    if(!shapes.has(key)){
+      const template=cottageBuild(at,0,true,bases);
+      if(!common) common=template;
+      shapes.set(key,{template,variants:new Map()});
+    }
+    const {template,variants}=shapes.get(key);
+    if(!variants.has(paint)) variants.set(paint,{
+      fixed:painted(template,'fixed',paint),distant:painted(template,'distant',paint)
+    });
+    const variant=variants.get(paint),root=new T.Group();
+    function copy(name){
+      const mesh=common[name].clone();
+      if(variant[name]) mesh.geometry=variant[name];
+      root.add(mesh);return mesh;
+    }
+    return {root,leaf:copy('leaf'),panes:copy('panes'),cap:copy('cap'),fixed:copy('fixed'),
+      distant:copy('distant'),lit:common.lit,opaque:common.opaque};
+  }
+  return {place,get shapes(){return shapes.size;}};
+}
+// Leon, Phase C. ?terrain=cottage is an isolated turntable, never a campaign lot.
+function cottageLab(params){
+  document.body.classList.add('terrainLab');
+  const scene=new T.Scene(), sun=new T.DirectionalLight(), fill=new T.HemisphereLight('#fff8eb','#d8b793');
+  const at=(x,z)=>.16*Math.sin(.84*x)*Math.cos(.6*z)+.045*Math.sin(z*1.7);
+  const house=cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
+  const pos=ground.attributes.position,colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
+  const turf=new T.Color(),path=new T.Color('#d7ac70');
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i);
+    pos.setY(i,at(x,z));
+    turf.set('#92c553').lerp(path,z>1?1-smooth(.53,1.14,Math.abs(x-.48*Math.sin(z-2.6))+.22*hash(i,7)):0);
+    turf.multiplyScalar((.87+.16*hash(i,5))*(.56+.44*smooth(0,.95,Math.max(Math.abs(x)-2,Math.abs(z)-1.6))));
+    colors.setXYZ(i,turf.r,turf.g,turf.b);
+  }
+  ground.setAttribute('color',colors);ground.computeVertexNormals();
+  const lawn=islandPiece(ground.toNonIndexed(),'grass');lawn.receiveShadow=true;
+  scene.add(lawn,sun,fill,house.root);
+  scene.background=new T.Color();scene.fog=new T.Fog(0xd7edda,8,21);
+  sun.castShadow=!gfxLow;sun.shadow.mapSize.setScalar(gfxLv===2?2048:1024);
+  Object.assign(sun.shadow.camera,{left:-7,right:7,bottom:-7,top:7,near:.1,far:44});
+  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.012;sun.shadow.bias=-.0002;
+  for(let j=0;j<(gfxLow?8:17);j++){
+    const a=2*Math.PI*j/(gfxLow?8:17),d=10+hash(j,47)*4;
+    const tree=propTree(j%3?'tree':'pine',720+j,2);
+    const x=d*Math.sin(a),z=d*Math.cos(a);
+    tree.position.set(x,at(x,z),z);tree.scale.setScalar(1.38+hash(j,9));scene.add(tree);
+  }
+  const lamp=gfxLow?null:new T.PointLight('#ffad4f',0,4,2);
+  if(lamp){lamp.position.set(0,1.48,2.32);house.root.add(lamp);}
+  const drops=new T.BufferGeometry(),dots=new T.BufferAttribute(new Float32Array(1350*3),3);
+  drops.setAttribute('position',dots);
+  const shower=new T.Points(drops,new T.PointsMaterial({color:0xffffff,transparent:true,opacity:.64,size:.04,depthWrite:false}));
+  shower.frustumCulled=false;scene.add(shower);
+  const bar=document.createElement('div');bar.id='terrainControls';document.body.appendChild(bar);
+  function button(label,path,action){
+    const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);
+    b.innerHTML='<svg width="32" height="32" viewBox="0 0 32 32"><path d="'+path+'"/></svg>';
+    b.onclick=action;bar.appendChild(b);return b;
+  }
+  let night=params.get('time')==='night',weather=params.has('snow')?2:params.has('rain')?1:0,open=false;
+  let yaw=.56,pitch=.36,distance=12.8,pointer=null;
+  const nightBtn=button('Natt','M26 21A12 12 0 0 1 11 5A12 12 0 1 0 26 21Z',()=>{night=!night;apply();});
+  const rainBtn=button('Regn','M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4Z',()=>{weather=weather===1?0:1;apply();});
+  const snowBtn=button('Snö','M16 3V29M5 10L27 22M5 22L27 10M12 6L16 10L20 6M12 26L16 22L20 26',()=>{weather=weather===2?0:2;apply();});
+  const doorBtn=button('Öppna dörren','M5 27H27M8 27V5H24V27M19 16H20',()=>{open=!open;apply();});
+  button('Zooma','M22 14A9 9 0 1 1 4 14A9 9 0 1 1 22 14M20 21L27 28M9 14H17M13 10V18',()=>{distance=distance>10?8:12.8;});
+  function apply(){
+    [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
+    const wetRoof=weather===1,frost=weather===2;
+    house.cap.visible=frost;shower.visible=!!weather&&!gfxLow&&!reduced;
+    shower.material.size=frost?.058:.028;
+    islandWeather(+wetRoof*!gfxLow,!gfxLow);
+    sun.position.set(-5,10,6);sun.color.set(night?'#b4ceff':'#fff0d6');
+    sun.intensity=night?.34:wetRoof?.55:1.28;
+    fill.intensity=night?.42:.92;fill.color.set(night?'#8399ec':wetRoof?'#c5dcf2':'#fffaff');
+    scene.background.set(night?'#24375a':wetRoof?'#afcbd8':'#d5eedd');scene.fog.color.copy(scene.background);
+    islandSkyInputs(sun.position,sun.color,scene.background,scene.background);
+    cinema.light.value.set(night?0:wetRoof?.4:1,0,0,+!gfxLow);
+    house.lit.emissive.set(night?'#ffad42':wetRoof?'#98511c':'#152b30');
+    if(lamp) lamp.intensity=night?2.45:0;
+  }
+  apply();
+  // Capture before the campaign walking listener takes ownership of the drag.
+  function orbit(e){
+    e.stopImmediatePropagation();
+    if(e.type==='pointerdown' && !pointer){
+      wrap.setPointerCapture(e.pointerId);
+      pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
+    }
+    if(!pointer || e.pointerId!==pointer.id) return;
+    if(e.type==='pointermove'){
+      yaw=pointer.yaw+(pointer.x-e.clientX)*.009;
+      pitch=clamp(pointer.pitch+(e.clientY-pointer.y)*.005,.13,1.35);
+    }else if(e.type!=='pointerdown') pointer=null;
+  }
+  for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+    wrap.addEventListener(name,orbit,true);
+  window.addEventListener('blur',()=>{pointer=null;});
+  let last=0;
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(now-last<1000/fpsCap-.6)return;
+    const dt=Math.min(.06,(now-last)/1000);last=now;
+    const d=distance*Math.max(1,1/aspect);
+    cam.position.set(d*Math.sin(yaw)*Math.cos(pitch),1.99+d*Math.sin(pitch),d*Math.cos(yaw)*Math.cos(pitch));
+    cam.lookAt(0,1.99,0);
+    house.leaf.rotation.y+=((open?-1.35:0)-house.leaf.rotation.y)*(reduced?1:1-Math.exp(-9*dt));
+    if(shower.visible){
+      const snow=weather===2;
+      for(let j=0;j<dots.count;j++){
+        const edge=!snow && j<110;
+        const x=edge?(j%2?2.57:-2.57):hash(j,8)*14-7,z=(hash(j,44)-.5)*(edge?4.25:14);
+        const top=edge?2.55:9,y=top-((hash(j,5)*top+now*(snow?.001:.008))%top);
+        dots.setXYZ(j,x,!edge && Math.abs(z)<2.2 && Math.abs(x)<2.6 && y<4.8-.9*Math.abs(x)?-2:y,z);
+      }
+      dots.needsUpdate=true;
+    }
+    renderer.render(scene,cam);
+    if(window.PipsBoot) window.PipsBoot.frame();
+  }
+  if(window.__farmTest) window.__farmTest.cottage={scene,house};
+  requestAnimationFrame(frame);
+}
+// Phase C (Leon, Dec 15). Compare one occupied lot without replacing the
+// host camera, environment, clock, player movement or post-processing.
+const cottageReview=new URLSearchParams(location.search).get('house');
+const cottageCompare=cottageReview==='original'||cottageReview==='new';
+let cottageVillage=null;
+function cottageLot(scene,original,x,z,at){
+  // Pip with the knit hat measures 1.60 m. Preserve headroom at the
+  // 1.75 m door instead of squeezing the new silhouette into a legacy lot.
+  const scale=1.07,y=at(x,z);
+  const model=cottageBuild((u,v)=>(at(x+scale*u,z+scale*v)-y)/scale);
+  model.root.scale.setScalar(scale);
+  model.root.position.set(x,y,z);
+  scene.add(model.root);
+  const button=document.createElement('button');
+  button.type='button';button.setAttribute('aria-label','Byt hus');
+  button.innerHTML='<svg width="32" height="32" viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linejoin="round"><path d="M2 16L16 4L30 16M6 13V28H26V13M10 20H22L18 16M22 20L18 24"/></svg>';
+  button.style.cssText='position:fixed;display:grid!important;place-items:center;top:39%;left:max(12px,env(safe-area-inset-left));width:52px;height:52px;z-index:45;border:3px solid #fff9dc;border-radius:50%;box-shadow:0 3px 6px #40200855;touch-action:manipulation';
+  document.body.appendChild(button);
+  const meter=new URLSearchParams(location.search).has('meter')?document.createElement('output'):null;
+  if(meter){
+    meter.style.cssText='display:block!important;position:fixed;left:12px;top:31%;pointer-events:none;z-index:45;background:#22303cdd;color:white;border-radius:9px;padding:5px;font:12px monospace;white-space:pre';
+    document.body.appendChild(meter);
+  }
+  let current,frames=0,since=0;
+  function select(on){
+    current=on;
+    frames=0;since=performance.now();
+    if(meter) meter.textContent='';
+    original.visible=!on; model.root.visible=on;
+    button.setAttribute('aria-pressed',String(on));
+    button.style.background=on?'#25786d':'#fff5d8';button.style.color=on?'#fff5d8':'#603e28';
+  }
+  select(cottageReview==='new');
+  button.onclick=()=>select(!current);
+  const amber=new T.Color('#ff9f3c');
+  function frame(night){
+    // fxCompose sums every pass. Read the last completed frame.
+    if(meter){
+      const now=performance.now();
+      frames++;
+      if(now-since>=1000){
+        const info=renderer.info.render;
+        meter.textContent=Math.round(1000*frames/(now-since))+' fps · '+info.calls+' draws\n'+info.triangles+' tris';
+        frames=0;since=now;
+      }
+    }
+    model.cap.visible=season==='winter';
+    model.lit.emissive.copy(amber).multiplyScalar(night);
+  }
+  // Use one framing rule for both models. Ease back to the usual follow
+  // camera beyond the lot. The optional native view is useful for QA.
+  const native=new URLSearchParams(location.search).has('nativeCamera');
+  const eye=new T.Vector3();
+  function near(p){return native?0:1-smooth(5,9,Math.hypot(p.x-x,p.z-z));}
+  function view(){
+    const w=near(pip.position);
+    if(!w) return null;
+    eye.copy(pip.position);eye.z-=1.6*w;eye.zoom=1+.48*w;
+    return eye;
+  }
+  return {model,original,button,frame,near,view};
+}
+function cottageVillageStart(params){
+  const h=HOUSES.mason;
+  pip.position.set(h.x+1.5,0,h.z+3.45);pip.rotation.y=Math.PI;
+  target.copy(pip.position);camFocus.copy(pip.position);
+  dog.g.position.set(h.x+.7,0,h.z+3.95);
+  timeHold=true;state.clock=({dawn:.025,dusk:.62,night:.8}[params.get('time')]||.29)*DAY;
+  previewWeather(params.has('rain')?'heavy':'clear',true);
+  cottageVillage=cottageLot(sc,LP.folk.mason.house,h.x,h.z,()=>0);
+}
 // The main island uses a flat road mask. Here the height mesh already
 // separates trail and lawn, so sample its meadow paint directly in world space.
 function terrainMeadowFinish(blade){
@@ -24614,6 +25439,8 @@ function terrainGrass(scene,meadow,layer,col) {
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
+    if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
+    if(meadow.world && meadow.world.lot && Math.abs(x-meadow.world.lot.x)<2.35 && Math.abs(z-meadow.world.lot.z)<2.1) continue;
     if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
     if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
     mask[i]=1;
@@ -24943,6 +25770,7 @@ function terrainScene(meadow) {
     for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
+      if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
       if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
@@ -25120,8 +25948,9 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     climate.frame(dt,scene,focus,t,inside,overview,night);
     if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
+    return night;
   }
-  return {apply,frame,get name(){return stops[index][0];},
+  return {apply,frame,rewind(){state.clock=stops[index][2]*DAY;},get name(){return stops[index][0];},
     get label(){
       const f=dayFrac();
       return stops[f<.075?3:f<.53?0:f<.68?1:2][1];
@@ -25135,6 +25964,7 @@ function terrainLab() {
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
   renderer.shadowMap.enabled=!gfxLow; gfxApply();
   islandSharedFinishes();
+  if(terrainMode==="cottage") return cottageLab(params);
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
@@ -25147,6 +25977,26 @@ function terrainLab() {
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
+  const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles):null;
+  let houseTest=null;
+  if(world && world.lot){
+    const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
+    original.position.set(x,at(x,z),z);scene.add(original);
+    houseTest=cottageLot(scene,original,x,z,at);
+    // The central blockers persist when the original house is selected.
+    for(const dx of [-.54,0,.54]) for(const dz of [-.24,.24]) obstacles.push([x+dx,z+dz,.66]);
+    const walls=[];
+    for(const dx of [-1.76,-.88,0,.88,1.76]) for(const dz of [-1.33,-.44,.44,1.33]){
+      const wall=[x+dx,z+dz,0];walls.push(wall);obstacles.push(wall);
+    }
+    const sync=()=>{for(const wall of walls) wall[2]=houseTest.model.root.visible?.73:0;};
+    sync();
+    const toggle=houseTest.button.onclick;
+    houseTest.button.onclick=()=>{
+      if(!houseTest.model.root.visible && Math.abs(p.x-x)<2.5 && Math.abs(p.z-z)<2.1) home();
+      toggle();sync();
+    };
+  }
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
@@ -25233,6 +26083,7 @@ function terrainLab() {
   const tapSteps=[];
   function home() {
     tapSteps.length=0;
+    if(district) district.reset();
     if(postcard) followTerraces();
     if(falls && falls.steps) falls.steps.reset();
     p.set(0,at(0,8),8); pip.rotation.y=-.35;
@@ -25262,6 +26113,11 @@ function terrainLab() {
         const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[33.5,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
+      if(district) pip.rotation.y=Math.PI;
+      if(houseTest){
+        const {x,z}=world.lot;
+        p.set(x+1.5,at(x+1.5,z+3.45),z+3.45);pip.rotation.y=Math.PI;
+      }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
       if(reach && last===0 && params.get('start')==='pool') q.set(4.62,at(4.62,-3.96),-3.96);
       if(reach && last===0 && params.get('start')==='bend') q.set(-2.39,at(-2.39,7.2),7.2);
@@ -25274,6 +26130,7 @@ function terrainLab() {
   }
   home();
   const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate):null;
+  if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
     snxKeep(pip);snxKeep(pup);
@@ -25305,8 +26162,8 @@ function terrainLab() {
   const pressed=(b,on)=>b.setAttribute('aria-pressed',String(on));
   control('Till lägret','<path d="M3 26L18 5M29 26L14 5M4 25H28M12 25L16 17L20 25"/>',()=>{home();pressed(play,false);});
   const play=control('Följ stigen','<path d="M10 6L25 16L10 26Z" fill="currentColor"/>',()=>{
-    if(tour>=0) { tour=-1; goal.copy(p); }
-    else { home(); tour=1; }
+    if(tour>=0) { tour=-1; goal.copy(p); if(district) district.reset(); }
+    else { if(district){wide=false;pressed(view,false);if(!timeHold) atmosphere.rewind();} home(); tour=1; }
     pressed(play,tour>=0);
   });
   const nearBtn=control('Nära Pip','<circle cx="13" cy="13" r="8"/><path d="M19 19L27 27M9 13H17M13 9V17"/>',()=>{
@@ -25315,6 +26172,15 @@ function terrainLab() {
   pressed(nearBtn,close&&!wide);
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
+  if(district){
+    const toggleShadow=district.caster.onclick;
+    district.caster.onclick=()=>{stopTour();goal.copy(p);toggleShadow();};
+    const toggleDetail=district.detail.onclick;
+    district.detail.onclick=()=>{stopTour();goal.copy(p);toggleDetail();};
+    district.buttons.forEach((b,i)=>b.onclick=()=>{
+      held.clear();pointer=null;home();pressed(play,false);district.select(district.keys[i]);
+    });
+  }
   const skyBtn=control('Våt mark','<path d="M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4ZM12 20L14 23"/>',()=>{
     if(atmosphere) {previewWeather(raining() || snowAmt?'clear':'heavy',true);syncWeather();}
     else {rain=!rain;weather();pressed(skyBtn,rain);}
@@ -25336,7 +26202,10 @@ function terrainLab() {
       timeBtn.setAttribute('aria-label','Byt tid på dygnet, nu '+atmosphere.label);
     };
     updateTimeLabel=label;
-    timeBtn=control('Byt tid på dygnet','',()=>{atmosphere.next();label();});
+    timeBtn=control('Byt tid på dygnet','',()=>{
+      const resume=district && !timeHold;
+      atmosphere.next();if(resume) timeHold=false;label();
+    });
     timeBtn.className='terrainTime';label();
     document.body.classList.add('terrainSky');
     const dev=document.createElement('button');
@@ -25363,6 +26232,12 @@ function terrainLab() {
     };
     grassBtn=control('Gräs','',()=>{patch.next();label();});
     grassBtn.className='terrainTime terrainGrass';label();
+  }
+  if(district){
+    // Changing conditions invalidates a timed lap. Resume live samples.
+    for(const b of [view,skyBtn,seasonBtn,timeBtn,grassBtn]) if(b) b.addEventListener('click',()=>{
+      stopTour();goal.copy(p);district.reset();
+    });
   }
   function labUrl() {
     const url=new URL(location.href); url.searchParams.set('terrain',flat?'1':'flat');
@@ -25521,6 +26396,12 @@ function terrainLab() {
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
   function drawScene(){
+    if(district && district.instances) return district.instances.draw(drawDistrict);
+    if(district) return drawDistrict();
+    drawWorld();
+  }
+  function drawDistrict(){return district.shadow.draw(drawWorld);}
+  function drawWorld(){
     if(atmosphere) fxCompose(scene,light,focus);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
@@ -25568,7 +26449,7 @@ function terrainLab() {
     for(let i=route.length-1;i>0;i--) tapSteps.push(route[i]);
     goal.copy(route[0]);
   }
-  function stopTour(){ tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
+  function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
     if(e.type==='pointerdown' && !pointer) {
@@ -25670,7 +26551,7 @@ function terrainLab() {
     else {
       if(tour>=0) {
         goal.copy(meadow.points[tour]);
-        if(Math.hypot(goal.x-p.x,goal.z-p.z)<.1 && ++tour===meadow.points.length) stopTour();
+        if(Math.hypot(goal.x-p.x,goal.z-p.z)<.1 && ++tour===meadow.points.length) stopTour(true);
       }
       while(tapSteps.length && Math.hypot(goal.x-p.x,goal.z-p.z)<.025) goal.copy(tapSteps.pop());
       dx=goal.x-p.x; dz=goal.z-p.z;
@@ -25792,7 +26673,10 @@ function terrainLab() {
     if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=world?Math.max(76,70/aspect):discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
-      if(world){
+      if(district){
+        const height=Math.max(43,34/aspect);
+        cam.position.set(0,height,39);cam.lookAt(0,2,26);scene.fog.near=height+6;scene.fog.far=height+36;
+      }else if(world){
         cam.position.set(world.mid,d,world.mid+d*.18);cam.lookAt(world.mid,1,world.mid+2);
         scene.fog.near=d+12;scene.fog.far=d+55;
       }else{
@@ -25803,7 +26687,7 @@ function terrainLab() {
       // underside of the hill or changing the direction of touch controls.
       // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
       if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
+      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -25839,7 +26723,7 @@ function terrainLab() {
       }
       const angle=pitch+lift;
       cam.position.set(focus.x+sx()*radius*Math.cos(angle),focus.y+radius*Math.sin(angle),focus.z+sz()*radius*Math.cos(angle));
-      const aim=canyon?rad-.08*zoom+lift:angle-(.186-.065*zoom);
+      const aim=canyon?rad-.08*zoom+lift-(houseTest?.075*houseTest.near(p):0):angle-(.186-.065*zoom);
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
@@ -25851,7 +26735,9 @@ function terrainLab() {
       scene.fog.near=24;scene.fog.far=56;
     }
     if(atmosphere) {
-      atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      if(houseTest) houseTest.frame(darkness);
+      if(district) district.frame(darkness,p,wide);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
     if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');
@@ -25893,11 +26779,12 @@ function terrainLab() {
   function frameLab(now) {
     if(now-last>=1000/fpsCap-.6) {
       tick(Math.min(.05,(now-last)/1000));last=now;
+      if(district) district.measure(now,tour>=0);
       if(window.PipsBoot) window.PipsBoot.frame();
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };
@@ -25913,11 +26800,17 @@ function start(data) {
     if(FPS_OPTS.includes(saved)) cap=saved;
     if(quality>=0) level=quality;
   } catch(e) {}
+  const params=new URLSearchParams(location.search);
+  if(cottageStreet){
+    const requested=GFX_NAMES.indexOf(params.get('quality'));
+    if(requested>=0) level=requested;
+    cap=60;
+  }
   fpsCap=cap; gfxLv=level; gfxLow=level===0;
   const hot = data && data.state && data.state.v === 1 ? data.state : null;
   state = load() || hot || fresh(); /* the saved game first: a live-update snapshot can be from an older map (Leon's sunken middle, 2026-11-23) */
   isleInit(); { const c = document.querySelector(".coins"); if (c) c.style.display = "none"; }
-  $('hint').hidden = !!state.moved; if (avNew) openWardrobe(true);
+  $('hint').hidden = !!state.moved; if(cottageStreet) cottageVillageStart(params); else if (avNew) openWardrobe(true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
   window.addEventListener('pagehide', save);
   lastT = performance.now(); requestAnimationFrame(frame);

@@ -4,4 +4,5 @@
   if (ISLE_MINE && ISLE_MINE.t >= 0 && !inCave && (ISLE_MINE.t += dt) > 1.5) { ISLE_MINE.t = -1; enGo(CAVE_IN); }
   if (ISLE_GROTTO && !HAS.l8 && !rising && typeof secretOpen === 'function') secretOpen('l8');
   isleStep(dt); slStep(dt); hud2Step(dt);
+  if(cottageVillage) cottageVillage.frame(nightAmt);
   campArtStep(); campContactStep(); woodlandStep(); if (islandCinema) cinemaStep(); sandStep(); grotStep(dt); mineArtStep(dt);

@@ -16,6 +16,7 @@ Object.keys(LOOP_FOLK).forEach((id) => {
 const homeLv = (id) => (BLD['home_' + id] ? bldLv('home_' + id) : 1);
 /* the ring by a house (spots.js): only once the house stands, until the top level */
 function homeSpotKeys(sid) {
+  if(cottageStreet && sid==='home_mason') return []; // Keep the A/B lot at level one.
   if (sid.slice(0, 5) !== 'home_') return null; const id = sid.slice(5);
   return (folk()[id] || 0) >= 3 && homeLv(id) < 4 ? [sid] : [];
 }
