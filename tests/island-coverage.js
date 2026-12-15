@@ -266,6 +266,33 @@ for(let stage=1;stage<=3;stage++){
 assert.equal(townBlocks.length,baseline);
 demo.select(0);assert.equal(townBlocks.length,4);
 demo.select(1);demo.frame(0);assert(!demo.models[1].model.root.visible);
+// All six walks must connect the rotated steps to the street, including market day.
+assert(!villagePlan(new URLSearchParams('village=12&angles=B')).study);
+for(const letter of 'ABCD'){
+  const params=new URLSearchParams('village=6&angles='+letter+'&settlement=1');
+  const plan=villagePlan(params),blockers=[],viewScene=new T.Scene();
+  assert.equal(plan.lots.length,6);
+  const study=villageBuild(plan,viewScene,{field:m.field,anchors:[]},blockers,{parts:detailed,load:0,decode:0},params);
+  for(let stage=1;stage<=3;stage++){
+    study.frame(0);
+    for(const [k,line] of [...plan.walks,plan.route].entries()){
+      if(k<6){
+        const h=plan.lots[k],v=new T.Vector3(0,0,2.85).applyAxisAngle(new T.Vector3(0,1,0),study.models[k].model.root.rotation.y);
+        assert(Math.hypot(line[1][0]-h.x-v.x,line[1][1]-h.z-v.z)<1e-6);
+        assert(plan.inside(h.x,h.z));
+      }
+      for(let j=1;j<line.length;j++){
+        const [ax,az]=line[j-1],[bx,bz]=line[j];
+        if(k<6)assert(plan.path((ax+bx)/2,(az+bz)/2)<1e-6);
+        if(k<6 && j===1)continue; // Painted under the stairs.
+        for(const [x,z,r] of blockers)
+          assert(segD(x,z,ax,az,bx,bz)>r,'blocked '+letter+' '+stage+' walk '+k+' near '+[x,z,r]);
+      }
+    }
+    assert.deepEqual(islandFinishAudit(viewScene).gaps,[]);
+    study.stageButton.onclick();
+  }
+}
 const panels=detailed.shutters.fixed;
 assert.equal(panels.length,8);
 assert.deepEqual(panels.map(p=>p.axis),detailed.shutters.distant.map(p=>p.axis));

@@ -20,3 +20,16 @@ The builder uses metres, ground pivots and local +Z facing the road. Each piece 
 | Board and well | 1.7 × 0.8 and 1.8 × 1.5 | West and east of the approach |
 
 Named Island finishes cover boards, wood, bark, rope, cloth, metal, stone, clay, fruit, leaves and petals. The active props share one merged mesh and a second holds the pennants. All tiers use the same low polygon props. Low retains the engine fallback without live shadows. Changing snapshots rebuilds only the active props and collision list, preserving house geometry. Check the meter for the total, including the loaded garden buffers even when hidden. The profile construction timer covers cottage assembly only. The lab tests fixed placement and route clearance, not free build, moving lots or persistence.
+
+## Six-house angle comparison
+
+Use isle.html?terrain=northwest&quality=ultra&village=6&model=hazel&settlement=3&angles=D&nolog=1. A–D replace the count controls. Each selection reloads the scene at the same start so ground textures, planting, obstacles and shadows match the new plan. The stage is carried over. Leave time fixed for screenshots. Add profile=1 and clock=live for timing. Remove angles to recover the original district.
+
+| Layout | Yaw relative to the facing street | Placement |
+| --- | --- | --- |
+| A | 0° | Aligned |
+| B | 6–9° | Same centres as A |
+| C | 12–19° | Same centres as A |
+| D | 8–16° | Hand-set offsets and curving doorstep paths |
+
+All four use the same six houses around one market and the same camera. This is a visual study of a bespoke square. The layouts do not enforce the proposed 12 × 8 m campaign parcels. The existing Hazel garden follows the building, while the well, lights and noticeboard stay in place. The district test checks the rotated entrances and the tour against lab blockers at each settlement stage. No placement choices are persisted.

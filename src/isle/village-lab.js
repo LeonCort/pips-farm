@@ -1,17 +1,51 @@
 // Phase C (Leon, December 2026). A repeatable village on the west bank.
 // Keep roads, scenery, lighting and camera identical across house counts.
-function villagePlan(){
-  const raw=new URLSearchParams(location.search).get('village');
+function villagePlan(params=new URLSearchParams(location.search)){
+  const raw=params.get('village');
+  const study=raw==='6' && ['A','B','C','D'].includes(params.get('angles'))?params.get('angles'):null;
   if(!['0','1','6','12'].includes(raw)) return null;
   const half=Math.PI/2;
   // Grow in neighbourhoods. The first six face the northern market.
-  const lots=[
+  // Use one six-home site for the art study. A–C move only the yaw.
+  // Local +Z faces the street. Positive yaw turns a north-row door east.
+  const degrees=study && {A:[0,0,0,0,0,0],B:[8,-6,-7,9,6,-8],
+    C:[19,-15,-14,18,12,-16],D:[14,-9,-11,16,8,-13]}[study];
+  const composed=study==='D';
+  const site=composed?[
+    [-4.65,12.7,0,0],[4.12,13.32,0,1],[-9.2,21,half,2],[8.65,22.2,-half,3],
+    [-8.7,32.2,half,4],[9.1,30.9,-half,0]
+  ]:[
+    [-4.35,13,0,0],[4.35,13,0,1],[-9,21.5,half,2],[9,21.5,-half,3],
+    [-9,31.5,half,4],[9,31.5,-half,0]
+  ];
+  const lots=(study?site:[
     [-3.45,13.4,0,0],[3.45,13.1,0,1],[-8.3,21,half,2],[8.3,21,-half,3],
     [-9.55,13,0,4],[9.55,13.6,0,0],
     [-8,32,half,1],[8,32,-half,4],[-3.45,38.8,Math.PI,3],[3.45,38.6,Math.PI,2],
     [-9.55,38.5,Math.PI,0],[9.55,38.6,Math.PI,1]
-  ].map(([x,z,turn,paint])=>({x,z,turn,paint,c:Math.round(Math.cos(turn)),s:Math.round(Math.sin(turn))}));
+  ]).map(([x,z,base,paint],i)=>{
+    const turn=base+(study?degrees[i]*Math.PI/180:0);
+    const c=Math.cos(turn),s=Math.sin(turn);
+    return {x,z,turn,paint,c:study?c:Math.round(c),s:study?s:Math.round(s)};
+  });
   const route=[[0,29],[0,24],[0,17.4],[-4.3,17.4],[-4.3,26.8],[0,27.8],[4.3,26.8],[4.3,34.8],[0,34.8],[0,29]];
+  const walks=[];
+  if(study){
+    route[0]=[0,25.5];route[route.length-1]=route[0];
+    for(const [i,h] of lots.entries()){
+      // Start on the steps. Bend the last section towards a fixed street.
+      const along=t=>[h.x+t*h.s,h.z+t*h.c];
+      const a=along(2.85),b=along(3.85);
+      const end=i<2?[composed?h.x*.91:along((17.4-h.z)/h.c)[0],17.4]:
+        [Math.sign(h.x)*4.3,composed?h.z+(i<4?1:-1):along((Math.sign(h.x)*4.3-h.x)/h.s)[1]];
+      const line=[along(1.6),a];
+      if(composed) for(let j=1;j<6;j++){
+        const t=j/6,u=1-t;
+        line.push(a.map((v,k)=>u*u*v+2*u*t*b[k]+t*t*end[k]));
+      }
+      line.push(end);walks.push(line);
+    }
+  }
   function path(x,z){
     if(z<9 || z>44 || Math.abs(x)>13) return 100;
     let d=Math.min(Math.abs(x)-.54,Math.hypot(x,(z-25)*1.12)-3.5,
@@ -20,7 +54,15 @@ function villagePlan(){
     for(const k of [-1,1]){
       d=Math.min(d,segD(x,z,4.3*k,17.4,4.3*k,34.8)-.08);
     }
-    for(const h of lots){
+    if(study){
+      for(const line of walks){
+        if(Math.abs(x-line[0][0])>5 || Math.abs(z-line[0][1])>5) continue;
+        for(let i=1;i<line.length;i++){
+          const a=line[i-1],b=line[i];
+          d=Math.min(d,segD(x,z,a[0],a[1],b[0],b[1]));
+        }
+      }
+    }else for(const h of lots){
       const u=x-h.x,v=z-h.z,f=u*h.s+v*h.c;
       if(f>=1.55 && f<=4.2) d=Math.min(d,Math.abs(u*h.c-v*h.s));
     }
@@ -33,7 +75,7 @@ function villagePlan(){
     }
     return false;
   }
-  return {lots,route,path,inside,count:Number(raw)};
+  return {lots,route,path,inside,count:Number(raw),study,walks};
 }
 
 // Depth-only outline shared by distant lots. Preserve the chimney, curved
@@ -266,7 +308,24 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   out.style.cssText='display:block!important;position:fixed;top:calc(68px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;background:#182e35db;color:#fff9de;border-radius:12px;padding:6px 12px;white-space:pre;font:600 11px/1.45 ui-monospace,monospace;text-align:center;pointer-events:none';
   out.hidden=false;
   document.body.appendChild(controls);document.body.appendChild(out);
-  const keys=[0,1,6,12],buttons=[];
+  // Terrain paint and vegetation are baked on load. Rebuild on every change.
+  const keys=plan.study?[]:[0,1,6,12],buttons=[];
+  if(plan.study){
+    for(const letter of 'ABCD'){
+      const b=document.createElement('button'),active=letter===plan.study;
+      b.type='button';b.textContent=letter;
+      b.setAttribute('aria-label','Bylayout '+letter);b.setAttribute('aria-pressed',String(active));
+      b.style.cssText='border:0;border-radius:50%;width:44px;height:44px;font:800 17px system-ui;touch-action:manipulation;color:'+(active?'#432b18;background:#ffcd61':'#fff8df;background:transparent');
+      b.onclick=()=>{
+        if(active)return;
+        const url=new URL(location.href);url.searchParams.set('angles',letter);
+        if(phase)url.searchParams.set('settlement',phase);
+        location.assign(url.href);
+      };
+      controls.appendChild(b);
+    }
+    if(!params.has('profile')) out.style.cssText='display:none!important';
+  }
   for(const n of keys){
     const b=document.createElement('button');b.type='button';b.textContent=String(n);
     b.setAttribute('aria-label',n+' hus');
