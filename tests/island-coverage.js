@@ -174,6 +174,37 @@ for(const key of ['garden','blooms','bedSnow']){
 assert((detailed.garden.index.count+detailed.blooms.index.count)/3<6000);
 const yardBlocks=[],yard=villageBuild(m.world.village,new T.Scene(),{field:m.field,anchors:[]},yardBlocks,{parts:detailed,load:0,decode:0});
 assert.equal(yard.models.filter(h=>h.model.garden).length,1);
+// Measure the lab cottage against the campaign's own plot, including winter and distant geometry.
+const spec=LOT.size.friend,cell=LOT.cell,[hx,hz]=lotAt(0,0,spec);
+const [lx,lz,rx,rz]=lotBlock([0,0,spec.w,spec.d,lotG(spec)]);
+const bounds=[(lx-.5)*cell,(lz-.5)*cell,(rx+.5)*cell,(rz+.5)*cell];
+// A design probe only. Keep the pivot in the north-east cell, away from its outer edges.
+// A shipping adapter would also have to move the door, plan ghost and interaction points.
+const dx=-1.95,dz=1.35;
+assert(Math.abs(hx+dx)<cell/2 && Math.abs(hz+dz)<cell/2);
+for(const [lot,trade] of ['gardener','baker'].entries()){
+  const envelope=new T.Box3(),origin=m.world.village.lots[lot];
+  assert.equal(origin.turn,0);
+  for(let level=1;level<=4;level++){
+    const pieces=settlementPlan({residents:[{lot,trade,level}],commons:{}},2);
+    const garden=pieces.some(p=>p.part==='garden');
+    const house=forest.place(()=>0,0,garden);
+    house.root.scale.copy(yard.models[lot].model.root.scale);
+    envelope.expandByObject(house.root);
+    const extra=settlementBuild(new T.Scene(),()=>0,[{x:0,z:0,turn:0},{x:0,z:0,turn:0}],pieces);
+    if(extra.mesh) envelope.expandByObject(extra.mesh);
+    const local=yard.models[lot].walls.map(([x,z,r])=>[x-origin.x,z-origin.z,r]);
+    for(const [x,z,r] of local.concat(extra.blocks)){
+      for(const sign of [-1,1]) envelope.expandByPoint(new T.Vector3(x+sign*r,0,z+sign*r));
+    }
+    extra.dispose();
+  }
+  const margins=(x,z)=>[x+envelope.min.x-bounds[0],z+envelope.min.z-bounds[1],
+    bounds[2]-x-envelope.max.x,bounds[3]-z-envelope.max.z];
+  const shifted=margins(hx+dx,hz+dz);
+  console.log('Plot margins W/N/E/S',trade,margins(hx,hz),shifted);
+  assert(shifted.every(m=>m>=.45),trade+' exceeds the proposed flat plot');
+}
 const home=yard.models[0],savedWeather=season;
 season='winter';yard.frame(1);assert(!home.model.blooms.visible && home.model.bedSnow.visible);
 season='summer';yard.frame(0);assert(home.model.blooms.visible && !home.model.bedSnow.visible);
