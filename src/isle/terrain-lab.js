@@ -1054,9 +1054,11 @@ function terrainLab() {
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
   function drawScene(){
-    if(district) return district.shadow.draw(drawWorld);
+    if(district && district.instances) return district.instances.draw(drawDistrict);
+    if(district) return drawDistrict();
     drawWorld();
   }
+  function drawDistrict(){return district.shadow.draw(drawWorld);}
   function drawWorld(){
     if(atmosphere) fxCompose(scene,light,focus);
     else if(sight) sight.draw();else renderer.render(scene,cam);

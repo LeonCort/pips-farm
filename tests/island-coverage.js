@@ -132,6 +132,33 @@ const test = process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
 assert.equal(d.models.length,12);
 const sample=d.models[0].model;
+console.log('Village buffers and construction',d.profile);
+assert(d.profile.shapes<d.models.length);
+assert.equal(sample.fixed.geometry.attributes.position,d.models[1].model.fixed.geometry.attributes.position);
+assert.notEqual(sample.fixed.geometry.attributes.color,d.models[1].model.fixed.geometry.attributes.color);
+assert.notEqual(sample.fixed.geometry.attributes.position,d.models[5].model.fixed.geometry.attributes.position);
+assert.notEqual(sample.leaf,d.models[1].model.leaf);
+assert.equal(sample.leaf.geometry,d.models[1].model.leaf.geometry);
+assert.equal(sample.cap.geometry,d.models[1].model.cap.geometry);
+const unshared=[];
+for(const [i,h] of m.world.village.lots.entries()){
+ const {x,z,c,s}=h,at=m.field.at,y=at(x,z),scale=1.07;
+ const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
+ const model=cottageBuild(floor,h.paint,true);
+ unshared.push({model});
+ for(const key of ['fixed','distant','leaf','panes','cap']){
+   const attrs=model[key].geometry.attributes,actual=d.models[i].model[key].geometry.attributes;
+   for(const name in attrs){
+     const a=attrs[name].array,b=actual[name].array;
+     assert.equal(a.length,b.length);
+     for(let j=0;j<a.length;j++) if(Math.abs(a[j]-b[j])>.00001 || !Number.isFinite(b[j]))
+       assert.fail('Cottage '+i+' '+key+' '+name+' changed at '+j+': '+a[j]+' vs '+b[j]);
+   }
+ }
+}
+console.log('Unshared buffers',villageBytes(unshared,null));
+assert(d.profile.bytes<villageBytes(unshared,null)*.55);
+unshared.length=0;
 const verts=o=>o.geometry.attributes.position.count;
 const full=verts(sample.fixed)+verts(sample.leaf)+verts(sample.panes);
 console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
@@ -178,6 +205,20 @@ else {
  map.render=()=>{throw Error('shadow failure')};
  assert.throws(()=>d.shadow.draw(()=>map.render([{}],lab.scene,cam)),/shadow failure/);
  assert(!batch.visible);map.render=original;
+}
+if(d.instances){
+ const oldSeason=season;
+ season='winter';d.frame(1,pip.position,true);
+ lab.tick(.04);d.frame(1,pip.position,true);
+ d.instances.draw(()=>{
+   const panes=d.instances.groups.find(g=>g.key==='panes');
+   assert(panes.mesh.visible && panes.mesh.count>0);
+   assert.equal(panes.mesh.count,d.models.filter(h=>!h.model.panes.visible).length);
+ });
+ assert(d.models.every(h=>h.model.panes.visible && h.model.cap.visible));
+ d.select(0);d.frame(1);
+ d.instances.draw(()=>assert(d.instances.groups.every(g=>!g.mesh.visible)));
+ d.select(12);season=oldSeason;d.frame(0);
 }
 const initialClock=state.clock;
 lab.tick(.04);assert.equal(state.clock,initialClock);

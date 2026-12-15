@@ -1,14 +1,15 @@
 // Phase C, Leon 2026-12-15. Assemble local-space parts, then batch by motion.
 // Facades use +Z outwards. All dimensions in metres, origin under the ridge.
-function cottageKit(lod){
+function cottageKit(lod,recordTiles){
   const compact=[];
   const shell=[],door=[],glass=[],snow=[],root=new T.Group();
   let seed=410,turn=0,depth=0;
-  function put(g,c,k,x,y,z,list=shell,simplify){
+  function put(g,c,k,x,y,z,list=shell,simplify,pigment){
     const tint=tone(c,++seed,.42);
     function place(src,target){
       const part=fac(src,()=>tint).translate(x,y,z+depth);
       if(turn) part.rotateY(turn);
+      if(recordTiles && pigment!==undefined) part.userData.shingle={seed,pigment};
       target.push(part);islandTag(target,target.length-1,k);
       return part;
     }
@@ -56,7 +57,19 @@ function cottageKit(lod){
       distant=islandMix(compact.concat(glass),'wood',root);
       distant.visible=false;
     }
-    return {root,leaf,lit,cap,fixed,panes,distant,opaque};
+    // Record tint ranges once, before batching loses the part boundaries.
+    function tiles(parts){
+      const ranges=[];
+      let offset=0;
+      for(const part of parts){
+        const count=part.attributes.position.count;
+        if(part.userData.shingle) ranges.push({...part.userData.shingle,offset,count});
+        offset+=count;
+      }
+      return ranges;
+    }
+    const roof=recordTiles?{fixed:tiles(shell),distant:tiles(compact)}:null;
+    return {root,leaf,lit,cap,fixed,panes,distant,opaque,roof};
   }
   return {put,block,oval,beam,wall,door,glass,snow,finish};
 }
@@ -107,7 +120,7 @@ function cottageRoof(kit,paint){
         if(right<=left) continue;
         const z=((left+right)/2-cols/2)*pitch,w=(right-left)*pitch;
         const lift=.021*z*z+.025*hash(i,j+64);
-        const c=cottageTiles[paint][(j*3+i*7+Math.floor(hash(i,j)*5))%5];
+        const pigment=(j*3+i*7+Math.floor(hash(i,j)*5))%5,c=cottageTiles[paint][pigment];
         // Clip the two downhill corners of each exposed shingle.
         const g=box(len+.093,.087,w-.008,1,1,3),p=g.attributes.position;
         for(let n=0;n<p.count;n++) if(s*p.getX(n)>0 && Math.abs(p.getZ(n))>w*.4)
@@ -122,7 +135,7 @@ function cottageRoof(kit,paint){
           // lifted edge remains solid when viewed from the street.
           if(left!==0 && right!==cols) tile.setIndex([...face(2),...face(s>0?0:1)]);
           return tile.rotateZ(angle-s*.095);
-        });
+        },pigment);
       }
       block(x,h+.36,0,len+.075,.16,4.42,'#e5f4ff','snow',angle,snow);
     }
@@ -139,8 +152,22 @@ function cottageRoof(kit,paint){
   block(1.26,5,-.81,.79,.13,.81,'#f3f9ff','snow',0,snow);
 }
 
-function cottageBuild(at,paint=0,lod=false){
-  const kit=cottageKit(lod),{put,block,oval,beam,wall,door,glass}=kit;
+function cottageFooting(at){
+  const bases=[];
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,z=i%2?2:1.6,half=i%2?1.6:2,count=i%2?6:8;
+    for(let j=0;j<count;j++){
+      const x=-half+2*half/count*(j+.5);
+      bases.push(at(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a))-.12);
+    }
+  }
+  return bases;
+}
+
+function cottageBuild(at,paint=0,lod=false,profile=null){
+  const bases=profile || cottageFooting(at);
+  let stoneIndex=0;
+  const kit=cottageKit(lod,!!profile),{put,block,oval,beam,wall,door,glass}=kit;
   const dark='#643322', oak='#8d4929', plaster='#ffe4ad';
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2, z=i%2?2:1.6, half=i%2?1.6:2;
@@ -148,7 +175,7 @@ function cottageBuild(at,paint=0,lod=false){
       const count=i%2?6:8, width=2*half/count;
       for(let j=0;j<count;j++){
         const x=-half+width*(j+.5);
-        const base=at(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a))-.12;
+        const base=bases[stoneIndex++];
         const rock=jit(box(width-.012,.45-base,.34,2,2,2),.034,j+28);
         put(rock,['#938777','#b2a18c','#817a77'][j%3],'stone',x,(base+.45)/2,-.048,undefined,()=>{
           const stone=jit(box(width-.012,.45-base,.34),.034,j+28);
@@ -200,4 +227,52 @@ function cottageBuild(at,paint=0,lod=false){
   const model=kit.finish();
   model.leaf.position.set(-.492,1.375,1.66);
   return model;
+}
+
+// One cache per district and quality level. Only pigments vary with paint.
+// Keep the two LODs separate and reuse each colour buffer across slopes.
+function cottageLibrary(){
+  const shapes=new Map(),palettes=new Map();
+  let common;
+  function painted(template,key,paint){
+    const src=template[key].geometry,g=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
+    const id=key+':'+paint;
+    if(!palettes.has(id)){
+      const color=paint===0?src.attributes.color:src.attributes.color.clone();
+      if(paint) for(const {offset,count,pigment,seed} of template.roof[key]){
+        const tint=tone(cottageTiles[paint][pigment],seed,.42);
+        for(let i=offset;i<offset+count;i++) color.setXYZ(i,tint.r,tint.g,tint.b);
+      }
+      palettes.set(id,color);
+    }
+    g.setAttribute('color',palettes.get(id));
+    // Finish ids follow the same part order on every foundation profile.
+    if(common[key].geometry.attributes.coat) g.setAttribute('coat',common[key].geometry.attributes.coat);
+    g.boundingSphere=src.boundingSphere;
+    return g;
+  }
+  function place(at,paint){
+    const bases=cottageFooting(at);
+    // Ignore floating point noise on level terraces, retaining sub-mm changes.
+    const key=bases.map(y=>Math.round(y*1e6)).join(',');
+    if(!shapes.has(key)){
+      const template=cottageBuild(at,0,true,bases);
+      if(!common) common=template;
+      shapes.set(key,{template,variants:new Map()});
+    }
+    const {template,variants}=shapes.get(key);
+    if(!variants.has(paint)) variants.set(paint,{
+      fixed:painted(template,'fixed',paint),distant:painted(template,'distant',paint)
+    });
+    const variant=variants.get(paint),root=new T.Group();
+    function copy(name){
+      const mesh=common[name].clone();
+      if(variant[name]) mesh.geometry=variant[name];
+      root.add(mesh);return mesh;
+    }
+    return {root,leaf:copy('leaf'),panes:copy('panes'),cap:copy('cap'),fixed:copy('fixed'),
+      distant:copy('distant'),lit:common.lit,opaque:common.opaque};
+  }
+  return {place,get shapes(){return shapes.size;}};
 }

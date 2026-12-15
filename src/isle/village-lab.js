@@ -112,6 +112,74 @@ function villageShadowPass(scene,models){
   return {draw,sync,stats,batch};
 }
 
+// Batch only identical, non-shadow-casting parts of distant cottages.
+// Test each original bounding sphere so an off-camera street costs no extra
+// triangles. The full-detail and original shadow paths keep normal culling.
+function villageInstances(scene,models){
+  const groups=[],frustum=new T.Frustum(),vp=new T.Matrix4(),sphere=new T.Sphere();
+  for(const key of ['distant','panes','cap']){
+    const byGeometry=new Map();
+    for(const {model} of models){
+      const g=model[key].geometry;
+      if(!byGeometry.has(g)) byGeometry.set(g,[]);
+      byGeometry.get(g).push(model);
+    }
+    for(const [g,lots] of byGeometry){
+      if(lots.length<2) continue;
+      const mesh=new T.InstancedMesh(g,lots[0][key].material,lots.length);
+      mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;
+      scene.add(mesh);
+      groups.push({mesh,lots,key,mask:0});
+    }
+  }
+  function draw(render){
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    try {
+      for(const group of groups){
+        const {mesh,lots,key}=group;
+        let mask=0;
+        for(let i=0;i<lots.length;i++){
+          const h=lots[i],part=h[key];
+          if(!h.root.visible || !part.visible || part.castShadow) continue;
+          h.root.updateMatrixWorld();
+          sphere.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+          if(frustum.intersectsSphere(sphere)) mask|=1<<i;
+        }
+        if(mask!==group.mask){
+          group.mask=mask;mesh.count=0;
+          for(let i=0;i<lots.length;i++) if(mask & (1<<i)) mesh.setMatrixAt(mesh.count++,lots[i][key].matrixWorld);
+          mesh.instanceMatrix.needsUpdate=true;
+        }
+        mesh.visible=mask!==0;
+        for(let i=0;i<lots.length;i++) if(mask & (1<<i)) lots[i][key].visible=false;
+      }
+      return render();
+    } finally {
+      for(const {mesh,lots,key,mask} of groups){
+        mesh.visible=false;
+        for(let i=0;i<lots.length;i++) if(mask & (1<<i)) lots[i][key].visible=true;
+      }
+    }
+  }
+  return {groups,draw};
+}
+
+// Count backing stores once, including instance matrices. Excludes texture,
+// JS object and driver allocation overhead. Both LODs are resident.
+function villageBytes(models,instances){
+  const buffers=new Set();
+  for(const {model} of models) model.root.traverse(o=>{
+    if(!o.isMesh) return;
+    for(const attr of Object.values(o.geometry.attributes)) buffers.add(attr.array.buffer);
+    if(o.geometry.index) buffers.add(o.geometry.index.array.buffer);
+  });
+  if(instances) for(const {mesh} of instances.groups) buffers.add(mesh.instanceMatrix.array.buffer);
+  let bytes=0;
+  for(const buffer of buffers) bytes+=buffer.byteLength;
+  return bytes;
+}
+
 function villageBuild(plan,scene,m,blocks){
   const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
   const decor=[];
@@ -154,10 +222,14 @@ function villageBuild(plan,scene,m,blocks){
     }
   }
   islandMix(decor,'stone',scene);
+  const params=new URLSearchParams(location.search);
+  const started=performance.now(),shared=params.get('share')!=='0';
+  let library=shared?cottageLibrary():null;
   const keep=blocks.length;
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
-    const model=cottageBuild((u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale,h.paint,true);
+    const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
+    const model=shared?library.place(floor,h.paint):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];
@@ -169,6 +241,9 @@ function villageBuild(plan,scene,m,blocks){
     }
     models.push({model,walls});
   }
+  const instances=shared && !gfxLow?villageInstances(scene,models):null;
+  const profile={ms:performance.now()-started,bytes:villageBytes(models,instances),shapes:shared?library.shapes:models.length};
+  library=null; // Release the construction templates and temporary tint ranges.
   m.points=plan.route.map(([x,z])=>new T.Vector3(x,at(x,z),z));
   const controls=document.createElement('div'),out=document.createElement('output');
   controls.style.cssText='display:flex!important;position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;padding:4px;gap:3px;border-radius:26px;background:#213439dd';
@@ -183,7 +258,7 @@ function villageBuild(plan,scene,m,blocks){
     controls.appendChild(b);buttons.push(b);
   }
   const detail=document.createElement('button');
-  const params=new URLSearchParams(location.search),shadow=villageShadowPass(scene,models);
+  const shadow=villageShadowPass(scene,models);
   let automatic=params.get('lod')!=='0',simple=params.get('caster')!=='full';
   const caster=document.createElement('button');
   caster.style.cssText='border:0;border-radius:22px;padding:0 7px;background:#fff8df;color:#432b18;font:700 12px system-ui;touch-action:manipulation';
@@ -245,6 +320,7 @@ function villageBuild(plan,scene,m,blocks){
     const minutes=Math.floor((360+dayFrac()*1440)%1440);
     out.textContent+='\n'+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')+(timeHold?' Ⅱ':' ▶')+
       (gfxLow?' · skugga av':' · S '+Math.round(depthCalls/frames)+' / '+Math.round(depthTris/frames/1000)+'k · '+(passes/frames).toFixed(1)+'×');
+    if(params.has('profile')) out.textContent+='\n'+profile.shapes+' mallar · '+(profile.bytes/1048576).toFixed(2)+' MiB · '+Math.round(profile.ms)+' ms';
   }
   function measure(now,onTour){
     if(onTour&&!walking){reset();walking=true;}
@@ -259,5 +335,5 @@ function villageBuild(plan,scene,m,blocks){
     else if(walking && frames%30===0) report(now,false);
   }
   select(plan.count);
-  return {select,models,buttons,keys,detail,caster,shadow,frame,measure,reset,out};
+  return {select,models,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
 }

@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215193047">
+<meta name="app-ver" content="20261215194431">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -23961,6 +23961,74 @@ function villageShadowPass(scene,models){
   return {draw,sync,stats,batch};
 }
 
+// Batch only identical, non-shadow-casting parts of distant cottages.
+// Test each original bounding sphere so an off-camera street costs no extra
+// triangles. The full-detail and original shadow paths keep normal culling.
+function villageInstances(scene,models){
+  const groups=[],frustum=new T.Frustum(),vp=new T.Matrix4(),sphere=new T.Sphere();
+  for(const key of ['distant','panes','cap']){
+    const byGeometry=new Map();
+    for(const {model} of models){
+      const g=model[key].geometry;
+      if(!byGeometry.has(g)) byGeometry.set(g,[]);
+      byGeometry.get(g).push(model);
+    }
+    for(const [g,lots] of byGeometry){
+      if(lots.length<2) continue;
+      const mesh=new T.InstancedMesh(g,lots[0][key].material,lots.length);
+      mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=true;
+      scene.add(mesh);
+      groups.push({mesh,lots,key,mask:0});
+    }
+  }
+  function draw(render){
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+    try {
+      for(const group of groups){
+        const {mesh,lots,key}=group;
+        let mask=0;
+        for(let i=0;i<lots.length;i++){
+          const h=lots[i],part=h[key];
+          if(!h.root.visible || !part.visible || part.castShadow) continue;
+          h.root.updateMatrixWorld();
+          sphere.copy(part.geometry.boundingSphere).applyMatrix4(part.matrixWorld);
+          if(frustum.intersectsSphere(sphere)) mask|=1<<i;
+        }
+        if(mask!==group.mask){
+          group.mask=mask;mesh.count=0;
+          for(let i=0;i<lots.length;i++) if(mask & (1<<i)) mesh.setMatrixAt(mesh.count++,lots[i][key].matrixWorld);
+          mesh.instanceMatrix.needsUpdate=true;
+        }
+        mesh.visible=mask!==0;
+        for(let i=0;i<lots.length;i++) if(mask & (1<<i)) lots[i][key].visible=false;
+      }
+      return render();
+    } finally {
+      for(const {mesh,lots,key,mask} of groups){
+        mesh.visible=false;
+        for(let i=0;i<lots.length;i++) if(mask & (1<<i)) lots[i][key].visible=true;
+      }
+    }
+  }
+  return {groups,draw};
+}
+
+// Count backing stores once, including instance matrices. Excludes texture,
+// JS object and driver allocation overhead. Both LODs are resident.
+function villageBytes(models,instances){
+  const buffers=new Set();
+  for(const {model} of models) model.root.traverse(o=>{
+    if(!o.isMesh) return;
+    for(const attr of Object.values(o.geometry.attributes)) buffers.add(attr.array.buffer);
+    if(o.geometry.index) buffers.add(o.geometry.index.array.buffer);
+  });
+  if(instances) for(const {mesh} of instances.groups) buffers.add(mesh.instanceMatrix.array.buffer);
+  let bytes=0;
+  for(const buffer of buffers) bytes+=buffer.byteLength;
+  return bytes;
+}
+
 function villageBuild(plan,scene,m,blocks){
   const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
   const decor=[];
@@ -24003,10 +24071,14 @@ function villageBuild(plan,scene,m,blocks){
     }
   }
   islandMix(decor,'stone',scene);
+  const params=new URLSearchParams(location.search);
+  const started=performance.now(),shared=params.get('share')!=='0';
+  let library=shared?cottageLibrary():null;
   const keep=blocks.length;
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
-    const model=cottageBuild((u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale,h.paint,true);
+    const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
+    const model=shared?library.place(floor,h.paint):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];
@@ -24018,6 +24090,9 @@ function villageBuild(plan,scene,m,blocks){
     }
     models.push({model,walls});
   }
+  const instances=shared && !gfxLow?villageInstances(scene,models):null;
+  const profile={ms:performance.now()-started,bytes:villageBytes(models,instances),shapes:shared?library.shapes:models.length};
+  library=null; // Release the construction templates and temporary tint ranges.
   m.points=plan.route.map(([x,z])=>new T.Vector3(x,at(x,z),z));
   const controls=document.createElement('div'),out=document.createElement('output');
   controls.style.cssText='display:flex!important;position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;padding:4px;gap:3px;border-radius:26px;background:#213439dd';
@@ -24032,7 +24107,7 @@ function villageBuild(plan,scene,m,blocks){
     controls.appendChild(b);buttons.push(b);
   }
   const detail=document.createElement('button');
-  const params=new URLSearchParams(location.search),shadow=villageShadowPass(scene,models);
+  const shadow=villageShadowPass(scene,models);
   let automatic=params.get('lod')!=='0',simple=params.get('caster')!=='full';
   const caster=document.createElement('button');
   caster.style.cssText='border:0;border-radius:22px;padding:0 7px;background:#fff8df;color:#432b18;font:700 12px system-ui;touch-action:manipulation';
@@ -24094,6 +24169,7 @@ function villageBuild(plan,scene,m,blocks){
     const minutes=Math.floor((360+dayFrac()*1440)%1440);
     out.textContent+='\n'+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')+(timeHold?' Ⅱ':' ▶')+
       (gfxLow?' · skugga av':' · S '+Math.round(depthCalls/frames)+' / '+Math.round(depthTris/frames/1000)+'k · '+(passes/frames).toFixed(1)+'×');
+    if(params.has('profile')) out.textContent+='\n'+profile.shapes+' mallar · '+(profile.bytes/1048576).toFixed(2)+' MiB · '+Math.round(profile.ms)+' ms';
   }
   function measure(now,onTour){
     if(onTour&&!walking){reset();walking=true;}
@@ -24108,7 +24184,7 @@ function villageBuild(plan,scene,m,blocks){
     else if(walking && frames%30===0) report(now,false);
   }
   select(plan.count);
-  return {select,models,buttons,keys,detail,caster,shadow,frame,measure,reset,out};
+  return {select,models,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
@@ -24515,15 +24591,16 @@ function terrainContacts(m,layer,col,piece){
 }
 // Phase C, Leon 2026-12-15. Assemble local-space parts, then batch by motion.
 // Facades use +Z outwards. All dimensions in metres, origin under the ridge.
-function cottageKit(lod){
+function cottageKit(lod,recordTiles){
   const compact=[];
   const shell=[],door=[],glass=[],snow=[],root=new T.Group();
   let seed=410,turn=0,depth=0;
-  function put(g,c,k,x,y,z,list=shell,simplify){
+  function put(g,c,k,x,y,z,list=shell,simplify,pigment){
     const tint=tone(c,++seed,.42);
     function place(src,target){
       const part=fac(src,()=>tint).translate(x,y,z+depth);
       if(turn) part.rotateY(turn);
+      if(recordTiles && pigment!==undefined) part.userData.shingle={seed,pigment};
       target.push(part);islandTag(target,target.length-1,k);
       return part;
     }
@@ -24571,7 +24648,19 @@ function cottageKit(lod){
       distant=islandMix(compact.concat(glass),'wood',root);
       distant.visible=false;
     }
-    return {root,leaf,lit,cap,fixed,panes,distant,opaque};
+    // Record tint ranges once, before batching loses the part boundaries.
+    function tiles(parts){
+      const ranges=[];
+      let offset=0;
+      for(const part of parts){
+        const count=part.attributes.position.count;
+        if(part.userData.shingle) ranges.push({...part.userData.shingle,offset,count});
+        offset+=count;
+      }
+      return ranges;
+    }
+    const roof=recordTiles?{fixed:tiles(shell),distant:tiles(compact)}:null;
+    return {root,leaf,lit,cap,fixed,panes,distant,opaque,roof};
   }
   return {put,block,oval,beam,wall,door,glass,snow,finish};
 }
@@ -24622,7 +24711,7 @@ function cottageRoof(kit,paint){
         if(right<=left) continue;
         const z=((left+right)/2-cols/2)*pitch,w=(right-left)*pitch;
         const lift=.021*z*z+.025*hash(i,j+64);
-        const c=cottageTiles[paint][(j*3+i*7+Math.floor(hash(i,j)*5))%5];
+        const pigment=(j*3+i*7+Math.floor(hash(i,j)*5))%5,c=cottageTiles[paint][pigment];
         // Clip the two downhill corners of each exposed shingle.
         const g=box(len+.093,.087,w-.008,1,1,3),p=g.attributes.position;
         for(let n=0;n<p.count;n++) if(s*p.getX(n)>0 && Math.abs(p.getZ(n))>w*.4)
@@ -24637,7 +24726,7 @@ function cottageRoof(kit,paint){
           // lifted edge remains solid when viewed from the street.
           if(left!==0 && right!==cols) tile.setIndex([...face(2),...face(s>0?0:1)]);
           return tile.rotateZ(angle-s*.095);
-        });
+        },pigment);
       }
       block(x,h+.36,0,len+.075,.16,4.42,'#e5f4ff','snow',angle,snow);
     }
@@ -24654,8 +24743,22 @@ function cottageRoof(kit,paint){
   block(1.26,5,-.81,.79,.13,.81,'#f3f9ff','snow',0,snow);
 }
 
-function cottageBuild(at,paint=0,lod=false){
-  const kit=cottageKit(lod),{put,block,oval,beam,wall,door,glass}=kit;
+function cottageFooting(at){
+  const bases=[];
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2,z=i%2?2:1.6,half=i%2?1.6:2,count=i%2?6:8;
+    for(let j=0;j<count;j++){
+      const x=-half+2*half/count*(j+.5);
+      bases.push(at(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a))-.12);
+    }
+  }
+  return bases;
+}
+
+function cottageBuild(at,paint=0,lod=false,profile=null){
+  const bases=profile || cottageFooting(at);
+  let stoneIndex=0;
+  const kit=cottageKit(lod,!!profile),{put,block,oval,beam,wall,door,glass}=kit;
   const dark='#643322', oak='#8d4929', plaster='#ffe4ad';
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2, z=i%2?2:1.6, half=i%2?1.6:2;
@@ -24663,7 +24766,7 @@ function cottageBuild(at,paint=0,lod=false){
       const count=i%2?6:8, width=2*half/count;
       for(let j=0;j<count;j++){
         const x=-half+width*(j+.5);
-        const base=at(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a))-.12;
+        const base=bases[stoneIndex++];
         const rock=jit(box(width-.012,.45-base,.34,2,2,2),.034,j+28);
         put(rock,['#938777','#b2a18c','#817a77'][j%3],'stone',x,(base+.45)/2,-.048,undefined,()=>{
           const stone=jit(box(width-.012,.45-base,.34),.034,j+28);
@@ -24715,6 +24818,54 @@ function cottageBuild(at,paint=0,lod=false){
   const model=kit.finish();
   model.leaf.position.set(-.492,1.375,1.66);
   return model;
+}
+
+// One cache per district and quality level. Only pigments vary with paint.
+// Keep the two LODs separate and reuse each colour buffer across slopes.
+function cottageLibrary(){
+  const shapes=new Map(),palettes=new Map();
+  let common;
+  function painted(template,key,paint){
+    const src=template[key].geometry,g=new T.BufferGeometry();
+    for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
+    const id=key+':'+paint;
+    if(!palettes.has(id)){
+      const color=paint===0?src.attributes.color:src.attributes.color.clone();
+      if(paint) for(const {offset,count,pigment,seed} of template.roof[key]){
+        const tint=tone(cottageTiles[paint][pigment],seed,.42);
+        for(let i=offset;i<offset+count;i++) color.setXYZ(i,tint.r,tint.g,tint.b);
+      }
+      palettes.set(id,color);
+    }
+    g.setAttribute('color',palettes.get(id));
+    // Finish ids follow the same part order on every foundation profile.
+    if(common[key].geometry.attributes.coat) g.setAttribute('coat',common[key].geometry.attributes.coat);
+    g.boundingSphere=src.boundingSphere;
+    return g;
+  }
+  function place(at,paint){
+    const bases=cottageFooting(at);
+    // Ignore floating point noise on level terraces, retaining sub-mm changes.
+    const key=bases.map(y=>Math.round(y*1e6)).join(',');
+    if(!shapes.has(key)){
+      const template=cottageBuild(at,0,true,bases);
+      if(!common) common=template;
+      shapes.set(key,{template,variants:new Map()});
+    }
+    const {template,variants}=shapes.get(key);
+    if(!variants.has(paint)) variants.set(paint,{
+      fixed:painted(template,'fixed',paint),distant:painted(template,'distant',paint)
+    });
+    const variant=variants.get(paint),root=new T.Group();
+    function copy(name){
+      const mesh=common[name].clone();
+      if(variant[name]) mesh.geometry=variant[name];
+      root.add(mesh);return mesh;
+    }
+    return {root,leaf:copy('leaf'),panes:copy('panes'),cap:copy('cap'),fixed:copy('fixed'),
+      distant:copy('distant'),lit:common.lit,opaque:common.opaque};
+  }
+  return {place,get shapes(){return shapes.size;}};
 }
 // Leon, Phase C. ?terrain=cottage is an isolated turntable, never a campaign lot.
 function cottageLab(params){
@@ -25947,9 +26098,11 @@ function terrainLab() {
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
   function drawScene(){
-    if(district) return district.shadow.draw(drawWorld);
+    if(district && district.instances) return district.instances.draw(drawDistrict);
+    if(district) return drawDistrict();
     drawWorld();
   }
+  function drawDistrict(){return district.shadow.draw(drawWorld);}
   function drawWorld(){
     if(atmosphere) fxCompose(scene,light,focus);
     else if(sight) sight.draw();else renderer.render(scene,cam);
