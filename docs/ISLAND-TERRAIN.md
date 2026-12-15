@@ -356,3 +356,27 @@ such as `camCut`, `seaLagoon` and `radioMood`. Audit scope before converting
 optional callbacks to explicit engine inputs. Avoid adding local names to
 the engine contract. No changes to the contract or gameplay are required
 for the rendering paths above.
+
+## Phase B refinement
+
+Open `isle.html?terrain=northwest&start=crossing&quality=ultra&nolog=1`.
+Append `&polish=previous` for the same camera with the original sampler,
+shower, river, tree fade and light. Try `&rain=light`, `&rain=1`,
+`&time=dusk` and the beach and east starts. Keep the cave visible and
+check that the view clears when a tree crosses the sightline.
+
+* The moving grass window stores four floats and one tile key per seed
+  (723 KiB Ultra, 361 KiB Full). Its 34 m repeats assume static terrain.
+  Repainting increments the colour version and marks the grass texture
+  dirty. Invalidate both if root inputs change. Keep the single terrainContacts pass
+  from #115 so overlapping tree shadows are not baked twice.
+* Rain reuses one batch for streaks and impact flicks. Heavy rain draws
+  285 lines on Full and 450 on Ultra. Light rain uses 55% of each budget.
+  Heights are sampled when a drop wraps. Hide the shower in caves,
+  overview, reduced motion and Low.
+* River tangents use two signed bytes per vertex. Blend two scrolling
+  samples over a repeating cycle. Keep river banks, centre lines and
+  ocean outlet masks aligned. The ocean reuses existing wave, foam and
+  highlight uniforms. Rain softens the sun and increases distant haze.
+* Run `node tests/island-coverage.js ultra northwest` and repeat with
+  full and low. These tests do not measure frame rate or compile GLSL.

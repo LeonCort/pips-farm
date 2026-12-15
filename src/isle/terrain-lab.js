@@ -49,14 +49,17 @@ function terrainPlants(scene,meadow){
 
 /* Leon, 2026-12-14. An isolated walk from a meadow camp to a summit.
    Reuse Island actors and finishes, but no unlocks, game clock or save handlers. */
+const terrainRefine=new URLSearchParams(location.search).get('polish')!=='previous';
 function terrainTreeView(trees,p,eye,overview,dt){
-  const dz=eye.z-p.z,rate=1-Math.exp(-dt*14);
+  const dx=eye.x-p.x,dz=eye.z-p.z,len2=dx*dx+dz*dz,rate=1-Math.exp(-dt*14);
   for(const tree of trees){
-    const t=dz>.01?(tree.z-p.z)/dz:0;
+    // Project onto the real sightline, including side and reverse views.
+    const tx=tree.x-p.x,tz=tree.z-p.z;
+    const t=terrainRefine?(len2>.0001?(tx*dx+tz*dz)/len2:0):(dz>.01?tz/dz:0);
     let target=1;
     if(!overview && t>0 && t<1){
       const y=p.y+.65+(eye.y-p.y-.65)*t;
-      const d=Math.abs(tree.x-p.x-(eye.x-p.x)*t);
+      const d=terrainRefine?Math.sqrt((tx-dx*t)**2+(tz-dz*t)**2):Math.abs(tx-dx*t);
       if(y>tree.g.position.y-.42 && y<tree.top+.24)
         target=smooth(tree.radius*.6,tree.radius+.21,d);
     }
@@ -118,12 +121,29 @@ function terrainGrass(scene,meadow,layer,col) {
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
   };
   mesh.name='Meadow';scene.add(mesh);
-  const update=islandGrassWindow((x,z,k)=>{
+  // Each seed has one stable root per 34 m repeat. Cache rejected cells too.
+  // The field is immutable. Seasonal repainting invalidates colour and height together.
+  const tile=terrainRefine?new Int32Array(GR.N):null;
+  const cached=tile?new Float32Array(GR.N*4):null;
+  let revision=-1;
+  function sample(x,z,k){
     const i=Math.floor((x-f.x0)/f.step),j=Math.floor((z-f.z0)/f.step);
     if(i<0 || j<0 || i>=f.nx || j>=f.nz) return false;
     const n=i+j*stride;
     if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])) return false;
     roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
+    return true;
+  }
+  const update=islandGrassWindow(!tile?sample:(x,z,k,i)=>{
+    const id=i>>2, key=(Math.floor(x/GR.L)+32768)*65536+Math.floor(z/GR.L)+32768;
+    if(tile[id]!==(key|0)){
+      tile[id]=key;
+      if(!sample(x,z,k)){cached[i+3]=NaN;return false;}
+      for(let b=0;b<4;b++) cached[i+b]=roots.array[4*k+b];
+    }else{
+      if(Number.isNaN(cached[i+3])) return false;
+      roots.setXYZW(k,cached[i],cached[i+1],cached[i+2],cached[i+3]);
+    }
     return true;
   });
   const sizes=Object.keys(GR_SIZES).map(Number);
@@ -136,6 +156,7 @@ function terrainGrass(scene,meadow,layer,col) {
   function frame(p,q,elapsed,hidden){
     mesh.visible=!hidden;
     if(hidden) return;
+    if(tile && revision!==col.version){tile.fill(0);revision=col.version;}
     u.uGFocus.value.copy(p);
     u.uGH.value=.27;
     u.uGT.value=reduced?0:elapsed;
@@ -196,6 +217,15 @@ function terrainOcean(mesh,meadow){
   return dt=>{
     if(!reduced) uniforms.uSeaT.value+=dt;
     const day=cinema.light.value.x;
+    if(terrainRefine){
+      // A squall roughens the water while its cloud cover suppresses glare.
+      const gust=clamp(windAmt,0,1), storm=Math.max(rainAmt,.55*gust);
+      uniforms.uSeaAmp.value=.94+.30*storm;
+      uniforms.uSeaFoam.value=.86+.19*storm;
+      uniforms.uSeaSpec.value=(.1+.9*day)*(1-.42*rainAmt);
+      uniforms.uSeaChop.value=(gfxLv===2?1:.7)*(.48+.48*day+.24*storm);
+      return;
+    }
     uniforms.uSeaSpec.value=.1+.9*day;
     uniforms.uSeaChop.value=(gfxLv===2?1:.7)*(.48+.52*day);
   };
@@ -387,6 +417,7 @@ function terrainScene(meadow) {
   }
   // Small clumps share one batch. Sample the ground individually on slopes.
   if(meadow.river && !gfxLow) terrainPlants(scene,meadow);
+  // terrainContacts already shades the turf before grass samples its roots.
   const patch=detailed?terrainGrass(scene,meadow,layer,col):null;
   const grass=patch?patch.mesh:staticGrass();
   function staticGrass(){
@@ -550,6 +581,13 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     if(islandCinema){
       islandKeyFill(light,fill,day,f,night,!inside,0);
       if(!inside) cinemaAir(scene,light,fill,day,overview);
+      if(terrainRefine && !gfxLow && !inside && !overview){
+        // Keep the near play area clear and bring the distant hills into the sky colour.
+        const veil=Math.max(.56*rainAmt,fogAmt,.48*snowAmt);
+        scene.fog.far=Math.max(scene.fog.near+9,scene.fog.far*(1-.23*veil));
+        light.intensity*=1-.14*rainAmt;
+        fill.intensity*=1+.06*rainAmt;
+      }
     }
     pipLamp.intensity=night*1.1;
     fxLightAt(1,f,state.wx.k,inside,night);
@@ -631,10 +669,44 @@ function terrainLab() {
   let last=0, elapsed=0;
   // A local shower shows wet ground and the dry return without affecting game weather.
   const drops=new Float32Array((gfxLow?0:450)*6);
+  const localRain=terrainRefine && !!terraces && !gfxLow;
   const showerGeo=new T.BufferGeometry();
   showerGeo.setAttribute('position',new T.BufferAttribute(drops,3));
   const shower=new T.LineSegments(showerGeo,new T.LineBasicMaterial({color:0xe9f9ff,transparent:true,opacity:.43,depthWrite:false}));
   shower.frustumCulled=false; scene.add(shower);
+  shower.name='Terrain shower';
+  const rainLandings=localRain?new Float32Array(drops.length/2):null;
+  if(rainLandings) rainLandings.fill(NaN);
+  let rainClock=0;
+  if(localRain) showerGeo.attributes.position.setUsage(T.DynamicDrawUsage);
+  function rainFrame(dt){
+    // Recycle a world-aligned field. The bottom of each streak ends on land
+    // or water and flicks out briefly on impact, using the same two vertices.
+    const amount=rainAmt, count=Math.round((gfxLv===2?450:285)*amount);
+    showerGeo.setDrawRange(0,2*count);
+    shower.material.opacity=.23+.20*amount;
+    rainClock+=dt*(1.15+.62*amount);
+    const drift=(.42+1.35*WIND.g)*amount,dx=WIND.x*drift,dz=WIND.z*drift;
+    for(let i=0;i<6*count;i+=6){
+      const a=hash(i,85)*22,b=hash(i,88)*22;
+      const x=Math.fround(a+22*Math.round((p.x-a)/22)),z=Math.fround(b+22*Math.round((p.z-b)/22));
+      const t=(rainClock+hash(i,87))%1,h=Math.max(0,1-t*1.08);
+      const j=i/2;
+      if(rainLandings[j]!==x || rainLandings[j+2]!==z){
+        rainLandings[j]=x;rainLandings[j+2]=z;
+        const water=meadow.bank(x,z)<0?(world?world.surface(x,z):meadow.water):meadow.sea;
+        rainLandings[j+1]=Math.max(at(x,z),water);
+      }
+      const y=rainLandings[j+1];
+      const k=h>0?.019+.014*amount:0, splash=h>0?0:(1-t)*.84;
+      drops[i]=x-dx*h;drops[i+1]=y+.018+9*h;drops[i+2]=z-dz*h;
+      drops[i+3]=drops[i]-dx*k+(i%12?splash:-splash);
+      drops[i+4]=drops[i+1]+9*k+splash*.7;
+      drops[i+5]=drops[i+2]-dz*k;
+    }
+    showerGeo.attributes.position.updateRange.count=6*count;
+    showerGeo.attributes.position.needsUpdate=true;
+  }
   const launch=new T.Vector3(), pad=meadow.ledge;
   let flight=-1, ready=false, landing=false;
   // Replay Pip's route a short distance behind. A straight line to Pip could
@@ -689,7 +761,7 @@ function terrainLab() {
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
     snxKeep(pip);snxKeep(pup);
     heatHaze.id='terrainHeat';
-    if(params.has('rain')) previewWeather('heavy',true);
+    if(params.has('rain')) previewWeather(params.get('rain')==='light'?'rain':'heavy',true);
     rain=raining();
   }
   function weather() {
@@ -1284,7 +1356,9 @@ function terrainLab() {
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
     shower.visible=rain&&!(terraces && terraces.below(p))&&!gfxLow && !(valley && valley.cave.below(p))&&!reduced;
-    if(shower.visible) {
+    if(localRain && wide) shower.visible=false;
+    if(shower.visible && localRain) rainFrame(dt);
+    else if(shower.visible) {
       for(let i=0;i<drops.length;i+=6) {
         const x=p.x+hash(i,85)*22-11,z=p.z+hash(i,88)*20-11;
         const y=at(x,z)+9-((elapsed*10+hash(i,87)*9)%9);

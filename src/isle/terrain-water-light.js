@@ -1,7 +1,7 @@
 /* Phase B, 14 Dec 2026. A static water body owns its optical response.
    Pass signed bank distance (negative inside), water height, and impacts
    in unbent world coordinates. No scene capture or new lights. */
-function terrainWaterLight(bank,level,impacts,backdrop){
+function terrainWaterLight(bank,level,impacts,backdrop,channel,split){
   if(gfxLow || !islandCinema || !islandCoats || !islandFinish.lighting ||
      new URLSearchParams(location.search).get('waterLight')==='previous') return null;
   const clock={value:0}, sky={value:backdrop}, rain={value:0};
@@ -20,6 +20,21 @@ function terrainWaterLight(bank,level,impacts,backdrop){
     const m=mesh.material, old=m.onBeforeCompile, key=m.customProgramCacheKey();
     const sheet=kind==='sheet', river=kind==='river', pool=kind==='pool';
     const g=mesh.geometry,p=g.attributes.position;
+    // Bake local tangents once. Blend the two axes near the confluence.
+    const current=river && terrainRefine && channel;
+    if(current){
+      const vec=new Int8Array(p.count*2);
+      for(let i=0;i<p.count;i++){
+        const x=p.getX(i),z=p.getZ(i);
+        const side=split?smooth(-1,1,Math.abs(z-channel(x))-Math.abs(x-split(z))):0;
+        const along=(channel(x+.15)-channel(x-.15))/.3;
+        const across=split?(split(z+.15)-split(z-.15))/.3:0;
+        const a=(1-side)/Math.sqrt(1+along*along),b=side/Math.sqrt(1+across*across);
+        vec[i*2]=Math.round(127*(a+b*across));
+        vec[i*2+1]=Math.round(127*(a*along+b));
+      }
+      g.setAttribute('waterCurrent',new T.BufferAttribute(vec,2,true));
+    }
     if(river || pool){
       const edge=new Uint8Array(p.count);
       for(let i=0;i<p.count;i++){
@@ -28,14 +43,14 @@ function terrainWaterLight(bank,level,impacts,backdrop){
       }
       g.setAttribute('waterRim',new T.BufferAttribute(edge,1,true));
     }
-    m.customProgramCacheKey=()=>key+'-water-'+kind;
+    m.customProgramCacheKey=()=>key+(current?'-flow':'')+'-water-'+kind;
     m.onBeforeCompile=function(sh,r){
       old.call(this,sh,r);
       Object.assign(sh.uniforms,{uWaterClock:clock,uWaterSky:sky,uWaterWeather:rain,
         uWaterPattern:cinema.pigment,uWaterTint:tint});
-      const v='varying vec3 vWaterCoord;\n',begin='#include <begin_vertex>';
-      sh.vertexShader=v+(river||pool?'attribute float waterRim;\n':'')+
-        islandPatch(sh.vertexShader,begin,begin+'\n vWaterCoord=vec3('+
+      const v='varying vec3 vWaterCoord;\n'+(current?'varying vec2 vCurrent;\n':''),begin='#include <begin_vertex>';
+      sh.vertexShader=v+(current?'attribute vec2 waterCurrent;\n':'')+(river||pool?'attribute float waterRim;\n':'')+
+        islandPatch(sh.vertexShader,begin,begin+(current?'\n vCurrent=waterCurrent;':'')+'\n vWaterCoord=vec3('+
           (sheet?'position.xy':'position.xz')+','+(river||pool?'waterRim':'0.')+');');
       const light='#include <aomap_fragment>';
       sh.fragmentShader=v+`uniform float uWaterClock;
@@ -46,9 +61,18 @@ function terrainWaterLight(bank,level,impacts,backdrop){
         // Use the same two filtered noise reads at every camera distance.
         vec2 st=vWaterCoord.xy*${sheet?'vec2(.55,.085)':'vec2(.070,.31)'};
         float phase=uWaterClock;
-        vec3 flow=texture2D(uWaterPattern,st+${sheet?'vec2(0.,phase*.09)':'vec2(.013,-.028)*phase'}).rgb;
+        ${current?`
+        // Two overlapping cycles advect the pigment downstream without
+        // stretching around bends over time. Zero weight at either reset.
+        float cycle=fract(phase*.21);
+        vec2 shift=vCurrent*vec2(.11,.42);
+        vec3 flow=texture2D(uWaterPattern,st-shift*cycle).rgb;
+        vec3 wave=texture2D(uWaterPattern,st-shift*fract(cycle+.5)+.37).rgb;
+        flow=mix(wave,flow,1.-abs(2.*cycle-1.));
+        wave=flow;
+        `:`vec3 flow=texture2D(uWaterPattern,st+${sheet?'vec2(0.,phase*.09)':'vec2(.013,-.028)*phase'}).rgb;
         vec3 wave=texture2D(uWaterPattern,st*1.41+flow.rg*.046+
-          ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;
+          ${sheet?'vec2(0.,phase*.15)':'vec2(-.024,.016)*phase'}).rgb;`}
         float flicker=smoothstep(.62,.81,flow.g*.56+wave.g*.44);
         float skyAmount=1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.);
         float sunAmount=mix(.12,1.,uIslandLight.x)*(1.-.24*uWaterWeather);
@@ -61,7 +85,7 @@ function terrainWaterLight(bank,level,impacts,backdrop){
         reflectedLight.directDiffuse*=waterShade;
         reflectedLight.indirectDiffuse*=waterShade;
         reflectedLight.indirectSpecular+=skyWash*(.42+.58*sunAmount)
-          +uWaterTint*(froth+flicker*.75)*sunAmount;
+          +uWaterTint*(froth+flicker*${current?'.46':'.75'})*sunAmount;
       `);
     };
     return mesh;

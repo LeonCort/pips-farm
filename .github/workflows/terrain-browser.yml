@@ -25,6 +25,11 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/browser/node_modules" >> "$GITHUB_ENV"
       - name: Check campaign startup
         run: node tests/smoke.js isle.html
+      - name: Check terrain shaders at every quality level
+        run: |
+          for quality in low full ultra; do
+            Q="?terrain=northwest&start=crossing&rain=1&quality=$quality&nolog=1" node tests/glsl.js isle.html "$quality"
+          done
       - name: Capture Northwest under daylight and rain
         run: |
           node <<'JS'
