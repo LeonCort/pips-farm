@@ -83,6 +83,7 @@ python3 tools/check.py                      # compare active pages, test finishe
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
 node tests/island-coverage.js ultra river ford wide # ford/bridge/deep, normal/wide, low/full/ultra
 node tests/island-coverage.js ultra falls   # both levels, dry shelf, channel and bank (also low and full)
+node tests/island-coverage.js ultra northwest # tap routes, layered support and prop contacts (also low and full)
 node tests/island-coverage.js ultra bridge  # deck and lower trail, guardrails, paw guide and fade
 node tests/island-coverage.js ultra canyon  # cliff guard, dog, jump and return route (also low and full)
 node tests/island-coverage.js ultra terrain # guided climb, height and finish checks (also low and full)

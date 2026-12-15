@@ -145,6 +145,12 @@ for(const v of [foot,dog.g.position]){
   console.log('Beach',v,d);assert(d>.55);
 }
 assert.equal(m.world.span,8*GS);
+if(gfxLow) assert(!m.contacts);
+else {
+  assert(m.contacts.stones>0);
+  assert.equal(m.contacts.roots>0,gfxLv===2);
+  console.log('Grounded stones / roots',m.contacts.stones,m.contacts.roots);
+}
 // Sample many grid phases. A narrow raised crest used to drop by over
 // 15 cm within one cell, producing a serrated edge at oblique angles.
 for(let i=-100;i<=80;i++){
@@ -518,6 +524,46 @@ for(const hz of [20,60,120]) for(const offset of [0,-.8,.8]){
      assert.deepEqual(light.target.position.toArray(),[12,h,-7]);
    }
  }
+ // Two offset gates force more than one turn. Re-run with a closed gate
+ // and make sure no path is fabricated through it.
+ {
+   const a=new T.Vector3(0,0,0),b=new T.Vector3(9,0,0);
+   const landings=[[2,2],[4,2],[5,-2],[7,-2]];
+   const gates=(v,x,z)=>x>2 && x<4 && z<1.9 || x>5 && x<7 && z> -1.9?NaN:0;
+   const path=terrainRoute(a,b,landings,[],gates);
+   assert(path && path.length===5);
+   assert(!terrainRoute(a,b,landings,[],(v,x,z)=>x>5 && x<7?NaN:gates(v,x,z)));
+   assert(!terrainRoute(a,new T.Vector3(17,0,0),[],[],gates));
+ }
+ // A real trunk is in the direct line. A second walk crosses the ford
+ // and turns onto the mountain ramp in one tap.
+ for(const [x,z,u,v] of [[-6,10.4,-2.5,10.4],[-3.4,5.25,-5,-6]]){
+   stand(x,z);lab.tapWalk(new T.Vector3(u,m.field.at(u,v),v));advance(320);
+   assert(Math.hypot(foot.x-u,foot.z-v)<.04,JSON.stringify({x,z,foot}));
+ }
+ // A lower tap must route via the narrow entrance. Verify that a tree
+ // above it cannot block the lower floor or displace its shadow.
+ {
+   const info={},under=new T.Vector3(3.1,2,-5.7),roof=under.clone();
+   roof.y=m.field.at(roof.x,roof.z);
+   assert(roof.y>4.5);
+   assert(m.anchors.some(([x,z,y])=>x===4.4 && z===-4.85 && y>4.7));
+   assert(m.anchors.some(([x,z,y])=>x===3.1 && z===-5.7 && y===2));
+   for(const v of [under,roof]){
+     const s=m.support.sample(v,v.x,v.z,info);
+     assert(s.walkable && Math.abs(s.y-v.y)<.01 && Math.abs(s.visible-v.y)<.01);
+     assert.equal(s.layer,v===under?'cave':'ground');
+   }
+   const extra=terrainSupport(m,[[under.x,under.z,.5]]);
+   assert(!extra.blocked(under,under.x,under.z) && extra.blocked(roof,roof.x,roof.z));
+   stand(0,.24);lab.tapWalk(under);advance(200);
+   assert(m.below(foot) && foot.distanceTo(under)<.04,JSON.stringify(foot));
+   lab.tapWalk(new T.Vector3(0,2,.24));advance(200);
+   assert(!m.below(foot) && Math.hypot(foot.x,foot.z-.24)<.04,JSON.stringify(foot));
+   const water=m.support.sample(new T.Vector3(0,2,2.8),0,2.8,info);
+   assert(!water.walkable && water.depth>.2);
+   assert(!m.support.sample(foot,-4.3,10.4,info).walkable);
+ }
  const north=new T.Vector3(-3.4,2,.24),south=new T.Vector3(-3.4,2,5.25);
  // Project the curved far bank into the actual camera, then exercise the
  // registered pointer handlers, including the capture release after a tap.
@@ -577,6 +623,11 @@ for(const portrait of [true,false]){
    assert(Math.hypot(foot.x-point.x,foot.z-point.z)<.06,JSON.stringify([point,foot]));
  }
  lab.skyBtn.onclick();
+}
+// A deck has dry feet even when its ground sample is deep underwater.
+{
+ const v=new T.Vector3(0,m.deckY(2.79,0),2.79),info=m.support.sample(v,0,2.79,{});
+ assert(info.layer==='deck' && info.depth>.2 && info.footDepth===0);
 }
 // Now approach both open bridges from the side. Check entry and exit.
 for(const [x,z,u,v] of [[1.8,6,0,.24],[12,30,20,27],[20,27,12,30]]){
@@ -1030,6 +1081,17 @@ assert.equal(GFX_NAMES[gfxLv],requestedLevel);
 assert.equal(fpsCap,60);
 lab.tick(.016);lab.scene.updateMatrixWorld(true);
 const original=deck.material;
+if(!lab.falls){
+  for(const high of [true,false]){
+    const x=high?-5.85:0,z=high?1.5:2;
+    foot.set(x,field.at(x,z),z);dogFoot.copy(foot);
+    lab.tapWalk(new T.Vector3(0,high?span.height(0):field.at(0,0),0));
+    advance(180);
+    assert(Math.hypot(foot.x,foot.z)<.03 && span.above(foot)===high,JSON.stringify({high,foot}));
+    lab.home();
+  }
+}
+
 lab.guide.onclick();
 const hint=lab.scene.children.at(-1);
 assert(hint.visible && hint.geometry.attributes.position.count>0);
