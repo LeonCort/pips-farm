@@ -27,7 +27,18 @@ def sash(x,y,w,h,z,cols,rows):
         plank(x,y+s*(h+.093)/2,z+.076,w+.19,.096,.18,oak)
         if not kit.far:
             plank(x+s*(w-.038)/2,y,z+.064,.035,h,.048,cut)
-            plank(x+s*w*.395,y,z+.064,w*.147,h-.018,.015,'e6b980','cloth')
+            # Gather cloth at the lower third, just behind the glazing bars.
+            for j in range(3):
+                outer=x+s*w*.47
+                def fold(t,span):
+                    return outer-s*w*span*t,z+.06+.017*(t%2)
+                points=[]
+                for t,v,span in ((j,.48,.071),(j+1,.48,.071),(j+1,-.15,.027),
+                                 (j+1,-.47,.052),(j,-.47,.052),(j,-.15,.027)):
+                    u,d=fold(t,span)
+                    points.append((u,y+v*h,d))
+                kit.solid(points,[(u,v,d-.009) for u,v,d in points],
+                          ('bd8051','ffe3a2','eabb78')[j],'cloth')
     for i in range(1,cols):
         plank(x-w/2+w*i/cols,y,z+.09,.038,h,.063,oak)
     for i in range(1,rows):
@@ -96,6 +107,16 @@ def bay():
         if not kit.far:
             for i in range(5):
                 plank(x-.48+i*.24,.799,.459,.203,.207,.04,stone[i],'stone',.026)
+            for side in (-1,1):
+                # Scrolled brackets under the projecting bay canopy.
+                kit.turn+=pi/2
+                depth=kit.depth
+                kit.depth=x+side*.55
+                relief([(-depth-.56,2.173),(-depth-.18,2.173),(-depth-.18,1.84),
+                        (-depth-.29,1.84),(-depth-.32,1.97),(-depth-.4,2.045),
+                        (-depth-.56,2.077)],0,.103,oak)
+                kit.turn-=pi/2
+                kit.depth=depth
     sash(x,1.604,1.042,.969,.397,4,3)
 
 
@@ -153,12 +174,36 @@ def entry():
         bar(0,2.25,s*.293,2.552,.124,.036,.042,cut)
     plank(0,2.27,.113,1.078,.075,.149,cut)
     for i in range(3):
-        plank(0,.369-i*.149,.306+i*.349,1.48+i*.155,.181,.446,stone[2-i],'stone',.041)
+        y,z=.369-i*.149,.306+i*.349
+        w=.74+i*.0775
+        if kit.far:
+            plank(0,y,z,2*w,.181,.446,stone[2-i],'stone')
+            continue
+        # Round the exposed nosing and dip the centre of each worn tread.
+        section=[(-.223,-.09),(.191,-.09),(.222,-.063),(.222,.046),(.19,.084),(-.223,.09)]
+        pts=[]
+        for j,x in enumerate((-w,-w+.046,-.32,.19,w-.052,w)):
+            for v,h in section:
+                wear=.018 if j in (2,3) else .032 if j in (0,5) else 0
+                pts.append((x,y+h-(wear if h>0 else 0),z+v+(.012*sin(j*4+i) if v>0 else 0)))
+        faces=[tuple(range(5,-1,-1)),tuple(range(30,36))]
+        for j in range(5):
+            for k in range(6):
+                a,b=j*6+k,j*6+(k+1)%6
+                faces.append((a,b,b+6,a+6))
+        kit.piece(pts,faces,stone[2-i],'stone')
     plank(-.694,2.435,.277,.043,.045,.508,shadow,'metal')
     for s in (-1,1):
         plank(-.694,2.27+s*.13,.474,.207,.052,.21,shadow,'metal',.019)
         plank(-.694+s*.082,2.27,.55,.019,.221,.024,shadow,'metal')
     if not kit.far:
+        # Small contrasting wedges follow the arch around the fanlight.
+        for i in range(11):
+            a,b=(i+.044)*pi/11,(i+.956)*pi/11
+            outer=.609 if i!=5 else .634
+            relief([(r*cos(t),2.251+r*sin(t)) for r,t in
+                    ((.474,a),(outer,a),(outer,b),(.474,b))],.258,.05,
+                    (cut,'91512e','bb7841')[i%3])
         for i in range(4):
             a=i*pi/2
             relief([(0,2.867),(.037*cos(a+.78),2.867+.037*sin(a+.78)),
@@ -289,13 +334,56 @@ def sweep(x):
     return 4.876-1.6*x+.28*x*x
 
 
+def shake(points,tint,side,row,col):
+    # A shallow crowned face with a worn leading edge. Keep both lip
+    # segments vertical and the same overlap as the distant course.
+    phase=13*row+37*col+side
+    top=[]
+    for i,(x,y,z) in enumerate(points):
+        wear=.009*sin(phase+i*1.7) if i in (2,3,4,5,6) else 0
+        top.append((x,y+wear,z))
+    centre=tuple(sum(v)/len(top) for v in zip(*top))
+    x,y,z=centre
+    bottom=[(u,v-.125,t) for u,v,t in top]
+    n=len(top)
+    faces=[tuple(range(2*n-1,n-1,-1))]
+    for i in range(n):
+        j=(i+1)%n
+        faces.extend([(i,j,2*n),(j,i,n+i,n+j)])
+    kit.piece(top+bottom+[(x,y+.027+.012*cos(phase),z)],faces,tint,'shingle')
+    # Baked stain collects underneath the overlapping course.
+    for i in range(2*n+1):
+        tone=.70 if i<2 else .57 if n<=i<2*n else 1
+        k=len(kit.colors)-2*n-1+i
+        kit.colors[k]=tuple(c*tone for c in kit.colors[k][:3])+(1,)
+
+
+def flue():
+    # Open, flared terracotta pot with a dark inner throat.
+    rings=[(.205,4.918),(.232,4.992),(.173,5.17),(.217,5.202),
+           (.215,5.274),(.141,5.274),(.128,5.192),(.126,4.96)]
+    for j,((r,y),(q,h)) in enumerate(zip(rings,rings[1:])):
+        pts=[(1.34+radius*cos(i*pi/6),level,-.81+radius*sin(i*pi/6))
+             for radius,level in ((r,y),(q,h)) for i in range(12)]
+        faces=[(i,i+12,(i+1)%12+12,(i+1)%12) for i in range(12)]
+        # Open strips have no automatic outward normal correction.
+        kit.piece(pts,faces,('693a2d','a95133','763725','a65b3b','643427','371f1b','231917')[j],'clay')
+
+
 def roof():
-    kit.roof(sweep)
+    kit.roof(sweep,shake)
+    if kit.part!='cap': flue()
     dormer()
     if kit.part=='cap':
         plank(1.256,2.526,1.847,1.497,.176,.73,kit.snow,'snow',.067)
         return
     if kit.far: return
+    # Carved gable pendant, inset brass petal and turned ridge end.
+    disk(0,5.197,2.403,.085,.046,shadow,'wood',12)
+    disk(0,5.197,2.436,.048,.045,'df9945','brass',10)
+    relief([(-.115,4.907),(-.084,4.62),(0,4.496),(.084,4.62),(.115,4.907)],
+           2.287,.138,oak)
+    relief([(0,4.827),(-.049,4.699),(0,4.591),(.049,4.699)],2.364,.022,'db9343','brass')
     # Tapered carved verge boards follow the upturned gable.
     for s in (-1,1):
         for i in range(6):
@@ -303,11 +391,11 @@ def roof():
             bar(s*a,sweep(a)-.059,s*b,sweep(b)-.059,2.273,.139,.118,shadow)
             disk(s*(a+.185),sweep(a+.185)+.04,2.323,.032,.039,shadow,'metal',8)
         for i in range(3):
-            x=s*(2.28+.109*i)
+            x=s*(2.27+.11*i)
             for j in range(14):
                 if sin(j*1.1+i*.7)<-.23 or (i==0 and j%2): continue
                 z=-1.94+j*.28+i*.065
-                bud(x,sweep(abs(x))+.253+.018*z*z,z,.169,.069+.021*cos(j*i),
+                bud(x+.047*sin(j*6.7+i),sweep(abs(x))+.268+.018*z*z,z,.139+.049*cos(3*j+i),.069+.028*cos(j*i),
                     ('536031','70713a','4c5f2b')[(j+i)%3],'moss')
     for j in range(5):
         for i in range(2):

@@ -182,7 +182,7 @@ def height(x):
     return 4.586-1.144*x+.12*x*x
 
 
-def roof(height=height):
+def roof(height=height,carve=None):
     global turn,depth
     frost=part=='cap'
     for s in (-1,1):
@@ -219,7 +219,9 @@ def roof(height=height):
                 # Each course lifts .26 * .319 m above the one below it.
                 # Extend past that step even at the curved ends of the tiles.
                 bottom=[(x,y-.103,t) for x,y,t in pts]
-                if far and i<7 and left>0 and right<10:
+                if carve and not far:
+                    carve(pts,tint,s,i,j)
+                elif far and i<7 and left>0 and right<10:
                     # Keep both exposed lip faces. Omit only the concealed
                     # underside, back and sides. Mirror winding on the left.
                     faces=[(0,1,2,3,4),(3,2,5,6),(4,3,6,7)]
