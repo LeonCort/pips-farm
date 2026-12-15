@@ -8,7 +8,7 @@ from mathutils.bvhtree import BVHTree
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import rowan as kit
-from rowan import plank, bar, disk, bud, relief, arch, solid
+from rowan import plank, bar, disk, bud, relief, arch
 
 oak,shadow,cut='673b27','392321','ad6a3b'
 stone=['756758','867869','9d876e','75665f','928679']
@@ -16,7 +16,7 @@ kit.oak,kit.dark,kit.honey=oak,shadow,cut
 kit.cream='e4bf89'
 
 
-def sash(x,y,w,h,z,cols,rows,upper=False):
+def sash(x,y,w,h,z,cols,rows):
     if kit.part=='panes':
         plank(x,y,z+.04,w,h,.03,'719292','glass')
         return
@@ -74,7 +74,7 @@ def footing(index,w):
 def entry():
     if kit.part=='panes':
         arch(0,2.274,.41,2.265,.088,.034,'85968c','glass')
-        plank(.717,2.003,.399,.139,.215,.145,'ffbf55','glass')
+        plank(-.696,2.003,.474,.139,.215,.145,'ffbf55','glass')
         return
     # Solid inner reveal with a shadowed threshold behind the working door.
     plank(0,1.385,-.355,1.1,1.942,.07,'22181a','boards')
@@ -88,10 +88,10 @@ def entry():
     plank(0,2.27,.113,1.078,.075,.149,cut)
     for i in range(3):
         plank(0,.369-i*.149,.306+i*.349,1.48+i*.155,.181,.446,stone[2-i],'stone',.041)
-    plank(.717,2.219,.249,.043,.045,.434,shadow,'metal')
+    plank(-.696,2.168,.277,.043,.045,.508,shadow,'metal')
     for s in (-1,1):
-        plank(.717,2.003+s*.13,.399,.207,.052,.21,shadow,'metal',.019)
-        plank(.717+s*.082,2.003,.478,.019,.221,.024,shadow,'metal')
+        plank(-.696,2.003+s*.13,.474,.207,.052,.21,shadow,'metal',.019)
+        plank(-.696+s*.082,2.003,.55,.019,.221,.024,shadow,'metal')
     if not kit.far:
         for i in range(4):
             a=i*pi/2
@@ -114,6 +114,10 @@ def facade(index):
             if index or s<0: bar(s*(w-.05),1.933,s*(w-.61),2.568,.066,.139,.139,oak)
         plank(0,.494,.014,2*w+.21,.13,.286,shadow)
         plank(0,2.594,.023,2*w+.22,.199,.294,oak)
+    if index==0 and kit.part=='panes':
+        orientation=kit.turn,kit.depth
+        dormer()
+        kit.turn,kit.depth=orientation
     if side:
         sash(0,1.566,1.226,1.073,.043,4,3)
         if kit.part!='panes':
@@ -141,6 +145,11 @@ def facade(index):
             for x in (.619,1.34):
                 disk(s*x,2.848,.389,.036,.033,shadow,'wood',8)
         if not index:
+            for j in range(3):
+                for i in range(8-j*2):
+                    x=-1.945+.07*j+.047*sin(i*1.7)
+                    y=2.58-.147*i
+                    bud(x,y,.173+.053*j,.103,.119,('365127','587233','6d833b')[(i+j)%3])
             plank(-1.257,.87,.213,.994,.211,.349,oak,'boards',.043)
             for i in range(10):
                 x=-1.674+.093*i
@@ -164,8 +173,38 @@ def door():
         bar(.791+.074*cos(a),-.13+.078*sin(a),.791+.074*cos(b),-.13+.078*sin(b),.174,.023,.023,shadow)
 
 
+def dormer():
+    # The window faces east, perpendicular to the entrance.
+    kit.turn,kit.depth=pi/2,1.88
+    x=-.785
+    if kit.part!='cap':
+        sash(x,3.717,.698,.59,.041,3,2)
+        if kit.part!='panes':
+            relief([(x-.56,3.023),(x+.56,3.023),(x+.56,4.031),(x,4.499),
+                    (x-.56,4.031)],-.635,1.254,kit.cream,'clay')
+            for side in (-1,1):
+                plank(x+side*.506,3.633,.019,.119,.884,.164,oak)
+            plank(x,4.066,.062,1.19,.099,.156,oak)
+    for side in (-1,1):
+        if kit.part=='panes': break
+        if kit.part=='cap':
+            bar(x,4.724,x+side*.725,4.117,-.58,.185,1.89,kit.snow)
+            continue
+        bar(x,4.527,x+side*.72,3.932,-.586,.141,1.855,shadow)
+        bar(x,4.568,x+side*.72,3.965,.337,.142,.133,cut)
+        for i in range(4):
+            a,b=i*.174,(i+1)*.174+.042
+            count=1 if kit.far else 5
+            for j in range(count):
+                d=1.848/count
+                bar(x+side*a,4.629-.82*a,x+side*b,4.664-.82*b,
+                    .347-(j+.5)*d,.082,d,('83391d','914021','783520')[(i+j)%3])
+    kit.turn=kit.depth=0
+
+
 def roof():
     kit.roof()
+    dormer()
     if kit.part=='cap':
         plank(1.256,2.526,1.847,1.497,.176,.73,kit.snow,'snow',.067)
         return
@@ -176,14 +215,19 @@ def roof():
             a,b=i*.43,(i+1)*.43
             bar(s*a,kit.height(a)-.059,s*b,kit.height(b)-.059,2.273,.139,.118,shadow)
             disk(s*(a+.185),kit.height(a+.185)+.04,2.323,.032,.039,shadow,'metal',8)
-        for i in range(4):
-            x=s*(2.37+.043*i)
-            for j in range(5):
-                z=-1.87+j*.395+i*.056
-                bud(x,kit.height(abs(x))+.318+.018*z*z,z,.177,.067+.032*cos(j*i),'536031','moss')
+        for i in range(3):
+            x=s*(2.28+.109*i)
+            for j in range(14):
+                if sin(j*1.1+i*.7)<-.23 or (i==0 and j%2): continue
+                z=-1.94+j*.28+i*.065
+                bud(x,kit.height(abs(x))+.253+.018*z*z,z,.169,.069+.021*cos(j*i),
+                    ('536031','70713a','4c5f2b')[(j+i)%3],'moss')
     for j in range(5):
         for i in range(2):
             plank(1.34+(i-.5)*.303,4+j*.181,-.493,.295,.154,.064,stone[(j+i)%5],'stone',.026)
+            kit.turn=pi/2
+            plank(.81+(i-.5)*.303,4+j*.181,1.657,.295,.154,.064,stone[(j+2*i)%5],'stone',.026)
+            kit.turn=0
 
 
 def bake(objects):
