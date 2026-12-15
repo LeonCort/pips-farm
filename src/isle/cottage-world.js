@@ -4,8 +4,9 @@ const cottageReview=new URLSearchParams(location.search).get('house');
 const cottageCompare=cottageReview==='original'||cottageReview==='new';
 let cottageVillage=null;
 function cottageLot(scene,original,x,z,at){
-  // Normalise the wall width to the same 1.8 m plot as loopHouse.
-  const scale=1.8/4,y=at(x,z);
+  // Pip with the knit hat measures 1.60 m. Preserve headroom at the
+  // 1.75 m door instead of squeezing the new silhouette into a legacy lot.
+  const scale=1.07,y=at(x,z);
   const model=cottageBuild((u,v)=>(at(x+scale*u,z+scale*v)-y)/scale);
   model.root.scale.setScalar(scale);
   model.root.position.set(x,y,z);
@@ -46,13 +47,24 @@ function cottageLot(scene,original,x,z,at){
     model.cap.visible=season==='winter';
     model.lit.emissive.copy(amber).multiplyScalar(night);
   }
-  return {model,original,button,frame};
+  // Use one framing rule for both models. Ease back to the usual follow
+  // camera beyond the lot. The optional native view is useful for QA.
+  const native=new URLSearchParams(location.search).has('nativeCamera');
+  const eye=new T.Vector3();
+  function near(p){return native?0:1-smooth(5,9,Math.hypot(p.x-x,p.z-z));}
+  function view(){
+    const w=near(pip.position);
+    if(!w) return null;
+    eye.copy(pip.position);eye.z-=1.6*w;eye.zoom=1+.48*w;
+    return eye;
+  }
+  return {model,original,button,frame,near,view};
 }
 function cottageVillageStart(params){
   const h=HOUSES.mason;
-  pip.position.set(h.x,0,h.z+2.2);pip.rotation.y=Math.PI;
+  pip.position.set(h.x+1.5,0,h.z+3.45);pip.rotation.y=Math.PI;
   target.copy(pip.position);camFocus.copy(pip.position);
-  dog.g.position.set(h.x-.8,0,h.z+2.6);
+  dog.g.position.set(h.x+.7,0,h.z+3.95);
   timeHold=true;state.clock=({dawn:.025,dusk:.62,night:.8}[params.get('time')]||.29)*DAY;
   previewWeather(params.has('rain')?'heavy':'clear',true);
   cottageVillage=cottageLot(sc,LP.folk.mason.house,h.x,h.z,()=>0);

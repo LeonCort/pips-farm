@@ -97,6 +97,7 @@ function terrainGrass(scene,meadow,layer,col) {
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
+    if(meadow.world && meadow.world.lot && Math.abs(x-meadow.world.lot.x)<2.35 && Math.abs(z-meadow.world.lot.z)<2.1) continue;
     if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
     if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
     mask[i]=1;
@@ -637,8 +638,19 @@ function terrainLab() {
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
     original.position.set(x,at(x,z),z);scene.add(original);
     houseTest=cottageLot(scene,original,x,z,at);
-    // Feed the same footprint to routing and manual movement in either view.
+    // The central blockers persist when the original house is selected.
     for(const dx of [-.54,0,.54]) for(const dz of [-.24,.24]) obstacles.push([x+dx,z+dz,.66]);
+    const walls=[];
+    for(const dx of [-1.76,-.88,0,.88,1.76]) for(const dz of [-1.33,-.44,.44,1.33]){
+      const wall=[x+dx,z+dz,0];walls.push(wall);obstacles.push(wall);
+    }
+    const sync=()=>{for(const wall of walls) wall[2]=houseTest.model.root.visible?.73:0;};
+    sync();
+    const toggle=houseTest.button.onclick;
+    houseTest.button.onclick=()=>{
+      if(!houseTest.model.root.visible && Math.abs(p.x-x)<2.5 && Math.abs(p.z-z)<2.1) home();
+      toggle();sync();
+    };
   }
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
@@ -757,7 +769,7 @@ function terrainLab() {
       }
       if(houseTest){
         const {x,z}=world.lot;
-        p.set(x,at(x,z+2.2),z+2.2);pip.rotation.y=Math.PI;
+        p.set(x+1.5,at(x+1.5,z+3.45),z+3.45);pip.rotation.y=Math.PI;
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
       if(reach && last===0 && params.get('start')==='pool') q.set(4.62,at(4.62,-3.96),-3.96);
@@ -1300,7 +1312,7 @@ function terrainLab() {
       // underside of the hill or changing the direction of touch controls.
       // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
       if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
+      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -1336,7 +1348,7 @@ function terrainLab() {
       }
       const angle=pitch+lift;
       cam.position.set(focus.x+sx()*radius*Math.cos(angle),focus.y+radius*Math.sin(angle),focus.z+sz()*radius*Math.cos(angle));
-      const aim=canyon?rad-.08*zoom+lift:angle-(.186-.065*zoom);
+      const aim=canyon?rad-.08*zoom+lift-(houseTest?.075*houseTest.near(p):0):angle-(.186-.065*zoom);
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }

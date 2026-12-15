@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215183311">
+<meta name="app-ver" content="20261215183859">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1595,6 +1595,8 @@ const BOARD = { x: 10.2, z: 8.4 }; /* the friends board stands on the village gr
    their sign stands, mx/mz: their travel mat), the camp's travel mat by the fire, and where the miner sits in the cave */
 const HOUSES = { mason: { x: 11, z: 4.9 }, knitter: { x: 14, z: 4.9 }, miner: { x: 17, z: 4.9 },
   fisher: { x: 4.2, z: 9.6, area: 'h2' }, diver: { x: 4.2, z: 12.4, area: 'h2' }, glass: { x: 4.2, z: 15.2, area: 'h2' } }; /* the three from the far islands live on the bakery's lane (Leon 2026-11-27: every island holds a friend the ending needs) */
+// The comparison needs space for a 5.6 m eave span. Keep campaign lots intact.
+if(cottageStreet) Object.assign(HOUSES.mason,{x:9.75,z:3.35});
 const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -54, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
   lighthouse: { x: -55.4, z: -26.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -58, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
   /* the far islands' wonders (Leon 2026-11-27): a sluice wheel on the marsh channel, a tide bell on the coral beach, a great hearth by the volcano */
@@ -9889,7 +9891,7 @@ const VILLAGE = {
   baker: { ok: () => housed('baker'), make: (g, L) => {
     lanternMake(OVEN_RING.x - 1.2, OVEN_RING.z + 0.4, L).forEach((m) => g.add(m)); flowerBox(OVEN.x + 1.5, OVEN.z - 0.9, -0.3, L, 3550); fenceRun(OVEN.x - 1.0, OVEN.z - 1.1, OVEN.x + 1.6, OVEN.z - 1.1, L, 3560); }, at: [OVEN.x, OVEN.z] },
   /* the mason paves the streets with cobbles and sets stone planters by the plaza */
-  mason: { ok: () => housed('mason'), make: (g, L) => { villageCobbles(); stonePlanter(6.7, 1.1, L, 3800); stonePlanter(1.1, 6.7, L, 3820); stonePlanter(HOUSES.mason.x - 1.3, HOUSES.mason.z + 1.5, L, 3840); }, at: [HOUSES.mason.x, HOUSES.mason.z] },
+  mason: { ok: () => housed('mason'), make: (g, L) => { villageCobbles(); stonePlanter(6.7, 1.1, L, 3800); stonePlanter(1.1, 6.7, L, 3820); stonePlanter(HOUSES.mason.x - (cottageStreet?2.65:1.3), HOUSES.mason.z + 1.5, L, 3840); }, at: [HOUSES.mason.x, HOUSES.mason.z] },
   /* the knitter hangs bunting down the streets (and knits a quilt for the tent: more energy, build.js) */
   knitter: { ok: () => housed('knitter'), make: (g, L) => {
     [[16.0, 8.25]].forEach(([x, z]) => poleMake(x, z, L, 3900)); poleMake(10.0, 8.25, L, 3905);
@@ -11259,7 +11261,9 @@ function loopSpot(id) {
     const R = ruins.find((r) => r.A.id === D.ruin); if (R) { const c = Math.cos(R.rot), s = Math.sin(R.rot); return [R.x + s * 1.75 + c * 0.95, R.z + c * 1.75 - s * 0.95]; } return [0, 0]; }
   if (F === 2 && typeof planSlot === 'function' && !lotsS()[id]) { LP.folk[id].away = 0; return planSlot(id); } /* no plot yet: wait in the waiting yard (plan.js) */
   if (!HAS[H.area || 'h1']) { LP.folk[id].away = 1; return [-1.2 + Object.keys(LOOP_FOLK).indexOf(id) * 0.7, 1.9]; } /* the street is still under the sea: wait by the fire */
-  LP.folk[id].away = 0; return [H.x + 0.95, H.z + 1.45];
+  LP.folk[id].away = 0;
+  if(cottageStreet && id==='mason') return [H.x+2.6,H.z+2.1];
+  return [H.x + 0.95, H.z + 1.45];
 }
 function loopPlace(id) { const P = LP.folk[id], [x, z] = loopSpot(id); P.g.position.set(x, 0, z); P.g.rotation.y = 0; }
 /* a friend's own house: board walls, a shingle roof in their colour, a door, a window with flowers */
@@ -11552,7 +11556,12 @@ function loopStep(dt) {
     if (d < 0.5 && d > 1e-4) { pp.x = g.position.x + (pp.x - g.position.x) / d * 0.5; pp.z = g.position.z + (pp.z - g.position.z) / d * 0.5; }
   });
   /* houses and monuments are solid */
-  Object.keys(LP.folk).forEach((id) => { if (!LP.folk[id].house) return; const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z; if (Math.abs(bx) < 1.15 && Math.abs(bz) < 0.9) { if (1.15 - Math.abs(bx) < 0.9 - Math.abs(bz)) pp.x = H.x + Math.sign(bx || 1) * 1.15; else pp.z = H.z + Math.sign(bz || 1) * 0.9; } });
+  Object.keys(LP.folk).forEach((id) => { if (!LP.folk[id].house) return; const H = HOUSES[id], bx = pp.x - H.x, bz = pp.z - H.z; const big=cottageStreet && id==='mason' && cottageVillage && cottageVillage.model.root.visible;
+    const rx=big?2.45:1.15,rz=big?2.03:.9;
+    if(Math.abs(bx)<rx && Math.abs(bz)<rz){
+      if(rx-Math.abs(bx)<rz-Math.abs(bz)) pp.x=H.x+Math.sign(bx||1)*rx;
+      else pp.z=H.z+Math.sign(bz||1)*rz;
+    } });
   Object.keys(LP.mon).forEach((id) => { const M = LP.mon[id], S = LOOP_SITES[id], r = id === 'harbor' ? 0.95 : 1.25, dx = pp.x - S.x, dz = pp.z - S.z, d = Math.hypot(dx, dz);
     if (d < r && d > 1e-4) { pp.x = S.x + dx / d * r; pp.z = S.z + dz / d * r; }
     if (M.pop) { M.pop = Math.min(1, M.pop + dt * 1.2); M.g.scale.setScalar(M.pop < 0.7 ? M.pop / 0.7 * 1.08 : 1.08 - (M.pop - 0.7) / 0.3 * 0.08); if (M.pop >= 1) M.pop = 0; }
@@ -13548,7 +13557,7 @@ const goldShown = (id) => !!golds()[id] && !GO.wait[id];
    (Leon 2026-11-28: waiting until Pip left the mine felt like a bug): behind the cream the game steps out of the mine for
    the visit (inCave off, mine dark gone) and back in after, with Pip and the dog put back exactly where they stood. One
    found before the village green is bought waits until the pedestals stand. */
-const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null)); /* riseCut: the small pull-back while new land rises (risefx.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
+const camCut = () => (GO.cut && GO.cut.at ? GO.cutV : riseCut() || (typeof slLookCut === 'function' ? slLookCut() : null) || (cottageStreet && cottageVillage ? cottageVillage.view() : null)); /* riseCut: the small pull-back while new land rises (risefx.js) */ /* the engine's camera and the curve follow this point instead of Pip (loop-end.js, curve2.js) */
 const goldCutFree = () => !GO.hold && !!GO.g && !caveT && !(typeof ferryBusy === 'function' && ferryBusy()) && !riding2() && !enSleep && !(typeof ED !== 'undefined' && ED.on);
 function goldCutStep(dt) {
   if (!GO.cut) { if (!GO.cuts.length || !goldCutFree()) return; const id = GO.cuts.shift(); if (!GO.wait[id]) return;
@@ -23942,19 +23951,19 @@ function northwestMap(){
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       used.push([x,z]);
-      if(lot && Math.hypot(x-lot.x,z-lot.z)<3) continue;
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
-      if(lot && Math.hypot(x-lot.x,z-lot.z)<1.9) continue;
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  const lot=cottageCompare?{x:6,z:25.85}:null;
+  const lot=cottageCompare?{x:6,z:24.6}:null;
   return {lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
@@ -24495,8 +24504,9 @@ const cottageReview=new URLSearchParams(location.search).get('house');
 const cottageCompare=cottageReview==='original'||cottageReview==='new';
 let cottageVillage=null;
 function cottageLot(scene,original,x,z,at){
-  // Normalise the wall width to the same 1.8 m plot as loopHouse.
-  const scale=1.8/4,y=at(x,z);
+  // Pip with the knit hat measures 1.60 m. Preserve headroom at the
+  // 1.75 m door instead of squeezing the new silhouette into a legacy lot.
+  const scale=1.07,y=at(x,z);
   const model=cottageBuild((u,v)=>(at(x+scale*u,z+scale*v)-y)/scale);
   model.root.scale.setScalar(scale);
   model.root.position.set(x,y,z);
@@ -24537,13 +24547,24 @@ function cottageLot(scene,original,x,z,at){
     model.cap.visible=season==='winter';
     model.lit.emissive.copy(amber).multiplyScalar(night);
   }
-  return {model,original,button,frame};
+  // Use one framing rule for both models. Ease back to the usual follow
+  // camera beyond the lot. The optional native view is useful for QA.
+  const native=new URLSearchParams(location.search).has('nativeCamera');
+  const eye=new T.Vector3();
+  function near(p){return native?0:1-smooth(5,9,Math.hypot(p.x-x,p.z-z));}
+  function view(){
+    const w=near(pip.position);
+    if(!w) return null;
+    eye.copy(pip.position);eye.z-=1.6*w;eye.zoom=1+.48*w;
+    return eye;
+  }
+  return {model,original,button,frame,near,view};
 }
 function cottageVillageStart(params){
   const h=HOUSES.mason;
-  pip.position.set(h.x,0,h.z+2.2);pip.rotation.y=Math.PI;
+  pip.position.set(h.x+1.5,0,h.z+3.45);pip.rotation.y=Math.PI;
   target.copy(pip.position);camFocus.copy(pip.position);
-  dog.g.position.set(h.x-.8,0,h.z+2.6);
+  dog.g.position.set(h.x+.7,0,h.z+3.95);
   timeHold=true;state.clock=({dawn:.025,dusk:.62,night:.8}[params.get('time')]||.29)*DAY;
   previewWeather(params.has('rain')?'heavy':'clear',true);
   cottageVillage=cottageLot(sc,LP.folk.mason.house,h.x,h.z,()=>0);
@@ -24647,6 +24668,7 @@ function terrainGrass(scene,meadow,layer,col) {
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
+    if(meadow.world && meadow.world.lot && Math.abs(x-meadow.world.lot.x)<2.35 && Math.abs(z-meadow.world.lot.z)<2.1) continue;
     if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
     if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
     mask[i]=1;
@@ -25187,8 +25209,19 @@ function terrainLab() {
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
     original.position.set(x,at(x,z),z);scene.add(original);
     houseTest=cottageLot(scene,original,x,z,at);
-    // Feed the same footprint to routing and manual movement in either view.
+    // The central blockers persist when the original house is selected.
     for(const dx of [-.54,0,.54]) for(const dz of [-.24,.24]) obstacles.push([x+dx,z+dz,.66]);
+    const walls=[];
+    for(const dx of [-1.76,-.88,0,.88,1.76]) for(const dz of [-1.33,-.44,.44,1.33]){
+      const wall=[x+dx,z+dz,0];walls.push(wall);obstacles.push(wall);
+    }
+    const sync=()=>{for(const wall of walls) wall[2]=houseTest.model.root.visible?.73:0;};
+    sync();
+    const toggle=houseTest.button.onclick;
+    houseTest.button.onclick=()=>{
+      if(!houseTest.model.root.visible && Math.abs(p.x-x)<2.5 && Math.abs(p.z-z)<2.1) home();
+      toggle();sync();
+    };
   }
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
@@ -25307,7 +25340,7 @@ function terrainLab() {
       }
       if(houseTest){
         const {x,z}=world.lot;
-        p.set(x,at(x,z+2.2),z+2.2);pip.rotation.y=Math.PI;
+        p.set(x+1.5,at(x+1.5,z+3.45),z+3.45);pip.rotation.y=Math.PI;
       }
       q.set(p.x-.55,at(p.x-.55,p.z+.6),p.z+.6);
       if(reach && last===0 && params.get('start')==='pool') q.set(4.62,at(4.62,-3.96),-3.96);
@@ -25850,7 +25883,7 @@ function terrainLab() {
       // underside of the hill or changing the direction of touch controls.
       // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
       if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1);
+      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
@@ -25886,7 +25919,7 @@ function terrainLab() {
       }
       const angle=pitch+lift;
       cam.position.set(focus.x+sx()*radius*Math.cos(angle),focus.y+radius*Math.sin(angle),focus.z+sz()*radius*Math.cos(angle));
-      const aim=canyon?rad-.08*zoom+lift:angle-(.186-.065*zoom);
+      const aim=canyon?rad-.08*zoom+lift-(houseTest?.075*houseTest.near(p):0):angle-(.186-.065*zoom);
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }
