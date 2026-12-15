@@ -390,13 +390,23 @@ def roof():
             a,b=i*.43,(i+1)*.43
             bar(s*a,sweep(a)-.059,s*b,sweep(b)-.059,2.273,.139,.118,shadow)
             disk(s*(a+.185),sweep(a+.185)+.04,2.323,.032,.039,shadow,'metal',8)
-        for i in range(3):
-            x=s*(2.27+.11*i)
-            for j in range(14):
-                if sin(j*1.1+i*.7)<-.23 or (i==0 and j%2): continue
-                z=-1.94+j*.28+i*.065
-                bud(x+.047*sin(j*6.7+i),sweep(abs(x))+.268+.018*z*z,z,.139+.049*cos(3*j+i),.069+.028*cos(j*i),
-                    ('536031','70713a','4c5f2b')[(j+i)%3],'moss')
+        # Moss follows scattered shingle noses. Keep clear gaps between
+        # colonies so that the eave does not read as a row of green stones.
+        rng=random.Random(741+s)
+        for centre in (-1.71,-.99,.64,1.56):
+            for j in range(7):
+                z=centre+rng.uniform(-.27,.27)
+                row=6 if j<2 else 7
+                x=.319*row+.37-rng.uniform(.034,.12)
+                w=rng.uniform(.048,.146)
+                r=rng.uniform(.055,.105)
+                def point(u,v,lift):
+                    return (s*u,sweep(u)+.182+.26*(u-row*.319+.056)+.018*v*v+lift,v)
+                edge=[point(x+r*cos(t*pi/4),z+w*sin(t*pi/4),rng.uniform(-.028,.018)) for t in range(8)]
+                crest=point(x,z,rng.uniform(.043,.081))
+                kit.piece(edge+[crest,point(x,z,-.064)],
+                          [(i,(i+1)%8,k) for k in (8,9) for i in range(8)],
+                          rng.choice(('50602e','72803a','465329','8a913e')),'moss')
     for j in range(5):
         for i in range(2):
             plank(1.34+(i-.5)*.303,4+j*.181,-.493,.295,.154,.064,stone[(j+i)%5],'stone',.026)
@@ -431,7 +441,47 @@ def grain_uv(mesh):
         offset=face.center.dot(normal)*2.71
         for li in face.loop_indices:
             p=mesh.vertices[mesh.loops[li].vertex_index].co
-            uv.data[li].uv=(p.dot(axis)*scale+offset,p.dot(cross)*scale+offset*.53)
+            if kind=='shingle':
+                # Same downhill fibres across the triangles of a crowned
+                # shake. Include height so the exposed lips have grain too.
+                uv.data[li].uv=((abs(p.x)-.54*p.z)*1.23,p.y*1.41)
+            else:
+                uv.data[li].uv=(p.dot(axis)*scale+offset,p.dot(cross)*scale+offset*.53)
+
+
+def ramp(a,b,t):
+    v=max(0,min(1,(t-a)/(b-a)))
+    return v*v*(3-2*v)
+
+
+def patina(kind,p,normal,occlusion):
+    # Blender coordinates, metres. Large stains survive mipmapping. The
+    # tile supplies fine relief and the game still drives rain and sunlight.
+    x,y,h=p
+    patch=.5+.26*sin(4.3*x+3*y+.8*h)+.16*cos(7*y-2*x)+.08*sin(11*x+9*h)
+    up=max(0,normal.z)
+    if kind=='shingle':
+        damp=ramp(1.48,2.52,abs(x))*(.22+.78*patch)
+        # Coppery high courses fade towards lichen at the drip edge.
+        sun=ramp(2.94,4.93,h)
+        return (.91+.09*sun-.58*damp,.76+.19*sun+.08*damp,.64+.19*sun+.15*damp)
+    if kind=='stone':
+        tread=y< -1.84 and abs(x)<.89 and h<.49
+        wear=(1-ramp(.14,.81,abs(x)))*up if tread else 0
+        wet=(1-ramp(.025,.54,h))*(.61+.39*patch)*(1-wear)
+        return (.91-.56*wet+.25*wear,.89-.38*wet+.27*wear,.84-.52*wet+.26*wear)
+    if kind=='clay':
+        if h>4.9 and abs(x-1.34)<.29 and abs(y-.81)<.29:
+            soot=ramp(5.08,5.27,h)
+            return (1-.76*soot,1-.7*soot,1-.61*soot)
+        dust=(1-ramp(.4,1.48,h))*(.4+.6*patch)
+        return (1-.24*dust,.98-.36*dust,.88-.34*dust)
+    if kind in ('wood','boards'):
+        # Reveal honey-coloured cut edges and darken damp end grain.
+        dry=up*(1-occlusion)*(.35+.65*patch)
+        wet=(1-ramp(.39,1.03,h))*(.2+.22*patch)
+        return (.94+.35*dry-wet,.83+.49*dry-.67*wet,.74+.6*dry-.52*wet)
+    return (1,1,1)
 
 
 def bake(objects):
@@ -446,6 +496,7 @@ def bake(objects):
         mesh.update()
         tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],[p.vertices[:] for p in mesh.polygons])
         colors=mesh.color_attributes['Color'].data
+        coats=mesh.attributes['_COAT'].data
         rays=[]
         for i in range(24):
             z=(i+.5)/12-1
@@ -460,9 +511,12 @@ def bake(objects):
                 total+=weight
                 distance=tree.ray_cast(origin,ray,.51)[3]
                 if distance is not None: strength+=weight*(1-distance/.51)
-            shade=1-.65*strength/max(.01,total)
+            occlusion=strength/max(.01,total)
+            shade=1-.69*occlusion
+            kind=kit.coats[int(coats[v.index].value)].split('@')[0]
+            stain=patina(kind,v.co,v.normal,occlusion)
             c=colors[v.index]
-            c.color=tuple(value*shade for value in c.color[:3])+(1,)
+            c.color=tuple(min(1,value*shade*tint) for value,tint in zip(c.color[:3],stain))+(1,)
 
 
 kit.export(sys.modules[__name__],'Hazel',bake)

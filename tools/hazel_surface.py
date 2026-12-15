@@ -45,6 +45,14 @@ def sample(u, v):
     rock = (.39*broad+.28*chips+.18*noise(u,v,53,53)+.18*dust-
             .28*max(0,1-abs(broad+.2*chips)*16))
     plaster = .23*broad+.24*noise(u,v,11,14)+.13*chips+.21*dust
+    # Low-frequency marks read from the gameplay camera. Keep the fine
+    # pores for the inspector. Warp only by periodic fields at tile seams.
+    fibre=noise(u,warp,4,26)
+    timber+=.23*fibre-.39*max(0,-fibre)**3+.09*noise(u,warp,2,9)
+    shake+=.27*noise(u,warp,3,14)-.35*max(0,-cleft)**2
+    rock+=.21*noise(u,v,8,7)-.32*max(0,-chips)**2
+    lime=noise(u+.038*chips,v+.022*broad,7,9)
+    plaster+=.29*lime-.42*max(0,-lime)**3+.12*noise(u,v,4,17)
     return bytes(max(0,min(255,round(128+136*h))) for h in (timber,rock,shake,plaster))
 
 
