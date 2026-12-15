@@ -235,7 +235,8 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
     const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
     const garden=!!asset?.parts.garden && !models.length && params.get('garden')!=='0';
-    const model=shared?library.place(floor,h.paint,garden):cottageBuild(floor,h.paint,true);
+    const finish=preview && models.length<2?[4,0][models.length]:h.paint;
+    const model=shared?library.place(floor,finish,garden):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];

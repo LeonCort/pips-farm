@@ -17,5 +17,6 @@ The builder uses metres, ground pivots and local +Z facing the road. Each piece 
 | Counter and awning | 1.9 × 1.6 overhead | Baker's right bay and shared market |
 | Trellis | 1.3 × 0.3 | Behind the existing garden fence |
 | Bench | 1.6 × 0.7 | West edge of market |
+| Board and well | 1.7 × 0.8 and 1.8 × 1.5 | West and east of the approach |
 
 Named Island finishes cover boards, wood, bark, rope, cloth, metal, stone, clay, fruit, leaves and petals. The active props share one merged mesh and a second holds the pennants. All tiers use the same low polygon props. Low retains the engine fallback without live shadows. Changing snapshots rebuilds only the active props and collision list, preserving house geometry. Check the meter for the total, including the loaded garden buffers even when hidden. The profile construction timer covers cottage assembly only. The lab tests fixed placement and route clearance, not free build, moving lots or persistence.

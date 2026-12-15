@@ -196,7 +196,7 @@ const first=demo.models[0].model,baseline=townBlocks.length;
 assert(!yard.stageButton);
 const own=settlementPreview(1);
 own.residents[1].level=4;
-assert.deepEqual(settlementPlan(own,2).map(p=>p.part),['seedBox','oven','counter','awning']);
+assert.deepEqual(settlementPlan(own,2).map(p=>p.part),['seedBox','oven','counter','awning','board']);
 for(let stage=1;stage<=3;stage++){
   demo.frame(0);
   assert.equal(first.garden.visible,stage>1);
@@ -209,6 +209,7 @@ for(let stage=1;stage<=3;stage++){
   }
   for(const h of m.world.village.lots.slice(0,2)) for(const [a,b,r] of townBlocks)
     assert(Math.hypot(h.x-a,h.z+3.1-b)>r,'blocked door');
+  assert(demo.profile.bytes<=10*1024*1024,'street geometry budget');
   console.log('Settlement',stage,townBlocks.length,demo.profile.bytes);
   demo.stageButton.onclick();
 }
