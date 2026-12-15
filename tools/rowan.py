@@ -259,6 +259,7 @@ def emit(name,design):
             design.facade(i)
         turn=depth=0
     if part in ('fixed','distant','cap'): design.roof()
+    if name in getattr(design,'extras',()): getattr(design,name)()
     if part in ('leaf','distant'):
         n=len(vertices)
         design.door()
@@ -287,7 +288,7 @@ def emit(name,design):
 
 
 def export(design, title, bake=None):
-    objects={k:emit(k,design) for k in ('fixed','panes','leaf','distant','cap')}
+    objects={k:emit(k,design) for k in ('fixed','panes','leaf','distant','cap')+getattr(design,'extras',())}
     if bake:
         bake(objects)
     target=root/'assets/isle'/(title.lower()+'.glb')

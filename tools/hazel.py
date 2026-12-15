@@ -17,11 +17,11 @@ kit.oak,kit.dark,kit.honey=oak,shadow,cut
 kit.cream='e4bf89'
 
 
-def sash(x,y,w,h,z,cols,rows):
+def sash(x,y,w,h,z,cols,rows,recess=0):
     if kit.part=='panes':
-        plank(x,y,z+.04,w,h,.03,'719292','glass')
+        plank(x,y,z+.04-recess,w,h,.03,'b37647' if recess else '719292','glass')
         return
-    plank(x,y,z-.06,w+.18,h+.18,.17,shadow)
+    plank(x,y,z-.06-recess,w+.18,h+.18,.17,shadow)
     for s in (-1,1):
         plank(x+s*(w+.084)/2,y,z+.069,.092,h+.14,.158,oak)
         plank(x,y+s*(h+.093)/2,z+.076,w+.19,.096,.18,oak)
@@ -31,7 +31,7 @@ def sash(x,y,w,h,z,cols,rows):
             for j in range(3):
                 outer=x+s*w*.47
                 def fold(t,span):
-                    return outer-s*w*span*t,z+.06+.017*(t%2)
+                    return outer-s*w*span*t,z+.06+.017*(t%2)-recess*.75
                 points=[]
                 for t,v,span in ((j,.48,.071),(j+1,.48,.071),(j+1,-.15,.027),
                                  (j+1,-.47,.052),(j,-.47,.052),(j,-.15,.027)):
@@ -96,10 +96,52 @@ def shutters(x,y,width,height,z,opening):
         kit.turn,kit.depth=turn,depth
 
 
+def lathe(x,y,z,profile,color,coat,n=9):
+    pts=[(x+r*cos(i*2*pi/n),y+h,z+r*sin(i*2*pi/n)) for r,h in profile for i in range(n)]
+    last=len(pts)-n
+    faces=[tuple(range(n)),tuple(range(last,last+n))[::-1]]
+    for j in range(0,last,n):
+        for i in range(n):
+            a,b=j+i,j+(i+1)%n
+            faces.append((a,b,b+n,a+n))
+    kit.piece(pts,faces,color,coat)
+
+
+def pot(x,y,z,r,h,c):
+    lathe(x,y,z,[(r*.65,0),(r*.94,h*.76),(r,h*.8),(r,h),(r*.81,h),(r*.79,h*.89)],c,'clay')
+
+
+def sprig(x,y,z,a,r,h,c):
+    # Folded leaf with a central crease and a pointed, drooping tip.
+    def pt(t,w,v):
+        return (x+r*(t*cos(a)-w*sin(a)),y+v*h,z+r*(t*sin(a)+w*cos(a)))
+    pts=[pt(0,0,0),pt(.55,.28,.7),pt(1,0,.84),pt(.55,-.28,.7),pt(.52,0,1)]
+    kit.piece(pts,[(i,(i+1)%4,4) for i in range(4)]+[(3,2,1,0)],c,'leaf')
+
+
 def bay():
     x=1.255
     if kit.part!='panes':
-        plank(x,1.42,.171,1.19,1.59,.435,oak,'boards')
+        # Leave a real cavity between the glazing bars and warm back wall.
+        for sign in (-1,1):
+            plank(x+sign*.559,1.61,.192,.094,1.16,.437,oak,'boards')
+        plank(x,1.079,.242,1.15,.095,.46,cut)
+        plank(x,2.117,.236,1.16,.096,.45,shadow)
+        if not kit.far:
+            plank(x,1.427,.215,1.09,.043,.31,oak)
+            # A blue crock of herbs, a stack of books and two preserve jars.
+            pot(x-.155,1.45,.264,.098,.165,'24666a')
+            for i in range(7):
+                sprig(x-.155,1.60,.264,i*2.4,.15,.13+.12*sin(2*i),'42662e')
+            for i,c in enumerate(('5d3728','315552','965039')):
+                plank(x+.182+.012*i,1.478+.055*i,.234,.231,.047,.142,c,'boards')
+            for u,h in ((-.31,.19),(-.115,.139),(.139,.17)):
+                pot(x+u,1.128,.261,.069,h,'a64e23' if u<0 else '526d41')
+                plank(x+u,1.13+h,.261,.129,.033,.128,'e8c682','cloth')
+            # Suspended conical enamel shade.
+            plank(x+.139,1.994,.242,.013,.21,.013,shadow,'metal')
+            lathe(x+.139,1.84,.242,[(.117,0),(.043,.082),(.029,.109)],'23534f','metal')
+            disk(x+.139,1.82,.244,.041,.045,'ffcb57','brass',8)
         plank(x,.751,.215,1.32,.49,.5,'907763','stone',.085)
         plank(x,2.218,.238,1.43,.107,.695,shadow)
         for i in range(3):
@@ -117,7 +159,7 @@ def bay():
                         (-depth-.56,2.077)],0,.103,oak)
                 kit.turn-=pi/2
                 kit.depth=depth
-    sash(x,1.604,1.042,.969,.397,4,3)
+    sash(x,1.604,1.042,.969,.397,4,3,.34)
 
 
 def footing(index,w):
@@ -415,6 +457,73 @@ def roof():
             kit.turn=0
 
 
+# Removable frontage in metres. Only the first market lot wears it.
+extras=('garden','blooms')
+
+
+def garden():
+    # Honey-coloured pickets against the dark soil of two small beds.
+    for sign in (-1,1):
+        cx=sign*1.65
+        plank(cx,.045,2.51,1.36,.205,.91,'503123','boards',.088)
+        for t in (-1,1):
+            plank(cx+t*.685,.093,2.51,.091,.322,1.04,oak)
+        plank(cx,.081,2.976,1.42,.295,.088,cut)
+        for j in range(8):
+            x=cx+(j-3.5)*.181
+            y=.44+.04*sin(j*2.4)+(.144 if j in (0,7) else 0)
+            relief([(x-.061,-.055),(x+.061,-.055),(x+.061,y),(x,y+.073),(x-.061,y)],
+                   3.04,.074,('ad713d','cd8b48','b37840')[j%3])
+        plank(cx,.264,3.095,1.49,.081,.075,'88512b')
+    # A cluster of thrown pots beside the side wall.
+    for x,z,r,h,c in containers:
+        pot(x,-.072,z,r,h,c)
+    for i in range(3):
+        x=.08+.156*i+.086*cos(4*i)
+        z=3.12+i*.399
+        edge=[(x+.406*cos(j*pi/4),.036,z+.204*sin(j*pi/4)) for j in range(8)]
+        kit.solid(edge,[(u,-.065,v) for u,_,v in edge],stone[2+i],'stone')
+
+
+containers=[(2.42,1.57,.304,.535,'b34b2b'),(2.51,1.07,.222,.388,'376868'),
+            (2.27,.62,.173,.298,'cc763c')]
+
+
+def blooms():
+    rng=random.Random(606)
+    leaves=('385824','54752d','738538','2c603a','829744')
+    def clump(x,y,z,r,h):
+        for i in range(9):
+            sprig(x,y,z,i*2.4,r*rng.uniform(.65,1.18),h*rng.uniform(.61,1.18),rng.choice(leaves))
+    def flower(x,y,z,r,c):
+        # Star of petals angled upwards towards the game camera.
+        for i in range(8):
+            a=i*pi/4
+            def pt(t,w):
+                u,v=r*(t*cos(a)-w*sin(a)),r*(t*sin(a)+w*cos(a))
+                return (x+u,y+.89*v,z-.46*v)
+            kit.piece([pt(.09,0),pt(.67,-.28),pt(1,0),pt(.67,.28),(x+r*.54*cos(a),y+r*.48*sin(a)+.018,z-r*.25*sin(a)+.029)],
+                      [(j,(j+1)%4,4) for j in range(4)]+[(3,2,1,0)],c,'petal')
+        bud(x,y+.012,z+.025,r*.34,r*.34,'69351b' if r>.14 else 'ffb32d','petal')
+    for x,z,r,h,_ in containers:
+        clump(x,h-.16,z,r*1.38,h*.76)
+        for i in range(4):
+            flower(x+.16*cos(i*2.4),h+.12+.085*sin(i),z+.146*sin(i*2.4),.082,'ef8569')
+    for sign in (-1,1):
+        for j in range(9):
+            x=sign*(1.111+j*.135)
+            z=2.57+.239*cos(j*2)
+            clump(x,.135,z,.326,.536)
+            for i in range(2):
+                flower(x+.092*i,.55+rng.random()*.225,z+.14*i,.084+rng.random()*.048,
+                       rng.choice(('ffba39','fff1bd','ff7853') if sign<0 else ('b687dd','fff1c8','e66582')))
+    for x,h in ((-2.13,1.64),(-1.83,1.31),(-1.46,1.095),(2.14,1.194)):
+        bar(x,.13,x+.096,h,2.374,.041,.046,'515c28')
+        for i in range(5):
+            sprig(x+.049,.42+i*(h-.52)/5,2.374,i*2.56,.248,.18,'57712c')
+        flower(x+.096,h,2.405,.213,'ffb119')
+
+
 def grain_uv(mesh):
     # Flat faces already split at hard edges in the GLB. Use the long
     # edge of each timber face as its fibre axis, including diagonal braces.
@@ -485,7 +594,7 @@ def patina(kind,p,normal,occlusion):
 
 
 def bake(objects):
-    for name in ('fixed','distant','leaf'):
+    for name in ('fixed','distant','leaf')+extras:
         grain_uv(objects[name].data)
     for key,axes in pivots.items():
         objects[key]['shutters']=json.dumps(axes)

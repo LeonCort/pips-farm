@@ -229,10 +229,18 @@ function villageBuild(plan,scene,m,blocks,asset){
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
     const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
-    const model=shared?library.place(floor,h.paint):cottageBuild(floor,h.paint,true);
+    const garden=!!asset?.parts.garden && !models.length && params.get('garden')!=='0';
+    const model=shared?library.place(floor,h.paint,garden):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];
+    if(model.garden){
+      // Leave the central stair and the path at z=17.4 free.
+      for(const sign of [-1,1]) for(const u of [1.32,1.98])
+        walls.push([x+scale*(c*sign*u+s*2.59),z+scale*(c*2.59-s*sign*u),.69]);
+      for(const v of [.72,1.43])
+        walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
+    }
     for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
       walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
     for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
@@ -316,6 +324,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;
       if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
+      if(h.blooms) h.blooms.visible=season!=='winter';
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
     shadow.sync(simple && automatic);

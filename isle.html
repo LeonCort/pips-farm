@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215212543">
+<meta name="app-ver" content="20261215215257">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24078,10 +24078,18 @@ function villageBuild(plan,scene,m,blocks,asset){
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
     const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
-    const model=shared?library.place(floor,h.paint):cottageBuild(floor,h.paint,true);
+    const garden=!!asset?.parts.garden && !models.length && params.get('garden')!=='0';
+    const model=shared?library.place(floor,h.paint,garden):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];
+    if(model.garden){
+      // Leave the central stair and the path at z=17.4 free.
+      for(const sign of [-1,1]) for(const u of [1.32,1.98])
+        walls.push([x+scale*(c*sign*u+s*2.59),z+scale*(c*2.59-s*sign*u),.69]);
+      for(const v of [.72,1.43])
+        walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
+    }
     for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
       walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
     for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
@@ -24165,6 +24173,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;
       if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
+      if(h.blooms) h.blooms.visible=season!=='winter';
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
     shadow.sync(simple && automatic);
@@ -24876,7 +24885,7 @@ function cottageLibrary(){
   }
   return {place,get shapes(){return shapes.size;}};
 }
-// Only the opt-in lab fetches this file. This reads the five fixed meshes
+// Only the opt-in lab fetches this file. This reads the five house meshes and optional garden
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
 function rowanGeometry(buffer,forest=false,relief=null){
   const view=new DataView(buffer);
@@ -24897,7 +24906,8 @@ function rowanGeometry(buffer,forest=false,relief=null){
   }
   const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
-    check(names.includes(node.name) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
+    const garden=forest && ['garden','blooms'].includes(node.name);
+    check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
     check(mesh.primitives.length===1 && (p.mode===undefined || p.mode===4));
     const pos=read(a.POSITION,'VEC3',5126,3),norm=read(a.NORMAL,'VEC3',5126,3);
@@ -24935,6 +24945,11 @@ function rowanGeometry(buffer,forest=false,relief=null){
         if(name==='glass' && color[j+2]>color[j]){
           const h=clamp((pos[j+1]-(pos[j+1]>2.9?3.07:1.04))*.91,0,1);
           color[j]*=.27+.51*h;color[j+1]*=.34+.54*h;color[j+2]*=.39+.59*h;
+        }else if(name==='glass' && color[j+1]>.4 && color[j+1]<.6){
+          // The recessed kitchen looks into a warm room. Cool skylight at
+          // the top fades into amber below the shelf. Keep the lamp separate.
+          const sky=smooth(1.48,2.1,pos[j+1]);
+          color[j]*=.56-.3*sky;color[j+1]*=.47+.12*sky;color[j+2]*=.39+.91*sky;
         }else if(name==='wood' || name==='boards'){
           color[j]*=.82;color[j+1]*=.73;color[j+2]*=.63;
         }else if(name==='stone'){
@@ -25047,7 +25062,7 @@ function rowanLibrary(parts){
     }
     return colors.get(id);
   }
-  function place(at,paint){
+  function place(at,paint,withGarden=false){
     const id=cottageFooting(at).map(y=>Math.round(y*1e6)).join(',');
     if(!shapes.has(id)){
       const positions={};
@@ -25080,6 +25095,17 @@ function rowanLibrary(parts){
       root.add(o);return o;
     }
     const h={root,lit,opaque:parts.opaque,fixed:mesh('fixed'),leaf:mesh('leaf'),panes:mesh('panes'),cap:mesh('cap'),distant:mesh('distant')};
+    if(withGarden && parts.garden && parts.blooms){
+      // A garden follows its own lot, never the first house sharing its floor.
+      for(const key of ['garden','blooms']){
+        const src=parts[key],g=new T.BufferGeometry(),pos=src.attributes.position.clone();
+        g.setIndex(src.index);
+        for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
+        for(let i=0;i<pos.count;i++) pos.setY(i,pos.getY(i)+at(pos.getX(i),pos.getZ(i)));
+        g.setAttribute('position',pos);g.computeBoundingSphere();
+        h[key]=mesh(key);h[key].geometry=g;
+      }
+    }
     h.leaf.position.copy(parts.hinge);h.cap.visible=h.distant.visible=false;
     return h;
   }
@@ -25144,7 +25170,7 @@ function cottageLab(params,asset){
   document.body.classList.add('terrainLab');
   const scene=new T.Scene(), sun=new T.DirectionalLight(), fill=new T.HemisphereLight('#fff8eb','#d8b793');
   const at=(x,z)=>.16*Math.sin(.84*x)*Math.cos(.6*z)+.045*Math.sin(z*1.7);
-  const house=asset?rowanLibrary(asset.parts).place(at,0):cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
+  const house=asset?rowanLibrary(asset.parts).place(at,0,params.get('garden')!=='0'):cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
   const pos=ground.attributes.position,colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   const turf=new T.Color(),path=new T.Color('#d7ac70');
   for(let i=0;i<pos.count;i++){
@@ -25200,6 +25226,7 @@ function cottageLab(params,asset){
   function apply(){
     [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
     const wetRoof=weather===1,frost=weather===2;
+    if(house.blooms) house.blooms.visible=!frost;
     house.cap.visible=frost;shower.visible=!!weather&&!gfxLow&&!reduced;
     shower.material.size=frost?.058:.028;
     islandWeather(+wetRoof*!gfxLow,!gfxLow);

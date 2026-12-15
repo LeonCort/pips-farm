@@ -1,4 +1,4 @@
-// Only the opt-in lab fetches this file. This reads the five fixed meshes
+// Only the opt-in lab fetches this file. This reads the five house meshes and optional garden
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
 function rowanGeometry(buffer,forest=false,relief=null){
   const view=new DataView(buffer);
@@ -19,7 +19,8 @@ function rowanGeometry(buffer,forest=false,relief=null){
   }
   const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
-    check(names.includes(node.name) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
+    const garden=forest && ['garden','blooms'].includes(node.name);
+    check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
     check(mesh.primitives.length===1 && (p.mode===undefined || p.mode===4));
     const pos=read(a.POSITION,'VEC3',5126,3),norm=read(a.NORMAL,'VEC3',5126,3);
@@ -57,6 +58,11 @@ function rowanGeometry(buffer,forest=false,relief=null){
         if(name==='glass' && color[j+2]>color[j]){
           const h=clamp((pos[j+1]-(pos[j+1]>2.9?3.07:1.04))*.91,0,1);
           color[j]*=.27+.51*h;color[j+1]*=.34+.54*h;color[j+2]*=.39+.59*h;
+        }else if(name==='glass' && color[j+1]>.4 && color[j+1]<.6){
+          // The recessed kitchen looks into a warm room. Cool skylight at
+          // the top fades into amber below the shelf. Keep the lamp separate.
+          const sky=smooth(1.48,2.1,pos[j+1]);
+          color[j]*=.56-.3*sky;color[j+1]*=.47+.12*sky;color[j+2]*=.39+.91*sky;
         }else if(name==='wood' || name==='boards'){
           color[j]*=.82;color[j+1]*=.73;color[j+2]*=.63;
         }else if(name==='stone'){
@@ -169,7 +175,7 @@ function rowanLibrary(parts){
     }
     return colors.get(id);
   }
-  function place(at,paint){
+  function place(at,paint,withGarden=false){
     const id=cottageFooting(at).map(y=>Math.round(y*1e6)).join(',');
     if(!shapes.has(id)){
       const positions={};
@@ -202,6 +208,17 @@ function rowanLibrary(parts){
       root.add(o);return o;
     }
     const h={root,lit,opaque:parts.opaque,fixed:mesh('fixed'),leaf:mesh('leaf'),panes:mesh('panes'),cap:mesh('cap'),distant:mesh('distant')};
+    if(withGarden && parts.garden && parts.blooms){
+      // A garden follows its own lot, never the first house sharing its floor.
+      for(const key of ['garden','blooms']){
+        const src=parts[key],g=new T.BufferGeometry(),pos=src.attributes.position.clone();
+        g.setIndex(src.index);
+        for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
+        for(let i=0;i<pos.count;i++) pos.setY(i,pos.getY(i)+at(pos.getX(i),pos.getZ(i)));
+        g.setAttribute('position',pos);g.computeBoundingSphere();
+        h[key]=mesh(key);h[key].geometry=g;
+      }
+    }
     h.leaf.position.copy(parts.hinge);h.cap.visible=h.distant.visible=false;
     return h;
   }

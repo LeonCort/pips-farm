@@ -163,6 +163,31 @@ for(const key of ['fixed','distant','leaf']){
 const forest=rowanLibrary(gfxLow?original:detailed);
 const hazel=forest.place(()=>0,0),tinted=forest.place(()=>0,1);
 assert.deepEqual(islandFinishAudit(hazel.root).gaps,[]);
+const gardener=forest.place((x,z)=>.04*z,0,true);
+assert(!hazel.garden && !row.garden && gardener.blooms);
+assert.deepEqual(islandFinishAudit(gardener.root).gaps,[]);
+for(const key of ['garden','blooms']){
+  const src=detailed[key].attributes.position,dst=gardener[key].geometry.attributes.position;
+  assert.notEqual(src,dst);
+  for(let i=0;i<src.count;i++) assert(Math.abs(src.getY(i)+src.getZ(i)*.04-dst.getY(i))<1e-5);
+}
+assert((detailed.garden.index.count+detailed.blooms.index.count)/3<6000);
+const yardBlocks=[],yard=villageBuild(m.world.village,new T.Scene(),{field:m.field,anchors:[]},yardBlocks,{parts:detailed,load:0,decode:0});
+assert.equal(yard.models.filter(h=>h.model.garden).length,1);
+const home=yard.models[0],savedWeather=season;
+season='winter';yard.frame(1);assert(!home.model.blooms.visible);
+season='summer';yard.frame(0);assert(home.model.blooms.visible);
+season=savedWeather;
+const wall=home.walls[0];
+assert(yardBlocks.includes(wall));
+yard.select(0);assert(!yardBlocks.includes(wall));yard.select(12);
+const route=m.world.village.route;
+for(let i=1;i<route.length;i++){
+ const [x,z]=route[i-1],[u,v]=route[i];
+ for(let j=0;j<=100;j++) for(const [a,b,r] of home.walls)
+   assert(Math.hypot(x+(u-x)*j/100-a,z+(v-z)*j/100-b)>r,'blocked market approach');
+}
+console.log('Hazel garden buffers',yard.profile.bytes);
 const panels=detailed.shutters.fixed;
 assert.equal(panels.length,8);
 assert.deepEqual(panels.map(p=>p.axis),detailed.shutters.distant.map(p=>p.axis));

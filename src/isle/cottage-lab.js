@@ -27,7 +27,7 @@ function cottageLab(params,asset){
   document.body.classList.add('terrainLab');
   const scene=new T.Scene(), sun=new T.DirectionalLight(), fill=new T.HemisphereLight('#fff8eb','#d8b793');
   const at=(x,z)=>.16*Math.sin(.84*x)*Math.cos(.6*z)+.045*Math.sin(z*1.7);
-  const house=asset?rowanLibrary(asset.parts).place(at,0):cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
+  const house=asset?rowanLibrary(asset.parts).place(at,0,params.get('garden')!=='0'):cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
   const pos=ground.attributes.position,colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   const turf=new T.Color(),path=new T.Color('#d7ac70');
   for(let i=0;i<pos.count;i++){
@@ -83,6 +83,7 @@ function cottageLab(params,asset){
   function apply(){
     [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
     const wetRoof=weather===1,frost=weather===2;
+    if(house.blooms) house.blooms.visible=!frost;
     house.cap.visible=frost;shower.visible=!!weather&&!gfxLow&&!reduced;
     shower.material.size=frost?.058:.028;
     islandWeather(+wetRoof*!gfxLow,!gfxLow);
