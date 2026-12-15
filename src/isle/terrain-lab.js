@@ -831,6 +831,13 @@ function terrainLab(asset) {
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
   if(district){
+    if(district.stageButton){
+      const advance=district.stageButton.onclick;
+      district.stageButton.onclick=()=>{
+        held.clear();pointer=null;stopTour();goal.copy(p);advance();
+        if(meadow.support.blocked(p,p.x,p.z)) home();
+      };
+    }
     const toggleShadow=district.caster.onclick;
     district.caster.onclick=()=>{stopTour();goal.copy(p);toggleShadow();};
     const toggleDetail=district.detail.onclick;

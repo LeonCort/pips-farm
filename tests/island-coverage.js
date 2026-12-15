@@ -188,6 +188,33 @@ for(let i=1;i<route.length;i++){
    assert(Math.hypot(x+(u-x)*j/100-a,z+(v-z)*j/100-b)>r,'blocked market approach');
 }
 console.log('Hazel garden buffers',yard.profile.bytes);
+// Preview visual state is independent of home purchase logic and saves.
+const townScene=new T.Scene(),townBlocks=[];
+const demo=villageBuild(m.world.village,townScene,{field:m.field,anchors:[]},townBlocks,
+ {parts:detailed,load:0,decode:0},new URLSearchParams('settlement=1'));
+const first=demo.models[0].model,baseline=townBlocks.length;
+assert(!yard.stageButton);
+const own=settlementPreview(1);
+own.residents[1].level=4;
+assert.deepEqual(settlementPlan(own,2).map(p=>p.part),['seedBox','oven','counter','awning']);
+for(let stage=1;stage<=3;stage++){
+  demo.frame(0);
+  assert.equal(first.garden.visible,stage>1);
+  assert.equal(first.blooms.visible,stage>1 && season!=='winter');
+  assert.deepEqual(islandFinishAudit(townScene).gaps,[]);
+  for(let i=1;i<route.length;i++){
+    const [x,z]=route[i-1],[u,v]=route[i];
+    for(let j=0;j<=100;j++) for(const [a,b,r] of townBlocks)
+      assert(Math.hypot(x+(u-x)*j/100-a,z+(v-z)*j/100-b)>r,'blocked street '+stage+' '+a+' '+b);
+  }
+  for(const h of m.world.village.lots.slice(0,2)) for(const [a,b,r] of townBlocks)
+    assert(Math.hypot(h.x-a,h.z+3.1-b)>r,'blocked door');
+  console.log('Settlement',stage,townBlocks.length,demo.profile.bytes);
+  demo.stageButton.onclick();
+}
+assert.equal(townBlocks.length,baseline);
+demo.select(0);assert.equal(townBlocks.length,4);
+demo.select(1);demo.frame(0);assert(!demo.models[1].model.root.visible);
 const panels=detailed.shutters.fixed;
 assert.equal(panels.length,8);
 assert.deepEqual(panels.map(p=>p.axis),detailed.shutters.distant.map(p=>p.axis));

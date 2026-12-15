@@ -180,7 +180,9 @@ function villageBytes(models,instances){
   return bytes;
 }
 
-function villageBuild(plan,scene,m,blocks,asset){
+function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(location.search)){
+  const preview=asset?.parts.garden && ['1','2','3'].includes(params.get('settlement'));
+  let phase=preview?Number(params.get('settlement')):0,street=null;
   const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
   const decor=[];
   function piece(g,c,k){
@@ -205,6 +207,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       paving(g.rotateY(a).translate(0,0,25),s>0?'#f3d9a1':'#997358');
     }
   }
+  const pennants=[];
   // Roadside lanterns and two lines of bunting mark the ends of the square.
   for(const z of [18.5,30.2]){
     for(const x of [-3.1,3.1]){
@@ -215,14 +218,16 @@ function villageBuild(plan,scene,m,blocks,asset){
       piece(cyl(.035,.25,.19,6).translate(x,y+3.71,z),'#466762','metal');
       blocks.push([x,z,.48]);
     }
+    const firstFlag=decor.length;
     for(let i=0;i<18;i++){
       const x=-3.1+(i+.5)*6.2/18,t=x/3.1,y=at(-3.1,z)+(at(3.1,z)-at(-3.1,z))*(t+1)/2+2.69+.51*t*t;
       piece(box(.354,.027,.025).rotateZ(.33*t).translate(x,y,z),'#82502f','rope');
       piece(cyl(.14,.012,.31,3).rotateZ(.33*t).translate(x,y-.15,z),['#df6041','#ffcf59','#f5e4bd','#318b80'][i%4],'cloth');
     }
+    if(preview) pennants.push(...decor.splice(firstFlag));
   }
   islandMix(decor,'stone',scene);
-  const params=new URLSearchParams(location.search);
+  const flags=preview?islandMix(pennants,'cloth',scene):null;
   const started=performance.now(),shared=!!asset || params.get('share')!=='0';
   let library=asset?rowanLibrary(asset.parts):shared?cottageLibrary():null;
   const keep=blocks.length;
@@ -241,13 +246,14 @@ function villageBuild(plan,scene,m,blocks,asset){
       for(const v of [.72,1.43])
         walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
     }
+    const frontage=preview?walls.splice(0):[];
     for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
       walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
     for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
       const a=x+c*u+s*v,b=z+c*v-s*u;
       m.anchors.push([a,b,at(a,b)]);
     }
-    models.push({model,walls});
+    models.push({model,walls,frontage});
   }
   const instances=shared && !gfxLow?villageInstances(scene,models):null;
   const transfer=asset?'GLB '+Math.round(asset.load)+' + '+Math.round(asset.decode)+' ms':'';
@@ -287,6 +293,13 @@ function villageBuild(plan,scene,m,blocks,asset){
   label();controls.appendChild(detail);
   if(!gfxLow){shadowLabel();controls.appendChild(caster);}
   detail.onclick=()=>{automatic=!automatic;label();reset();};
+  const stageButton=preview?document.createElement('button'):null;
+  if(stageButton){
+    stageButton.type='button';
+    stageButton.style.cssText='position:fixed;left:12px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:42;border:2px solid #fff9dd;border-radius:22px;padding:0 15px;height:44px;background:#254e46;color:#fff9dd;font:700 14px system-ui;touch-action:manipulation';
+    stageButton.onclick=()=>{phase=phase%3+1;select(count);};
+    document.body.appendChild(stageButton);
+  }
   const times=new Float32Array(4096);
   let count=0,last=0,start=0,frames=0,draws=0,tris=0,walking=false,finished=false;
   let depthCalls=0,depthTris=0,passes=0;
@@ -299,6 +312,23 @@ function villageBuild(plan,scene,m,blocks,asset){
       model.root.visible=i<n;
       if(i<n) blocks.push(...walls);
     });
+    if(preview){
+      const state=settlementPreview(phase),pieces=settlementPlan(state,count);
+      if(street) street.dispose();
+      street=settlementBuild(scene,at,plan.lots,pieces);
+      blocks.push(...street.blocks);
+      flags.visible=count>=2 && state.commons.market;
+      for(const [i,{model,frontage}] of models.entries()) if(model.garden){
+        model.garden.visible=pieces.some(a=>a.lot===i && a.part==='garden');
+        if(model.garden.visible) blocks.push(...frontage);
+      }
+      profile.bytes=villageBytes(models,instances);
+      for(const mesh of [flags,street.mesh]) if(mesh){
+        for(const a of Object.values(mesh.geometry.attributes)) profile.bytes+=a.array.byteLength;
+      }
+      stageButton.textContent=phase+' / 3  ·  '+['Nystart','Grannar','Torgdag'][phase-1]+'  ›';
+      stageButton.setAttribute('aria-label','Byt bystadium');
+    }
     buttons.forEach((b,i)=>{
       const active=keys[i]===n;
       b.setAttribute('aria-pressed',String(active));b.style.background=active?'#ffcd61':'transparent';b.style.color=active?'#432b18':'#fff8df';
@@ -324,7 +354,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;
       if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
-      if(h.blooms) { h.bedSnow.visible=season==='winter'; h.blooms.visible=!h.bedSnow.visible; }
+      if(h.blooms) { h.bedSnow.visible=h.garden.visible && season==='winter'; h.blooms.visible=h.garden.visible && !h.bedSnow.visible; }
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
     shadow.sync(simple && automatic);
@@ -353,5 +383,5 @@ function villageBuild(plan,scene,m,blocks,asset){
     else if(walking && frames%30===0) report(now,false);
   }
   select(plan.count);
-  return {select,models,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
+  return {select,models,stageButton,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
 }
