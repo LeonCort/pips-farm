@@ -133,6 +133,11 @@ const {scene,house}=window.__farmTest.cottage;
 assert.deepEqual(islandFinishAudit(scene).gaps,[]);
 assert.equal(house.cap.visible,false);
 assert.equal(fpsCap,60);
+let intercepted=0;
+for(const type of ['pointerdown','pointermove','pointerup']){
+ wrap.captured[type]({type,pointerId:1,clientX:intercepted*30,clientY:100,stopImmediatePropagation(){intercepted++;}});
+}
+assert.equal(intercepted,3);
 console.log('Cottage preview passed',requestedLevel);
 ` : process.argv[3]==='northwest' ? `
 const lab=window.__farmTest.terrain,foot=pip.position,m=lab.meadow;

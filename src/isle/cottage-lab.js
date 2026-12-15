@@ -39,12 +39,12 @@ function cottageLab(params){
     b.onclick=action;bar.appendChild(b);return b;
   }
   let night=params.get('time')==='night',weather=params.has('snow')?2:params.has('rain')?1:0,open=false;
-  let yaw=.56,pitch=.36,distance=11.6,pointer=null;
+  let yaw=.56,pitch=.36,distance=12.8,pointer=null;
   const nightBtn=button('Natt','M26 21A12 12 0 0 1 11 5A12 12 0 1 0 26 21Z',()=>{night=!night;apply();});
   const rainBtn=button('Regn','M16 4Q6 16 8 21A8.5 8.5 0 0 0 24 21Q26 16 16 4Z',()=>{weather=weather===1?0:1;apply();});
   const snowBtn=button('Snö','M16 3V29M5 10L27 22M5 22L27 10M12 6L16 10L20 6M12 26L16 22L20 26',()=>{weather=weather===2?0:2;apply();});
   const doorBtn=button('Öppna dörren','M5 27H27M8 27V5H24V27M19 16H20',()=>{open=!open;apply();});
-  button('Zooma','M22 14A9 9 0 1 1 4 14A9 9 0 1 1 22 14M20 21L27 28M9 14H17M13 10V18',()=>{distance=distance>10?8:11.6;});
+  button('Zooma','M22 14A9 9 0 1 1 4 14A9 9 0 1 1 22 14M20 21L27 28M9 14H17M13 10V18',()=>{distance=distance>10?8:12.8;});
   function apply(){
     [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
     const wetRoof=weather===1,frost=weather===2;
@@ -61,23 +61,30 @@ function cottageLab(params){
     if(lamp) lamp.intensity=night?2.45:0;
   }
   apply();
-  canvas.addEventListener('pointerdown',e=>{
-    canvas.setPointerCapture(e.pointerId);pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
-  });
-  canvas.addEventListener('pointermove',e=>{
+  // Capture before the campaign walking listener takes ownership of the drag.
+  function orbit(e){
+    e.stopImmediatePropagation();
+    if(e.type==='pointerdown' && !pointer){
+      wrap.setPointerCapture(e.pointerId);
+      pointer={id:e.pointerId,x:e.clientX,y:e.clientY,yaw,pitch};
+    }
     if(!pointer || e.pointerId!==pointer.id) return;
-    yaw=pointer.yaw+(pointer.x-e.clientX)*.009;
-    pitch=clamp(pointer.pitch+(e.clientY-pointer.y)*.005,.13,1.35);
-  });
-  canvas.addEventListener('lostpointercapture',()=>{pointer=null;});
+    if(e.type==='pointermove'){
+      yaw=pointer.yaw+(pointer.x-e.clientX)*.009;
+      pitch=clamp(pointer.pitch+(e.clientY-pointer.y)*.005,.13,1.35);
+    }else if(e.type!=='pointerdown') pointer=null;
+  }
+  for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
+    wrap.addEventListener(name,orbit,true);
+  window.addEventListener('blur',()=>{pointer=null;});
   let last=0;
   function frame(now){
     requestAnimationFrame(frame);
     if(now-last<1000/fpsCap-.6)return;
     const dt=Math.min(.06,(now-last)/1000);last=now;
-    const d=distance*Math.max(1,.95/aspect);
-    cam.position.set(d*Math.sin(yaw)*Math.cos(pitch),2.13+d*Math.sin(pitch),d*Math.cos(yaw)*Math.cos(pitch));
-    cam.lookAt(0,2.13,0);
+    const d=distance*Math.max(1,1/aspect);
+    cam.position.set(d*Math.sin(yaw)*Math.cos(pitch),1.99+d*Math.sin(pitch),d*Math.cos(yaw)*Math.cos(pitch));
+    cam.lookAt(0,1.99,0);
     house.leaf.rotation.y+=((open?-1.35:0)-house.leaf.rotation.y)*(reduced?1:1-Math.exp(-9*dt));
     if(shower.visible){
       const snow=weather===2;
