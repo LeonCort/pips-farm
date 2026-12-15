@@ -1,19 +1,33 @@
 // Phase C, Leon 2026-12-15. Assemble local-space parts, then batch by motion.
 // Facades use +Z outwards. All dimensions in metres, origin under the ridge.
-function cottageKit(){
+function cottageKit(lod){
+  const compact=[];
   const shell=[],door=[],glass=[],snow=[],root=new T.Group();
   let seed=410,turn=0,depth=0;
-  function put(g,c,k,x,y,z,list=shell){
+  function put(g,c,k,x,y,z,list=shell,simplify){
     const tint=tone(c,++seed,.42);
-    g=fac(g,()=>tint).translate(x,y,z+depth);
-    if(turn) g.rotateY(turn);
-    list.push(g);islandTag(list,list.length-1,k);
+    function place(src,target){
+      const part=fac(src,()=>tint).translate(x,y,z+depth);
+      if(turn) part.rotateY(turn);
+      target.push(part);islandTag(target,target.length-1,k);
+      return part;
+    }
+    const part=place(g,list);
+    if(lod && list===shell){
+      if(simplify) place(simplify(),compact);
+      else compact.push(part);
+    }
   }
   function block(x,y,z,w,h,d,c,k='wood',angle=0,list=shell){
-    put(box(w,h,d).rotateZ(angle),c,k,x,y,z,list);
+    // Small trim sits against a solid facade. At distance its painted
+    // front carries the pattern, while posts and lintels retain depth.
+    const flat=depth && d<=.16 && (w<.16 || h<.16);
+    put(box(w,h,d).rotateZ(angle),c,k,x,y,z,list,
+      flat?()=>new T.PlaneGeometry(w,h).rotateZ(angle).translate(0,0,d/2):undefined);
   }
   function oval(x,y,z,w,h,d,c,k,list=shell){
-    put(ico(1,0,seed,.065).scale(w,h,d),c,k,x,y,z,list);
+    put(ico(1,0,seed,.065).scale(w,h,d),c,k,x,y,z,list,
+      ()=>new T.OctahedronGeometry(1).scale(w,h,d));
   }
   function beam(x,y,u,v,z,w,d,c,k='wood'){
     block((x+u)/2,(y+v)/2,z,Math.hypot(u-x,v-y)+.025,w,d,c,k,Math.atan2(v-y,u-x));
@@ -29,7 +43,20 @@ function cottageKit(){
     lit.userData={...m.userData};panes.material=lit;
     const cap=islandMix(snow,'snow',root);
     cap.visible=false;
-    return {root,leaf,lit,cap,fixed};
+    // Append closed door and unlit windows to the distant shell. At dusk
+    // trim the glass tail and draw the original illuminated panes separately.
+    let distant=null,opaque=0;
+    if(lod){
+      for(const part of door){
+        const copy=part.clone().translate(-.492,1.375,1.66);
+        copy.userData.coat=part.userData.coat;
+        compact.push(copy);
+      }
+      opaque=compact.reduce((sum,g)=>sum+g.attributes.position.count,0);
+      distant=islandMix(compact.concat(glass),'wood',root);
+      distant.visible=false;
+    }
+    return {root,leaf,lit,cap,fixed,panes,distant,opaque};
   }
   return {put,block,oval,beam,wall,door,glass,snow,finish};
 }
@@ -85,7 +112,15 @@ function cottageRoof(kit,paint){
         const g=box(len+.093,.087,w-.008,1,1,3),p=g.attributes.position;
         for(let n=0;n<p.count;n++) if(s*p.getX(n)>0 && Math.abs(p.getZ(n))>w*.4)
           p.setX(n,p.getX(n)-s*.058);
-        put(g.rotateZ(angle-s*.095),c,'shingle',x,h+.17+lift,z);
+        // Preserve each tile's tint, slope and stagger. At distance only
+        // the top, downhill lip and exposed verge need faces.
+        put(g.rotateZ(angle-s*.095),c,'shingle',x,h+.17+lift,z,undefined,()=>{
+          const tile=box(len+.093,.087,w-.008);
+          const faces=Array.from(tile.index.array);
+          const face=i=>faces.slice(i*6,i*6+6);
+          tile.setIndex([...face(2),...face(s>0?0:1),...(left===0?face(5):[]),...(right===cols?face(4):[])]);
+          return tile.rotateZ(angle-s*.095);
+        });
       }
       block(x,h+.36,0,len+.075,.16,4.42,'#e5f4ff','snow',angle,snow);
     }
@@ -94,7 +129,7 @@ function cottageRoof(kit,paint){
   }
   for(let j=-5;j<=5;j++){
     const y=4.76+.003*j*j;
-    put(cyl(.17,.18,.43,10).rotateX(Math.PI/2),'#ac4721','ceramic',0,y,j*.405);
+    put(cyl(.17,.18,.43,10).rotateX(Math.PI/2),'#ac4721','ceramic',0,y,j*.405,undefined,()=>new T.CylinderGeometry(.17,.18,.43,6,1,Math.abs(j)<5).rotateX(Math.PI/2));
   }
   for(let i=0;i<7;i++) block(1.26,3.54+i*.19,-.81,.59,.185,.64,i%2?'#ac5339':'#c56b45','clay');
   block(1.26,4.86,-.81,.76,.16,.79,'#71392c','stone');
@@ -102,8 +137,8 @@ function cottageRoof(kit,paint){
   block(1.26,5,-.81,.79,.13,.81,'#f3f9ff','snow',0,snow);
 }
 
-function cottageBuild(at,paint=0){
-  const kit=cottageKit(),{put,block,oval,beam,wall,door,glass}=kit;
+function cottageBuild(at,paint=0,lod=false){
+  const kit=cottageKit(lod),{put,block,oval,beam,wall,door,glass}=kit;
   const dark='#643322', oak='#8d4929', plaster='#ffe4ad';
   for(let i=0;i<4;i++){
     const a=i*Math.PI/2, z=i%2?2:1.6, half=i%2?1.6:2;
@@ -113,7 +148,12 @@ function cottageBuild(at,paint=0){
         const x=-half+width*(j+.5);
         const base=at(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a))-.12;
         const rock=jit(box(width-.012,.45-base,.34,2,2,2),.034,j+28);
-        put(rock,['#938777','#b2a18c','#817a77'][j%3],'stone',x,(base+.45)/2,-.048);
+        put(rock,['#938777','#b2a18c','#817a77'][j%3],'stone',x,(base+.45)/2,-.048,undefined,()=>{
+          const stone=jit(box(width-.012,.45-base,.34),.034,j+28);
+          // Keep the outside, ends and top. The terrace covers the base.
+          const faces=Array.from(stone.index.array);
+          return stone.setIndex(faces.slice(0,18).concat(faces.slice(24,30)));
+        });
         if(!gfxLow && j%3!==1) oval(x,base+.15,.138,.26,.13,.14,'#738e39','moss');
       }
       block(0,.49,0,half*2+.18,.15,.2,dark);
@@ -134,7 +174,7 @@ function cottageBuild(at,paint=0){
           beam(s*.82,2.59,s*1.57,3.05,.014,.1,.14,oak);
           cottageWindow(kit,s*1.21,1.48,!i);
         }
-        put(cyl(.44,.44,.17,24).rotateX(Math.PI/2),dark,'wood',0,3.34,.04);
+        put(cyl(.44,.44,.17,24).rotateX(Math.PI/2),dark,'wood',0,3.34,.04,undefined,()=>cyl(.44,.44,.17,12).rotateX(Math.PI/2));
         put(cyl(.345,.345,.04,24).rotateX(Math.PI/2),'#83b1c0','glass',0,3.34,.14,glass);
         for(const r of [0,Math.PI/2]) block(0,3.34,.18,.71,.054,.06,'#df9f60','wood',r);
       } else cottageWindow(kit,0,1.48,true);

@@ -830,6 +830,8 @@ function terrainLab() {
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
   if(district){
+    const toggleDetail=district.detail.onclick;
+    district.detail.onclick=()=>{stopTour();goal.copy(p);toggleDetail();};
     district.buttons.forEach((b,i)=>b.onclick=()=>{
       held.clear();pointer=null;home();pressed(play,false);district.select(district.keys[i]);
     });
@@ -1381,7 +1383,7 @@ function terrainLab() {
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
-      if(district) district.frame(darkness);
+      if(district) district.frame(darkness,p,wide);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
     if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');

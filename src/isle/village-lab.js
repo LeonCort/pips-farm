@@ -81,7 +81,7 @@ function villageBuild(plan,scene,m,blocks){
   const keep=blocks.length;
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
-    const model=cottageBuild((u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale,h.paint);
+    const model=cottageBuild((u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];
@@ -106,6 +106,16 @@ function villageBuild(plan,scene,m,blocks){
     b.style.cssText='border:0;border-radius:50%;width:44px;height:44px;font:800 17px system-ui;touch-action:manipulation';
     controls.appendChild(b);buttons.push(b);
   }
+  const detail=document.createElement('button');
+  let automatic=new URLSearchParams(location.search).get('lod')!=='0';
+  detail.style.cssText='border:0;border-radius:22px;padding:0 10px;background:#fff8df;color:#432b18;font:700 14px system-ui;touch-action:manipulation';
+  function label(){
+    detail.textContent=automatic?'Auto':'Full';
+    detail.setAttribute('aria-label','Automatisk detaljnivå');
+    detail.setAttribute('aria-pressed',String(automatic));
+  }
+  label();controls.appendChild(detail);
+  detail.onclick=()=>{automatic=!automatic;label();reset();};
   const times=new Float32Array(4096);
   let count=0,last=0,start=0,frames=0,draws=0,tris=0,walking=false,finished=false;
   function reset(){
@@ -123,9 +133,18 @@ function villageBuild(plan,scene,m,blocks){
     });
     reset();
   }
-  function frame(night){
+  function frame(night,p=pip.position,overview=false){
     for(let i=0;i<count;i++){
       const h=models[i].model;
+      // Keep full geometry around Pip. A one-metre band prevents
+      // repeated swaps when turning around near the boundary.
+      const dx=p.x-h.root.position.x,dz=p.z-h.root.position.z;
+      const radius=h.distant.visible?6:7;
+      const far=automatic && (overview || dx*dx+dz*dz>radius*radius);
+      h.distant.visible=far;
+      h.fixed.visible=h.leaf.visible=!far;
+      h.panes.visible=!far || night>0;
+      if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
   }
@@ -146,5 +165,5 @@ function villageBuild(plan,scene,m,blocks){
     else if(walking && frames%30===0) report(now,false);
   }
   select(plan.count);
-  return {select,models,buttons,keys,frame,measure,reset,out};
+  return {select,models,buttons,keys,detail,frame,measure,reset,out};
 }

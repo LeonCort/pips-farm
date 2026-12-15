@@ -131,6 +131,31 @@ const src = fs
 const test = process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
 assert.equal(d.models.length,12);
+const sample=d.models[0].model;
+const verts=o=>o.geometry.attributes.position.count;
+const full=verts(sample.fixed)+verts(sample.leaf)+verts(sample.panes);
+console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
+assert(verts(sample.distant)<full*.6);
+assert.equal(verts(sample.distant)-sample.opaque,verts(sample.panes));
+const probe=(x,night=0)=>d.frame(night,sample.root.position.clone().add(new T.Vector3(x,0,0)));
+probe(9);
+assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
+probe(6.5,1);
+assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
+probe(6);
+assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
+probe(6.5);
+assert(!sample.distant.visible);
+probe(8);
+assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
+d.detail.onclick();probe(12);assert(!sample.distant.visible);
+d.detail.onclick();probe(12);assert(sample.distant.visible);
+d.frame(0,pip.position,true);
+assert(d.models.every(h=>h.model.distant.visible));
+for(const h of d.models){
+ d.frame(0,h.model.root.position);
+ assert(h.model.fixed.visible && !h.model.distant.visible);
+}
 const preset=location.search.includes('follow')?CURVE_ALT:{pitch:23,dist:10.65,ahead:1.55};
 const rad=preset.pitch*Math.PI/180;
 function checkVillageCamera(){
