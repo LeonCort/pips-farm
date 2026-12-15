@@ -209,6 +209,26 @@ function villageInstances(scene,models){
 
 // Count backing stores once, including instance matrices. Excludes texture,
 // JS object and driver allocation overhead. Both LODs are resident.
+// Compress shared static attributes once, after shaping and tinting. Preserve
+// floating-point UVs, positions and any colours with HDR highlights.
+function villagePack(models){
+  const packed=new Map();
+  for(const {model} of models) model.root.traverse(o=>{
+    if(!o.isMesh)return;
+    for(const name of ['normal','coat','color']){
+      const a=o.geometry.attributes[name];
+      if(!a || !(a.array instanceof Float32Array))continue;
+      if(!packed.has(a)){
+        const n=name==='normal',id=name==='coat',scale=n?127:id?1:255;
+        const valid=a.array.every(v=>id?Number.isInteger(v)&&v>=0&&v<=255:v>=(n?-1:0)&&v<=1);
+        const Type=n?Int8Array:Uint8Array;
+        packed.set(a,valid?new T.BufferAttribute(Type.from(a.array,v=>Math.round(v*scale)),a.itemSize,!id):a);
+      }
+      o.geometry.setAttribute(name,packed.get(a));
+    }
+  });
+}
+
 function villageBytes(models,instances){
   const buffers=new Set();
   for(const {model} of models) model.root.traverse(o=>{
@@ -272,13 +292,16 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   const flags=preview?islandMix(pennants,'cloth',scene):null;
   const started=performance.now(),shared=!!asset || params.get('share')!=='0';
   let library=asset?rowanLibrary(asset.parts):shared?cottageLibrary():null;
+  const bakery=plan.study && preview && phase===3 && asset.bakery;
+  const compareShop=plan.study && preview && phase===3 && params.has('bakery');
   const keep=blocks.length;
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
     const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
     const garden=!!asset?.parts.garden && !models.length && params.get('garden')!=='0';
     const finish=preview && models.length<2?[4,0][models.length]:h.paint;
-    const model=shared?library.place(floor,finish,garden):cottageBuild(floor,h.paint,true);
+    const shop=!!bakery && models.length===1;
+    const model=shop?rowanLibrary(bakery).place(floor,2):shared?library.place(floor,finish,garden):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     const walls=[];
@@ -296,11 +319,18 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
       const a=x+c*u+s*v,b=z+c*v-s*u;
       m.anchors.push([a,b,at(a,b)]);
     }
-    models.push({model,walls,frontage});
+    if(shop){
+      // The service window projects south and east. Keep the centre steps open.
+      for(const u of [1.25,2.07,2.89,3.32]) for(const v of [.55,1.31,2.08,2.57])
+        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
+      walls.push([x+scale*(-1.33*c+2.01*s),z+scale*(2.01*c+1.33*s),.72]);
+    }
+    models.push({model,walls,frontage,shop});
   }
+  if(compareShop) villagePack(models);
   const instances=shared && !gfxLow?villageInstances(scene,models):null;
   const transfer=asset?'GLB '+Math.round(asset.load)+' + '+Math.round(asset.decode)+' ms':'';
-  const profile={ms:performance.now()-started,bytes:villageBytes(models,instances),shapes:shared?library.shapes:models.length};
+  const profile={ms:performance.now()-started,bytes:villageBytes(models,instances),shapes:shared?library.shapes+Number(!!bakery):models.length};
   library=null; // Release the construction templates and temporary tint ranges.
   m.points=plan.route.map(([x,z])=>new T.Vector3(x,at(x,z),z));
   const controls=document.createElement('div'),out=document.createElement('output');
@@ -357,7 +387,11 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   if(stageButton){
     stageButton.type='button';
     stageButton.style.cssText='display:block!important;position:fixed;left:12px;bottom:calc(132px + env(safe-area-inset-bottom));z-index:42;border:2px solid #fff9dd;border-radius:22px;padding:0 15px;height:44px;background:#254e46;color:#fff9dd;font:700 14px system-ui;touch-action:manipulation';
-    stageButton.onclick=()=>{phase=phase%3+1;select(count);};
+    stageButton.onclick=compareShop?()=>{
+      const url=new URL(location.href);
+      url.searchParams.set('bakery',bakery?'0':'1');
+      location.assign(url.href);
+    }:()=>{phase=phase%3+1;select(count);};
     document.body.appendChild(stageButton);
   }
   const times=new Float32Array(4096);
@@ -373,7 +407,9 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
       if(i<n) blocks.push(...walls);
     });
     if(preview){
-      const state=settlementPreview(phase),pieces=settlementPlan(state,count);
+      const state=settlementPreview(phase);
+      // The oven and serving counter are part of the building in this version.
+      const pieces=settlementPlan(state,count).filter(p=>!bakery || p.lot!==1);
       if(street) street.dispose();
       street=settlementBuild(scene,at,plan.lots,pieces);
       blocks.push(...street.blocks);
@@ -388,6 +424,10 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
       }
       stageButton.textContent=phase+' / 3  ·  '+['Nystart','Grannar','Torgdag'][phase-1]+'  ›';
       stageButton.setAttribute('aria-label','Byt bystadium');
+      if(compareShop){
+        stageButton.textContent=bakery?'Visa gamla huset':'Visa bageriet';
+        stageButton.setAttribute('aria-label',stageButton.textContent);
+      }
     }
     buttons.forEach((b,i)=>{
       const active=keys[i]===n;
@@ -409,7 +449,8 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
       const far=automatic && (overview || (!ultra && dx*dx/(width*width)+dz*dz/(depth*depth)>1));
       // Keep the original shadow budget independent of the visible mesh.
       const radius=models[i].proxy?6:7;
-      models[i].proxy=overview || dx*dx+dz*dz>radius*radius;
+      // The Hazel proxy has no cross gable. Use the actual shop silhouette.
+      models[i].proxy=!models[i].shop && (overview || dx*dx+dz*dz>radius*radius);
       h.distant.visible=far;
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;

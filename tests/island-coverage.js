@@ -119,6 +119,8 @@ const C = {
 C.window = C;
 if(process.argv[3]==='district'){
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
+ const shop=fs.readFileSync(__dirname+'/../assets/isle/bakehouse.glb');
+ C.shopBytes=shop.buffer.slice(shop.byteOffset,shop.byteOffset+shop.byteLength);
  C.hazelTile=new Uint8Array(fs.readFileSync(__dirname+'/../assets/isle/hazel-relief.bin'));
  C.hazelBytes=hazel.buffer.slice(hazel.byteOffset,hazel.byteOffset+hazel.byteLength);
  const bytes=fs.readFileSync(__dirname+'/../assets/isle/rowan.glb');
@@ -268,11 +270,33 @@ demo.select(0);assert.equal(townBlocks.length,4);
 demo.select(1);demo.frame(0);assert(!demo.models[1].model.root.visible);
 // All six walks must connect the rotated steps to the street, including market day.
 assert(!villagePlan(new URLSearchParams('village=12&angles=B')).study);
-for(const letter of 'ABCD'){
+const breadShop=rowanGeometry(shopBytes,true,gfxLow?null:hazelTile);
+for(const shop of [false,true])for(const letter of 'ABCD'){
   const params=new URLSearchParams('village=6&angles='+letter+'&settlement=1');
+  if(shop){params.set('settlement','3');params.set('bakery','1');}
   const plan=villagePlan(params),blockers=[],viewScene=new T.Scene();
   assert.equal(plan.lots.length,6);
-  const study=villageBuild(plan,viewScene,{field:m.field,anchors:[]},blockers,{parts:detailed,load:0,decode:0},params);
+  const study=villageBuild(plan,viewScene,{field:m.field,anchors:[]},blockers,{parts:detailed,bakery:shop?breadShop:null,load:0,decode:0},params);
+  if(shop){
+    assert(study.models[1].shop);
+    assert(study.models[1].model.fixed.geometry.index===breadShop.fixed.index);
+    const bakeryModel=study.models[1].model;
+    bakeryModel.root.updateMatrixWorld(true);
+    const reserved=new T.Box3(),pt=new T.Vector3();
+    bakeryModel.root.traverse(o=>{
+      if(!o.isMesh)return;
+      const pos=o.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++)reserved.expandByPoint(pt.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld));
+    });
+    console.log('Bakehouse',letter,study.profile.bytes,reserved.min.toArray(),reserved.max.toArray());
+    assert(study.profile.bytes<=10*1024*1024);
+    assert(reserved.max.z<17.4 && reserved.max.z-reserved.min.z<8 && reserved.max.x-reserved.min.x<8);
+    for(const block of blockers){
+      if(study.models[1].walls.includes(block))continue;
+      const [x,z,r]=block;
+      assert(reserved.distanceToPoint(pt.set(x,reserved.min.y,z))>r,'reserved bakery space crossed by '+[x,z]);
+    }
+  }
   for(let stage=1;stage<=3;stage++){
     study.frame(0);
     for(const [k,line] of [...plan.walks,plan.route].entries()){
@@ -290,6 +314,7 @@ for(const letter of 'ABCD'){
       }
     }
     assert.deepEqual(islandFinishAudit(viewScene).gaps,[]);
+    if(shop){assert(!study.models[1].proxy);break;}
     study.stageButton.onclick();
   }
 }

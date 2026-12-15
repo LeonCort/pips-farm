@@ -772,6 +772,8 @@ function terrainLab(asset) {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       if(district) pip.rotation.y=Math.PI;
+      if(district && world.village.study && params.get('start')==='bakery')
+        p.set(4.3,at(4.3,22.4),22.4);
       if(houseTest){
         const {x,z}=world.lot;
         p.set(x+1.5,at(x+1.5,z+3.45),z+3.45);pip.rotation.y=Math.PI;

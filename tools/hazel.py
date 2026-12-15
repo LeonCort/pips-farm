@@ -614,12 +614,14 @@ def patina(kind,p,normal,occlusion):
 
 def bake(objects):
     for name in ('fixed','distant','leaf')+extras:
+        if name not in objects: continue
         grain_uv(objects[name].data)
     for key,axes in pivots.items():
         objects[key]['shutters']=json.dumps(axes)
     # Local vertex occlusion stays fixed while direct sun moves in the game.
     # Measure each LOD separately. Exclude moving leaf, glass and seasonal snow.
     for name in ('fixed','distant','garden','blooms'):
+        if name not in objects: continue
         mesh=objects[name].data
         mesh.update()
         tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],[p.vertices[:] for p in mesh.polygons])
@@ -650,4 +652,5 @@ def bake(objects):
             c.color=tuple(min(1,value*shade*tint) for value,tint in zip(c.color[:3],stain))+(1,)
 
 
-kit.export(sys.modules[__name__],'Hazel',bake)
+if __name__=='__main__':
+    kit.export(sys.modules[__name__],'Hazel',bake)

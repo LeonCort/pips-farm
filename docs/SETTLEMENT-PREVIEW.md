@@ -33,3 +33,11 @@ Use isle.html?terrain=northwest&quality=ultra&village=6&model=hazel&settlement=3
 | D | 8–16° | Hand-set offsets and curving doorstep paths |
 
 All four use the same six houses around one market and the same camera. This is a visual study of a bespoke square. The layouts do not enforce the proposed 12 × 8 m campaign parcels. The existing Hazel garden follows the building, while the well, lights and noticeboard stay in place. The district test checks the rotated entrances and the tour against lab blockers at each settlement stage. No placement choices are persisted.
+
+## Bakehouse study
+
+Use isle.html?terrain=northwest&quality=ultra&village=6&angles=D&model=hazel&settlement=3&bakery=1&start=bakery&nolog=1. The lower-left button reloads the same view with bakery=0 for the original frontage. Omit start for the square, or omit bakery for the usual three-stage demo. This is a market-day art comparison, independent of the resident roster, campaign placement and saves.
+
+Run Blender in background mode with --factory-startup --python-exit-code 1 --python tools/bakehouse.py to rebuild assets/isle/bakehouse.glb and build/Bakehouse.blend. The shop shares Hazel's framing, rear walls, door, roof construction, grain and baked contact shading. It has a dedicated oven wall, projecting shop gable and display, snow, distant mesh and night glazing. The shop uses its own mesh for shadows. Both comparison views pack static normals, finish IDs and in-range colours after tinting.
+
+The district test measures all shop vertices, including distant and winter meshes, against the street centre and the other lab blockers at all four orientations. The bounds check is a guard for this scene. Separately validate garden access, terrain, neighbouring parcels and any future site-specific landmarks before offering an orientation in the campaign.

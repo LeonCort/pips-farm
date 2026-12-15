@@ -237,15 +237,19 @@ async function rowanPreview(model){
       if(!response.ok) throw Error(file+' HTTP '+response.status);
       return response.arrayBuffer();
     }
-    const [data,relief]=await Promise.all([
+    const query=new URLSearchParams(location.search);
+    const bakery=forest && query.get('bakery')==='1' && query.get('settlement')==='3' &&
+      terrainMode==='northwest' && villagePlan(query)?.study;
+    const [data,relief,shop]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
         return new Uint8Array(buffer);
-      }).catch(error=>{console.warn(error);return null;}):null
+      }).catch(error=>{console.warn(error);return null;}):null,
+      bakery?binary('bakehouse.glb'):null
     ]);
     const loaded=performance.now();
-    asset={parts:rowanGeometry(data,forest,relief),load:loaded-start,decode:performance.now()-loaded};
+    asset={parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');
