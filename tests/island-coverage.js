@@ -135,7 +135,7 @@ const sample=d.models[0].model;
 const verts=o=>o.geometry.attributes.position.count;
 const full=verts(sample.fixed)+verts(sample.leaf)+verts(sample.panes);
 console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
-assert(verts(sample.distant)<full*.6);
+assert(verts(sample.distant)<full*(requestedLevel==='low'?.65:.42));
 assert.equal(verts(sample.distant)-sample.opaque,verts(sample.panes));
 const probe=(x,night=0)=>d.frame(night,sample.root.position.clone().add(new T.Vector3(x,0,0)));
 probe(9);

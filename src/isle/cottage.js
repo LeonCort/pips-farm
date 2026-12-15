@@ -27,7 +27,7 @@ function cottageKit(lod){
   }
   function oval(x,y,z,w,h,d,c,k,list=shell){
     put(ico(1,0,seed,.065).scale(w,h,d),c,k,x,y,z,list,
-      ()=>new T.OctahedronGeometry(1).scale(w,h,d));
+      k==='moss'?()=>new T.OctahedronGeometry(1).scale(w,h,d):undefined);
   }
   function beam(x,y,u,v,z,w,d,c,k='wood'){
     block((x+u)/2,(y+v)/2,z,Math.hypot(u-x,v-y)+.025,w,d,c,k,Math.atan2(v-y,u-x));
@@ -118,7 +118,9 @@ function cottageRoof(kit,paint){
           const tile=box(len+.093,.087,w-.008);
           const faces=Array.from(tile.index.array);
           const face=i=>faces.slice(i*6,i*6+6);
-          tile.setIndex([...face(2),...face(s>0?0:1),...(left===0?face(5):[]),...(right===cols?face(4):[])]);
+          // Keep the underside and uphill face at both gables so the
+          // lifted edge remains solid when viewed from the street.
+          if(left!==0 && right!==cols) tile.setIndex([...face(2),...face(s>0?0:1)]);
           return tile.rotateZ(angle-s*.095);
         });
       }
