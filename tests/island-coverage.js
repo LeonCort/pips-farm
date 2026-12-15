@@ -118,6 +118,8 @@ const C = {
 };
 C.window = C;
 if(process.argv[3]==='district'){
+ const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
+ C.hazelBytes=hazel.buffer.slice(hazel.byteOffset,hazel.byteOffset+hazel.byteLength);
  const bytes=fs.readFileSync(__dirname+'/../assets/isle/rowan.glb');
  C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }
@@ -149,7 +151,15 @@ assert(near<=13500 && triangles('distant')<near*.55);
 assert.equal(parts.opaque+parts.panes.index.count,parts.distant.index.count);
 // A top-only tile leaves a dark slot below its nose at the gameplay angle.
 // Check outward-facing vertical shingle edges on both slopes of every course.
-for(const mesh of [row.fixed,row.distant]){
+const forest=rowanLibrary(rowanGeometry(hazelBytes,true));
+const hazel=forest.place(()=>0,0),tinted=forest.place(()=>0,1);
+assert.deepEqual(islandFinishAudit(hazel.root).gaps,[]);
+assert(hazel.leaf.position.distanceTo(row.leaf.position)<1e-5);
+assert.equal(hazel.fixed.geometry.attributes.position,tinted.fixed.geometry.attributes.position);
+assert.notDeepEqual(hazel.fixed.geometry.attributes.color.array,tinted.fixed.geometry.attributes.color.array);
+assert(['fixed','leaf','panes'].reduce((sum,k)=>sum+hazel[k].geometry.index.count/3,0)<=25000);
+assert(hazel.distant.geometry.index.count/3<=7000);
+for(const mesh of [row.fixed,row.distant,hazel.fixed,hazel.distant]){
   const {position:p,normal:n,coat}=mesh.geometry.attributes;
   const lips=new Set();
   for(let i=0;i<p.count;i++){

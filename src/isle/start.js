@@ -4,7 +4,7 @@ function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
-    if(review.get('model')==='rowan' && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview();
+    if(['rowan','hazel'].includes(review.get('model')) && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview(review.get('model'));
     else terrainLab();
     return; }
   // Start Island at the review settings, respecting saved tablet preferences

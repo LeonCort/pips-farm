@@ -1,6 +1,6 @@
 // Only the opt-in lab fetches this file. This reads the five fixed meshes
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
-function rowanGeometry(buffer){
+function rowanGeometry(buffer,forest=false){
   const view=new DataView(buffer);
   const u32=i=>view.getUint32(i,true);
   const check=ok=>{if(!ok) throw Error('Invalid Rowan GLB');};
@@ -17,7 +17,7 @@ function rowanGeometry(buffer){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={},names=['fixed','distant','panes','cap','leaf'];
+  const parts={forest},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     check(names.includes(node.name) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
@@ -74,6 +74,13 @@ function rowanLibrary(parts){
     if(!colors.has(id)){
       const a=parts[key].attributes,c=a.color.clone();
       for(let i=0;i<c.count;i++) if(a.coat.getX(i)===islandFinishIds.indexOf('shingle')){
+        if(parts.forest){
+          // Keep the baked contact shading while varying local wood stains.
+          const stains=[[.52,.40,.32],[.27,.46,.48],[.66,.35,.27],[.32,.37,.45],[.42,.44,.28]];
+          const [r,g,b]=stains[paint];
+          c.setXYZ(i,r*a.color.getX(i),g*a.color.getY(i),b*a.color.getZ(i));
+          continue;
+        }
         const shade=Math.round((a.color.getX(i)*255-187)/12);
         const tint=new T.Color(cottageTiles[paint][[4,0,2,1,3][clamp(shade,0,4)]]);
         c.setXYZ(i,tint.r,tint.g,tint.b);
@@ -121,14 +128,15 @@ function rowanLibrary(parts){
   return {place,get shapes(){return shapes.size;}};
 }
 
-async function rowanPreview(){
+async function rowanPreview(model){
+  const forest=model==='hazel';
   const start=performance.now();
   let asset;
   try {
-    const response=await fetch('assets/isle/rowan.glb');
+    const response=await fetch(forest?'assets/isle/hazel.glb':'assets/isle/rowan.glb');
     if(!response.ok) throw Error('Rowan HTTP '+response.status);
     const data=await response.arrayBuffer(),loaded=performance.now();
-    asset={parts:rowanGeometry(data),load:loaded-start,decode:performance.now()-loaded};
+    asset={parts:rowanGeometry(data,forest),load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');

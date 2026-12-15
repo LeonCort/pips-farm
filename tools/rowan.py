@@ -244,7 +244,7 @@ def roof():
     plank(1.34,4.932,-.81,.472,.022,.469,'312227','stone')
 
 
-def emit(name):
+def emit(name,design):
     global vertices,polygons,colors,finishes,turn,depth,part,far
     vertices,polygons,colors,finishes=[],[],[],[]
     random.seed(117)
@@ -254,12 +254,12 @@ def emit(name):
     if part in ('fixed','distant','panes'):
         for i in range(4):
             turn,depth=i*pi/2,1.6 if i%2==0 else 2
-            facade(i)
+            design.facade(i)
         turn=depth=0
-    if part in ('fixed','distant','cap'): roof()
+    if part in ('fixed','distant','cap'): design.roof()
     if part in ('leaf','distant'):
         n=len(vertices)
-        door()
+        design.door()
         if far:
             x,y,z=hinge
             vertices[n:]=[(u+x,v-z,w+y) for u,v,w in vertices[n:]]
@@ -284,21 +284,29 @@ def emit(name):
     return obj
 
 
-objects={k:emit(k) for k in ('fixed','panes','leaf','distant','cap')}
-target=root/'assets/isle/rowan.glb'
-bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_yup=True,export_extras=True,
-                          export_attributes=True,export_vertex_color='ACTIVE',
-                          export_active_vertex_color_when_no_material=True)
-for k in ('distant','cap'):
-    objects[k].hide_set(True)
-    objects[k].hide_render=True
-for area in bpy.context.screen.areas:
-    if area.type=='VIEW_3D':
-        space=area.spaces.active
-        space.shading.color_type='VERTEX'
-        space.overlay.show_overlays=False
-        space.region_3d.view_location=(0,0,2.4)
-        space.region_3d.view_distance=10
-        space.region_3d.view_rotation=Vector((-.5,1,-.38)).to_track_quat('-Z','Y')
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'build/Rowan.blend'),compress=True)
-print(target.stat().st_size,'bytes')
+def export(design, title, bake=None):
+    objects={k:emit(k,design) for k in ('fixed','panes','leaf','distant','cap')}
+    if bake:
+        bake(objects)
+    target=root/'assets/isle'/(title.lower()+'.glb')
+    bpy.ops.export_scene.gltf(filepath=str(target),export_format='GLB',export_yup=True,export_extras=True,
+                              export_attributes=True,export_vertex_color='ACTIVE',
+                              export_active_vertex_color_when_no_material=True)
+    for k in ('distant','cap'):
+        objects[k].hide_set(True)
+        objects[k].hide_render=True
+    for area in bpy.context.screen.areas:
+        if area.type=='VIEW_3D':
+            space=area.spaces.active
+            space.shading.color_type='VERTEX'
+            space.overlay.show_overlays=False
+            space.region_3d.view_location=(0,0,2.4)
+            space.region_3d.view_distance=10
+            space.region_3d.view_rotation=Vector((-.5,1,-.38)).to_track_quat('-Z','Y')
+    bpy.ops.wm.save_as_mainfile(filepath=str(root/'build'/(title+'.blend')),compress=True)
+    print(target.stat().st_size,'bytes')
+
+
+if __name__ == '__main__':
+    import sys
+    export(sys.modules[__name__], 'Rowan')
