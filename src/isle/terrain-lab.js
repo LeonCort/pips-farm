@@ -279,11 +279,14 @@ function terrainScene(meadow) {
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
   // and fade only the tree between the camera and Pip. Never edit cached coats.
+  const contacts=meadow.contacts=detailed && meadow.discovery &&
+    new URLSearchParams(location.search).get('contacts')!=='previous'?terrainContacts(meadow,layer,col,piece):null;
   const trees=[];
   if(meadow.world) meadow.trees=trees;
   function place(g,x,z,r) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
+    if(contacts && r) contacts.trunk(x,z,r);
     if(meadow.terraces) g.traverse(o=>{if(o.isMesh) shadeTargets.add(o);});
     if(meadow.world && r){
       const box=new T.Box3().setFromObject(g);
@@ -303,6 +306,7 @@ function terrainScene(meadow) {
   const parts=[],cliffParts=[];
   function piece(q,color,coat) {
     const i=parts.length; parts.push(fac(q,color,75+i)); islandTag(parts,i,coat);
+    if(contacts && coat==='stone' && typeof color!=='function') contacts.stone(parts[i]);
     if(valley && coat==='stone') cliffParts.push(parts[i]);
   }
   if(ledge) {
@@ -588,6 +592,7 @@ function terrainLab() {
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
+  if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
@@ -942,48 +947,37 @@ function terrainLab() {
     const link=document.createElement('a'); link.href=canvas.toDataURL('image/png');
     link.download=flat?'Island-Flat.png':'Island-Hills.png'; link.click();
   });
-  // Plan only on taps. A short list of authored crossings keeps the cost
-  // bounded on tablets and avoids solving a whole island for the player.
+  const canyonWalk=terrainMode==='bridge';
+  const landings=canyonWalk?span.route.map(([x,z])=>[x,z,at(x,z)]):null;
   function tapWalk(hit){
     tapSteps.length=0;
     goal.copy(hit);
-    if(!world || meadow.below(p)) return;
-    const distance=Math.hypot(hit.x-p.x,hit.z-p.z);
-    if(distance>16 || distance<.1) return;
-    const probe=p.clone();
-    function leg(x,z){
-      const x0=probe.x,z0=probe.z,dx=x-x0,dz=z-z0;
-      for(const [ox,oz,r] of obstacles){
-        if(segD(ox,oz,x0,z0,x,z)<r-.001) return false;
-      }
-      const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));
-      for(let i=1;i<=n;i++){
-        const u=x0+dx*i/n,v=z0+dz*i/n,y=meadow.travel(probe,u,v);
-        if(!Number.isFinite(y)) return false;
-        probe.set(u,y,v);
-        if(meadow.below(probe)) return false;
-      }
-      return true;
+    if(canyonWalk){
+      const route=terrainRoute(p,hit,landings,obstacles,(v,x,z)=>{
+        for(const [a,b,r] of obstacles) if((x-a)**2+(z-b)**2<r*r) return NaN;
+        return span.travel(v,x,z,meadow);
+      },span.above);
+      if(route) queueWalk(route);
+      else if(span.above(p)!==span.above(hit)) goal.copy(p);
+      return;
     }
-    // Preserve direct movement on land, on open decks and into the cave.
-    if(leg(hit.x,hit.z) || meadow.below(probe) || world.bank(hit.x,hit.z)<0) return;
-    let best=distance+12,first,last;
-    for(const pair of meadow.crossings){
-      for(let i=0;i<2;i++){
-        const a=pair[i],b=pair[1-i],dx=b[0]-a[0],dz=b[1]-a[1];
-        // Only connect opposite banks, never detour for a tap in the water.
-        const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
-        if((p.x-mx)*dx+(p.z-mz)*dz>=0 || (hit.x-mx)*dx+(hit.z-mz)*dz<=0) continue;
-        const cost=Math.hypot(a[0]-p.x,a[1]-p.z)+Math.hypot(dx,dz)+Math.hypot(hit.x-b[0],hit.z-b[1]);
-        if(cost>=best) continue;
-        probe.copy(p);
-        if(!leg(...a) || !leg(...b) || !leg(hit.x,hit.z)) continue;
-        first=a;last=b;best=cost;
-      }
+    if(!discovery || (!meadow.onDeck(hit.x,hit.z) && meadow.bank(hit.x,hit.z)<0)) return;
+    // A tap directly across a locked span should still reveal the lock.
+    if(!meadow.deck.visible && meadow.locked.some(([a,b])=>
+      Math.min(Math.hypot(p.x-a[0],p.z-a[1])+Math.hypot(hit.x-b[0],hit.z-b[1]),
+        Math.hypot(p.x-b[0],p.z-b[1])+Math.hypot(hit.x-a[0],hit.z-a[1]))<.5)) return;
+    const route=terrainRoute(p,hit,meadow.anchors,obstacles,meadow.support.step,meadow.support.layer);
+    if(!route){
+      // A missed route to the other floor must never send Pip into the
+      // cliff beneath it. Keep ordinary directional walking for water.
+      if(meadow.below(hit)!==meadow.below(p)) goal.copy(p);
+      return;
     }
-    if(!first) return;
-    tapSteps.push(goal.clone(),new T.Vector3(last[0],0,last[1]));
-    goal.set(first[0],0,first[1]);
+    queueWalk(route);
+  }
+  function queueWalk(route){
+    for(let i=route.length-1;i>0;i--) tapSteps.push(route[i]);
+    goal.copy(route[0]);
   }
   function stopTour(){ tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
@@ -1034,10 +1028,13 @@ function terrainLab() {
         if(deck && (!hit || deck.distance<hit.distance)) {
           if(highHit) goal.set(deck.point.x,0,0);
           else if(footbridge) goal.set(deck.point.x,0,river.bridge.station);
-          else goal.set(clamp(deck.point.x,-span.end,span.end),0,clamp(deck.point.z,-span.rail,span.rail));
+          else {
+            const x=clamp(deck.point.x,-span.end,span.end);
+            tapWalk(new T.Vector3(x,span.height(x),clamp(deck.point.z,-span.rail,span.rail)));
+          }
           pointer=null;return;
         }
-        if(hit && meadow.edge(hit.point.x,hit.point.z)<-.4) goal.copy(hit.point);
+        if(hit && meadow.edge(hit.point.x,hit.point.z)<-.4) tapWalk(hit.point);
       }
       pointer=null;
     }
@@ -1093,21 +1090,22 @@ function terrainLab() {
     const dist=Math.min(dt*3.6,l), x=p.x+dx/l*dist,z=p.z+dz/l*dist;
     // Keep speed measured along the hillside. Slide around trunks and the tent.
     const travel=valley || terraces || reach;
-    const target=travel && travel.travel(p,x,z);
+    const step=discovery?discovery.support.step:travel && travel.travel;
+    const target=travel && step(p,x,z);
     const support=travel?(Number.isFinite(target)?target:p.y):river?river.surface(x,z):span && (span.above(p) || (p.y>4 && Math.abs(x)<=span.end && Math.abs(z)<=span.rail))?span.height(x):at(x,z);
     const scale=dist/Math.hypot(dist,support-p.y);
     let u=p.x+(x-p.x)*scale,v=p.z+(z-p.z)*scale;
-    for(const [ox,oz,r] of obstacles) {
+    if(!discovery || !discovery.below(p)) for(const [ox,oz,r] of obstacles) {
       const d=Math.hypot(u-ox,v-oz);
       if(d<r && d>0) {u=ox+(u-ox)*r/d; v=oz+(v-oz)*r/d;}
     }
     let surface;
     if(travel){
-      surface=travel.travel(p,u,v);
+      surface=step(p,u,v);
       if(!Number.isFinite(surface)){
-        surface=travel.travel(p,u,p.z);
+        surface=step(p,u,p.z);
         if(Number.isFinite(surface) && Math.abs(u-p.x)>.0001) v=p.z;
-        else {u=p.x;surface=travel.travel(p,u,v);}
+        else {u=p.x;surface=step(p,u,v);}
         if(!Number.isFinite(surface)){tapSteps.length=0;goal.copy(p);return false;}
       }
     } else if(span) {

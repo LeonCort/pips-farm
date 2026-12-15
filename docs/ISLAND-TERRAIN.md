@@ -71,19 +71,47 @@ drop up to 0.12 and depth up to 0.20 world units. These are prototype values.
 A waterfall guard, cliff or closed crossing can still block movement. Where
 ground drops below sea level, mask the ocean inside the basin and bury the seam.
 
-## Tapping across a river
+## Tap routes and stacked surfaces
 
-Northwest checks a short tap against the same travel function that moves Pip.
-Keep crossing endpoints on dry ground, aligned with the walkable strip. The
-tour and the tap planner share these pairs. If a straight walk is blocked,
-try a single crossing in either direction and take the shortest valid detour.
-The route must clear all three legs, including the final walk to the tap.
-A closed bridge, deep channel, tree or cliff can therefore rule out a route.
+Discovery and Northwest use terrainSupport in terrain-support.js. Use
+step(from,x,z) for a local move. It returns a height or NaN. For inspection
+pass a separate scratch object to sample(from,x,z,out). Ground, water,
+bed depth, supported height, foot depth and the visible ray target are
+different quantities. An open deck has dry feet over deep water. Water is
+-Infinity on dry ground. A valid local step does not prove a long route.
 
-Limit this assist to taps within 16 world units and less than 12 extra units
-of walking. Keep direct movement for cave interiors, water taps and destinations
-without a local crossing. Drag, keys, a new tap, reset or loss of focus
-cancel queued turns. The dog follows Pip's actual footsteps.
+Use terrainRoute in terrain-route.js with start and end in world units,
+[x,z,y] landing points, [x,z,r] trunk circles, a directed step query and
+a function identifying the active floor. Supply landings at turns, ramp
+ends and both sides of crossings. Set each landing's height from its own
+floor. A cave can share a footprint with the summit. Bridge mode uses
+the same search with span.travel and span.above. Ground taps under the
+bridge stay below. A tap across the ends of a locked bridge still shows
+the missing crossing. The dog follows Pip's recorded footsteps.
+
+Direct movement is attempted first. The A* search checks edges in 10 cm
+steps and can join several turns. Cap the search at 84 nodes and 320
+edge tests per tap, within 16 m straight-line distance and 12 m extra
+walking. This is local assistance. A missing landing or an exhausted
+budget can leave a destination unreachable. Movement still checks each
+step. Drag, keys, a new tap, reset and loss of focus cancel queued turns.
+
+Review at start=crossing by tapping the far bank, then the path uphill.
+At start=cave walk out through the opening. Use terrain=bridge to compare
+the upper and lower trails. The Northwest test checks a trunk detour,
+offset gates, ford and ramp, cave exit, locked spans and reopened decks.
+
+## Contact at prop bases
+
+Discovery and Northwest run terrainContacts once before grass and climate
+capture the vertex colours. Use contacts=previous to compare. Tree bases
+and rocks tint nearby grass and sand, skipping path and cliff vertices.
+The bottom of each eligible stone picks up moss or sand colour based on
+distance to the coast and height above the sampled terrain. Stone keeps
+its named finish. Ultra adds tapered bark roots to the existing mixed
+batch, ten triangles per root. There are no new collision shapes. Full
+uses the colour pass alone. Low, classic and previous finishes skip both.
+Review at start=beach and start=crossing in daylight and rain.
 
 ## A cave must be visible before entry
 
