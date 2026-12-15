@@ -31,8 +31,9 @@ const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try
 const terrainMode = new URLSearchParams(location.search).get('terrain');
 /* the wake-up island mode (wake.js): its own world, its own save 'pip-wake-1'; the original game is untouched */
 const WAKE = new URLSearchParams(location.search).has('wake') || !!window.PIPS_WAKE;
-const terrainPreview = terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
-const SAVE_KEY = terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : BIG ? 'pip-isle-big' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+const terrainPreview = terrainMode==='cottage' || terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
+const cottageStreet=ISLE_OPEN && !BIG && !terrainPreview && /[?&]house=(original|new)(&|$)/.test(location.search);
+const SAVE_KEY = cottageStreet ? 'pip-house-review' : terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : BIG ? 'pip-isle-big' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
 const MAP_V = BIG ? 'big4-' + BIG.n + '-' + BIG.d : 'areas-4'; /* the big island test: another size or fill is another map, so it starts over */ /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
@@ -270,6 +271,9 @@ if (SHOW) try { const s = fresh(), I = s.isle; AREAS.forEach((a) => { if (!a.cav
 if (ISLE_OPEN) try {
   let s = null; try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) {}
   if (!s || s.v !== 1 || !s.isle || s.isle.map !== MAP_V) s = fresh();
+  if(cottageStreet){
+    s=fresh();s.sound=false;s.isle.folk={mason:3,knitter:3,miner:3};
+  }
   const I = s.isle; I.areas = I.areas || {}; AREAS.forEach((a) => { if (!a.cave && !a.secret) I.areas[a.id] = 1; });
   I.keys = I.keys || {}; ['rope', 'map', 'icepick'].forEach((k) => { I.keys[k] = 2; });
   I.mine = I.mine || {}; I.mine.g1 = 1; I.mine.g2 = 1; I.mine.cart = 1;
@@ -427,6 +431,8 @@ const BOARD = { x: 10.2, z: 8.4 }; /* the friends board stands on the village gr
    their sign stands, mx/mz: their travel mat), the camp's travel mat by the fire, and where the miner sits in the cave */
 const HOUSES = { mason: { x: 11, z: 4.9 }, knitter: { x: 14, z: 4.9 }, miner: { x: 17, z: 4.9 },
   fisher: { x: 4.2, z: 9.6, area: 'h2' }, diver: { x: 4.2, z: 12.4, area: 'h2' }, glass: { x: 4.2, z: 15.2, area: 'h2' } }; /* the three from the far islands live on the bakery's lane (Leon 2026-11-27: every island holds a friend the ending needs) */
+// The comparison needs space for a 5.6 m eave span. Keep campaign lots intact.
+if(cottageStreet) Object.assign(HOUSES.mason,{x:9.75,z:3.35});
 const LOOP_SITES = { harbor: { x: -4.4, z: 9.4, sx: 1.7, sz: 1.3, mx: 1.6, mz: 2.6 }, windmill: { x: 2.6, z: -54, sx: -1.7, sz: 1.5, mx: -2.2, mz: 2.2 },
   lighthouse: { x: -55.4, z: -26.2, sx: 1.8, sz: 1.3, mx: 2.4, mz: -1.0 }, tower: { x: 30.6, z: -58, sx: -1.7, sz: 1.5, mx: -2.0, mz: -1.2 },
   /* the far islands' wonders (Leon 2026-11-27): a sluice wheel on the marsh channel, a tide bell on the coral beach, a great hearth by the volcano */

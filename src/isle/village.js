@@ -143,7 +143,7 @@ const VILLAGE = {
   baker: { ok: () => housed('baker'), make: (g, L) => {
     lanternMake(OVEN_RING.x - 1.2, OVEN_RING.z + 0.4, L).forEach((m) => g.add(m)); flowerBox(OVEN.x + 1.5, OVEN.z - 0.9, -0.3, L, 3550); fenceRun(OVEN.x - 1.0, OVEN.z - 1.1, OVEN.x + 1.6, OVEN.z - 1.1, L, 3560); }, at: [OVEN.x, OVEN.z] },
   /* the mason paves the streets with cobbles and sets stone planters by the plaza */
-  mason: { ok: () => housed('mason'), make: (g, L) => { villageCobbles(); stonePlanter(6.7, 1.1, L, 3800); stonePlanter(1.1, 6.7, L, 3820); stonePlanter(HOUSES.mason.x - 1.3, HOUSES.mason.z + 1.5, L, 3840); }, at: [HOUSES.mason.x, HOUSES.mason.z] },
+  mason: { ok: () => housed('mason'), make: (g, L) => { villageCobbles(); stonePlanter(6.7, 1.1, L, 3800); stonePlanter(1.1, 6.7, L, 3820); stonePlanter(HOUSES.mason.x - (cottageStreet?2.65:1.3), HOUSES.mason.z + 1.5, L, 3840); }, at: [HOUSES.mason.x, HOUSES.mason.z] },
   /* the knitter hangs bunting down the streets (and knits a quilt for the tent: more energy, build.js) */
   knitter: { ok: () => housed('knitter'), make: (g, L) => {
     [[16.0, 8.25]].forEach(([x, z]) => poleMake(x, z, L, 3900)); poleMake(10.0, 8.25, L, 3905);

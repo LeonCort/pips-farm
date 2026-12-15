@@ -9,6 +9,7 @@ function riverBankHeight(y,d,shallow,level){
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
 function northwestMap(){
+  const village=villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
@@ -19,11 +20,11 @@ function northwestMap(){
   const bank=(x,z)=>Math.min(Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
-  const trail=[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
+  const trail=village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
   const east=[[0,28],...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   function path(x,z){
-    let d=100;
+    let d=village?village.path(x,z):100;
     for(const line of [trail,east]) for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i];
       d=Math.min(d,segD(x,z,a[0],a[1],b[0],b[1]));
@@ -47,6 +48,12 @@ function northwestMap(){
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       const wade=1-smooth(.8,1.36,ford(x));
       y=riverBankHeight(y,d,wade,1.91);
+    }
+    // Grade the village terrace only. Preserve the existing riverbanks.
+    if(village && z>9 && z<44 && Math.abs(x)<13){
+      const blend=smooth(9,10.6,z)*(1-smooth(41.5,44,z))*(1-smooth(11.9,13,Math.abs(x)))*smooth(.15,.83,d);
+      y+=(2.08+.22*(1-smooth(16,23,z))+.12*smooth(30,36,z)-y)*blend;
+      return y+(Math.min(y-2.17,.03)-y)*s*(1-blend);
     }
     return y+(Math.min(y-2.17,.03)-y)*s;
   }
@@ -101,16 +108,21 @@ function northwestMap(){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
+      if(village && village.inside(x,z,1.9)) continue;
       used.push([x,z]);
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
+      if(village && village.inside(x,z,.85)) continue;
+      if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  return {span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  const lot=!village && cottageCompare?{x:6,z:24.6}:null;
+  return {village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
