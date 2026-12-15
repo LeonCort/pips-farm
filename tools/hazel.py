@@ -111,13 +111,20 @@ def footing(index,w):
         while u<w-.01:
             v=min(w,u+rng.uniform(.31,.59))
             if w-v<.22: v=w
-            y=.015+k*.232
-            top=y+rng.uniform(.211,.244)
-            z=rng.uniform(.202,.249)
-            pts=[(u+.045,y),(v-.055,y-.006),(v-.006,y+.043),(v-.018,top-.037),
-                 (v-.076,top),(u+.06,top+.011),(u+.009,top-.053),(u,y+.055)]
-            rim=[(x,t,z-.025) for x,t in pts]
-            front=[(x*.88+(u+v)*.06,t*.80+(y+top)*.1,z+.009+.008*sin(27*x)) for x,t in pts]
+            # Shared uneven mortar line keeps adjacent courses interlocked.
+            def joint(x):
+                return .243+.028*sin(6*x+index)+.013*sin(11*x)
+            lo=lambda x: joint(x)+.004 if k else .006
+            hi=lambda x: .486 if k else joint(x)-.004
+            top=hi(u)
+            z=rng.uniform(.209,.267)
+            # Vary corner cuts and pitch each exposed face independently.
+            cut=lambda: rng.uniform(.026,.078)
+            pts=[(u+cut(),lo(u)),(v-cut(),lo(v)),(v-.004,lo(v)+cut()),(v-.011,hi(v)-cut()),
+                 (v-cut(),hi(v)),(u+cut(),top),(u+.007,top-cut()),(u,lo(u)+cut())]
+            rim=[(x,t,z-rng.uniform(.022,.049)) for x,t in pts]
+            tilt=rng.uniform(-.09,.09)
+            front=[(x*.82+(u+v)*.09,t*.72+(lo(x)+hi(x))*.14,z+tilt*(x-(u+v)*.5)) for x,t in pts]
             rings=[(x,t,z-.125) for x,t in pts]+rim+front
             faces=[tuple(range(7,-1,-1)),tuple(range(16,24))]
             for base in (0,8):
@@ -159,6 +166,19 @@ def entry():
                    .399,.029,'efa846','brass')
 
 
+def hewn(x,y,z,w,h,d,vertical=False):
+    # Chamfer only the four long edges. The end grain is buried in the joints.
+    if kit.far:
+        plank(x,y,z,w,h,d,oak)
+        return
+    a,b=(w if vertical else h)*.5,d*.5
+    r=.033
+    section=[(-a+r,-b),(a-r,-b),(a,-b+r),(a,b-r),(a-r,b),(-a+r,b),(-a,b-r),(-a,-b+r)]
+    def end(t):
+        return [(x+u,y+t*h,z+v) if vertical else (x+t*w,y+u,z+v) for u,v in section]
+    kit.solid(end(.5),end(-.5),oak)
+
+
 def facade(index):
     side=index%2
     w=1.6 if side else 2
@@ -169,10 +189,10 @@ def facade(index):
             plank(0,2.461,-.119,1.02,.37,.19,kit.cream,'clay')
         footing(index,w)
         for s in (-1,1):
-            plank(s*(w-.065),1.565,.014,.207,2.171,.233,oak,'wood',.025)
+            hewn(s*(w-.065),1.565,.014,.207,2.171,.233,True)
             if index or s<0: bar(s*(w-.05),1.933,s*(w-.61),2.568,.066,.139,.139,oak)
         plank(0,.494,.014,2*w+.21,.13,.286,shadow)
-        plank(0,2.594,.023,2*w+.22,.199,.294,oak)
+        hewn(0,2.594,.023,2*w+.22,.199,.294)
     if index==0 and kit.part=='panes':
         orientation=kit.turn,kit.depth
         dormer()
@@ -189,13 +209,13 @@ def facade(index):
         entry()
     sash(0,3.535,.915,.827,.226,3,2)
     if kit.part=='panes': return
-    relief([(-2,2.61),(2,2.61),(2,2.79),(1,3.566),(0,4.58),(-1,3.566),(-2,2.79)],.026,.321,kit.cream,'clay')
+    relief([(-2,2.61),(2,2.61),(2,2.79),(1,3.566),(0,sweep(0)),(-1,3.566),(-2,2.79)],.026,.321,kit.cream,'clay')
     for s in (-1,1):
         bar(s*.619,2.843,s*.613,3.93,.245,.154,.193,oak)
         bar(s*.664,2.785,s*1.376,3.241,.232,.137,.157,oak)
         bar(s*.831,2.22,s*.843,2.77,.164,.132,.426,oak)
         bar(s*.857,2.4,s*1.381,2.793,.252,.131,.163,oak)
-    plank(0,2.851,.204,3.6,.184,.353,oak)
+    hewn(0,2.851,.204,3.6,.184,.353)
     if not kit.far:
         for s in (-1,1):
             for x in (.619,1.34):
@@ -264,8 +284,13 @@ def dormer():
     kit.turn=kit.depth=0
 
 
+def sweep(x):
+    # Steep crown easing into a shallow skirt above the existing wall plate.
+    return 4.876-1.6*x+.28*x*x
+
+
 def roof():
-    kit.roof()
+    kit.roof(sweep)
     dormer()
     if kit.part=='cap':
         plank(1.256,2.526,1.847,1.497,.176,.73,kit.snow,'snow',.067)
@@ -275,14 +300,14 @@ def roof():
     for s in (-1,1):
         for i in range(6):
             a,b=i*.43,(i+1)*.43
-            bar(s*a,kit.height(a)-.059,s*b,kit.height(b)-.059,2.273,.139,.118,shadow)
-            disk(s*(a+.185),kit.height(a+.185)+.04,2.323,.032,.039,shadow,'metal',8)
+            bar(s*a,sweep(a)-.059,s*b,sweep(b)-.059,2.273,.139,.118,shadow)
+            disk(s*(a+.185),sweep(a+.185)+.04,2.323,.032,.039,shadow,'metal',8)
         for i in range(3):
             x=s*(2.28+.109*i)
             for j in range(14):
                 if sin(j*1.1+i*.7)<-.23 or (i==0 and j%2): continue
                 z=-1.94+j*.28+i*.065
-                bud(x,kit.height(abs(x))+.253+.018*z*z,z,.169,.069+.021*cos(j*i),
+                bud(x,sweep(abs(x))+.253+.018*z*z,z,.169,.069+.021*cos(j*i),
                     ('536031','70713a','4c5f2b')[(j+i)%3],'moss')
     for j in range(5):
         for i in range(2):

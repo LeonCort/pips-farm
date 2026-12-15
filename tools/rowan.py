@@ -182,7 +182,7 @@ def height(x):
     return 4.586-1.144*x+.12*x*x
 
 
-def roof():
+def roof(height=height):
     global turn,depth
     frost=part=='cap'
     for s in (-1,1):
@@ -234,9 +234,9 @@ def roof():
         return
     for i in range(-5,6):
         z=i*.415
-        disk(0,4.816+.018*z*z,z,.177,.425,'ae4b29','clay',10)
+        disk(0,height(0)+.23+.018*z*z,z,.177,.425,'ae4b29','clay',10)
     for z in (-2.31,2.31):
-        disk(0,4.907,z,.117,.146,'ffc95b','brass',10)
+        disk(0,height(0)+.321,z,.117,.146,'ffc95b','brass',10)
     plank(1.34,4.111,-.81,.575,1.45,.579,'ad573b','clay')
     for j in range(5):
         plank(1.34,4+j*.181,-.81,.61,.163,.611,('bc5a41','c06948')[j%2],'clay',.032)

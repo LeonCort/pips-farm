@@ -244,20 +244,31 @@ console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
 assert(verts(sample.distant)<full*(requestedLevel==='low'?.65:.42));
 assert.equal(verts(sample.distant)-sample.opaque,verts(sample.panes));
 const probe=(x,night=0)=>d.frame(night,sample.root.position.clone().add(new T.Vector3(x,0,0)));
-probe(9);
+probe(10);
 assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
-probe(6.5,1);
+probe(8.5,1);
 assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
 probe(6);
 assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
-probe(6.5);
+probe(8.5);
 assert(!sample.distant.visible);
-probe(8);
+probe(10);
 assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
 d.detail.onclick();probe(12);assert(!sample.distant.visible);
 d.detail.onclick();probe(12);assert(sample.distant.visible);
 d.frame(0,pip.position,true);
 assert(d.models.every(h=>h.model.distant.visible));
+// Replay the primary approach in 5 cm increments, including the first
+// frame after overview. Neither market facade should change LOD on screen.
+for(let step=0;step<=232;step++){
+ const pos=new T.Vector3(0,0,29-step*.05);
+ d.frame(0,pos);
+ for(const {model} of d.models.slice(0,2)){
+   assert(model.fixed.visible && !model.distant.visible,'late market detail at '+pos.z);
+   if(!gfxLow && step===0) assert(!model.fixed.castShadow && !model.leaf.castShadow);
+ }
+}
+d.frame(0,pip.position,true);
 const batch=d.shadow.batch;
 if(gfxLow) assert.equal(batch,null);
 else {

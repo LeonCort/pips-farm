@@ -38,14 +38,14 @@ function villagePlan(){
 
 // Depth-only outline shared by distant lots. Preserve the chimney, curved
 // eaves and gable overhangs. The visible roof and snow never use this mesh.
-function villageCaster(winter){
+function villageCaster(winter,forest){
   const parts=[box(4.1,2.85,3.32).translate(0,1.25,0),
     box(.63,1.57,.68).translate(1.26,4.14,-.81),
     box(.76,winter?.29:.16,.79).translate(1.26,winter?4.94:4.86,-.81),
     box(1.58,.36,.95).translate(0,.18,2.08)];
-  const y=x=>4.55-1.08*x+.095*x*x;
+  const y=x=>forest?4.876-1.6*x+.28*x*x:4.55-1.08*x+.095*x*x;
   const gable=new T.Shape();
-  gable.moveTo(-2,2.55);gable.lineTo(-2,2.77);gable.lineTo(0,4.55);
+  gable.moveTo(-2,2.55);gable.lineTo(-2,2.77);gable.lineTo(0,y(0));
   gable.lineTo(2,2.77);gable.lineTo(2,2.55);gable.closePath();
   parts.push(new T.ExtrudeGeometry(gable,{depth:3.26,bevelEnabled:false}).translate(0,0,-1.63));
   for(const s of [-1,1]) for(let i=0;i<4;i++){
@@ -53,16 +53,16 @@ function villageCaster(winter){
     parts.push(box(Math.hypot(step,dy)+.1,winter?.53:.35,4.4,1,1,3)
       .rotateZ(s*Math.atan2(dy,step)).translate(s*(a+b)/2,(y(a)+y(b))/2+(winter?.17:.09),0));
   }
-  parts.push(box(.31,.28,4.46,1,1,3).translate(0,winter?4.89:4.8,0));
+  parts.push(box(.31,.28,4.46,1,1,3).translate(0,y(0)+(winter?.34:.25),0));
   return mergeGeos(parts);
 }
 
 // Three r128 builds its colour list before drawing shadows. Scope the
 // depth-only instances and counters to the village's shadow pass, restoring
 // the renderer even if a draw fails. Never pause or cache the shadow map.
-function villageShadowPass(scene,models){
+function villageShadowPass(scene,models,forest){
   const stats={calls:0,tris:0,passes:0};
-  const geometry=gfxLow?[]:[villageCaster(false)];
+  const geometry=gfxLow?[]:[villageCaster(false,forest)];
   const batch=gfxLow?null:new T.InstancedMesh(geometry[0],new T.MeshBasicMaterial(),models.length);
   if(batch){
     batch.count=0;batch.visible=false;batch.castShadow=true;batch.frustumCulled=false;
@@ -74,12 +74,12 @@ function villageShadowPass(scene,models){
     if(!batch) return;
     let mask=0;
     for(let i=0;i<models.length;i++){
-      const h=models[i].model,proxy=enabled && h.root.visible && h.distant.visible;
-      h.distant.castShadow=h.cap.castShadow=h.panes.castShadow=!proxy;
+      const h=models[i].model,proxy=enabled && h.root.visible && models[i].proxy;
+      h.fixed.castShadow=h.leaf.castShadow=h.distant.castShadow=h.cap.castShadow=h.panes.castShadow=!proxy;
       if(proxy) mask|=1<<i;
     }
     const idx=+(season==='winter');
-    if(!geometry[idx]) geometry[idx]=villageCaster(true);
+    if(!geometry[idx]) geometry[idx]=villageCaster(true,forest);
     batch.geometry=geometry[idx];
     if(previousMask===mask) return;
     previousMask=mask;batch.count=0;
@@ -259,7 +259,7 @@ function villageBuild(plan,scene,m,blocks,asset){
     controls.appendChild(b);buttons.push(b);
   }
   const detail=document.createElement('button');
-  const shadow=villageShadowPass(scene,models);
+  const shadow=villageShadowPass(scene,models,asset?.parts.forest);
   let automatic=params.get('lod')!=='0',simple=params.get('caster')!=='full';
   const caster=document.createElement('button');
   caster.style.cssText='border:0;border-radius:22px;padding:0 7px;background:#fff8df;color:#432b18;font:700 12px system-ui;touch-action:manipulation';
@@ -300,11 +300,15 @@ function villageBuild(plan,scene,m,blocks,asset){
   function frame(night,p=pip.position,overview=false){
     for(let i=0;i<count;i++){
       const h=models[i].model;
-      // Keep full geometry around Pip. A one-metre band prevents
-      // repeated swaps when turning around near the boundary.
+      // Both meshes are resident. The village cameras face -Z. Reach down
+      // the street without paying for the same distance behind the player.
       const dx=p.x-h.root.position.x,dz=p.z-h.root.position.z;
-      const radius=h.distant.visible?6:7;
-      const far=automatic && (overview || dx*dx+dz*dz>radius*radius);
+      const exit=!h.distant.visible;
+      const width=exit?9.5:8,depth=dz>0?(exit?20:18):(exit?7:6);
+      const far=automatic && (overview || dx*dx/(width*width)+dz*dz/(depth*depth)>1);
+      // Keep the original shadow budget independent of the visible mesh.
+      const radius=models[i].proxy?6:7;
+      models[i].proxy=overview || dx*dx+dz*dz>radius*radius;
       h.distant.visible=far;
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;
