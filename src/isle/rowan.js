@@ -47,9 +47,9 @@ function rowanGeometry(buffer,forest=false,relief=null){
         // Leave the amber porch lantern at full brightness.
         if(name==='glass' && color[j+2]>color[j]){
           const h=clamp((pos[j+1]-(pos[j+1]>2.9?3.07:1.04))*.91,0,1);
-          color[j]*=.16+.55*h;color[j+1]*=.21+.57*h;color[j+2]*=.26+.68*h;
+          color[j]*=.27+.51*h;color[j+1]*=.34+.54*h;color[j+2]*=.39+.59*h;
         }else if(name==='wood' || name==='boards'){
-          color[j]*=.74;color[j+1]*=.64;color[j+2]*=.54;
+          color[j]*=.82;color[j+1]*=.73;color[j+2]*=.63;
         }else if(name==='stone'){
           color[j]*=.74;color[j+1]*=.78;color[j+2]*=.84;
         }
@@ -92,7 +92,7 @@ function hazelMaterial(bytes){
   const base=islandMixed(),mat=base.clone(),palette=islandPalette.map(v=>v.clone());
   const finishes={
     wood:[0,2.25,.48,.68],boards:[0,2.05,.42,.55],
-    stone:[1,2.3,.65,.86],shingle:[2,2.2,.53,.78],clay:[3,1.6,.37,.93]
+    stone:[1,1.58,.59,.86],shingle:[2,2.2,.53,.78],clay:[3,1.6,.37,.93]
   };
   islandFinishIds.forEach((name,i)=>{
     const row=finishes[name],grain=palette[2*i+1],coat=palette[2*i];
@@ -109,7 +109,15 @@ function hazelMaterial(bytes){
   mat.onBeforeCompile=shader=>{
     base.onBeforeCompile(shader);
     shader.uniforms.uFinishes.value=palette;
-    shader.fragmentShader=islandPatch(shader.fragmentShader,'1.+.27*reliefH','1.+.42*reliefH');
+    shader.uniforms.uHazelDay=cinema.light;
+    shader.fragmentShader='uniform vec4 uHazelDay;\n'+islandPatch(shader.fragmentShader,
+      '1.+.27*reliefH','1.+.42*reliefH');
+    // Simulate diffuse bounce under deep eaves. Follow the live sun and
+    // weather. Keep night, direct light and specular highlights untouched.
+    shader.fragmentShader=islandPatch(shader.fragmentShader,'#include <aomap_fragment>',`
+      #include <aomap_fragment>
+      float shade=1.-smoothstep(.01,.17,dot(reflectedLight.directDiffuse,vec3(.3333)));
+      reflectedLight.indirectDiffuse*=1.+shade*.88*clamp(uHazelDay.x,0.,1.);`);
   };
   return mat;
 }
