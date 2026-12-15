@@ -1,9 +1,9 @@
 // Leon, Phase C. ?terrain=cottage is an isolated turntable, never a campaign lot.
-function cottageLab(params){
+function cottageLab(params,asset){
   document.body.classList.add('terrainLab');
   const scene=new T.Scene(), sun=new T.DirectionalLight(), fill=new T.HemisphereLight('#fff8eb','#d8b793');
   const at=(x,z)=>.16*Math.sin(.84*x)*Math.cos(.6*z)+.045*Math.sin(z*1.7);
-  const house=cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
+  const house=asset?rowanLibrary(asset.parts).place(at,0):cottageBuild(at),ground=new T.PlaneGeometry(46,46,144,144).rotateX(-Math.PI/2);
   const pos=ground.attributes.position,colors=new T.BufferAttribute(new Float32Array(pos.count*3),3);
   const turf=new T.Color(),path=new T.Color('#d7ac70');
   for(let i=0;i<pos.count;i++){

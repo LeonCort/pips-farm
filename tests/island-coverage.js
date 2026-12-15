@@ -117,6 +117,10 @@ const C = {
   __farmTest: 1,
 };
 C.window = C;
+if(process.argv[3]==='district'){
+ const bytes=fs.readFileSync(__dirname+'/../assets/isle/rowan.glb');
+ C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+}
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
 C.localStorage.setItem('pips-gfx', level);
@@ -131,6 +135,22 @@ const src = fs
 const test = process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
 assert.equal(d.models.length,12);
+const parts=rowanGeometry(rowanBytes),library=rowanLibrary(parts);
+assert.throws(()=>rowanGeometry(new ArrayBuffer(16)));
+const row=library.place(()=>0,0),other=library.place(()=>0,1);
+assert.deepEqual(islandFinishAudit(row.root).gaps,[]);
+assert.equal(row.fixed.geometry.attributes.position,other.fixed.geometry.attributes.position);
+assert.notEqual(row.fixed.geometry.attributes.color,other.fixed.geometry.attributes.color);
+assert(row.leaf.position.distanceTo(d.models[0].model.leaf.position)<1e-5);
+assert(!row.cap.visible && !row.distant.visible);
+const triangles=key=>row[key].geometry.index.count/3;
+const near=triangles('fixed')+triangles('leaf')+triangles('panes');
+assert(near<=13500 && triangles('distant')<near*.55);
+assert.equal(parts.opaque+parts.panes.index.count,parts.distant.index.count);
+console.log('Rowan triangles', near, triangles('distant'),triangles('cap'));
+const slope=library.place(()=>-1,0);
+slope.fixed.geometry.computeBoundingBox();
+assert(slope.fixed.geometry.boundingBox.min.y<-1);
 const sample=d.models[0].model;
 console.log('Village buffers and construction',d.profile);
 assert(d.profile.shapes<d.models.length);

@@ -2,7 +2,11 @@ if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), 
 let started = false;
 function start(data) {
   if (started) return; started = true;
-  if(terrainPreview) { state=fresh(); state.sound=false; terrainLab(); return; }
+  if(terrainPreview) { state=fresh(); state.sound=false;
+    const review=new URLSearchParams(location.search);
+    if(review.get('model')==='rowan' && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview();
+    else terrainLab();
+    return; }
   // Start Island at the review settings, respecting saved tablet preferences
   // and leaving the engine's first-run slow-device fallback active.
   let cap=60, level=2;

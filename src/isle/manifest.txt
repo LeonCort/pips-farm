@@ -145,6 +145,7 @@ terrain-route.js
 terrain-discovery.js
 terrain-contact.js
 cottage.js
+rowan.js
 cottage-lab.js
 cottage-world.js
 terrain-lab.js

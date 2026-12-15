@@ -180,7 +180,7 @@ function villageBytes(models,instances){
   return bytes;
 }
 
-function villageBuild(plan,scene,m,blocks){
+function villageBuild(plan,scene,m,blocks,asset){
   const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
   const decor=[];
   function piece(g,c,k){
@@ -223,8 +223,8 @@ function villageBuild(plan,scene,m,blocks){
   }
   islandMix(decor,'stone',scene);
   const params=new URLSearchParams(location.search);
-  const started=performance.now(),shared=params.get('share')!=='0';
-  let library=shared?cottageLibrary():null;
+  const started=performance.now(),shared=!!asset || params.get('share')!=='0';
+  let library=asset?rowanLibrary(asset.parts):shared?cottageLibrary():null;
   const keep=blocks.length;
   for(const h of plan.lots){
     const {x,z,c,s}=h,y=at(x,z),scale=1.07;
@@ -242,6 +242,7 @@ function villageBuild(plan,scene,m,blocks){
     models.push({model,walls});
   }
   const instances=shared && !gfxLow?villageInstances(scene,models):null;
+  const transfer=asset?'GLB '+Math.round(asset.load)+' + '+Math.round(asset.decode)+' ms':'';
   const profile={ms:performance.now()-started,bytes:villageBytes(models,instances),shapes:shared?library.shapes:models.length};
   library=null; // Release the construction templates and temporary tint ranges.
   m.points=plan.route.map(([x,z])=>new T.Vector3(x,at(x,z),z));
@@ -321,6 +322,7 @@ function villageBuild(plan,scene,m,blocks){
     out.textContent+='\n'+String(Math.floor(minutes/60)).padStart(2,'0')+':'+String(minutes%60).padStart(2,'0')+(timeHold?' Ⅱ':' ▶')+
       (gfxLow?' · skugga av':' · S '+Math.round(depthCalls/frames)+' / '+Math.round(depthTris/frames/1000)+'k · '+(passes/frames).toFixed(1)+'×');
     if(params.has('profile')) out.textContent+='\n'+profile.shapes+' mallar · '+(profile.bytes/1048576).toFixed(2)+' MiB · '+Math.round(profile.ms)+' ms';
+    if(transfer && params.has('profile')) out.textContent+='\n'+transfer;
   }
   function measure(now,onTour){
     if(onTour&&!walking){reset();walking=true;}

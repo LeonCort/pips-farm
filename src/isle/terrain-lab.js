@@ -615,14 +615,14 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     },next(){index=(index+1)%stops.length;state.clock=stops[index][2]*DAY;timeHold=true;}};
 }
 
-function terrainLab() {
+function terrainLab(asset) {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
   renderer.shadowMap.enabled=!gfxLow; gfxApply();
   islandSharedFinishes();
-  if(terrainMode==="cottage") return cottageLab(params);
+  if(terrainMode==="cottage") return cottageLab(params,asset);
   const basin=terrainMode==='valley'?terrainValley(params):terrainMode==='river'?terrainRiver(params):null,river=basin && basin.river;
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
@@ -635,7 +635,7 @@ function terrainLab() {
   const rise=terrainRiseOptions.find(o=>o.id===params.get('rise'));
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
-  const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles):null;
+  const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
