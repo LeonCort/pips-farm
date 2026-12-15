@@ -119,6 +119,7 @@ const C = {
 C.window = C;
 if(process.argv[3]==='district'){
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
+ C.hazelTile=new Uint8Array(fs.readFileSync(__dirname+'/../assets/isle/hazel-relief.bin'));
  C.hazelBytes=hazel.buffer.slice(hazel.byteOffset,hazel.byteOffset+hazel.byteLength);
  const bytes=fs.readFileSync(__dirname+'/../assets/isle/rowan.glb');
  C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
@@ -151,9 +152,26 @@ assert(near<=13500 && triangles('distant')<near*.55);
 assert.equal(parts.opaque+parts.panes.index.count,parts.distant.index.count);
 // A top-only tile leaves a dark slot below its nose at the gameplay angle.
 // Check outward-facing vertical shingle edges on both slopes of every course.
-const forest=rowanLibrary(rowanGeometry(hazelBytes,true));
+assert.equal(hazelTile.length,256*256*4);
+const original=rowanGeometry(hazelBytes,true);
+const detailed=rowanGeometry(hazelBytes,true,hazelTile);
+for(const key of ['fixed','distant','leaf']){
+  assert.notDeepEqual(detailed[key].attributes.uv.array,original[key].attributes.uv.array);
+  assert(detailed[key].attributes.uv.array.every(Number.isFinite));
+  assert.deepEqual(detailed[key].index.array,original[key].index.array);
+}
+const forest=rowanLibrary(gfxLow?original:detailed);
 const hazel=forest.place(()=>0,0),tinted=forest.place(()=>0,1);
 assert.deepEqual(islandFinishAudit(hazel.root).gaps,[]);
+if(!gfxLow){
+  const m=hazel.fixed.material;
+  assert.equal(m.bumpMap,tinted.fixed.material.bumpMap);
+  assert.notEqual(m.bumpMap,islandMixed().bumpMap);
+  const shader={...T.ShaderLib.standard,uniforms:{}};
+  m.onBeforeCompile(shader);
+  assert.notEqual(shader.uniforms.uFinishes.value,islandPalette);
+  assert.equal(shader.uniforms.uFinishFilm,islandFilm);
+}
 assert(hazel.leaf.position.distanceTo(row.leaf.position)<1e-5);
 assert.equal(hazel.fixed.geometry.attributes.position,tinted.fixed.geometry.attributes.position);
 assert.notDeepEqual(hazel.fixed.geometry.attributes.color.array,tinted.fixed.geometry.attributes.color.array);

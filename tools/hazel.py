@@ -230,7 +230,38 @@ def roof():
             kit.turn=0
 
 
+def grain_uv(mesh):
+    # Flat faces already split at hard edges in the GLB. Use the long
+    # edge of each timber face as its fibre axis, including diagonal braces.
+    uv=mesh.uv_layers.new(name='Surface')
+    coats=mesh.attributes['_COAT'].data
+    for face in mesh.polygons:
+        kind=kit.coats[int(coats[face.vertices[0]].value)]
+        normal=face.normal
+        if kind in ('wood','boards'):
+            points=[mesh.vertices[i].co for i in face.vertices]
+            axis=max((v-points[i-1] for i,v in enumerate(points)),key=lambda a:a.length_squared)
+            if axis.z<0:
+                axis=-axis
+        elif kind=='shingle':
+            axis=Vector((1,0,0))
+        else:
+            axis=Vector((1,0,0)) if abs(normal.x)<.8 else Vector((0,1,0))
+        axis=axis-normal*axis.dot(normal)
+        if axis.length<.001:
+            axis=normal.orthogonal()
+        axis.normalize()
+        cross=normal.cross(axis)
+        scale={'wood':.79,'boards':.88,'stone':1.39,'shingle':1.55,'clay':.92}.get(kind,1)
+        offset=face.center.dot(normal)*2.71
+        for li in face.loop_indices:
+            p=mesh.vertices[mesh.loops[li].vertex_index].co
+            uv.data[li].uv=(p.dot(axis)*scale+offset,p.dot(cross)*scale+offset*.53)
+
+
 def bake(objects):
+    for name in ('fixed','distant','leaf'):
+        grain_uv(objects[name].data)
     # Local vertex occlusion stays fixed while direct sun moves in the game.
     # Measure each LOD separately. Exclude moving leaf, glass and seasonal snow.
     for name in ('fixed','distant'):

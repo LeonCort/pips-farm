@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215204032">
+<meta name="app-ver" content="20261215210044">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24871,7 +24871,7 @@ function cottageLibrary(){
 }
 // Only the opt-in lab fetches this file. This reads the five fixed meshes
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
-function rowanGeometry(buffer,forest=false){
+function rowanGeometry(buffer,forest=false,relief=null){
   const view=new DataView(buffer);
   const u32=i=>view.getUint32(i,true);
   const check=ok=>{if(!ok) throw Error('Invalid Rowan GLB');};
@@ -24888,7 +24888,7 @@ function rowanGeometry(buffer,forest=false){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest},names=['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     check(names.includes(node.name) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
@@ -24898,6 +24898,8 @@ function rowanGeometry(buffer,forest=false){
     const ids=read(p.indices,'SCALAR',5123,1),n=coat.length;
     check(pos.length===3*n && norm.length===pos.length && rgba.length===4*n && ids.every(i=>i<n));
     const kinds=node.extras.finishes.split(','),uv=new Float32Array(2*n),color=new Float32Array(n*3);
+    const authored=relief && a.TEXCOORD_0!==undefined ? read(a.TEXCOORD_0,'VEC2',5126,2):null;
+    if(authored) check(authored.length===2*n);
     for(let i=0;i<n;i++){
       const name=kinds[coat[i]],id=islandFinishIds.indexOf(name);
       check(id>=0);
@@ -24906,7 +24908,23 @@ function rowanGeometry(buffer,forest=false){
       const x=Math.abs(norm[j]),y=Math.abs(norm[j+1]),z=Math.abs(norm[j+2]);
       uv[2*i]=pos[j+(x>z && x>y?2:0)]*scale;
       uv[2*i+1]=pos[j+(y>=x && y>=z?2:1)]*scale;
+      if(authored){
+        uv[2*i]=authored[2*i]; uv[2*i+1]=authored[2*i+1];
+      }
       for(let k=0;k<3;k++) color[j+k]=rgba[4*i+k]/65535;
+      if(relief){
+        // Keep the vertex occlusion and introduce a cool skylight gradient
+        // in the panes. At night the separate emissive material takes over.
+        // Leave the amber porch lantern at full brightness.
+        if(name==='glass' && color[j+2]>color[j]){
+          const h=clamp((pos[j+1]-(pos[j+1]>2.9?3.07:1.04))*.91,0,1);
+          color[j]*=.16+.55*h;color[j+1]*=.21+.57*h;color[j+2]*=.26+.68*h;
+        }else if(name==='wood' || name==='boards'){
+          color[j]*=.74;color[j+1]*=.64;color[j+2]*=.54;
+        }else if(name==='stone'){
+          color[j]*=.74;color[j+1]*=.78;color[j+2]*=.84;
+        }
+      }
     }
     const g=new T.BufferGeometry();
     g.setIndex(new T.BufferAttribute(ids,1));
@@ -24935,9 +24953,41 @@ function rowanGeometry(buffer,forest=false){
   return parts;
 }
 
+// One shared data texture, sampled in place of the general prop tile.
+// Keep uniforms private to Hazel, including when a second lab uses Rowan.
+function hazelMaterial(bytes){
+  const tile=new T.DataTexture(bytes,256,256,T.RGBAFormat);
+  tile.wrapS=tile.wrapT=T.RepeatWrapping;
+  tile.magFilter=T.LinearFilter;tile.minFilter=T.LinearMipmapLinearFilter;
+  tile.generateMipmaps=true;tile.needsUpdate=true;
+  const base=islandMixed(),mat=base.clone(),palette=islandPalette.map(v=>v.clone());
+  const finishes={
+    wood:[0,2.25,.48,.68],boards:[0,2.05,.42,.55],
+    stone:[1,2.3,.65,.86],shingle:[2,2.2,.53,.78],clay:[3,1.6,.37,.93]
+  };
+  islandFinishIds.forEach((name,i)=>{
+    const row=finishes[name],grain=palette[2*i+1],coat=palette[2*i];
+    if(row){
+      [grain.x,grain.y,coat.z,coat.x]=row;
+    }else{
+      // The packed channels are architectural materials, never metal or cloth.
+      grain.y=0;
+    }
+  });
+  mat.userData={...base.userData};
+  mat.bumpMap=tile;
+  mat.customProgramCacheKey=()=> 'island-hazel';
+  mat.onBeforeCompile=shader=>{
+    base.onBeforeCompile(shader);
+    shader.uniforms.uFinishes.value=palette;
+    shader.fragmentShader=islandPatch(shader.fragmentShader,'1.+.27*reliefH','1.+.42*reliefH');
+  };
+  return mat;
+}
+
 function rowanLibrary(parts){
   const shapes=new Map(),colors=new Map();
-  const mat=islandCoats?islandMixed():MAT,lit=mat.clone();
+  const mat=parts.relief?hazelMaterial(parts.relief):islandCoats?islandMixed():MAT,lit=mat.clone();
   lit.onBeforeCompile=mat.onBeforeCompile;lit.customProgramCacheKey=mat.customProgramCacheKey;
   lit.userData={...mat.userData};
   function pigment(key,paint){
@@ -25004,10 +25054,21 @@ async function rowanPreview(model){
   const start=performance.now();
   let asset;
   try {
-    const response=await fetch(forest?'assets/isle/hazel.glb':'assets/isle/rowan.glb');
-    if(!response.ok) throw Error('Rowan HTTP '+response.status);
-    const data=await response.arrayBuffer(),loaded=performance.now();
-    asset={parts:rowanGeometry(data,forest),load:loaded-start,decode:performance.now()-loaded};
+    const detailed=forest && islandCoats && !gfxLow && new URLSearchParams(location.search).get('surface')!=='v2';
+    async function binary(file){
+      const response=await fetch('assets/isle/'+file);
+      if(!response.ok) throw Error(file+' HTTP '+response.status);
+      return response.arrayBuffer();
+    }
+    const [data,relief]=await Promise.all([
+      binary(forest?'hazel.glb':'rowan.glb'),
+      detailed?binary('hazel-relief.bin').then(buffer=>{
+        if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
+        return new Uint8Array(buffer);
+      }).catch(error=>{console.warn(error);return null;}):null
+    ]);
+    const loaded=performance.now();
+    asset={parts:rowanGeometry(data,forest,relief),load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');
