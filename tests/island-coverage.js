@@ -91,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]:process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]+(process.argv[4]==='follow'?'&follow=1':''):process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -131,10 +131,21 @@ const src = fs
 const test = process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
 assert.equal(d.models.length,12);
+const preset=location.search.includes('follow')?CURVE_ALT:{pitch:23,dist:10.65,ahead:1.55};
+const rad=preset.pitch*Math.PI/180;
+function checkVillageCamera(){
+ lab.tick(.05);
+ const offset=cam.position.clone().sub(lab.focus);
+ assert(Math.abs(offset.y-(.4+preset.dist*Math.sin(rad)))<.001,'camera height '+offset.y);
+ assert(Math.abs(offset.z-(preset.dist*Math.cos(rad)-preset.ahead))<.001,'camera depth '+offset.z);
+ assert.equal(cam.fov,preset===CURVE_ALT?36:42);
+ assert(Math.abs(cam.getWorldDirection(new T.Vector3()).y+Math.sin(rad))<.001);
+}
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 const p=pip.position;
 for(const i of [0,1,2,3]){
  d.buttons[i].onclick();
+ checkVillageCamera();
  assert.equal(d.models.filter(h=>h.model.root.visible).length,d.keys[i]);
  for(const [j,h] of m.world.village.lots.entries()){
    assert.equal(m.support.blocked(p,h.x,h.z),j<d.keys[i]);

@@ -1331,7 +1331,7 @@ function terrainLab() {
       // underside of the hill or changing the direction of touch controls.
       // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
       if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=district && scenic?{pitch:36,dist:18,ahead:2.55}:scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
+      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
