@@ -138,6 +138,7 @@ terrain-compare.js
 terrain-water-light.js
 terrain-terraces.js
 terrain-reach.js
+village-lab.js
 terrain-northwest.js
 terrain-support.js
 terrain-route.js

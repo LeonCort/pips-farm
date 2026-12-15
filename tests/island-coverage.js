@@ -91,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]:process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -128,7 +128,37 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='house' ? `
+const test = process.argv[3]==='district' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
+assert.equal(d.models.length,12);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const p=pip.position;
+for(const i of [0,1,2,3]){
+ d.buttons[i].onclick();
+ assert.equal(d.models.filter(h=>h.model.root.visible).length,d.keys[i]);
+ for(const [j,h] of m.world.village.lots.entries()){
+   assert.equal(m.support.blocked(p,h.x,h.z),j<d.keys[i]);
+   assert(m.field.walkable(h.x,h.z));
+ }
+ assert(p.distanceTo(m.points[0])<.001);
+}
+for(const h of m.world.village.lots){
+ const u=h.x+3.1*h.s,v=h.z+3.1*h.c;
+ assert(!m.support.blocked(p,u,v),'blocked door '+u+' '+v);
+ assert(m.field.walkable(u,v));
+}
+lab.play.onclick();
+let maxZ=0,minZ=50,west=0,east=0;
+for(let i=0;i<320;i++){
+ lab.tick(.05);maxZ=Math.max(maxZ,p.z);minZ=Math.min(minZ,p.z);west=Math.min(west,p.x);east=Math.max(east,p.x);
+}
+console.log('Village walk',minZ,maxZ,west,east,p);
+assert(minZ<17.6 && maxZ>34.6 && west< -4 && east>4 && p.distanceTo(m.points[0])<.2);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+d.measure(100,true);d.measure(116,true);d.measure(132,true);d.measure(148,false);
+assert(d.out.textContent.includes('p95 16.0 ms'));
+console.log('Village passed',requestedLevel);
+` : process.argv[3]==='house' ? `
 const lab=window.__farmTest.terrain;
 const sample=lab?lab.houseTest:cottageVillage;
 assert(sample);

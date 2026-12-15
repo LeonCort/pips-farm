@@ -1,0 +1,150 @@
+// Phase C (Leon, December 2026). A repeatable village on the west bank.
+// Keep roads, scenery, lighting and camera identical across house counts.
+function villagePlan(){
+  const raw=new URLSearchParams(location.search).get('village');
+  if(!['0','1','6','12'].includes(raw)) return null;
+  const half=Math.PI/2;
+  // Grow in neighbourhoods. The first six face the northern market.
+  const lots=[
+    [-3.45,13.4,0,0],[3.45,13.1,0,1],[-8.3,21,half,2],[8.3,21,-half,3],
+    [-9.55,13,0,4],[9.55,13.6,0,0],
+    [-8,32,half,1],[8,32,-half,4],[-3.45,38.8,Math.PI,3],[3.45,38.6,Math.PI,2],
+    [-9.55,38.5,Math.PI,0],[9.55,38.6,Math.PI,1]
+  ].map(([x,z,turn,paint])=>({x,z,turn,paint,c:Math.round(Math.cos(turn)),s:Math.round(Math.sin(turn))}));
+  const route=[[0,29],[0,24],[0,17.4],[-4.3,17.4],[-4.3,26.8],[0,27.8],[4.3,26.8],[4.3,34.8],[0,34.8],[0,29]];
+  function path(x,z){
+    if(z<9 || z>44 || Math.abs(x)>13) return 100;
+    let d=Math.min(Math.abs(x)-.54,Math.hypot(x,(z-25)*1.12)-3.5,
+      segD(x,z,-10,17.4,10,17.4)-.21,segD(x,z,-10,34.8,10,34.8)-.21,
+      segD(x,z,-10,27.9,12,27.9)-.38);
+    for(const k of [-1,1]){
+      d=Math.min(d,segD(x,z,4.3*k,17.4,4.3*k,34.8)-.08);
+    }
+    for(const h of lots){
+      const u=x-h.x,v=z-h.z,f=u*h.s+v*h.c;
+      if(f>=1.55 && f<=4.2) d=Math.min(d,Math.abs(u*h.c-v*h.s));
+    }
+    return Math.max(0,d);
+  }
+  function inside(x,z,pad=0){
+    for(const h of lots){
+      const u=x-h.x,v=z-h.z;
+      if(Math.abs(u*h.c-v*h.s)<2.33+pad && Math.abs(u*h.s+v*h.c)<1.9+pad) return true;
+    }
+    return false;
+  }
+  return {lots,route,path,inside,count:Number(raw)};
+}
+
+function villageBuild(plan,scene,m,blocks){
+  const at=m.field.at,models=[],amber=new T.Color('#ff9f3c');
+  const decor=[];
+  function piece(g,c,k){
+    decor.push(fac(g,c,decor.length+247));islandTag(decor,decor.length-1,k);
+  }
+  // Compass rose flush with the central plaza. Follow every rise in the turf.
+  function paving(g,c){
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++) p.setY(i,at(p.getX(i),p.getZ(i))+.022);
+    piece(g,c,'stone');
+  }
+  for(let i=0;i<36;i++){
+    const a=i*Math.PI/18;
+    paving(new T.RingGeometry(2.28,2.63,3,1,a,.165).rotateX(-Math.PI/2).translate(0,0,25),i%3?'#d7c19a':'#ab8968');
+  }
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    for(const s of [-1,1]){
+      const g=new T.BufferGeometry(),v=[0,0,0,s*.34,0,.39,0,0,i%2?1.33:2.08];
+      g.setAttribute('position',new T.Float32BufferAttribute(v,3));
+      g.setIndex(s>0?[0,2,1]:[0,1,2]);
+      paving(g.rotateY(a).translate(0,0,25),s>0?'#f3d9a1':'#997358');
+    }
+  }
+  // Roadside lanterns and two lines of bunting mark the ends of the square.
+  for(const z of [18.5,30.2]){
+    for(const x of [-3.1,3.1]){
+      const y=at(x,z);
+      piece(cyl(.067,.105,3.38,8).translate(x,y+1.66,z),'#854626','wood');
+      piece(cyl(.19,.24,.46,8).translate(x,y+.22,z),'#927a67','stone');
+      piece(cyl(.16,.14,.31,6).translate(x,y+3.46,z),'#ffce69','glass');
+      piece(cyl(.035,.25,.19,6).translate(x,y+3.71,z),'#466762','metal');
+      blocks.push([x,z,.48]);
+    }
+    for(let i=0;i<18;i++){
+      const x=-3.1+(i+.5)*6.2/18,t=x/3.1,y=at(-3.1,z)+(at(3.1,z)-at(-3.1,z))*(t+1)/2+2.69+.51*t*t;
+      piece(box(.354,.027,.025).rotateZ(.33*t).translate(x,y,z),'#82502f','rope');
+      piece(cyl(.14,.012,.31,3).rotateZ(.33*t).translate(x,y-.15,z),['#df6041','#ffcf59','#f5e4bd','#318b80'][i%4],'cloth');
+    }
+  }
+  islandMix(decor,'stone',scene);
+  const keep=blocks.length;
+  for(const h of plan.lots){
+    const {x,z,c,s}=h,y=at(x,z),scale=1.07;
+    const model=cottageBuild((u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale,h.paint);
+    model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
+    scene.add(model.root);
+    const walls=[];
+    for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
+      walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
+    for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
+      const a=x+c*u+s*v,b=z+c*v-s*u;
+      m.anchors.push([a,b,at(a,b)]);
+    }
+    models.push({model,walls});
+  }
+  m.points=plan.route.map(([x,z])=>new T.Vector3(x,at(x,z),z));
+  const controls=document.createElement('div'),out=document.createElement('output');
+  controls.style.cssText='display:flex!important;position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;padding:4px;gap:3px;border-radius:26px;background:#213439dd';
+  out.style.cssText='display:block!important;position:fixed;top:calc(68px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:42;background:#182e35db;color:#fff9de;border-radius:12px;padding:6px 12px;white-space:pre;font:600 11px/1.45 ui-monospace,monospace;text-align:center;pointer-events:none';
+  out.hidden=false;
+  document.body.appendChild(controls);document.body.appendChild(out);
+  const keys=[0,1,6,12],buttons=[];
+  for(const n of keys){
+    const b=document.createElement('button');b.type='button';b.textContent=String(n);
+    b.setAttribute('aria-label',n+' hus');
+    b.style.cssText='border:0;border-radius:50%;width:44px;height:44px;font:800 17px system-ui;touch-action:manipulation';
+    controls.appendChild(b);buttons.push(b);
+  }
+  const times=new Float32Array(4096);
+  let count=0,last=0,start=0,frames=0,draws=0,tris=0,walking=false,finished=false;
+  function reset(){
+    last=start=frames=draws=tris=0;walking=finished=false;out.textContent='';
+  }
+  function select(n){
+    blocks.length=keep;count=n;
+    models.forEach(({model,walls},i)=>{
+      model.root.visible=i<n;
+      if(i<n) blocks.push(...walls);
+    });
+    buttons.forEach((b,i)=>{
+      const active=keys[i]===n;
+      b.setAttribute('aria-pressed',String(active));b.style.background=active?'#ffcd61':'transparent';b.style.color=active?'#432b18':'#fff8df';
+    });
+    reset();
+  }
+  function frame(night){
+    for(let i=0;i<count;i++){
+      const h=models[i].model;
+      h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
+    }
+  }
+  function report(now,summary){
+    if(!frames) return;
+    const sample=times.slice(0,Math.min(frames,times.length)).sort();
+    const p95=sample[Math.ceil(sample.length*.95)-1];
+    out.textContent=(summary?'✓ ':'')+Math.round(1000*frames/(now-start))+' fps  ·  p95 '+p95.toFixed(1)+' ms\n'+Math.round(draws/frames)+' draws  ·  '+Math.round(tris/frames/1000)+'k tris';
+  }
+  function measure(now,onTour){
+    if(onTour&&!walking){reset();walking=true;}
+    if(finished) return;
+    if(!last || now-last>1000){last=start=now;frames=draws=tris=0;return;}
+    times[frames%times.length]=now-last;last=now;frames++;
+    draws+=renderer.info.render.calls;tris+=renderer.info.render.triangles;
+    if(walking&&!onTour){report(now,true);finished=true;return;}
+    if(now-start>=1500 && !walking){report(now,false);last=start=now;frames=draws=tris=0;}
+    else if(walking && frames%30===0) report(now,false);
+  }
+  select(plan.count);
+  return {select,models,buttons,keys,frame,measure,reset,out};
+}

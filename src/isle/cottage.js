@@ -56,7 +56,15 @@ function cottageWindow(kit,x,y,flowers){
   }
 }
 
-function cottageRoof(kit){
+// Same geometry and finish, different pigments along the village street.
+const cottageTiles=[
+  ['#d97327','#ed9832','#e7862c','#f0a43b','#cb6023'],
+  ['#24696b','#488c80','#377879','#45968b','#27626b'],
+  ['#ad4835','#ce6443','#b75641','#d67456','#a44131'],
+  ['#515378','#6c7095','#5f6387','#737698','#494d70'],
+  ['#8e3f54','#bc5966','#a64a63','#c96475','#973d4a']
+];
+function cottageRoof(kit,paint){
   const {block,beam,put,snow}=kit;
   // A shallow kick at the eaves and a dipped ridge break the straight silhouette.
   const height=x=>4.55-1.08*x+.095*x*x;
@@ -72,7 +80,7 @@ function cottageRoof(kit){
         if(right<=left) continue;
         const z=((left+right)/2-cols/2)*pitch,w=(right-left)*pitch;
         const lift=.021*z*z+.025*hash(i,j+64);
-        const c=['#d97327','#ed9832','#e7862c','#f0a43b','#cb6023'][(j*3+i*7+Math.floor(hash(i,j)*5))%5];
+        const c=cottageTiles[paint][(j*3+i*7+Math.floor(hash(i,j)*5))%5];
         // Clip the two downhill corners of each exposed shingle.
         const g=box(len+.093,.087,w-.008,1,1,3),p=g.attributes.position;
         for(let n=0;n<p.count;n++) if(s*p.getX(n)>0 && Math.abs(p.getZ(n))>w*.4)
@@ -94,7 +102,7 @@ function cottageRoof(kit){
   block(1.26,5,-.81,.79,.13,.81,'#f3f9ff','snow',0,snow);
 }
 
-function cottageBuild(at){
+function cottageBuild(at,paint=0){
   const kit=cottageKit(),{put,block,oval,beam,wall,door,glass}=kit;
   const dark='#643322', oak='#8d4929', plaster='#ffe4ad';
   for(let i=0;i<4;i++){
@@ -146,7 +154,7 @@ function cottageBuild(at){
   put(cyl(.18,.18,.05,12).rotateX(Math.PI/2),'#ffc565','brass',.49,.29,.066,door);
   put(cyl(.124,.124,.04,12).rotateX(Math.PI/2),'#305460','glass',.49,.29,.095,door);
   for(let j=0;j<3;j++) block(0,.38-j*.15,1.9+j*.35,1.34+.16*j,.18,.42,'#b5a68e','stone');
-  cottageRoof(kit);
+  cottageRoof(kit,paint);
   const model=kit.finish();
   model.leaf.position.set(-.492,1.375,1.66);
   return model;
