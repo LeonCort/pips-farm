@@ -324,7 +324,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;
       if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
-      if(h.blooms) h.blooms.visible=season!=='winter';
+      if(h.blooms) { h.bedSnow.visible=season==='winter'; h.blooms.visible=!h.bedSnow.visible; }
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
     shadow.sync(simple && automatic);

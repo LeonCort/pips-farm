@@ -83,7 +83,7 @@ function cottageLab(params,asset){
   function apply(){
     [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
     const wetRoof=weather===1,frost=weather===2;
-    if(house.blooms) house.blooms.visible=!frost;
+    if(house.blooms) { house.bedSnow.visible=frost; house.blooms.visible=!house.bedSnow.visible; }
     house.cap.visible=frost;shower.visible=!!weather&&!gfxLow&&!reduced;
     shower.material.size=frost?.058:.028;
     islandWeather(+wetRoof*!gfxLow,!gfxLow);

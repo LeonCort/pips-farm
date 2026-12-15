@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261215215257">
+<meta name="app-ver" content="20261215215624">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24173,7 +24173,7 @@ function villageBuild(plan,scene,m,blocks,asset){
       h.fixed.visible=h.leaf.visible=!far;
       h.panes.visible=!far || night>0;
       if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
-      if(h.blooms) h.blooms.visible=season!=='winter';
+      if(h.blooms) { h.bedSnow.visible=season==='winter'; h.blooms.visible=!h.bedSnow.visible; }
       h.cap.visible=season==='winter';h.lit.emissive.copy(amber).multiplyScalar(night);
     }
     shadow.sync(simple && automatic);
@@ -24906,7 +24906,7 @@ function rowanGeometry(buffer,forest=false,relief=null){
   }
   const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
-    const garden=forest && ['garden','blooms'].includes(node.name);
+    const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
     check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
     check(mesh.primitives.length===1 && (p.mode===undefined || p.mode===4));
@@ -25095,15 +25095,16 @@ function rowanLibrary(parts){
       root.add(o);return o;
     }
     const h={root,lit,opaque:parts.opaque,fixed:mesh('fixed'),leaf:mesh('leaf'),panes:mesh('panes'),cap:mesh('cap'),distant:mesh('distant')};
-    if(withGarden && parts.garden && parts.blooms){
+    if(withGarden && parts.garden && parts.blooms && parts.bedSnow){
       // A garden follows its own lot, never the first house sharing its floor.
-      for(const key of ['garden','blooms']){
+      for(const key of ['garden','blooms','bedSnow']){
         const src=parts[key],g=new T.BufferGeometry(),pos=src.attributes.position.clone();
         g.setIndex(src.index);
         for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
         for(let i=0;i<pos.count;i++) pos.setY(i,pos.getY(i)+at(pos.getX(i),pos.getZ(i)));
         g.setAttribute('position',pos);g.computeBoundingSphere();
         h[key]=mesh(key);h[key].geometry=g;
+        h[key].visible=key!=='bedSnow';
       }
     }
     h.leaf.position.copy(parts.hinge);h.cap.visible=h.distant.visible=false;
@@ -25226,7 +25227,7 @@ function cottageLab(params,asset){
   function apply(){
     [nightBtn,rainBtn,snowBtn,doorBtn].forEach((b,i)=>b.setAttribute('aria-pressed',String([night,weather===1,weather===2,open][i])));
     const wetRoof=weather===1,frost=weather===2;
-    if(house.blooms) house.blooms.visible=!frost;
+    if(house.blooms) { house.bedSnow.visible=frost; house.blooms.visible=!house.bedSnow.visible; }
     house.cap.visible=frost;shower.visible=!!weather&&!gfxLow&&!reduced;
     shower.material.size=frost?.058:.028;
     islandWeather(+wetRoof*!gfxLow,!gfxLow);

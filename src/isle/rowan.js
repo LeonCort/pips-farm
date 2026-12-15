@@ -19,7 +19,7 @@ function rowanGeometry(buffer,forest=false,relief=null){
   }
   const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
-    const garden=forest && ['garden','blooms'].includes(node.name);
+    const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
     check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
     check(mesh.primitives.length===1 && (p.mode===undefined || p.mode===4));
@@ -208,15 +208,16 @@ function rowanLibrary(parts){
       root.add(o);return o;
     }
     const h={root,lit,opaque:parts.opaque,fixed:mesh('fixed'),leaf:mesh('leaf'),panes:mesh('panes'),cap:mesh('cap'),distant:mesh('distant')};
-    if(withGarden && parts.garden && parts.blooms){
+    if(withGarden && parts.garden && parts.blooms && parts.bedSnow){
       // A garden follows its own lot, never the first house sharing its floor.
-      for(const key of ['garden','blooms']){
+      for(const key of ['garden','blooms','bedSnow']){
         const src=parts[key],g=new T.BufferGeometry(),pos=src.attributes.position.clone();
         g.setIndex(src.index);
         for(const [name,attr] of Object.entries(src.attributes)) g.setAttribute(name,attr);
         for(let i=0;i<pos.count;i++) pos.setY(i,pos.getY(i)+at(pos.getX(i),pos.getZ(i)));
         g.setAttribute('position',pos);g.computeBoundingSphere();
         h[key]=mesh(key);h[key].geometry=g;
+        h[key].visible=key!=='bedSnow';
       }
     }
     h.leaf.position.copy(parts.hinge);h.cap.visible=h.distant.visible=false;

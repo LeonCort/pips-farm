@@ -39,6 +39,12 @@ def sash(x,y,w,h,z,cols,rows,recess=0):
                     points.append((u,y+v*h,d))
                 kit.solid(points,[(u,v,d-.009) for u,v,d in points],
                           ('bd8051','ffe3a2','eabb78')[j],'cloth')
+    if recess:
+        for sign in (-1,1):
+            plank(x+sign*.325,y,z+.09,.031,h,.059,oak)
+        plank(x,1.411,z+.09,w,.041,.067,oak)
+        plank(x,y-h/2-.117,z+.11,w+.31,.114,.29,cut,'wood',.035)
+        return
     for i in range(1,cols):
         plank(x-w/2+w*i/cols,y,z+.09,.038,h,.063,oak)
     for i in range(1,rows):
@@ -121,7 +127,9 @@ def sprig(x,y,z,a,r,h,c):
 
 def bay():
     x=1.255
-    if kit.part!='panes':
+    if kit.part=='panes':
+        disk(x+.139,1.808,.244,.045,.054,'ffc454','glass',8)
+    else:
         # Leave a real cavity between the glazing bars and warm back wall.
         for sign in (-1,1):
             plank(x+sign*.559,1.61,.192,.094,1.16,.437,oak,'boards')
@@ -129,7 +137,7 @@ def bay():
         plank(x,2.117,.236,1.16,.096,.45,shadow)
         if not kit.far:
             plank(x,1.427,.215,1.09,.043,.31,oak)
-            # A blue crock of herbs, a stack of books and two preserve jars.
+            # A blue crock of herbs, a stack of books and three preserve jars.
             pot(x-.155,1.45,.264,.098,.165,'24666a')
             for i in range(7):
                 sprig(x-.155,1.60,.264,i*2.4,.15,.13+.12*sin(2*i),'42662e')
@@ -141,7 +149,6 @@ def bay():
             # Suspended conical enamel shade.
             plank(x+.139,1.994,.242,.013,.21,.013,shadow,'metal')
             lathe(x+.139,1.84,.242,[(.117,0),(.043,.082),(.029,.109)],'23534f','metal')
-            disk(x+.139,1.82,.244,.041,.045,'ffcb57','brass',8)
         plank(x,.751,.215,1.32,.49,.5,'907763','stone',.085)
         plank(x,2.218,.238,1.43,.107,.695,shadow)
         for i in range(3):
@@ -458,7 +465,14 @@ def roof():
 
 
 # Removable frontage in metres. Only the first market lot wears it.
-extras=('garden','blooms')
+extras=('garden','blooms','bedSnow')
+
+
+def bedSnow():
+    for sign in (-1,1):
+        plank(sign*1.65,.192,2.51,1.39,.148,.91,kit.snow,'snow',.067)
+    for x,z,r,h,_ in containers:
+        lathe(x,h-.087,z,[(r*.88,0),(r*.83,.051),(r*.53,.082)],kit.snow,'snow')
 
 
 def garden():
@@ -468,6 +482,11 @@ def garden():
         plank(cx,.045,2.51,1.36,.205,.91,'503123','boards',.088)
         for t in (-1,1):
             plank(cx+t*.685,.093,2.51,.091,.322,1.04,oak)
+        if sign>0:
+            for j in range(5):
+                plank(.981+(j+.5)*.28,.116,3+.025*cos(j),.283,.351+.085*cos(2*j),.203,
+                      stone[(j+3)%5],'stone',.073)
+            continue
         plank(cx,.081,2.976,1.42,.295,.088,cut)
         for j in range(8):
             x=cx+(j-3.5)*.181
@@ -491,7 +510,7 @@ containers=[(2.42,1.57,.304,.535,'b34b2b'),(2.51,1.07,.222,.388,'376868'),
 
 def blooms():
     rng=random.Random(606)
-    leaves=('385824','54752d','738538','2c603a','829744')
+    leaves=('18371c','38591e','485928','153920','4a712f')
     def clump(x,y,z,r,h):
         for i in range(9):
             sprig(x,y,z,i*2.4,r*rng.uniform(.65,1.18),h*rng.uniform(.61,1.18),rng.choice(leaves))
@@ -516,8 +535,8 @@ def blooms():
             clump(x,.135,z,.326,.536)
             for i in range(2):
                 flower(x+.092*i,.55+rng.random()*.225,z+.14*i,.084+rng.random()*.048,
-                       rng.choice(('ffba39','fff1bd','ff7853') if sign<0 else ('b687dd','fff1c8','e66582')))
-    for x,h in ((-2.13,1.64),(-1.83,1.31),(-1.46,1.095),(2.14,1.194)):
+                       rng.choice(('f97125','ffd884','de4220') if sign<0 else ('7947ca','fff1c8','cb285f')))
+    for x,h in ((-2.13,1.64),(-1.83,1.31),(-1.46,1.095)):
         bar(x,.13,x+.096,h,2.374,.041,.046,'515c28')
         for i in range(5):
             sprig(x+.049,.42+i*(h-.52)/5,2.374,i*2.56,.248,.18,'57712c')
@@ -600,7 +619,7 @@ def bake(objects):
         objects[key]['shutters']=json.dumps(axes)
     # Local vertex occlusion stays fixed while direct sun moves in the game.
     # Measure each LOD separately. Exclude moving leaf, glass and seasonal snow.
-    for name in ('fixed','distant'):
+    for name in ('fixed','distant','garden','blooms'):
         mesh=objects[name].data
         mesh.update()
         tree=BVHTree.FromPolygons([v.co for v in mesh.vertices],[p.vertices[:] for p in mesh.polygons])
@@ -624,6 +643,9 @@ def bake(objects):
             shade=1-.69*occlusion
             kind=kit.coats[int(coats[v.index].value)].split('@')[0]
             stain=patina(kind,v.co,v.normal,occlusion)
+            if name in ('garden','blooms'):
+                # Ground contact below the foliage and warm, sunlit tips.
+                shade*=.47+.4*ramp(.04,.97,v.co.z)
             c=colors[v.index]
             c.color=tuple(min(1,value*shade*tint) for value,tint in zip(c.color[:3],stain))+(1,)
 
