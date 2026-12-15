@@ -139,6 +139,9 @@ terrain-water-light.js
 terrain-terraces.js
 terrain-reach.js
 terrain-northwest.js
+terrain-support.js
+terrain-route.js
 terrain-discovery.js
+terrain-contact.js
 terrain-lab.js
 start.js

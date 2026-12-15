@@ -109,5 +109,5 @@ function terrainBridge(base=5.42){
     const marks=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#fff19c',side:T.DoubleSide,depthWrite:false}));
     scene.add(marks);return marks;
   }
-  return {end,rail,width,height,approach,above,travel,points,build,pawTrail};
+  return {end,rail,width,height,approach,above,travel,points,build,pawTrail,route};
 }

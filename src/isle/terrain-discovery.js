@@ -18,6 +18,13 @@ function terrainDiscovery(world=null){
     const east=world.east.map(([x,z])=>new T.Vector3(x,0,z));
     m.points=[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
   }
+  m.locked=world?[caveBridge,world.eastBridge]:[caveBridge];
+  // The summit and lower passage can have identical XZ. Assign heights
+  // from the authored route before deduplicating, never infer from XZ.
+  const outdoor=[...trail,...(world?[...world.trail,...world.east]:[])];
+  const landings=outdoor.map(([x,z])=>[x,z,field.at(x,z)]);
+  for(const [x,z] of passage) landings.push([x,z,m.passage(x,z)?m.floor(x,z):field.at(x,z)]);
+  m.anchors=[...new Map(landings.map(a=>[a.join(','),a])).values()];
   m.discovery=true;
   const east=(x,z)=>world && Math.abs(x-world.mid)<=2.7 && Math.abs(z-28)<=bridge.rail;
   m.onDeck=(x,z)=>m.deck.visible && (east(x,z) || Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail);
@@ -59,7 +66,10 @@ function terrainDiscovery(world=null){
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
     for(let i=0;i<8;i++){
-      const cx=-23+6.6*i,cz=-23-6*hash(i,8),height=5+7*hash(i,14);
+      // Taper the eastern end beyond the northwest beach. The last cone
+      // used to fill the corner of the play camera with a dark stone face.
+      const end=world?smooth(4,7,i):0;
+      const cx=-23+6.6*i-6*end,cz=-23-6*hash(i,8)-14*end,height=(5+7*hash(i,14))*(1-.38*end);
       const width=6.7+3.1*hash(i,23),lean=6*hash(i,84)-3;
       const g=new T.PlaneGeometry(1,1,24,10),p=g.attributes.position;
       for(let j=0;j<=10;j++) for(let k=0;k<=24;k++){
@@ -78,16 +88,11 @@ function terrainDiscovery(world=null){
   // Sample the surface actually being followed, including the two separate
   // floors at the cave and the rendered curvature of the island.
   m.pick=(ray,p)=>{
-    const hit=new T.Vector3(),inside=m.below(p);
+    const hit=new T.Vector3();
     function gap(t){
       ray.at(t,hit);
       const {x,z}=hit;
-      let y=field.at(x,z);
-      if(inside && z< -1.32) y=m.floor(x,z);
-      else if(m.onDeck(x,z)) y=m.deckY(z,x);
-      else if(world && world.bank(x,z)<.31) y=Math.max(y,world.surface(x,z));
-      else if(m.headwater(x,z)) y=Math.max(y,m.water+terrainLevelY(x>0?4:2));
-      else if((!world || Math.abs(x)<8) && z>-.9 && z<5.2) y=Math.max(y,m.water);
+      const y=m.support.visible(p,x,z);
       return hit.y+curveDrop(x,z)-y;
     }
     for(let t=.06;t<90;t+=.06){
@@ -98,6 +103,7 @@ function terrainDiscovery(world=null){
         if(gap(mid)>0) lo=mid;else hi=mid;
       }
       ray.at(hi,hit);
+      hit.y=m.support.visible(p,hit.x,hit.z);
       return m.edge(hit.x,hit.z)<-.4?hit:null;
     }
     return null;
