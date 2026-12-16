@@ -238,8 +238,8 @@ async function rowanPreview(model){
       return response.arrayBuffer();
     }
     const query=new URLSearchParams(location.search);
-    const bakery=forest && query.get('bakery')==='1' && query.get('settlement')==='3' &&
-      terrainMode==='northwest' && villagePlan(query)?.study;
+    const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
+      villagePlan(query)?.study);
     const [data,relief,shop]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{

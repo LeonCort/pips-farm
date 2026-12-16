@@ -8,8 +8,8 @@ function riverBankHeight(y,d,shallow,level){
   const shoulder=.065*deep*smooth(-.2,.45,d)*(1-smooth(.45,1.05,d));
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
-function northwestMap(){
-  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook():null;
+function northwestMap(scale=0){
+  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook(scale):null;
   const village=brook?null:villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
@@ -113,7 +113,7 @@ function northwestMap(){
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
-      if(village && village.inside(x,z,1.9)) continue;
+      if((brook || village)?.inside(x,z,1.9)) continue;
       used.push([x,z]);
       if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
@@ -122,7 +122,7 @@ function northwestMap(){
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
-      if(village && village.inside(x,z,.85)) continue;
+      if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');

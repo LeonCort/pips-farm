@@ -117,7 +117,7 @@ const C = {
   __farmTest: 1,
 };
 C.window = C;
-if(process.argv[3]==='district'){
+if(['district','brook'].includes(process.argv[3])){
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
  const shop=fs.readFileSync(__dirname+'/../assets/isle/bakehouse.glb');
  C.shopBytes=shop.buffer.slice(shop.byteOffset,shop.byteOffset+shop.byteLength);
@@ -126,6 +126,8 @@ if(process.argv[3]==='district'){
  const bytes=fs.readFileSync(__dirname+'/../assets/isle/rowan.glb');
  C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }
+const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
+if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
 C.localStorage.setItem('pips-gfx', level);
@@ -140,6 +142,8 @@ const src = fs
 const test = process.argv[3]==='brook' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
 assert(!lab.district && !m.deck.visible);
+assert.equal(b.lots.length,location.search.includes('homes=')?3:0);
+for(const h of b.lots) assert(m.support.blocked(new T.Vector3(h.x,m.field.at(h.x,h.z),h.z),h.x,h.z));
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);
 assert.equal(pip.position.x,b.cx);
@@ -1905,7 +1909,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  src.replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

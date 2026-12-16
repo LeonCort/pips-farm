@@ -627,7 +627,7 @@ function terrainLab(asset) {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const world=terrainMode==='northwest'?northwestMap():null;
+  const world=terrainMode==='northwest'?northwestMap(asset?.bakery?brookScale(params):0):null;
   const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
   const deckMap=discovery || reach;
   const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
@@ -636,6 +636,7 @@ function terrainLab(asset) {
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
+  const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -772,7 +773,7 @@ function terrainLab(asset) {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       if(world && world.brook && last===0){
-        const b=world.brook,spot={lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
+        const b=world.brook,spot={bakery:[5.6,29.4],middle:[-1.1,21.6],lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
         if(spot) p.set(spot[0],at(...spot),spot[1]);
       }
       if(district) pip.rotation.y=Math.PI;
@@ -1411,6 +1412,7 @@ function terrainLab(asset) {
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
+      if(homes) homes(darkness,p,wide);
       if(district) district.frame(darkness,p,wide);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }

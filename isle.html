@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216064346">
+<meta name="app-ver" content="20261216174312">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24365,34 +24365,7 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
     const model=shop?rowanLibrary(bakery).place(floor,2):shared?library.place(floor,finish,garden):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
-    const walls=[];
-    if(model.garden){
-      // Leave the central stair and the path at z=17.4 free.
-      for(const sign of [-1,1]) for(const u of [1.32,1.98])
-        walls.push([x+scale*(c*sign*u+s*2.59),z+scale*(c*2.59-s*sign*u),.69]);
-      for(const v of [.72,1.43])
-        walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
-    }
-    const frontage=preview?walls.splice(0):[];
-    for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
-      walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
-    for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
-      const a=x+c*u+s*v,b=z+c*v-s*u;
-      m.anchors.push([a,b,at(a,b)]);
-    }
-    if(shop){
-      // The service window projects south and east. Keep the centre steps open.
-      for(const u of [1.25,2.07,2.89,3.32]) for(const v of [.55,1.31,2.08,2.57])
-        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
-      // Kindling bin, paddle handles and flour pallet rotate with the shop.
-      for(const [u,v,r] of [[-2.51,1.93,.48],[1.14,2.95,.32],[2.15,2.98,.39],[2.74,2.98,.39]])
-        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),r]);
-      // The bake room now runs the full width behind the counter.
-      for(const u of [2.34,3.08]) for(const v of [-1.23,-.36])
-        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
-      for(const u of [-1.83,-1.09])
-        walls.push([x+scale*(c*u+s*2.08),z+scale*(c*2.08-s*u),.55]);
-    }
+    const {walls,frontage}=villageWalls(h,model,scale,m,shop,preview);
     models.push({model,walls,frontage,shop});
   }
   if(compareShop) villagePack(models);
@@ -24554,9 +24527,46 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   select(plan.count);
   return {select,models,stageButton,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
 }
+
+// Keep the service counter and doorway clearances proportional in scale studies.
+function villageWalls({x,z,c,s},model,scale,m,shop,preview){
+  const at=m.field.at,k=scale/1.07;
+  const walls=[];
+  if(model.garden){
+    // Leave the central stair and the path at z=17.4 free.
+    for(const sign of [-1,1]) for(const u of [1.32,1.98])
+      walls.push([x+scale*(c*sign*u+s*2.59),z+scale*(c*2.59-s*sign*u),.69]);
+    for(const v of [.72,1.43])
+      walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
+  }
+  const frontage=preview?walls.splice(0):[];
+  for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
+    walls.push([x+k*(c*u+s*v),z+k*(c*v-s*u),.73*k]);
+  for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
+    const a=x+k*(c*u+s*v),b=z+k*(c*v-s*u);
+    m.anchors.push([a,b,at(a,b)]);
+  }
+  if(shop){
+    // The service window projects south and east. Keep the centre steps open.
+    for(const u of [1.25,2.07,2.89,3.32]) for(const v of [.55,1.31,2.08,2.57])
+      walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58*k]);
+    // Kindling bin, paddle handles and flour pallet rotate with the shop.
+    for(const [u,v,r] of [[-2.51,1.93,.48],[1.14,2.95,.32],[2.15,2.98,.39],[2.74,2.98,.39]])
+      walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),r*k]);
+    // The bake room now runs the full width behind the counter.
+    for(const u of [2.34,3.08]) for(const v of [-1.23,-.36])
+      walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58*k]);
+    for(const u of [-1.83,-1.09])
+      walls.push([x+scale*(c*u+s*2.08),z+scale*(c*2.08-s*u),.55*k]);
+  }
+  return {walls,frontage};
+}
 // A hand-authored slice of the west bank. Coordinates are in metres.
 // The footbridge is always open and independent of the summit unlock.
-function terrainBrook(){
+function brookScale(params){
+  return params.get('homes')==='full'?1.07:params.get('homes')==='small'?.91:0;
+}
+function terrainBrook(scale){
   const cx=-3,cz=35,half=2.65,span=terrainBridge(2.12);
   const channel=x=>cz+smooth(1,6,Math.abs(x-cx))*(1.55*Math.sin(.43*x)+.67*Math.sin(.83*x));
   const bank=(x,z)=>Math.hypot(z-channel(x),Math.max(0,x-18))-
@@ -24566,6 +24576,15 @@ function terrainBrook(){
   const ledges=[[25,2,-8],[16,5,-5]];
   const lip=(x,i)=>ledges[i][0]+smooth(1.25,4,Math.abs(x-ledges[i][1]))*
     (1.18*Math.sin(.56*x+i)+.48*Math.sin(x*1.14));
+  // Same plots, paths and ground in both comparisons. Recess each building
+  // into its own bank, leaving the two stair flights and west switchback intact.
+  const lots=scale?[[6.95,24.45,-.04,2,0],[-1.42,18.05,.08,4,1],[8.93,12.32,-1.34,1,2]]
+    .map(([x,z,turn,paint,level])=>({x,z,turn,paint,level,c:Math.cos(turn),s:Math.sin(turn)})):[];
+  function distance(h,x,z){
+    const u=x-h.x,v=z-h.z;
+    return Math.max(Math.abs(u*h.c-v*h.s)-(h.level?2.36:3.26),Math.abs(u*h.s+v*h.c)-2.08);
+  }
+  const inside=(x,z,r)=>lots.some(h=>distance(h,x,z)<r);
   function grade(x,z,y){
     if(z<6 || z>41 || x>13 || x< -14) return y;
     const blend=smooth(-14,-10,x)*(1-smooth(9,13,x))*smooth(6,12,z)*(1-smooth(38,41,z));
@@ -24576,7 +24595,9 @@ function terrainBrook(){
         2.46*(1-smooth(1.59,3.54,Math.abs(x-bend)));
       h+=rise*smooth(-run,run,d);
     }
-    return y+blend*(h-y);
+    let ground=y+blend*(h-y);
+    for(const lot of lots) ground+=(2.12+lot.level*rise-ground)*(1-smooth(.03,.94,distance(lot,x,z)));
+    return ground;
   }
   const main=[[-3,39.4],[-3,38],[-3,32],[-2.4,30.9],[-.65,29.8],[1.5,29],[2,27.4],[2,22.6],
     [2.7,21.3],[4.5,19.8],[5,18.3],[5,13.7],[4.5,12.6],[2,12.1]];
@@ -24585,6 +24606,10 @@ function terrainBrook(){
   const links=[[main[8],[.8,20.9],[-2,21.6],lane[7]],
     [main[5],[4.8,29.1],[7,28.4],[10,27.9],[12,28]],
     [lane[11],[0,11],[0,9],[0,7.56]]];
+  if(scale){
+    links[1].splice(2,2,[7,29.3],[10.9,29.25]);
+    links.push([[6.85,26.6],[6.75,29.3]]);
+  }
   const tour=[...main,...lane.slice(0,-1).reverse(),...main.slice(0,4).reverse()];
   const segments=[];
   for(const [j,l] of [main,lane,...links].entries()) for(let k=1;k<l.length;k++)
@@ -24618,7 +24643,8 @@ function terrainBrook(){
         const v=lip(u,i);
         for(let k=0;k<3;k++){
           const r=.31+.126*hash(j,k);
-          if(!k && hash(j,13)<.28) continue;
+          if(inside(u,v,.4)) continue;
+        if(!k && hash(j,13)<.28) continue;
           piece(stoneForm(r,532+j+61*k,true).scale(1.23,.86,1)
             .translate(u+.27*(k%2),at(u,v-.57)-.25-.465*k,v-.2+.24*k+.14*hash(j,k)),
             ['#a78e70','#84765e','#b9a17c','#998264'][(j+k)%4],'stone');
@@ -24645,7 +24671,7 @@ function terrainBrook(){
       for(let j=0;j<4*n && plants.count<n;j++){
         const a=j+type.length*37,x=-10+19*hash(a,67);
         const z=(j%3===0?channel(x)-2.15:lip(x,j%2)+(j%4<2?.83:-.86))+.74*(hash(a,6)-.5);
-        if(path(x,z)<.88 || bank(x,z)<.21 || !m.field.walkable(x,z,.85)) continue;
+        if(inside(x,z,.32) || path(x,z)<.88 || bank(x,z)<.21 || !m.field.walkable(x,z,.85)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.015,z,a,1.06+.63*hash(j,7));
       }
       scene.add(plants);
@@ -24662,11 +24688,38 @@ function terrainBrook(){
     }
     for(const [x,z] of [[-7,37.7],[2,38],[-9.9,30.6],[-5.8,23.5],[.1,23.2],[8,24],
         [-9.8,23.8],[-4.5,26.8],[5.3,25.9],[-8.9,18.3],[1.2,17.4],[9.4,21.3],[-1.8,18.2],[-8.6,16.3],[7.6,12.9]]){
+      if(inside(x,z,1.12)) continue;
       const tree=propTree('tree',349+Math.round(z*7),1);
       tree.scale.setScalar(1.05+.6*hash(x,z));place(tree,x,z,.49);
     }
   }
-  return {cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+  return {lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+}
+
+// Use the actual door, eaves and counter as rulers against Pip.
+function brookHomes(b,scene,m,blocks,asset,sight){
+  const library=rowanLibrary(asset.parts),at=m.field.at,scale=b.scale;
+  const models=b.lots.map(h=>{
+    const {x,z,c,s,level}=h,y=at(x,z),shop=level===0;
+    const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
+    const model=(shop?rowanLibrary(asset.bakery):library).place(floor,h.paint);
+    model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
+    scene.add(model.root);
+    if(sight) model.root.traverse(sight.include);
+    blocks.push(...villageWalls(h,model,scale,m,shop,false).walls);
+    return model;
+  });
+  const amber=new T.Color('#ff9f3c');
+  return function(night,p,wide){
+    for(const h of models){
+      const far=wide || (gfxLow && h.root.position.distanceToSquared(p)>100);
+      h.distant.visible=far;h.fixed.visible=h.leaf.visible=!far;
+      h.panes.visible=!far || night>0;
+      if(far) h.distant.geometry.setDrawRange(0,night>0?h.opaque:Infinity);
+      h.cap.visible=season==='winter';
+      h.panes.material.emissive.copy(amber).multiplyScalar(night);
+    }
+  };
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
@@ -24678,8 +24731,8 @@ function riverBankHeight(y,d,shallow,level){
   const shoulder=.065*deep*smooth(-.2,.45,d)*(1-smooth(.45,1.05,d));
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
-function northwestMap(){
-  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook():null;
+function northwestMap(scale=0){
+  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook(scale):null;
   const village=brook?null:villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
@@ -24783,7 +24836,7 @@ function northwestMap(){
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
-      if(village && village.inside(x,z,1.9)) continue;
+      if((brook || village)?.inside(x,z,1.9)) continue;
       used.push([x,z]);
       if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
@@ -24792,7 +24845,7 @@ function northwestMap(){
     for(let i=0;i<210;i++){
       const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
       if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
-      if(village && village.inside(x,z,.85)) continue;
+      if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
       const r=.13+hash(i,22)*.39;
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
@@ -25600,8 +25653,8 @@ async function rowanPreview(model){
       return response.arrayBuffer();
     }
     const query=new URLSearchParams(location.search);
-    const bakery=forest && query.get('bakery')==='1' && query.get('settlement')==='3' &&
-      terrainMode==='northwest' && villagePlan(query)?.study;
+    const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
+      villagePlan(query)?.study);
     const [data,relief,shop]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
@@ -26466,7 +26519,7 @@ function terrainLab(asset) {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const world=terrainMode==='northwest'?northwestMap():null;
+  const world=terrainMode==='northwest'?northwestMap(asset?.bakery?brookScale(params):0):null;
   const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
   const deckMap=discovery || reach;
   const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
@@ -26475,6 +26528,7 @@ function terrainLab(asset) {
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
+  const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -26611,7 +26665,7 @@ function terrainLab(asset) {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       if(world && world.brook && last===0){
-        const b=world.brook,spot={lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
+        const b=world.brook,spot={bakery:[5.6,29.4],middle:[-1.1,21.6],lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
         if(spot) p.set(spot[0],at(...spot),spot[1]);
       }
       if(district) pip.rotation.y=Math.PI;
@@ -27250,6 +27304,7 @@ function terrainLab(asset) {
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
+      if(homes) homes(darkness,p,wide);
       if(district) district.frame(darkness,p,wide);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
@@ -27306,7 +27361,8 @@ function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
-    if(['rowan','hazel'].includes(review.get('model')) && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview(review.get('model'));
+    if(terrainMode==='northwest' && review.get('brook')==='1' && brookScale(review)) rowanPreview('hazel');
+    else if(['rowan','hazel'].includes(review.get('model')) && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview(review.get('model'));
     else terrainLab();
     return; }
   // Start Island at the review settings, respecting saved tablet preferences

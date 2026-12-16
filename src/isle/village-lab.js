@@ -306,34 +306,7 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
     const model=shop?rowanLibrary(bakery).place(floor,2):shared?library.place(floor,finish,garden):cottageBuild(floor,h.paint,true);
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
-    const walls=[];
-    if(model.garden){
-      // Leave the central stair and the path at z=17.4 free.
-      for(const sign of [-1,1]) for(const u of [1.32,1.98])
-        walls.push([x+scale*(c*sign*u+s*2.59),z+scale*(c*2.59-s*sign*u),.69]);
-      for(const v of [.72,1.43])
-        walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
-    }
-    const frontage=preview?walls.splice(0):[];
-    for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
-      walls.push([x+c*u+s*v,z+c*v-s*u,.73]);
-    for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
-      const a=x+c*u+s*v,b=z+c*v-s*u;
-      m.anchors.push([a,b,at(a,b)]);
-    }
-    if(shop){
-      // The service window projects south and east. Keep the centre steps open.
-      for(const u of [1.25,2.07,2.89,3.32]) for(const v of [.55,1.31,2.08,2.57])
-        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
-      // Kindling bin, paddle handles and flour pallet rotate with the shop.
-      for(const [u,v,r] of [[-2.51,1.93,.48],[1.14,2.95,.32],[2.15,2.98,.39],[2.74,2.98,.39]])
-        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),r]);
-      // The bake room now runs the full width behind the counter.
-      for(const u of [2.34,3.08]) for(const v of [-1.23,-.36])
-        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
-      for(const u of [-1.83,-1.09])
-        walls.push([x+scale*(c*u+s*2.08),z+scale*(c*2.08-s*u),.55]);
-    }
+    const {walls,frontage}=villageWalls(h,model,scale,m,shop,preview);
     models.push({model,walls,frontage,shop});
   }
   if(compareShop) villagePack(models);
@@ -494,4 +467,38 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   }
   select(plan.count);
   return {select,models,stageButton,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
+}
+
+// Keep the service counter and doorway clearances proportional in scale studies.
+function villageWalls({x,z,c,s},model,scale,m,shop,preview){
+  const at=m.field.at,k=scale/1.07;
+  const walls=[];
+  if(model.garden){
+    // Leave the central stair and the path at z=17.4 free.
+    for(const sign of [-1,1]) for(const u of [1.32,1.98])
+      walls.push([x+scale*(c*sign*u+s*2.59),z+scale*(c*2.59-s*sign*u),.69]);
+    for(const v of [.72,1.43])
+      walls.push([x+scale*(c*2.42+s*v),z+scale*(c*v-s*2.42),.46]);
+  }
+  const frontage=preview?walls.splice(0):[];
+  for(const u of [-1.76,-.88,0,.88,1.76]) for(const v of [-1.33,-.44,.44,1.33])
+    walls.push([x+k*(c*u+s*v),z+k*(c*v-s*u),.73*k]);
+  for(const u of [-2.8,2.8]) for(const v of [-2.42,2.42]){
+    const a=x+k*(c*u+s*v),b=z+k*(c*v-s*u);
+    m.anchors.push([a,b,at(a,b)]);
+  }
+  if(shop){
+    // The service window projects south and east. Keep the centre steps open.
+    for(const u of [1.25,2.07,2.89,3.32]) for(const v of [.55,1.31,2.08,2.57])
+      walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58*k]);
+    // Kindling bin, paddle handles and flour pallet rotate with the shop.
+    for(const [u,v,r] of [[-2.51,1.93,.48],[1.14,2.95,.32],[2.15,2.98,.39],[2.74,2.98,.39]])
+      walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),r*k]);
+    // The bake room now runs the full width behind the counter.
+    for(const u of [2.34,3.08]) for(const v of [-1.23,-.36])
+      walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58*k]);
+    for(const u of [-1.83,-1.09])
+      walls.push([x+scale*(c*u+s*2.08),z+scale*(c*2.08-s*u),.55*k]);
+  }
+  return {walls,frontage};
 }
