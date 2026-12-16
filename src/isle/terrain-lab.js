@@ -1368,7 +1368,9 @@ function terrainLab(asset) {
       const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
-      const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
+      const villageView=world?.brook?.mill;
+      const millView=villageView?1-smooth(4,10,Math.hypot(p.x-villageView.x,p.z-villageView.z)):0;
+      const radius=Math.hypot(back,up)*(1+.12*!!villageView+.24*millView), pitch=Math.atan2(up,back);
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
@@ -1392,7 +1394,8 @@ function terrainLab(asset) {
         // The north beach drops two metres directly behind the camera.
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
-        const need=Math.max(.39*cave,.18*hollow,shoreLift);
+        const roofs=villageView?world.brook.roofLift(p):0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs*(1.39-pitch));
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));

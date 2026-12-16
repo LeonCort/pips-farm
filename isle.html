@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216181152">
+<meta name="app-ver" content="20261216184731">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24568,7 +24568,7 @@ function brookScale(params){
 }
 function terrainBrook(scale,expanded=false){
   const mill=expanded && scale?{x:-4.6,z:10.1}:null;
-  const starts=mill?{mill:[-4.5,14],orchard:[25,26],green:[31,30],meadow:[29,39]}:{};
+  const starts=mill?{mill:[-5.8,12.85],orchard:[25,26],green:[31,30],meadow:[29,39]}:{};
   const cx=-3,cz=35,half=2.65,span=terrainBridge(2.12);
   const channel=x=>cz+smooth(1,6,Math.abs(x-cx))*(1.55*Math.sin(.43*x)+.67*Math.sin(.83*x));
   const bank=(x,z)=>Math.hypot(z-channel(x),Math.max(0,x-18))-
@@ -24727,7 +24727,22 @@ function terrainBrook(scale,expanded=false){
       tree.scale.setScalar(1.05+.6*hash(x,z));place(tree,x,z,.49);
     }
   }
-  return {mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+  // With the north-facing camera a cottage downhill can fill the whole
+  // portrait view. Ease up before its eaves cross the walking line.
+  const roofs=mill?[...lots,mill]:[];
+  function roofLift(p){
+    let lift=0;
+    for(const roof of roofs){
+      const dz=roof.z-p.z,dx=Math.abs(roof.x-p.x);
+      if(dz<0 || dz>11 || dx>5) continue;
+      const width=roof===mill?1.65:roof===lots[0]?3.45:2.7;
+      const side=1-smooth(width-.25,width+1.55,dx);
+      const near=smooth(.2,1.8,dz)*(1-smooth(3.2,roof===mill?11:9,dz));
+      lift=Math.max(lift,near*side);
+    }
+    return lift;
+  }
+  return {roofLift,mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
 }
 
 // Use the actual door, eaves and counter as rulers against Pip.
@@ -27348,7 +27363,9 @@ function terrainLab(asset) {
       const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
-      const radius=Math.hypot(back,up), pitch=Math.atan2(up,back);
+      const villageView=world?.brook?.mill;
+      const millView=villageView?1-smooth(4,10,Math.hypot(p.x-villageView.x,p.z-villageView.z)):0;
+      const radius=Math.hypot(back,up)*(1+.12*!!villageView+.24*millView), pitch=Math.atan2(up,back);
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
@@ -27372,7 +27389,8 @@ function terrainLab(asset) {
         // The north beach drops two metres directly behind the camera.
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
-        const need=Math.max(.39*cave,.18*hollow,shoreLift);
+        const roofs=villageView?world.brook.roofLift(p):0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs*(1.39-pitch));
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));

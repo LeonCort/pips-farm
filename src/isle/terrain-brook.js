@@ -5,7 +5,7 @@ function brookScale(params){
 }
 function terrainBrook(scale,expanded=false){
   const mill=expanded && scale?{x:-4.6,z:10.1}:null;
-  const starts=mill?{mill:[-4.5,14],orchard:[25,26],green:[31,30],meadow:[29,39]}:{};
+  const starts=mill?{mill:[-5.8,12.85],orchard:[25,26],green:[31,30],meadow:[29,39]}:{};
   const cx=-3,cz=35,half=2.65,span=terrainBridge(2.12);
   const channel=x=>cz+smooth(1,6,Math.abs(x-cx))*(1.55*Math.sin(.43*x)+.67*Math.sin(.83*x));
   const bank=(x,z)=>Math.hypot(z-channel(x),Math.max(0,x-18))-
@@ -164,7 +164,22 @@ function terrainBrook(scale,expanded=false){
       tree.scale.setScalar(1.05+.6*hash(x,z));place(tree,x,z,.49);
     }
   }
-  return {mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+  // With the north-facing camera a cottage downhill can fill the whole
+  // portrait view. Ease up before its eaves cross the walking line.
+  const roofs=mill?[...lots,mill]:[];
+  function roofLift(p){
+    let lift=0;
+    for(const roof of roofs){
+      const dz=roof.z-p.z,dx=Math.abs(roof.x-p.x);
+      if(dz<0 || dz>11 || dx>5) continue;
+      const width=roof===mill?1.65:roof===lots[0]?3.45:2.7;
+      const side=1-smooth(width-.25,width+1.55,dx);
+      const near=smooth(.2,1.8,dz)*(1-smooth(3.2,roof===mill?11:9,dz));
+      lift=Math.max(lift,near*side);
+    }
+    return lift;
+  }
+  return {roofLift,mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
 }
 
 // Use the actual door, eaves and counter as rulers against Pip.
