@@ -611,7 +611,12 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside || season==='winter'?0:.3+.7*WIND.g);
     const night=apply(overview,inside,t);
     climate.frame(dt,scene,focus,t,inside,overview,night);
-    if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
+    if(dome){
+      // A portrait overview can put even the village beyond the 150 m sky
+      // sphere. Draw the non-depth-writing sky first in these aerial views.
+      dome.renderOrder=overview?-2:sky.renderOrder;
+      skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
+    }
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
     return night;
   }

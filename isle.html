@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216191631">
+<meta name="app-ver" content="20261216192010">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -26630,7 +26630,12 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
     meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside || season==='winter'?0:.3+.7*WIND.g);
     const night=apply(overview,inside,t);
     climate.frame(dt,scene,focus,t,inside,overview,night);
-    if(dome) skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
+    if(dome){
+      // A portrait overview can put even the village beyond the 150 m sky
+      // sphere. Draw the non-depth-writing sky first in these aerial views.
+      dome.renderOrder=overview?-2:sky.renderOrder;
+      skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
+    }
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
     return night;
   }
