@@ -141,6 +141,7 @@ terrain-reach.js
 settlement.js
 village-lab.js
 terrain-brook.js
+terrain-tide.js
 terrain-northwest.js
 terrain-support.js
 terrain-route.js

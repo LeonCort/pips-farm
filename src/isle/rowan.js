@@ -1,6 +1,6 @@
-// Only the opt-in lab fetches this file. This reads the five house meshes and optional garden
+// Only the opt-in lab fetches this file. This reads the house meshes, garden and resource study
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
-function rowanGeometry(buffer,forest=false,relief=null){
+function rowanGeometry(buffer,forest=false,relief=null,grove=false){
   const view=new DataView(buffer);
   const u32=i=>view.getUint32(i,true);
   const check=ok=>{if(!ok) throw Error('Invalid Rowan GLB');};
@@ -17,7 +17,7 @@ function rowanGeometry(buffer,forest=false,relief=null){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief,shutters:{}},names=grove?['oak','fir','outcrop','bramble']:['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
     check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
@@ -83,7 +83,8 @@ function rowanGeometry(buffer,forest=false,relief=null){
     }
     if(node.name==='leaf') parts.hinge=new T.Vector3().fromArray(node.translation);
   }
-  check(names.every(k=>parts[k]) && parts.hinge);
+  check(names.every(k=>parts[k]) && (grove || parts.hinge));
+  if(grove) return parts;
   // Match the native daylight draw range and keep lit panes separate at dusk.
   const far=parts.distant,glass=parts.panes,base=far.attributes.position.count;
   check(base+glass.attributes.position.count<65536);
@@ -240,16 +241,17 @@ async function rowanPreview(model){
     const query=new URLSearchParams(location.search);
     const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
       villagePlan(query)?.study);
-    const [data,relief,shop]=await Promise.all([
+    const [data,relief,shop,resources]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
         return new Uint8Array(buffer);
       }).catch(error=>{console.warn(error);return null;}):null,
-      bakery?binary('bakehouse.glb'):null
+      bakery?binary('bakehouse.glb'):null,
+      bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null
     ]);
     const loaded=performance.now();
-    asset={parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
+    asset={resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');

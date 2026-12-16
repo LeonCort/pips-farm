@@ -120,6 +120,8 @@ C.window = C;
 if(['district','brook'].includes(process.argv[3])){
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
  const shop=fs.readFileSync(__dirname+'/../assets/isle/bakehouse.glb');
+ const groveFile=fs.readFileSync(__dirname+'/../assets/isle/grove.glb');
+ C.groveBytes=groveFile.buffer.slice(groveFile.byteOffset,groveFile.byteOffset+groveFile.byteLength);
  C.shopBytes=shop.buffer.slice(shop.byteOffset,shop.byteOffset+shop.byteLength);
  C.hazelTile=new Uint8Array(fs.readFileSync(__dirname+'/../assets/isle/hazel-relief.bin'));
  C.hazelBytes=hazel.buffer.slice(hazel.byteOffset,hazel.byteOffset+hazel.byteLength);
@@ -128,6 +130,7 @@ if(['district','brook'].includes(process.argv[3])){
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
 if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
+if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -211,6 +214,30 @@ for(let i=0;i<(b.mill?3400:1600);i++){
 assert(returnedWest,'tour must visit both slopes');
 if(b.mill) assert(visitedEast,'cross to the common');
 assert(Math.hypot(pip.position.x-b.cx,pip.position.z-b.main[0][1])<.2,'return '+pip.position.toArray());
+if(location.search.includes('grove=1')){
+  assert(lab.tide && lab.grove);
+  for(const [j,root] of lab.grove.roots.entries()){
+    lab.grove.select(!!j);
+    assert.deepEqual(islandFinishAudit(root).gaps,[]);
+    for(const obj of root.children){
+      let tris=0,calls=0;
+      obj.traverseVisible(o=>{if(o.isMesh){calls++;tris+=(o.geometry.index||o.geometry.attributes.position).count/3*(o.isInstancedMesh?o.count:1);}});
+      console.log(j?'GLB':'JS',obj.position.x,tris,calls);
+    }
+  }
+  const t=lab.tide,p=pip.position;
+  p.set(29,m.field.at(29,-36),-36);lab.goal.copy(p);
+  function walk(key,n){lab.held.add(key);for(let i=0;i<n;i++)lab.tick(.02);lab.held.clear();}
+  walk('w',160);
+  assert(t.band(p.x,p.z)>2 && t.band(p.x,p.z)<=t.shallows,'wade '+p.toArray());
+  assert(Math.abs(p.y-m.sea+.32)<.03);
+  t.unlocked=true;walk('w',180);
+  assert(t.band(p.x,p.z)>6.2 && t.band(p.x,p.z)<=t.breakers,'breakers '+p.toArray());
+  assert(t.stroke(p)>.95 && t.rings[0].visible);
+  for(const ring of t.rings) assert.deepEqual(islandFinishAudit(ring).gaps,[]);
+  walk('s',190);
+  assert(t.band(p.x,p.z)<0,'return to beach');
+}
 console.log('Brook passed',requestedLevel);
 ` : process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
@@ -1948,7 +1975,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  (fit?src.replace("rowanPreview('hazel');","terrainLab({parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

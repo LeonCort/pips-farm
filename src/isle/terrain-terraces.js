@@ -55,6 +55,10 @@ function terrainTerraces(discovery=false,world=null){
       y+=(cut-y)*smooth(front+.42,front+.76,z);
     }
     if(world) y=world.shape(x,z,y);
+    if(world?.tide && e> -1.48 && bank(x,z)>=2){
+      const d=e+.8;
+      return d<0?.12-.38*smooth(-.68,0,d):-world.tide.depth(d)-.5*smooth(2.2,4,d);
+    }
     return y+(-1.28-y)*smooth(-1.3,.5,e);
   }
   const field=world?terrainField(world.lo,world.lo,world.span*10,world.span*10,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;

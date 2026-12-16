@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216193856">
+<meta name="app-ver" content="20261216200317">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -22543,18 +22543,7 @@ function terrainValley(params){
       const pearl=new T.Mesh(new T.OctahedronGeometry(.2),islandTint('gemstone',{color:'#ffc13a',emissive:0x9a4105}));
       pearl.position.set(x,lakeY+.26,z);scene.add(pearl);pearls.push(pearl);
     }
-    const rings=[.46,.39].map(r=>{
-      const g=new T.TorusGeometry(r,.135,9,32).rotateX(-Math.PI/2);
-      const pos=g.attributes.position,colors=[],c=new T.Color();
-      for(let j=0;j<pos.count;j++){
-        const a=Math.atan2(pos.getZ(j),pos.getX(j));
-        c.set(Math.cos(4*a)>.66?'#fff5ce':'#ff6826');
-        colors.push(c.r,c.g,c.b);
-      }
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      const ring=new T.Mesh(g,islandTint('cloth',{vertexColors:true}));
-      ring.visible=false;scene.add(ring);return ring;
-    });
+    const rings=terrainSwimRings(scene);
     function tick(p,q,cam,t,dt){
       chamber.tick(p,dt);
       high.reveal(local.copy(p).setX(p.x-cx),cam,dt);
@@ -22586,6 +22575,22 @@ function terrainValley(params){
   }
   const valley={cave,sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
   return {...basin,points,distance,valley,ledge,face:blocked};
+}
+
+// Both water studies use the same visible swimming gear.
+function terrainSwimRings(scene){
+  return [.46,.39].map(r=>{
+    const g=new T.TorusGeometry(r,.135,9,32).rotateX(-Math.PI/2);
+    const pos=g.attributes.position,colors=[],c=new T.Color();
+    for(let j=0;j<pos.count;j++){
+      const a=Math.atan2(pos.getZ(j),pos.getX(j));
+      c.set(Math.cos(4*a)>.66?'#fff5ce':'#ff6826');
+      colors.push(c.r,c.g,c.b);
+    }
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const ring=new T.Mesh(g,islandTint('cloth',{vertexColors:true}));
+    ring.visible=false;scene.add(ring);return ring;
+  });
 }
 /* Fixed camera, static terrain. Draw the normal view first, then composite
    a cropped view through the near ridge. A transparent pixel in the second
@@ -23287,6 +23292,10 @@ function terrainTerraces(discovery=false,world=null){
       y+=(cut-y)*smooth(front+.42,front+.76,z);
     }
     if(world) y=world.shape(x,z,y);
+    if(world?.tide && e> -1.48 && bank(x,z)>=2){
+      const d=e+.8;
+      return d<0?.12-.38*smooth(-.68,0,d):-world.tide.depth(d)-.5*smooth(2.2,4,d);
+    }
     return y+(-1.28-y)*smooth(-1.3,.5,e);
   }
   const field=world?terrainField(world.lo,world.lo,world.span*10,world.span*10,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
@@ -24824,6 +24833,71 @@ function brookMill({x,z},scene,at,blocks,sight){
   if(sight) root.traverse(sight.include);
   return sails;
 }
+// Brook swimming study. Shore distance is shared by movement, the visible
+// sea and the touch picker. Unlock state lasts for one preview session.
+function brookTide(edge,bank){
+  const shallows=2.2,breakers=6.4;
+  function band(x,z){return edge(x,z)+.8;}
+  const tide={unlocked:false,shallows,breakers,band,
+    // Preserve the freshwater cuts. Only sand has a walk-in transition.
+    depth(d){return .26+.32*smooth(0,1.9,d)+.47*smooth(shallows,3.55,d);},
+    step(x,z){
+      const d=band(x,z);
+      if(d>(tide.unlocked?breakers:shallows) || bank(x,z)<2) return NaN;
+      return d<0?.12-.38*smooth(-.68,0,d):-tide.depth(d);
+    },
+    stroke(p){return smooth(.32,.79,-p.y-.26);},
+    frame(p,q,moving,t){
+      const swim=tide.stroke(p);
+      if(band(q.x,q.z)>0) q.y=Math.max(q.y,-.52);
+      for(let i=0;i<2;i++){
+        const v=i?q:p,ring=tide.rings[i];
+        ring.visible=tide.unlocked && band(v.x,v.z)>shallows;
+        if(ring.visible) ring.position.set(v.x,-.14+(reduced?0:.027*Math.sin(t*3+i)),v.z);
+      }
+      if(!swim) return;
+      const phase=reduced?0:t*(moving?6.6:3.1),reach=moving?.54:.19;
+      pb.position.y=swim*(.035*Math.sin(phase*2)-.015);
+      // Scull at rest. Lead with the shoulder, flex the elbow on recovery.
+      for(const l of limbs){
+        const beat=phase+(l.s<0?Math.PI:0);
+        if(l.arm){
+          l.g.rotation.z=-l.s*(.16+swim*(.76+.32*Math.sin(beat)));
+          l.g.rotation.x=-swim*(.94+reach*Math.cos(beat));
+          if(l.bend) l.bend(0,-.36-.18*Math.sin(beat),-.48);
+        } else {
+          l.g.rotation.x=swim*(.33+.36*Math.sin(beat));
+          if(l.bend) l.bend(0,.48,.65);
+        }
+      }
+    }};
+  return tide;
+}
+
+// Matched camera and footings. The artist and runtime versions share the
+// same collision circles, lighting and weather. Neither touches saved nodes.
+function brookGrove(asset,scene,m,blocks){
+  const mixed=new T.Group(),native=new T.Group(),roots=[native,mixed];
+  const plots=[['oak',-13.6,58.4,.48],['fir',-9.65,58.45,.46],
+    ['outcrop',-12.86,60.65,.55],['bramble',-10.14,60.58,.48]];
+  const shrub=new T.Group(),berries=new T.InstancedMesh(BERRY_GEO,berryMat,7);
+  shrub.add(islandPiece(BUSH_GEOS[1],'leaf'),berries);
+  berrySize({berries,fruit:Array.from({length:7},(_,i)=>new T.Vector3(.39*Math.cos(i*.9),.43+.08*Math.sin(4*i),.39*Math.sin(i*.9)))},1);
+  const old=[propTree('tree',777,1),propTree('pine',778,1),islandPiece(ROCK_GEOS[2],'stone'),shrub];
+  plots.forEach(([key,x,z,r],i)=>{
+    const y=m.field.at(x,z),g=islandPiece(asset[key],i===2?'stone':'leaf');
+    blocks.push([x,z,r]);
+    [old[i],g].forEach((o,j)=>{
+      o.position.set(x,y-.025,z);
+      o.traverse(child=>{if(child.isMesh) child.castShadow=child.receiveShadow=true;});
+      roots[j].add(o);
+    });
+  });
+  scene.add(native,mixed);
+  function select(on){native.visible=!on;mixed.visible=on;}
+  select(true);
+  return {roots,select};
+}
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
 // One monotone cross-section through the waterline. The old raised lip
@@ -24853,6 +24927,12 @@ function northwestMap(scale=0){
     smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  const study=new URLSearchParams(location.search);
+  const tide=island && (study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  if(tide){
+    Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
+    tide.unlocked=study.get('swim')==='1';
+  }
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   // Level shelves below the bluffs. Widen them at the two southern coves
   // and taper back to the original bank at river mouths to keep fords intact.
@@ -25012,7 +25092,7 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.
@@ -25159,6 +25239,7 @@ function terrainDiscovery(world=null){
   m.onDeck=(x,z)=>(brook && brook.deck(x,z)) || (m.eastDeck?.visible && east(x,z)) || m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
   m.deckY=(z,x)=>brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
+    if(world?.tide && m.edge(x,z)>-1.48) return world.tide.step(x,z);
     const from=m.onDeck(v.x,v.z);
     if(brook && Math.abs(z-brook.cz)<=brook.half){
       if(brook.deck(x,z)) return from || Math.abs(v.z-brook.cz)>=brook.half?brook.height(z):NaN;
@@ -25239,7 +25320,7 @@ function terrainDiscovery(world=null){
       }
       ray.at(hi,hit);
       hit.y=m.support.visible(p,hit.x,hit.z);
-      return m.edge(hit.x,hit.z)<-.4?hit:null;
+      return m.edge(hit.x,hit.z)<-.4 || world?.tide && Number.isFinite(world.tide.step(hit.x,hit.z))?hit:null;
     }
     return null;
   };
@@ -25574,9 +25655,9 @@ function cottageLibrary(){
   }
   return {place,get shapes(){return shapes.size;}};
 }
-// Only the opt-in lab fetches this file. This reads the five house meshes and optional garden
+// Only the opt-in lab fetches this file. This reads the house meshes, garden and resource study
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
-function rowanGeometry(buffer,forest=false,relief=null){
+function rowanGeometry(buffer,forest=false,relief=null,grove=false){
   const view=new DataView(buffer);
   const u32=i=>view.getUint32(i,true);
   const check=ok=>{if(!ok) throw Error('Invalid Rowan GLB');};
@@ -25593,7 +25674,7 @@ function rowanGeometry(buffer,forest=false,relief=null){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest,relief,shutters:{}},names=['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief,shutters:{}},names=grove?['oak','fir','outcrop','bramble']:['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
     check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
@@ -25659,7 +25740,8 @@ function rowanGeometry(buffer,forest=false,relief=null){
     }
     if(node.name==='leaf') parts.hinge=new T.Vector3().fromArray(node.translation);
   }
-  check(names.every(k=>parts[k]) && parts.hinge);
+  check(names.every(k=>parts[k]) && (grove || parts.hinge));
+  if(grove) return parts;
   // Match the native daylight draw range and keep lit panes separate at dusk.
   const far=parts.distant,glass=parts.panes,base=far.attributes.position.count;
   check(base+glass.attributes.position.count<65536);
@@ -25816,16 +25898,17 @@ async function rowanPreview(model){
     const query=new URLSearchParams(location.search);
     const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
       villagePlan(query)?.study);
-    const [data,relief,shop]=await Promise.all([
+    const [data,relief,shop,resources]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
         return new Uint8Array(buffer);
       }).catch(error=>{console.warn(error);return null;}):null,
-      bakery?binary('bakehouse.glb'):null
+      bakery?binary('bakehouse.glb'):null,
+      bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null
     ]);
     const loaded=performance.now();
-    asset={parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
+    asset={resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');
@@ -26267,6 +26350,15 @@ function terrainOcean(mesh,meadow){
       'vec4 seaAmp = vec4(', 'vec4 seaAmp = swell * vec4(');
     sh.fragmentShader='uniform vec3 uSurfBox;\n'+islandPatch(sh.fragmentShader,
       'p / '+SEAW.toFixed(1)+' + 0.5','(p-uSurfBox.xy)/uSurfBox.z + .5');
+    const tide=meadow.world?.tide;
+    if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
+      float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
+      float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);
+      float whitewater=surfEnd+.17*w1+.11*w2;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.49,.59),oceanBand*(1.-smoothstep(surfEnd-.7,surfEnd,d))*.68);
+      diffuseColor.rgb+=vec3(.72,.85,.82)*(1.-smoothstep(.06,.32,abs(d-whitewater)))*(.71+.23*w2);
+      diffuseColor.rgb*=1.-.33*smoothstep(surfEnd,surfEnd+.64,d);
+      /* ripples:`);
     sh.fragmentShader=islandPatch(sh.fragmentShader,'* uSeaFoam *','* uSeaFoam * sht.g *');
   };
   mesh.receiveShadow=true;
@@ -26368,6 +26460,18 @@ function terrainScene(meadow) {
   sea.name='Ocean';scene.add(sea);
   if(meadow.terraces) sea.material.userData.noSnow=1;
   const ocean=detailed?terrainOcean(sea,meadow):null;
+  // The cheap ocean still needs to advertise both movement limits.
+  if(!ocean && meadow.world?.tide){
+    const t=meadow.world.tide,p=sea.geometry.attributes.position,colors=new Float32Array(p.count*3);
+    const tint=new T.Color();
+    for(let i=0;i<p.count;i++){
+      const d=t.band(p.getX(i),p.getZ(i));
+      tint.set(d<t.shallows?'#7ce4d0':Math.abs(d-t.breakers)<.62?'#d1fff6':d<t.breakers?'#279eae':'#245078');
+      tint.toArray(colors,3*i);
+    }
+    sea.geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+    sea.material.vertexColors=true;sea.material.color.set(0xffffff);
+  }
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
   // and fade only the tree between the camera and Pip. Never edit cached coats.
@@ -26702,6 +26806,7 @@ function terrainLab(asset) {
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
+  const tide=world?.tide, grove=tide && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -26902,6 +27007,33 @@ function terrainLab(asset) {
   pressed(nearBtn,close&&!wide);
   const view=control('Översikt','<path d="M5 12V5H12M20 5H27V12M27 20V27H20M12 27H5V20"/><circle cx="16" cy="16" r="4"/>',()=>{followTerraces();wide=!wide;pressed(view,wide);pressed(nearBtn,close&&!wide);});
   pressed(view,wide);
+  if(tide){
+    tide.rings=terrainSwimRings(scene);
+    if(grove){
+      play.style.display='none';
+      let seaView=params.get('start')==='tide';
+      control('Växla mellan skog och hav','<path d="M3 11H28L22 5M29 21H4L10 27"/>',()=>{
+        stopTour();held.clear();pointer=null;wide=false;pressed(view,false);
+        seaView=!seaView;tail=count=0;
+        const [x,z]=world.brook.starts[seaView?'tide':'resources'];
+        p.set(x,at(x,z),z);pip.rotation.y=Math.PI;
+        q.set(x-.55,at(x-.55,z+.6),z+.6);
+        goal.copy(p);focus.copy(p);lift=0;
+      });
+    }
+    const swim=control('Simring','<circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="6"/><path d="M7 7L12 12M20 20L25 25M25 7L20 12M12 20L7 25"/>',()=>{
+      // Removing the skill offshore strands Pip. Keep it until the return.
+      if(tide.unlocked && tide.band(p.x,p.z)>tide.shallows) return;
+      tide.unlocked=!tide.unlocked;pressed(swim,tide.unlocked);
+    });
+    pressed(swim,tide.unlocked);
+    if(grove){
+      const tree=control('Blender-modeller','<path d="M16 3L6 17H10L4 24H28L22 17H26ZM16 24V30"/>',()=>{
+        grove.select(!grove.roots[1].visible);pressed(tree,grove.roots[1].visible);
+      });
+      grove.select(params.get('grove')!=='previous');pressed(tree,grove.roots[1].visible);
+    }
+  }
   if(district){
     if(district.stageButton){
       const advance=district.stageButton.onclick;
@@ -27294,7 +27426,7 @@ function terrainLab(asset) {
       dx=goal.x-p.x; dz=goal.z-p.z;
     }
     const l=Math.hypot(dx,dz); if(l<.015) return false;
-    const dist=Math.min(dt*3.6,l), x=p.x+dx/l*dist,z=p.z+dz/l*dist;
+    const dist=Math.min(dt*(tide?3.6-1.46*tide.stroke(p):3.6),l), x=p.x+dx/l*dist,z=p.z+dz/l*dist;
     // Keep speed measured along the hillside. Slide around trunks and the tent.
     const travel=valley || terraces || reach;
     const step=discovery?discovery.support.step:travel && travel.travel;
@@ -27328,7 +27460,7 @@ function terrainLab(asset) {
       else if(meadow.clear(p.x,p.z,u,p.z)) v=p.z;
       else {goal.copy(p);return false;}
     }
-    if(meadow.edge(u,v)>-.4 || Math.hypot(u-p.x,v-p.z)<.0001) {tapSteps.length=0;goal.copy(p);return false;}
+    if((!tide && meadow.edge(u,v)>-.4) || Math.hypot(u-p.x,v-p.z)<.0001) {tapSteps.length=0;goal.copy(p);return false;}
     pip.rotation.y=Math.atan2(u-p.x,v-p.z);
     p.set(u,travel?surface:river?river.surface(u,v):span?surface:at(u,v),v);
     if(pointer || held.size) goal.copy(p);
@@ -27370,6 +27502,7 @@ function terrainLab(asset) {
       }
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
+    if(tide) tide.frame(p,q,moving,elapsed);
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
@@ -27541,7 +27674,7 @@ function terrainLab(asset) {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };

@@ -27,6 +27,12 @@ function northwestMap(scale=0){
     smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  const study=new URLSearchParams(location.search);
+  const tide=island && (study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  if(tide){
+    Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
+    tide.unlocked=study.get('swim')==='1';
+  }
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   // Level shelves below the bluffs. Widen them at the two southern coves
   // and taper back to the original bank at river mouths to keep fords intact.
@@ -186,5 +192,5 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

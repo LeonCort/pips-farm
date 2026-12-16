@@ -31,6 +31,7 @@ function terrainDiscovery(world=null){
   m.onDeck=(x,z)=>(brook && brook.deck(x,z)) || (m.eastDeck?.visible && east(x,z)) || m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
   m.deckY=(z,x)=>brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
+    if(world?.tide && m.edge(x,z)>-1.48) return world.tide.step(x,z);
     const from=m.onDeck(v.x,v.z);
     if(brook && Math.abs(z-brook.cz)<=brook.half){
       if(brook.deck(x,z)) return from || Math.abs(v.z-brook.cz)>=brook.half?brook.height(z):NaN;
@@ -111,7 +112,7 @@ function terrainDiscovery(world=null){
       }
       ray.at(hi,hit);
       hit.y=m.support.visible(p,hit.x,hit.z);
-      return m.edge(hit.x,hit.z)<-.4?hit:null;
+      return m.edge(hit.x,hit.z)<-.4 || world?.tide && Number.isFinite(world.tide.step(hit.x,hit.z))?hit:null;
     }
     return null;
   };
