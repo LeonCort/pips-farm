@@ -1282,7 +1282,8 @@ function terrainLab(asset) {
   function key(e) {
     const k=e.key.toLowerCase();
     if((yard || clearing) && k==='e'){
-      if(e.type==='keydown' && !e.repeat) (yard||clearing).act();
+      if(yard){if(!e.repeat) yard.hold(e.type==='keydown');}
+      else if(e.type==='keydown' && !e.repeat) clearing.act();
       e.preventDefault();return;
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;

@@ -297,13 +297,13 @@ body.yardMode #terrainDev,body.yardMode .m2bar{display:none!important}
 body.yardMode #terrainControls{gap:7px;align-items:center}
 body.yardMode #terrainControls button{width:clamp(43px,12vw,55px);font-size:23px}
 #yardHud,#yardTarget{display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);background:#fff7dcf5;border:2px solid #fff9e6;box-shadow:0 3px 0 #533c2650;color:#533c26;border-radius:26px;font:700 16px Fredoka,system-ui,sans-serif;pointer-events:none}
-#yardHud{bottom:calc(100dvh - 73px - env(safe-area-inset-bottom) - env(safe-area-inset-top));padding:8px 14px}
+#yardHud{gap:7px;bottom:calc(100dvh - 73px - env(safe-area-inset-bottom) - env(safe-area-inset-top));padding:8px 14px}
 #yardTarget{bottom:calc(100% + 13px);padding:7px 17px}
 .yardEnergy{display:flex;gap:2px}
 .yardEnergy i{display:block;width:10px;height:17px;border-radius:4px;background:#d9cdb4}
 .yardEnergy .lit{background:#60ae67;box-shadow:inset 0 -3px #338658}
 body.yardMode #terrainControls .yardAction,body.yardMode #terrainControls .yardRest{background:#ffcf56}
-body.yardMode #terrainControls .yardAction{position:relative;width:59px}
+body.yardMode #terrainControls .yardAction{position:relative;width:59px;touch-action:none;-webkit-touch-callout:none;user-select:none}
 .yardAction small{font-size:13px;font-weight:bold}
 .yardAction:disabled{opacity:.55}
 </style>
@@ -899,7 +899,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216210548">
+<meta name="app-ver" content="20261216211335">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -23322,7 +23322,7 @@ function terrainTerraces(discovery=false,world=null){
   const floor=(x,z)=>1.68+.32*smooth(1.32,2.94,-z);
   function wall(x,z){
     if(!world && Math.abs(x)>7.64 && Math.abs(z-channel(x))<.84) return true;
-    if(edge(x,z)>-1.48 || (bank(x,z)<.06 && ford(x)>.87)) return true;
+    if(edge(x,z)>-1.48 || (bank(x,z)<.06 && ford(x)>.87 && !(world && world.shallows(x,z)>.89))) return true;
     if(discovery && bank(x,z)<.06 && !terrainCanWade(2,water,at(x,z))) return true;
     if(world && x>=11) return false;
     const a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
@@ -23358,7 +23358,7 @@ function terrainTerraces(discovery=false,world=null){
     }
     if(world && bank(x,z)<.51){
       const d=bank(x,z);
-      if(ford(x)<1.02){
+      if(ford(x)<1.02 || world.shallows(x,z)>.65){
         c.lerp(new T.Color('#bda274'),1-smooth(-.2,.35,d));
         return 2;
       }
@@ -25193,7 +25193,7 @@ function brookYardPlan(){
   const plots=[[30,3],[35.5,3],[32.6,-1.7]];
   return {x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
     owns:(u,v)=>Math.max(Math.abs(u-x),Math.abs(v-z))<=span/2,
-    clearing:(u,v)=>u>24 && u<39 && v> -5.8 && v<9,
+    clearing:(u,v)=>u>20 && u<49 && v> -17 && v<11,
     bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
       Math.hypot(u-27,v-4.7)<1.46 || Math.hypot(u-27.92,v-6.65)<.69,
     grade(u,v,y){
@@ -25211,22 +25211,25 @@ function brookYardRules(saved){
     ['root','boulder','rock','pine','branch','root']
   ];
   const spec={twig:[0,0],stone:[0,1],sapling:[0,0],branch:[1,0],rock:[1,1],stump:[1,0],pine:[2,0],root:[2,0],boulder:[2,1]};
-  const bills=[[3,3],[4,2],[4,2]],capacity=8;
-  const s=saved||{day:1,energy:capacity,stage:0,wood:0,stone:0,crop:0,ripe:false,paint:0,cleared:0};
+  const bills=[[85,85],[35,30],[30,25]],capacity=300,loose=320;
+  const s=saved||{day:1,energy:capacity,stage:0,wood:0,stone:0,crop:0,ripe:false,paint:0,cleared:{}};
   const tier=()=>Math.min(2,s.stage);
-  function cost(id){return spec[kinds[Math.floor(id/6)][id%6]][0]<tier()?1:2;}
-  function eligible(id){return Math.floor(id/6)===s.stage && !(s.cleared & (1<<id));}
+  const kind=id=>id<18?kinds[Math.floor(id/6)][id%6]:id%2?'stone':'twig';
+  function cost(id){return spec[kind(id)][0]<tier()?1:2;}
+  function eligible(id){return (id>=18 || Math.floor(id/6)===s.stage) && !s.cleared[id];}
   function ready(){
     const bill=bills[s.stage];
-    return !!bill && ((s.cleared>>(6*s.stage))&63)===63 && s.wood>=bill[0] && s.stone>=bill[1];
+    if(!bill || s.wood<bill[0] || s.stone<bill[1]) return false;
+    for(let i=0;i<6;i++) if(!s.cleared[s.stage*6+i]) return false;
+    return true;
   }
   function doWork(job,id){
     if(job==='sleep'){
       s.day++;s.energy=capacity;s.ripe=s.stage>0;
     }else if(job==='clear'){
-      if(!Number.isInteger(id) || id<0 || id>=18 || !eligible(id) || s.energy<cost(id)) return false;
-      s.energy-=cost(id);s.cleared|=1<<id;
-      if(spec[kinds[s.stage][id%6]][1]) s.stone++;else s.wood++;
+      if(!Number.isInteger(id) || id<0 || id>=18+loose || !eligible(id) || s.energy<cost(id)) return false;
+      s.energy-=cost(id);s.cleared[id]=1;
+      if(spec[kind(id)][1]) s.stone++;else s.wood++;
     }else if(job==='build'){
       if(!ready()) return false;
       const [a,b]=bills[s.stage++];s.wood-=a;s.stone-=b;
@@ -25240,12 +25243,12 @@ function brookYardRules(saved){
     }else return false;
     return true;
   }
-  return {s,kinds,bills,capacity,cost,eligible,ready,doWork,tier};
+  return {s,kind,loose,kinds,bills,capacity,cost,eligible,ready,doWork,tier};
 }
 
 function brookYard(scene,m,blocks,control,bar,home){
   const plan=m.world.yard,p=pip.position,at=m.field.at;
-  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v1';
+  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v2';
   let saved=null;
   try {if(key) saved=JSON.parse(localStorage.getItem(key));}catch(_){}
   const rules=brookYardRules(saved),{s,kinds,bills,capacity}=rules;
@@ -25299,6 +25302,45 @@ function brookYard(scene,m,blocks,control,bar,home){
       nodes.push({obj,id,x:x+u,z:z+v,kind,block:r?[x+u,z+v,r]:null});
     });
   });
+  // Stable coordinates across reloads. Share the meshes and retire each
+  // instance independently, without a draw call per pickup.
+  const scatter=[wood(false),stones(),craft((add,oval,limb)=>{
+    for(let i=-1;i<=1;i++){
+      limb(new T.Vector3(0,0,0),new T.Vector3(i*.15,.34-.06*Math.abs(i),0),.044,.023);
+      oval(i*.16,.28,.02,.13,.073,.085,i?'#92bc44':'#d0d651','leaf');
+    }
+  }),craft((add,oval)=>{
+    for(let i=-1;i<=1;i++) oval(.145*i,.09,.13*i*i,.147,.12,.143,i?'#b8a99b':'#e6c696','stone');
+  })].map(group=>{
+    const mesh=group.children[0],batch=new T.InstancedMesh(mesh.geometry,mesh.material,rules.loose/4);
+    batch.receiveShadow=true;batch.castShadow=!gfxLow;batch.frustumCulled=false;scene.add(batch);
+    return batch;
+  });
+  const pose=new T.Object3D();
+  for(let i=0;nodes.length<18+rules.loose && i<12000;i++){
+    const x=21+27*hash(i,531),z=-16+26*hash(i,719);
+    if(plan.bare(x,z) || m.world.bank(x,z)<1 || !m.field.walkable(x,z,.72) ||
+       blocks.some(b=>Math.hypot(x-b[0],z-b[1])<b[2]+.55) ||
+       nodes.some(n=>Math.hypot(x-n.x,z-n.z)<1.02)) continue;
+    const id=nodes.length,k=id-18,batch=scatter[k%4],slot=k>>2;
+    pose.position.set(x,at(x,z)+.035,z);pose.rotation.y=6.28*hash(i,411);
+    pose.scale.setScalar(s.cleared[id]?0:.85+.47*hash(i,577));pose.updateMatrix();
+    batch.setMatrixAt(slot,pose.matrix);
+    nodes.push({id,x,z,kind:rules.kind(id),batch,slot});
+  }
+  const empty=new T.Matrix4().makeScale(0,0,0);
+  // The actual supplies accumulate against the front stakes. Each
+  // material has its own stack so an empty side explains what is missing.
+  const supplies=[];
+  for(let i=0;i<6;i++) for(let side=0;side<2;side++){
+    const bundle=craft((add,oval)=>{
+      for(let j=-1;j<=1;j++){
+        if(side) oval(j*.31,.1,.015*j,.174,.116,.14,j?'#bab5a5':'#e0cda9','stone');
+        else add(cyl(.064,.074,.96,8).rotateZ(Math.PI/2).translate(0,.067,.137*j),j?'#ac6b35':'#d99a51','wood');
+      }
+    });
+    place(bundle,...plots[0]);supplies.push({bundle,i,side});
+  }
   const garden=place(craft((add,oval)=>{
     add(box(3.24,.13,2.52).translate(0,.04,0),'#804629','soil');
     for(const a of [-1,1]){
@@ -25362,8 +25404,17 @@ function brookYard(scene,m,blocks,control,bar,home){
     solid.length=0;
     function block(b){solid.push(b);blocks.push(b);}
     for(const n of nodes){
-      n.obj.visible=!(s.cleared & (1<<n.id));
+      if(n.batch) continue;
+      n.obj.visible=!s.cleared[n.id];
       if(n.obj.visible && n.block) block(n.block);
+    }
+    for(const {bundle,i,side} of supplies){
+      const bill=bills[s.stage];
+      bundle.visible=!!bill && (side?s.stone:s.wood)>=Math.ceil((i+1)*bill[side]/6);
+      if(bundle.visible){
+        const [x,z]=plots[s.stage];
+        bundle.position.set(x+(side?1:-1)*1.02,at(x,z)+.16*i,z+1.53);
+      }
     }
     beds.forEach((g,i)=>g.visible=s.stage<=i);
     garden.visible=s.stage>0;crops.forEach((g,i)=>g.visible=garden.visible && i===+s.ripe);
@@ -25377,6 +25428,8 @@ function brookYard(scene,m,blocks,control,bar,home){
   const badge=['🥕','🐷','⛺'],tool=['✋','🪓','⛏️'];
   const hud=document.createElement('div');hud.id='yardHud';bar.appendChild(hud);
   const target=document.createElement('div');target.id='yardTarget';bar.appendChild(target);
+  const stride=.83;
+  let gathering=false;
   let current=null,pulse=0,feedback='',flash=0;
   const action=control('Arbeta','',act);action.className='yardAction';
   const sleep=control('Sov i tältet','',()=>perform('sleep'));sleep.textContent='🌙';
@@ -25386,24 +25439,28 @@ function brookYard(scene,m,blocks,control,bar,home){
   }
   function draw(){
     hud.innerHTML='<span>'+(s.energy?'☀️':'🌅')+' '+s.day+'</span><span class="yardEnergy">'+
-      Array.from({length:capacity},(_,i)=>'<i'+(i<s.energy?' class="lit"':'')+'></i>').join('')+
-      '</span><span>'+tool[rules.tier()]+'</span><span>🥕 '+s.crop+'</span>';
+      Array.from({length:8},(_,i)=>'<i'+(i*capacity<8*s.energy?' class="lit"':'')+'></i>').join('')+
+      '</span>'+s.energy+'<span>'+tool[rules.tier()]+'</span><span>🥕 '+s.crop+'</span>';
     target.textContent=recipe();
     sleep.className=s.energy?'':'yardRest';
   }
   function perform(job,id){
     if(!rules.doWork(job,id)) return false;
+    if(job==='clear' && nodes[id].batch){
+      const n=nodes[id];
+      n.batch.setMatrixAt(n.slot,empty);n.batch.instanceMatrix.needsUpdate=true;
+    }
     if(job==='build'){
       const [x,z]=plots[s.stage-1];
       home(x,z+2.03);
-    }else if(job==='sleep') home();
+    }else if(job==='sleep'){gathering=false;home();}
     sync();
     try {if(key) localStorage.setItem(key,JSON.stringify(s));}catch(_){}
-    pulse=job==='clear'||job==='harvest'?.34:0;
+    pulse=job==='clear'||job==='harvest'?stride:0;
     feedback=job==='build'?badge[s.stage-1]+' ✨ '+tool[rules.tier()]:
       job==='sleep'?'🌅 '+s.day:job==='harvest'?'+1 🥕':job==='paint'?'🎨 ✨':
       '+1 '+(['rock','stone','boulder'].includes(nodes[id].kind)?'🪨':'🪵');
-    flash=job==='build'?2:.78;
+    flash=job==='build'?2:.38;
     draw();current=null;seek();
     return true;
   }
@@ -25417,7 +25474,9 @@ function brookYard(scene,m,blocks,control,bar,home){
     if(rules.ready()) next=projects[s.stage];
     else for(const n of nodes){
       if(!rules.eligible(n.id) || s.energy<rules.cost(n.id)) continue;
-      const d=distance(n);
+      const bill=bills[s.stage];
+      const extra=n.batch && bill && (n.kind==='stone'?s.stone>=bill[1]:s.wood>=bill[0]);
+      const d=distance(n)+(extra?100:0);
       if(d<best){best=d;next=n;}
     }
     // A mature crop or a paintable fence may be used between clearings.
@@ -25431,7 +25490,7 @@ function brookYard(scene,m,blocks,control,bar,home){
     const icon=next.icon || (!rules.tier()||next.kind==='stone'||next.kind==='twig'?'✋':['rock','boulder'].includes(next.kind)?'⛏️':'🪓');
     action.innerHTML='<span>'+icon+'</span>'+(cost?'<small>⚡'+cost+'</small>':'');
     action.setAttribute('aria-label',(next.label||'Röj')+' '+cost);
-    action.disabled=!close;action.style.display=next===rest?'none':'grid';
+    action.disabled=!close && !gathering;action.style.display=next===rest?'none':'grid';
     marker.visible=next!==rest;
     marker.position.set(next.x,at(next.x,next.z)+.037,next.z);
     marker.scale.setScalar(next.job?1.27:Math.max(.44,(next.block?.[2]||.3)+.12));
@@ -25447,16 +25506,30 @@ function brookYard(scene,m,blocks,control,bar,home){
   }
   function tap(hit){
     for(const n of nodes){
-      if(n.obj.visible && Math.floor(n.id/6)>s.stage && Math.hypot(n.x-hit.x,n.z-hit.z)<.62){
-        flash=1.35;feedback='🔒　'+badge[s.stage]+' → '+tool[s.stage+1];return true;
+      if(!n.batch && n.obj.visible && Math.floor(n.id/6)>s.stage && Math.hypot(n.x-hit.x,n.z-hit.z)<.62){
+        flash=1.35;feedback='🔒　'+badge[s.stage]+' → '+tool[Math.min(2,s.stage+1)];return true;
       }
     }
     if(!current || current===rest || !current.near || Math.hypot(hit.x-current.x,hit.z-current.z)>(current.job?1.5:.66)) return false;
     act();return true;
   }
+  let gatheringTap=false;
+  function hold(down){
+    gathering=down;
+    if(!down && current) action.disabled=!current.near;
+    if(down) act();
+  }
+  action.onpointerdown=e=>{
+    gatheringTap=!current.job;
+    if(!gatheringTap) return;
+    action.setPointerCapture(e.pointerId);hold(true);
+  };
+  action.onpointerup=action.onlostpointercapture=action.onpointercancel=()=>hold(false);
+  action.onclick=e=>{if(!e || !e.detail || !gatheringTap) act();};
+  window.addEventListener('blur',()=>hold(false));
   function frame(dt,wide,t){
     boundary.visible=wide;setTime();seek();
-    if(!flash && current===rest && !s.energy && target.textContent!=='🌙 → ⚡ 8') target.textContent='🌙 → ⚡ 8';
+    if(flash<=0 && current===rest && !s.energy && target.textContent!=='🌙 → ⚡ '+capacity) target.textContent='🌙 → ⚡ '+capacity;
     if(flash>0){
       flash-=dt;
       if(flash<=0) draw();else if(target.textContent!==feedback) target.textContent=feedback;
@@ -25464,11 +25537,12 @@ function brookYard(scene,m,blocks,control,bar,home){
     if(pulse>0){
       pulse=Math.max(0,pulse-dt);
       if(!reduced){
-        const f=Math.sin(pulse/.34*Math.PI);
+        const f=Math.sin(pulse/stride*Math.PI);
         for(const l of limbs) if(l.arm) l.g.rotation.x=-1.24*f;
         pb.position.y-=.13*f;
       }
     }
+    if(gathering && !pulse && !current.job && current.near) act();
     const a=reduced?0:t;
     star.rotation.y=a*2.7;
     star.position.y=marker.position.y+(current===rest?2:current.kind==='pine'?3.15:current.job?1.28:1.04)+.09*Math.sin(a*3);
@@ -25476,7 +25550,7 @@ function brookYard(scene,m,blocks,control,bar,home){
     for(let i=0;i<3;i++) flames[i].scale.set(.13,.21+.06*Math.sin(8*a+i*3),.12);
   }
   sync();draw();seek();
-  return {rules,nodes,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,get current(){return current;}};
+  return {rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,get current(){return current;}};
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
@@ -25516,6 +25590,22 @@ function northwestMap(scale=0){
     tide.unlocked=study.get('swim')==='1';
   }
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
+  // Temporary routes across the watershed, including all five outlets.
+  // Switch back to the original gates with &fords=original.
+  const crossings=[];
+  if(yard && study.get('fords')!=='original'){
+    for(const z of [-33,-15,0,45,63]) crossings.push([split(z),z,true]);
+    for(const x of [-28,-15,46,64]) crossings.push([x,channel(x),false]);
+    for(const x of [-26,-13,7]) crossings.push([x,35+1.55*Math.sin(.43*x)+.67*Math.sin(.83*x),false]);
+  }
+  function shallows(x,z){
+    for(let i=0;i<crossings.length;i++){
+      const c=crossings[i],dx=Math.abs(x-c[0]),dz=Math.abs(z-c[1]);
+      if(dx>8 || dz>8) continue;
+      return (1-smooth(1.65,3.8,c[2]?dz:dx))*(1-smooth(4.5,8,c[2]?dx:dz));
+    }
+    return 0;
+  }
   // Level shelves below the bluffs. Widen them at the two southern coves
   // and taper back to the original bank at river mouths to keep fords intact.
   function shelf(x,z,e){
@@ -25592,7 +25682,8 @@ function northwestMap(scale=0){
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       if(brook) y=brook.grade(x,z,y);
       const wade=brook && z>30?0:1-smooth(.8,1.36,ford(x));
-      y=riverBankHeight(y,d,wade,1.91);
+      const cut=shallows(x,z);
+      y=riverBankHeight(y+(2.02-y)*cut,d,Math.max(cut,wade),1.91);
     }
     // Grade the village terrace only. Preserve the existing riverbanks.
     if(village && z>9 && z<44 && Math.abs(x)<13){
@@ -25611,7 +25702,7 @@ function northwestMap(scale=0){
     for(let j=0;j<=n;j++) for(let i=0;i<=n;i++){
       const x=lo+i*.25,z=lo+j*.25,k=j*row+i,d=bank(x,z);
       p.setXYZ(k,x,surface(x,z),z);
-      const c=new T.Color('#115a78').lerp(new T.Color('#8ddcd0'),.1+.36*smooth(-1.3,.12,d));
+      const c=new T.Color('#115a78').lerp(new T.Color('#8ddcd0'),.1+.36*smooth(-1.3,.12,d)+.47*shallows(x,z));
       colors.push(c.r,c.g,c.b);
       if(i<n && j<n && bank(x+.125,z+.125)<.38 && edge(x,z)<.2)
         ix.push(k,k+row,k+1,k+row,k+row+1,k+1);
@@ -25654,7 +25745,7 @@ function northwestMap(scale=0){
     const used=[];
     for(let i=0;i<(island?810:large?530:165) && used.length<(island?(gfxLow?124:196):large?(gfxLow?92:136):64);i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
-      if(yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
+      if(shallows(x,z)>.5 || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
@@ -25666,7 +25757,7 @@ function northwestMap(scale=0){
     }
     for(let i=0;i<(island?550:large?370:210);i++){
       const x=lo+span*2*hash(i,42),z=lo+span*2*hash(i,19);
-      if(yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
+      if(shallows(x,z)>.5 || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
       if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
@@ -25675,7 +25766,7 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {yard,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {crossings,shallows,yard,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.
@@ -28001,7 +28092,8 @@ function terrainLab(asset) {
   function key(e) {
     const k=e.key.toLowerCase();
     if((yard || clearing) && k==='e'){
-      if(e.type==='keydown' && !e.repeat) (yard||clearing).act();
+      if(yard){if(!e.repeat) yard.hold(e.type==='keydown');}
+      else if(e.type==='keydown' && !e.repeat) clearing.act();
       e.preventDefault();return;
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;

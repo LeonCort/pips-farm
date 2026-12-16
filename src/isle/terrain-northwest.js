@@ -36,6 +36,22 @@ function northwestMap(scale=0){
     tide.unlocked=study.get('swim')==='1';
   }
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
+  // Temporary routes across the watershed, including all five outlets.
+  // Switch back to the original gates with &fords=original.
+  const crossings=[];
+  if(yard && study.get('fords')!=='original'){
+    for(const z of [-33,-15,0,45,63]) crossings.push([split(z),z,true]);
+    for(const x of [-28,-15,46,64]) crossings.push([x,channel(x),false]);
+    for(const x of [-26,-13,7]) crossings.push([x,35+1.55*Math.sin(.43*x)+.67*Math.sin(.83*x),false]);
+  }
+  function shallows(x,z){
+    for(let i=0;i<crossings.length;i++){
+      const c=crossings[i],dx=Math.abs(x-c[0]),dz=Math.abs(z-c[1]);
+      if(dx>8 || dz>8) continue;
+      return (1-smooth(1.65,3.8,c[2]?dz:dx))*(1-smooth(4.5,8,c[2]?dx:dz));
+    }
+    return 0;
+  }
   // Level shelves below the bluffs. Widen them at the two southern coves
   // and taper back to the original bank at river mouths to keep fords intact.
   function shelf(x,z,e){
@@ -112,7 +128,8 @@ function northwestMap(scale=0){
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       if(brook) y=brook.grade(x,z,y);
       const wade=brook && z>30?0:1-smooth(.8,1.36,ford(x));
-      y=riverBankHeight(y,d,wade,1.91);
+      const cut=shallows(x,z);
+      y=riverBankHeight(y+(2.02-y)*cut,d,Math.max(cut,wade),1.91);
     }
     // Grade the village terrace only. Preserve the existing riverbanks.
     if(village && z>9 && z<44 && Math.abs(x)<13){
@@ -131,7 +148,7 @@ function northwestMap(scale=0){
     for(let j=0;j<=n;j++) for(let i=0;i<=n;i++){
       const x=lo+i*.25,z=lo+j*.25,k=j*row+i,d=bank(x,z);
       p.setXYZ(k,x,surface(x,z),z);
-      const c=new T.Color('#115a78').lerp(new T.Color('#8ddcd0'),.1+.36*smooth(-1.3,.12,d));
+      const c=new T.Color('#115a78').lerp(new T.Color('#8ddcd0'),.1+.36*smooth(-1.3,.12,d)+.47*shallows(x,z));
       colors.push(c.r,c.g,c.b);
       if(i<n && j<n && bank(x+.125,z+.125)<.38 && edge(x,z)<.2)
         ix.push(k,k+row,k+1,k+row,k+row+1,k+1);
@@ -174,7 +191,7 @@ function northwestMap(scale=0){
     const used=[];
     for(let i=0;i<(island?810:large?530:165) && used.length<(island?(gfxLow?124:196):large?(gfxLow?92:136):64);i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
-      if(yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
+      if(shallows(x,z)>.5 || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
@@ -186,7 +203,7 @@ function northwestMap(scale=0){
     }
     for(let i=0;i<(island?550:large?370:210);i++){
       const x=lo+span*2*hash(i,42),z=lo+span*2*hash(i,19);
-      if(yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
+      if(shallows(x,z)>.5 || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
       if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
@@ -195,5 +212,5 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {yard,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {crossings,shallows,yard,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

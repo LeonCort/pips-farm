@@ -71,7 +71,7 @@ function terrainTerraces(discovery=false,world=null){
   const floor=(x,z)=>1.68+.32*smooth(1.32,2.94,-z);
   function wall(x,z){
     if(!world && Math.abs(x)>7.64 && Math.abs(z-channel(x))<.84) return true;
-    if(edge(x,z)>-1.48 || (bank(x,z)<.06 && ford(x)>.87)) return true;
+    if(edge(x,z)>-1.48 || (bank(x,z)<.06 && ford(x)>.87 && !(world && world.shallows(x,z)>.89))) return true;
     if(discovery && bank(x,z)<.06 && !terrainCanWade(2,water,at(x,z))) return true;
     if(world && x>=11) return false;
     const a=rim(x)-z,b=x-divide(z),f=falls[+(x>0)];
@@ -107,7 +107,7 @@ function terrainTerraces(discovery=false,world=null){
     }
     if(world && bank(x,z)<.51){
       const d=bank(x,z);
-      if(ford(x)<1.02){
+      if(ford(x)<1.02 || world.shallows(x,z)>.65){
         c.lerp(new T.Color('#bda274'),1-smooth(-.2,.35,d));
         return 2;
       }
