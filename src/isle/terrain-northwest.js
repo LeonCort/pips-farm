@@ -9,7 +9,8 @@ function riverBankHeight(y,d,shallow,level){
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
 function northwestMap(){
-  const village=villagePlan();
+  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook():null;
+  const village=brook?null:villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
@@ -17,15 +18,16 @@ function northwestMap(){
   const split=z=>mid+
     smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
-  const bank=(x,z)=>Math.min(Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
-  const trail=village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
+  const trail=brook?brook.tour:village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
-  const east=[[0,28],...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
+  const east=[...(brook?[]:[[0,28]]),...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
+  const routes=brook?[east]:[trail,east];
   function path(x,z){
-    let d=village?village.path(x,z):100;
-    for(const line of [trail,east]) for(let i=1;i<line.length;i++){
+    let d=brook?brook.path(x,z):village?village.path(x,z):100;
+    for(const line of routes) for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i];
       d=Math.min(d,segD(x,z,a[0],a[1],b[0],b[1]));
     }
@@ -46,7 +48,8 @@ function northwestMap(){
       const knoll=Math.hypot((x-32)/7,(z-33)/6);
       const high=1.5*(1-smooth(.34,1,hill))+.83*(1-smooth(.3,1,knoll));
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
-      const wade=1-smooth(.8,1.36,ford(x));
+      if(brook) y=brook.grade(x,z,y);
+      const wade=brook && z>30?0:1-smooth(.8,1.36,ford(x));
       y=riverBankHeight(y,d,wade,1.91);
     }
     // Grade the village terrace only. Preserve the existing riverbanks.
@@ -103,11 +106,13 @@ function northwestMap(){
         break;
       }
     }
+    if(brook) brook.dress(scene,piece,place,m);
     const used=[];
     for(let i=0;i<165 && used.length<64;i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
+      if(brook && z>10 && z<40 && x> -11 && x<10) continue;
       if(village && village.inside(x,z,1.9)) continue;
       used.push([x,z]);
       if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
@@ -123,6 +128,6 @@ function northwestMap(){
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  const lot=!village && cottageCompare?{x:6,z:24.6}:null;
-  return {village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
+  return {brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

@@ -771,6 +771,10 @@ function terrainLab(asset) {
         const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[33.5,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
+      if(world && world.brook && last===0){
+        const b=world.brook,spot={lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
+        if(spot) p.set(spot[0],at(...spot),spot[1]);
+      }
       if(district) pip.rotation.y=Math.PI;
       if(district && world.village.study && params.get('start')==='bakery')
         p.set(4.3,at(4.3,22.4),22.4);
@@ -1343,6 +1347,9 @@ function terrainLab(asset) {
       if(district){
         const height=Math.max(43,34/aspect);
         cam.position.set(0,height,39);cam.lookAt(0,2,26);scene.fog.near=height+6;scene.fog.far=height+36;
+      }else if(world && world.brook){
+        const height=Math.max(43,38/aspect);
+        cam.position.set(0,height,39);cam.lookAt(0,3,25);scene.fog.near=height+6;scene.fog.far=height+40;
       }else if(world){
         cam.position.set(world.mid,d,world.mid+d*.18);cam.lookAt(world.mid,1,world.mid+2);
         scene.fog.near=d+12;scene.fog.far=d+55;

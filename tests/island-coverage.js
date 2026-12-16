@@ -91,7 +91,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]+(process.argv[4]==='follow'?'&follow=1':''):process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='brook'?'?terrain=northwest&brook=1&quality='+process.argv[2]:process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]+(process.argv[4]==='follow'?'&follow=1':''):process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -137,7 +137,39 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='district' ? `
+const test = process.argv[3]==='brook' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
+assert(!lab.district && !m.deck.visible);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(pip.position.x,b.cx);
+assert(m.field.at(2,12)-m.field.at(0,30)>2.94);
+assert(!Number.isFinite(m.support.step(pip.position,0,35)));
+assert(m.onDeck(b.cx,b.cz));
+assert(!Number.isFinite(m.support.step(new T.Vector3(b.cx,b.height(b.cz),b.cz),b.cx+.95,b.cz)));
+for(const line of [b.tour,...b.links]) for(const path of [line,line.slice().reverse()]){
+  const [x,z]=path[0],v=new T.Vector3(x,m.field.at(x,z),z);
+  for(const [a,c] of path.slice(1)){
+    const u=v.clone(),n=Math.ceil(Math.hypot(u.x-a,u.z-c)/.06);
+    for(let i=1;i<=n;i++){
+      const X=u.x+(a-u.x)*i/n,Z=u.z+(c-u.z)*i/n,Y=m.support.step(v,X,Z);
+      assert(Math.abs(Y-v.y)<.085,'brook step '+[X,Z,v.y,Y,m.support.blocked(v,X,Z)]);
+      v.set(X,Y,Z);
+    }
+  }
+}
+lab.tick(.02);
+lab.play.onclick();
+let climbed=false,returnedWest=false;
+for(let i=0;i<1600;i++){
+  lab.tick(.02);
+  if(pip.position.y>5) climbed=true;
+  if(climbed && pip.position.x< -7) returnedWest=true;
+}
+assert(returnedWest,'tour must visit both slopes');
+assert(Math.hypot(pip.position.x-b.cx,pip.position.z-b.main[0][1])<.2,'return '+pip.position.toArray());
+console.log('Brook passed',requestedLevel);
+` : process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
 assert.equal(d.models.length,12);
 const parts=rowanGeometry(rowanBytes),library=rowanLibrary(parts);

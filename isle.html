@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216061502">
+<meta name="app-ver" content="20261216064053">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24554,6 +24554,102 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
   select(plan.count);
   return {select,models,stageButton,buttons,keys,detail,caster,shadow,instances,profile,frame,measure,reset,out};
 }
+// A hand-authored slice of the west bank. Coordinates are in metres.
+// The footbridge is always open and independent of the summit unlock.
+function terrainBrook(){
+  const cx=-3,cz=35,half=2.65,span=terrainBridge(2.12);
+  const channel=x=>cz+smooth(1,6,Math.abs(x-cx))*(1.55*Math.sin(.43*x)+.67*Math.sin(.83*x));
+  const bank=(x,z)=>Math.hypot(z-channel(x),Math.max(0,x-18))-
+    (1.29+.48*smooth(1,5,Math.abs(x-cx))+.18*Math.cos(.92*x));
+  const rise=terrainLevelY(2);
+  // Two independent scarps. The longer west ascent swings round their noses.
+  const ledges=[[25,2,-8],[16,5,-5]];
+  const lip=(x,i)=>ledges[i][0]+smooth(1.25,4,Math.abs(x-ledges[i][1]))*
+    (1.18*Math.sin(.56*x+i)+.48*Math.sin(x*1.14));
+  function grade(x,z,y){
+    if(z<6 || z>41 || x>13 || x< -14) return y;
+    const blend=smooth(-14,-10,x)*(1-smooth(9,13,x))*smooth(6,12,z)*(1-smooth(38,41,z));
+    let h=2.12;
+    for(let i=0;i<2;i++){
+      const [,stair,bend]=ledges[i],d=lip(x,i)-z;
+      const run=.53+1.53*(1-smooth(1.28,2.38,Math.abs(x-stair)))+
+        2.46*(1-smooth(1.59,3.54,Math.abs(x-bend)));
+      h+=rise*smooth(-run,run,d);
+    }
+    return y+blend*(h-y);
+  }
+  const main=[[-3,39.4],[-3,38],[-3,32],[-2.4,30.9],[-.65,29.8],[1.5,29],[2,27.4],[2,22.6],
+    [2.7,21.3],[4.5,19.8],[5,18.3],[5,13.7],[4.5,12.6],[2,12.1]];
+  const lane=[main[4],[-3.6,29.1],[-6.3,29],[-8,28.2],[-8.75,26],[-8,23],[-7.3,21],
+    [-5.7,19.6],[-4.7,17.4],[-5,14],[-4.2,12.6],[-2,12],main[main.length-1]];
+  const links=[[main[8],[.8,20.9],[-2,21.6],lane[7]],
+    [main[5],[4.8,29.1],[7,28.4],[10,27.9],[12,28]],
+    [lane[11],[0,11],[0,9],[0,7.56]]];
+  const tour=[...main,...lane.slice(0,-1).reverse(),...main.slice(0,4).reverse()];
+  const segments=[];
+  for(const [j,l] of [main,lane,...links].entries()) for(let k=1;k<l.length;k++)
+    segments.push([...l[k-1],...l[k],j===0?.34:j===1?.01:.09]);
+  function path(x,z){
+    if(z<6 || z>41 || x< -12 || x>13) return 100;
+    // The widened junction follows a diagonal rather than a plaza outline.
+    let d=segD(x,z,-1.9,29.6,2.65,28.8)-1.04;
+    for(const [a,b,c,e,w] of segments)
+      if(Math.abs(x-a)<7 && Math.abs(z-b)<9) d=Math.min(d,segD(x,z,a,b,c,e)-w);
+    return Math.max(0,d);
+  }
+  const deck=(x,z)=>Math.abs(x-cx)<=span.rail && Math.abs(z-cz)<=half;
+  const height=z=>span.height((z-cz)*span.end/half);
+  function dress(scene,piece,place,m){
+    const at=m.field.at,mesh=span.build(scene).mesh;
+    mesh.rotation.y=-Math.PI/2;mesh.scale.x=half/span.end;mesh.position.set(cx,0,cz);
+    for(const [i,[z,x,bend]] of ledges.entries()){
+      // Short dressed treads skim the walkable grade, keeping movement smooth.
+      for(let j=0;j<12;j++){
+        const v=z+1.98-j*.36,y=at(x,v-.15);
+        for(const side of [-1,1]){
+          const u=x+side*.51;
+          piece(new T.BoxGeometry(1.014,.226,.398).translate(u,y-.092,v),
+            ['#c5ac86','#b39874','#d2b88e'][(j+side+2)%3],'stone');
+        }
+      }
+      for(let j=0;j<32;j++){
+        const u=-9.5+j*.61;
+        if(Math.abs(u-x)<1.86 || Math.abs(u-bend)<3.05) continue;
+        const v=lip(u,i);
+        for(let k=0;k<3;k++){
+          const r=.32+.08*hash(j,k);
+          piece(stoneForm(r,532+j+61*k,true).scale(1.23,.86,1)
+            .translate(u+.11*(k%2),at(u,v-.57)-.25-.465*k,v-.2+.24*k),
+            ['#a78e70','#84765e','#b9a17c','#998264'][(j+k)%4],'stone');
+        }
+      }
+    }
+    // A few patches of old paving, worn away on the approach.
+    for(let j=0;j<110;j++){
+      const x=-3.65+(j%14)*.55+.18*(j%2),z=27.8+Math.floor(j/14)*.398-.15*x;
+      if(segD(x,z,-1.9,29.6,2.65,28.8)>1.43 || hash(j,42)<.27) continue;
+      piece(new T.CylinderGeometry(.244,.262,.074,6).scale(1,.99,.79)
+        .rotateY(.31*hash(j,3)).translate(x,at(x,z)-.013,z),
+        ['#ceaa7e','#c29c71','#dabc90'][j%3],'stone');
+    }
+    for(let j=0;j<96;j++){
+      const x=-11+21*hash(j,36),s=j%2?1:-1;
+      if(Math.abs(x-cx)<1.6) continue;
+      const z=channel(x)+s*(1.46+.76*hash(j,17));
+      if(bank(x,z)>.64) continue;
+      const r=.1+.26*hash(j,31);
+      piece(stoneForm(r,j+130,true).scale(1.25,.84,1).translate(x,Math.max(1.78,at(x,z)),z),'#988674','stone');
+      if(j%3===0) for(let k=0;k<5;k++) piece(new T.ConeGeometry(.047,.6+.18*hash(j,k),5)
+        .rotateZ(.52-.26*k).translate(x+.065*k,2.19,z+s*.13),'#87a747','grass');
+    }
+    for(const [x,z] of [[-7,37.7],[2,38],[-9.9,30.6],[-5.8,23.5],[.1,23.2],[8,24],
+        [9.4,21.3],[-1.8,18.2],[-8.6,16.3],[7.6,12.9]]){
+      const tree=propTree('tree',349+Math.round(z*7),1);
+      tree.scale.setScalar(.85+.33*hash(x,z));place(tree,x,z,.49);
+    }
+  }
+  return {cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+}
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
 // One monotone cross-section through the waterline. The old raised lip
@@ -24565,7 +24661,8 @@ function riverBankHeight(y,d,shallow,level){
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
 function northwestMap(){
-  const village=villagePlan();
+  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook():null;
+  const village=brook?null:villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
@@ -24573,15 +24670,16 @@ function northwestMap(){
   const split=z=>mid+
     smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
-  const bank=(x,z)=>Math.min(Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
   const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
-  const trail=village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
+  const trail=brook?brook.tour:village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
-  const east=[[0,28],...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
+  const east=[...(brook?[]:[[0,28]]),...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
+  const routes=brook?[east]:[trail,east];
   function path(x,z){
-    let d=village?village.path(x,z):100;
-    for(const line of [trail,east]) for(let i=1;i<line.length;i++){
+    let d=brook?brook.path(x,z):village?village.path(x,z):100;
+    for(const line of routes) for(let i=1;i<line.length;i++){
       const a=line[i-1],b=line[i];
       d=Math.min(d,segD(x,z,a[0],a[1],b[0],b[1]));
     }
@@ -24602,7 +24700,8 @@ function northwestMap(){
       const knoll=Math.hypot((x-32)/7,(z-33)/6);
       const high=1.5*(1-smooth(.34,1,hill))+.83*(1-smooth(.3,1,knoll));
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
-      const wade=1-smooth(.8,1.36,ford(x));
+      if(brook) y=brook.grade(x,z,y);
+      const wade=brook && z>30?0:1-smooth(.8,1.36,ford(x));
       y=riverBankHeight(y,d,wade,1.91);
     }
     // Grade the village terrace only. Preserve the existing riverbanks.
@@ -24659,11 +24758,13 @@ function northwestMap(){
         break;
       }
     }
+    if(brook) brook.dress(scene,piece,place,m);
     const used=[];
     for(let i=0;i<165 && used.length<64;i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
       if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
+      if(brook && z>10 && z<40 && x> -11 && x<10) continue;
       if(village && village.inside(x,z,1.9)) continue;
       used.push([x,z]);
       if(lot && Math.hypot(x-lot.x,z-lot.z)<4.4) continue;
@@ -24679,8 +24780,8 @@ function northwestMap(){
       piece(stoneForm(r,333+i,true).scale(1,.8,1).translate(x,at(x,z),z),'#978572','stone');
     }
   }
-  const lot=!village && cottageCompare?{x:6,z:24.6}:null;
-  return {village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
+  return {brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.
@@ -24798,7 +24899,7 @@ function terrainRoute(start,end,anchors,blocks,step,layer=()=>0){
 // river prototypes in one walk without introducing campaign state.
 function terrainDiscovery(world=null){
   const m=terrainTerraces(true,world),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
-  const {dress,travel,tick,field}=m;
+  const {dress,travel,tick,field}=m,brook=world && world.brook;
   // Share crossing approaches with the walking tour. Both directions must
   // enter a bridge at an end and stay inside the same movement guards.
   const westFord=[[-5,5.25],[-5,.18]], caveBridge=[[0,5.25],[0,.24]];
@@ -24812,21 +24913,26 @@ function terrainDiscovery(world=null){
     m.crossings=[westFord,caveBridge,world.eastBridge,world.eastFord];
     const approach=world.trail.map(([x,z])=>new T.Vector3(x,0,z));
     const east=world.east.map(([x,z])=>new T.Vector3(x,0,z));
-    m.points=[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
+    m.points=brook?approach:[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
   }
   m.locked=world?[caveBridge,world.eastBridge]:[caveBridge];
   // The summit and lower passage can have identical XZ. Assign heights
   // from the authored route before deduplicating, never infer from XZ.
   const outdoor=[...trail,...(world?[...world.trail,...world.east]:[])];
+  if(brook) for(const line of brook.links) outdoor.push(...line);
   const landings=outdoor.map(([x,z])=>[x,z,field.at(x,z)]);
   for(const [x,z] of passage) landings.push([x,z,m.passage(x,z)?m.floor(x,z):field.at(x,z)]);
   m.anchors=[...new Map(landings.map(a=>[a.join(','),a])).values()];
   m.discovery=true;
   const east=(x,z)=>world && Math.abs(x-world.mid)<=2.7 && Math.abs(z-28)<=bridge.rail;
-  m.onDeck=(x,z)=>m.deck.visible && (east(x,z) || Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail);
-  m.deckY=(z,x)=>east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
+  m.onDeck=(x,z)=>(brook && brook.deck(x,z)) || m.deck.visible && (east(x,z) || Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail);
+  m.deckY=(z,x)=>brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
     const from=m.onDeck(v.x,v.z);
+    if(brook && Math.abs(z-brook.cz)<=brook.half){
+      if(brook.deck(x,z)) return from || Math.abs(v.z-brook.cz)>=brook.half?brook.height(z):NaN;
+      if(Math.abs(x-brook.cx)<1.32) return NaN;
+    }
     if(world && m.deck.visible && Math.abs(x-world.mid)<2.7){
       if(east(x,z)) return from || Math.abs(v.x-world.mid)>=2.7?m.deckY(z,x):NaN;
       if(Math.abs(z-28)<1.29) return NaN;
@@ -24856,6 +24962,7 @@ function terrainDiscovery(world=null){
       piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }
     for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],world?[6.9,-12,1.2]:[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
+      if(brook && z>9) continue;
       if(world && (m.headwater(x,z) || world.village && world.village.inside(x,z,1.7))) continue;
       const tree=propTree(z>9 && !world?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
       tree.scale.setScalar(k);place(tree,x,z,.51);
@@ -26485,6 +26592,10 @@ function terrainLab(asset) {
         const spot=discovery?{...(world?{crossing:[-3.4,5.25],slope:[6,-4.75],east:[32,22],west:[0,28],coast:[-10,0],beach:[33.5,-12]}:{}),valley:[4.8,7.56],river:[0,5.25],ford:[-5,4.8],falls:[2,.1],cave:[2,-4.5],summit:[4.4,-5.45]}[params.get('start')]:{river:[0,4.76],falls:[0,2.1],cave:[2,-4.5],summit:[4.4,-5.45],path:[-5,.3]}[params.get('start')];
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
+      if(world && world.brook && last===0){
+        const b=world.brook,spot={lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
+        if(spot) p.set(spot[0],at(...spot),spot[1]);
+      }
       if(district) pip.rotation.y=Math.PI;
       if(district && world.village.study && params.get('start')==='bakery')
         p.set(4.3,at(4.3,22.4),22.4);
@@ -27057,6 +27168,9 @@ function terrainLab(asset) {
       if(district){
         const height=Math.max(43,34/aspect);
         cam.position.set(0,height,39);cam.lookAt(0,2,26);scene.fog.near=height+6;scene.fog.far=height+36;
+      }else if(world && world.brook){
+        const height=Math.max(43,38/aspect);
+        cam.position.set(0,height,39);cam.lookAt(0,3,25);scene.fog.near=height+6;scene.fog.far=height+40;
       }else if(world){
         cam.position.set(world.mid,d,world.mid+d*.18);cam.lookAt(world.mid,1,world.mid+2);
         scene.fog.near=d+12;scene.fog.far=d+55;
