@@ -6,7 +6,7 @@ function brookTide(edge,bank){
   // distance texture clamps, or the whole open ocean grows foam spots.
   const shallows=clear?4.2:2.2,breakers=clear?SEA.far-.7:6.4;
   function band(x,z){return edge(x,z)+.8;}
-  const tide={unlocked:false,clear,shallows,breakers,band,
+  const tide={shells:[],unlocked:false,clear,shallows,breakers,band,
     // Preserve the freshwater cuts. Only sand has a walk-in transition.
     depth(d){return .26+.32*smooth(0,clear?3.55:1.9,d)+.47*smooth(shallows,shallows+1.35,d);},
     step(x,z){
@@ -68,9 +68,9 @@ function brookGrove(asset,scene,m,blocks){
 }
 
 // A handful of scallops test visibility at several depths in the north cove.
-// Each fluted fan is part of one static shell mesh. No campaign inventory.
+// Individual fans lift off the bed when dug up. No campaign inventory.
 function brookShellBed(scene,m){
-  const parts=[],t=m.world.tide,[cx,cz]=m.world.brook.starts.tide;
+  const t=m.world.tide,[cx,cz]=m.world.brook.starts.tide;
   for(const [dx,d,tint,angle] of [[-.85,1.2,'#ff8366',.7],[.78,2.1,'#fff6db',-.46],
     [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.48,3.1,'#ff9677',.18]]){
     const x=cx+dx;
@@ -83,8 +83,12 @@ function brookShellBed(scene,m){
       const l=(.04+.39*r)*(1+.042*rib);
       p.setXYZ(i,-l*Math.sin(a),.018+(.106+.018*rib)*Math.sin(r*2.85)*Math.cos(.96*a),.21-l*Math.cos(a));
     }
-    g.rotateY(angle);g.translate(x,m.field.at(x,z)+.006,z);
-    parts.push(fac(g,(u,y,v)=>new T.Color(tint).lerp(new T.Color('#fff5cc'),.5*smooth(.06,.13,y-m.field.at(x,z)))));
+    g.rotateY(angle);g.translate(0,.006,0);
+    const root=new T.Group(),cream=new T.Color('#fff5cc');
+    const fan=fac(g,(u,y)=>new T.Color(tint).lerp(cream,.5*smooth(.06,.13,y)));
+    islandMix([fan],'shell',root);
+    root.position.set(x,m.field.at(x,z),z);
+    scene.add(root);t.shells.push({obj:root,x,z});
   }
-  if(parts.length) islandMix(parts,'shell',scene).receiveShadow=true;
+
 }

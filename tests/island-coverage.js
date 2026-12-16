@@ -190,6 +190,29 @@ assert(m.field.at(2,12)-m.field.at(0,30)>2.94);
 assert(!Number.isFinite(m.support.step(pip.position,0,35)));
 assert(m.onDeck(b.cx,b.cz));
 assert(!Number.isFinite(m.support.step(new T.Vector3(b.cx,b.height(b.cz),b.cz),b.cx+.95,b.cz)));
+// The trail must become fully walkable once its blockers have been removed.
+if(location.search.includes('grove=1')){
+  const p=pip.position,origin=p.clone();
+  const trail=lab.clearing;
+  assert.equal(trail.nodes.length,14);
+  for(const n of trail.nodes){
+    p.set(n.x,m.field.at(n.x,n.z+n.block[2]+.09),n.z+n.block[2]+.09);
+    lab.goal.copy(p);
+    assert.deepEqual(islandFinishAudit(n.obj).gaps,[]);
+    const actions=n.hits+n.level;
+    if(n.block[2]) assert(m.support.blocked(p,n.x,n.z));
+    for(let i=0;i<actions;i++){
+      trail.frame(.02,false);trail.button.onclick();trail.act();
+      trail.frame(.56,false);
+      assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+      if(n.level && i===actions-n.level-1) assert(n.hits===n.level && n.obj.visible);
+    }
+    trail.frame(.81,false);
+    assert(!n.hits && !n.obj.visible && !m.support.blocked(p,n.x,n.z),'clear '+[n.x,n.z]);
+  }
+  assert.deepEqual({...trail.bag},{twig:1,pebble:1,wood:9,shell:2,pearl:1,glass:2});
+  p.copy(origin);lab.goal.copy(p);
+}
 for(const line of [b.tour,...b.links,...m.world.walks,...m.world.beaches]) for(const path of [line,line.slice().reverse()]){
   const [x,z]=path[0],v=new T.Vector3(x,m.field.at(x,z),z);
   for(const [a,c] of path.slice(1)){
@@ -246,6 +269,7 @@ if(location.search.includes('grove=1')){
   for(const ring of t.rings) assert.deepEqual(islandFinishAudit(ring).gaps,[]);
   walk('s',260);
   assert(t.band(p.x,p.z)<0,'return to beach');
+
 }
 console.log('Brook passed',requestedLevel);
 ` : process.argv[3]==='district' ? `
