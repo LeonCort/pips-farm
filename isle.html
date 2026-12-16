@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216192010">
+<meta name="app-ver" content="20261216193609">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24838,9 +24838,13 @@ function northwestMap(scale=0){
   const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook(scale,new URLSearchParams(location.search).has('mill')):null;
   const village=brook?null:villagePlan();
   // Keep the mill, bridge and falls in metres. Only the watershed grows.
-  const large=!!brook?.mill && new URLSearchParams(location.search).get('size')!=='64';
-  const span=(large?12:8)*GS,mid=4*GS,lo=mid-span,hi=mid+span;
-  const coast=(x,z)=>Math.hypot(x-mid,z-mid)-span*(.949+.033*Math.sin(.21*x+.09*z)+.045*Math.cos(.18*z-.06*x))
+  // 8 × 8 means 64 dry areas on this island. The sampling bounds include
+  // water and are independent of the coast. Keep the two old map studies.
+  const size=new URLSearchParams(location.search).get('size');
+  const large=!!brook?.mill && size!=='64', island=large && size!=='96';
+  const span=(island?16:large?12:8)*GS,mid=4*GS,lo=mid-span,hi=mid+span;
+  const radius=island?61.8:span;
+  const coast=(x,z)=>Math.hypot(x-mid,z-mid)-radius*(.949+.033*Math.sin(.21*x+.09*z)+.045*Math.cos(.18*z-.06*x))
     +5.3*Math.exp(-((x-3)**2+(z-59)**2)/88)+4.8*Math.exp(-((x-58)**2+(z-4)**2)/105);
   const edge=(x,z)=>large?Math.max(coast(x,z),Math.abs(x-mid)-span+1.6,Math.abs(z-mid)-span+1.6):Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
@@ -24850,12 +24854,20 @@ function northwestMap(scale=0){
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
+  // Level shelves below the bluffs. Widen them at the two southern coves
+  // and taper back to the original bank at river mouths to keep fords intact.
+  function shelf(x,z,e){
+    if(!island || e< -17) return 0;
+    const cove=smooth(47,60,z)*Math.max(1-smooth(10,21,Math.abs(x+10)),1-smooth(9,19,Math.abs(x-34)));
+    const width=3.9+.55*Math.sin(.18*x+.14*z)+4*cove;
+    return smooth(-width-8,-width,e)*smooth(1,5,bank(x,z));
+  }
   const shore=(x,z)=>smooth(brook?.mill && x<0?-4.3:-6,-1.7,edge(x,z));
   const trail=brook?brook.tour:village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
   const east=brook?.mill?[...eastBridge,[22,27],[25.5,25.5],[29,25.8],[32,27.6],[31.5,25],...eastFord,[35,4],[36,-4]]:[...(brook?[]:[[0,28]]),...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   const routes=brook?[east]:[trail,east];
-  // Three spurs leave the through path at existing gates. Keep both
+  // Three spurs and a loop leave the through path at existing gates. Keep both
   // northern trails on their own side of the deep river.
   const walks=large?[
     [[-5,-8.25],[-5,-10],[-9,-10],[-12,-11],[-11,-13],[-8,-14],[-4,-15]],
@@ -24863,6 +24875,22 @@ function northwestMap(scale=0){
     [[-3,39.4],[-5,42],[-8,43],[-12,42],[-15,40]],
     [[36,35],[39,36],[42,40],[42,44],[39,47],[34,49],[29,48],[25,45],[25,41],[27,38]]
   ]:[];
+  if(island){
+    walks[0].push([-6,-20],[-11,-23],[-16,-22]);
+    walks[1].push([24,-17],[28,-23],[35,-26],[40,-24]);
+    walks[2].push([-17,44],[-14,48],[-8,51],[-2,50]);
+    walks[3].splice(5,2,[43,50],[40,55],[33,58],[27,56],[24,51]);
+  }
+  // Keep the walk along the sand unpaved. Only the approaches wear a path.
+  const beaches=island?[
+    [[-19,64],[-15,65],[-10,65],[-6,66],[-2,69],[0,71]],
+    [[25,69],[30,69],[33,68],[37,66],[41,64],[45,61]]
+  ]:[];
+  if(island){
+    walks.push([[-8,51],[-11,55],[-12,60],beaches[0][2]],
+      [[33,58],[36,61],[36,64],beaches[1][3]]);
+    Object.assign(brook.starts,{strand:beaches[0][2],cove:beaches[1][3]});
+  }
   routes.push(...walks);
   if(large) Object.assign(brook.starts,{pines:[-8,-14],upland:[37,-14],coastline:[39,47],south:[-8,43]});
   function path(x,z){
@@ -24890,6 +24918,9 @@ function northwestMap(scale=0){
       y+=2.35*rise(-4,-20,14,9)+2.6*rise(27,-13,13,12)+1.4*rise(45,-2,10,9)
         +2.1*rise(-16,14,9,10)+1.15*rise(-18,26,8,11)+1.1*rise(46,27,10,13)
         +.72*rise(29,48,13,10)+.67*rise(-7,45,10,7);
+      if(island) y+=1.8*rise(-23,-10,14,12)+1.4*rise(37,-25,14,10)
+        +1.25*rise(-30,20,11,15)+1.7*rise(59,33,12,16)
+        +.83*rise(-5,52,10,9)+.9*rise(35,59,15,10);
       y+=(2-y)*smooth(-9,-3,edge(x,z));
     }
     if(x>9 || z>5.4 || x< -9){
@@ -24907,7 +24938,8 @@ function northwestMap(scale=0){
       y+=(2.08+.22*(1-smooth(16,23,z))+.12*smooth(30,36,z)-y)*blend;
       return y+(Math.min(y-2.17,.03)-y)*s*(1-blend);
     }
-    return y+(Math.min(y-2.17,.03)-y)*s;
+    const grade=y+(Math.min(y-2.17,.03)-y)*s;
+    return grade+(.12-grade)*shelf(x,z,edge(x,z));
   }
   function dress(scene,piece,place,m){
     const at=m.field.at;
@@ -24957,8 +24989,9 @@ function northwestMap(scale=0){
     }
     if(brook) brook.dress(scene,piece,place,m);
     const used=[];
-    for(let i=0;i<(large?530:165) && used.length<(large?(gfxLow?92:136):64);i++){
+    for(let i=0;i<(island?810:large?530:165) && used.length<(island?(gfxLow?124:196):large?(gfxLow?92:136):64);i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
+      if(island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
@@ -24968,8 +25001,9 @@ function northwestMap(scale=0){
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
-    for(let i=0;i<(large?370:210);i++){
+    for(let i=0;i<(island?550:large?370:210);i++){
       const x=lo+span*2*hash(i,42),z=lo+span*2*hash(i,19);
+      if(island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
       if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
@@ -24978,7 +25012,7 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {large,walks,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.

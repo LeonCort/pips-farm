@@ -127,7 +127,7 @@ if(['district','brook'].includes(process.argv[3])){
  C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
-if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(process.argv[6]==='64'?'&size=64':'');
+if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -145,10 +145,31 @@ const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
 assert(!lab.district && !m.deck.visible);
 assert.equal(b.lots.length,b.mill?6:location.search.includes('homes=')?3:0);
 if(b.mill){
-  const metres=location.search.includes('size=64')?64:96;
-  assert.equal(m.field.nx*m.field.step,metres);
-  assert.equal(m.field.nz*m.field.step,metres);
-  assert.equal(m.world.walks.length,metres===96?4:0);
+  const previous=Number(new URLSearchParams(location.search).get('size'));
+  const f=m.field,w=m.world;
+  assert.equal(f.nx*f.step,w.hi-w.lo);
+  assert.equal(f.nz*f.step,w.hi-w.lo);
+  assert.equal(w.walks.length,previous===64?0:previous===96?4:6);
+  if(previous) assert.equal(f.nx*f.step,previous);
+  else {
+    // Count each patch once, including occupied ground and slopes. Never
+    // credit the sea, coastal guard, riverbeds, springs or bridge decks.
+    assert.equal(w.beaches.length,2);
+    for(const beach of w.beaches) for(const [x,z] of beach){
+      assert(w.edge(x,z)>-8 && w.edge(x,z)<-1.48);
+      for(const dz of [-1,0,1]) assert(Math.abs(f.at(x,z+dz)-.12)<.02,'coastal shelf '+[x,z,dz]);
+    }
+    let cells=0,localSlope=0;
+    for(let i=0;i<f.nx;i++) for(let j=0;j<f.nz;j++){
+      const x=f.x0+(i+.5)*f.step,z=f.z0+(j+.5)*f.step;
+      if(w.edge(x,z)>-1.48 || w.bank(x,z)<0 || m.headwater(x,z) || f.at(x,z)<=m.sea) continue;
+      cells++;
+      if(f.walkable(x,z)) localSlope++;
+    }
+    const dry=cells*f.step*f.step,goal=64*(3*GS)**2;
+    console.log('Brook dry interior, slope-compatible ground (m²)',dry,localSlope*f.step*f.step);
+    assert(dry>=goal && dry<goal+144,'8 × 8 dry land budget');
+  }
   assert(m.onDeck(m.world.mid,28) && !m.onDeck(0,2.79));
   assert(m.support.blocked(pip.position,b.mill.x,b.mill.z));
   for(const h of b.lots.slice(1)){
@@ -166,12 +187,13 @@ assert(m.field.at(2,12)-m.field.at(0,30)>2.94);
 assert(!Number.isFinite(m.support.step(pip.position,0,35)));
 assert(m.onDeck(b.cx,b.cz));
 assert(!Number.isFinite(m.support.step(new T.Vector3(b.cx,b.height(b.cz),b.cz),b.cx+.95,b.cz)));
-for(const line of [b.tour,...b.links,...m.world.walks]) for(const path of [line,line.slice().reverse()]){
+for(const line of [b.tour,...b.links,...m.world.walks,...m.world.beaches]) for(const path of [line,line.slice().reverse()]){
   const [x,z]=path[0],v=new T.Vector3(x,m.field.at(x,z),z);
   for(const [a,c] of path.slice(1)){
     const u=v.clone(),n=Math.ceil(Math.hypot(u.x-a,u.z-c)/.06);
     for(let i=1;i<=n;i++){
       const X=u.x+(a-u.x)*i/n,Z=u.z+(c-u.z)*i/n,Y=m.support.step(v,X,Z);
+      if(m.world.beaches.includes(line)) assert(Math.abs(Y-.12)<.02,'level beach '+[X,Z,Y]);
       assert(Math.abs(Y-v.y)<.085,'brook step '+[X,Z,v.y,Y,m.support.blocked(v,X,Z)]);
       v.set(X,Y,Z);
     }
