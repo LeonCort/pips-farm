@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216202341">
+<meta name="app-ver" content="20261216202609">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24844,7 +24844,9 @@ function brookMill({x,z},scene,at,blocks,sight){
 // sea and the touch picker. Unlock state lasts for one preview session.
 function brookTide(edge,bank){
   const clear=new URLSearchParams(location.search).get('tide')!=='previous';
-  const shallows=clear?4.2:2.2,breakers=clear?7.6:6.4;
+  // Leave room for crest drift (.28) and feather (.32) before the
+  // distance texture clamps, or the whole open ocean grows foam spots.
+  const shallows=clear?4.2:2.2,breakers=clear?SEA.far-.7:6.4;
   function band(x,z){return edge(x,z)+.8;}
   const tide={unlocked:false,clear,shallows,breakers,band,
     // Preserve the freshwater cuts. Only sand has a walk-in transition.
@@ -24912,7 +24914,7 @@ function brookGrove(asset,scene,m,blocks){
 function brookShellBed(scene,m){
   const parts=[],t=m.world.tide,[cx,cz]=m.world.brook.starts.tide;
   for(const [dx,d,tint,angle] of [[-.85,1.2,'#ff8366',.7],[.78,2.1,'#fff6db',-.46],
-    [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.16,3.62,'#ff9677',.18]]){
+    [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.48,3.1,'#ff9677',.18]]){
     const x=cx+dx;
     let z=cz;
     while(z>m.field.z0+.4 && t.band(x,z)<d) z-=.025;

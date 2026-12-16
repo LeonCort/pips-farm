@@ -2,7 +2,9 @@
 // sea and the touch picker. Unlock state lasts for one preview session.
 function brookTide(edge,bank){
   const clear=new URLSearchParams(location.search).get('tide')!=='previous';
-  const shallows=clear?4.2:2.2,breakers=clear?7.6:6.4;
+  // Leave room for crest drift (.28) and feather (.32) before the
+  // distance texture clamps, or the whole open ocean grows foam spots.
+  const shallows=clear?4.2:2.2,breakers=clear?SEA.far-.7:6.4;
   function band(x,z){return edge(x,z)+.8;}
   const tide={unlocked:false,clear,shallows,breakers,band,
     // Preserve the freshwater cuts. Only sand has a walk-in transition.
@@ -70,7 +72,7 @@ function brookGrove(asset,scene,m,blocks){
 function brookShellBed(scene,m){
   const parts=[],t=m.world.tide,[cx,cz]=m.world.brook.starts.tide;
   for(const [dx,d,tint,angle] of [[-.85,1.2,'#ff8366',.7],[.78,2.1,'#fff6db',-.46],
-    [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.16,3.62,'#ff9677',.18]]){
+    [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.48,3.1,'#ff9677',.18]]){
     const x=cx+dx;
     let z=cz;
     while(z>m.field.z0+.4 && t.band(x,z)<d) z-=.025;

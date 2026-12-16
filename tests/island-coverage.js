@@ -234,6 +234,7 @@ if(location.search.includes('grove=1')){
     }
   }
   const t=lab.tide,p=pip.position;
+  assert(t.breakers+.6<SEA.far,'foam must end inside the distance texture');
   p.set(29,m.field.at(29,-36),-36);lab.goal.copy(p);
   function walk(key,n){lab.held.add(key);for(let i=0;i<n;i++)lab.tick(.02);lab.held.clear();}
   walk('w',230);
