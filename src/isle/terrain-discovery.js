@@ -71,7 +71,8 @@ function terrainDiscovery(world=null){
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
-    for(let i=0;i<8;i++){
+    // The full island has its own north ridge in this space.
+    if(!world?.large) for(let i=0;i<8;i++){
       // Taper the eastern end beyond the northwest beach. The last cone
       // used to fill the corner of the play camera with a dark stone face.
       const end=world?smooth(4,7,i):0;

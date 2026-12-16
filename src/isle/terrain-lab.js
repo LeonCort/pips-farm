@@ -306,6 +306,12 @@ function terrainScene(meadow) {
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
+  if(meadow.world?.large){
+    // Widen only the offshore rings. Retain the wave grid around every beach.
+    const pos=sea.geometry.attributes.position,mid=meadow.world.mid;
+    const spread=u=>mid+u+Math.sign(u)*.21*Math.max(0,Math.abs(u)-72)**2;
+    for(let i=0;i<pos.count;i++) pos.setXYZ(i,spread(pos.getX(i)),0,spread(pos.getZ(i)));
+  }
   sea.name='Ocean';scene.add(sea);
   if(meadow.terraces) sea.material.userData.noSnow=1;
   const ocean=detailed?terrainOcean(sea,meadow):null;

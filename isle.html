@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216191324">
+<meta name="app-ver" content="20261216191631">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -25165,7 +25165,8 @@ function terrainDiscovery(world=null){
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
-    for(let i=0;i<8;i++){
+    // The full island has its own north ridge in this space.
+    if(!world?.large) for(let i=0;i<8;i++){
       // Taper the eastern end beyond the northwest beach. The last cone
       // used to fill the corner of the play camera with a dark stone face.
       const end=world?smooth(4,7,i):0;
@@ -26324,6 +26325,12 @@ function terrainScene(meadow) {
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
+  if(meadow.world?.large){
+    // Widen only the offshore rings. Retain the wave grid around every beach.
+    const pos=sea.geometry.attributes.position,mid=meadow.world.mid;
+    const spread=u=>mid+u+Math.sign(u)*.21*Math.max(0,Math.abs(u)-72)**2;
+    for(let i=0;i<pos.count;i++) pos.setXYZ(i,spread(pos.getX(i)),0,spread(pos.getZ(i)));
+  }
   sea.name='Ocean';scene.add(sea);
   if(meadow.terraces) sea.material.userData.noSnow=1;
   const ocean=detailed?terrainOcean(sea,meadow):null;
