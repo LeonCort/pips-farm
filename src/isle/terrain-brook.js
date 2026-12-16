@@ -51,9 +51,9 @@ function terrainBrook(){
       for(let j=0;j<12;j++){
         const v=z+1.98-j*.36,y=at(x,v-.15);
         for(const side of [-1,1]){
-          const u=x+side*.51;
+          const u=x+side*.51+.047*Math.sin(j*4);
           piece(new T.BoxGeometry(1.014,.226,.398).translate(u,y-.092,v),
-            ['#c5ac86','#b39874','#d2b88e'][(j+side+2)%3],'stone');
+            ()=>new T.Color(['#c5ac86','#b39874','#d2b88e'][(j+side+2)%3]),'stone');
         }
       }
       for(let j=0;j<32;j++){
@@ -61,20 +61,38 @@ function terrainBrook(){
         if(Math.abs(u-x)<1.86 || Math.abs(u-bend)<3.05) continue;
         const v=lip(u,i);
         for(let k=0;k<3;k++){
-          const r=.32+.08*hash(j,k);
+          const r=.31+.126*hash(j,k);
+          if(!k && hash(j,13)<.28) continue;
           piece(stoneForm(r,532+j+61*k,true).scale(1.23,.86,1)
-            .translate(u+.11*(k%2),at(u,v-.57)-.25-.465*k,v-.2+.24*k),
+            .translate(u+.27*(k%2),at(u,v-.57)-.25-.465*k,v-.2+.24*k+.14*hash(j,k)),
             ['#a78e70','#84765e','#b9a17c','#998264'][(j+k)%4],'stone');
         }
       }
     }
-    // A few patches of old paving, worn away on the approach.
-    for(let j=0;j<110;j++){
-      const x=-3.65+(j%14)*.55+.18*(j%2),z=27.8+Math.floor(j/14)*.398-.15*x;
-      if(segD(x,z,-1.9,29.6,2.65,28.8)>1.43 || hash(j,42)<.27) continue;
-      piece(new T.CylinderGeometry(.244,.262,.074,6).scale(1,.99,.79)
-        .rotateY(.31*hash(j,3)).translate(x,at(x,z)-.013,z),
-        ['#ceaa7e','#c29c71','#dabc90'][j%3],'stone');
+    // Worn stone clusters in the dirt. Keep the centre of the trail legible.
+    const cobbles=[],slab=p2Lathe([[.94,-.5],[1,.2],[.86,.8],[.54,1],[0,1.08]],8);
+    for(let j=0;j<230;j++){
+      const x=-3.3+6.85*hash(j,17),z=29.4-.18*x+2.68*(hash(j,9)-.5);
+      const r=.107+.184*hash(j,61);
+      if(Math.min(Math.hypot(x+1.6,z-30),Math.hypot(x-.3,z-29.1),Math.hypot(x-2,z-28.6))>1.17 ||
+        cobbles.some(([u,v,w])=>Math.hypot(x-u,(z-v)*1.24)<r+w)) continue;
+      cobbles.push([x,z,r]);
+      const color=new T.Color(['#dfb680','#d1ac7d','#e2c89b'][j%3]);
+      piece(slab.clone().scale(r,.036,.79*r).rotateY(hash(j,8)).translate(x,at(x,z)-.009,z),
+        ()=>color,'stone');
+    }
+    const pose=new T.Object3D();
+    for(const [type,coat] of [['flower','petal'],['fern','leaf']]){
+      const n=gfxLow?32:96;
+      const plants=new T.InstancedMesh(woodlandPlant(type),islandScatterFinish(coat,T.DoubleSide),n);
+      plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
+      for(let j=0;j<4*n && plants.count<n;j++){
+        const a=j+type.length*37,x=-10+19*hash(a,67);
+        const z=(j%3===0?channel(x)-2.15:lip(x,j%2)+(j%4<2?.83:-.86))+.74*(hash(a,6)-.5);
+        if(path(x,z)<.88 || bank(x,z)<.21 || !m.field.walkable(x,z,.85)) continue;
+        woodlandPlace(plants,pose,x,at(x,z)-.015,z,a,1.06+.63*hash(j,7));
+      }
+      scene.add(plants);
     }
     for(let j=0;j<96;j++){
       const x=-11+21*hash(j,36),s=j%2?1:-1;
@@ -87,9 +105,9 @@ function terrainBrook(){
         .rotateZ(.52-.26*k).translate(x+.065*k,2.19,z+s*.13),'#87a747','grass');
     }
     for(const [x,z] of [[-7,37.7],[2,38],[-9.9,30.6],[-5.8,23.5],[.1,23.2],[8,24],
-        [9.4,21.3],[-1.8,18.2],[-8.6,16.3],[7.6,12.9]]){
+        [-9.8,23.8],[-4.5,26.8],[5.3,25.9],[-8.9,18.3],[1.2,17.4],[9.4,21.3],[-1.8,18.2],[-8.6,16.3],[7.6,12.9]]){
       const tree=propTree('tree',349+Math.round(z*7),1);
-      tree.scale.setScalar(.85+.33*hash(x,z));place(tree,x,z,.49);
+      tree.scale.setScalar(1.05+.6*hash(x,z));place(tree,x,z,.49);
     }
   }
   return {cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
