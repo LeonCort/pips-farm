@@ -221,11 +221,12 @@ function terrainOcean(mesh,meadow){
       // Draw the opaque sand, shells and legs first. Foam stays white.
       float shelfFade=smoothstep(${(tide.shallows-.65).toFixed(2)},${(tide.shallows+.22).toFixed(2)},d);
       float lace=1.-smoothstep(.0,.105,abs(w1*.62+w2));
-      vec3 pool=mix(vec3(.39,.92,.79),vec3(.06,.73,.77),smoothstep(.2,3.9,d));
-      diffuseColor.rgb=mix(pool+lace*vec3(.23,.24,.18),diffuseColor.rgb,shelfFade);
+      vec3 tidalTint=mix(vec3(.39,.92,.79),vec3(.06,.73,.77),smoothstep(.2,3.9,d));
+      diffuseColor.rgb=mix(tidalTint+lace*vec3(.23,.24,.18),diffuseColor.rgb,shelfFade);
       diffuseColor.a=mix(.28+.27*smoothstep(.15,4.,d)+.08*lace,1.,shelfFade);
       /* ripples:`);
-    if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'foam * 0.9);','foam * 0.9); diffuseColor.a=mix(diffuseColor.a,1.,foam);');
+    if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97',
+      'diffuseColor.a=mix(diffuseColor.a,1.,foam); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97');
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
       float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);

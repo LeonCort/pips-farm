@@ -216,6 +216,13 @@ if(b.mill) assert(visitedEast,'cross to the common');
 assert(Math.hypot(pip.position.x-b.cx,pip.position.z-b.main[0][1])<.2,'return '+pip.position.toArray());
 if(location.search.includes('grove=1')){
   assert(lab.tide && lab.grove);
+  if(!gfxLow){
+    const sea=lab.scene.children.find(o=>o.name==='Ocean');
+    const shader={...T.ShaderLib.standard,uniforms:{}};
+    sea.material.onBeforeCompile(shader,renderer);
+    assert(sea.material.transparent && shader.fragmentShader.includes('diffuseColor.a=mix(diffuseColor.a,1.,foam)'));
+    assert.equal(shader.fragmentShader.split('vec3 pool=').length,2);
+  }
   for(const [j,root] of lab.grove.roots.entries()){
     lab.grove.select(j);
     assert(root.visible && lab.grove.roots.filter(r=>r.visible).length===1);
