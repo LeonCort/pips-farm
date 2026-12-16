@@ -1,9 +1,10 @@
 // Leon's one-island MVP. A region is 4 × 4 areas, each three grid squares.
 // Keep the ford, the village and the rest of the island open from day one.
 function brookYardPlan(){
+  const previous=new URLSearchParams(location.search).get("yard")==="previous";
   const span=12*GS,x=32,z=-6;
-  const plots=[[30,3],[35.5,3],[32.6,-1.7]];
-  return {x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
+  const plots=[[30,3],[35.5,3],previous?[32.6,-1.7]:[26.8,2.1]];
+  return {previous,x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
     owns:(u,v)=>Math.max(Math.abs(u-x),Math.abs(v-z))<=span/2,
     clearing:(u,v)=>u>20 && u<49 && v> -17 && v<11,
     bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
@@ -59,6 +60,7 @@ function brookYardRules(saved){
 }
 
 function brookYard(scene,m,blocks,control,bar,home){
+  if(!m.world.yard.previous) return brookCamp(scene,m,blocks,control,bar,home);
   const plan=m.world.yard,p=pip.position,at=m.field.at;
   const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v2';
   let saved=null;
@@ -153,57 +155,8 @@ function brookYard(scene,m,blocks,control,bar,home){
     });
     place(bundle,...plots[0]);supplies.push({bundle,i,side});
   }
-  const garden=place(craft((add,oval)=>{
-    add(box(3.24,.13,2.52).translate(0,.04,0),'#804629','soil');
-    for(const a of [-1,1]){
-      add(box(3.5,.21,.115).translate(0,.09,a*1.31),'#bd803f','wood');
-      add(box(.115,.21,2.58).translate(a*1.67,.09,0),'#d59953','wood');
-    }
-    for(let i=-1;i<=1;i++) oval(0,.13,i*.78,1.54,.14,.33,'#995332','soil');
-  }),...plots[0]);
-  const crops=[false,true].map(ripe=>place(craft((add,oval)=>{
-    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
-      const x=j*.92,z=i*.78,y=ripe?.49:.26;
-      if(ripe) oval(x,.35,z,.22,.21,.22,'#ff8150','fruit');
-      for(const a of [-1,1]) oval(x+a*.1,y+.06,z,.16,ripe?.115:.075,.082,a>0?'#abcf45':'#6aa534','leaf',i*.43);
-    }
-  }),...plots[0]));
-  const rails=['#b2753c','#428e83','#e9825b','#fcdf96'].map(color=>place(craft(add=>{
-    for(const a of [-1,1]){
-      for(const x of [-1.68,0,1.68]) add(box(.125,.81,.125).translate(x,.37,a*1.34),'#99613a','wood');
-      for(const h of [.22,.5]){
-        add(box(3.43,.107,.079).translate(0,h,a*1.34),color,'wood');
-        add(box(.079,.107,2.7).translate(a*1.68,h,0),color,'wood');
-      }
-    }
-  }),...plots[1]));
-  const pig=place(craft((add,oval)=>{
-    for(const a of [-1,1]) for(const b of [-1,1]) oval(.22*a,.145,.21*b,.083,.15,.084,'#c76d66','skin');
-    oval(0,.394,0,.42,.33,.51,'#f99e8d','skin');
-    oval(0,.47,.35,.36,.31,.33,'#ffb19b','skin');
-    for(const a of [-1,1]){
-      add(new T.ConeGeometry(.136,.24,6).rotateZ(-a*.4).translate(a*.23,.739,.33),'#ed847a','skin');
-      oval(.165*a,.51,.63,.036,.047,.03,'#402932','glass');
-    }
-    oval(0,.413,.682,.165,.099,.063,'#eb797b','skin');
-    for(const a of [-1,1]) oval(.07*a,.416,.74,.018,.028,.012,'#8e464a','skin');
-  }),...plots[1]);
-  const bench=place(craft((add)=>{
-    for(const x of [-.79,.79]) for(const z of [-.33,.33]) add(box(.15,.83,.15).translate(x,.39,z),'#76482a','wood');
-    for(let i=-1;i<=1;i++) add(box(2.06,.14,.32).translate(0,.84,i*.325),'#d29959','wood');
-    for(let i=0;i<3;i++) add(cyl(.095,.095,.72,9).rotateZ(1.57).translate(-.41,1+.09*(i%2),.16*i-.2),'#885631','bark');
-  }),...plots[2]);
-  // Only the overview shows the region boundary. Follow the relief so the
-  // survey does not read as a physical fence while Pip is exploring.
-  const corners=[],half=plan.span/2;
-  for(let i=0;i<4;i++) for(let j=0;j<96;j++){
-    const u=j*plan.span/96-half;
-    const x=plan.x+[u,half,-u,-half][i],z=plan.z+[-half,u,half,-u][i];
-    corners.push(new T.Vector3(x,Math.max(at(x,z),m.world.surface(x,z),m.sea)+.43,z));
-  }
-  const boundary=new T.LineLoop(new T.BufferGeometry().setFromPoints(corners),
-    new T.LineBasicMaterial({color:0xffe6a1,transparent:true,opacity:.94,depthTest:false,depthWrite:false}));
-  boundary.renderOrder=90;boundary.visible=false;scene.add(boundary);
+  const {garden,crops,rails,pig,bench}=brookYardProps(place,craft,plots);
+  const boundary=brookYardBoundary(scene,m,plan,at);
   const marker=new T.Mesh(new T.RingGeometry(.9,1,36).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:0xffe26e,transparent:true,opacity:.94,depthWrite:false}));
   scene.add(marker);
@@ -363,4 +316,63 @@ function brookYard(scene,m,blocks,control,bar,home){
   }
   sync();draw();seek();
   return {rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,get current(){return current;}};
+}
+
+function brookYardProps(place,craft,plots){
+  const garden=place(craft((add,oval)=>{
+    add(box(3.24,.13,2.52).translate(0,.04,0),'#804629','soil');
+    for(const a of [-1,1]){
+      add(box(3.5,.21,.115).translate(0,.09,a*1.31),'#bd803f','wood');
+      add(box(.115,.21,2.58).translate(a*1.67,.09,0),'#d59953','wood');
+    }
+    for(let i=-1;i<=1;i++) oval(0,.13,i*.78,1.54,.14,.33,'#995332','soil');
+  }),...plots[0]);
+  const crops=[false,true].map(ripe=>place(craft((add,oval)=>{
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
+      const x=j*.92,z=i*.78,y=ripe?.49:.26;
+      if(ripe) oval(x,.35,z,.22,.21,.22,'#ff8150','fruit');
+      for(const a of [-1,1]) oval(x+a*.1,y+.06,z,.16,ripe?.115:.075,.082,a>0?'#abcf45':'#6aa534','leaf',i*.43);
+    }
+  }),...plots[0]));
+  const rails=['#b2753c','#428e83','#e9825b','#fcdf96'].map(color=>place(craft(add=>{
+    for(const a of [-1,1]){
+      for(const x of [-1.68,0,1.68]) add(box(.125,.81,.125).translate(x,.37,a*1.34),'#99613a','wood');
+      for(const h of [.22,.5]){
+        add(box(3.43,.107,.079).translate(0,h,a*1.34),color,'wood');
+        add(box(.079,.107,2.7).translate(a*1.68,h,0),color,'wood');
+      }
+    }
+  }),...plots[1]));
+  const pig=place(craft((add,oval)=>{
+    for(const a of [-1,1]) for(const b of [-1,1]) oval(.22*a,.145,.21*b,.083,.15,.084,'#c76d66','skin');
+    oval(0,.394,0,.42,.33,.51,'#f99e8d','skin');
+    oval(0,.47,.35,.36,.31,.33,'#ffb19b','skin');
+    for(const a of [-1,1]){
+      add(new T.ConeGeometry(.136,.24,6).rotateZ(-a*.4).translate(a*.23,.739,.33),'#ed847a','skin');
+      oval(.165*a,.51,.63,.036,.047,.03,'#402932','glass');
+    }
+    oval(0,.413,.682,.165,.099,.063,'#eb797b','skin');
+    for(const a of [-1,1]) oval(.07*a,.416,.74,.018,.028,.012,'#8e464a','skin');
+  }),...plots[1]);
+  const bench=place(craft((add)=>{
+    for(const x of [-.79,.79]) for(const z of [-.33,.33]) add(box(.15,.83,.15).translate(x,.39,z),'#76482a','wood');
+    for(let i=-1;i<=1;i++) add(box(2.06,.14,.32).translate(0,.84,i*.325),'#d29959','wood');
+    for(let i=0;i<3;i++) add(cyl(.095,.095,.72,9).rotateZ(1.57).translate(-.41,1+.09*(i%2),.16*i-.2),'#885631','bark');
+  }),...plots[2]);
+  return {garden,crops,rails,pig,bench};
+}
+
+function brookYardBoundary(scene,m,plan,at){
+  // Only the overview shows the region boundary. Follow the relief so the
+  // survey does not read as a physical fence while Pip is exploring.
+  const corners=[],half=plan.span/2;
+  for(let i=0;i<4;i++) for(let j=0;j<96;j++){
+    const u=j*plan.span/96-half;
+    const x=plan.x+[u,half,-u,-half][i],z=plan.z+[-half,u,half,-u][i];
+    corners.push(new T.Vector3(x,Math.max(at(x,z),m.world.surface(x,z),m.sea)+.43,z));
+  }
+  const boundary=new T.LineLoop(new T.BufferGeometry().setFromPoints(corners),
+    new T.LineBasicMaterial({color:0xffe6a1,transparent:true,opacity:.94,depthTest:false,depthWrite:false}));
+  boundary.renderOrder=90;boundary.visible=false;scene.add(boundary);
+  return boundary;
 }
