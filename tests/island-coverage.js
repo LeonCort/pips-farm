@@ -127,7 +127,7 @@ if(['district','brook'].includes(process.argv[3])){
  C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
-if(fit && process.argv[5]==='mill') C.location.search+='&mill=1';
+if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(process.argv[6]==='64'?'&size=64':'');
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -145,6 +145,10 @@ const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
 assert(!lab.district && !m.deck.visible);
 assert.equal(b.lots.length,b.mill?6:location.search.includes('homes=')?3:0);
 if(b.mill){
+  const metres=location.search.includes('size=64')?64:96;
+  assert.equal(m.field.nx*m.field.step,metres);
+  assert.equal(m.field.nz*m.field.step,metres);
+  assert.equal(m.world.walks.length,metres===96?4:0);
   assert(m.onDeck(m.world.mid,28) && !m.onDeck(0,2.79));
   assert(m.support.blocked(pip.position,b.mill.x,b.mill.z));
   for(const h of b.lots.slice(1)){
@@ -162,7 +166,7 @@ assert(m.field.at(2,12)-m.field.at(0,30)>2.94);
 assert(!Number.isFinite(m.support.step(pip.position,0,35)));
 assert(m.onDeck(b.cx,b.cz));
 assert(!Number.isFinite(m.support.step(new T.Vector3(b.cx,b.height(b.cz),b.cz),b.cx+.95,b.cz)));
-for(const line of [b.tour,...b.links]) for(const path of [line,line.slice().reverse()]){
+for(const line of [b.tour,...b.links,...m.world.walks]) for(const path of [line,line.slice().reverse()]){
   const [x,z]=path[0],v=new T.Vector3(x,m.field.at(x,z),z);
   for(const [a,c] of path.slice(1)){
     const u=v.clone(),n=Math.ceil(Math.hypot(u.x-a,u.z-c)/.06);

@@ -57,7 +57,7 @@ function terrainTerraces(discovery=false,world=null){
     if(world) y=world.shape(x,z,y);
     return y+(-1.28-y)*smooth(-1.3,.5,e);
   }
-  const field=world?terrainField(world.lo,world.lo,320,320,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
+  const field=world?terrainField(world.lo,world.lo,world.span*10,world.span*10,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
   const chamber=(x,z)=>Math.min(Math.hypot((x-2.85)/2.32,(z+5.25)/2.16),
     Math.max(Math.abs(x-2)/.87,Math.abs(z+2.86)/1.78));
   const passage=(x,z)=>z< -1.32 && chamber(x,z)<1.02;

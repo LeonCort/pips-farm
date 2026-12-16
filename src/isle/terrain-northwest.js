@@ -11,8 +11,12 @@ function riverBankHeight(y,d,shallow,level){
 function northwestMap(scale=0){
   const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook(scale,new URLSearchParams(location.search).has('mill')):null;
   const village=brook?null:villagePlan();
-  const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
-  const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
+  // Keep the mill, bridge and falls in metres. Only the watershed grows.
+  const large=!!brook?.mill && new URLSearchParams(location.search).get('size')!=='64';
+  const span=(large?12:8)*GS,mid=4*GS,lo=mid-span,hi=mid+span;
+  const coast=(x,z)=>Math.hypot(x-mid,z-mid)-span*(.949+.033*Math.sin(.21*x+.09*z)+.045*Math.cos(.18*z-.06*x))
+    +5.3*Math.exp(-((x-3)**2+(z-59)**2)/88)+4.8*Math.exp(-((x-58)**2+(z-4)**2)/105);
+  const edge=(x,z)=>large?Math.max(coast(x,z),Math.abs(x-mid)-span+1.6,Math.abs(z-mid)-span+1.6):Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
   const channel=x=>2.79+.26*Math.sin(.94*x)+smooth(6,23,x)*(11.6+2.35*Math.sin(x*.39));
   const split=z=>mid+
@@ -25,6 +29,16 @@ function northwestMap(scale=0){
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
   const east=brook?.mill?[...eastBridge,[22,27],[25.5,25.5],[29,25.8],[32,27.6],[31.5,25],...eastFord,[35,4],[36,-4]]:[...(brook?[]:[[0,28]]),...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   const routes=brook?[east]:[trail,east];
+  // Three spurs leave the through path at existing gates. Keep both
+  // northern trails on their own side of the deep river.
+  const walks=large?[
+    [[-5,-8.25],[-5,-10],[-9,-10],[-12,-11],[-11,-13],[-8,-14],[-4,-15]],
+    [[35,-4],[38,-7],[39,-11],[37,-14],[33,-16],[28,-15],[25,-12]],
+    [[-3,39.4],[-5,42],[-8,43],[-12,42],[-15,40]],
+    [[36,35],[39,36],[42,40],[42,44],[39,47],[34,49],[29,48],[25,45],[25,41],[27,38]]
+  ]:[];
+  routes.push(...walks);
+  if(large) Object.assign(brook.starts,{pines:[-8,-14],upland:[37,-14],coastline:[39,47],south:[-8,43]});
   function path(x,z){
     let d=brook?brook.path(x,z):village?village.path(x,z):100;
     for(const line of routes) for(let i=1;i<line.length;i++){
@@ -43,6 +57,15 @@ function northwestMap(scale=0){
   }
   function shape(x,z,y){
     const d=bank(x,z),s=shore(x,z);
+    if(large){
+      // Ease the high plateau down before the sand. The two lobes west
+      // of the steps carry the silhouette of the mill ridge inland.
+      const rise=(cx,cz,w,h)=>1-smooth(.16,1,Math.hypot((x-cx)/w,(z-cz)/h));
+      y+=2.35*rise(-4,-20,14,9)+2.6*rise(27,-13,13,12)+1.4*rise(45,-2,10,9)
+        +2.1*rise(-16,14,9,10)+1.15*rise(-18,26,8,11)+1.1*rise(46,27,10,13)
+        +.72*rise(29,48,13,10)+.67*rise(-7,45,10,7);
+      y+=(2-y)*smooth(-9,-3,edge(x,z));
+    }
     if(x>9 || z>5.4 || x< -9){
       const hill=Math.hypot((x-36)/9,(z+4)/9);
       const knoll=Math.hypot((x-32)/7,(z-33)/6);
@@ -63,14 +86,14 @@ function northwestMap(scale=0){
   function dress(scene,piece,place,m){
     const at=m.field.at;
     // One trimmed surface avoids a double layer where the streams meet.
-    const g=new T.PlaneGeometry(1,1,256,256),p=g.attributes.position,colors=[],ix=[];
-    for(let j=0;j<=256;j++) for(let i=0;i<=256;i++){
-      const x=lo+i*.25,z=lo+j*.25,k=j*257+i,d=bank(x,z);
+    const n=span*8,row=n+1,g=new T.PlaneGeometry(1,1,n,n),p=g.attributes.position,colors=[],ix=[];
+    for(let j=0;j<=n;j++) for(let i=0;i<=n;i++){
+      const x=lo+i*.25,z=lo+j*.25,k=j*row+i,d=bank(x,z);
       p.setXYZ(k,x,surface(x,z),z);
       const c=new T.Color('#115a78').lerp(new T.Color('#8ddcd0'),.1+.36*smooth(-1.3,.12,d));
       colors.push(c.r,c.g,c.b);
-      if(i<256 && j<256 && bank(x+.125,z+.125)<.38 && edge(x,z)<.2)
-        ix.push(k,k+257,k+1,k+257,k+258,k+1);
+      if(i<n && j<n && bank(x+.125,z+.125)<.38 && edge(x,z)<.2)
+        ix.push(k,k+row,k+1,k+row,k+row+1,k+1);
     }
     g.setIndex(ix);g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
     const river=new T.Mesh(g,islandTint('water',{vertexColors:true,transparent:true,opacity:.72,side:T.DoubleSide}));
@@ -108,9 +131,9 @@ function northwestMap(scale=0){
     }
     if(brook) brook.dress(scene,piece,place,m);
     const used=[];
-    for(let i=0;i<165 && used.length<64;i++){
+    for(let i=0;i<(large?530:165) && used.length<(large?(gfxLow?92:136):64);i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
-      if((x<10 && z<11) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
+      if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
       if((brook || village)?.inside(x,z,1.9)) continue;
@@ -119,9 +142,9 @@ function northwestMap(scale=0){
       const tree=propTree(shore(x,z)>.52?'palm':z<6?'pine':'tree',559+i,1);
       tree.scale.setScalar(.85+.6*hash(i,24));place(tree,x,z,.55);
     }
-    for(let i=0;i<210;i++){
-      const x=lo+64*hash(i,42),z=lo+64*hash(i,19);
-      if((x<10 && z<11) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
+    for(let i=0;i<(large?370:210);i++){
+      const x=lo+span*2*hash(i,42),z=lo+span*2*hash(i,19);
+      if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
       if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
       const r=.13+hash(i,22)*.39;
@@ -129,5 +152,5 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {large,walks,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

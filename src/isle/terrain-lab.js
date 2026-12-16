@@ -428,7 +428,7 @@ function terrainScene(meadow) {
     const verts=[],colors=[],indices=[];
     for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
       const far=meadow.world && i%3;
-      const x=far?hash(i,11)*64-16:hash(i,11)*36-18,z=far?hash(i,13)*64-16:hash(i,13)*32-16;
+      const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
@@ -1343,12 +1343,17 @@ function terrainLab(asset) {
       CURVE.u.strength.value=wide?0:lens==='curve'?.022:CURVE_ALT.strength;
       CURVE.u.side.value=CURVE_ALT.side;
     }
-    if(cam.fov!==fov) {cam.fov=fov;cam.updateProjectionMatrix();}
+    const farClip=wide && world?.large?Math.max(300,world.span*2.42/aspect+70):300;
+    if(cam.fov!==fov || cam.far!==farClip) {cam.far=farClip;cam.fov=fov;cam.updateProjectionMatrix();}
     if(wide) {
       const d=world?Math.max(76,70/aspect):discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
       if(district){
         const height=Math.max(43,34/aspect);
         cam.position.set(0,height,39);cam.lookAt(0,2,26);scene.fog.near=height+6;scene.fog.far=height+36;
+      }else if(world?.large && params.get('wide')!=='village'){
+        const height=world.span*2.42/Math.min(1,aspect);
+        cam.position.set(world.mid,height,world.mid+height*.09);cam.lookAt(world.mid,2,world.mid+1);
+        scene.fog.near=height+12;scene.fog.far=height+55;
       }else if(world && world.brook){
         const big=world.brook.mill;
         const height=big?Math.max(51,72/aspect):Math.max(43,38/aspect);
