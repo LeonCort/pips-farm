@@ -78,3 +78,13 @@ body.yardMode #terrainControls .yardAction,body.yardMode #terrainControls .yardR
 body.yardMode #terrainControls .yardAction{position:relative;width:59px;touch-action:none;-webkit-touch-callout:none;user-select:none}
 .yardAction small{font-size:13px;font-weight:bold}
 .yardAction:disabled{opacity:.55}
+/* Aerial site selection. Leave only commit and cancel in the thumb row. */
+body.yardMode #terrainControls.campPlanning button:not(.campAccept):not(.campCancel){display:none!important}
+body.yardMode #terrainControls.campPlanning{gap:26px}
+body.yardMode #terrainControls .campAccept{background:#75ce75;color:#173d29}
+body.yardMode #terrainControls .campAccept:disabled{background:#cbbcb0;opacity:.67}
+body.yardMode #terrainControls .campCancel{background:#ffdfca}
+body.yardMode #terrainControls .campPlan.yardRest{box-shadow:0 0 0 3px #935c24,0 0 15px #ffd360}
+@media(max-width:390px){body.yardMode #terrainControls{gap:4px}body.yardMode #terrainControls button{width:42px}}
+.campTrack{display:block;width:clamp(72px,25vw,120px);height:12px;overflow:hidden;border-radius:8px;background:#d9cdb4}
+.campDaylight{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#e89544,#ffd368);box-shadow:inset 0 -2px #b4773644}

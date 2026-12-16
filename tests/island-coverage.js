@@ -165,7 +165,26 @@ const audit=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 audit();
 const clock=state.clock;
 lab.held.add('w');for(let i=0;i<10;i++)lab.tick(.02);lab.held.clear();
-assert.equal(state.clock,clock);assert.equal(s.energy,60);
+assert(state.clock>clock);
+assert(Math.abs(s.energy/r.capacity-(1-.2/1800))<1e-8);
+const stationary=state.clock;y.frame(1,false,0);assert.equal(state.clock,stationary);
+const movingStart=s.energy;y.frame(60,false,1,true);
+assert(Math.abs(movingStart-s.energy-r.capacity/30)<1e-8,'one minute of walking');
+const covered=y.nodes.find(n=>n.cover!==undefined);
+assert(!covered.obj.visible && !r.eligible(covered));
+const grass=y.nodes[covered.cover];
+p.set(grass.x,m.field.at(grass.x,grass.z),grass.z);lab.goal.copy(p);y.frame(.05,false,0);
+assert.equal(y.current,grass);
+y.hold(true);
+let lastClock=state.clock;
+for(let i=0;i<60;i++){
+  y.frame(.02,false,i*.02);
+  assert(state.clock>=lastClock && state.clock-lastClock<DAY*.00055,'continuous sun during a sweep');
+  lastClock=state.clock;
+}
+y.hold(false);
+assert(covered.obj.visible && r.eligible(covered) && !s.hits[covered.id]);
+assert(!grass.obj.visible && !s.wood && !s.stone);
 assert(!y.fire.visible && !y.bench.visible && !y.garden.visible);
 const log=y.nodes.find(n=>n.kind==='log'),oak=y.nodes.find(n=>n.kind==='oak');
 assert(!y.perform('clear',log) && !y.perform('clear',oak));
@@ -192,7 +211,8 @@ function gather(){
   let count=0;
   while(!r.ready() && count++<90){
     const n=y.current;
-    if(!n){y.sleep.onclick();continue;}
+    if(!n){y.sleep.onclick();y.frame(2,false,0);continue;}
+    if(n.job==='harvest'){y.perform('harvest');continue;}
     assert(!n.job,'unexpected job '+n.job);
     visit(n);
     const before=r.left(n);
@@ -202,29 +222,47 @@ function gather(){
   finishSite();
 }
 gather();
-assert(y.fire.visible && !y.bench.visible);assert.equal(Object.keys(s.hits).length,5);
+assert(y.fire.visible && !y.bench.visible);assert.equal(y.nodes.filter(n=>!r.left(n)&&n.kind!=='grass').length,5);
 assert(!y.perform('clear',log));gather();assert(y.bench.visible);
 assert(!y.perform('clear',log));gather();
 assert.equal(s.day,1);assert(r.eligible(log));assert(!r.eligible(oak));
+assert(!r.ready() && !r.planned());
+const openingEnergy=s.energy;
+y.layout.onclick();assert(y.planning);
+lab.tick(.02);audit();assert.equal(s.energy,openingEnergy);
+y.locate(27,4.5);assert(y.accept.disabled);y.accept.onclick();assert(y.planning);
+y.locate(35.5,3);assert(y.accept.disabled);
+y.cancel.onclick();assert(!y.planning && !r.planned());
+y.layout.onclick();y.locate(30,-1);assert(!y.accept.disabled);y.accept.onclick();
+assert(r.planned() && y.stakes[0].visible && y.garden.position.z===-1);
+y.layout.onclick();y.locate(30.5,3);y.accept.onclick();
+assert(!y.planning && !r.ready() && y.garden.position.x===30.5 && y.garden.position.z===3);
+assert(log.site===3 && !s.hits[log.id]);
 visit(log);y.hold(true);y.frame(1.05,false,0);y.hold(false);
 y.frame(1.05,false,0);
 assert.equal(r.left(log),2);assert(log.obj.visible);
-const restored=brookCampRules(w.yard,JSON.parse(localStorage.getItem('pip-brook-homestead-v3')));
+const restored=brookCampRules(w.yard,JSON.parse(localStorage.getItem('pip-brook-homestead-v4')));
 assert.equal(restored.left(restored.nodes[log.id]),2);
 const timber=s.wood;
 y.hold(true);for(let i=0;i<46;i++) y.frame(.05,false,0);y.hold(false);
 assert(!log.obj.visible);assert.equal(s.wood,timber+7);
 y.frame(2,false,0);
-for(let stage=3;stage<6;stage++){
+assert.equal(restored.jobs[3].x,30.5);
+for(let stage=3;stage<7;stage++){
+  if(stage===4){
+    y.layout.onclick();y.locate(30.5,3);assert(y.accept.disabled);
+    y.locate(35,3.5);assert(!y.accept.disabled);y.accept.onclick();
+    assert.equal(y.pig.position.z,3.5);
+  }
   assert(!r.eligible(oak));
   gather();
-  if(stage===3) assert(y.garden.visible && s.day>=2);
+  if(stage===3) assert(y.garden.visible && !y.stakes[0].visible);
 }
 assert(y.pig.visible && y.tents[1].visible && y.bench.visible && r.eligible(oak));
-y.sleep.onclick();assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
-assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,59);
-assert.equal(s.crop,0);assert(!y.perform('clear',log));
-assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v3')),s);
+y.sleep.onclick();y.frame(2,false,0);assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
+assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,r.capacity-1);
+assert(s.crop>=0);assert(!y.perform('clear',log));
+assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v4')),s);
 audit();console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;

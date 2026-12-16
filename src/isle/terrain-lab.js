@@ -1220,6 +1220,17 @@ function terrainLab(asset) {
   function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
+    if(yard?.planning){
+      if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
+      if(e.type==='pointerdown' || (e.type==='pointermove' && e.buttons)){
+        const rect=canvas.getBoundingClientRect();
+        ndc.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height);
+        ray.setFromCamera(ndc,cam);
+        const point=ray.ray.at((2.43-ray.ray.origin.y)/ray.ray.direction.y,new T.Vector3());
+        yard.locate(point.x,point.z);
+      }
+      return;
+    }
     if(e.type==='pointerdown' && !pointer) {
       stopTour(); pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dz:0};
       wrap.setPointerCapture(e.pointerId); goal.copy(p);
@@ -1281,6 +1292,10 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(yard?.planning){
+      if(e.type==='keydown' && (!e.repeat || k!=='e')) yard.planKey(k);
+      e.preventDefault();return;
+    }
     if((yard || clearing) && k==='e'){
       if(yard){if(!e.repeat) yard.hold(e.type==='keydown');}
       else if(e.type==='keydown' && !e.repeat) clearing.act();
@@ -1378,7 +1393,9 @@ function terrainLab(asset) {
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
     if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
-    const moving=move(dt);
+    const placing=yard?.planning;
+    if(placing){held.clear();pointer=null;goal.copy(p);stopTour();wide=false;vista=false;pressed(view,false);}
+    const moving=!placing && move(dt);
     if(moving && vista) followTerraces();
     if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
     if(compareUI) compareUI.update(p,blocked);
@@ -1407,7 +1424,7 @@ function terrainLab(asset) {
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
     if(tide) tide.frame(p,q,moving,elapsed);
-    if(yard) yard.frame(dt,wide || vista,elapsed);
+    if(yard) yard.frame(dt,wide || vista,elapsed,moving);
     if(clearing) clearing.frame(dt,wide || vista);
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
@@ -1440,10 +1457,10 @@ function terrainLab(asset) {
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
     const scenic=deckMap && !wide && lens!=='standard';
-    const fov=wide?49:scenic?42:canyon?36:48;
+    const fov=placing?46:wide?49:scenic?42:canyon?36:48;
     if(deckMap){
       CURVE.u.origin.value.set(p.x,0,p.z);
-      CURVE.u.strength.value=wide?0:lens==='curve'?.022:CURVE_ALT.strength;
+      CURVE.u.strength.value=wide || placing?0:lens==='curve'?.022:CURVE_ALT.strength;
       CURVE.u.side.value=CURVE_ALT.side;
     }
     const farClip=wide && world?.large?Math.max(300,world.span*2.42/aspect+70):300;
@@ -1454,7 +1471,11 @@ function terrainLab(asset) {
     if(cam.fov!==fov || cam.far!==farClip || cam.near!==nearClip){
       cam.near=nearClip;cam.far=farClip;cam.fov=fov;cam.updateProjectionMatrix();
     }
-    if(wide) {
+    if(placing){
+      const d=Math.max(19,18/aspect);
+      cam.position.set(31.5,2.43+d,2.01);cam.lookAt(31.5,2.43,2);
+      scene.fog.near=d+8;scene.fog.far=d+36;
+    }else if(wide) {
       const d=world?Math.max(76,70/aspect):discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
       if(district){
         const height=Math.max(43,34/aspect);
@@ -1530,19 +1551,19 @@ function terrainLab(asset) {
       scene.fog.near=24;scene.fog.far=56;
     }
     if(atmosphere) {
-      const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
+      const darkness=atmosphere.frame(dt,focus,placing || wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
       if(homes) homes(darkness,p,wide,reduced?0:dt);
       if(district) district.frame(darkness,p,wide);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
-    if(patch) patch.frame(p,q,elapsed,wide || terraces.below(p) || season==='winter');
+    if(patch) patch.frame(p,q,elapsed,placing || wide || terraces.below(p) || season==='winter');
     if(ocean) ocean(dt);
     if(trackSun){
       if(wide || (vista && !terraces.below(p))) trackSun(mapCentre,sunlight,mapRadius);
       else trackSun(focus,sunlight);
     }
-    if(world) terrainTreeView(meadow.trees,p,cam.position,wide || vista,dt);
+    if(world) terrainTreeView(meadow.trees,p,cam.position,placing || wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
