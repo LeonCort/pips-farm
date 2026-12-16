@@ -1355,7 +1355,13 @@ function terrainLab(asset) {
       CURVE.u.side.value=CURVE_ALT.side;
     }
     const farClip=wide && world?.large?Math.max(300,world.span*2.42/aspect+70):300;
-    if(cam.fov!==fov || cam.far!==farClip) {cam.far=farClip;cam.fov=fov;cam.updateProjectionMatrix();}
+    // With a 16-bit depth buffer the .5 m walking near plane can put
+    // beach and sea in the same depth bin from a 155 m aerial view.
+    const nearClip=wide && world?.large && params.get('wide')!=='village'
+      ?world.span/Math.min(1,aspect):.5;
+    if(cam.fov!==fov || cam.far!==farClip || cam.near!==nearClip){
+      cam.near=nearClip;cam.far=farClip;cam.fov=fov;cam.updateProjectionMatrix();
+    }
     if(wide) {
       const d=world?Math.max(76,70/aspect):discovery?Math.max(32,27/aspect):(valley?34:23)*Math.max(1,1/aspect);
       if(district){
