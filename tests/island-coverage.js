@@ -149,9 +149,9 @@ assert(!lab.district && !m.deck.visible);
 assert.equal(b.lots.length,b.mill?6:location.search.includes('homes=')?3:0);
 if(b.mill){
   const previous=Number(new URLSearchParams(location.search).get('size'));
-  const f=m.field,w=m.world;
-  assert.equal(f.nx*f.step,w.hi-w.lo);
-  assert.equal(f.nz*f.step,w.hi-w.lo);
+  const f=m.field,w=m.world,margin=w.tide?.clear?3.2:0;
+  assert.equal(f.nx*f.step,w.hi-w.lo+2*margin);
+  assert.equal(f.nz*f.step,w.hi-w.lo+2*margin);
   assert.equal(w.walks.length,previous===64?0:previous===96?4:6);
   if(previous) assert.equal(f.nx*f.step,previous);
   else {
@@ -217,25 +217,26 @@ assert(Math.hypot(pip.position.x-b.cx,pip.position.z-b.main[0][1])<.2,'return '+
 if(location.search.includes('grove=1')){
   assert(lab.tide && lab.grove);
   for(const [j,root] of lab.grove.roots.entries()){
-    lab.grove.select(!!j);
+    lab.grove.select(j);
+    assert(root.visible && lab.grove.roots.filter(r=>r.visible).length===1);
     assert.deepEqual(islandFinishAudit(root).gaps,[]);
     for(const obj of root.children){
       let tris=0,calls=0;
       obj.traverseVisible(o=>{if(o.isMesh){calls++;tris+=(o.geometry.index||o.geometry.attributes.position).count/3*(o.isInstancedMesh?o.count:1);}});
-      console.log(j?'GLB':'JS',obj.position.x,tris,calls);
+      console.log(j?'GLB'+j:'JS',obj.position.x,tris,calls);
     }
   }
   const t=lab.tide,p=pip.position;
   p.set(29,m.field.at(29,-36),-36);lab.goal.copy(p);
   function walk(key,n){lab.held.add(key);for(let i=0;i<n;i++)lab.tick(.02);lab.held.clear();}
-  walk('w',160);
-  assert(t.band(p.x,p.z)>2 && t.band(p.x,p.z)<=t.shallows,'wade '+p.toArray());
+  walk('w',230);
+  assert(t.shallows>=4 && t.band(p.x,p.z)>t.shallows-.15 && t.band(p.x,p.z)<=t.shallows,'wade '+p.toArray());
   assert(Math.abs(p.y-m.sea+.32)<.03);
   t.unlocked=true;walk('w',180);
-  assert(t.band(p.x,p.z)>6.2 && t.band(p.x,p.z)<=t.breakers,'breakers '+p.toArray());
+  assert(t.band(p.x,p.z)>t.breakers-.15 && t.band(p.x,p.z)<=t.breakers,'breakers '+p.toArray());
   assert(t.stroke(p)>.95 && t.rings[0].visible);
   for(const ring of t.rings) assert.deepEqual(islandFinishAudit(ring).gaps,[]);
-  walk('s',190);
+  walk('s',260);
   assert(t.band(p.x,p.z)<0,'return to beach');
 }
 console.log('Brook passed',requestedLevel);

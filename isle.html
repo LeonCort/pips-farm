@@ -885,7 +885,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216200317">
+<meta name="app-ver" content="20261216202044">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -23294,11 +23294,13 @@ function terrainTerraces(discovery=false,world=null){
     if(world) y=world.shape(x,z,y);
     if(world?.tide && e> -1.48 && bank(x,z)>=2){
       const d=e+.8;
-      return d<0?.12-.38*smooth(-.68,0,d):-world.tide.depth(d)-.5*smooth(2.2,4,d);
+      return d<0?.12-.38*smooth(-.68,0,d):-world.tide.depth(d)-.5*smooth(world.tide.shallows,world.tide.shallows+1.8,d);
     }
     return y+(-1.28-y)*smooth(-1.3,.5,e);
   }
-  const field=world?terrainField(world.lo,world.lo,world.span*10,world.span*10,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
+  // Include the submerged shelf beyond the square survey boundary.
+  const pad=world?.tide?.clear?3.2:0,side=world && (world.span+pad)*10;
+  const field=world?terrainField(world.lo-pad,world.lo-pad,side,side,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
   const chamber=(x,z)=>Math.min(Math.hypot((x-2.85)/2.32,(z+5.25)/2.16),
     Math.max(Math.abs(x-2)/.87,Math.abs(z+2.86)/1.78));
   const passage=(x,z)=>z< -1.32 && chamber(x,z)<1.02;
@@ -23335,6 +23337,11 @@ function terrainTerraces(discovery=false,world=null){
     const beach=world?smooth(-5.4,-3.15,e):Math.max(smooth(-2.2,-1.34,e),smooth(8.89,9.86,z-.29*Math.sin(x)));
     c.set('#66a840').lerp(new T.Color('#98bc48'),.45+.22*Math.sin(1.33*x+z)+.19*Math.cos(z*2.15-x*.8))
       .lerp(new T.Color('#c39053'),track).lerp(new T.Color('#e6c594'),beach).multiplyScalar(.88+.14*n);
+    if(world?.tide?.clear && e>-.8 && bank(x,z)>=2){
+      const ridge=Math.sin(10*z+2*Math.sin(2*x+z)+.7*Math.sin(4*x-z));
+      c.set('#ffe0a6').multiplyScalar(.89+.13*n+.075*ridge+.06*Math.cos(3*x+z));
+      return 2;
+    }
     if(world && bank(x,z)<.51){
       const d=bank(x,z);
       if(ford(x)<1.02){
@@ -24836,11 +24843,12 @@ function brookMill({x,z},scene,at,blocks,sight){
 // Brook swimming study. Shore distance is shared by movement, the visible
 // sea and the touch picker. Unlock state lasts for one preview session.
 function brookTide(edge,bank){
-  const shallows=2.2,breakers=6.4;
+  const clear=new URLSearchParams(location.search).get('tide')!=='previous';
+  const shallows=clear?4.2:2.2,breakers=clear?7.6:6.4;
   function band(x,z){return edge(x,z)+.8;}
-  const tide={unlocked:false,shallows,breakers,band,
+  const tide={unlocked:false,clear,shallows,breakers,band,
     // Preserve the freshwater cuts. Only sand has a walk-in transition.
-    depth(d){return .26+.32*smooth(0,1.9,d)+.47*smooth(shallows,3.55,d);},
+    depth(d){return .26+.32*smooth(0,clear?3.55:1.9,d)+.47*smooth(shallows,shallows+1.35,d);},
     step(x,z){
       const d=band(x,z);
       if(d>(tide.unlocked?breakers:shallows) || bank(x,z)<2) return NaN;
@@ -24877,7 +24885,7 @@ function brookTide(edge,bank){
 // Matched camera and footings. The artist and runtime versions share the
 // same collision circles, lighting and weather. Neither touches saved nodes.
 function brookGrove(asset,scene,m,blocks){
-  const mixed=new T.Group(),native=new T.Group(),roots=[native,mixed];
+  const roots=Array.from({length:4},()=>new T.Group());
   const plots=[['oak',-13.6,58.4,.48],['fir',-9.65,58.45,.46],
     ['outcrop',-12.86,60.65,.55],['bramble',-10.14,60.58,.48]];
   const shrub=new T.Group(),berries=new T.InstancedMesh(BERRY_GEO,berryMat,7);
@@ -24885,18 +24893,40 @@ function brookGrove(asset,scene,m,blocks){
   berrySize({berries,fruit:Array.from({length:7},(_,i)=>new T.Vector3(.39*Math.cos(i*.9),.43+.08*Math.sin(4*i),.39*Math.sin(i*.9)))},1);
   const old=[propTree('tree',777,1),propTree('pine',778,1),islandPiece(ROCK_GEOS[2],'stone'),shrub];
   plots.forEach(([key,x,z,r],i)=>{
-    const y=m.field.at(x,z),g=islandPiece(asset[key],i===2?'stone':'leaf');
+    const y=m.field.at(x,z),sets=['','B','C'].map(s=>islandPiece(asset[key+s],i===2?'stone':'leaf'));
     blocks.push([x,z,r]);
-    [old[i],g].forEach((o,j)=>{
+    [old[i],...sets].forEach((o,j)=>{
       o.position.set(x,y-.025,z);
       o.traverse(child=>{if(child.isMesh) child.castShadow=child.receiveShadow=true;});
       roots[j].add(o);
     });
   });
-  scene.add(native,mixed);
-  function select(on){native.visible=!on;mixed.visible=on;}
-  select(true);
+  scene.add(...roots);
+  function select(index){roots.forEach((g,i)=>g.visible=i===index);}
+  select(3);
   return {roots,select};
+}
+
+// A handful of scallops test visibility at several depths in the north cove.
+// Each fluted fan is part of one static shell mesh. No campaign inventory.
+function brookShellBed(scene,m){
+  const parts=[],t=m.world.tide,[cx,cz]=m.world.brook.starts.tide;
+  for(const [dx,d,tint,angle] of [[-.85,1.2,'#ff8366',.7],[.78,2.1,'#fff6db',-.46],
+    [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.16,3.62,'#ff9677',.18]]){
+    const x=cx+dx;
+    let z=cz;
+    while(z>m.field.z0+.4 && t.band(x,z)<d) z-=.025;
+    if(Math.abs(t.band(x,z)-d)>.1 || !Number.isFinite(t.step(x,z))) continue;
+    const g=new T.PlaneGeometry(1,1,24,7),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const a=(i%25-12)*.095,r=Math.floor(i/25)/7,rib=Math.cos(16*a);
+      const l=(.04+.39*r)*(1+.042*rib);
+      p.setXYZ(i,-l*Math.sin(a),.018+(.106+.018*rib)*Math.sin(r*2.85)*Math.cos(.96*a),.21-l*Math.cos(a));
+    }
+    g.rotateY(angle);g.translate(x,m.field.at(x,z)+.006,z);
+    parts.push(fac(g,(u,y,v)=>new T.Color(tint).lerp(new T.Color('#fff5cc'),.5*smooth(.06,.13,y-m.field.at(x,z)))));
+  }
+  if(parts.length) islandMix(parts,'shell',scene).receiveShadow=true;
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
@@ -25674,7 +25704,7 @@ function rowanGeometry(buffer,forest=false,relief=null,grove=false){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest,relief,shutters:{}},names=grove?['oak','fir','outcrop','bramble']:['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief,shutters:{}},names=grove?['','B','C'].flatMap(s=>['oak','fir','outcrop','bramble'].map(k=>k+s)):['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
     check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);
@@ -26340,7 +26370,9 @@ function terrainOcean(mesh,meadow){
   const uniforms={uShore:{value:map},uSeaT:{value:0},uSeaAmp:{value:1},uSeaChop:{value:0},
     uSeaLag:{value:0},uSeaHole:{value:new T.Vector4()},uSeaFoam:{value:1},uSeaSpec:{value:1}};
   const m=mesh.material;
-  m.customProgramCacheKey=()=> 'terrainReef';
+  const clear=meadow.world?.tide?.clear;
+  if(clear) m.transparent=true;
+  m.customProgramCacheKey=()=> clear?'terrainGlassShelf':'terrainReef';
   m.onBeforeCompile=(sh,r)=>{
     water.material.onBeforeCompile(sh,r);
     if(!sh.uniforms.uShore || !sh.uniforms.uSeaT) throw Error('Campaign waves unavailable');
@@ -26351,6 +26383,15 @@ function terrainOcean(mesh,meadow){
     sh.fragmentShader='uniform vec3 uSurfBox;\n'+islandPatch(sh.fragmentShader,
       'p / '+SEAW.toFixed(1)+' + 0.5','(p-uSurfBox.xy)/uSurfBox.z + .5');
     const tide=meadow.world?.tide;
+    if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
+      // Draw the opaque sand, shells and legs first. Foam stays white.
+      float shelfFade=smoothstep(${(tide.shallows-.65).toFixed(2)},${(tide.shallows+.22).toFixed(2)},d);
+      float lace=1.-smoothstep(.0,.105,abs(w1*.62+w2));
+      vec3 pool=mix(vec3(.39,.92,.79),vec3(.06,.73,.77),smoothstep(.2,3.9,d));
+      diffuseColor.rgb=mix(pool+lace*vec3(.23,.24,.18),diffuseColor.rgb,shelfFade);
+      diffuseColor.a=mix(.28+.27*smoothstep(.15,4.,d)+.08*lace,1.,shelfFade);
+      /* ripples:`);
+    if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'foam * 0.9);','foam * 0.9); diffuseColor.a=mix(diffuseColor.a,1.,foam);');
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
       float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);
@@ -26472,6 +26513,7 @@ function terrainScene(meadow) {
     sea.geometry.setAttribute('color',new T.BufferAttribute(colors,3));
     sea.material.vertexColors=true;sea.material.color.set(0xffffff);
   }
+  if(ocean && meadow.world?.tide?.clear) brookShellBed(scene,meadow);
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
   // and fade only the tree between the camera and Pip. Never edit cached coats.
@@ -27028,10 +27070,16 @@ function terrainLab(asset) {
     });
     pressed(swim,tide.unlocked);
     if(grove){
-      const tree=control('Blender-modeller','<path d="M16 3L6 17H10L4 24H28L22 17H26ZM16 24V30"/>',()=>{
-        grove.select(!grove.roots[1].visible);pressed(tree,grove.roots[1].visible);
+      let version=({previous:0,draft:1,b:2})[params.get('grove')]??3;
+      function choose(index){
+        version=index;grove.select(index);pressed(tree,index!==0);
+        tree.setAttribute('aria-label',['Procedurmodeller','Blender original','Blender ljus','Blender vild'][index]);
+        tree.querySelectorAll('circle').forEach((dot,i)=>dot.style.display=i<index?'':'none');
+      }
+      const tree=control('Blender-modeller','<path d="M16 3L6 17H10L4 24H28L22 17H26ZM16 24V25"/><circle cx="10" cy="29" r="1"/><circle cx="16" cy="29" r="1"/><circle cx="22" cy="29" r="1"/>',()=>{
+        choose((version+1)%grove.roots.length);
       });
-      grove.select(params.get('grove')!=='previous');pressed(tree,grove.roots[1].visible);
+      choose(version);
     }
   }
   if(district){

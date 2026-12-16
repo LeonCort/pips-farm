@@ -1,11 +1,12 @@
 // Brook swimming study. Shore distance is shared by movement, the visible
 // sea and the touch picker. Unlock state lasts for one preview session.
 function brookTide(edge,bank){
-  const shallows=2.2,breakers=6.4;
+  const clear=new URLSearchParams(location.search).get('tide')!=='previous';
+  const shallows=clear?4.2:2.2,breakers=clear?7.6:6.4;
   function band(x,z){return edge(x,z)+.8;}
-  const tide={unlocked:false,shallows,breakers,band,
+  const tide={unlocked:false,clear,shallows,breakers,band,
     // Preserve the freshwater cuts. Only sand has a walk-in transition.
-    depth(d){return .26+.32*smooth(0,1.9,d)+.47*smooth(shallows,3.55,d);},
+    depth(d){return .26+.32*smooth(0,clear?3.55:1.9,d)+.47*smooth(shallows,shallows+1.35,d);},
     step(x,z){
       const d=band(x,z);
       if(d>(tide.unlocked?breakers:shallows) || bank(x,z)<2) return NaN;
@@ -42,7 +43,7 @@ function brookTide(edge,bank){
 // Matched camera and footings. The artist and runtime versions share the
 // same collision circles, lighting and weather. Neither touches saved nodes.
 function brookGrove(asset,scene,m,blocks){
-  const mixed=new T.Group(),native=new T.Group(),roots=[native,mixed];
+  const roots=Array.from({length:4},()=>new T.Group());
   const plots=[['oak',-13.6,58.4,.48],['fir',-9.65,58.45,.46],
     ['outcrop',-12.86,60.65,.55],['bramble',-10.14,60.58,.48]];
   const shrub=new T.Group(),berries=new T.InstancedMesh(BERRY_GEO,berryMat,7);
@@ -50,16 +51,38 @@ function brookGrove(asset,scene,m,blocks){
   berrySize({berries,fruit:Array.from({length:7},(_,i)=>new T.Vector3(.39*Math.cos(i*.9),.43+.08*Math.sin(4*i),.39*Math.sin(i*.9)))},1);
   const old=[propTree('tree',777,1),propTree('pine',778,1),islandPiece(ROCK_GEOS[2],'stone'),shrub];
   plots.forEach(([key,x,z,r],i)=>{
-    const y=m.field.at(x,z),g=islandPiece(asset[key],i===2?'stone':'leaf');
+    const y=m.field.at(x,z),sets=['','B','C'].map(s=>islandPiece(asset[key+s],i===2?'stone':'leaf'));
     blocks.push([x,z,r]);
-    [old[i],g].forEach((o,j)=>{
+    [old[i],...sets].forEach((o,j)=>{
       o.position.set(x,y-.025,z);
       o.traverse(child=>{if(child.isMesh) child.castShadow=child.receiveShadow=true;});
       roots[j].add(o);
     });
   });
-  scene.add(native,mixed);
-  function select(on){native.visible=!on;mixed.visible=on;}
-  select(true);
+  scene.add(...roots);
+  function select(index){roots.forEach((g,i)=>g.visible=i===index);}
+  select(3);
   return {roots,select};
+}
+
+// A handful of scallops test visibility at several depths in the north cove.
+// Each fluted fan is part of one static shell mesh. No campaign inventory.
+function brookShellBed(scene,m){
+  const parts=[],t=m.world.tide,[cx,cz]=m.world.brook.starts.tide;
+  for(const [dx,d,tint,angle] of [[-.85,1.2,'#ff8366',.7],[.78,2.1,'#fff6db',-.46],
+    [1.32,2.45,'#f68792',.4],[-1.45,3.26,'#ffcb8a',-.9],[.16,3.62,'#ff9677',.18]]){
+    const x=cx+dx;
+    let z=cz;
+    while(z>m.field.z0+.4 && t.band(x,z)<d) z-=.025;
+    if(Math.abs(t.band(x,z)-d)>.1 || !Number.isFinite(t.step(x,z))) continue;
+    const g=new T.PlaneGeometry(1,1,24,7),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){
+      const a=(i%25-12)*.095,r=Math.floor(i/25)/7,rib=Math.cos(16*a);
+      const l=(.04+.39*r)*(1+.042*rib);
+      p.setXYZ(i,-l*Math.sin(a),.018+(.106+.018*rib)*Math.sin(r*2.85)*Math.cos(.96*a),.21-l*Math.cos(a));
+    }
+    g.rotateY(angle);g.translate(x,m.field.at(x,z)+.006,z);
+    parts.push(fac(g,(u,y,v)=>new T.Color(tint).lerp(new T.Color('#fff5cc'),.5*smooth(.06,.13,y-m.field.at(x,z)))));
+  }
+  if(parts.length) islandMix(parts,'shell',scene).receiveShadow=true;
 }

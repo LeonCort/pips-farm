@@ -57,11 +57,13 @@ function terrainTerraces(discovery=false,world=null){
     if(world) y=world.shape(x,z,y);
     if(world?.tide && e> -1.48 && bank(x,z)>=2){
       const d=e+.8;
-      return d<0?.12-.38*smooth(-.68,0,d):-world.tide.depth(d)-.5*smooth(2.2,4,d);
+      return d<0?.12-.38*smooth(-.68,0,d):-world.tide.depth(d)-.5*smooth(world.tide.shallows,world.tide.shallows+1.8,d);
     }
     return y+(-1.28-y)*smooth(-1.3,.5,e);
   }
-  const field=world?terrainField(world.lo,world.lo,world.span*10,world.span*10,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
+  // Include the submerged shelf beyond the square survey boundary.
+  const pad=world?.tide?.clear?3.2:0,side=world && (world.span+pad)*10;
+  const field=world?terrainField(world.lo-pad,world.lo-pad,side,side,.2,sample):terrainField(-12,-16,192,256,.125,sample),at=field.at;
   const chamber=(x,z)=>Math.min(Math.hypot((x-2.85)/2.32,(z+5.25)/2.16),
     Math.max(Math.abs(x-2)/.87,Math.abs(z+2.86)/1.78));
   const passage=(x,z)=>z< -1.32 && chamber(x,z)<1.02;
@@ -98,6 +100,11 @@ function terrainTerraces(discovery=false,world=null){
     const beach=world?smooth(-5.4,-3.15,e):Math.max(smooth(-2.2,-1.34,e),smooth(8.89,9.86,z-.29*Math.sin(x)));
     c.set('#66a840').lerp(new T.Color('#98bc48'),.45+.22*Math.sin(1.33*x+z)+.19*Math.cos(z*2.15-x*.8))
       .lerp(new T.Color('#c39053'),track).lerp(new T.Color('#e6c594'),beach).multiplyScalar(.88+.14*n);
+    if(world?.tide?.clear && e>-.8 && bank(x,z)>=2){
+      const ridge=Math.sin(10*z+2*Math.sin(2*x+z)+.7*Math.sin(4*x-z));
+      c.set('#ffe0a6').multiplyScalar(.89+.13*n+.075*ridge+.06*Math.cos(3*x+z));
+      return 2;
+    }
     if(world && bank(x,z)<.51){
       const d=bank(x,z);
       if(ford(x)<1.02){

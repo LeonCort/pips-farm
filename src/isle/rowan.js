@@ -17,7 +17,7 @@ function rowanGeometry(buffer,forest=false,relief=null,grove=false){
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
-  const parts={forest,relief,shutters:{}},names=grove?['oak','fir','outcrop','bramble']:['fixed','distant','panes','cap','leaf'];
+  const parts={forest,relief,shutters:{}},names=grove?['','B','C'].flatMap(s=>['oak','fir','outcrop','bramble'].map(k=>k+s)):['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
     check((garden || names.includes(node.name)) && !parts[node.name] && !node.scale && !node.rotation && !node.matrix);

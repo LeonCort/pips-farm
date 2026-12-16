@@ -204,7 +204,9 @@ function terrainOcean(mesh,meadow){
   const uniforms={uShore:{value:map},uSeaT:{value:0},uSeaAmp:{value:1},uSeaChop:{value:0},
     uSeaLag:{value:0},uSeaHole:{value:new T.Vector4()},uSeaFoam:{value:1},uSeaSpec:{value:1}};
   const m=mesh.material;
-  m.customProgramCacheKey=()=> 'terrainReef';
+  const clear=meadow.world?.tide?.clear;
+  if(clear) m.transparent=true;
+  m.customProgramCacheKey=()=> clear?'terrainGlassShelf':'terrainReef';
   m.onBeforeCompile=(sh,r)=>{
     water.material.onBeforeCompile(sh,r);
     if(!sh.uniforms.uShore || !sh.uniforms.uSeaT) throw Error('Campaign waves unavailable');
@@ -215,6 +217,15 @@ function terrainOcean(mesh,meadow){
     sh.fragmentShader='uniform vec3 uSurfBox;\n'+islandPatch(sh.fragmentShader,
       'p / '+SEAW.toFixed(1)+' + 0.5','(p-uSurfBox.xy)/uSurfBox.z + .5');
     const tide=meadow.world?.tide;
+    if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
+      // Draw the opaque sand, shells and legs first. Foam stays white.
+      float shelfFade=smoothstep(${(tide.shallows-.65).toFixed(2)},${(tide.shallows+.22).toFixed(2)},d);
+      float lace=1.-smoothstep(.0,.105,abs(w1*.62+w2));
+      vec3 pool=mix(vec3(.39,.92,.79),vec3(.06,.73,.77),smoothstep(.2,3.9,d));
+      diffuseColor.rgb=mix(pool+lace*vec3(.23,.24,.18),diffuseColor.rgb,shelfFade);
+      diffuseColor.a=mix(.28+.27*smoothstep(.15,4.,d)+.08*lace,1.,shelfFade);
+      /* ripples:`);
+    if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'foam * 0.9);','foam * 0.9); diffuseColor.a=mix(diffuseColor.a,1.,foam);');
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
       float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);
@@ -336,6 +347,7 @@ function terrainScene(meadow) {
     sea.geometry.setAttribute('color',new T.BufferAttribute(colors,3));
     sea.material.vertexColors=true;sea.material.color.set(0xffffff);
   }
+  if(ocean && meadow.world?.tide?.clear) brookShellBed(scene,meadow);
   const obstacles=[];
   // Northwest trees are separate props. Keep their collision circles fixed
   // and fade only the tree between the camera and Pip. Never edit cached coats.
@@ -892,10 +904,16 @@ function terrainLab(asset) {
     });
     pressed(swim,tide.unlocked);
     if(grove){
-      const tree=control('Blender-modeller','<path d="M16 3L6 17H10L4 24H28L22 17H26ZM16 24V30"/>',()=>{
-        grove.select(!grove.roots[1].visible);pressed(tree,grove.roots[1].visible);
+      let version=({previous:0,draft:1,b:2})[params.get('grove')]??3;
+      function choose(index){
+        version=index;grove.select(index);pressed(tree,index!==0);
+        tree.setAttribute('aria-label',['Procedurmodeller','Blender original','Blender ljus','Blender vild'][index]);
+        tree.querySelectorAll('circle').forEach((dot,i)=>dot.style.display=i<index?'':'none');
+      }
+      const tree=control('Blender-modeller','<path d="M16 3L6 17H10L4 24H28L22 17H26ZM16 24V25"/><circle cx="10" cy="29" r="1"/><circle cx="16" cy="29" r="1"/><circle cx="22" cy="29" r="1"/>',()=>{
+        choose((version+1)%grove.roots.length);
       });
-      grove.select(params.get('grove')!=='previous');pressed(tree,grove.roots[1].visible);
+      choose(version);
     }
   }
   if(district){
