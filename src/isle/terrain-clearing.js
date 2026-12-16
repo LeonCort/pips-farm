@@ -2,78 +2,8 @@
 // practice trail. One tap per effort, no timer or persistent campaign changes.
 function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
   const nodes=[],bag=Object.create(null),p=pip.position,tide=m.world.tide;
-  const up=new T.Vector3(0,1,0),bark='#915130',cut='#ffcf80';
-  function craft(build){
-    const parts=[],root=new T.Group();
-    function add(g,color,kind){
-      parts.push(fac(g,color,parts.length+19));
-      islandTag(parts,parts.length-1,kind);
-    }
-    function oval(x,y,z,w,h,d,c,k,turn=0){
-      add(new T.IcosahedronGeometry(1,1).scale(w,h,d).rotateY(turn).translate(x,y,z),c,k);
-    }
-    function limb(a,b,r,s,color=bark,kind='bark'){
-      const d=new T.Vector3().subVectors(b,a),g=cyl(s,r,d.length(),9);
-      g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())));
-      add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),color,kind);
-    }
-    build(add,oval,limb);
-    islandMix(parts,'wood',root);
-    return root;
-  }
-  const v=(x,y,z)=>new T.Vector3(x,y,z);
-  function wood(big){
-    return craft((add,oval,limb)=>{
-      const w=big?.82:.4,r=big?.115:.049;
-      limb(v(-w,r,.15),v(.13,r+.02,0),r*1.25,r);
-      limb(v(.09,r+.02,0),v(w,r,-.09),r,r*.68);
-      limb(v(-.14,r,.045),v(w*.45,r+.09,.31),r*.78,r*.4);
-      limb(v(-w-.025,r,.15),v(-w,r,.15),r,r,cut,'wood');
-      if(big) limb(v(.21,r,0),v(.52,.23,-.33),.065,.043);
-      oval(w*.47,r+.11,.29,.135,.041,.067,'#9cc844','leaf',-.65);
-      oval(w*.49,r+.14,.36,.065,.044,.124,'#60a443','leaf',.72);
-    });
-  }
-  function stones(){
-    return craft((add,oval)=>{
-      oval(-.08,.105,.04,.22,.145,.165,'#a1a7ad','stone',.38);
-      oval(.2,.07,-.1,.145,.093,.13,'#c7c1ad','stone');
-      oval(.19,.035,.15,.082,.064,.091,'#687a88','stone');
-    });
-  }
-  function stump(level){
-    return craft((add,oval,limb)=>{
-      const r=[0,.21,.31,.46][level],h=.2+.12*level;
-      add(cyl(r,r*1.22,h+.18,13).translate(0,(h-.18)/2,0),bark,'bark');
-      for(let i=0;i<5;i++){
-        const w=r*(.89-.16*i);
-        add(cyl(w,w,.009,18).translate(.018,h+.005+i*.006,0),[cut,'#bd783f','#f4bd6d','#cf8846','#ecaa58'][i],'wood');
-      }
-      for(let i=0;i<9;i++){
-        const a=i*2.4,x=r*Math.cos(a),z=r*Math.sin(a);
-        limb(v(x*.87,h*(.78+.15*Math.sin(i)),z*.87),v(x*1.28,-.09,z*1.28),r*.125,r*.22,i%2?'#734027':'#a35c30');
-        if(i<level+3) limb(v(x*.87,h*.64,z*.87),v(x*1.93,-.105,z*1.93),r*.33,r*.12);
-      }
-      if(level>1){
-        limb(v(-r*.64,.12,0),v(-r*1.33,h+.085,.02),.135,.088);
-        for(let i=0;i<3;i++) add(box(.021,.017,r*.63).translate(0,h+.033,r*.5).rotateY(i*2.27),'#603a25','bark');
-      }
-      if(level===3) for(let i=0;i<6;i++){
-        const x=.38*Math.cos(i*.38),z=.38*Math.sin(i*.38);
-        oval(x,h+.014,z,.115,.045,.089,'#81a443','moss');
-      }
-    });
-  }
-  function sapling(){
-    return craft((add,oval,limb)=>{
-      limb(v(0,-.08,0),v(.045,1.08,0),.074,.023);
-      for(let i=0;i<7;i++){
-        const a=i*2.4,x=.28*Math.cos(a),z=.28*Math.sin(a),y=.32+i*.108;
-        limb(v(.023,y,0),v(x,y+.13,z),.026,.009);
-        oval(x,y+.15,z,.22,.085,.125,i%2?'#73b54a':'#afcf51','leaf',-a);
-      }
-    });
-  }
+  const {craft,wood,stones,stump,sapling}=brookResourceKit();
+  const up=new T.Vector3(0,1,0);
   function node(x,z,obj,r,hits,item,level=0){
     obj.position.set(x,m.field.at(x,z),z);scene.add(obj);
     const block=[x,z,r];
@@ -228,4 +158,81 @@ function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
     if(next!==picked) show(next);
   }
   return {nodes,bag,button,frame,act,tap};
+}
+
+// The two previews share geometry, never progression.
+function brookResourceKit(){
+  const up=new T.Vector3(0,1,0),bark='#915130',cut='#ffcf80';
+  function craft(build){
+    const parts=[],root=new T.Group();
+    function add(g,color,kind){
+      parts.push(fac(g,color,parts.length+19));
+      islandTag(parts,parts.length-1,kind);
+    }
+    function oval(x,y,z,w,h,d,c,k,turn=0){
+      add(new T.IcosahedronGeometry(1,1).scale(w,h,d).rotateY(turn).translate(x,y,z),c,k);
+    }
+    function limb(a,b,r,s,color=bark,kind='bark'){
+      const d=new T.Vector3().subVectors(b,a),g=cyl(s,r,d.length(),9);
+      g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())));
+      add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),color,kind);
+    }
+    build(add,oval,limb);
+    islandMix(parts,'wood',root);
+    return root;
+  }
+  const v=(x,y,z)=>new T.Vector3(x,y,z);
+  function wood(big){
+    return craft((add,oval,limb)=>{
+      const w=big?.82:.4,r=big?.115:.049;
+      limb(v(-w,r,.15),v(.13,r+.02,0),r*1.25,r);
+      limb(v(.09,r+.02,0),v(w,r,-.09),r,r*.68);
+      limb(v(-.14,r,.045),v(w*.45,r+.09,.31),r*.78,r*.4);
+      limb(v(-w-.025,r,.15),v(-w,r,.15),r,r,cut,'wood');
+      if(big) limb(v(.21,r,0),v(.52,.23,-.33),.065,.043);
+      oval(w*.47,r+.11,.29,.135,.041,.067,'#9cc844','leaf',-.65);
+      oval(w*.49,r+.14,.36,.065,.044,.124,'#60a443','leaf',.72);
+    });
+  }
+  function stones(){
+    return craft((add,oval)=>{
+      oval(-.08,.105,.04,.22,.145,.165,'#a1a7ad','stone',.38);
+      oval(.2,.07,-.1,.145,.093,.13,'#c7c1ad','stone');
+      oval(.19,.035,.15,.082,.064,.091,'#687a88','stone');
+    });
+  }
+  function stump(level){
+    return craft((add,oval,limb)=>{
+      const r=[0,.21,.31,.46][level],h=.2+.12*level;
+      add(cyl(r,r*1.22,h+.18,13).translate(0,(h-.18)/2,0),bark,'bark');
+      for(let i=0;i<5;i++){
+        const w=r*(.89-.16*i);
+        add(cyl(w,w,.009,18).translate(.018,h+.005+i*.006,0),[cut,'#bd783f','#f4bd6d','#cf8846','#ecaa58'][i],'wood');
+      }
+      for(let i=0;i<9;i++){
+        const a=i*2.4,x=r*Math.cos(a),z=r*Math.sin(a);
+        limb(v(x*.87,h*(.78+.15*Math.sin(i)),z*.87),v(x*1.28,-.09,z*1.28),r*.125,r*.22,i%2?'#734027':'#a35c30');
+        if(i<level+3) limb(v(x*.87,h*.64,z*.87),v(x*1.93,-.105,z*1.93),r*.33,r*.12);
+      }
+      if(level>1){
+        limb(v(-r*.64,.12,0),v(-r*1.33,h+.085,.02),.135,.088);
+        for(let i=0;i<3;i++) add(box(.021,.017,r*.63).translate(0,h+.033,r*.5).rotateY(i*2.27),'#603a25','bark');
+      }
+      if(level===3) for(let i=0;i<6;i++){
+        const x=.38*Math.cos(i*.38),z=.38*Math.sin(i*.38);
+        oval(x,h+.014,z,.115,.045,.089,'#81a443','moss');
+      }
+    });
+  }
+  function sapling(){
+    return craft((add,oval,limb)=>{
+      limb(v(0,-.08,0),v(.045,1.08,0),.074,.023);
+      for(let i=0;i<7;i++){
+        const a=i*2.4,x=.28*Math.cos(a),z=.28*Math.sin(a),y=.32+i*.108;
+        limb(v(.023,y,0),v(x,y+.13,z),.026,.009);
+        oval(x,y+.15,z,.22,.085,.125,i%2?'#73b54a':'#afcf51','leaf',-a);
+      }
+    });
+  }
+  return {craft,wood,stones,stump,sapling};
 }

@@ -292,6 +292,20 @@ body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):no
 
 #terrainControls:has(.terrainGrass) button.terrainTime {left:calc(50% + 4px);right:auto;white-space:nowrap}
 #terrainControls:has(.terrainGrass) button.terrainGrass {left:auto;right:calc(50% + 4px)}
+/* One-island playtest. Picture-only energy, recipe and actions. */
+body.yardMode #terrainDev,body.yardMode .m2bar{display:none!important}
+body.yardMode #terrainControls{gap:7px;align-items:center}
+body.yardMode #terrainControls button{width:clamp(43px,12vw,55px);font-size:23px}
+#yardHud,#yardTarget{display:flex;align-items:center;justify-content:center;gap:12px;white-space:nowrap;position:absolute;left:50%;transform:translateX(-50%);background:#fff7dcf5;border:2px solid #fff9e6;box-shadow:0 3px 0 #533c2650;color:#533c26;border-radius:26px;font:700 16px Fredoka,system-ui,sans-serif;pointer-events:none}
+#yardHud{bottom:calc(100dvh - 73px - env(safe-area-inset-bottom) - env(safe-area-inset-top));padding:8px 14px}
+#yardTarget{bottom:calc(100% + 13px);padding:7px 17px}
+.yardEnergy{display:flex;gap:2px}
+.yardEnergy i{display:block;width:10px;height:17px;border-radius:4px;background:#d9cdb4}
+.yardEnergy .lit{background:#60ae67;box-shadow:inset 0 -3px #338658}
+body.yardMode #terrainControls .yardAction,body.yardMode #terrainControls .yardRest{background:#ffcf56}
+body.yardMode #terrainControls .yardAction{position:relative;width:59px}
+.yardAction small{font-size:13px;font-weight:bold}
+.yardAction:disabled{opacity:.55}
 </style>
 </head>
 <body>
@@ -885,7 +899,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216203336">
+<meta name="app-ver" content="20261216210548">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24938,78 +24952,8 @@ function brookShellBed(scene,m){
 // practice trail. One tap per effort, no timer or persistent campaign changes.
 function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
   const nodes=[],bag=Object.create(null),p=pip.position,tide=m.world.tide;
-  const up=new T.Vector3(0,1,0),bark='#915130',cut='#ffcf80';
-  function craft(build){
-    const parts=[],root=new T.Group();
-    function add(g,color,kind){
-      parts.push(fac(g,color,parts.length+19));
-      islandTag(parts,parts.length-1,kind);
-    }
-    function oval(x,y,z,w,h,d,c,k,turn=0){
-      add(new T.IcosahedronGeometry(1,1).scale(w,h,d).rotateY(turn).translate(x,y,z),c,k);
-    }
-    function limb(a,b,r,s,color=bark,kind='bark'){
-      const d=new T.Vector3().subVectors(b,a),g=cyl(s,r,d.length(),9);
-      g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())));
-      add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),color,kind);
-    }
-    build(add,oval,limb);
-    islandMix(parts,'wood',root);
-    return root;
-  }
-  const v=(x,y,z)=>new T.Vector3(x,y,z);
-  function wood(big){
-    return craft((add,oval,limb)=>{
-      const w=big?.82:.4,r=big?.115:.049;
-      limb(v(-w,r,.15),v(.13,r+.02,0),r*1.25,r);
-      limb(v(.09,r+.02,0),v(w,r,-.09),r,r*.68);
-      limb(v(-.14,r,.045),v(w*.45,r+.09,.31),r*.78,r*.4);
-      limb(v(-w-.025,r,.15),v(-w,r,.15),r,r,cut,'wood');
-      if(big) limb(v(.21,r,0),v(.52,.23,-.33),.065,.043);
-      oval(w*.47,r+.11,.29,.135,.041,.067,'#9cc844','leaf',-.65);
-      oval(w*.49,r+.14,.36,.065,.044,.124,'#60a443','leaf',.72);
-    });
-  }
-  function stones(){
-    return craft((add,oval)=>{
-      oval(-.08,.105,.04,.22,.145,.165,'#a1a7ad','stone',.38);
-      oval(.2,.07,-.1,.145,.093,.13,'#c7c1ad','stone');
-      oval(.19,.035,.15,.082,.064,.091,'#687a88','stone');
-    });
-  }
-  function stump(level){
-    return craft((add,oval,limb)=>{
-      const r=[0,.21,.31,.46][level],h=.2+.12*level;
-      add(cyl(r,r*1.22,h+.18,13).translate(0,(h-.18)/2,0),bark,'bark');
-      for(let i=0;i<5;i++){
-        const w=r*(.89-.16*i);
-        add(cyl(w,w,.009,18).translate(.018,h+.005+i*.006,0),[cut,'#bd783f','#f4bd6d','#cf8846','#ecaa58'][i],'wood');
-      }
-      for(let i=0;i<9;i++){
-        const a=i*2.4,x=r*Math.cos(a),z=r*Math.sin(a);
-        limb(v(x*.87,h*(.78+.15*Math.sin(i)),z*.87),v(x*1.28,-.09,z*1.28),r*.125,r*.22,i%2?'#734027':'#a35c30');
-        if(i<level+3) limb(v(x*.87,h*.64,z*.87),v(x*1.93,-.105,z*1.93),r*.33,r*.12);
-      }
-      if(level>1){
-        limb(v(-r*.64,.12,0),v(-r*1.33,h+.085,.02),.135,.088);
-        for(let i=0;i<3;i++) add(box(.021,.017,r*.63).translate(0,h+.033,r*.5).rotateY(i*2.27),'#603a25','bark');
-      }
-      if(level===3) for(let i=0;i<6;i++){
-        const x=.38*Math.cos(i*.38),z=.38*Math.sin(i*.38);
-        oval(x,h+.014,z,.115,.045,.089,'#81a443','moss');
-      }
-    });
-  }
-  function sapling(){
-    return craft((add,oval,limb)=>{
-      limb(v(0,-.08,0),v(.045,1.08,0),.074,.023);
-      for(let i=0;i<7;i++){
-        const a=i*2.4,x=.28*Math.cos(a),z=.28*Math.sin(a),y=.32+i*.108;
-        limb(v(.023,y,0),v(x,y+.13,z),.026,.009);
-        oval(x,y+.15,z,.22,.085,.125,i%2?'#73b54a':'#afcf51','leaf',-a);
-      }
-    });
-  }
+  const {craft,wood,stones,stump,sapling}=brookResourceKit();
+  const up=new T.Vector3(0,1,0);
   function node(x,z,obj,r,hits,item,level=0){
     obj.position.set(x,m.field.at(x,z),z);scene.add(obj);
     const block=[x,z,r];
@@ -25165,6 +25109,375 @@ function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
   }
   return {nodes,bag,button,frame,act,tap};
 }
+
+// The two previews share geometry, never progression.
+function brookResourceKit(){
+  const up=new T.Vector3(0,1,0),bark='#915130',cut='#ffcf80';
+  function craft(build){
+    const parts=[],root=new T.Group();
+    function add(g,color,kind){
+      parts.push(fac(g,color,parts.length+19));
+      islandTag(parts,parts.length-1,kind);
+    }
+    function oval(x,y,z,w,h,d,c,k,turn=0){
+      add(new T.IcosahedronGeometry(1,1).scale(w,h,d).rotateY(turn).translate(x,y,z),c,k);
+    }
+    function limb(a,b,r,s,color=bark,kind='bark'){
+      const d=new T.Vector3().subVectors(b,a),g=cyl(s,r,d.length(),9);
+      g.applyMatrix4(new T.Matrix4().makeRotationFromQuaternion(new T.Quaternion().setFromUnitVectors(up,d.normalize())));
+      add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),color,kind);
+    }
+    build(add,oval,limb);
+    islandMix(parts,'wood',root);
+    return root;
+  }
+  const v=(x,y,z)=>new T.Vector3(x,y,z);
+  function wood(big){
+    return craft((add,oval,limb)=>{
+      const w=big?.82:.4,r=big?.115:.049;
+      limb(v(-w,r,.15),v(.13,r+.02,0),r*1.25,r);
+      limb(v(.09,r+.02,0),v(w,r,-.09),r,r*.68);
+      limb(v(-.14,r,.045),v(w*.45,r+.09,.31),r*.78,r*.4);
+      limb(v(-w-.025,r,.15),v(-w,r,.15),r,r,cut,'wood');
+      if(big) limb(v(.21,r,0),v(.52,.23,-.33),.065,.043);
+      oval(w*.47,r+.11,.29,.135,.041,.067,'#9cc844','leaf',-.65);
+      oval(w*.49,r+.14,.36,.065,.044,.124,'#60a443','leaf',.72);
+    });
+  }
+  function stones(){
+    return craft((add,oval)=>{
+      oval(-.08,.105,.04,.22,.145,.165,'#a1a7ad','stone',.38);
+      oval(.2,.07,-.1,.145,.093,.13,'#c7c1ad','stone');
+      oval(.19,.035,.15,.082,.064,.091,'#687a88','stone');
+    });
+  }
+  function stump(level){
+    return craft((add,oval,limb)=>{
+      const r=[0,.21,.31,.46][level],h=.2+.12*level;
+      add(cyl(r,r*1.22,h+.18,13).translate(0,(h-.18)/2,0),bark,'bark');
+      for(let i=0;i<5;i++){
+        const w=r*(.89-.16*i);
+        add(cyl(w,w,.009,18).translate(.018,h+.005+i*.006,0),[cut,'#bd783f','#f4bd6d','#cf8846','#ecaa58'][i],'wood');
+      }
+      for(let i=0;i<9;i++){
+        const a=i*2.4,x=r*Math.cos(a),z=r*Math.sin(a);
+        limb(v(x*.87,h*(.78+.15*Math.sin(i)),z*.87),v(x*1.28,-.09,z*1.28),r*.125,r*.22,i%2?'#734027':'#a35c30');
+        if(i<level+3) limb(v(x*.87,h*.64,z*.87),v(x*1.93,-.105,z*1.93),r*.33,r*.12);
+      }
+      if(level>1){
+        limb(v(-r*.64,.12,0),v(-r*1.33,h+.085,.02),.135,.088);
+        for(let i=0;i<3;i++) add(box(.021,.017,r*.63).translate(0,h+.033,r*.5).rotateY(i*2.27),'#603a25','bark');
+      }
+      if(level===3) for(let i=0;i<6;i++){
+        const x=.38*Math.cos(i*.38),z=.38*Math.sin(i*.38);
+        oval(x,h+.014,z,.115,.045,.089,'#81a443','moss');
+      }
+    });
+  }
+  function sapling(){
+    return craft((add,oval,limb)=>{
+      limb(v(0,-.08,0),v(.045,1.08,0),.074,.023);
+      for(let i=0;i<7;i++){
+        const a=i*2.4,x=.28*Math.cos(a),z=.28*Math.sin(a),y=.32+i*.108;
+        limb(v(.023,y,0),v(x,y+.13,z),.026,.009);
+        oval(x,y+.15,z,.22,.085,.125,i%2?'#73b54a':'#afcf51','leaf',-a);
+      }
+    });
+  }
+  return {craft,wood,stones,stump,sapling};
+}
+// Leon's one-island MVP. A region is 4 × 4 areas, each three grid squares.
+// Keep the ford, the village and the rest of the island open from day one.
+function brookYardPlan(){
+  const span=12*GS,x=32,z=-6;
+  const plots=[[30,3],[35.5,3],[32.6,-1.7]];
+  return {x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
+    owns:(u,v)=>Math.max(Math.abs(u-x),Math.abs(v-z))<=span/2,
+    clearing:(u,v)=>u>24 && u<39 && v> -5.8 && v<9,
+    bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
+      Math.hypot(u-27,v-4.7)<1.46 || Math.hypot(u-27.92,v-6.65)<.69,
+    grade(u,v,y){
+      const d=Math.max(25.5-u,u-37.6,-3.6-v,v-7.5);
+      return y+(2.43-y)*(1-smooth(0,3.8,d));
+    }};
+}
+
+// Cost is charged only on a successful action. Energy, date and world state
+// live in one record. The clock is a projection of that record, never a timer.
+function brookYardRules(saved){
+  const kinds=[
+    ['twig','stone','twig','stone','sapling','stone'],
+    ['twig','rock','branch','stump','stone','stump'],
+    ['root','boulder','rock','pine','branch','root']
+  ];
+  const spec={twig:[0,0],stone:[0,1],sapling:[0,0],branch:[1,0],rock:[1,1],stump:[1,0],pine:[2,0],root:[2,0],boulder:[2,1]};
+  const bills=[[3,3],[4,2],[4,2]],capacity=8;
+  const s=saved||{day:1,energy:capacity,stage:0,wood:0,stone:0,crop:0,ripe:false,paint:0,cleared:0};
+  const tier=()=>Math.min(2,s.stage);
+  function cost(id){return spec[kinds[Math.floor(id/6)][id%6]][0]<tier()?1:2;}
+  function eligible(id){return Math.floor(id/6)===s.stage && !(s.cleared & (1<<id));}
+  function ready(){
+    const bill=bills[s.stage];
+    return !!bill && ((s.cleared>>(6*s.stage))&63)===63 && s.wood>=bill[0] && s.stone>=bill[1];
+  }
+  function doWork(job,id){
+    if(job==='sleep'){
+      s.day++;s.energy=capacity;s.ripe=s.stage>0;
+    }else if(job==='clear'){
+      if(!Number.isInteger(id) || id<0 || id>=18 || !eligible(id) || s.energy<cost(id)) return false;
+      s.energy-=cost(id);s.cleared|=1<<id;
+      if(spec[kinds[s.stage][id%6]][1]) s.stone++;else s.wood++;
+    }else if(job==='build'){
+      if(!ready()) return false;
+      const [a,b]=bills[s.stage++];s.wood-=a;s.stone-=b;
+    }else if(job==='harvest'){
+      if(!s.ripe || !s.energy) return false;
+      s.ripe=false;s.crop++;s.energy--;
+    }else if(job==='paint'){
+      if(s.stage<2 || (!s.paint && !s.crop)) return false;
+      if(!s.paint) s.crop--;
+      s.paint=s.paint%3+1;
+    }else return false;
+    return true;
+  }
+  return {s,kinds,bills,capacity,cost,eligible,ready,doWork,tier};
+}
+
+function brookYard(scene,m,blocks,control,bar,home){
+  const plan=m.world.yard,p=pip.position,at=m.field.at;
+  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v1';
+  let saved=null;
+  try {if(key) saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+  const rules=brookYardRules(saved),{s,kinds,bills,capacity}=rules;
+  const {craft,stones,sapling,wood,stump}=brookResourceKit();
+  const nodes=[],plots=plan.plots,solid=[];
+  function place(obj,x,z,r=0){
+    obj.position.set(x,at(x,z),z);scene.add(obj);
+    if(r) blocks.push([x,z,r]);
+    return obj;
+  }
+  function tent(big){
+    const t=new T.Group();
+    propTent(t,big?1.42:1.04,.87,big?2:1.5,big);
+    return place(t,...plan.tent);
+  }
+  const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire,.52);
+  blocks.push([...plan.tent,1.04]);propFire(fire);
+  const flames=[];
+  for(let i=0;i<3;i++){
+    const flame=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:[0xff7932,0xffbb33,0xffef88][i]}));
+    flame.position.set((i-1)*.11,.26,.055*i);fire.add(flame);flames.push(flame);
+  }
+  const glow=gfxLow?null:new T.PointLight(0xff9f40,1.2,3.4);
+  if(glow){glow.position.y=.6;fire.add(glow);}
+  function resource(kind,id){
+    if(kind==='twig'||kind==='branch') return wood(kind==='branch');
+    if(kind==='stone') return stones();
+    if(kind==='sapling') return sapling();
+    if(kind==='stump'||kind==='root') return stump(kind==='root'?3:1);
+    if(kind==='pine') return propTree('pine',180+id,1);
+    const large=kind==='boulder';
+    return craft((add,oval)=>{
+      const r=large?.56:.35;
+      add(stoneForm(r,916+id,true).scale(1.18,.97,1).translate(0,.35*r,0),'#8992a1','stone');
+      oval(-r*.76,.1,r*.48,.18,.16,.17,'#afac9d','stone');
+      if(large) for(let j=0;j<4;j++) oval(.1*j-.16,.49+.053*j,.31,.095,.105,.083,'#ef9954','ore');
+    });
+  }
+  // Small survey stakes outline the site even after its last obstacle is gone.
+  const beds=[],offsets=[[-1.02,.73],[.03,.86],[1.09,.62],[-1.06,-.66],[0,-.79],[1.1,-.72]];
+  plots.forEach(([x,z],i)=>{
+    beds.push(place(craft((add)=>{
+      for(const a of [-1,1]) for(const b of [-1,1]){
+        add(cyl(.047,.066,.43,7).translate(a*1.72,.19,b*1.42),'#a56535','wood');
+        add(cyl(.055,.058,.068,7).translate(a*1.72,.365,b*1.42),['#ffcc57','#70b8b2','#e68160'][i],'boards');
+      }
+    }),x,z));
+    offsets.forEach(([u,v],j)=>{
+      const id=i*6+j,kind=kinds[i][j],obj=place(resource(kind,id),x+u,z+v);
+      const r=({branch:.39,root:.62,stump:.41,pine:.45,boulder:.55,rock:.34})[kind];
+      nodes.push({obj,id,x:x+u,z:z+v,kind,block:r?[x+u,z+v,r]:null});
+    });
+  });
+  const garden=place(craft((add,oval)=>{
+    add(box(3.24,.13,2.52).translate(0,.04,0),'#804629','soil');
+    for(const a of [-1,1]){
+      add(box(3.5,.21,.115).translate(0,.09,a*1.31),'#bd803f','wood');
+      add(box(.115,.21,2.58).translate(a*1.67,.09,0),'#d59953','wood');
+    }
+    for(let i=-1;i<=1;i++) oval(0,.13,i*.78,1.54,.14,.33,'#995332','soil');
+  }),...plots[0]);
+  const crops=[false,true].map(ripe=>place(craft((add,oval)=>{
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
+      const x=j*.92,z=i*.78,y=ripe?.49:.26;
+      if(ripe) oval(x,.35,z,.22,.21,.22,'#ff8150','fruit');
+      for(const a of [-1,1]) oval(x+a*.1,y+.06,z,.16,ripe?.115:.075,.082,a>0?'#abcf45':'#6aa534','leaf',i*.43);
+    }
+  }),...plots[0]));
+  const rails=['#b2753c','#428e83','#e9825b','#fcdf96'].map(color=>place(craft(add=>{
+    for(const a of [-1,1]){
+      for(const x of [-1.68,0,1.68]) add(box(.125,.81,.125).translate(x,.37,a*1.34),'#99613a','wood');
+      for(const h of [.22,.5]){
+        add(box(3.43,.107,.079).translate(0,h,a*1.34),color,'wood');
+        add(box(.079,.107,2.7).translate(a*1.68,h,0),color,'wood');
+      }
+    }
+  }),...plots[1]));
+  const pig=place(craft((add,oval)=>{
+    for(const a of [-1,1]) for(const b of [-1,1]) oval(.22*a,.145,.21*b,.083,.15,.084,'#c76d66','skin');
+    oval(0,.394,0,.42,.33,.51,'#f99e8d','skin');
+    oval(0,.47,.35,.36,.31,.33,'#ffb19b','skin');
+    for(const a of [-1,1]){
+      add(new T.ConeGeometry(.136,.24,6).rotateZ(-a*.4).translate(a*.23,.739,.33),'#ed847a','skin');
+      oval(.165*a,.51,.63,.036,.047,.03,'#402932','glass');
+    }
+    oval(0,.413,.682,.165,.099,.063,'#eb797b','skin');
+    for(const a of [-1,1]) oval(.07*a,.416,.74,.018,.028,.012,'#8e464a','skin');
+  }),...plots[1]);
+  const bench=place(craft((add)=>{
+    for(const x of [-.79,.79]) for(const z of [-.33,.33]) add(box(.15,.83,.15).translate(x,.39,z),'#76482a','wood');
+    for(let i=-1;i<=1;i++) add(box(2.06,.14,.32).translate(0,.84,i*.325),'#d29959','wood');
+    for(let i=0;i<3;i++) add(cyl(.095,.095,.72,9).rotateZ(1.57).translate(-.41,1+.09*(i%2),.16*i-.2),'#885631','bark');
+  }),...plots[2]);
+  // Only the overview shows the region boundary. Follow the relief so the
+  // survey does not read as a physical fence while Pip is exploring.
+  const corners=[],half=plan.span/2;
+  for(let i=0;i<4;i++) for(let j=0;j<96;j++){
+    const u=j*plan.span/96-half;
+    const x=plan.x+[u,half,-u,-half][i],z=plan.z+[-half,u,half,-u][i];
+    corners.push(new T.Vector3(x,Math.max(at(x,z),m.world.surface(x,z),m.sea)+.43,z));
+  }
+  const boundary=new T.LineLoop(new T.BufferGeometry().setFromPoints(corners),
+    new T.LineBasicMaterial({color:0xffe6a1,transparent:true,opacity:.94,depthTest:false,depthWrite:false}));
+  boundary.renderOrder=90;boundary.visible=false;scene.add(boundary);
+  const marker=new T.Mesh(new T.RingGeometry(.9,1,36).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:0xffe26e,transparent:true,opacity:.94,depthWrite:false}));
+  scene.add(marker);
+  const star=place(craft(add=>add(new T.OctahedronGeometry(.155).scale(1,1.42,1),'#ffbd33','brass')),...plots[0]);
+  function setTime(){
+    timeHold=true;state.clock=(.11+.53*(1-s.energy/capacity))*DAY;
+  }
+  function sync(){
+    for(const b of solid) blocks.splice(blocks.indexOf(b),1);
+    solid.length=0;
+    function block(b){solid.push(b);blocks.push(b);}
+    for(const n of nodes){
+      n.obj.visible=!(s.cleared & (1<<n.id));
+      if(n.obj.visible && n.block) block(n.block);
+    }
+    beds.forEach((g,i)=>g.visible=s.stage<=i);
+    garden.visible=s.stage>0;crops.forEach((g,i)=>g.visible=garden.visible && i===+s.ripe);
+    pig.visible=s.stage>1;rails.forEach((g,i)=>g.visible=pig.visible && i===s.paint);
+    if(pig.visible) for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) block([plots[1][0]+i*1.12,plots[1][1]+j*.87,.68]);
+    bench.visible=s.stage===3;
+    if(bench.visible) for(const dx of [-.65,0,.65]) block([plots[2][0]+dx,plots[2][1],.66]);
+    tents[0].visible=!bench.visible;tents[1].visible=bench.visible;
+    setTime();
+  }
+  const badge=['🥕','🐷','⛺'],tool=['✋','🪓','⛏️'];
+  const hud=document.createElement('div');hud.id='yardHud';bar.appendChild(hud);
+  const target=document.createElement('div');target.id='yardTarget';bar.appendChild(target);
+  let current=null,pulse=0,feedback='',flash=0;
+  const action=control('Arbeta','',act);action.className='yardAction';
+  const sleep=control('Sov i tältet','',()=>perform('sleep'));sleep.textContent='🌙';
+  function recipe(){
+    const bill=bills[s.stage];
+    return bill?'🪵 '+s.wood+'/'+bill[0]+'　🪨 '+s.stone+'/'+bill[1]+'　→ '+badge[s.stage]:s.paint?'🎨　🐷':'🥕 → 🎨';
+  }
+  function draw(){
+    hud.innerHTML='<span>'+(s.energy?'☀️':'🌅')+' '+s.day+'</span><span class="yardEnergy">'+
+      Array.from({length:capacity},(_,i)=>'<i'+(i<s.energy?' class="lit"':'')+'></i>').join('')+
+      '</span><span>'+tool[rules.tier()]+'</span><span>🥕 '+s.crop+'</span>';
+    target.textContent=recipe();
+    sleep.className=s.energy?'':'yardRest';
+  }
+  function perform(job,id){
+    if(!rules.doWork(job,id)) return false;
+    if(job==='build'){
+      const [x,z]=plots[s.stage-1];
+      home(x,z+2.03);
+    }else if(job==='sleep') home();
+    sync();
+    try {if(key) localStorage.setItem(key,JSON.stringify(s));}catch(_){}
+    pulse=job==='clear'||job==='harvest'?.34:0;
+    feedback=job==='build'?badge[s.stage-1]+' ✨ '+tool[rules.tier()]:
+      job==='sleep'?'🌅 '+s.day:job==='harvest'?'+1 🥕':job==='paint'?'🎨 ✨':
+      '+1 '+(['rock','stone','boulder'].includes(nodes[id].kind)?'🪨':'🪵');
+    flash=job==='build'?2:.78;
+    draw();current=null;seek();
+    return true;
+  }
+  const projects=plots.map(([x,z],i)=>({x,z,job:'build',icon:'🔨',label:'Bygg',i}));
+  const harvest={x:plots[0][0],z:plots[0][1],job:'harvest',icon:'🥕',label:'Skörda',cost:1};
+  const paint={x:plots[1][0],z:plots[1][1],job:'paint',icon:'🎨',label:'Måla staketet'};
+  const rest={x:plan.tent[0],z:plan.tent[1],job:'sleep',icon:'🌙',label:'Sov'};
+  function distance(n){return Math.hypot(n.x-p.x,n.z-p.z);}
+  function seek(){
+    let next=null,best=Infinity;
+    if(rules.ready()) next=projects[s.stage];
+    else for(const n of nodes){
+      if(!rules.eligible(n.id) || s.energy<rules.cost(n.id)) continue;
+      const d=distance(n);
+      if(d<best){best=d;next=n;}
+    }
+    // A mature crop or a paintable fence may be used between clearings.
+    if(s.ripe && s.energy && distance(harvest)<2.25 && (!next || distance(next)>2.25)) next=harvest;
+    if(s.stage>=2 && (s.crop || s.paint) && distance(paint)<2.55 && (!next || distance(next)>2.55)) next=paint;
+    if(!next) next=s.stage===3 && s.ripe && s.energy?harvest:rest;
+    const close=distance(next)<(next.job?2.65:1.75);
+    if(next===current && close===current.near) return;
+    current=next;next.near=close;
+    const cost=next.job?next.cost||0:rules.cost(next.id);
+    const icon=next.icon || (!rules.tier()||next.kind==='stone'||next.kind==='twig'?'✋':['rock','boulder'].includes(next.kind)?'⛏️':'🪓');
+    action.innerHTML='<span>'+icon+'</span>'+(cost?'<small>⚡'+cost+'</small>':'');
+    action.setAttribute('aria-label',(next.label||'Röj')+' '+cost);
+    action.disabled=!close;action.style.display=next===rest?'none':'grid';
+    marker.visible=next!==rest;
+    marker.position.set(next.x,at(next.x,next.z)+.037,next.z);
+    marker.scale.setScalar(next.job?1.27:Math.max(.44,(next.block?.[2]||.3)+.12));
+    star.position.x=next.x;star.position.z=next.z;
+  }
+  function act(){
+    if(pulse>0) return;
+    seek();
+    const n=current;
+    if(!plan.owns(n.x,n.z) || !n.near || n===rest) return;
+    pip.rotation.y=Math.atan2(n.x-p.x,n.z-p.z);
+    perform(n.job||'clear',n.id);
+  }
+  function tap(hit){
+    for(const n of nodes){
+      if(n.obj.visible && Math.floor(n.id/6)>s.stage && Math.hypot(n.x-hit.x,n.z-hit.z)<.62){
+        flash=1.35;feedback='🔒　'+badge[s.stage]+' → '+tool[s.stage+1];return true;
+      }
+    }
+    if(!current || current===rest || !current.near || Math.hypot(hit.x-current.x,hit.z-current.z)>(current.job?1.5:.66)) return false;
+    act();return true;
+  }
+  function frame(dt,wide,t){
+    boundary.visible=wide;setTime();seek();
+    if(!flash && current===rest && !s.energy && target.textContent!=='🌙 → ⚡ 8') target.textContent='🌙 → ⚡ 8';
+    if(flash>0){
+      flash-=dt;
+      if(flash<=0) draw();else if(target.textContent!==feedback) target.textContent=feedback;
+    }
+    if(pulse>0){
+      pulse=Math.max(0,pulse-dt);
+      if(!reduced){
+        const f=Math.sin(pulse/.34*Math.PI);
+        for(const l of limbs) if(l.arm) l.g.rotation.x=-1.24*f;
+        pb.position.y-=.13*f;
+      }
+    }
+    const a=reduced?0:t;
+    star.rotation.y=a*2.7;
+    star.position.y=marker.position.y+(current===rest?2:current.kind==='pine'?3.15:current.job?1.28:1.04)+.09*Math.sin(a*3);
+    if(pig.visible){pig.position.x=plots[1][0]+.65*Math.sin(a*.67);pig.rotation.y=.72*Math.cos(a*.67);}
+    for(let i=0;i<3;i++) flames[i].scale.set(.13,.21+.06*Math.sin(8*a+i*3),.12);
+  }
+  sync();draw();seek();
+  return {rules,nodes,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,get current(){return current;}};
+}
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
 // One monotone cross-section through the waterline. The old raised lip
@@ -25195,7 +25508,9 @@ function northwestMap(scale=0){
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const study=new URLSearchParams(location.search);
-  const tide=island && (study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  const yard=island && study.get('start')==='home'?brookYardPlan():null;
+  if(yard) brook.starts.home=yard.spawn;
+  const tide=!yard && island && (study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
   if(tide){
     Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
     tide.unlocked=study.get('swim')==='1';
@@ -25285,6 +25600,7 @@ function northwestMap(scale=0){
       y+=(2.08+.22*(1-smooth(16,23,z))+.12*smooth(30,36,z)-y)*blend;
       return y+(Math.min(y-2.17,.03)-y)*s*(1-blend);
     }
+    if(yard) y=yard.grade(x,z,y);
     const grade=y+(Math.min(y-2.17,.03)-y)*s;
     return grade+(.12-grade)*shelf(x,z,edge(x,z));
   }
@@ -25338,7 +25654,7 @@ function northwestMap(scale=0){
     const used=[];
     for(let i=0;i<(island?810:large?530:165) && used.length<(island?(gfxLow?124:196):large?(gfxLow?92:136):64);i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
-      if(island && shelf(x,z,edge(x,z))>.88) continue;
+      if(yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
@@ -25350,7 +25666,7 @@ function northwestMap(scale=0){
     }
     for(let i=0;i<(island?550:large?370:210);i++){
       const x=lo+span*2*hash(i,42),z=lo+span*2*hash(i,19);
-      if(island && shelf(x,z,edge(x,z))>.88) continue;
+      if(yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
       if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
@@ -25359,7 +25675,7 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {yard,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }
 // Dec 14: a world query for the terrain lab. Keep physical support, the
 // visible surface (possibly water), and permission to take a step distinct.
@@ -26498,6 +26814,7 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
+    if(meadow.world?.yard?.bare(x,z)) continue;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -27241,6 +27558,11 @@ function terrainLab(asset) {
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
     }
+    if(world?.yard){
+      const [x,z]=world.yard.spawn;
+      p.set(x,at(x,z),z);pip.rotation.y=Math.PI;
+      q.set(x-.72,at(x-.72,z+.52),z+.52);tail=count=0;
+    }
     lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
@@ -27389,6 +27711,14 @@ function terrainLab(asset) {
     };
     grassBtn=control('Gräs','',()=>{patch.next();label();});
     grassBtn.className='terrainTime terrainGrass';label();
+  }
+  const yard=world?.yard?brookYard(scene,meadow,obstacles,control,bar,(x,z)=>{
+    held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
+    if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
+  }):null;
+  if(yard){
+    for(const b of [play,grassBtn,timeBtn]) if(b) b.style.display='none';
+    document.body.classList.add('yardMode');
   }
   if(district){
     // Changing conditions invalidates a timed lap. Resume live samples.
@@ -27632,7 +27962,7 @@ function terrainLab(asset) {
         }
         if(discovery){
           const hit=discovery.pick(ray.ray,p);
-          if(hit && !clearing?.tap(hit)) tapWalk(hit);
+          if(hit && !yard?.tap(hit) && !clearing?.tap(hit)) tapWalk(hit);
           pointer=null;return;
         }
         if(terraces && terraces.below(p)){
@@ -27670,8 +28000,8 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
-    if(clearing && k==='e'){
-      if(e.type==='keydown' && !e.repeat) clearing.act();
+    if((yard || clearing) && k==='e'){
+      if(e.type==='keydown' && !e.repeat) (yard||clearing).act();
       e.preventDefault();return;
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;
@@ -27795,6 +28125,7 @@ function terrainLab(asset) {
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
     if(tide) tide.frame(p,q,moving,elapsed);
+    if(yard) yard.frame(dt,wide || vista,elapsed);
     if(clearing) clearing.frame(dt,wide || vista);
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
@@ -27967,7 +28298,7 @@ function terrainLab(asset) {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={yard,clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };

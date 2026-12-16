@@ -130,6 +130,7 @@ if(['district','brook'].includes(process.argv[3])){
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
 if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
+if(fit && process.argv[6]==='yard') C.location.search+='&start=home';
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
@@ -143,7 +144,46 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='brook' ? `
+const test = fit && process.argv[6]==='yard' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,y=lab.yard,r=y.rules,s=r.s,p=pip.position;
+assert.equal(m.world.yard.span,48);
+assert.equal(y.nodes.length,18);
+const audit=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+audit();
+const clock=state.clock;
+lab.held.add('w');for(let i=0;i<10;i++)lab.tick(.02);lab.held.clear();
+assert.equal(state.clock,clock);assert.equal(s.energy,8);
+assert(!y.perform('clear',6));assert(!y.perform('build'));
+function yardWork(n){
+  p.set(n.x,m.field.at(n.x,n.z+.69),n.z+.69);
+  lab.goal.copy(p);y.frame(.5,false,0);
+  assert.equal(y.current.id,n.id);
+  y.action.onclick();assert(!n.obj.visible);
+  assert(!y.perform('clear',n.id));
+}
+for(const n of y.nodes.slice(0,4)) yardWork(n);
+assert.equal(s.energy,0);assert(!y.perform('clear',4));assert(!y.perform('build'));
+y.sleep.onclick();assert.equal(s.day,2);assert.equal(s.energy,8);
+for(const n of y.nodes.slice(4,6)) yardWork(n);
+assert(r.ready());assert(y.perform('build'));assert.equal(s.energy,4);
+assert(y.garden.visible);audit();
+assert.equal(r.cost(6),1);assert.equal(r.cost(7),2);
+assert(!y.perform('clear',12));
+for(let stage=1;stage<=2;stage++){
+  for(const n of y.nodes.slice(stage*6,stage*6+6)){
+    if(s.energy<r.cost(n.id)) y.sleep.onclick();
+    yardWork(n);
+  }
+  assert(r.ready());assert(y.perform('build'));audit();
+}
+assert(y.pig.visible && y.tents[1].visible && y.bench.visible);
+assert(y.nodes.every(n=>!n.obj.visible));
+y.sleep.onclick();assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
+assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,7);
+assert.equal(s.crop,0);assert.equal(s.wood+s.stone,0);
+assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v1')),s);
+audit();console.log('Homestead passed',requestedLevel,s);
+` : process.argv[3]==='brook' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
 assert(!lab.district && !m.deck.visible);
 assert.equal(b.lots.length,b.mill?6:location.search.includes('homes=')?3:0);

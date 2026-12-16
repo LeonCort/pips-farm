@@ -95,6 +95,7 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
+    if(meadow.world?.yard?.bare(x,z)) continue;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -838,6 +839,11 @@ function terrainLab(asset) {
     } else if(params.has('ridge') && tour===-1 && last===0) {
       p.set(0,at(0,-15),-15); q.set(1,at(1,-15),-15);
     }
+    if(world?.yard){
+      const [x,z]=world.yard.spawn;
+      p.set(x,at(x,z),z);pip.rotation.y=Math.PI;
+      q.set(x-.72,at(x-.72,z+.52),z+.52);tail=count=0;
+    }
     lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
@@ -986,6 +992,14 @@ function terrainLab(asset) {
     };
     grassBtn=control('Gräs','',()=>{patch.next();label();});
     grassBtn.className='terrainTime terrainGrass';label();
+  }
+  const yard=world?.yard?brookYard(scene,meadow,obstacles,control,bar,(x,z)=>{
+    held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
+    if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
+  }):null;
+  if(yard){
+    for(const b of [play,grassBtn,timeBtn]) if(b) b.style.display='none';
+    document.body.classList.add('yardMode');
   }
   if(district){
     // Changing conditions invalidates a timed lap. Resume live samples.
@@ -1229,7 +1243,7 @@ function terrainLab(asset) {
         }
         if(discovery){
           const hit=discovery.pick(ray.ray,p);
-          if(hit && !clearing?.tap(hit)) tapWalk(hit);
+          if(hit && !yard?.tap(hit) && !clearing?.tap(hit)) tapWalk(hit);
           pointer=null;return;
         }
         if(terraces && terraces.below(p)){
@@ -1267,8 +1281,8 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
-    if(clearing && k==='e'){
-      if(e.type==='keydown' && !e.repeat) clearing.act();
+    if((yard || clearing) && k==='e'){
+      if(e.type==='keydown' && !e.repeat) (yard||clearing).act();
       e.preventDefault();return;
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;
@@ -1392,6 +1406,7 @@ function terrainLab(asset) {
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
     if(tide) tide.frame(p,q,moving,elapsed);
+    if(yard) yard.frame(dt,wide || vista,elapsed);
     if(clearing) clearing.frame(dt,wide || vista);
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
@@ -1564,6 +1579,6 @@ function terrainLab(asset) {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={yard,clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); requestAnimationFrame(frameLab);
 }
