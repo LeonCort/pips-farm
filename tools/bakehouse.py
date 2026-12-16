@@ -25,6 +25,89 @@ def loaf(x,y,z,r):
             u=x+i*r*.38
             bar(u-r*.11,y+r*.49,u+r*.09,y+r*.77,z+r*.46,r*.105,r*.23,'ffe0a2')
 
+def morning_batch(x,y,z,r,kind):
+    if kind=='rye':
+        loaf(x,y,z,r)
+    elif kind=='braid':
+        # Interleaved strands, alternating which one crosses on top.
+        for i in range(5):
+            u=x+(i-2)*r*.333
+            disk(u,y+r*(.37+.072*cos(i*pi)),z+.023*cos(i*pi),r*.344,r*.87,
+                 ('ca6222','f9a53b')[i%2],'clay',9)
+    else:
+        # A swirl of cinnamon in a rolled bun, tipped up in its tray.
+        disk(x,y+r*.72,z,r*.753,r*1.08,'e78932','clay')
+        if not kit.far:
+            for i in range(18):
+                def pt(t):
+                    a=t*.574
+                    return (x+r*(.07+.032*t)*cos(a),y+r*(.72+(.07+.032*t)*sin(a)))
+                bar(*pt(i),*pt(i+1),z+r*.565,r*.117,.019,'813716')
+
+
+def peel(x,z,tilt,length):
+    # Rounded beech paddle with a narrow neck, tanned working edge and leather loop.
+    def point(u,v):
+        return x+u+tilt*v,v-tilt*u
+    outline=[(-.114,.012),(.112,.012),(.152,.078),(.152,.324),(.121,.39),
+             (.041,.464),(-.041,.464),(-.121,.39),(-.152,.324),(-.152,.078)]
+    relief([point(u,v) for u,v in outline],z,.053,'da8740','boards')
+    bar(*point(0,.327),*point(0,length),z,.051,.056,'faca7b')
+    disk(*point(0,length),z,.043,.061,cut,'wood',9)
+    disk(*point(0,length),z+.033,.018,.012,shadow,'metal',8)
+    if not kit.far:
+        bar(*point(-.106,.054),*point(.106,.054),z+.028,.025,.009,'97502c')
+
+
+def flour(x,y,z,r):
+    # The shoulders tuck in under a tied, flared cloth neck.
+    profile=[(.72,0),(.98,.19),(1,.81),(.86,1.43),(.28,1.86),(.23,1.98),(.52,2.27),(.29,2.22)]
+    h.lathe(x,y,z,[(r*w,r*v) for w,v in profile],'efcd91','cloth',12)
+    h.lathe(x,y,z,[(.32*r,1.83*r),(.31*r,2*r)],'954424','cloth')
+    if not kit.far:
+        # Mill stamp, two ink stripes and a sheaf.
+        for j in (.36,.48):
+            h.lathe(x,y,z,[(1.008*r,j*r),(1.009*r,(j+.064)*r)],'ad5232','cloth',12)
+        for s in (-1,1):
+            for i in range(3):
+                v=y+r*(.73+.17*i)
+                bar(x,v,x+s*r*.186,v+r*.182,z+r*(.998-.038*i),.024,.033,'9e572a')
+
+
+def forecourt():
+    # Keep the worn centre steps clear. Deliveries stay under the canopy.
+    peel(.939,2.991,.108,1.528)
+    peel(1.334,3.027,-.085,1.165)
+    for x in (2.062,2.832):
+        plank(x,.044,2.976,.144,.123,.588,oak)
+    for j in range(3):
+        plank(2.449,.134,2.772+j*.191,1.133,.075,.183,cut,'boards',.013)
+    flour(2.724,.171,2.951,.263)
+    flour(2.174,.171,3.01,.22)
+    # A three-sided split log bin and cross-stacked kindling beside the firebox.
+    x=-2.514
+    for j in range(3):
+        for s in (-1,1):
+            plank(x+s*.311,.113+j*.152,1.891,.064,.138,.755,cut,'boards',.015)
+        plank(x,.113+j*.152,1.551,.654,.135,.071,oak)
+        for k in range(3-j):
+            u=x+(k-(2-j)*.5)*.198
+            v=.136+j*.175
+            z=1.955+.064*sin(k*7+j*3)
+            disk(u,v,z,.108,.65,shadow,'wood',7)
+            disk(u,v,z+.33,.09,.019,'cd8445','wood',7)
+    for s in (-1,1):
+        plank(x+s*.306,.261,2.263,.084,.57,.082,oak)
+    # A pictorial chalk menu on the counter post, legible without text.
+    plank(.83,1.616,2.721,.485,.662,.093,cut,'boards',.033)
+    plank(.83,1.616,2.775,.413,.59,.024,'263733','boards',.018)
+    if not kit.far:
+        for i in range(3):
+            y=1.77-.154*i
+            disk(.733,y,2.8,.047,.015,('ffd47b','ef9b53','fff3bb')[i],'clay',10)
+            plank(.904,y,2.8,.124-.016*i,.018,.012,'fff1c8','boards')
+
+
 def vault(x,y,r,width,z,colors,finish):
     for i in range(13):
         a,b=pi*(i+.022)/13,pi*(i+.978)/13
@@ -36,8 +119,13 @@ def vault(x,y,r,width,z,colors,finish):
 def hearth():
     x=kiln
     if kit.part=='panes':
-        for i in range(5):
-            disk(x+(i-2)*.12,1.14,2.38,.064,.03,'ff7022','glass',7)
+        for i in range(7):
+            u=x+(i-3)*.094
+            v=1.089+.035*sin(4*i)
+            disk(u,v,2.058+.042*cos(i*2),.065,.082,('fa4616','ffab26')[i%2],'glass',7)
+            if i in (1,3,4):
+                relief([(u-.064,v),(u+.065,v),(u+.049,v+.145),(u-.028,v+.21+.058*i),
+                        (u-.018,v+.133)],1.99,.062,'ff8419','glass')
         return
     # A stone log vault supports the brick-lined oven and limewashed dome.
     plank(x,.45,1.87,1.54,1.02,.91,stone[1],'stone',.05)
@@ -54,8 +142,22 @@ def hearth():
             disk(u,y,2.489,.091,.022,('cf8644','a75e31','efaa5a')[(i+j)%3],'wood',8)
     for i in range(3):
         plank(x+(i-1)*.551,.958,1.99,.546,.156,1.16,stone[i],'stone',.034)
-    arch(x,1.43,.767,1.02,1.94,.76,'edbd82','clay')
-    arch(x,1.393,.46,1.037,2.339,.041,'2d1919','metal')
+    # Open tunnel, with a dark fireback 58 cm behind the brick lip.
+    arch(x,1.393,.748,1.02,1.738,.322,'441e19','clay')
+    for s in (-1,1):
+        plank(x+s*.61,1.207,2.098,.305,.373,.459,'e8bb84','clay')
+    for i in range(16):
+        a,b=i*pi/16,(i+1)*pi/16
+        def wedge(r,R,z,depth,tint):
+            relief([(x+d*cos(t),1.393+d*sin(t)) for d,t in
+                    ((r,a),(r,b),(R,b),(R,a))],z,depth,tint,'clay')
+        wedge(.457,.765,2.097,.457,'edc88c')
+        wedge(.44,.466,2.108,.447,('753421','632b21','55251f')[i%3])
+    for s in (-1,1):
+        for j in range(3):
+            plank(x+s*.439,1.098+j*.12,2.108,.034,.116,.45,'743121','clay')
+        disk(x+s*.221,1.112,2.19,.079,.232,shadow,'wood',8)
+    plank(x,1.045,2.133,.875,.017,.452,'a7471d','clay')
     vault(x,1.393,.456,.175,2.399,brick,'clay')
     for s in (-1,1):
         for i in range(2):
@@ -81,6 +183,11 @@ def canopy():
         relief([(x-.151,2.25),(x+.151,2.25)]+
                [(x+.151*cos(a*pi/8),2.167-.128*sin(a*pi/8)) for a in range(9)],
                3.226,.044,tint,'cloth')
+        if not kit.far:
+            for j in range(8):
+                def hem(t):
+                    return x+.144*cos(t*pi/8),2.167-.118*sin(t*pi/8)
+                bar(*hem(j),*hem(j+1),3.251,.014,.012,'f8c983')
     plank(center,2.221,3.18,2.81,.058,.067,oak)
 
 
@@ -110,7 +217,9 @@ def shop():
                     a=u+(k-1)*.087
                     bar(a,y+.188,a+(k-1)*.081,y+.526-.06*k,z,.111,.094,'ffae47')
             else:
-                loaf(u,y+.047,z+.079,.923/count)
+                morning_batch(u,y+.047,z+.079,.923/count,
+                              (('bun','bun','braid','rye','bun'),('rye','braid','braid','rye'),
+                               ('bun','rye','rye','rye','bun'))[j][i])
     # Raised wheat carving and a bread medallion centered on the shop gable.
     for s in (-1,1):
         bar(x+s*.18,2.68,x+s*.93,2.68,2.681,.022,.03,gold)
@@ -126,6 +235,7 @@ def shop():
         disk(x+s*.136,3.191,2.796,.108,.059,gold,'clay')
         bar(x+s*.069,3.234,x+s*.069-.033,3.309,2.843,.028,.027,'fff1be')
     canopy()
+    forecourt()
 
 
 def facade(i):
@@ -206,4 +316,27 @@ def roof():
         plank(center,2.318,3.104,2.738,.109,.336,kit.snow,'snow',.034)
 
 
-kit.export(sys.modules[__name__],'Bakehouse',h.bake)
+def bake(objects):
+    h.bake(objects)
+    # Local soot and flour dust share the cottage finish and wet response.
+    for key in ('fixed','distant'):
+        mesh=objects[key].data
+        colors=mesh.color_attributes['Color'].data
+        coats=mesh.attributes['_COAT'].data
+        for v in mesh.vertices:
+            x,z,y=v.co
+            kind=kit.coats[int(coats[v.index].value)]
+            factor=1
+            if kind=='clay' and x<-.74 and z<-2.18 and y>1.3:
+                factor=1-.55*(1-h.ramp(.45,.756,((x-kiln)**2+(y-1.393)**2)**.5))
+            elif kind=='stone' and abs(x-kiln)<.54 and y>3.77:
+                factor=1-.49*h.ramp(3.77,4.42,y)
+            elif kind=='clay' and x>1 and z<-1.78 and .87<y<2.1:
+                factor=1.58
+            elif kind=='cloth' and y<.39:
+                factor=.58+.42*h.ramp(.05,.39,y)
+            c=colors[v.index]
+            c.color=tuple(min(1,u*factor) for u in c.color[:3])+(1,)
+
+
+kit.export(sys.modules[__name__],'Bakehouse',bake)

@@ -325,6 +325,9 @@ function villageBuild(plan,scene,m,blocks,asset,params=new URLSearchParams(locat
       // The service window projects south and east. Keep the centre steps open.
       for(const u of [1.25,2.07,2.89,3.32]) for(const v of [.55,1.31,2.08,2.57])
         walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
+      // Kindling bin, paddle handles and flour pallet rotate with the shop.
+      for(const [u,v,r] of [[-2.51,1.93,.48],[1.14,2.95,.32],[2.15,2.98,.39],[2.74,2.98,.39]])
+        walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),r]);
       // The bake room now runs the full width behind the counter.
       for(const u of [2.34,3.08]) for(const v of [-1.23,-.36])
         walls.push([x+scale*(c*u+s*v),z+scale*(c*v-s*u),.58]);
