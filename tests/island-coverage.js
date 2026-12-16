@@ -181,7 +181,11 @@ function visit(n){
 }
 function finishSite(){
   const j=r.jobs[s.stage];
-  assert(r.ready());visit(j);y.action.onclick();assert.equal(s.stage,j.i+1);audit();
+  assert(r.ready());visit(j);
+  const energy=s.energy;
+  y.hold(true);assert.equal(s.stage,j.i+1);y.frame(.51,false,0);audit();
+  for(let i=0;i<30;i++) y.frame(.05,false,0);
+  y.hold(false);assert.equal(s.energy,energy);
   console.log('Camp project',s.stage,s.day,s.energy,s.wood,s.stone);
 }
 function gather(){

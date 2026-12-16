@@ -119,6 +119,12 @@ function brookCamp(scene,m,blocks,control,bar,home){
   const glow=gfxLow?null:new T.PointLight(0xff9f40,1.2,3.4);
   if(glow){glow.position.y=.6;fire.add(glow);}
   const {garden,crops,rails,pig,bench}=brookYardProps(place,craft,plots);
+  // Use the woodland sightline fade for the two places where a player
+  // can stand behind canvas or behind the worktop.
+  for(const g of [...tents,bench]){
+    const bounds=new T.Box3().setFromObject(g);
+    m.trees.push({g,x:g.position.x,z:g.position.z,top:bounds.max.y,radius:1.26,alpha:1,parts:null});
+  }
   const boundary=brookYardBoundary(scene,m,plan,at);
   const pit=place(craft((add,oval)=>{
     oval(0,.01,0,.62,.053,.59,'#a97b46','soil');
@@ -185,6 +191,23 @@ function brookCamp(scene,m,blocks,control,bar,home){
   const star=place(craft(add=>add(new T.OctahedronGeometry(.125).scale(1,1.42,1),'#ffbd33','brass')),...plan.fire);
   const arms=limbs.filter(l=>l.arm),arm=arms.find(l=>l.g.position.x<0)||arms[0];
   if(arm) arm.g.add(TOOL.axe,TOOL.pick);
+  const award=TOOL.axe.clone();
+  award.visible=false;scene.add(award);
+  const reveals=[[fire],[bench],[award],[garden,crops[0]],[rails[0],pig],[tents[1]]];
+  let reveal=null;
+  function showBuild(dt){
+    if(!reveal) return;
+    const r=reveal,u=Math.min(1,r.time+=dt/1.12);
+    const lift=smooth(0,.68,u)+.075*Math.sin(Math.PI*smooth(.68,1,u));
+    for(const obj of reveals[r.i]){
+      if(obj===award){
+        obj.visible=u<1;
+        obj.position.set(bench.position.x,bench.position.y+2.06+.55*lift,bench.position.z);
+        obj.rotation.set(-.42,u*5,-.88);
+      }else obj.scale.y=lift+.001*(1-lift);
+    }
+    if(u===1) reveal=null;
+  }
   const chips=craft(add=>{
     for(let i=0;i<7;i++) add(box(.105,.048,.045).rotateY(i).translate(.38*Math.sin(i),.21*hash(i,8),.4*Math.cos(i)),'#ffd991','wood');
   });
@@ -267,7 +290,11 @@ function brookCamp(scene,m,blocks,control,bar,home){
     const near=next && distance(next)<=range(next);
     // A compact compass keeps the next site findable in portrait.
     const direction=!next || near?-1:(Math.round(Math.atan2(next.x-p.x,p.z-next.z)*4/Math.PI)+8)%8;
-    if(next===current && next && near===next.near && direction===bearing) return;
+    if(next===current && next && near===next.near && direction===bearing){
+      const disabled=!!reveal || (!near && !held);
+      if(action.disabled!==disabled) action.disabled=disabled;
+      return;
+    }
     bearing=direction;
     current=next;
     marker.visible=star.visible=!!next;
@@ -282,7 +309,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     const hits=next.job?0:left(next);
     action.innerHTML='<span>'+icon+'</span>'+(!near?'<small>'+['↑','↗','→','↘','↓','↙','←','↖'][direction]+'</small>':hits>1?'<small>× '+hits+'</small>':'');
     action.setAttribute('aria-label',label+(hits>1?' '+hits:''));
-    action.disabled=!near && !held;
+    action.disabled=!!reveal || (!near && !held);
     marker.position.set(next.x,at(next.x,next.z)+.053,next.z);
     marker.scale.setScalar(next.job?1:Math.max(.43,next.r+.13));
     star.position.x=next.x;star.position.z=next.z;
@@ -291,13 +318,18 @@ function brookCamp(scene,m,blocks,control,bar,home){
     if(!rules.doWork(job,n)) return false;
     if(job==='build'){
       // Step off the footprint if a bench or fence is about to occupy it.
-      if(n.i===4 || n.i===1 && distance(n)<1.4 || n.i===0 && distance(n)<.55) home(n.x,n.z+(n.i===4?2.1:1.02));
+      if(n.i===4 || n.i===1 && distance(n)<1.4 || n.i===0 && distance(n)<.55)
+        home(n.x+(n.i===1?1.31:0),n.z+(n.i===4?2.1:1.02));
+      if(!reduced){reveal={i:n.i,time:0};showBuild(0);}
       message(n.icon+' ✨'+(n.i===3?' ⛏️':''),1.25);
       Snd.play('success',{gain:.46});
     }else if(job==='sleep'){
-      busy=null;held=false;home();message('🌅 '+s.day,.95);
+      showBuild(2);busy=null;held=false;home();message('🌅 '+s.day,.95);
     }else if(job==='clear'){
       if(n.tree && !left(n) && !reduced){fall=n;showTime=0;}
+      // A held chop finishes this obstacle only. Do not spend the
+      // remaining energy on a different trunk or nearby brush.
+      if(n.tool!=='hand' && !left(n)) held=false;
       if(!left(n)) message('+'+n.yieldCount+(n.mineral?' 🪨':' 🪵'),.44);
       Snd.play(n.mineral && n.r?'impact':n.tool==='axe'?'tock':n.kind==='brush'?'swish':'blip',{f:230+left(n)*48,gain:.34});
       if(!gfxLow && !reduced && n.tool==='axe'){
@@ -309,19 +341,19 @@ function brookCamp(scene,m,blocks,control,bar,home){
     draw();current=null;seek();return true;
   }
   function act(){
-    if(busy || fall) return;
+    if(busy || fall || reveal) return;
     seek();
     const n=current;
     if(!n || !n.near) return;
     Snd.init();
     pip.rotation.y=Math.atan2(n.x-p.x,n.z-p.z);
-    if(n.job){perform(n.job,n);return;}
+    if(n.job){held=false;perform(n.job,n);return;}
     busy={n,time:0,hit:false};
   }
   function hold(down){
-    held=down;
+    held=down && !reveal && !current?.job;
     if(down) act();
-    else if(current) action.disabled=!current.near;
+    else if(current) action.disabled=!!reveal || !current.near;
   }
   let handled=false;
   action.onpointerdown=e=>{
@@ -343,7 +375,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     act();return true;
   }
   function frame(dt,wide,t){
-    boundary.visible=wide;setTime();
+    boundary.visible=wide;setTime();showBuild(dt);
     if(flash>0){flash-=dt;if(flash<=0) draw();}
     TOOL.axe.visible=TOOL.pick.visible=false;pb.rotation.x=0;
     if(fall){
