@@ -2,7 +2,7 @@
 // practice trail. One tap per effort, no timer or persistent campaign changes.
 function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
   const nodes=[],bag=Object.create(null),p=pip.position,tide=m.world.tide;
-  const {craft,wood,stones,stump,sapling}=brookResourceKit();
+  const {craft,wood,stones,stump,sapling,v,cut}=brookResourceKit();
   const up=new T.Vector3(0,1,0);
   function node(x,z,obj,r,hits,item,level=0){
     obj.position.set(x,m.field.at(x,z),z);scene.add(obj);
@@ -234,5 +234,5 @@ function brookResourceKit(){
       }
     });
   }
-  return {craft,wood,stones,stump,sapling};
+  return {craft,wood,stones,stump,sapling,v,cut};
 }

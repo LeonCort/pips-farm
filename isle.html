@@ -899,7 +899,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216211335">
+<meta name="app-ver" content="20261216211804">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -24952,7 +24952,7 @@ function brookShellBed(scene,m){
 // practice trail. One tap per effort, no timer or persistent campaign changes.
 function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
   const nodes=[],bag=Object.create(null),p=pip.position,tide=m.world.tide;
-  const {craft,wood,stones,stump,sapling}=brookResourceKit();
+  const {craft,wood,stones,stump,sapling,v,cut}=brookResourceKit();
   const up=new T.Vector3(0,1,0);
   function node(x,z,obj,r,hits,item,level=0){
     obj.position.set(x,m.field.at(x,z),z);scene.add(obj);
@@ -25184,7 +25184,7 @@ function brookResourceKit(){
       }
     });
   }
-  return {craft,wood,stones,stump,sapling};
+  return {craft,wood,stones,stump,sapling,v,cut};
 }
 // Leon's one-island MVP. A region is 4 × 4 areas, each three grid squares.
 // Keep the ford, the village and the rest of the island open from day one.
