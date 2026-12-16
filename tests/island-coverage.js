@@ -127,6 +127,7 @@ if(['district','brook'].includes(process.argv[3])){
  C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
+if(fit && process.argv[5]==='mill') C.location.search+='&mill=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -142,7 +143,17 @@ const src = fs
 const test = process.argv[3]==='brook' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
 assert(!lab.district && !m.deck.visible);
-assert.equal(b.lots.length,location.search.includes('homes=')?3:0);
+assert.equal(b.lots.length,b.mill?6:location.search.includes('homes=')?3:0);
+if(b.mill){
+  assert(m.onDeck(m.world.mid,28) && !m.onDeck(0,2.79));
+  assert(m.support.blocked(pip.position,b.mill.x,b.mill.z));
+  for(const h of b.lots.slice(1)){
+    for(const u of [-3,0,3]) for(const v of [-2,0,3]){
+      const x=h.x+h.c*u+h.s*v,z=h.z+h.c*v-h.s*u;
+      assert(Math.abs(m.field.at(x,z)-m.field.at(h.x,h.z))<.08,'plot '+[x,z]);
+    }
+  }
+}
 for(const h of b.lots) assert(m.support.blocked(new T.Vector3(h.x,m.field.at(h.x,h.z),h.z),h.x,h.z));
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 assert.equal(GFX_NAMES[gfxLv],requestedLevel);
@@ -164,13 +175,15 @@ for(const line of [b.tour,...b.links]) for(const path of [line,line.slice().reve
 }
 lab.tick(.02);
 lab.play.onclick();
-let climbed=false,returnedWest=false;
-for(let i=0;i<1600;i++){
+let climbed=false,returnedWest=false,visitedEast=false;
+for(let i=0;i<(b.mill?3400:1600);i++){
+  if(pip.position.x>34) visitedEast=true;
   lab.tick(.02);
   if(pip.position.y>5) climbed=true;
   if(climbed && pip.position.x< -7) returnedWest=true;
 }
 assert(returnedWest,'tour must visit both slopes');
+if(b.mill) assert(visitedEast,'cross to the common');
 assert(Math.hypot(pip.position.x-b.cx,pip.position.z-b.main[0][1])<.2,'return '+pip.position.toArray());
 console.log('Brook passed',requestedLevel);
 ` : process.argv[3]==='district' ? `

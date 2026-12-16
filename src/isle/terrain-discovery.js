@@ -18,7 +18,7 @@ function terrainDiscovery(world=null){
     const east=world.east.map(([x,z])=>new T.Vector3(x,0,z));
     m.points=brook?approach:[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
   }
-  m.locked=world?[caveBridge,world.eastBridge]:[caveBridge];
+  m.locked=brook?.mill?[caveBridge]:world?[caveBridge,world.eastBridge]:[caveBridge];
   // The summit and lower passage can have identical XZ. Assign heights
   // from the authored route before deduplicating, never infer from XZ.
   const outdoor=[...trail,...(world?[...world.trail,...world.east]:[])];
@@ -28,7 +28,7 @@ function terrainDiscovery(world=null){
   m.anchors=[...new Map(landings.map(a=>[a.join(','),a])).values()];
   m.discovery=true;
   const east=(x,z)=>world && Math.abs(x-world.mid)<=2.7 && Math.abs(z-28)<=bridge.rail;
-  m.onDeck=(x,z)=>(brook && brook.deck(x,z)) || m.deck.visible && (east(x,z) || Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail);
+  m.onDeck=(x,z)=>(brook && brook.deck(x,z)) || (m.eastDeck?.visible && east(x,z)) || m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
   m.deckY=(z,x)=>brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
     const from=m.onDeck(v.x,v.z);
@@ -36,7 +36,7 @@ function terrainDiscovery(world=null){
       if(brook.deck(x,z)) return from || Math.abs(v.z-brook.cz)>=brook.half?brook.height(z):NaN;
       if(Math.abs(x-brook.cx)<1.32) return NaN;
     }
-    if(world && m.deck.visible && Math.abs(x-world.mid)<2.7){
+    if(world && m.eastDeck.visible && Math.abs(x-world.mid)<2.7){
       if(east(x,z)) return from || Math.abs(v.x-world.mid)>=2.7?m.deckY(z,x):NaN;
       if(Math.abs(z-28)<1.29) return NaN;
     }

@@ -9,7 +9,7 @@ function riverBankHeight(y,d,shallow,level){
   return bed+(y+shoulder-bed)*smooth(-.24,.57,d);
 }
 function northwestMap(scale=0){
-  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook(scale):null;
+  const brook=new URLSearchParams(location.search).get('brook')==='1'?terrainBrook(scale,new URLSearchParams(location.search).has('mill')):null;
   const village=brook?null:villagePlan();
   const span=8*GS,mid=span/2,lo=-mid,hi=mid+span;
   const edge=(x,z)=>Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
@@ -20,10 +20,10 @@ function northwestMap(scale=0){
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const ford=x=>Math.min(Math.abs(x+5),Math.abs(x-32));
-  const shore=(x,z)=>smooth(-6,-1.7,edge(x,z));
+  const shore=(x,z)=>smooth(brook?.mill && x<0?-4.3:-6,-1.7,edge(x,z));
   const trail=brook?brook.tour:village?[[0,43],[0,28],[0,9]]:[[0,43],[-1,39],[-5,35],[-5,30],[0,28],[2,22],[0,16],[0,9]];
   const eastBridge=[[12,28],[20,28]],eastFord=[[32,22],[32,8]];
-  const east=[...(brook?[]:[[0,28]]),...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
+  const east=brook?.mill?[...eastBridge,[22,27],[25.5,25.5],[29,25.8],[32,27.6],[31.5,25],...eastFord,[35,4],[36,-4]]:[...(brook?[]:[[0,28]]),...eastBridge,[26,25],...eastFord,[35,4],[36,-4]];
   const routes=brook?[east]:[trail,east];
   function path(x,z){
     let d=brook?brook.path(x,z):village?village.path(x,z):100;
@@ -78,9 +78,9 @@ function northwestMap(scale=0){
     if(m.optics) m.optics.surface(river,'river');
     river.receiveShadow=!gfxLow;river.renderOrder=1;scene.add(river);m.riverMesh=river;
     const bridge=terrainBridge(2.025),deck=bridge.build(scene).mesh;
-    deck.scale.x=2.7/bridge.end;deck.position.set(mid,0,28);deck.visible=false;
+    deck.scale.x=2.7/bridge.end;deck.position.set(mid,0,28);deck.visible=!!brook?.mill;
     m.eastDeck=deck;
-    for(const x of [13.3,18.7]) for(const z of [26.88,29.12]){
+    if(!brook?.mill) for(const x of [13.3,18.7]) for(const z of [26.88,29.12]){
       piece(new T.CylinderGeometry(.085,.12,1,8).translate(x,2.4,z),'#885434','wood');
       piece(new T.CylinderGeometry(.13,.13,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }

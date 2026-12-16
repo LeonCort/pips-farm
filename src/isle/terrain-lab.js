@@ -98,6 +98,7 @@ function terrainGrass(scene,meadow,layer,col) {
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
+    if(meadow.world?.brook?.mill && meadow.world.brook.inside(x,z,-.48)) continue;
     if(meadow.world && meadow.world.lot && Math.abs(x-meadow.world.lot.x)<2.35 && Math.abs(z-meadow.world.lot.z)<2.1) continue;
     if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
     if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
@@ -773,7 +774,7 @@ function terrainLab(asset) {
         if(spot) p.set(spot[0],params.get('start')==='cave'?2:at(...spot),spot[1]);
       }
       if(world && world.brook && last===0){
-        const b=world.brook,spot={bakery:[5.6,29.4],middle:[-1.1,21.6],lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
+        const b=world.brook,spot={...b.starts,bakery:[5.6,29.4],middle:[-1.1,21.6],lane:b.main[4],ridge:b.main[11],grove:b.lane[5]}[params.get('start')];
         if(spot) p.set(spot[0],at(...spot),spot[1]);
       }
       if(district) pip.rotation.y=Math.PI;
@@ -1349,8 +1350,10 @@ function terrainLab(asset) {
         const height=Math.max(43,34/aspect);
         cam.position.set(0,height,39);cam.lookAt(0,2,26);scene.fog.near=height+6;scene.fog.far=height+36;
       }else if(world && world.brook){
-        const height=Math.max(43,38/aspect);
-        cam.position.set(0,height,39);cam.lookAt(0,3,25);scene.fog.near=height+6;scene.fog.far=height+40;
+        const big=world.brook.mill;
+        const height=big?Math.max(51,72/aspect):Math.max(43,38/aspect);
+        cam.position.set(big?15:0,height,39);cam.lookAt(big?15:0,3,big?24:25);
+        scene.fog.near=height+6;scene.fog.far=height+40;
       }else if(world){
         cam.position.set(world.mid,d,world.mid+d*.18);cam.lookAt(world.mid,1,world.mid+2);
         scene.fog.near=d+12;scene.fog.far=d+55;
@@ -1412,7 +1415,7 @@ function terrainLab(asset) {
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
-      if(homes) homes(darkness,p,wide);
+      if(homes) homes(darkness,p,wide,reduced?0:dt);
       if(district) district.frame(darkness,p,wide);
       if(timeBtn.textContent!==atmosphere.label) updateTimeLabel();
     }
