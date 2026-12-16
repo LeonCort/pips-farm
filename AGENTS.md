@@ -92,6 +92,7 @@ python3 tools/refs.py farm --strict         # engine must not use game names out
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
 node tests/smoke.js                         # farm: loads build/test-bondgard.html headless, fails on any page error
 node tests/smoke.js isle.html               # same for the island (zoo.html for the zoo)
+node tests/smoke.js isle.html low           # same on Low graphics (also full|ultra); fails on errors caught inside a frame too
 node tests/glsl.js [page] [low|full|ultra]  # fails when any shader does not compile (a broken shader often just draws nothing)
 node tests/signs.js                         # island: every buy sign is walkable (slow; pass area ids to limit: c4 m1)
 node tests/lanes.js                         # island: boat courses keep clear of land
@@ -161,7 +162,8 @@ use the area grid, the main save or Codex's terrain test maps; keep the northwes
 1. Branch from fresh `main` (Leon merges often; fetch before you push).
 2. Edit `src/`, run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
    your change (`signs.js` whenever land, signs or coasts move). **Any change under `src/engine/` touches all three
-   games: run `smoke.js` for `bondgard.html`, `isle.html` and `zoo.html`**, every time (see "Shared engine" below).
+   games: run `smoke.js` for `bondgard.html`, `isle.html` and `zoo.html`**, every time (see "Shared engine" below). Run them on `low` too:
+   Low skips effects, and a name that exists in only one game (farm-only `BF` butterflies) once blacked out the island on Low.
 3. Run `python3 tools/check.py`, then `python3 stamp.py`, then commit **sources and built pages together**.
 4. Open **one PR per ready change, right away**, so Leon can play it. He reviews by playing, on the **ULTRA**
    graphics level, often on an iPad or iPhone. Never ask him to merge something that has no PR.
