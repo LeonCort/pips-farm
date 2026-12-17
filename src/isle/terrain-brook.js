@@ -185,6 +185,7 @@ function terrainBrook(scale,expanded=false){
 // Use the actual door, eaves and counter as rulers against Pip.
 function brookHomes(b,scene,m,blocks,asset,sight){
   const library=rowanLibrary(asset.parts),at=m.field.at,scale=b.scale;
+  b.neighbours=[];
   const models=b.lots.map(h=>{
     const {x,z,c,s,level}=h,y=at(x,z),shop=h===b.lots[0];
     const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
@@ -192,7 +193,9 @@ function brookHomes(b,scene,m,blocks,asset,sight){
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     if(sight) model.root.traverse(sight.include);
-    blocks.push(...villageWalls(h,model,scale,m,shop,false).walls);
+    const walls=villageWalls(h,model,scale,m,shop,false).walls;
+    blocks.push(...walls);
+    if(!shop)b.neighbours.push({h,model,walls});
     return model;
   });
   const amber=new T.Color('#ff9f3c');
