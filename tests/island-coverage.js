@@ -153,6 +153,8 @@ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 for(const level of [1,2,3]){
   d.setLevel(level);
   assert.equal(d.floor(...d.point(0,3)),1.05);
+  const [x,z]=d.point(0,4.58),v=new T.Vector3(x,m.field.at(x,z),z);
+  assert.equal(m.travel(v,...d.point(0,4.52)),1.05,'walk from lawn onto the porch');
   assert.equal(Number.isFinite(d.floor(...d.point(4,-2))),level>=2);
   assert.equal(Number.isFinite(d.floor(...d.point(7,0))),level===3);
   lab.tick(.02);

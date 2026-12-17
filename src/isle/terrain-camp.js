@@ -105,7 +105,7 @@ function brookCampRules(plan,saved){
   const free=new URLSearchParams(location.search).get('placement')==='free';
   if(!free)for(const i of [3,4])s.sites[i]??=plan.plots[i-3].slice();
   const left=n=>n.hits-(s.hits[n.id]||0);
-  const cost=n=>Math.max(1,n.effort-(s.stage>n.stage && n.tool!=='hand'?2:0));
+  const cost=n=>!s.stage && s.energy<=12?0:Math.max(1,n.effort-(s.stage>n.stage && n.tool!=='hand'?2:0));
   const exposed=n=>n.cover===undefined || !left(nodes[n.cover]);
   const eligible=n=>(s.pitched || n.site===8) && (s.storage || n.site===active()?.i || n.site===8 || n.kind==='grass' ||
     (n.mineral?s.stone<active().stone:s.wood<active().wood)) && load()+n.yieldCount<=12 && left(n)>0 && s.stage>=n.stage && exposed(n);
@@ -532,8 +532,11 @@ function brookCamp(scene,m,blocks,control,bar,home){
     const j=rules.active();
     if(rules.load()>=10 && !ready())return '🎒 → 📦';
     if(!j && s.market.bag.some(Boolean) && Math.hypot(p.x-29.25,p.z-28.26)<8)return '🧺 → 🪙';
+    if(!j && !s.shore.work && [0,6,10][s.shore.level]>s.market.coins && !trade.extras.some(n=>n.job==='salvage'))
+      return '🧺 → 🪙 '+[0,6,10][s.shore.level]+' → 🏝️';
     if(!j)return s.shore.level===3?'🎣　🌊':('🏝️ '+(s.shore.level+1)+'　🪙 '+[0,6,10][s.shore.level]+'　↗');
     if(!rules.planned()) return '📐 → '+j.icon;
+    if(!s.pitched && !ready())return '🌿 '+nodes.filter(n=>n.site===8 && left(n)).length+' → ⛺';
     if(ready()) return nextStroke.label+' '+s.work+'/'+brookStrokes(j.i).length+' → '+j.icon;
     const site=nodes.filter(n=>n.site===j.i && left(n)).length;
     return '🪵 '+Math.min(j.wood,s.wood)+'/'+j.wood+'　🪨 '+Math.min(j.stone,s.stone)+'/'+j.stone+
@@ -581,6 +584,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(d<=(guide?2.35:1.42) && (!next||d<distance(next)||n.job==='deposit'&&rules.load()>=10) ||
           guide && (!next || distance(next)>range(next) && !next.job) ||
           n.job==='deposit' && rules.load()>=10 && (!next||distance(next)>range(next))) next=n;
+    }
+    if(s.stage===8 && !s.shore.work && [0,6,10][s.shore.level]>s.market.coins &&
+       !trade.extras.some(n=>n.job==='salvage') && (!next||distance(next)>range(next))){
+      next=trade.extras.find(n=>n.job==='sell')||next;
     }
     const near=next && distance(next)<=range(next);
     // A compact compass keeps the next site findable in portrait.

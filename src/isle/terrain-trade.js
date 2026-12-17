@@ -15,6 +15,11 @@ function brookTrade(scene,m,rules,place,craft,model){
         ['#cc5937','#51427d','#ffcdac','#38a8ae'][f.type],'stone');
     }),f.x,f.z);
   });
+  const float=craft((add,oval)=>{
+    oval(0,0,0,.104,.116,.104,'#ed5f36','clay');
+    oval(0,.075,0,.08,.063,.08,'#fff5cd','clay');
+  });
+  scene.add(float);
   const crates=place(craft(add=>{
     for(let i=0;i<4;i++)add(box(1,.15,.71).translate(0,.09+.16*i,0),'#a16941','driftwood');
     add(box(1.09,.12,.8).translate(0,.72,0),'#dfa867','driftwood');
@@ -91,6 +96,9 @@ function brookTrade(scene,m,rules,place,craft,model){
       house=craft(add=>deck.build(scene,add,m));scene.add(house);
     }
     debris.forEach((group,i)=>group.forEach(g=>g.visible=false));
+    float.visible=s.stage===8 && (a.level===3 && a.caught!==s.day || market.lake!==s.day);
+    const [fx,fz]=a.level===3 && a.caught!==s.day?deck.point(7.5,-2.05):[28.5,13.3];
+    float.position.set(fx,fx>45?m.sea+.06:m.world.surface(fx,fz)+.06,fz);
     if(s.stage<8)return;
     for(const n of shore.jobs(a,s.day)){
       if(n.job==='salvage'){
