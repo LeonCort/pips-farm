@@ -5,6 +5,10 @@ const [yard,rules,shore,homeLevel,inventory]=Function('location','GS','hash',
  '\nreturn [brookYardPlan,brookCampRules,islandShorePlan,homeLevel,campInventory]')(location,GS,hash);
 let r=rules(yard()),s=r.s;
 const visited=new Set();
+assert.deepEqual(s.links,{campWalk:false,fieldWalk:false});
+assert(r.nodes.filter(n=>n.z< -7).length>55);
+assert(!r.nodes.some(n=>n.site===20&&Math.abs(n.x-29)<2.1&&Math.abs(n.z-.5)<1.56));
+assert(!r.nodes.some(n=>['pine','oak'].includes(n.kind)&&Math.abs(n.x-35)<2.65&&n.z> -8.5&&n.z< -2));
 for(let i=0;i<800 && r.active();i++){
  visited.add(homeLevel(s));
  const j=r.active(),work=r.doWork;
@@ -24,6 +28,10 @@ const old={...s,housingVersion:undefined,project:11};
 assert.equal(rules(yard(),old).s.project,14);
 assert.equal(rules(yard(),old).s.project,14);
 assert.equal(s.stage,8);assert.equal(s.project,14);
+assert.deepEqual(s.links,{campWalk:true,fieldWalk:true});
+const oldTrailSave={...s,links:undefined,project:8,work:2};
+const resumed=rules(yard(),oldTrailSave);
+assert.equal(resumed.active().id,'kitchen');assert.equal(resumed.s.work,2);
 for(const k of ['wood','stone']){
  const supply=r.nodes.filter(n=>!!n.mineral===(k==='stone')).reduce((t,n)=>t+n.yieldCount,0);
  const cost=r.jobs.reduce((t,j)=>t+(j[k]||0),0);

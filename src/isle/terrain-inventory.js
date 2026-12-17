@@ -136,6 +136,8 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   }
   courier.onclick=sendHome;
   const site=el('div','brookFlag',root),stock=el('div','brookFlag stock',root);
+  const leftovers=Array.from({length:3},()=>el('div','brookLeft',root));
+  let lastFew=[];
   const cue=el('button','brookCue',root);
   cue.setAttribute('aria-label','Gå hit');
   cue.onclick=()=>{if(!locked() && primary() && !primary().near)walk();};
@@ -165,6 +167,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     expanded=on;if(on)options();bar.classList.toggle('expanded',on);
     more.setAttribute('aria-expanded',String(on));
   }
+  root.appendChild(sleep);
   sleep.innerHTML=pic('moon');
   sleep.setAttribute('data-rest','');
   function shelf(title,items){
@@ -222,9 +225,13 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     stock.setAttribute('aria-label','Förråd · '+(entries.map(([key,label])=>label+' '+stored[key]).join(', ')||'Tomt'));
     stock.innerHTML='<strong>Förråd</strong><div>'+(entries.length?entries.map(([key,,icon])=>'<span>'+pic(icon)+stored[key]+'</span>').join(''):'Tomt')+'</div>';
     const j=rules.active();
-    buildPoint=null;
+    buildPoint=null;lastFew=[];
     if(j&&rules.planned()){
       const patch=nodes.filter(n=>n.site===j.i),remaining=patch.filter(n=>left(n)>0).length;
+      if(remaining&&remaining<=3){
+        lastFew=patch.filter(n=>left(n)&&rules.exposed(n));
+        lastFew.forEach((n,i)=>leftovers[i].innerHTML=pic(n.kind==='grass'?'sickle':n.tool==='axe'?'axe':n.tool==='pick'?'pick':n.kind==='stone'?'stone':n.kind==='twig'?'log':'✋'));
+      }
       const progress=remaining?1-remaining/patch.length:s.work/brookStrokes(j.i).length;
       const done=rules.ready(),steps=brookStrokes(j.i).length;
       buildPoint=done?stroke:j;
@@ -257,7 +264,8 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   function project(hide){
     if(expanded)options();
     const n=primary();
-    pin(cue,n,.18,hide||!n||locked()||n.near||(!n.edge&&s.pitched));
+    leftovers.forEach((e,i)=>pin(e,lastFew[i],.78,hide||!s.pitched));
+    pin(cue,n,.18,hide||!n||locked()||n.near||(!n.edge&&!n.trail&&s.pitched));
     const a=pin(site,buildPoint,1.49,hide),b=pin(stock,{x:35.5,z:1.5},1.34,hide||!s.storage);
     if(a&&b&&Math.abs(a[0]-b[0])<(site.offsetWidth+stock.offsetWidth)/2+4&&Math.abs(a[1]-b[1])<80){
       if(nearStore())site.hidden=true;else stock.hidden=true;
@@ -274,7 +282,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     const t=({build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
       (next.kind==='grass'?'sickle':next.tool==='axe'?(s.stage>=7?'axe2':'axe'):next.tool==='pick'?'pick':
       next.kind==='stone'?'stone':next.kind==='twig'?'log':icon);
-    cue.innerHTML=next.edge?'👣':pic(t);
+    cue.innerHTML=next.edge||next.trail?'👣':pic(t);
     action.innerHTML=pic(next.job==='collect'?campItems[next.type+4][2]:t)+'<span>'+label+'</span>'+(hits>1?'<small>×'+hits+'</small>':'');
   }
   return {draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,menu,toggle,site,stock,deposit};

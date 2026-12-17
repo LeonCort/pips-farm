@@ -58,8 +58,10 @@ function brookCampPlan(plan){
   group('boulder',[[36.02,-1.73],[40.68,1.59],[24.66,-3.93]]);
   // The woodland frames the first projects. Nothing on these sites
   // requires felling a mature tree, even for the final tent upgrade.
-  group('oak',[[23.6,1.42],[27.98,-3.62],[32.34,-5.22],[39.8,-1.5],[42.15,4.6],[22.13,7.35]]);
-  group('pine',[[22.19,-1.47],[25.32,-5.47],[30.18,-6.91],[34.78,-5.19],[37.7,-4.88],[41.78,-2.84]]);
+  // North-facing camera. Keep the two southern approach lanes open.
+  // Preserve order so a felled tree stays felled on existing saves.
+  group('oak',[[28.1,-9.6],[27.98,-3.62],[30.15,-4.76],[39.8,-1.5],[42.15,4.6],[22.13,7.35]]);
+  group('pine',[[38.3,-11.6],[44.6,-11.9],[30.18,-7.7],[29.65,-11.6],[38.1,-8.7],[44.65,-4.1]]);
   // A swath stays down. A find has its own identity so the second
   // action and its plot obstruction survive a night or a reload.
   const grassAt=(x,z,find)=>{
@@ -127,7 +129,15 @@ function brookCampPlan(plan){
     const j=jobs[i],x=j.x+dx,z=j.z+dz;
     if(!nodes.some(n=>Math.hypot(n.x-x,n.z-z)<.44))group('grass',[[x,z]],i);
   }
-  jobs.push(...farmSites);
+  // Append so the saved identity of every existing resource is stable.
+  for(let i=0;i<13;i++)for(let k=0;k<6;k++){
+    const x=22.3+i*1.77+hash(i,k)*.62,z=-15.65+k*1.35+hash(k,i)*.56;
+    if(nodes.some(n=>Math.hypot(n.x-x,n.z-z)<1.02) || Math.abs(x-32.5)<1.1)continue;
+    const seed=hash(i+92,k);
+    if(seed<.63)grassAt(x,z,seed<.12?'twig':seed<.22?'stone':null);
+    else group(seed<.74?'brush':seed<.82?'stone':seed<.9?'twig':'branch',[[x,z]]);
+  }
+  jobs.push(...farmSites,...campLinks);
   return {jobs,nodes};
 }
 
@@ -161,7 +171,8 @@ function brookCampRules(plan,saved){
     s.housingVersion=1;
   }
   const limit=()=>s.project>=7?20:12;
-  const active=()=>!s.pitched?jobs[8]:s.stage===1&&!s.storage?jobs[9]:s.stage<8?jobs[s.stage]:farmSites[s.project]||null;
+  s.links??=Object.fromEntries(campLinks.map(j=>[j.id,j.open(s)]));
+  const active=()=>campLinks.find(j=>j.open(s)&&!s.links[j.id])||(!s.pitched?jobs[8]:s.stage===1&&!s.storage?jobs[9]:s.stage<8?jobs[s.stage]:farmSites[s.project]||null);
   const load=()=>Object.values(s.pack).reduce((a,b)=>a+b,0);
   const free=new URLSearchParams(location.search).get('placement')==='free';
   if(!free)for(const i of [3,4])s.sites[i]??=plan.plots[i-3].slice();
@@ -219,7 +230,15 @@ function brookCampRules(plan,saved){
       if(j.i-10<s.project)s.hits[n.id]=n.hits;
     }
   }
-  for(const n of nodes)if(n.site===-1 && n.x>=17.5 && n.x<=31.95 && n.z>=-3.98 && n.z<=8.65){
+  // Only actual garden soil and fence runs need clearing. The bounding
+  // rectangle also included the house, the kitchen and their planted beds.
+  const fence=estateFence(29).flat();
+  for(const n of nodes)if(n.site===-1 && (overlaps(n.x,n.z,20.5,6,2.9,2.6) ||
+      fence.some(([x,z,u,v])=>{
+        const a=u-x,b=v-z,t=Math.max(0,Math.min(1,((n.x-x)*a+(n.z-z)*b)/(a*a+b*b)));
+        return Math.hypot(n.x-x-t*a,n.z-z-t*b)<.24+n.r;
+      }))){
+    if(overlaps(n.x,n.z,29,.5,2.12,1.58)||overlaps(n.x,n.z,30.78,-1.8,1.43,1))continue;
     n.site=20;
     if(s.project>=11)s.hits[n.id]=n.hits;
   }
@@ -257,6 +276,7 @@ function brookCampRules(plan,saved){
       for(const k of ['wood','stone']){s[k]-=n[k];s.pack[k]=Math.max(0,s.pack[k]-n[k]);}
       if(n.i===8)s.pitched=true;
       else if(n.i===9)s.storage=true;
+      else if(n.link)s.links[n.id]=true;
       else if(n.i>=10)s.project++;
       else s.stage++;
     }else if(job==='harvest'){
@@ -283,7 +303,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
   if(!key && ['shore','garden','dock','phase'].some(k=>params.has(k))){
     s.project=params.has('shore')?farmSites.length:({1:0,2:1,3:8,4:14})[params.get('phase')]||0;
     s.stage=params.has('shore')||params.has('phase')?8:params.has('dock')?7:3;
-    s.storage=s.pitched=true;s.wood=110;s.stone=45;s.crop=3;
+    s.storage=s.pitched=true;
+    for(const j of campLinks)s.links[j.id]=j.open(s);
+    s.wood=110;s.stone=45;s.crop=3;
     for(const n of nodes)if(n.site===8||n.site===9||n.site>=0&&n.site<s.stage || n.site>=10&&n.site<10+s.project)s.hits[n.id]=n.hits;
     if(params.get('spot')==='storage'){
       // A disposable transfer demo. Six items in the bag, several piles on the deck.
@@ -441,7 +463,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   scene.add(chips);chips.visible=false;
   const target=document.createElement('div');target.id='yardTarget';
   const action=control('Plocka upp','',act);action.className='yardAction';
-  const sleep=control('Sov i tältet','',()=>perform('sleep'));sleep.textContent='🌙';
+  const sleep=control('Sov i tältet','',()=>enterRoom());sleep.textContent='🌙';
   const harvest={x:plots[0][0],z:plots[0][1],job:'harvest',duration:.72,tool:'hand',icon:'🥕',label:'Skörda'};
   const paint={x:plots[1][0]-2.55,z:plots[1][1],job:'paint',icon:'🎨',label:'Måla staketet'};
   let current=null,busy=null,held=false,flash=0,spray=0,fall=null,showTime=0;
@@ -537,7 +559,73 @@ function brookCamp(scene,m,blocks,control,bar,home){
   document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCamp();});
 
   const walkRate=new URLSearchParams(location.search).get('pace')==='work'?0:capacity/(30*60);
-  let walked=0,dawn=null;
+  let walked=0,dawn=null,visit=null,room=null;
+  const panel=document.createElement('div');
+  panel.className='brookUI brookBedtime';document.body.appendChild(panel);
+  function roomButton(label,icon,click){
+    const b=document.createElement('button');b.setAttribute('aria-label',label);
+    b.textContent=icon;b.onclick=click;panel.appendChild(b);return b;
+  }
+  const bed=roomButton('Sov i sängen','🌙',()=>{
+    if(visit?.phase!=='inside')return;
+    visit.phase='settle';visit.time=0;bed.hidden=exit.hidden=true;
+    Snd.play('tock',{gain:.25});
+  });
+  const exit=roomButton('Gå ut','🚪',()=>{if(visit?.phase==='inside')leaveRoom();});
+  exit.className='brookExit';
+  function enterRoom(){
+    if(!s.pitched||visit||busy||planning||fall||reveal||ui.dialog.open||gamePaused()||dressing)return;
+    const level=homeLevel(s),coast=s.shore.level>0&&Math.hypot(p.x-53,p.z+23)<11;
+    const doorX=level>=4?1.21:level===3?.56:0;
+    const doorZ=level>=4?1.69:[0,.89,1.14,1.15][level];
+    const [x,z]=coast?m.world.retreat.point(0,1.9):[plan.tent[0]-doorX,plan.tent[1]+doorZ];
+    held=false;ui.menu(false);
+    room=brookBedroom(craft,level,coast);
+    visit={phase:'inside',time:0,x,z,coast};
+    bed.hidden=!s.stage;exit.hidden=false;
+    document.body.classList.add('atHome');
+    marker.visible=star.visible=false;
+    Snd.play('tock',{gain:.25});
+  }
+  function leaveRoom(){
+    home(visit.x,visit.z);
+    room.dispose();room=null;
+    visit.phase='exit';visit.time=0;pip.rotation.y=0;pip.visible=true;
+    exit.hidden=bed.hidden=true;
+  }
+  function roomFrame(dt){
+    if(visit.phase==='settle'){
+      visit.time+=dt;
+      if(visit.time>=(reduced?.35:1.55)){
+        visit.phase='night';visit.time=0;
+        perform('sleep');
+        pip.visible=false;
+        return false;
+      }
+    }
+    room.draw(visit.phase==='inside'?0:reduced?1:Math.min(1,visit.time/1.12),bed);
+    return true;
+  }
+  function outside(dt){
+    if(dawn){
+      dawn.u=Math.min(1,dawn.u+dt/(reduced?1.65:5.6));
+      if(dawn.u>=1){dawn=null;leaveRoom();}
+    }else{
+      visit.time+=dt;
+      const t=Math.min(1,visit.time/(reduced?.25:1.45));
+      p.z=visit.z+(visit.coast?.88:1.15)*smooth(0,1,t);
+      p.y=visit.coast?1.05:at(p.x,p.z);
+      pip.rotation.y=0;
+      if(!reduced)for(const l of limbs)l.g.rotation.x=.39*Math.sin(6*Math.PI*t)*l.s*(l.arm?-.6:1);
+      if(t===1){
+        visit=null;current=null;
+        document.body.classList.remove('atHome');
+        draw();seek();
+      }
+    }
+    setTime();
+  }
+
   let lastPercent=-1;
   function setTime(){
     // Display the cost as part of the motion. The inventory commits at
@@ -575,7 +663,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       else if(i<13)x+=i===11?-1.55:1.55;
       else z+=(i-13)%3*.84-.84;
     }else if(j.i===7)z+=Math.floor(i/3)*.96;
-    if(j.i>=10 && j.id!=='path')z+=Math.min(.95,j.rz*.8);
+    if(j.link||j.id==='path'){
+      const point=northSection((i+.5)/3,j.id);
+      x=point.x;z=point.z;
+    }else if(j.i>=10)z+=Math.min(.95,j.rz*.8);
     if(j.id==='house'||j.id==='cottage'){x=27.8;z=2.65;}
     if(j.id==='kitchen'){x=32.92;z=-2;}
     if(j.id==='garden')[x,z]=[[32.92,-2],[29,6.4],[24,4],[20.5,7.5],[20.5,4]][i];
@@ -589,12 +680,12 @@ function brookCamp(scene,m,blocks,control,bar,home){
     if(front)z=j.z+j.rz+1;
     const edge=!!offset||front||['house','kitchen','cottage','trim','gate'].includes(j.id);
     if(j.id==='gate'){x=j.x+1.25;z=j.z;}
-    return {x,z,edge,job:'build',i:j.i,icon:j.i===3&&i<9?'⛏️':'🔨',label:brookStrokes(j.i)[i],
+    return {x,z,edge,trail:j.link||j.id==='path',job:'build',i:j.i,icon:j.i===3&&i<9?'⛏️':'🔨',label:brookStrokes(j.i)[i],
       duration:1.02,tool:j.i===3&&i<9?'pick':'hand',effort:s.stage?1:0};
   }
   let nextStroke;
   function sync(){
-    plan.cutMask?.(nodes,left);
+    plan.cutMask?.(nodes,left,trackProgress(s));
     trade.sync();
     const site=rules.active();
     nextStroke=site?stroke(site,s.work):null;
@@ -669,8 +760,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   }
   function draw(){
     ui.draw(nextStroke);
-    sleep.setAttribute('aria-label','Sov · '+homeLevels[homeLevel(s)]);
-    sleep.style.display=s.stage?'grid':'none';
+    sleep.setAttribute('aria-label','Gå in · '+homeLevels[homeLevel(s)]);
+    sleep.style.display=s.pitched?'grid':'none';
     layout.style.display=rules.needsPlan()?'grid':'none';
     layout.textContent=rules.planned()?'📐':jobs[s.stage].icon;
     layout.className=rules.planned()?'campPlan':'campPlan yardRest';
@@ -681,7 +772,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   function distance(n){return Math.hypot(n.x-p.x,n.z-p.z);}
   const range=n=>n.edge ? .65 : n.job ? 2.35 : n.tool==='hand' ? 1.53 : 1.75;
   // A tap on the footprints walks Pip over. It never performs the job.
-  const guide=n=>n && !n.near && (n.edge || !s.pitched);
+  const guide=n=>n && !n.near && (n.edge || !s.pitched || n.job==='build'&&n.trail);
   let bearing=-1;
   function seek(){
     const j=rules.active();
@@ -746,7 +837,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     star.position.x=next.x;star.position.z=next.z;
   }
   function perform(job,n){
-    if(job==='sleep' && (busy || dawn || planning)) return false;
+    if(job==='sleep' && (busy || dawn || planning || visit?.phase!=='night')) return false;
     const work=job==='build',j=rules.active();
     if(trade.extras.includes(n) && job!=='deposit'){
       if(!trade.finish(n))return false;
@@ -761,8 +852,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       message(n.icon+' ✨'+(n.i===3?' ⛏️':''),1.25);
       Snd.play('success',{gain:.46});
     }else if(job==='sleep'){
-      if(!reduced) dawn={from:state.clock/DAY,u:0};
-      showBuild(2);busy=null;held=false;if(s.shore.level && Math.hypot(p.x-53,p.z+23)<11)home(51.5,-23);else home();message('🌅 '+s.day,.95);
+      lastPercent=-1; // Refresh the day label even when resting at full energy.
+      dawn={from:state.clock/DAY,u:0};
+      showBuild(2);busy=null;held=false;home(visit.x,visit.z);
+      message('🌅 '+s.day,1.35);
     }else if(job==='clear'){
       if(n.hits>1)hpShow(n,left(n)/n.hits,n.obj.position.y+(n.tree?3.2:1.08));
       if(!left(n) && n.yieldCount && !reduced)invPickup(n.mineral?'stone':'log',n.obj.position);
@@ -784,7 +877,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     m.walkToCampMark?.(current.x,current.z);
   }
   function act(choice){
-    if(dawn || fall || reveal || planning) return;
+    if(visit || dawn || fall || reveal || planning) return;
     if(busy){
       // A quick tap after impact refers to the new prompt. Buffer only
       // that target and drop it if the child has moved away.
@@ -830,6 +923,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   window.addEventListener('blur',()=>hold(false));
   function tap(hit){
     if(planning){locate(hit.x,hit.z);return true;}
+    if(s.pitched && Math.hypot(hit.x-plan.tent[0],hit.z-plan.tent[1])<1.04 &&
+       !(current?.job==='build'&&current.near)){enterRoom();return true;}
     if(guide(current) && Math.hypot(hit.x-current.x,hit.z-current.z)<.72){walk();return true;}
     for(const n of nodes){
       if(left(n) && rules.exposed(n) && !eligible(n) && Math.hypot(n.x-hit.x,n.z-hit.z)<Math.max(.49,n.r)){
@@ -844,13 +939,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
     // A town errand barely changes the sky. Only actual displacement
     // counts. No second charge for moving during a swing.
     h2Counters(dt);invFlyStep(dt);hpStep(dt);
+    if(visit){outside(dt);return;}
     layout.disabled=!!(busy || fall || reveal || dawn);
-    sleep.disabled=!!(busy || dawn);
+    sleep.disabled=!!(busy || dawn || planning || fall || reveal);
     if(planning) return;
-    if(dawn){
-      dawn.u=Math.min(1,dawn.u+dt/1.65);
-      if(dawn.u>=1) dawn=null;
-    }
     if(!dawn && moving && walkRate && !wide && !busy && !reveal && s.energy>0){
       const before=s.energy;
       s.energy=Math.max(s.stage?0:Math.min(34,s.energy),s.energy-dt*walkRate);
@@ -909,6 +1001,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   else if(!key && (params.has('shore') || params.get('phase')==='4'))home(51.5,-23);
   else if(!key && params.get('phase')==='2')home(31.95,-2);
   else if(!key && params.get('phase')==='3')home(33.25,-2);
+  else if(!key && params.has('garden'))home(35,-6.5);
   else if(!key && params.has('dock'))home(28.5,8.4);
-  return {ui,saveSettings,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+  return {bed,exit,roomFrame,get visit(){return visit;},ui,saveSettings,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
 }

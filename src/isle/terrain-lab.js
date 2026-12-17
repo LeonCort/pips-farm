@@ -108,19 +108,34 @@ function terrainGrass(scene,meadow,layer,col) {
   // The cut mask lives in yard space. Only update after a swing, never on a camera move.
   const yard=meadow.world?.yard;
   if(yard && !yard.previous){
-    const data=new Uint8Array(128*128);
-    const tex=new T.DataTexture(data,128,128,T.RedFormat);
+    // Red grows wild grass, green cuts the lawn under finished path sections.
+    const data=new Uint8Array(128*128*2);
+    const tex=new T.DataTexture(data,128,128,T.RGFormat);
     tex.magFilter=tex.minFilter=T.LinearFilter;
     yard.wild=tex;
-    yard.cutMask=(nodes,left)=>{
+    yard.cutMask=(nodes,left,progress)=>{
       data.fill(0);
       for(const n of nodes)if(n.kind==='grass' && left(n)){
         const a=(n.x-16)*4,b=(n.z+16)*4;
         for(let x=Math.floor(a)-4;x<=a+4;x++)for(let y=Math.floor(b)-4;y<=b+4;y++){
-          const i=y*128+x;
+          if(x<0||y<0||x>=128||y>=128)continue;
+          const i=(y*128+x)*2;
           data[i]=Math.max(data[i],255*(1-smooth(1.6,4,Math.hypot(x+.5-a,y+.5-b))));
         }
       }
+      progress.forEach((steps,i)=>{
+        if(!steps)return;
+        const id=i?campLinks[i-1].id:'path',a=northSection(0,id),b=northSection(1,id);
+        for(let y=0;y<128;y++){
+          const t=((y+.5)/4-16-a.z)/(b.z-a.z);
+          if(t<0||t>steps/3)continue;
+          const row=northSection(t,id);
+          for(let x=60;x<76;x++){
+            const d=Math.abs(16+(x+.5)/4-row.x);
+            data[(y*128+x)*2+1]=255*(1-smooth(row.w-.02,row.w+.13,d));
+          }
+        }
+      });
       tex.needsUpdate=true;
     };
   }
@@ -143,7 +158,7 @@ function terrainGrass(scene,meadow,layer,col) {
     if(yard?.wild){
       sh.uniforms.uWild={value:yard.wild};
       sh.vertexShader='uniform sampler2D uWild;\n'+islandPatch(sh.vertexShader,'float gh = uGH',
-        'float gh = (uGH + .86*texture2D(uWild,(groot-vec2(16.,-16.))/32.).r)');
+        'vec2 yardMask=texture2D(uWild,(groot-vec2(16.,-16.))/32.).rg; float gh = (uGH + .86*yardMask.r)*(1.-yardMask.g)');
     }
     sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
@@ -1317,6 +1332,7 @@ function terrainLab(asset) {
   function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
+    if(yard?.visit)return;
     if(yard?.ui && (gamePaused()||dressing||yard.ui.dialog.open===true))return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
@@ -1390,6 +1406,10 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(yard?.visit){
+      if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
+      return;
+    }
     if(yard?.ui && !gamePaused() && !dressing && !yard.ui.dialog.open && k==='escape' && e.type==='keydown' && !yard.planning){
       e.stopImmediatePropagation();m2Open();return;
     }
@@ -1501,13 +1521,17 @@ function terrainLab(asset) {
     }
     if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
+    if(yard?.visit){
+      held.clear();pointer=null;tapSteps.length=0;goal.copy(p);
+      if(['inside','settle'].includes(yard.visit.phase)&&yard.roomFrame(dt))return;
+    }
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
     if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const placing=yard?.planning;
     if(placing){held.clear();pointer=null;goal.copy(p);stopTour();wide=false;vista=false;pressed(view,false);}
     if(yard?.finishing){tapSteps.length=0;goal.copy(p);}
-    const moving=!placing && !yard?.finishing && move(dt);
+    const moving=!yard?.visit && !placing && !yard?.finishing && move(dt);
     if(moving && vista) followTerraces();
     if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
     if(compareUI) compareUI.update(p,blocked);
@@ -1541,11 +1565,16 @@ function terrainLab(asset) {
       advanceForecast(dt,true);
       if(previous!==state.wx.k)syncWeather();
     }
-    if(yard) yard.frame(dt,wide || vista,elapsed,moving);
+    if(yard){
+      const visiting=!!yard.visit;
+      yard.frame(dt,wide || vista,elapsed,moving);
+      if(visiting)goal.copy(p);
+    }
     if(clearing) clearing.frame(dt,wide || vista);
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
+      if(yard?.ui&&!i)m.visible=pip.visible;
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
         m.position.y=deckMap.deckY(v.z,v.x)+.022;
@@ -1666,6 +1695,15 @@ function terrainLab(asset) {
       // Fixed developer vista. Return to the regular camera for cave exploration.
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
+    }
+    if(yard?.visit){
+      const {x,z,phase,coast}=yard.visit;
+      const y=coast?1.05:at(x,z),d=aspect<1?10:8;
+      const mix=reduced?0:phase==='night'?1:1-smooth(0,1.45,yard.visit.time);
+      const old=cam.position.clone(),orientation=cam.quaternion.clone();
+      cam.position.set(x+1.15,y+2.55,z+d);
+      cam.lookAt(x,y+1.5,z-1);
+      cam.position.lerp(old,1-mix);cam.quaternion.slerp(orientation,1-mix);
     }
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,placing || wide || vista,terraces.below(p),elapsed,beamHeight);
