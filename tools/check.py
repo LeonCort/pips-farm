@@ -5,6 +5,7 @@
 Passes when every page is identical apart from the version stamp (app-ver).
 Also check Island finish inheritance and scene coverage using Node.js.
 """
+from concurrent.futures import ThreadPoolExecutor
 import os, re, subprocess, sys, tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -35,33 +36,19 @@ for test in ('island-finishes', 'stone', 'island-coverage'):
     print('Running', test, flush=True)
     subprocess.run(['node', 'tests/' + test + '.js'], cwd=ROOT, check=True)
 
-print('Running terrain preview', flush=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terrain'], cwd=ROOT, check=True)
+# Independent Node VMs. Bound concurrency to keep geometry memory predictable.
+cases = [('ultra', 'brook', 'full', 'mill', 'yard')]
+cases += [(q, scene) for scene in ('bridge', 'falls', 'valley') for q in ('low', 'full', 'ultra')]
+cases += [('ultra', 'river', crossing, width)
+          for crossing in ('mixed', 'ford', 'bridge', 'deep') for width in ('normal', 'wide')]
+cases.append(('ultra', 'valley', 'mountain'))
+cases += [('ultra', scene) for scene in
+          ('terrain', 'canyon', 'compare', 'terraces', 'rises', 'reach', 'discovery', 'northwest')]
 
-print('Running canyon traversal', flush=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'canyon'], cwd=ROOT, check=True)
+def coverage(args):
+    print('Running', *args, flush=True)
+    subprocess.run(['node', 'tests/island-coverage.js', *args], cwd=ROOT, check=True)
 
-print('Running bridge traversal', flush=True)
-for quality in ('low', 'full', 'ultra'):
-    subprocess.run(['node', 'tests/island-coverage.js', quality, 'bridge'], cwd=ROOT, check=True)
-
-print('Running stream and hidden shelf', flush=True)
-for quality in ('low', 'full', 'ultra'):
-    subprocess.run(['node', 'tests/island-coverage.js', quality, 'falls'], cwd=ROOT, check=True)
-
-print('River crossing variants', flush=True)
-for crossing in ('mixed', 'ford', 'bridge', 'deep'):
-    for width in ('normal', 'wide'):
-        subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'river', crossing, width], cwd=ROOT, check=True)
-
-print('Valley route, ocean cutouts and lake access', flush=True)
-for quality in ('low', 'full', 'ultra'):
-    subprocess.run(['node', 'tests/island-coverage.js', quality, 'valley'], cwd=ROOT, check=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'valley', 'mountain'], cwd=ROOT, check=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'compare'], cwd=ROOT, check=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'terraces'], cwd=ROOT, check=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'rises'], cwd=ROOT, check=True)
-subprocess.run(['node', 'tests/island-coverage.js', 'ultra', 'reach'], cwd=ROOT, check=True)
-print('Discovery and northwest region routes', flush=True)
-for terrain in ('discovery', 'northwest'):
-    subprocess.run(['node', 'tests/island-coverage.js', 'ultra', terrain], cwd=ROOT, check=True)
+with ThreadPoolExecutor(max_workers=2) as pool:
+    for result in pool.map(coverage, cases):
+        pass

@@ -1010,7 +1010,7 @@ function terrainLab(asset) {
     else {rain=!rain;weather();pressed(skyBtn,rain);}
   });
   function syncWeather(){
-    rain=raining();pressed(skyBtn,rain || snowAmt>0);
+    rain=raining();pressed(skyBtn,rain || state.wx.k==="snow");
     if(seasonBtn){
       seasonBtn.textContent=SEASON_SV[season];
       seasonBtn.setAttribute('aria-label','Byt årstid, nu '+seasonBtn.textContent);
@@ -1061,6 +1061,8 @@ function terrainLab(asset) {
     held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
     if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
   }):null;
+  const liveWeather=yard?.ui && !params.has('rain');
+  if(liveWeather)state.wx.t=wxLen(state.wx.k);
   if(yard?.ui){
     const prefs=yard.rules.s;
     close=!!prefs.closeCamera;
@@ -1534,6 +1536,11 @@ function terrainLab(asset) {
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
     if(tide) tide.frame(p,q,moving,elapsed);
+    if(liveWeather){
+      const previous=state.wx.k;
+      advanceForecast(dt,true);
+      if(previous!==state.wx.k)syncWeather();
+    }
     if(yard) yard.frame(dt,wide || vista,elapsed,moving);
     if(clearing) clearing.frame(dt,wide || vista);
     dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
@@ -1685,7 +1692,7 @@ function terrainLab(asset) {
     }
     if(falls) falls.tick(p,elapsed,dt,q);
     if(crossing) crossing.reveal(p,cam,dt);
-    shower.visible=rain&&!(terraces && terraces.below(p))&&!gfxLow && !(valley && valley.cave.below(p))&&!reduced;
+    shower.visible=(liveWeather?rainAmt>.01:rain)&&!(terraces && terraces.below(p))&&!gfxLow && !(valley && valley.cave.below(p))&&!reduced;
     if(localRain && wide) shower.visible=false;
     if(shower.visible && localRain) rainFrame(dt);
     else if(shower.visible) {
