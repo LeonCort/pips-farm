@@ -117,6 +117,7 @@ function brookBedroom(craft,level,coast){
       !(level>=5&&!coast&&x>.55&&z<-.72) &&
       !((level>1||coast)&&Math.hypot(x-w+.56,z)<.54);
   }
+  const footstep=brookFootsteps(),floorSound=()=>'floorStep';
   function move(dt){
     const down=(a,b)=>Number(keys.has(a)||keys.has(b));
     let dx=down('d','arrowright')-down('a','arrowleft'),dz=down('s','arrowdown')-down('w','arrowup');
@@ -135,6 +136,7 @@ function brookBedroom(craft,level,coast){
       heading=Math.atan2(dx,dz);
     }
     if(manual||!moved)target.copy(pos);
+    footstep(dt,moved,floorSound);
     if(moved)stride+=step*4;
     bounce=moved&&!reduced?.047*Math.abs(Math.sin(stride)):0;
     for(const l of steps)l.g.rotation.x=moved&&!reduced?Math.sin(stride)*l.amp:0;

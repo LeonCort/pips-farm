@@ -288,17 +288,20 @@ function visit(n){
 }
 visit(r.active());
 const grassLeft=()=>y.nodes.filter(n=>n.site===8 && r.left(n)).length;
+assert.equal(!!lab.patch,!gfxLow);
+if(!gfxLow){
 const meadowShader={...T.ShaderLib.lambert,uniforms:{}};
 lab.patch.mesh.material.onBeforeCompile(meadowShader);
 assert.equal(meadowShader.uniforms.uWild.value,w.yard.wild);
 assert.equal(w.yard.wild.format,T.RGBAFormat,'portable growth and path texture');
 for(const term of ['meadowCrest(groot)','texture2D(uWild','uGH + .74*wild','uGPush[i]'])
   assert(meadowShader.vertexShader.includes(term),term);
+}
 const wildAt=n=>w.yard.wild.image.data[4*(128*Math.floor((n.z+16)*4)+Math.floor((n.x-16)*4))];
 const wildNodes=y.nodes.filter(n=>n.kind==='grass' && r.left(n));
 for(const n of wildNodes){
   assert(!n.obj.children.length && !n.obj.isMesh,'No separate grass props');
-  assert(wildAt(n)>200,'missing tall grass '+[n.x,n.z]);
+  if(!gfxLow)assert(wildAt(n)>200,'missing tall grass '+[n.x,n.z]);
 }
 function tentRoots(){
   lab.patch.frame(p,p,0,false);
@@ -310,14 +313,18 @@ function tentRoots(){
   }
   return roots;
 }
-assert(tentRoots()>25,'blade roots inside the future house footprint');
+if(gfxLow)assert.equal(y.tufts.count,wildNodes.length);
+else assert(tentRoots()>25,'blade roots inside the future house footprint');
 const beforeHold=grassLeft();
 y.hold(true);
 for(let i=0;i<80;i++)y.frame(.05,false,0);
 y.hold(false);y.frame(2,false,0);
 assert(beforeHold-grassLeft()>=2,'hold clears nearby targets');
+if(gfxLow)assert.equal(y.tufts.count,wildNodes.filter(n=>r.left(n)).length);
+else {
 assert(wildNodes.some(n=>!r.left(n)&&wildAt(n)===0),'sickle restores meadow height');
 assert(wildNodes.some(n=>r.left(n)&&wildAt(n)>200),'distant grass stays tall');
+}
 const afterRelease=grassLeft();
 y.frame(2,false,0);y.frame(2,false,0);
 assert.equal(grassLeft(),afterRelease,'release ends repeat');
@@ -329,6 +336,24 @@ for(let i=0;i<600 && r.active();i++){
     assert(y.perform('deposit'));continue;
   }
   const j=r.active();
+  if(r.outing()){
+    assert(!y.delivery && !r.ready());
+    const goal=y.outingGoal;
+    assert(goal?.trail && goal.job!=='build',goal?.label);
+    visit(goal);
+    assert.equal(y.current.job,goal.job);
+    y.hold(true);y.frame(1.2,false,0);y.frame(3,false,0);y.hold(false);
+    assert(!r.outing() && !s.crate && !s.work,'fresh activity before delivery');
+    continue;
+  }
+  if(r.shipment()){
+    const leg=r.shipment();
+    visit(y.delivery);
+    assert.equal(y.current.job,leg,j.label);
+    assert(!m.support.blocked(p,p.x,p.z),'blocked delivery '+j.label);
+    y.act();y.frame(1.2,false,0);
+    assert.equal(r.shipment(),leg==='fetch'?'unload':null,j.label);continue;
+  }
   if(r.ready()){
     visit(y.current?.job==='build'?y.current:j);
     if(y.current?.job!=='build'){visit(j);}
@@ -356,21 +381,44 @@ for(let i=0;i<600 && r.active();i++){
       y.frame(.18,false,0);
       assert(boards[0].scale.x>boards[3].scale.x,'boards arrive in order');
     }
-    y.frame(2,false,0);
+    if(j.i===3 && stroke===13){
+      const a=y.placing.find(a=>a.seed);
+      assert(a);
+      y.frame(.24,false,0);
+      assert(a.geo.drawRange.count>0 && a.geo.drawRange.count<a.geo.attributes.position.count);
+    }
+    if(j.i===1 && stroke===1)assert.equal(y.bench.userData.built,4);
+    if(j.i===1 && stroke===2)assert.equal(y.bench.userData.built,7);
+    if(j.i===3 && stroke===13){
+      const a=y.placing.find(a=>a.seed);
+      assert.equal(a.geo.drawRange.count,a.ends[0]);
+      for(let k=1;k<6;k++){
+        y.frame(.36,false,0);
+        assert.equal(a.geo.drawRange.count,a.ends[k],'one mound then one seed');
+      }
+      y.frame(.16,false,0);
+      assert.deepEqual(a.geo.attributes.position.array,a.original,'settled seed positions');
+    }
+    if(j.i===3 && stroke===18){
+      assert(!y.garden.visible && y.placing.some(a=>a.cue==='water'));
+      y.frame(2,false,0);
+      assert(y.garden.visible);
+    }
+    y.frame(4,false,0);
     assert(!y.placing.length,'finished pieces settle');
     assert(p.distanceTo(beforeBuild)<.001,'Pip jumped at '+j.label);
   }else{
-    const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(b.site===j.i)-Number(a.site===j.i));
+    const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(r.onSite(b,j))-Number(r.onSite(a,j)));
     if(!options.length && r.load() && s.storage){assert(y.perform('deposit'));continue;}
     const n=options[0];assert(n,'no resource for '+j.label);
     if(!s.pitched){
       visit(n);assert.equal(y.current?.site,8);y.act();y.frame(1.2,false,0);
-    }else assert(y.perform('clear',n));
+    }else {assert(y.perform('clear',n));if(n.tree)y.frame(1.1,false,0);}
   }
   assert(r.load()<=r.limit());
 }
 visit({x:27.79,z:2.6});
-assert.equal(tentRoots(),0,'no tall grass under the finished house');
+if(!gfxLow)assert.equal(tentRoots(),0,'no tall grass under the finished house');
 assert.equal(s.stage,8);
 assert(s.links.campWalk&&s.links.fieldWalk);
 const dayBeforeVisit=s.day,energyBeforeVisit=s.energy;
@@ -427,8 +475,23 @@ function useAt(x,z,job){
   visit({x,z});
   assert.equal(y.current?.job,job,[x,z,y.current?.label].join(' '));
   assert(y.current.near);
-  y.act();y.frame(2.2,false,0);
+  y.act();y.frame(1.2,false,0);
+  const deck=y.placing.find(a=>a.planks);
+  if(deck){
+    assert.equal(deck.groups,deck.ends.length);
+    for(let i=0;i<deck.groups;i++){
+      assert.equal(deck.geo.drawRange.count,deck.ends[i],'one board at a time');
+      y.frame(i?.36:.4,false,0);
+    }
+    assert.deepEqual(deck.geo.attributes.position.array,deck.original);
+  }
+  y.frame(4,false,0);
 }
+// The route may already have earned coins and caught a fish. Isolate
+// the market arithmetic below from these independently verified rewards.
+restAtHome();
+if(s.market.bag.some(Boolean))useAt(29.25,28.26,'sell');
+const earned=s.market.coins,priorGrain=s.grain||0;
 useAt(28.93,12.1,'lake');
 assert.equal(s.market.bag[4],1);
 assert.equal(campInventory(s).carry.fish,1);
@@ -450,18 +513,18 @@ assert.equal(ISL.stride.packFill,0);
 assert.equal(r.load(),0);assert.equal(campInventory(s).stored.fish,1);
 assert.equal(INV.fishWest.textContent,'1','deposits preserve total');
 assert.equal(y.store.piles.fish[0].count,1);
-useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);assert.equal(INV.fishWest.textContent,'0');assert.equal(INV.coin.textContent,'4');assert.equal(y.store.piles.fish[0].count,0);
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,earned+4);assert.equal(INV.fishWest.textContent,'0');assert.equal(INV.coin.textContent,String(earned+4));assert.equal(y.store.piles.fish[0].count,0);
 for(const [x,z] of [[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9]])useAt(x,z,'collect');
-useAt(29.25,28.26,'sell');assert.equal(s.market.coins,16);
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,earned+16);
 const shorePlan=islandShorePlan(w.retreat);
 for(let i=0;i<60 && s.shore.level<3;i++){
   const n=shorePlan.jobs(s.shore,s.day)[0];useAt(n.x,n.z,n.job);
 }
-assert.equal(s.shore.level,3);assert.equal(s.market.coins,0);
+assert.equal(s.shore.level,3);assert.equal(s.market.coins,earned);
 useAt(...w.retreat.point(7.5,-.56),'fish');
 assert.equal(s.shore.caught,s.day);
 useAt(35,-14,'grain');useAt(41,-12.5,'egg');useAt(27,-12,'honey');
-assert.equal(s.market.coins,5);
+assert.equal(s.market.coins,earned+5);
 useAt(29.6,2.6,'colour');assert.equal(s.colour,1);
 assert.equal(r.limit(),20);
 restAtHome();assert(y.perform('harvest'));
@@ -471,7 +534,7 @@ const beforeVisit=s.market.coins;
 useAt(38,7.1,'visitor');assert.equal(s.market.coins,beforeVisit+4);
 restAtHome();assert(y.perform('harvest'));
 useAt(35,-14,'grain');useAt(32.92,-2,'soup');assert.equal(s.market.coins,beforeVisit+10);
-assert.equal(s.cooked,s.day);assert.equal(s.grain,0);
+assert.equal(s.cooked,s.day);assert.equal(s.grain,priorGrain);
 if(r.load())assert(y.perform('deposit'));
 assert.equal(y.village.homes.length,5);
 const coins=s.market.coins,energy=s.energy;
@@ -490,6 +553,19 @@ for(const h of y.village.homes){
 }
 assert.equal(s.energy,energy);assert.equal(s.market.coins,coins+60);
 assert.equal(r.load()+s.crop+s.grain+s.market.bag.reduce((a,b)=>a+b),0);
+s.energy=120;
+const looseTwig=y.nodes.find(n=>n.kind==='twig' && r.eligible(n));
+assert(looseTwig);
+s.wood+=r.limit()-1;s.pack.wood=r.limit()-1;
+const beforeWood=s.wood;
+assert(y.perform('clear',looseTwig));
+assert.equal(r.load(),0);assert.equal(s.wood,beforeWood+1);
+s.energy=23;y.frame(.02,false,0);
+assert(y.fatigue.drops[0].visible && !y.fatigue.rest.visible);
+s.energy=7;y.frame(.02,false,0);
+assert(y.fatigue.rest.visible);
+s.energy=120;y.frame(.02,false,0);
+assert(!y.fatigue.rest.visible && !y.fatigue.drops.some(d=>d.visible));
 audit();
 console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `

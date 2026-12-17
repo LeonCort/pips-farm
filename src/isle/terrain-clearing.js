@@ -178,7 +178,12 @@ function brookResourceKit(){
       add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),color,kind);
     }
     build(add,oval,limb);
-    islandMix(parts,'wood',root);
+    const mesh=islandMix(parts,'wood',root);
+    // Keep component boundaries in the merged draw for staged construction.
+    if(parts.length>1){
+      let end=0;
+      mesh.geometry.userData.ends=parts.map(g=>end+=(g.index||g.attributes.position).count);
+    }
     return root;
   }
   const v=(x,y,z)=>new T.Vector3(x,y,z);

@@ -188,3 +188,9 @@ body.atHome .brookBedtime{display:block;pointer-events:auto;touch-action:none}
 .brookRequests button:disabled{background:#d6e8b3}
 .brookRequests span{display:inline-flex;align-items:center;gap:3px}
 .brookRequests img{width:26px;height:26px}
+.brookUI .brookCourier.packed{gap:6px;padding:5px 11px;background:#ffe5a0;border:3px solid #9a3e21}
+.brookCourier.packed b{font-size:16px;color:#882c18}
+@media(prefers-reduced-motion:no-preference){
+  .brookCourier.packed{animation:packNudge .55s ease-in-out 2}
+  @keyframes packNudge{50%{transform:translateY(-5px)}}
+}
