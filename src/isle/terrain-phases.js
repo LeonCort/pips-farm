@@ -200,7 +200,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
     const {bunch}=houseKit(add,oval);
     for(const a of [-1,1])bunch(a*1.35,.2,.53,5,.12);
   }),sites[10].x,sites[10].z);
-  return block=>{
+  const update=block=>{
     if(!study){
       const built=trackProgress(s);
       trails.forEach((pieces,i)=>pieces.forEach((g,k)=>g.visible=k<built[i+1]));
@@ -229,6 +229,8 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
       for(let k=0;k<=count;k++)block(x+(u-x)*k/count,z+(v-z)*k/count,.235);
     }
   };
+  update.pieces=[...models.flat(),...trails.flat()];
+  return update;
 }
 
 // A worn approach from the kitchen gate to the west edge of the first plot.

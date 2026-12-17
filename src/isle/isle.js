@@ -578,13 +578,16 @@ function bridgeMesh(A) {
 }
 /* a bridge grows as it is paid for (Leon, 2026-11-25): every piece handed over lays its share of the planks, from the
    near shore outward, so a big price shows progress; the last piece finishes it and puts up the rails */
+function plankSettle(t, extra=.15) {
+  return t<.7 ? t/.7*(1+extra) : 1+extra*(1-t)/.3;
+}
 function bridgePart(s, dt) {
   const A = s.A, c = signCost(s); let tot = 0, paid = 0; KINDS.concat(['coin']).forEach((t) => { tot += c[t] || 0; paid += Math.min(c[t] || 0, paidN(s, t)); });
   if (!paid && !A.pre) return;
   if (!A.pre) { A.pre = bridgeMesh(A); A.pre.planks.forEach((m) => { m.visible = false; }); A.pre.rails.visible = false; A.preK = 0; }
   const P = A.pre.planks, want = Math.min(P.length - 1, Math.floor(P.length * paid / Math.max(1, tot)));
   for (; A.preK < want; A.preK++) { const m = P[A.preK]; m.visible = true; m.scale.setScalar(0.01); m.userData.p = 0.001; if (dt) { const w = A.pre.g.localToWorld(tmpV.copy(m.position)); splash(w.x, -0.2, w.z, 2); Snd.play('tock', { gain: 0.22, f: 300 + A.preK * 9 }); } else { m.userData.p = 1; m.scale.setScalar(1); } }
-  P.forEach((m) => { if (m.userData.p > 0 && m.userData.p < 1) { m.userData.p = Math.min(1, m.userData.p + (dt || 1) * 5); m.scale.setScalar(m.userData.p < 0.7 ? m.userData.p / 0.7 * 1.15 : 1.15 - (m.userData.p - 0.7) / 0.3 * 0.15); } });
+  P.forEach((m) => { if (m.userData.p > 0 && m.userData.p < 1) { m.userData.p = Math.min(1, m.userData.p + (dt || 1) * 5); m.scale.setScalar(plankSettle(m.userData.p)); } });
 }
 function bridgeBuild(A, now) {
   const b = A.pre || bridgeMesh(A), k0 = A.pre ? A.preK : 0; A.pre = null;
@@ -596,7 +599,7 @@ function bridgeStep(dt) {
   const B = building; if (!B) return;
   B.t += dt; const n = B.b.planks.length, want = Math.min(n, Math.floor(B.t / 0.09));
   for (; B.k < want; B.k++) { const m = B.b.planks[B.k]; m.visible = true; m.scale.setScalar(0.01); m.userData.p = 0.001; const w = B.b.g.localToWorld(tmpV.copy(m.position)); if (B.k % 2 === 0) { splash(w.x, -0.2, w.z, 3); Snd.play('tock', { gain: 0.3, f: 300 + B.k * 9 }); } }
-  B.b.planks.forEach((m) => { if (m.userData.p > 0 && m.userData.p < 1) { m.userData.p = Math.min(1, m.userData.p + dt * 5); m.scale.setScalar(m.userData.p < 0.7 ? m.userData.p / 0.7 * 1.15 : 1.15 - (m.userData.p - 0.7) / 0.3 * 0.15); } });
+  B.b.planks.forEach((m) => { if (m.userData.p > 0 && m.userData.p < 1) { m.userData.p = Math.min(1, m.userData.p + dt * 5); m.scale.setScalar(plankSettle(m.userData.p)); } });
   if (B.k >= n && B.t > n * 0.09 + 0.4 - (B.t0 || 0)) {
     B.b.rails.visible = true; building = null; areaMark(B.A); state.isle.areas[B.A.id] = 1;
     pop([B.A.bridge.x1, B.A.bridge.z1]); Snd.play('success', { gain: 0.5 }); Snd.play('sparkle', { gain: 0.4 }); isleSigns(); save();
@@ -610,7 +613,7 @@ function shortStep(dt) {
       S.m = bridgeMesh(S); S.m.planks.forEach((m) => { m.visible = false; }); S.m.rails.visible = false; S.t = -0.6; S.k = 0; Snd.play('whoosh', { gain: 0.4 }); }
     S.t += dt; const P = S.m.planks, want = Math.min(P.length, Math.floor(S.t / 0.09));
     for (; S.k < want; S.k++) { const m = P[S.k]; m.visible = true; m.scale.setScalar(0.01); m.userData.p = 0.001; const w = S.m.g.localToWorld(tmpV.copy(m.position)); if (S.k % 2 === 0) { splash(w.x, -0.2, w.z, 3); Snd.play('tock', { gain: 0.3, f: 300 + S.k * 9 }); } }
-    P.forEach((m) => { if (m.userData.p > 0 && m.userData.p < 1) { m.userData.p = Math.min(1, m.userData.p + dt * 5); m.scale.setScalar(m.userData.p < 0.7 ? m.userData.p / 0.7 * 1.15 : 1.15 - (m.userData.p - 0.7) / 0.3 * 0.15); } });
+    P.forEach((m) => { if (m.userData.p > 0 && m.userData.p < 1) { m.userData.p = Math.min(1, m.userData.p + dt * 5); m.scale.setScalar(plankSettle(m.userData.p)); } });
     if (S.k >= P.length && S.t > P.length * 0.09 + 0.4) { S.m.rails.visible = true; S.on = 1; state.isle.short[S.id] = 1; pop([b.x1, b.z1]); pop([b.x0, b.z0]); Snd.play('success', { gain: 0.5 }); Snd.play('sparkle', { gain: 0.4 }); save(); } }
 }
 
