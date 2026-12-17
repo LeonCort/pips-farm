@@ -150,6 +150,7 @@ terrain-phases.js
 terrain-home-study.js
 terrain-beach-house.js
 terrain-shore.js
+terrain-inventory.js
 terrain-trade.js
 terrain-camp.js
 terrain-northwest.js

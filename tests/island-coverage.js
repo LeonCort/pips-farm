@@ -13,7 +13,9 @@ function element() {
     width: 512,
     clientWidth: 1024, clientHeight: 768,
     height: 512,
-    style: {},
+    style: {setProperty(k,v){this[k]=v;}},
+    offsetWidth: 140,offsetHeight: 54,open:false,
+    showModal(){this.open=true;},close(){this.open=false;},
     dataset: {},
     children: [],
     appendChild(i) {
@@ -327,7 +329,15 @@ function useAt(x,z,job){
 }
 useAt(28.93,12.1,'lake');
 assert.equal(s.market.bag[4],1);
-useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);
+assert.equal(campInventory(s).carry.fish,1);
+assert.equal(y.store.piles.fish[0].count,0);
+visit({x:35.5,z:3.45});
+y.ui.bag.onclick();
+assert(y.ui.dialog.open && !y.ui.deposit.hidden);
+y.ui.deposit.onclick();y.ui.toggle();
+assert.equal(r.load(),0);assert.equal(campInventory(s).stored.fish,1);
+assert.equal(y.store.piles.fish[0].count,1);
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);assert.equal(y.store.piles.fish[0].count,0);
 for(const [x,z] of [[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9]])useAt(x,z,'collect');
 useAt(29.25,28.26,'sell');assert.equal(s.market.coins,16);
 const shorePlan=islandShorePlan(w.retreat);

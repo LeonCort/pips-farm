@@ -1,8 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('fs');
 const location={search:''},GS=4,hash=(x,y)=>Math.abs(Math.sin(x*13+y*23))%1;
-const [yard,rules,shore,homeLevel]=Function('location','GS','hash',
- ['yard','housing','phases','camp','shore'].map(k=>fs.readFileSync('src/isle/terrain-'+k+'.js','utf8')).join('\n')+
- '\nreturn [brookYardPlan,brookCampRules,islandShorePlan,homeLevel]')(location,GS,hash);
+const [yard,rules,shore,homeLevel,inventory]=Function('location','GS','hash',
+ ['yard','housing','phases','camp','shore','inventory'].map(k=>fs.readFileSync('src/isle/terrain-'+k+'.js','utf8')).join('\n')+
+ '\nreturn [brookYardPlan,brookCampRules,islandShorePlan,homeLevel,campInventory]')(location,GS,hash);
 let r=rules(yard()),s=r.s;
 const visited=new Set();
 for(let i=0;i<800 && r.active();i++){
@@ -29,6 +29,22 @@ for(const k of ['wood','stone']){
  const cost=r.jobs.reduce((t,j)=>t+(j[k]||0),0);
  assert(supply>=cost,'Insufficient '+k+' for all building projects');
 }
+// Legacy saves tracked the amount of carried forage but omitted its breakdown.
+const legacy=JSON.parse(JSON.stringify(s));
+delete legacy.carriedFinds;
+legacy.pack={wood:2,stone:1,crop:0,goods:3};
+legacy.market.bag=[2,2,1,0,1];
+const migrated=rules(yard(),legacy);
+const split=inventory(legacy);
+assert.equal(Object.values(split.carry).reduce((a,b)=>a+b),migrated.load());
+assert.equal(split.stored.wood,legacy.wood-2);
+assert.equal(split.carry.mushroom,2);
+assert.equal(split.stored.berries,1);
+assert(migrated.doWork('deposit'));
+assert.equal(migrated.load(),0);
+assert.deepEqual(legacy.market.bag,[2,2,1,0,1]);
+assert.equal(inventory(legacy).stored.wood,legacy.wood);
+assert.equal(inventory(legacy).stored.berries,2);
 const a=shore({point:(x,z)=>[x,z]});
 for(let i=0;i<60&&s.shore.level<3;i++)a.finish(s.shore,a.jobs(s.shore,s.day)[0],s.day);
 assert.equal(s.shore.level,3);

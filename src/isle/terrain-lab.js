@@ -1278,6 +1278,7 @@ function terrainLab(asset) {
   function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
+    if(yard?.ui?.dialog.open===true)return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
       if(e.type==='pointerdown' || (e.type==='pointermove' && e.buttons)){
@@ -1350,6 +1351,8 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(yard?.ui && k==='b' && e.type==='keydown' && !e.repeat){yard.ui.toggle();e.preventDefault();return;}
+    if(yard?.ui?.dialog.open===true)return;
     if(yard?.planning){
       if(e.type==='keydown' && (!e.repeat || k!=='e')) yard.planKey(k);
       e.preventDefault();return;
@@ -1448,6 +1451,7 @@ function terrainLab(asset) {
     return meadow.edge(x,z)<-2 && y>1.91 ? y : NaN;
   };
   function tick(dt) {
+    if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
     if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
@@ -1644,6 +1648,10 @@ function terrainLab(asset) {
         drops[i+3]=x-.04; drops[i+4]=y+.28; drops[i+5]=z;
       }
       showerGeo.attributes.position.needsUpdate=true;
+    }
+    if(yard?.ui){
+      cam.updateMatrixWorld();
+      yard.ui.project(wide||vista||placing);
     }
     drawLab();
     if(atmosphere){

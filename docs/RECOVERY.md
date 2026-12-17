@@ -42,3 +42,9 @@ West Bay is the default home site. The same address grows in this order.
 Use layout=bay&homeLevel=1 through 7 in practice for a walkable comparison. The preview keeps the surrounding farm in place. The normal route builds it in stages. The north path leads to grain, hens, hives, potting and the handcart. The gate, cottage trim and trading stall complete the home phase and unlock the cove. Existing saves with shore activity retain that access. The phase plan uses fixed sites. Optional free plot placement is experimental and has no guarantee of matching those sites.
 
 Add phase=1, phase=2, phase=3 or phase=4 to the practice URL to test from the first cottage build, north path, rear kitchen or cove. These presets give supplies and clear prior footprints. Grain grows back on sleep. Feed hens with grain for three coins, collect honey for two, or trade carrots for blooms or four coins at the stall. The handcart raises the pack limit from 12 to 20. The atlas remains schematic. The yard test measures actual terrain, checks each structure and floods the completed layout from the front door using the movement rules.
+
+## West Bay inventory and site banners
+
+Use the practice URL with phase=3&spot=storage for a mixed yard and six items to deposit. B or the backpack opens the inventory. The three-dot menu offers other nearby actions. Camp totals include carried resources. Subtract the carried quantities once for the physical stacks. Grain goes directly to the yard and coins remain spendable from the wallet. The stack heights are scaled and capped, while the labels report exact quantities.
+
+The original island deck and instanced piles are cloned for West Bay. The crop and forage bins have separate meshes. Old saves only recorded the aggregate number of carried finds, so the first import allocates those in market order while preserving totals and resale value. Practice never writes a save.

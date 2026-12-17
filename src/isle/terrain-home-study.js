@@ -18,7 +18,7 @@ function homeStudy(params){
     return y+fade*landing*(1-smooth(8.65,10.35,v))*(level-y);
   }
   const bare=(u,v)=>u>x-(bay?4.1:3.3) && u<x+2.42 && v> -1.7 && v<4.26 ||
-    Math.abs(u-38)<2.2 && Math.abs(v+1)<1.76 || Math.abs(u-35.5)<1.35 && Math.abs(v-1.5)<1.1;
+    Math.abs(u-38)<2.2 && Math.abs(v+1)<1.76 || Math.abs(u-35.5)<1.57 && Math.abs(v-1.92)<1.38;
   return {mode,preview,bay,x,garden,spots,spawn,bank,grade,bare};
 }
 
@@ -43,11 +43,13 @@ function walkHomeStudy(scene,m,blocks,home){
     const g=new T.Group();propTent(g,big?1.42:1.04,.87,big?2:1.5,big);
     furnishTent(g,craft,big);return place(g,x,.5);
   });
-  for(const [u,v,w,d] of [[38,-.4,2.7,1.8],[35.5,1.5,1,.71],[42,-8,3.4,2.7],[41,-14,3.4,2.8],[34.5,-3,1.6,1],[38,6,2.4,1.4],[23.4,-13,2.6,1.6],[27,-13,1.9,1.5]])solid(u,v,w,d);
+  for(const [u,v,w,d] of [[38,-.4,2.7,1.8],[35.5,1.75,2.4,1.85],[42,-8,3.4,2.7],[41,-14,3.4,2.8],[34.5,-3,1.6,1],[38,6,2.4,1.4],[23.4,-13,2.6,1.6],[27,-13,1.9,1.5]])solid(u,v,w,d);
   const props=brookYardProps(place,craft,[[35,-8.5],[42,-8],[38,.15]]);
   props.crops[0].visible=false;props.rails.forEach((g,i)=>g.visible=i===0);
   const fire=place(new T.Group(),32,5.5);propFire(fire);blocks.push([32,5.5,.57]);
-  place(campChest(craft),35.5,1.5);
+  const stock=brookStore(craft);
+  stock.update({wood:37,stone:19,berries:4,glass:2,crop:6,grain:4,mushroom:2,shell:3,fish:2},18);
+  place(stock.g,35.5,1.5);
   place(benchShelter(craft),38,.15);
   for(const [u,v,size] of [[18,-10.7,2.3],[19.4,-10.6,1.65],[24,-10.2,1.8],[29,-8,2.2],[40,3,1.7],[42,4,2.5],[30.5,7.7,1.2]]){
     const g=place(sapling(),u,v);g.scale.setScalar(size);

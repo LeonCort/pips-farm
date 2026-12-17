@@ -188,20 +188,6 @@ function homePart(id,k,add,oval,origin,at){
 }
 
 // Outdoor furniture uses the same dimensions in play and in the site study.
-function campChest(craft){
-  return craft((add,oval)=>{
-    const {board:b,ring,umber,oak}=houseKit(add,oval);
-    for(let i=0;i<4;i++)b(0,.09+.16*i,0,1,.153,.71,i%2?oak:'#ab7243','driftwood');
-    for(let i=-2;i<=2;i++)b(0,.73-i*i*.015,i*.154,1.1,.12,.15,'#d99d57','driftwood');
-    for(const a of [-1,1]){
-      b(.36*a,.39,0,.074,.77,.82,'#425052','metal');
-      for(const h of [.14,.59])oval(.36*a,h,.414,.022,.022,.015,'#efbb63','brass');
-      b(0,.06,.36*a,1.09,.09,.08,umber);
-    }
-    b(0,.61,.41,.16,.22,.05,'#e3ac48','brass');
-    ring(0,.54,.456,.063,.017,umber,'metal');
-  });
-}
 function benchShelter(craft){
   return craft((add,oval)=>{
     const {board:b,lantern,cream,oak,umber}=houseKit(add,oval);

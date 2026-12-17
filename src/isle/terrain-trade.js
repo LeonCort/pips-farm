@@ -20,7 +20,7 @@ function brookTrade(scene,m,rules,place,craft,model){
     oval(0,.075,0,.08,.063,.08,'#fff5cd','clay');
   });
   scene.add(float);
-  const crates=place(campChest(craft),35.5,1.5);
+  const store=brookStore(craft);place(store.g,35.5,1.5);
   const gifts=[0,1].map(i=>place(craft((add,oval)=>{
     add(box(.085,1,.085).translate(0,.5,0),i?'#854431':'#679437','wood');
     if(i)add(box(.34,.43,.34).translate(0,1,0),'#ffd980','glass');
@@ -73,7 +73,8 @@ function brookTrade(scene,m,rules,place,craft,model){
     function offer(job,x,z,icon,label,props={}){
       extras.push({job,x,z,icon,label,tool:'hand',duration:.87,effort:1,...props});
     }
-    crates.visible=s.storage;
+    store.g.visible=s.storage;
+    if(s.storage)store.update(campInventory(s).stored,market.coins);
     gifts.forEach((g,i)=>g.visible=market.gifts>i);
     const count=s.stage>=8?9:s.stage===7?s.work:0;
     m.world.yard.dock.length=.96*Math.floor(count/3);
@@ -121,7 +122,7 @@ function brookTrade(scene,m,rules,place,craft,model){
     if(!extras.includes(n)||s.energy<n.effort)return false;
     s.energy-=n.effort;
     if(n.job==='collect'||n.job==='lake'||n.job==='fish'){
-      s.pack.goods++;market.bag[n.type??4]++;
+      s.pack.goods++;s.carriedFinds[n.type??4]++;market.bag[n.type??4]++;
       if(n.job==='collect')market.dates[n.key]=s.day+(n.type===3?4:2);
       if(n.job==='lake')market.lake=s.day;
     }
@@ -137,7 +138,7 @@ function brookTrade(scene,m,rules,place,craft,model){
     }
     if(n.job==='sell'){
       market.coins+=market.bag.reduce((sum,q,i)=>sum+q*prices[i],0);
-      market.bag.fill(0);s.pack.goods=0;
+      market.bag.fill(0);s.pack.goods=0;s.carriedFinds.fill(0);
     }
     if(n.job==='gift')market.coins-=[6,14][market.gifts++];
     if(['salvage','construct','fish'].includes(n.job)){
@@ -145,5 +146,5 @@ function brookTrade(scene,m,rules,place,craft,model){
     }
     return true;
   }
-  return {sync,finish,get extras(){return extras;}};
+  return {sync,finish,store,shore,get extras(){return extras;}};
 }
