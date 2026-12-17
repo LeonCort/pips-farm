@@ -116,18 +116,24 @@ function sway() {
   for (let i = 0; i < tufts.length; i++) { const t = tufts[i], a = g * 0.22 + Math.sin(time * 2.6 - (t.x * wx + t.z * wz) * 0.55) * (0.02 + g * 0.13); t.g.rotation.z = -a * wx; t.g.rotation.x = a * wz; }
   for (let i = 0; i < beds.length; i++) { const ch = beds[i].plants.children; for (let j = 0; j < ch.length; j++) { const m = ch[j], a = g * 0.1 + Math.sin(time * 3.1 + i + j * 0.7) * (0.015 + g * 0.09); m.rotation.z = (m.userData.rz || 0) - a * wx; m.rotation.x = (m.userData.rx || 0) + a * wz; } }
 }
-function weatherStep(dt) {
-  const wx = state.wx, out = !inHouse;
+// Advance the forecast independently of the scene that renders it.
+function advanceForecast(dt, quiet = false) {
+  const wx = state.wx;
   /* the season can turn rain to snow and back */
   if (season === 'winter' && raining()) wxSet('snow', wx.t, true); else if (season !== 'winter' && wx.k === 'snow') wxSet('rain', wx.t, true);
   wx.t -= dt; wx.rain = raining() ? wx.t : 0; wx.next = raining() ? 999 : wx.t;
-  if (wx.t <= 0) { const nx = wx.nx; delete wx.nx; wxSet(nx || wxPick()); }
+  if (wx.t <= 0) { const nx = wx.nx; delete wx.nx; wxSet(nx || wxPick(), null, quiet); }
   const k = wx.k;
   rainAmt += ((k === 'heavy' ? 1 : k === 'rain' ? 0.55 : 0) - rainAmt) * Math.min(1, dt * 0.5);
   snowAmt += ((k === 'snow' ? 1 : 0) - snowAmt) * Math.min(1, dt * 0.3);
   mistAmt += ((k === 'mist' ? 1 : 0) - mistAmt) * Math.min(1, dt * 0.25);
   if (!(windAmt >= 0)) windAmt = 0.12; if (!isFinite(wxAng)) wxAng = 0; /* a weather kind without a wind value, or no direction yet, must not turn the wind (and with it the 3D grass) into NaN */
   windAmt += ((WX_WIND[k] == null ? 0.12 : WX_WIND[k]) - windAmt) * Math.min(1, dt * 0.35);
+}
+function weatherStep(dt) {
+  const wx = state.wx, out = !inHouse;
+  advanceForecast(dt);
+  const k = wx.k;
   weatherWind(dt,wx,time);
   if (!reduced && out) sway();
   gustStep(dt, windAmt > 0.45 && out && !reduced && !raining());

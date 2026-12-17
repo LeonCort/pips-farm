@@ -236,6 +236,13 @@ lab.home();
 const audit=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 audit();
 assert.equal(M2.mode.name,'West Bay');
+state.wx.t=0;state.wx.nx='rain';lab.tick(.02);
+assert(raining() && rainAmt>0 && rainAmt<1,'gradual weather');
+previewWeather('clear',true);
+assert(PIP2.refs.pack.group.visible,'wear backpack');
+const energyBeforeNight=s.energy;
+s.energy=0;y.frame(.02,false,0);assert(dayFrac()>.68 && isNight);
+s.energy=energyBeforeNight;y.frame(.02,false,0);
 assert(M2P.rows.again.b.hidden && M2P.rows.pay.b.hidden);
 const pausedPosition=p.clone(),pausedEnergy=s.energy;
 m2Open();assert(gamePaused());lab.held.add('w');lab.tick(.05);lab.held.clear();
@@ -262,6 +269,16 @@ assert(!sky.material.fragmentShader.includes('flat layer'));
 function visit(n){
   p.set(n.x,m.field.at(n.x,n.z),n.z);lab.goal.copy(p);y.frame(.05,false,0);
 }
+visit(r.active());
+const grassLeft=()=>y.nodes.filter(n=>n.site===8 && r.left(n)).length;
+const beforeHold=grassLeft();
+y.hold(true);
+for(let i=0;i<80;i++)y.frame(.05,false,0);
+y.hold(false);y.frame(2,false,0);
+assert(beforeHold-grassLeft()>=2,'hold clears nearby targets');
+const afterRelease=grassLeft();
+y.frame(2,false,0);y.frame(2,false,0);
+assert.equal(grassLeft(),afterRelease,'release ends repeat');
 for(let i=0;i<600 && r.active();i++){
   if(s.energy<7 && s.stage){
     y.sleep.onclick();y.frame(2,false,0);continue;
@@ -274,10 +291,17 @@ for(let i=0;i<600 && r.active();i++){
     visit(y.current?.job==='build'?y.current:j);
     if(y.current?.job!=='build'){visit(j);}
     assert.equal(y.current?.job,'build',j.label);
+    if(y.current.edge){
+      visit(y.current);
+      assert(!m.support.blocked(p,p.x,p.z),'blocked work spot '+j.label+' '+p.x+','+p.z);
+      assert(Math.hypot(j.x-p.x,j.z-p.z)>.5,'inside '+j.label);
+    }
     const beforeBuild=p.clone();
     if(j.i===8 && y.current.edge){
       visit(j);assert(!y.current.near);
+      assert.equal(y.action.style.display,'none');
       y.act();assert.equal(s.pitched,false);
+      y.ui.cue.onclick();
       for(let k=0;k<65;k++)lab.tick(.02);
       assert(y.current.near && p.z>j.z+1.32,'walk to tent apron');
       beforeBuild.copy(p);
@@ -351,10 +375,19 @@ assert.equal(s.market.bag[4],1);
 assert.equal(campInventory(s).carry.fish,1);
 assert.equal(INV.fishWest.textContent,'1');
 assert.equal(y.store.piles.fish[0].count,0);
+const beforeSend=s.energy;
+y.ui.courier.onclick();
+assert.equal(r.load(),0);assert.equal(s.energy,beforeSend);
+assert.equal(y.store.piles.fish[0].count,1);
+assert(y.ui.courier.hidden);
+y.ui.courier.onclick();assert.equal(s.market.bag[4],1);
+s.pack.wood=1;s.wood++;y.frame(.02,false,0);
 visit({x:35.5,z:3.45});
 y.ui.bag.onclick();
 assert(y.ui.dialog.open && !y.ui.deposit.hidden);
+assert.equal(r.load(),1);
 y.ui.deposit.onclick();y.ui.toggle();
+assert.equal(ISL.stride.packFill,0);
 assert.equal(r.load(),0);assert.equal(campInventory(s).stored.fish,1);
 assert.equal(INV.fishWest.textContent,'1','deposits preserve total');
 assert.equal(y.store.piles.fish[0].count,1);
