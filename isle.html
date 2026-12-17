@@ -892,7 +892,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261217200919">
+<meta name="app-ver" content="20261217203027">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -6274,7 +6274,9 @@ function strideSpring(k, d) {
     return x;
   };
 }
-function strideStep(dt, moving) {
+// Leon, Dec 17. Keep the old walk available for a side-by-side playtest.
+const stridePrevious = typeof location !== 'undefined' && new URLSearchParams(location.search).get('motion') === 'previous';
+function strideStep(dt, moving, carrying=false, building=false) {
   const r = PIP2.refs;
   if (!r || !r.p2Style) return;
   const bag = r.pack.group;
@@ -6291,6 +6293,9 @@ function strideStep(dt, moving) {
   const yaw = pip.rotation.y,
     dyaw = yaw - (r.yaw ?? yaw);
   r.yaw = yaw;
+  const travel = moving && r.lastX != null ? Math.hypot(pip.position.x-r.lastX,pip.position.z-r.lastZ) : 0;
+  r.lastX=pip.position.x;r.lastZ=pip.position.z;
+  r.contact=null;
   const blocked =
     reduced ||
     dressing ||
@@ -6311,8 +6316,10 @@ function strideStep(dt, moving) {
     if (!r.active) return;
     // Give tools, beds, rides and the rain suit the undeformed bind pose.
     r.active = false;
+    r.speed=r.bank=r.carry=0;
     pb.position.x = 0;
     r.hg.position.x = r.hg.position.z = 0;
+    r.hg.position.y=1.3;
     r.hg.rotation.set(0, 0, 0);
     r.torso.position.set(0, 0, 0);
     r.torso.rotation.set(0, 0, 0);
@@ -6332,11 +6339,15 @@ function strideStep(dt, moving) {
     return;
   }
   r.active = true;
-  stridePose(r, moving);
+  const turn = Math.max(-1, Math.min(1, (Math.atan2(Math.sin(dyaw), Math.cos(dyaw)) * 0.11) / Math.max(0.001, dt)));
+  if(stridePrevious)stridePose(r,moving);
+  else if(building){
+    // The construction pass supplies the joint angles after advancing its clock.
+    r.speed=r.bank=0;
+  }else strideRun(r,dt,moving,travel,turn,carrying);
   bag.position.copy(r.torso.position);
   bag.rotation.copy(r.torso.rotation);
-  const turn = Math.max(-1, Math.min(1, (Math.atan2(Math.sin(dyaw), Math.cos(dyaw)) * 0.11) / Math.max(0.001, dt)));
-  const step = moving ? Math.cos(22 * pipWalk - 0.44) : 0,
+  const step = stridePrevious ? (moving ? Math.cos(22 * pipWalk - 0.44) : 0) : r.speed*Math.cos(4*Math.PI*((r.cycle||0)-.13)),
     tw = r.torso.rotation.y * 8;
   dt = Math.min(0.08, dt);
   if (r.scarf) r.scarf(r.flap(tw - turn, dt), r.lift(step, dt));
@@ -6450,6 +6461,137 @@ function stridePose(r, w) {
       bend = Math.acos(Math.min(1, Math.hypot(dy, z) / 0.516)),
       aim = -Math.atan2(z, dy);
     l.bend(aim - bend, aim + bend, foot);
+  }
+}
+
+// Aim the shin and thigh at an ankle target. Keep the sole clear as the toe tips.
+function strideLeg(l,hip,z,lift,foot){
+  const clearance=.21*Math.max(0,Math.sin(foot))+.123*Math.max(0,-Math.sin(foot));
+  const dy=hip-.126-lift-clearance;
+  const bend=Math.acos(Math.min(1,Math.hypot(dy,z)/.516)),aim=-Math.atan2(z,dy);
+  l.bend(aim-bend,aim+bend,foot);
+}
+
+// Rotate the jacket about the hips, taking the shoulder sockets and head with it.
+function strideBody(r,hip,lean,twist,roll,shift,nod,look){
+  pb.position.set(shift,(hip-.64)*pb.scale.y,0);
+  pb.rotation.set(0,0,0);
+  const c=r.torso,h=r.hg;
+  c.rotation.set(lean,twist,roll);
+  c.position.set(.66*Math.sin(roll),.66*(1-Math.cos(lean)),-.66*Math.sin(lean));
+  h.position.x=-.64*Math.sin(roll);
+  h.position.z=.64*Math.sin(lean);
+  h.position.y=1.3-.64*(1-Math.cos(lean));
+  h.rotation.set(nod,look,-.4*roll);
+  for(const l of limbs){
+    l.g.rotation.x=0;
+    if(!l.arm)continue;
+    const side=-l.s;
+    l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
+      .382*Math.sin(lean)-side*.21*Math.sin(twist));
+  }
+}
+
+// Advance by ground distance, not time held. One planted foot travels backwards
+// at world speed. A short flight follows push-off before the opposite heel lands.
+function strideRun(r,dt,moving,distance,turn,carrying){
+  const speed=moving?Math.min(1,distance/Math.max(.0001,dt*3.6)):0;
+  const chase=1-Math.exp(-dt*15),slow=1-Math.exp(-dt*10);
+  r.speed=(r.speed||0)+(speed-(r.speed||0))*chase;
+  r.bank=(r.bank||0)+((moving?turn:0)-(r.bank||0))*slow;
+  r.carry=(r.carry||0)+((Number(carrying))-(r.carry||0))*chase;
+  const w=r.speed,run=p2S(.42,.95,w),carry=r.carry,bank=r.bank*w;
+  const span=1.24+.52*run,stance=.445-.185*run;
+  const old=r.cycle||0;
+  const cycle=r.cycle=(old+Math.min(distance,dt*4.4)/(span*pb.scale.y))%1;
+  if(moving && w>.06)r.contact=cycle<.5?0:1;
+  const phase=cycle*2*Math.PI,breath=Math.sin(time*2.7),stride=Math.sin(phase);
+  const bounce=Math.cos(2*phase-2*Math.PI*stance);
+  const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run)*bounce);
+  const twist=.025*breath*(1-w)+w*(.104-.052*carry)*Math.cos(phase-.22);
+  const lean=.022+w*(.088+.195*run)*(1-.68*carry)+.043*(speed-w);
+  strideBody(r,hip,lean,twist,.037*w*stride-.16*bank,
+    .014*(1-w)+.022*w*stride,-.145+.063*run+.026*w*Math.sin(phase*2-.5)+.018*breath*(1-w),
+    .092*(1-w)*Math.sin(time*1.35)+.16*bank+.16*twist);
+  for(const l of limbs){
+    if(l.arm){
+      // A soft elbow, delayed wrist and unequal trailing hands keep the pose alive.
+      const side=-l.s,drive=side*Math.cos(phase-.38),trail=run*(1-carry);
+      const swing=.21+.034*breath+.45*w*drive;
+      const back=1.18+.13*drive+.05*bounce-side*.12*bank;
+      const upper=(swing+(back-swing)*trail)*(1-carry)-.48*carry;
+      const lower=upper-(.42+side*.08)*(1-trail)-.17*trail-.33*carry;
+      l.g.rotation.z=side*(.178+.24*trail+.06*drive*w-.26*carry);
+      l.bend(upper,lower,lower+.13-.19*trail+.07*w*Math.sin(phase-.65)*side);
+      continue;
+    }
+    const f=(cycle+(l.s>0?0:.5))%1;
+    const q=Math.max(0,(f-stance)/(1-stance)),arch=Math.sin(Math.PI*q);
+    const reach=span*stance*.5;
+    // Match the horizontal velocity on both sides of touchdown.
+    const z=reach-span*f+span*q*q*(3-2*q);
+    const foot=w*arch*((.34+.23*run)*Math.cos(Math.PI*q)+.13*run);
+    const lift=w*arch*arch*(.07+.085*run);
+    strideLeg(l,hip,l.s*.042*(1-w)+w*z,lift,foot);
+  }
+}
+
+// Construction lives on the same skeleton as running. Keep the feet planted
+// while the knees take the impact. The lead shoulder carries the tool, the
+// opposite hand steadies the work or cups the remaining seeds.
+function strideWork(r,b,u,mallet,lead){
+  const kind=b.gesture,seed=kind==='seed',water=kind==='water',dig=kind==='dig';
+  const welcome=kind==='welcome',reach=seed||water||kind==='cloth'||welcome;
+  const enter=p2S(0,.14,u),exit=1-p2S(.86,1,u),weight=enter*exit;
+  // First reach starts the placement. Further beats follow actual component
+  // times, including staggered boards and the separate seed/mound pairs.
+  const elapsed=b.hit?b.time-b.impact:0;
+  const beats=b.beats||1;
+  const cursor=b.hit ? Math.min(beats,elapsed/(b.period||1.18)) : 0;
+  const cycle=b.hit ? cursor%1 : u/.36;
+  const contact=b.hit?(seed?.85:.70):1;
+  const up=b.hit?.44:.64;
+  const wind=p2S(0,up,cycle)*(1-p2S(up,contact,cycle));
+  const hit=p2S(up,contact,cycle)*(b.hit?1-p2S(contact,1,cycle):1);
+  const follow=b.hit && cursor<.26?1-p2S(0,.26,cycle):0;
+  const force=(hit+follow)*weight;
+  const sweep=beats>1?2*p2S(.35,beats-.3,cursor)-1:0;
+  const aim=welcome?.32*weight*Math.sin((u-.56)*6):weight*(reach?.29*sweep:.11*sweep);
+  const twist=aim+weight*(reach?.08:.17*wind-.10*force);
+  const lean=.022+weight*(reach?.38+.13*force-.07*wind:.24+.23*force-(dig?.34:.24)*wind);
+  const hip=.624-weight*(reach?.158+.048*force:.094+.082*force-.064*wind);
+  strideBody(r,hip,lean,twist,weight*(.032-.05*wind),.035*weight,
+    -.145+weight*(reach?.43:.29+.06*force-.12*wind),aim*1.26);
+  r.pack.group.position.copy(r.torso.position);
+  r.pack.group.rotation.copy(r.torso.rotation);
+  for(const l of limbs){
+    if(!l.arm){
+      strideLeg(l,hip,l.s*(.042-.114*weight),0,0);
+      continue;
+    }
+    const driver=l===lead,side=-l.s;
+    l.g.rotation.z=side*(.178-weight*(driver?.195:.27));
+    if(welcome){
+      const cheer=.5+.5*Math.sin(2*Math.PI*(u-.45));
+      l.g.rotation.z=side*(.178+weight*(.14+.27*cheer));
+      l.bend(-.42*weight,-.2-1.42*weight,-.12-1.56*weight);
+    }else if(driver && !reach){
+      // Rigid grip: rotate around the shoulder, flex the elbow and translate
+      // the mallet with the forearm so its handle stays inside the mitten.
+      const joint=weight*(dig?0:.18+.57*wind);
+      const angle=.21+weight*(-1.32-(dig?1.64:1.04)*wind+.37*force);
+      l.g.rotation.x=angle;
+      l.bend(joint,0,0);
+      if(!dig){
+        mallet.visible=weight>.04;
+        mallet.position.set(-.054,.192*(1-Math.cos(joint)),-.192*Math.sin(joint));
+      }
+    }else{
+      const forward=driver?(seed?.58+.23*force:water?.92:.76):dig?1.1+1.12*wind:.57;
+      const upper=.21-weight*(.21+forward);
+      const curl=.42+side*.083+weight*(driver?.56*wind-.23*force:.44-.16*force);
+      l.bend(upper,upper-curl,upper-curl+.12+.18*force);
+    }
   }
 }
 /* ---------- Pip, second pass: a smooth, merged figure ----------
@@ -25301,6 +25443,12 @@ function brookResourceKit(){
       parts.push(fac(g,color,parts.length+19));
       islandTag(parts,parts.length-1,kind);
     }
+    // Mark a complete plant as one reveal unit, even inside a mixed prop.
+    add.beginPlant=()=>parts.length;
+    add.endPlant=start=>{
+      for(let i=start;i<parts.length-1;i++)parts[i].userData.continues=true;
+      parts[parts.length-1].userData.plant=true;
+    };
     function oval(x,y,z,w,h,d,c,k,turn=0){
       add(new T.IcosahedronGeometry(1,1).scale(w,h,d).rotateY(turn).translate(x,y,z),c,k);
     }
@@ -25314,7 +25462,14 @@ function brookResourceKit(){
     // Keep component boundaries in the merged draw for staged construction.
     if(parts.length>1){
       let end=0;
-      mesh.geometry.userData.ends=parts.map(g=>end+=(g.index||g.attributes.position).count);
+      const ends=mesh.geometry.userData.ends=[];
+      let plants=0;
+      for(const part of parts){
+        end+=(part.index||part.attributes.position).count;
+        if(!part.userData.continues)ends.push(end);
+        if(part.userData.plant)plants++;
+      }
+      root.userData.grows=plants===ends.length;
     }
     return root;
   }
@@ -25792,18 +25947,22 @@ function houseKit(add,oval){
     add(new T.TorusGeometry(r,t,5,20).translate(x,y,z),c,kind);
   }
   function blossom(x,y,z,r,c){
+    const start=add.beginPlant?.();
     for(let n=0;n<5;n++){
       const a=n*Math.PI*.4;
       add(new T.IcosahedronGeometry(1,0).scale(r*.54,r*.72,r*.33).rotateZ(-a)
         .translate(x+r*.6*Math.sin(a),y+r*.6*Math.cos(a),z),c,'petal');
     }
     oval(x,y,z+r*.31,r*.41,r*.41,r*.32,'#f9b841','petal');
+    add.endPlant?.(start);
   }
   function bunch(x,y,z,n,r){
     for(let i=0;i<n;i++){
+      const start=add.beginPlant?.();
       const h=y+r*(1.1+.63*Math.sin(i*4)),u=x+(i-(n-1)/2)*r*1.72;
       oval(u,y,z,r*1.46,r*1.24,r*1.28,i%2?'#668435':'#397648','leaf');
       blossom(u,h,z+r*.77,r,['#ffe8b6','#e96655','#f29385','#fff2cf'][i%4]);
+      add.endPlant?.(start);
     }
   }
   function lantern(x,y,z,r){
@@ -26151,7 +26310,7 @@ function brookProjects(){
     ['cottage',29,.5,1.56,1.39,10,4,'🏡','Liten stuga',['Lägg grund','Res väggar','Lägg tak','Inred']],
     ['path',32.7,-4,.79,2.1,0,4,'🪨','Norrstig',['Röj','Lägg sten','Jämna ut']],
     ['grain',35,-14,2,1.8,5,1,'🌾','Spannmål',['Gräv','Kanta','Så']],
-    ['hens',41,-14,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Flytta in']],
+    ['hens',41,-14,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Kläck äggen']],
     ['bees',27,-13,1.44,1.35,5,1,'🐝','Bigård',['Plantera','Bygg kupa','Sätt tak']],
     ['shed',23.4,-13,1.45,1.24,6,2,'🪴','Planteringsbod',['Bygg bänk','Res stolpar','Sätt tak']],
     ['cart',34.5,-3,1,.8,4,1,'🛒','Handkärra',['Montera hjul','Fäst flak','Sätt handtag']],
@@ -26181,6 +26340,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
   const housing=['cottage','house','kitchen','beds','garden'];
   const cream='#ffe9b7',oak='#9d6138',dark='#654630',teal='#357477',red='#ae503a';
   function piece(j,k){
+    if(j.id==='hens' && k===2)return place(brookHatch(craft),j.x,j.z);
     if(housing.includes(j.id))return place(craft((add,oval)=>homePart(j.id,k,add,oval,house.x,at)),j.id==='kitchen'?j.x-.38:house.x,house.z);
     return place(craft((add,oval)=>{
       function beam(x,y,z,w,h,d,c=oak,a=0){
@@ -26209,12 +26369,14 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
           }
           if(k===1)for(let i=-2;i<=2;i++)oval(i*.73,.106,0,.35,.117,1.66,'#905338','soil');
           if(k===2)for(let i=-4;i<=4;i++)for(let a=-4;a<=4;a++){
+            const start=add.beginPlant();
             const h=.55+hash(i,a)*.3,u=i*.39+.085*Math.sin(a+i),v=a*.35+.058*Math.cos(a*4+i);
             b(u,h/2,v,.03,h,.03,'#a89538','leaf');
             for(const t of [-1,1]){
               add(new T.OctahedronGeometry(1).scale(.062,.21,.03).rotateZ(.69*t).translate(u-.1*t,h*.65,v),'#a6a442','leaf');
               oval(u+.039*t,h+.055*t,v,.059,.15,.062,t>0?'#ffd36a':'#d99b37','leaf');
             }
+            add.endPlant(start);
           }break;
         case 'hens':
           if(!k)fence(1.76,1.58);
@@ -26229,21 +26391,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
             for(let i=0;i<5;i++)beam(0,.21-i*.042,.31+i*.11,.45,.065,.114,oak);
             ring(0,1.32,.19,.073,.021,cream);
           }
-          if(k===2)for(const a of [-1,1]){
-            const u=a*.81,body=a===1?cream:'#d5843c';
-            oval(u,.3,.82,.29,.26,.33,body,'cloth');
-            oval(u,.54,.98,.18,.19,.18,body,'cloth');
-            for(const t of [-1,1]){
-              oval(u+t*.24,.31,.8,.108,.151,.208,a===1?'#e1ba7c':'#a4492f','cloth');
-              oval(u+t*.088,.72,.98,.071,.092,.084,red,'cloth');
-              oval(u+t*.095,.588,1.112,.03,.03,.03,dark,'stone');
-              oval(u+t*.107,.078,.88,.054,.074,.09,'#f69d25','clay');
-            }
-            oval(u,.75,.98,.073,.106,.08,red,'cloth');
-            oval(u,.52,1.16,.08,.056,.104,'#f69d25','clay');
-            oval(u,.42,1.128,.058,.081,.05,red,'cloth');
-            oval(u,.487,.56,.14,.208,.098,dark,'cloth');
-          }break;
+          break;
         case 'bees':
           for(const a of [-1,1]){
             const u=.65*a;
@@ -26321,9 +26469,11 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
           }
           if(k===1)add(new T.TorusGeometry(.555,.062,6,18,Math.PI).scale(1,.61,1).translate(0,1.762,0),cream,'boards');
           if(k===2)for(let i=0;i<13;i++){
+            const start=add.beginPlant();
             const u=.56*Math.cos(i*.262),h=1.77+.34*Math.sin(i*.262);
             oval(u,h,.04,.113,.148,.113,'#41804a','leaf');
             for(const side of [-1,1])blossom(u,h+.025,.04+side*.119,.079,i%3?'#ee726a':'#ffe6b5');
+            add.endPlant(start);
           }
           break;
         case 'trim':
@@ -26357,6 +26507,12 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
     const expanded=s.project>=8 || s.project===7 && s.work>=2;
     sites.forEach((j,i)=>{
       models[i].forEach((g,k)=>{
+        if(g===update.flock){
+          const hatched=s.project>i,eggs=s.project===i && s.stage===8 && s.work===2;
+          g.visible=hatched||eggs;
+          g.rest(hatched);
+          return;
+        }
         g.visible=(s.project>i || s.project===i && s.work>k && s.stage===8) && !(i===0 && expanded);
         if(j.id==='grain' && k===2)g.scale.y=s.harvestDay===s.day?.24:1;
       });
@@ -26376,7 +26532,9 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
       for(let k=0;k<=count;k++)block(x+(u-x)*k/count,z+(v-z)*k/count,.235);
     }
   };
-  update.pieces=[...models.flat(),...trails.flat()];
+  // Never send an animal through the construction mesh reveal.
+  update.flock=models[sites.findIndex(j=>j.id==='hens')][2];
+  update.pieces=[...models.flat().filter(g=>g!==update.flock),...trails.flat()];
   return update;
 }
 
@@ -26413,6 +26571,73 @@ function northTrack(add,j,k,at){
       .translate(x-j.x+w*a,0,z-j.z);
     add(drape(g,stone?.034:.02),['#b89472','#e1bf90','#cca780'][n%3],'stone');
   }
+}
+
+// Two intact birds. Shells part at a jagged seam, then each bird hops out.
+// Saved games restore either the eggs or the flock, never an intermediate pose.
+function brookHatch(craft){
+  const root=new T.Group();
+  function half(top){
+    return craft(add=>{
+      const g=new T.SphereGeometry(1,16,6,0,2*Math.PI,top?0:Math.PI/2,Math.PI/2);
+      const pos=g.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const y=pos.getY(i),r=.193*(1-.14*y);
+        const seam=Math.abs(y)<.001?(i%17%2?-.032:.032):0;
+        pos.setXYZ(i,r*pos.getX(i),.267*y+seam,r*pos.getZ(i));
+      }
+      g.computeVertexNormals();add(g,'#fff1c8','shell');
+    });
+  }
+  const cap=half(true),cup=half(false);
+  const pairs=[-1,1].map((a,i)=>{
+    const bird=craft((add,oval)=>{
+      const body=a===1?'#ffe9b7':'#d5843c',u=0;
+      oval(u,.3,.82,.29,.26,.33,body,'fur');
+      oval(u,.54,.98,.18,.19,.18,body,'fur');
+      for(const t of [-1,1]){
+        oval(u+t*.24,.31,.8,.108,.151,.208,a===1?'#e1ba7c':'#a4492f','fur');
+        oval(u+t*.088,.72,.98,.071,.092,.084,'#ae503a','skin');
+        oval(u+t*.095,.588,1.112,.03,.03,.03,'#35201d','stone');
+        oval(u+t*.107,.078,.88,.054,.074,.09,'#f69d25','skin');
+      }
+      oval(u,.75,.98,.073,.106,.08,'#ae503a','skin');
+      oval(u,.52,1.16,.08,.056,.104,'#f69d25','skin');
+      oval(u,.42,1.128,.058,.081,.05,'#ae503a','skin');
+      oval(u,.487,.56,.14,.208,.098,'#654630','fur');
+    });
+    bird.children[0].position.z=-.82;
+    const egg=new T.Group(),top=i?cap.clone():cap,bottom=i?cup.clone():cup;
+    egg.add(top,bottom);root.add(egg,bird);
+    egg.position.set(a*.81,.27,.82);
+    return {a,egg,top,bottom,bird};
+  });
+  root.pairs=pairs;
+  root.rest=hatched=>{
+    for(const {a,egg,bird} of pairs){
+      egg.visible=!hatched;bird.visible=hatched;
+      bird.position.set(a*.81,0,.82);bird.rotation.set(0,-a*.17,0);bird.scale.setScalar(1);
+    }
+  };
+  root.hatch=time=>{
+    pairs.forEach(({a,egg,top,bottom,bird},i)=>{
+      const t=Math.max(0,time-i*.68),open=smooth(.82,1.22,t);
+      egg.visible=t<1.88;
+      egg.rotation.z=.22*Math.sin(19*t)*smooth(.05,.52,t)*(1-open);
+      top.position.set(a*.37*open,.49*Math.sin(Math.PI*open)-.19*open,0);
+      top.rotation.z=-a*open*2.35;
+      bottom.position.y=-.12*open;
+      egg.scale.setScalar(1-smooth(1.43,1.88,t));
+      const hop=smooth(.91,1.56,t),grown=smooth(1.38,2.38,t);
+      if(t>=.91 && !bird.visible)brookSound('chirp',i);
+      bird.visible=t>=.91;
+      bird.scale.setScalar(.48+.52*grown);
+      bird.position.set(a*.81,.135*(1-hop)+.33*Math.sin(Math.PI*hop),.82+.13*Math.sin(Math.PI*hop));
+      bird.rotation.x=-.19*Math.sin(Math.PI*2*hop)+.12*Math.sin(Math.PI*2*grown);
+      bird.rotation.y=-a*(.17+.29*Math.sin(Math.PI*grown));
+    });
+  };
+  return root;
 }
 // Disposable, save-free spatial mockup. Keep camera, curvature and walking identical to play.
 function homeStudy(params){
@@ -27025,7 +27250,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
       }
       const cost=(key,t)=>j[key]?'<span class="brookCost" style="--have:'+Math.min(100,s[key]*100/j[key])+'%">'+pic(t)+Math.min(s[key],j[key])+'/'+j[key]+'</span>':'';
       site.innerHTML='<strong>'+j.icon+' '+j.label+'</strong><div>'+(done?
-        rules.shipment()?pic('crate')+' → '+j.icon:(stroke.edge?'👣 ':'')+pic('hammer')+stroke.label+' · '+s.work+'/'+steps:
+        rules.shipment()?pic('crate')+' → '+j.icon:(stroke.edge?'👣 ':'')+(stroke.arrival?stroke.icon:pic('hammer'))+stroke.label+' · '+s.work+'/'+steps:
         (remaining?'<span>'+pic('sickle')+remaining+' kvar</span>':'')+cost('wood','log')+cost('stone','stone'))+'</div>'+
         (remaining||done?'<i class="brookProgress" style="--done:'+100*progress+'%" aria-hidden="true"></i>':'');
     }else if(!j&&s.shore.level<3){
@@ -27083,7 +27308,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     target.dataset.arrow=i<0?'':['↑','↗','→','↘','↓','↙','←','↖'][i];
   }
   function setAction(next,label,icon,hits){
-    const t=next.job==='build'&&next.i===3&&next.icon!=='🔨'?next.icon:rules.loose(next)?(next.mineral?'stone':'log'):({fetch:'crate',unload:'crate',build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
+    const t=next.arrival?next.icon:next.job==='build'&&next.i===3&&next.icon!=='🔨'?next.icon:rules.loose(next)?(next.mineral?'stone':'log'):({fetch:'crate',unload:'crate',build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
       (next.kind==='grass'?'sickle':next.tool==='axe'?(s.stage>=7?'axe2':'axe'):next.tool==='pick'?'pick':
       next.kind==='stone'?'stone':next.kind==='twig'?'log':icon);
     cue.innerHTML=next.edge||next.trail?'👣':pic(t);
@@ -27374,14 +27599,20 @@ function brookSound(cue,variant=0){
       note(420,.094,.073,0,300);note(190,.16,.11,.08,96);rustle(1400,560,.15,.17,.06);break;
     case 'tired':
       note(440,.3,.085,0,392);note(330,.43,.075,.19,294);break;
+    case 'chirp':
+      note(1160+variant*165,.088,.058,0,1910);note(1530,.12,.043,.115,2110);break;
     case 'morning':
       note(587,.29,.08);note(740,.31,.12,.11);note(880,.49,.09,.23);break;
   }
 }
 function brookFootsteps(){
-  let phase=0,side=0;
-  return function(dt,moving,surface){
-    if(!moving){phase=0;return;}
+  let phase=0,side=0,last=null;
+  return function(dt,moving,surface,contact){
+    if(!moving){phase=0;last=null;return;}
+    if(contact!=null){
+      if(contact!==last)brookSound(surface(),contact);
+      last=contact;return;
+    }
     phase+=Math.min(.1,dt);
     if(phase<.16)return;
     phase-=Math.PI/11;
@@ -27397,8 +27628,9 @@ function brookActionSound(job,n,stroke,finished){
     return;
   }
   if(job==='build'||job==='construct'){
+    if(n.arrival){brookSound(n.arrival==='pig'?'grassStep':'basket');return;}
     const label=n.label||'';
-    brookSound(n.i===3 && stroke<9 || n.trail || /Gräv|Röj/.test(label)?'dig':
+    brookSound(n.i===3 && stroke<9 || n.trail && n.i!==20 || /Gräv|Röj/.test(label)?'dig':
       /Vattna/.test(label)?'water':/duk|Rulla ut|Spänn/.test(label)?'fabric':
       /Så$|Plantera/.test(label)?'basket':'hammer');
     return;
@@ -27816,10 +28048,15 @@ function brookCamp(scene,m,blocks,control,bar,home){
   if(!key && ['shore','garden','dock','phase'].some(k=>params.has(k))){
     s.project=params.has('shore')?farmSites.length:({1:0,2:1,3:8,4:14})[params.get('phase')]||0;
     s.stage=params.has('shore')||params.has('phase')?8:params.has('dock')?7:3;
+    if(params.get('spot')==='hatch' && s.stage===8)s.project=3;
     s.storage=s.pitched=true;
     for(const j of campLinks)s.links[j.id]=j.open(s);
     s.wood=110;s.stone=45;s.crop=3;
     for(const n of nodes)if(n.site===8||n.site===9||n.site>=0&&n.site<s.stage || n.site>=10&&n.site<10+s.project)s.hits[n.id]=n.hits;
+    if(params.get('spot')==='hatch' && s.stage===8){
+      s.work=2;s.crate={site:13,placed:true};
+      for(const n of nodes)if(n.site===13)s.hits[n.id]=n.hits;
+    }
     if(params.get('spot')==='fence' && s.stage===8)s.project=10;
     if(params.get('spot')==='outing' && s.project===8)s.outing=8;
     if(params.get('spot')==='village'){
@@ -28003,6 +28240,14 @@ function brookCamp(scene,m,blocks,control,bar,home){
   const star=place(craft(add=>add(new T.OctahedronGeometry(.125).scale(1,1.42,1),'#ffbd33','brass')),...plan.fire);
   const arms=limbs.filter(l=>l.arm),arm=arms.find(l=>l.g.position.x<0)||arms[0];
   if(arm) arm.g.add(TOOL.axe,TOOL.pick,TOOL.sickle);
+  const mallet=craft(add=>{
+    add(cyl(.025,.034,.46,10).translate(0,-.52,0),'#a56132','wood');
+    add(cyl(.036,.039,.08,10).translate(0,-.326,0),'#744024','wood');
+    add(cyl(.088,.088,.28,10).rotateX(Math.PI/2).translate(0,-.721,0),'#845134','wood');
+    for(const z of [-.105,.105])add(cyl(.092,.092,.032,10).rotateX(Math.PI/2).translate(0,-.721,z),'#e9ad5e','brass');
+  });
+  mallet.visible=false;
+  if(arm)arm.g.add(mallet);
   const award=TOOL.axe.clone();
   award.visible=false;scene.add(award);
   const reveals=[[fire],[],[award],[crops[0]],[pig],[tents[1]],[award]];
@@ -28012,7 +28257,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
     const r=reveal,u=Math.min(1,r.time+=dt/1.12);
     const lift=smooth(0,.68,u)+.075*Math.sin(Math.PI*smooth(.68,1,u));
     for(const obj of reveals[r.i]){
-      if(obj===award){
+      if(obj===pig){
+        obj.position.z=plots[1][1]+.78*(1-smooth(.06,.98,u));
+        obj.rotation.z=.066*Math.sin(6*Math.PI*u)*(1-u);
+      }else if(obj===award){
         obj.visible=u<1;
         obj.position.set(bench.position.x,bench.position.y+2.06+.55*lift,bench.position.z);
         obj.rotation.set(-.42,u*5,-.88);
@@ -28285,7 +28533,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
     if(front)z=j.z+j.rz+1;
     const edge=!!offset||front||['house','kitchen','cottage','trim','gate'].includes(j.id);
     if(j.id==='gate'){x=j.x+1.25;z=j.z;}
-    return {x,z,edge,trail:j.link||j.id==='path'||j.id==='garden',job:'build',i:j.i,icon:j.i!==3?'🔨':i<9?'⛏️':i<13?'🔨':i<16?'🌱':'💧',label:brookStrokes(j.i)[i],
+    const arrival=j.id==='hens' && i===2?'hatch':j.i===4 && i===5?'pig':null;
+    return {x,z,edge,arrival,trail:j.link||j.id==='path'||j.id==='garden',job:'build',i:j.i,icon:arrival==='hatch'?'🥚':arrival?'🐷':j.i!==3?'🔨':i<9?'⛏️':i<13?'🔨':i<16?'🌱':'💧',label:brookStrokes(j.i)[i],
       duration:reduced?1.02:j.i===3&&i<9?2.1:2.65,tool:j.i===3&&i<9?'pick':'hand',effort:s.stage?1:0};
   }
   // The first strokes lay canvas and raise the poles before the ropes go on.
@@ -28329,13 +28578,20 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(a.from!=null)attr.array.set(original.subarray(a.from*3,a.to*3),a.from*3);
       a.from=from;a.to=to;
       a.sounded=false;
+      if(a.grows){
+        a.root=Infinity;
+        for(let i=from*3+1;i<to*3;i+=3)a.root=Math.min(a.root,original[i]);
+      }
     }
     const phase=cursor-start;
-    if(!a.sounded && phase>=.68 && (groups<=6 || a.planks) && (!a.seed || start%2)){
+    if(!a.grows && !a.sounded && phase>=.68 && (groups<=6 || a.planks) && (!a.seed || start%2)){
       brookSound(a.cue,start);a.sounded=true;
     }
     const lift=(a.seed && !(start%2)?.07:a.lift)*(1-smooth(0,.8,phase));
-    for(let i=from*3+1;i<to*3;i+=3)attr.array[i]=original[i]+lift;
+    if(a.grows){
+      const size=.08+.92*smooth(0,.94,phase);
+      for(let i=from*3+1;i<to*3;i+=3)attr.array[i]=a.root+(original[i]-a.root)*size;
+    }else for(let i=from*3+1;i<to*3;i+=3)attr.array[i]=original[i]+lift;
     attr.needsUpdate=true;
     if(t===1)geo.setDrawRange(0,ends[ends.length-1]);
   }
@@ -28343,9 +28599,26 @@ function brookCamp(scene,m,blocks,control,bar,home){
     for(let i=placing.length-1;i>=0;i--){
       const a=placing[i],g=a.g;
       const t=clamp((a.time+=dt)/a.duration,0,1);
+      if(a.hatching){
+        expansion.flock.hatch(a.time);
+        if(t===1){expansion.flock.rest(true);placing.splice(i,1);}
+        continue;
+      }
       if(a.ends){
         lay(a,t);
         if(t===1)placing.splice(i,1);
+        continue;
+      }
+      if(a.board){
+        // A sawn board arrives at full length. Lower the near end first.
+        g.children[0].visible=a.time>=0;
+        const drop=1-smooth(.06,.70,t);
+        g.position.copy(a.pos);
+        g.position.y+=.39*drop+.026*Math.sin(Math.PI*smooth(.70,1,t));
+        g.position.z-=.21*drop;
+        g.rotation.z=a.roll+.16*drop;
+        if(!a.struck && t>=.70){a.struck=true;brookSound('hammer',i);}
+        if(t===1){g.position.copy(a.pos);g.rotation.z=a.roll;placing.splice(i,1);}
         continue;
       }
       const pop=plankSettle(t,.046),drop=1-smooth(0,.72,t);
@@ -28362,6 +28635,13 @@ function brookCamp(scene,m,blocks,control,bar,home){
   }
   function assemble(previous){
     if(!previous)return;
+    if(busy?.n.arrival==='hatch'){
+      const duration=3.12;
+      expansion.flock.rest(false);
+      placing.push({hatching:true,g:expansion.flock,time:0,duration});
+      busy.tail=duration+.16;busy.period=duration;busy.beats=1;
+      return;
+    }
     const added=pieces.filter(g=>g.visible&&!previous.has(g));
     if(trade.retreat&&!previous.has(trade.retreat))added.push(trade.retreat);
     for(const [g] of stages)if(g.userData.built>previous.get(g))added.push(g);
@@ -28378,12 +28658,16 @@ function brookCamp(scene,m,blocks,control,bar,home){
       const duration=seed?2.16:planks?groups*.36:dock?.56:added.length>1?.58:
         ends?Math.max(1.38,groups*.27):1.04;
       const cue=row>=16?'water':seed?'lift':row>=0&&row<9?'dig':'hammer';
-      placing.push({g,flat,scale:g.scale.clone(),pos:g.position.clone(),time:-delay*i,
+      const board=!stridePrevious && (dock||timber.includes(g)||row>=9&&row<13);
+      placing.push({g,flat,board,grows:g.userData.grows,roll:g.rotation.z,scale:g.scale.clone(),pos:g.position.clone(),time:-delay*i,
         duration,lift:seed?.62:soil?.105:flat?.32:.19,groups,base,planks,cue,
         geo,ends,seed,soil,original:ends && geo.attributes.position.array.slice()});
       if(busy){
         busy.tail=Math.max(busy.tail||0,delay*i+duration+.17);
-        busy.beats=Math.max(busy.beats||0,dock?4:seed?3:groups);
+        const beats=dock?4:seed?3:groups;
+        if(!busy.beats || beats>busy.beats){
+          busy.beats=beats;busy.period=dock?delay:duration/beats;
+        }
       }
     });
     settlePieces(0);
@@ -28724,7 +29008,14 @@ function brookCamp(scene,m,blocks,control,bar,home){
     const face=n.edge?(n.job==='construct'?{x:52.5,z:-23.5}:rules.active()):n;
     pip.rotation.y=Math.atan2(face.x-p.x,face.z-p.z);
     if(n.job && n.duration && n.job!=='harvest'){
-      busy={n,time:0,hit:false,start:s.energy,spend:n.effort};return;
+      busy={n,time:0,hit:false,start:s.energy,spend:n.effort};
+      if(n.arrival && !reduced)busy.gesture='welcome';
+      else if(!stridePrevious && !reduced && (n.job==='build'||n.job==='construct')){
+        busy.gesture=/Så$|Plantera/.test(n.label)?'seed':/Vattna/.test(n.label)?'water':
+          /duk|Rulla ut|Spänn|Inred|Måla|Tänd|Flytta in/.test(n.label)?'cloth':
+          n.tool==='pick'||/Gräv|Röj|Jämna|Trampa|Lägg jord/.test(n.label)?'dig':'hammer';
+      }
+      return;
     }
     if(n.job && n.job!=='harvest'){held=false;perform(n.job,n);return;}
     if(n.job==='harvest'){held=false;busy={n,time:0,hit:false,start:s.energy,spend:1};return;}
@@ -28736,6 +29027,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   function repeatGroup(n){
     if(!n?.near)return false;
     if(!n.job || n.job==='collect')return 'gather';
+    if(n.arrival)return false;
     if(n.job==='build')return n.i===20?'garden'+s.work:'build';
     if(n.job==='salvage'||n.job==='construct')return n.job+s.shore.level;
     return false;
@@ -28786,7 +29078,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
     // A town errand barely changes the sky. Only actual displacement
     // counts. No second charge for moving during a swing.
     h2Counters(dt);invFlyStep(dt);hpStep(dt);
-    steps(dt,moving&&!wide&&!visit&&!planning,surface);
+    steps(dt,moving&&!wide&&!visit&&!planning,surface,PIP2.refs?.contact);
+    mallet.visible=false;
     pb.rotation.x=0;
     fatigue.update(p,t,moving,busy||fall,wide||planning||!!visit);
     if(visit){outside(dt);return;}
@@ -28823,7 +29116,12 @@ function brookCamp(scene,m,blocks,control,bar,home){
       const building=!reduced && (n.job==='build'||n.job==='construct');
       const hand=b.pickup||n.tool==='hand',pick=n.tool==='pick';
       {
-        if(!reduced){
+        if(n.arrival && !reduced){
+          if(PIP2.refs?.active && !moving)strideWork(PIP2.refs,b,u,mallet,arm);
+        }else if(b.gesture && PIP2.refs?.active && arm && !moving){
+          strideWork(PIP2.refs,b,u,mallet,arm);
+          if(b.gesture==='dig')TOOL.pick.visible=u>.025 && u<.96;
+        }else if(!reduced){
           const cycle=b.tail?1+(u-.36)/.64*b.beats:u/.36;
           const wave=building?Math.sqrt(Math.sin(u*Math.PI))*(.66+.34*Math.cos(cycle*2*Math.PI)):Math.sin(u*Math.PI);
           const motion=hand?{a:-1.22*wave,lean:.48*wave}:pick?toolHeavy(u,3,1):toolChop(u,2.95,1);
@@ -28855,7 +29153,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
     for(let i=0;i<3;i++) flames[i].scale.set(.13,.21+.06*Math.sin(8*a+i*3),.12);
   }
   sync();draw();seek();
-  if(sample)home(nextStroke.x+1.29,nextStroke.z+(s.stage===7?-.65:.6));
+  if(!key && params.get('spot')==='hatch' && nextStroke?.arrival)home(nextStroke.x+.48,nextStroke.z+.16);
+  else if(sample)home(nextStroke.x+1.29,nextStroke.z+(s.stage===7?-.65:.6));
   else if(woodTest)home(woodTest.x,woodTest.z+1.18);
   else if(!key && params.get('spot')==='village' && s.storage){
     const door=trade.village.homes[3];
@@ -28867,7 +29166,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   else if(!key && params.get('phase')==='3')home(33.25,-2);
   else if(!key && params.has('garden'))home(35,-6.5);
   else if(!key && params.has('dock'))home(28.5,8.4);
-  return {tufts,dogTarget,get outingGoal(){return outingGoal;},get delivery(){return delivery;},fatigue,placing,bed,exit,roomKey,roomFrame,get visit(){return visit;},ui,saveSettings,village:trade.village,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+  return {tufts,dogTarget,mallet,flock:expansion.flock,get carrying(){return !!s.crate && !s.crate.placed;},
+    get building(){return !!busy?.gesture;},get outingGoal(){return outingGoal;},get delivery(){return delivery;},fatigue,placing,bed,exit,roomKey,roomFrame,get visit(){return visit;},ui,saveSettings,village:trade.village,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
@@ -31294,7 +31594,14 @@ function terrainLab(asset) {
   if(liveWeather)state.wx.t=wxLen(state.wx.k);
   if(yard?.ui){
     const prefs=yard.rules.s;
-    close=!!prefs.closeCamera;
+    const runSample=params.has('practice') && params.get('spot')==='run' && params.get('phase')==='3';
+    if(runSample && !reduced){
+      // A disposable lap for comparing silhouettes. Use real steering and
+      // collision checks. Any tap or arrow key takes over immediately.
+      const lap=[[32.7,2.85],[32.4,3.35],[31.9,3.55],[26,3.55],[32.2,3.55],[32.7,3.1],[32.7,-8.6],[32.7,-2]];
+      queueWalk(lap.concat(lap,lap).map(([x,z])=>new T.Vector3(x,at(x,z),z)));
+    }
+    close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
       name:'West Bay',
@@ -31756,7 +32063,7 @@ function terrainLab(asset) {
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
     for(const l of limbs) l.g.rotation.x=swing*(l.arm ? .45:.6)*l.s;
-    pb.position.y=.045*Math.abs(swing); strideStep(dt,moving);
+    pb.position.y=.045*Math.abs(swing); strideStep(dt,moving,!!yard?.carrying,!moving && !!yard?.building);
     const restSpot=yard?.dogTarget?.();
     const tx=restSpot?restSpot[0]:p.x,tz=restSpot?restSpot[1]:p.z;
     const gap=Math.hypot(tx-q.x,tz-q.z);

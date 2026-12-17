@@ -1107,7 +1107,14 @@ function terrainLab(asset) {
   if(liveWeather)state.wx.t=wxLen(state.wx.k);
   if(yard?.ui){
     const prefs=yard.rules.s;
-    close=!!prefs.closeCamera;
+    const runSample=params.has('practice') && params.get('spot')==='run' && params.get('phase')==='3';
+    if(runSample && !reduced){
+      // A disposable lap for comparing silhouettes. Use real steering and
+      // collision checks. Any tap or arrow key takes over immediately.
+      const lap=[[32.7,2.85],[32.4,3.35],[31.9,3.55],[26,3.55],[32.2,3.55],[32.7,3.1],[32.7,-8.6],[32.7,-2]];
+      queueWalk(lap.concat(lap,lap).map(([x,z])=>new T.Vector3(x,at(x,z),z)));
+    }
+    close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
       name:'West Bay',
@@ -1569,7 +1576,7 @@ function terrainLab(asset) {
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
     for(const l of limbs) l.g.rotation.x=swing*(l.arm ? .45:.6)*l.s;
-    pb.position.y=.045*Math.abs(swing); strideStep(dt,moving);
+    pb.position.y=.045*Math.abs(swing); strideStep(dt,moving,!!yard?.carrying,!moving && !!yard?.building);
     const restSpot=yard?.dogTarget?.();
     const tx=restSpot?restSpot[0]:p.x,tz=restSpot?restSpot[1]:p.z;
     const gap=Math.hypot(tx-q.x,tz-q.z);

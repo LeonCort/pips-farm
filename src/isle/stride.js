@@ -411,7 +411,9 @@ function strideSpring(k, d) {
     return x;
   };
 }
-function strideStep(dt, moving) {
+// Leon, Dec 17. Keep the old walk available for a side-by-side playtest.
+const stridePrevious = typeof location !== 'undefined' && new URLSearchParams(location.search).get('motion') === 'previous';
+function strideStep(dt, moving, carrying=false, building=false) {
   const r = PIP2.refs;
   if (!r || !r.p2Style) return;
   const bag = r.pack.group;
@@ -428,6 +430,9 @@ function strideStep(dt, moving) {
   const yaw = pip.rotation.y,
     dyaw = yaw - (r.yaw ?? yaw);
   r.yaw = yaw;
+  const travel = moving && r.lastX != null ? Math.hypot(pip.position.x-r.lastX,pip.position.z-r.lastZ) : 0;
+  r.lastX=pip.position.x;r.lastZ=pip.position.z;
+  r.contact=null;
   const blocked =
     reduced ||
     dressing ||
@@ -448,8 +453,10 @@ function strideStep(dt, moving) {
     if (!r.active) return;
     // Give tools, beds, rides and the rain suit the undeformed bind pose.
     r.active = false;
+    r.speed=r.bank=r.carry=0;
     pb.position.x = 0;
     r.hg.position.x = r.hg.position.z = 0;
+    r.hg.position.y=1.3;
     r.hg.rotation.set(0, 0, 0);
     r.torso.position.set(0, 0, 0);
     r.torso.rotation.set(0, 0, 0);
@@ -469,11 +476,15 @@ function strideStep(dt, moving) {
     return;
   }
   r.active = true;
-  stridePose(r, moving);
+  const turn = Math.max(-1, Math.min(1, (Math.atan2(Math.sin(dyaw), Math.cos(dyaw)) * 0.11) / Math.max(0.001, dt)));
+  if(stridePrevious)stridePose(r,moving);
+  else if(building){
+    // The construction pass supplies the joint angles after advancing its clock.
+    r.speed=r.bank=0;
+  }else strideRun(r,dt,moving,travel,turn,carrying);
   bag.position.copy(r.torso.position);
   bag.rotation.copy(r.torso.rotation);
-  const turn = Math.max(-1, Math.min(1, (Math.atan2(Math.sin(dyaw), Math.cos(dyaw)) * 0.11) / Math.max(0.001, dt)));
-  const step = moving ? Math.cos(22 * pipWalk - 0.44) : 0,
+  const step = stridePrevious ? (moving ? Math.cos(22 * pipWalk - 0.44) : 0) : r.speed*Math.cos(4*Math.PI*((r.cycle||0)-.13)),
     tw = r.torso.rotation.y * 8;
   dt = Math.min(0.08, dt);
   if (r.scarf) r.scarf(r.flap(tw - turn, dt), r.lift(step, dt));
@@ -587,5 +598,136 @@ function stridePose(r, w) {
       bend = Math.acos(Math.min(1, Math.hypot(dy, z) / 0.516)),
       aim = -Math.atan2(z, dy);
     l.bend(aim - bend, aim + bend, foot);
+  }
+}
+
+// Aim the shin and thigh at an ankle target. Keep the sole clear as the toe tips.
+function strideLeg(l,hip,z,lift,foot){
+  const clearance=.21*Math.max(0,Math.sin(foot))+.123*Math.max(0,-Math.sin(foot));
+  const dy=hip-.126-lift-clearance;
+  const bend=Math.acos(Math.min(1,Math.hypot(dy,z)/.516)),aim=-Math.atan2(z,dy);
+  l.bend(aim-bend,aim+bend,foot);
+}
+
+// Rotate the jacket about the hips, taking the shoulder sockets and head with it.
+function strideBody(r,hip,lean,twist,roll,shift,nod,look){
+  pb.position.set(shift,(hip-.64)*pb.scale.y,0);
+  pb.rotation.set(0,0,0);
+  const c=r.torso,h=r.hg;
+  c.rotation.set(lean,twist,roll);
+  c.position.set(.66*Math.sin(roll),.66*(1-Math.cos(lean)),-.66*Math.sin(lean));
+  h.position.x=-.64*Math.sin(roll);
+  h.position.z=.64*Math.sin(lean);
+  h.position.y=1.3-.64*(1-Math.cos(lean));
+  h.rotation.set(nod,look,-.4*roll);
+  for(const l of limbs){
+    l.g.rotation.x=0;
+    if(!l.arm)continue;
+    const side=-l.s;
+    l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
+      .382*Math.sin(lean)-side*.21*Math.sin(twist));
+  }
+}
+
+// Advance by ground distance, not time held. One planted foot travels backwards
+// at world speed. A short flight follows push-off before the opposite heel lands.
+function strideRun(r,dt,moving,distance,turn,carrying){
+  const speed=moving?Math.min(1,distance/Math.max(.0001,dt*3.6)):0;
+  const chase=1-Math.exp(-dt*15),slow=1-Math.exp(-dt*10);
+  r.speed=(r.speed||0)+(speed-(r.speed||0))*chase;
+  r.bank=(r.bank||0)+((moving?turn:0)-(r.bank||0))*slow;
+  r.carry=(r.carry||0)+((Number(carrying))-(r.carry||0))*chase;
+  const w=r.speed,run=p2S(.42,.95,w),carry=r.carry,bank=r.bank*w;
+  const span=1.24+.52*run,stance=.445-.185*run;
+  const old=r.cycle||0;
+  const cycle=r.cycle=(old+Math.min(distance,dt*4.4)/(span*pb.scale.y))%1;
+  if(moving && w>.06)r.contact=cycle<.5?0:1;
+  const phase=cycle*2*Math.PI,breath=Math.sin(time*2.7),stride=Math.sin(phase);
+  const bounce=Math.cos(2*phase-2*Math.PI*stance);
+  const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run)*bounce);
+  const twist=.025*breath*(1-w)+w*(.104-.052*carry)*Math.cos(phase-.22);
+  const lean=.022+w*(.088+.195*run)*(1-.68*carry)+.043*(speed-w);
+  strideBody(r,hip,lean,twist,.037*w*stride-.16*bank,
+    .014*(1-w)+.022*w*stride,-.145+.063*run+.026*w*Math.sin(phase*2-.5)+.018*breath*(1-w),
+    .092*(1-w)*Math.sin(time*1.35)+.16*bank+.16*twist);
+  for(const l of limbs){
+    if(l.arm){
+      // A soft elbow, delayed wrist and unequal trailing hands keep the pose alive.
+      const side=-l.s,drive=side*Math.cos(phase-.38),trail=run*(1-carry);
+      const swing=.21+.034*breath+.45*w*drive;
+      const back=1.18+.13*drive+.05*bounce-side*.12*bank;
+      const upper=(swing+(back-swing)*trail)*(1-carry)-.48*carry;
+      const lower=upper-(.42+side*.08)*(1-trail)-.17*trail-.33*carry;
+      l.g.rotation.z=side*(.178+.24*trail+.06*drive*w-.26*carry);
+      l.bend(upper,lower,lower+.13-.19*trail+.07*w*Math.sin(phase-.65)*side);
+      continue;
+    }
+    const f=(cycle+(l.s>0?0:.5))%1;
+    const q=Math.max(0,(f-stance)/(1-stance)),arch=Math.sin(Math.PI*q);
+    const reach=span*stance*.5;
+    // Match the horizontal velocity on both sides of touchdown.
+    const z=reach-span*f+span*q*q*(3-2*q);
+    const foot=w*arch*((.34+.23*run)*Math.cos(Math.PI*q)+.13*run);
+    const lift=w*arch*arch*(.07+.085*run);
+    strideLeg(l,hip,l.s*.042*(1-w)+w*z,lift,foot);
+  }
+}
+
+// Construction lives on the same skeleton as running. Keep the feet planted
+// while the knees take the impact. The lead shoulder carries the tool, the
+// opposite hand steadies the work or cups the remaining seeds.
+function strideWork(r,b,u,mallet,lead){
+  const kind=b.gesture,seed=kind==='seed',water=kind==='water',dig=kind==='dig';
+  const welcome=kind==='welcome',reach=seed||water||kind==='cloth'||welcome;
+  const enter=p2S(0,.14,u),exit=1-p2S(.86,1,u),weight=enter*exit;
+  // First reach starts the placement. Further beats follow actual component
+  // times, including staggered boards and the separate seed/mound pairs.
+  const elapsed=b.hit?b.time-b.impact:0;
+  const beats=b.beats||1;
+  const cursor=b.hit ? Math.min(beats,elapsed/(b.period||1.18)) : 0;
+  const cycle=b.hit ? cursor%1 : u/.36;
+  const contact=b.hit?(seed?.85:.70):1;
+  const up=b.hit?.44:.64;
+  const wind=p2S(0,up,cycle)*(1-p2S(up,contact,cycle));
+  const hit=p2S(up,contact,cycle)*(b.hit?1-p2S(contact,1,cycle):1);
+  const follow=b.hit && cursor<.26?1-p2S(0,.26,cycle):0;
+  const force=(hit+follow)*weight;
+  const sweep=beats>1?2*p2S(.35,beats-.3,cursor)-1:0;
+  const aim=welcome?.32*weight*Math.sin((u-.56)*6):weight*(reach?.29*sweep:.11*sweep);
+  const twist=aim+weight*(reach?.08:.17*wind-.10*force);
+  const lean=.022+weight*(reach?.38+.13*force-.07*wind:.24+.23*force-(dig?.34:.24)*wind);
+  const hip=.624-weight*(reach?.158+.048*force:.094+.082*force-.064*wind);
+  strideBody(r,hip,lean,twist,weight*(.032-.05*wind),.035*weight,
+    -.145+weight*(reach?.43:.29+.06*force-.12*wind),aim*1.26);
+  r.pack.group.position.copy(r.torso.position);
+  r.pack.group.rotation.copy(r.torso.rotation);
+  for(const l of limbs){
+    if(!l.arm){
+      strideLeg(l,hip,l.s*(.042-.114*weight),0,0);
+      continue;
+    }
+    const driver=l===lead,side=-l.s;
+    l.g.rotation.z=side*(.178-weight*(driver?.195:.27));
+    if(welcome){
+      const cheer=.5+.5*Math.sin(2*Math.PI*(u-.45));
+      l.g.rotation.z=side*(.178+weight*(.14+.27*cheer));
+      l.bend(-.42*weight,-.2-1.42*weight,-.12-1.56*weight);
+    }else if(driver && !reach){
+      // Rigid grip: rotate around the shoulder, flex the elbow and translate
+      // the mallet with the forearm so its handle stays inside the mitten.
+      const joint=weight*(dig?0:.18+.57*wind);
+      const angle=.21+weight*(-1.32-(dig?1.64:1.04)*wind+.37*force);
+      l.g.rotation.x=angle;
+      l.bend(joint,0,0);
+      if(!dig){
+        mallet.visible=weight>.04;
+        mallet.position.set(-.054,.192*(1-Math.cos(joint)),-.192*Math.sin(joint));
+      }
+    }else{
+      const forward=driver?(seed?.58+.23*force:water?.92:.76):dig?1.1+1.12*wind:.57;
+      const upper=.21-weight*(.21+forward);
+      const curl=.42+side*.083+weight*(driver?.56*wind-.23*force:.44-.16*force);
+      l.bend(upper,upper-curl,upper-curl+.12+.18*force);
+    }
   }
 }

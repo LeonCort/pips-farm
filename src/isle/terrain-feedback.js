@@ -59,14 +59,20 @@ function brookSound(cue,variant=0){
       note(420,.094,.073,0,300);note(190,.16,.11,.08,96);rustle(1400,560,.15,.17,.06);break;
     case 'tired':
       note(440,.3,.085,0,392);note(330,.43,.075,.19,294);break;
+    case 'chirp':
+      note(1160+variant*165,.088,.058,0,1910);note(1530,.12,.043,.115,2110);break;
     case 'morning':
       note(587,.29,.08);note(740,.31,.12,.11);note(880,.49,.09,.23);break;
   }
 }
 function brookFootsteps(){
-  let phase=0,side=0;
-  return function(dt,moving,surface){
-    if(!moving){phase=0;return;}
+  let phase=0,side=0,last=null;
+  return function(dt,moving,surface,contact){
+    if(!moving){phase=0;last=null;return;}
+    if(contact!=null){
+      if(contact!==last)brookSound(surface(),contact);
+      last=contact;return;
+    }
     phase+=Math.min(.1,dt);
     if(phase<.16)return;
     phase-=Math.PI/11;
@@ -82,8 +88,9 @@ function brookActionSound(job,n,stroke,finished){
     return;
   }
   if(job==='build'||job==='construct'){
+    if(n.arrival){brookSound(n.arrival==='pig'?'grassStep':'basket');return;}
     const label=n.label||'';
-    brookSound(n.i===3 && stroke<9 || n.trail || /Gräv|Röj/.test(label)?'dig':
+    brookSound(n.i===3 && stroke<9 || n.trail && n.i!==20 || /Gräv|Röj/.test(label)?'dig':
       /Vattna/.test(label)?'water':/duk|Rulla ut|Spänn/.test(label)?'fabric':
       /Så$|Plantera/.test(label)?'basket':'hammer');
     return;

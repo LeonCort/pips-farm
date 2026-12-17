@@ -135,6 +135,7 @@ if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].in
 if(fit && process.argv[6]==='layout')C.location.search+='&start=home&practice=1&projection=stable&layout='+process.argv[7];
 if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
 if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
+if(fit && process.argv[6]==='run')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot=run';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
@@ -149,7 +150,21 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='layout' ? `
+const test = fit && process.argv[6]==='run' ? `
+const lab=window.__farmTest.terrain;
+let left=100,north=100,fast=0;
+for(let i=0;i<340;i++){
+ lab.tick(1/30);
+ left=Math.min(left,pip.position.x);north=Math.min(north,pip.position.z);
+ if(PIP2.refs.speed>.93)fast++;
+}
+assert(left<26.2 && north< -8 && fast>220,'run sample '+[left,north,fast,pip.position.x,pip.position.z]);
+lab.held.add('a');lab.tick(1/30);lab.held.clear();
+for(let i=0;i<30;i++)lab.tick(1/30);
+assert(PIP2.refs.speed<.001);
+assert(!localStorage.getItem('pip-brook-homestead-v5'));
+console.log('Run demo reaches both turns and yields to manual input');
+` : fit && process.argv[6]==='layout' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,spots=lab.yard.spots;
 lab.tick(.02);
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
@@ -374,12 +389,45 @@ for(let i=0;i<600 && r.active();i++){
       beforeBuild.copy(p);
     }
     const stroke=s.work;
+    if(j.id==='hens' && stroke===2){
+      assert.equal(y.current.icon,'🥚');
+      assert(y.flock.visible && y.flock.pairs.every(a=>a.egg.visible&&!a.bird.visible));
+      audit();
+    }
     y.act();y.frame(1.2,false,0);
+    if(j.id==='hens' && stroke===2){
+      assert(!y.mallet.visible && y.placing.length===1 && y.placing[0].hatching);
+      y.frame(1.18,false,0);
+      assert(y.flock.pairs[0].bird.visible && !y.flock.pairs[1].bird.visible);
+      audit();
+      y.frame(1.14,false,0);
+      for(const a of y.flock.pairs){
+        assert(a.bird.visible && !y.mallet.visible);
+        assert.equal(a.bird.children[0].geometry.drawRange.count,Infinity,'always a whole bird');
+      }
+    }
+    if(j.i===4 && stroke===5)assert(y.pig.visible && y.pig.scale.y===1 && !y.mallet.visible);
+    if(j.id==='grain' && stroke===2){
+      const field=y.placing.find(a=>a.grows);
+      assert(field && field.ends.length===81,'whole stalks grow together');
+    }
     if(j.i===7 && stroke%3===2){
       assert.equal(y.placing.length,4,'individual dock planks');
       const boards=y.placing.map(a=>a.g);
       y.frame(.18,false,0);
-      assert(boards[0].scale.x>boards[3].scale.x,'boards arrive in order');
+      assert(boards[0].children[0].visible && !boards[1].children[0].visible,'only the current board arrives');
+      assert(y.mallet.visible,'Pip uses a mallet on the dock');
+      audit();
+      for(let piece=0;piece<4;piece++){
+        const board=boards[piece];
+        assert(board.children[0].visible && board.rotation.z>0 && board.scale.x===1,'tilt the full board into place');
+        y.frame(.32,false,0);
+        assert.equal(board.rotation.z,0);
+        if(piece<3){
+          assert(!boards[piece+1].children[0].visible);
+          y.frame(.22,false,0);
+        }
+      }
     }
     if(j.i===3 && stroke===13){
       const a=y.placing.find(a=>a.seed);
@@ -406,6 +454,7 @@ for(let i=0;i<600 && r.active();i++){
     }
     y.frame(4,false,0);
     assert(!y.placing.length,'finished pieces settle');
+    if(j.id==='hens' && stroke===2)assert(y.flock.pairs.every(a=>!a.egg.visible && a.bird.visible && a.bird.scale.y===1));
     assert(p.distanceTo(beforeBuild)<.001,'Pip jumped at '+j.label);
   }else{
     const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(r.onSite(b,j))-Number(r.onSite(a,j)));

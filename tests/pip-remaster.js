@@ -100,3 +100,63 @@ for (let i=0;i<21;i++) {
   if(!i)console.log('Island outfit',costs);
 }
 console.log('Island stride, pack unlock, fixed hats and work transitions passed');
+
+// Exercise the actual weighted vertices, including touch-speed acceleration,
+// a sharp turn, carrying a delivery, stopping and the low-motion handoff.
+pb.scale.setScalar(.8);
+const runRig=PIP2.refs;
+const hands=env.limbs.filter(l=>l.arm);
+function palm(l){
+  const pos=l.g.children[0].geometry.attributes.position;
+  let sum=0,count=0;
+  for(let i=0;i<pos.count;i++)if(pos.getY(i)<-.07){
+    sum+=pos.getZ(i);count++;
+  }
+  return sum/count;
+}
+for(const fps of [24,60]){
+  runRig.cycle=runRig.speed=0;
+  const dt=1/fps;
+  let changes=0,previous;
+  for(let i=0;i<fps*2;i++){
+    env.pip.position.z+=3.6*dt;
+    env.strideStep(dt,true);
+    if(i>fps/2){
+      if(previous!=null && previous!==runRig.contact)changes++;
+      previous=runRig.contact;
+      for(const l of hands)assert(palm(l)<-.12,'each hand trails independently');
+      assert(runRig.torso.rotation.x>.26,'athletic forward lean');
+    }
+  }
+  assert(changes>=6 && changes<=8,'footfalls follow ground distance '+changes);
+  env.pip.rotation.y+=1;
+  env.strideStep(dt,true);
+  assert(runRig.bank>0);
+  for(let i=0;i<fps;i++){
+    env.pip.position.z+=3.6*dt;
+    env.strideStep(dt,true,true);
+  }
+  assert(hands.every(l=>palm(l)>.09),'both hands in front when carrying');
+  for(let i=0;i<fps;i++)env.strideStep(dt,false);
+  assert(runRig.speed<.001 && Math.abs(runRig.bank)<.001);
+  assert(Math.abs(runRig.torso.rotation.x-.022)<.001);
+}
+const mallet=new T.Group();
+for(const gesture of ['hammer','seed','dig','water','cloth']){
+  const b={gesture,impact:1,period:.54,beats:4};
+  for(let i=0;i<=120;i++){
+    const u=i/120;
+    b.time=u<.36?u/.36:1+(u-.36)*3.65;
+    b.hit=b.time>=1;
+    env.strideStep(1/60,false,false,true);
+    env.strideWork(runRig,b,u,mallet,hands[0]);
+    assert(Number.isFinite(runRig.torso.rotation.x));
+    if(i===60)assert.deepEqual(mallet.visible,gesture==='hammer');
+  }
+  for(const l of env.limbs)assert(l.g.children[0].geometry.attributes.position.array.every(Number.isFinite));
+  assert(!mallet.visible);
+}
+env.reduced=true;
+env.strideStep(.016,true);
+assert(!runRig.active && runRig.contact===null);
+console.log('Run cadence, trailing hands, carrying, turns, stops and construction poses passed');

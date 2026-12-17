@@ -294,7 +294,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
       }
       const cost=(key,t)=>j[key]?'<span class="brookCost" style="--have:'+Math.min(100,s[key]*100/j[key])+'%">'+pic(t)+Math.min(s[key],j[key])+'/'+j[key]+'</span>':'';
       site.innerHTML='<strong>'+j.icon+' '+j.label+'</strong><div>'+(done?
-        rules.shipment()?pic('crate')+' → '+j.icon:(stroke.edge?'👣 ':'')+pic('hammer')+stroke.label+' · '+s.work+'/'+steps:
+        rules.shipment()?pic('crate')+' → '+j.icon:(stroke.edge?'👣 ':'')+(stroke.arrival?stroke.icon:pic('hammer'))+stroke.label+' · '+s.work+'/'+steps:
         (remaining?'<span>'+pic('sickle')+remaining+' kvar</span>':'')+cost('wood','log')+cost('stone','stone'))+'</div>'+
         (remaining||done?'<i class="brookProgress" style="--done:'+100*progress+'%" aria-hidden="true"></i>':'');
     }else if(!j&&s.shore.level<3){
@@ -352,7 +352,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     target.dataset.arrow=i<0?'':['↑','↗','→','↘','↓','↙','←','↖'][i];
   }
   function setAction(next,label,icon,hits){
-    const t=next.job==='build'&&next.i===3&&next.icon!=='🔨'?next.icon:rules.loose(next)?(next.mineral?'stone':'log'):({fetch:'crate',unload:'crate',build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
+    const t=next.arrival?next.icon:next.job==='build'&&next.i===3&&next.icon!=='🔨'?next.icon:rules.loose(next)?(next.mineral?'stone':'log'):({fetch:'crate',unload:'crate',build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
       (next.kind==='grass'?'sickle':next.tool==='axe'?(s.stage>=7?'axe2':'axe'):next.tool==='pick'?'pick':
       next.kind==='stone'?'stone':next.kind==='twig'?'log':icon);
     cue.innerHTML=next.edge||next.trail?'👣':pic(t);
