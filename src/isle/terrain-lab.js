@@ -684,7 +684,7 @@ function terrainLab(asset) {
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
-  const tide=world?.tide, grove=tide && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
+  const tide=world?.tide, grove=tide && !world.yard && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -910,6 +910,8 @@ function terrainLab(asset) {
       tide.unlocked=!tide.unlocked;pressed(swim,tide.unlocked);
     });
     pressed(swim,tide.unlocked);
+    // Keep the study toggle out of the homestead toolbar.
+    if(world.yard) swim.style.display='none';
     if(grove){
       let version=({previous:0,draft:1,b:2})[params.get('grove')]??3;
       function choose(index){

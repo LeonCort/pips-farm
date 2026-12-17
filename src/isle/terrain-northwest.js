@@ -30,7 +30,7 @@ function northwestMap(scale=0){
   const study=new URLSearchParams(location.search);
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
   if(yard) brook.starts.home=yard.spawn;
-  const tide=!yard && island && (study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  const tide=island && (yard || study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
   if(tide){
     Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
     tide.unlocked=study.get('swim')==='1';

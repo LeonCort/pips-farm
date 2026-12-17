@@ -263,7 +263,24 @@ y.sleep.onclick();y.frame(2,false,0);assert(s.ripe);assert(y.perform('harvest'))
 assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,r.capacity-1);
 assert(s.crop>=0);assert(!y.perform('clear',log));
 assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v4')),s);
-audit();console.log('Camp tutorial passed',requestedLevel,s.day);
+audit();
+// The actual home route must include the same shelf as the coast study.
+assert(lab.tide && !lab.grove && !lab.clearing && !lab.tide.unlocked);
+assert(lab.tide.shells.length>0);
+p.set(29,m.field.at(29,-36),-36);lab.goal.copy(p);
+function beachWalk(key,n){lab.held.add(key);for(let i=0;i<n;i++)lab.tick(.02);lab.held.clear();}
+const shell=lab.tide.shells[1];
+const shoreHit=m.pick(new T.Ray(new T.Vector3(shell.x,10,shell.z),new T.Vector3(0,-1,0)),p);
+assert(shoreHit);
+lab.tapWalk(shoreHit);
+for(let i=0;i<180;i++)lab.tick(.02);
+assert(lab.tide.band(p.x,p.z)>1.8,'tap into shallows');
+beachWalk('w',230);
+const dist=lab.tide.band(p.x,p.z);
+assert(dist>4 && dist<=lab.tide.shallows && Math.abs(p.y-m.sea+.32)<.03,'homestead wade '+p.toArray());
+beachWalk('s',230);
+assert(lab.tide.band(p.x,p.z)<0,'walk back onto dry land');
+console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
 assert(!lab.district && !m.deck.visible);

@@ -909,7 +909,7 @@ html body.dressing > div#boot#boot { visibility: visible !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261216220418">
+<meta name="app-ver" content="20261217061750">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -26248,7 +26248,7 @@ function northwestMap(scale=0){
   const study=new URLSearchParams(location.search);
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
   if(yard) brook.starts.home=yard.spawn;
-  const tide=!yard && island && (study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  const tide=island && (yard || study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
   if(tide){
     Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
     tide.unlocked=study.get('swim')==='1';
@@ -28158,7 +28158,7 @@ function terrainLab(asset) {
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
-  const tide=world?.tide, grove=tide && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
+  const tide=world?.tide, grove=tide && !world.yard && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -28384,6 +28384,8 @@ function terrainLab(asset) {
       tide.unlocked=!tide.unlocked;pressed(swim,tide.unlocked);
     });
     pressed(swim,tide.unlocked);
+    // Keep the study toggle out of the homestead toolbar.
+    if(world.yard) swim.style.display='none';
     if(grove){
       let version=({previous:0,draft:1,b:2})[params.get('grove')]??3;
       function choose(index){
