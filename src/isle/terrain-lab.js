@@ -114,7 +114,7 @@ function terrainGrass(scene,meadow,layer,col) {
     const tex=new T.DataTexture(data,128,128,T.RGBAFormat);
     tex.magFilter=tex.minFilter=T.LinearFilter;
     yard.wild=tex;
-    yard.cutMask=(nodes,left,progress)=>{
+    yard.cutMask=(nodes,left,progress,tilled=0)=>{
       data.fill(0);
       for(const n of nodes)if(n.kind==='grass' && left(n)){
         const a=(n.x-16)*4,b=(n.z+16)*4;
@@ -123,6 +123,12 @@ function terrainGrass(scene,meadow,layer,col) {
           const i=(y*128+x)*4;
           data[i]=Math.max(data[i],255*(1-smooth(1.6,4,Math.hypot(x+.5-a,y+.5-b))));
         }
+      }
+      // Each completed square displaces the turf beneath it.
+      for(let i=0;i<tilled;i++){
+        const [gx,gz]=yard.plots[0],a=(gx+i%3-1-16)*4,b=(gz+.84*(Math.floor(i/3)-1)+16)*4;
+        for(let x=Math.floor(a)-2;x<=a+2;x++)for(let y=Math.floor(b)-2;y<=b+2;y++)
+          data[(y*128+x)*4+1]=255;
       }
       progress.forEach((steps,i)=>{
         if(!steps)return;
@@ -792,6 +798,7 @@ function terrainLab(asset) {
   const sx=()=>river?east[river.side]:0, sz=()=>river?south[river.side]:1;
   let {at}=meadow.field;
   const p=pip.position, pup=dog.g, q=pup.position;
+  const pupStep=!stridePrevious && !reduced && dog.kind==='dog' ? pupStride(dog,p) : null;
   scene.add(pip,pup); pup.visible=pip.visible=true;
   const goal=new T.Vector3(), focus=new T.Vector3(), dir=new T.Vector3();
   const shadows=[pip,pup].map((o,i)=>{
@@ -1101,7 +1108,14 @@ function terrainLab(asset) {
   if(liveWeather)state.wx.t=wxLen(state.wx.k);
   if(yard?.ui){
     const prefs=yard.rules.s;
-    close=!!prefs.closeCamera;
+    const runSample=params.has('practice') && params.get('spot')==='run' && params.get('phase')==='3';
+    if(runSample && !reduced){
+      // A disposable lap for comparing silhouettes. Use real steering and
+      // collision checks. Any tap or arrow key takes over immediately.
+      const lap=[[32.7,2.85],[32.4,3.35],[31.9,3.55],[26,3.55],[32.2,3.55],[32.7,3.1],[32.7,-8.6],[32.7,-2]];
+      queueWalk(lap.concat(lap,lap).map(([x,z])=>new T.Vector3(x,at(x,z),z)));
+    }
+    close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
       name:'West Bay',
@@ -1367,6 +1381,7 @@ function terrainLab(asset) {
       return;
     }
     if(e.type==='pointerdown' && !pointer) {
+      if(yard?.ui && state.sound)Snd.init();
       stopTour(); pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dz:0};
       wrap.setPointerCapture(e.pointerId); goal.copy(p);
     }
@@ -1451,7 +1466,7 @@ function terrainLab(asset) {
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    if(e.type==='keydown') {held.add(k);stopTour();goal.copy(p);} else held.delete(k);
+    if(e.type==='keydown') {if(yard?.ui && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
   }
   window.addEventListener('keydown',key,true); window.addEventListener('keyup',key,true);
   window.addEventListener('blur',()=>{pointer=null;held.clear();goal.copy(p);stopTour();});
@@ -1562,9 +1577,15 @@ function terrainLab(asset) {
     pipWalk=moving?pipWalk+dt:0;
     const swing=reduced?0:Math.sin(pipWalk*11);
     for(const l of limbs) l.g.rotation.x=swing*(l.arm ? .45:.6)*l.s;
-    pb.position.y=.045*Math.abs(swing); strideStep(dt,moving);
-    const gap=Math.hypot(p.x-q.x,p.z-q.z);
-    if(canyon) {
+    pb.position.y=.045*Math.abs(swing); strideStep(dt,moving,!!yard?.carrying,!moving && !!yard?.building);
+    const restSpot=yard?.dogTarget?.();
+    const tx=restSpot?restSpot[0]:p.x,tz=restSpot?restSpot[1]:p.z;
+    const gap=Math.hypot(tx-q.x,tz-q.z);
+    if(restSpot){
+      count=tail=0;
+      if(gap>.12)walkTo(pup,tx,tz,dt,Math.min(5,(gap-.05)*11));
+      q.y=at(q.x,q.z);
+    }else if(canyon) {
       if(ready!==canLeap()) {
         ready=canLeap(); leap.style.display=ready?'grid':'none';
       }
@@ -1595,7 +1616,8 @@ function terrainLab(asset) {
       if(visiting)goal.copy(p);
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    dog.legs.forEach((leg,i)=>leg.rotation.x=gap>1.12&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building);
+    else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       if(yard?.ui&&!i)m.visible=pip.visible;

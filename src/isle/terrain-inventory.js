@@ -122,7 +122,8 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   }
   const bag=H2.dock,badge=el('b','brookCapacity',bag);
   const courier=el('button','brookCourier',root);
-  courier.innerHTML='🐶 '+pic('crate');
+  const dogLabel='🐶 '+pic('crate');
+  courier.innerHTML=dogLabel;
   courier.setAttribute('aria-label','Skicka hem med hunden');
   const parcel=el('div','brookParcel',root);
   parcel.hidden=true;
@@ -130,9 +131,14 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   let arrivedUntil=0;
   function sendHome(){
     if(locked()||!s.storage||!load()||!perform('deposit'))return;
-    arrivedUntil=performance.now()+1400;
-    Snd.play('sparkle',{gain:.35});
+    arrived(false);
     if(dialog.open)dialog.close();
+  }
+  function arrived(auto){
+    parcel.innerHTML=(auto?pic('packBtn')+' → ':'')+'🐾 '+pic('crate')+' ✓';
+    arrivedUntil=performance.now()+1700;
+    Snd.animal('dog',{gain:auto?.19:.26,gap:auto?6000:1800});
+    Snd.play('sparkle',{gain:.24},.14);
   }
   courier.onclick=sendHome;
   const site=el('div','brookFlag',root),stock=el('div','brookFlag stock',root);
@@ -176,7 +182,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   }
   function inventory(){
     const {carry,stored}=campInventory(s);
-    deposit.innerHTML=nearStore()?pic('packBtn')+' → '+pic('crate')+' Lägg allt i förrådet':courier.innerHTML+' Skicka hem med hunden';
+    deposit.innerHTML=nearStore()?pic('packBtn')+' → '+pic('crate')+' Lägg allt i förrådet':dogLabel+' Skicka hem med hunden';
     shelves.innerHTML='<h2>'+pic('packBtn')+' Ryggsäck</h2>'+shelf('Med Pip · '+load()+' / '+limit(),carry)+
       (s.storage?shelf('I förrådet',stored):'<p>Bygg förrådet efter lägerelden.</p>')+
       '<p>'+(s.storage?'Byggen använder material från båda platserna.':'')+'</p>';
@@ -230,7 +236,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     H2.el.classList.toggle('h2low',percent<=20);
     h2Ring();
   }
-  function draw(stroke){
+  function draw(stroke,goal){
     town.hidden=!s.storage||!homes.length;
     if(destination?.tier===2)destination=null;
     homes.forEach((h,i)=>{
@@ -242,7 +248,11 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     invCount('coin',s.market.coins,true,true);
     ISL.stride.packFill=load()/limit();
     bag.style.setProperty('--cargo',100*ISL.stride.packFill+'%');
+    const full=load()>=limit();
     courier.hidden=!s.storage||!load();
+    courier.innerHTML=full?pic('packBtn')+' <b>Full!</b> → '+dogLabel:dogLabel;
+    courier.classList.toggle('packed',full);
+    courier.setAttribute('aria-label',(full?'Full ryggsäck. ':'')+'Skicka hem med hunden');
     courier.classList.toggle('urgent',load()>=limit()*.75);
     badge.textContent=load()+'/'+limit();
     bag.classList.toggle('full',load()>=limit());
@@ -258,18 +268,33 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     stock.innerHTML='<strong>Förråd</strong><div>'+(entries.length?entries.map(([key,,icon])=>'<span>'+pic(icon)+stored[key]+'</span>').join(''):'Tomt')+'</div>';
     const j=rules.active();
     buildPoint=null;lastFew=[];
-    if(j&&rules.planned()){
-      const patch=nodes.filter(n=>n.site===j.i),remaining=patch.filter(n=>left(n)>0).length;
+    if(rules.outing()){
+      buildPoint=goal;
+      site.textContent=goal.icon+' → '+j.icon;
+    }else if(j&&rules.planned()){
+      const patch=nodes.filter(n=>rules.onSite(n,j)),remaining=patch.filter(n=>left(n)>0).length;
       if(remaining&&remaining<=3){
         lastFew=patch.filter(n=>left(n)&&rules.exposed(n));
-        lastFew.forEach((n,i)=>leftovers[i].innerHTML=pic(n.kind==='grass'?'sickle':n.tool==='axe'?'axe':n.tool==='pick'?'pick':n.kind==='stone'?'stone':n.kind==='twig'?'log':'✋'));
+        lastFew.forEach((n,i)=>leftovers[i].innerHTML=pic(rules.loose(n)?(n.mineral?'stone':'log'):n.kind==='grass'?'sickle':n.tool==='axe'?'axe':n.tool==='pick'?'pick':n.kind==='stone'?'stone':n.kind==='twig'?'log':'✋'));
       }
       const progress=remaining?1-remaining/patch.length:s.work/brookStrokes(j.i).length;
       const done=rules.ready(),steps=brookStrokes(j.i).length;
       buildPoint=done?stroke:j;
+      if(j.id==='garden'){
+        if(rules.shipment()){
+          buildPoint=rules.shipment()==='fetch'?null:stroke;
+          site.textContent='📦 → '+j.icon;return;
+        }
+        const obstacle=patch.find(n=>left(n) && rules.exposed(n));
+        buildPoint=obstacle||stroke;
+        site.innerHTML='<strong>'+j.icon+' '+j.label+'</strong><div>'+
+          (remaining?pic('sickle')+' '+remaining:done?(rules.shipment()?pic('crate'):pic('hammer')):
+           pic('log')+Math.min(s.wood,j.wood)+'/'+j.wood+' '+pic('stone')+Math.min(s.stone,j.stone)+'/'+j.stone)+'</div>';
+        return;
+      }
       const cost=(key,t)=>j[key]?'<span class="brookCost" style="--have:'+Math.min(100,s[key]*100/j[key])+'%">'+pic(t)+Math.min(s[key],j[key])+'/'+j[key]+'</span>':'';
       site.innerHTML='<strong>'+j.icon+' '+j.label+'</strong><div>'+(done?
-        (stroke.edge?'👣 ':'')+pic('hammer')+stroke.label+' · '+s.work+'/'+steps:
+        rules.shipment()?pic('crate')+' → '+j.icon:(stroke.edge?'👣 ':'')+(stroke.arrival?stroke.icon:pic('hammer'))+stroke.label+' · '+s.work+'/'+steps:
         (remaining?'<span>'+pic('sickle')+remaining+' kvar</span>':'')+cost('wood','log')+cost('stone','stone'))+'</div>'+
         (remaining||done?'<i class="brookProgress" style="--done:'+100*progress+'%" aria-hidden="true"></i>':'');
     }else if(!j&&s.shore.level<3){
@@ -314,7 +339,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     const n=primary();
     leftovers.forEach((e,i)=>pin(e,lastFew[i],.78,hide||!s.pitched));
     pin(cue,n,.18,hide||!n||locked()||n.near||(!n.edge&&!n.trail&&s.pitched));
-    const a=pin(site,buildPoint,1.49,hide),b=pin(stock,{x:35.5,z:1.5},1.34,hide||!s.storage);
+    const a=pin(site,buildPoint,1.49,hide||!!locked()),b=pin(stock,{x:35.5,z:1.5},1.34,hide||!s.storage);
     if(a&&b&&Math.abs(a[0]-b[0])<(site.offsetWidth+stock.offsetWidth)/2+4&&Math.abs(a[1]-b[1])<80){
       if(nearStore())site.hidden=true;else stock.hidden=true;
     }
@@ -327,11 +352,11 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     target.dataset.arrow=i<0?'':['↑','↗','→','↘','↓','↙','←','↖'][i];
   }
   function setAction(next,label,icon,hits){
-    const t=({build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
+    const t=next.arrival?next.icon:next.job==='build'&&next.i===3&&next.icon!=='🔨'?next.icon:rules.loose(next)?(next.mineral?'stone':'log'):({fetch:'crate',unload:'crate',build:'hammer',construct:'hammer',deposit:'crate',sell:'coin',harvest:'carrot',grain:'hay'})[next.job]||
       (next.kind==='grass'?'sickle':next.tool==='axe'?(s.stage>=7?'axe2':'axe'):next.tool==='pick'?'pick':
       next.kind==='stone'?'stone':next.kind==='twig'?'log':icon);
     cue.innerHTML=next.edge||next.trail?'👣':pic(t);
     action.innerHTML=pic(next.job==='collect'?campItems[next.type+4][2]:t)+'<span>'+label+'</span>'+(hits>1?'<small>×'+hits+'</small>':'');
   }
-  return {draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,town,menu,toggle,site,stock,deposit};
+  return {arrived,draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,town,menu,toggle,site,stock,deposit};
 }
