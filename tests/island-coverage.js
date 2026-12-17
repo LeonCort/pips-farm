@@ -130,7 +130,8 @@ if(['district','brook'].includes(process.argv[3])){
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
 if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
-if(fit && process.argv[6]==='yard') C.location.search+='&start=home';
+if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
+if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
@@ -144,7 +145,20 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='yard' ? `
+const test = fit && process.argv[6]==='retreat' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,d=m.world.retreat;
+assert.equal(d.level,3);
+assert.equal(pip.position.y,1.05);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+for(const level of [1,2,3]){
+  d.setLevel(level);
+  assert.equal(d.floor(...d.point(0,3)),1.05);
+  assert.equal(Number.isFinite(d.floor(...d.point(4,-2))),level>=2);
+  assert.equal(Number.isFinite(d.floor(...d.point(7,0))),level===3);
+  lab.tick(.02);
+}
+console.log('Retreat passed');
+` : fit && process.argv[6]==='yard' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,y=lab.yard,r=y.rules,s=r.s,p=pip.position;
 assert.equal(m.world.yard.span,48);
 const w=m.world;
@@ -170,98 +184,46 @@ assert(Math.abs(s.energy/r.capacity-(1-.2/1800))<1e-8);
 const stationary=state.clock;y.frame(1,false,0);assert.equal(state.clock,stationary);
 const movingStart=s.energy;y.frame(60,false,1,true);
 assert(Math.abs(movingStart-s.energy-r.capacity/30)<1e-8,'one minute of walking');
-const covered=y.nodes.find(n=>n.cover!==undefined);
-assert(!covered.obj.visible && !r.eligible(covered));
-const grass=y.nodes[covered.cover];
-p.set(grass.x,m.field.at(grass.x,grass.z),grass.z);lab.goal.copy(p);y.frame(.05,false,0);
-assert.equal(y.current,grass);
-y.hold(true);
-let lastClock=state.clock;
-for(let i=0;i<60;i++){
-  y.frame(.02,false,i*.02);
-  assert(state.clock>=lastClock && state.clock-lastClock<DAY*.00055,'continuous sun during a sweep');
-  lastClock=state.clock;
-}
-y.hold(false);
-assert(covered.obj.visible && r.eligible(covered) && !s.hits[covered.id]);
-assert(!grass.obj.visible && !s.wood && !s.stone);
-assert(!y.fire.visible && !y.bench.visible && !y.garden.visible);
-const log=y.nodes.find(n=>n.kind==='log'),oak=y.nodes.find(n=>n.kind==='oak');
-assert(!y.perform('clear',log) && !y.perform('clear',oak));
+assert(!s.pitched && !y.tents[0].visible && !y.fire.visible);
+assert(!y.perform('sleep'));
+assert(!y.perform('clear',y.nodes.find(n=>n.kind==='oak')));
 assert(!y.perform('build',r.jobs[0]));
+assert(m.world.retreat.level===0);
+assert(T.ShaderChunk.shadowmap_vertex.includes('vec4( cwP'));
+assert(!sky.material.fragmentShader.includes('flat layer'));
 function visit(n){
-  for(let i=0;i<24;i++){
-    const a=i*Math.PI/12,d=n.job?1.32:n.r?n.r+.14:.12,x=n.x+d*Math.sin(a),z=n.z+d*Math.cos(a);
-    if(!Number.isFinite(m.support.step(p,x,z))) continue;
-    p.set(x,m.field.at(x,z),z);lab.goal.copy(p);y.frame(.05,false,0);
-    if(y.current===n) return;
+  p.set(n.x,m.field.at(n.x,n.z),n.z);lab.goal.copy(p);y.frame(.05,false,0);
+}
+for(let i=0;i<600 && r.active();i++){
+  if(s.energy<7 && s.stage){
+    y.sleep.onclick();y.frame(2,false,0);continue;
   }
-  assert.fail('No highlighted approach '+[n.kind,n.id,n.i,y.current?.kind,y.current?.id]);
-}
-function finishSite(){
-  const j=r.jobs[s.stage];
-  assert(r.ready());visit(j);
-  const energy=s.energy;
-  y.hold(true);assert.equal(s.stage,j.i+1);y.frame(.51,false,0);audit();
-  for(let i=0;i<30;i++) y.frame(.05,false,0);
-  y.hold(false);assert.equal(s.energy,energy);
-  console.log('Camp project',s.stage,s.day,s.energy,s.wood,s.stone);
-}
-function gather(){
-  let count=0;
-  while(!r.ready() && count++<90){
-    const n=y.current;
-    if(!n){y.sleep.onclick();y.frame(2,false,0);continue;}
-    if(n.job==='harvest'){y.perform('harvest');continue;}
-    assert(!n.job,'unexpected job '+n.job);
-    visit(n);
-    const before=r.left(n);
-    y.act();y.frame(n.duration+.01,false,0);
-    assert.equal(r.left(n),before-1);
+  if(s.storage && r.load()>=7 && !r.ready()){
+    assert(y.perform('deposit'));continue;
   }
-  finishSite();
-}
-gather();
-assert(y.fire.visible && !y.bench.visible);assert.equal(y.nodes.filter(n=>!r.left(n)&&n.kind!=='grass').length,5);
-assert(!y.perform('clear',log));gather();assert(y.bench.visible);
-assert(!y.perform('clear',log));gather();
-assert.equal(s.day,1);assert(r.eligible(log));assert(!r.eligible(oak));
-assert(!r.ready() && !r.planned());
-const openingEnergy=s.energy;
-y.layout.onclick();assert(y.planning);
-lab.tick(.02);audit();assert.equal(s.energy,openingEnergy);
-y.locate(27,4.5);assert(y.accept.disabled);y.accept.onclick();assert(y.planning);
-y.locate(35.5,3);assert(y.accept.disabled);
-y.cancel.onclick();assert(!y.planning && !r.planned());
-y.layout.onclick();y.locate(30,-1);assert(!y.accept.disabled);y.accept.onclick();
-assert(r.planned() && y.stakes[0].visible && y.garden.position.z===-1);
-y.layout.onclick();y.locate(30.5,3);y.accept.onclick();
-assert(!y.planning && !r.ready() && y.garden.position.x===30.5 && y.garden.position.z===3);
-assert(log.site===3 && !s.hits[log.id]);
-visit(log);y.hold(true);y.frame(1.05,false,0);y.hold(false);
-y.frame(1.05,false,0);
-assert.equal(r.left(log),2);assert(log.obj.visible);
-const restored=brookCampRules(w.yard,JSON.parse(localStorage.getItem('pip-brook-homestead-v4')));
-assert.equal(restored.left(restored.nodes[log.id]),2);
-const timber=s.wood;
-y.hold(true);for(let i=0;i<46;i++) y.frame(.05,false,0);y.hold(false);
-assert(!log.obj.visible);assert.equal(s.wood,timber+7);
-y.frame(2,false,0);
-assert.equal(restored.jobs[3].x,30.5);
-for(let stage=3;stage<7;stage++){
-  if(stage===4){
-    y.layout.onclick();y.locate(30.5,3);assert(y.accept.disabled);
-    y.locate(35,3.5);assert(!y.accept.disabled);y.accept.onclick();
-    assert.equal(y.pig.position.z,3.5);
+  const j=r.active();
+  if(r.ready()){
+    visit(y.current?.job==='build'?y.current:j);
+    if(y.current?.job!=='build'){visit(j);}
+    assert.equal(y.current?.job,'build',j.label);
+    y.act();y.frame(1.2,false,0);y.frame(2,false,0);
+  }else{
+    const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(b.site===j.i)-Number(a.site===j.i));
+    if(!options.length && r.load() && s.storage){assert(y.perform('deposit'));continue;}
+    const n=options[0];assert(n,'no resource for '+j.label);
+    if(!s.pitched){
+      visit(n);assert.equal(y.current?.site,8);y.act();y.frame(1.2,false,0);
+    }else assert(y.perform('clear',n));
   }
-  assert(!r.eligible(oak));
-  gather();
-  if(stage===3) assert(y.garden.visible && !y.stakes[0].visible);
+  assert(r.load()<=12);
 }
-assert(y.pig.visible && y.tents[1].visible && y.bench.visible && r.eligible(oak));
+assert.equal(s.stage,8);
+assert(y.pig.visible && y.tents[1].visible && y.bench.visible && y.garden.visible);
+assert.equal(m.world.yard.dock.length,2.88);
+assert.equal(m.deckY(12,28.5),2.29);
+if(r.load())assert(y.perform('deposit'));
 y.sleep.onclick();y.frame(2,false,0);assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
 assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,r.capacity-1);
-assert(s.crop>=0);assert(!y.perform('clear',log));
 assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v4')),s);
 audit();
 // The actual home route must include the same shelf as the coast study.

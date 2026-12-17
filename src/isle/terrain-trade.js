@@ -35,6 +35,34 @@ function brookTrade(scene,m,rules,place,craft,model){
     });g.position.set(28.5,2.29,10.03+.96*Math.floor(i/3));scene.add(g);return g;
   });
   const debris=shore.debris.map(group=>group.map(([kind,x,z],id)=>place(model({kind,id,r:.45}),x,z)));
+  const markers=shore.stakes.map(group=>group.map(([u,v])=>{
+    const g=craft(add=>{
+      add(box(.09,1.56,.09).translate(0,-.24,0),'#986641','driftwood');
+      add(box(.29,.2,.04).translate(.13,.5,0),'#ffd56a','cloth');
+    });
+    const [x,z]=deck.point(u,v);g.position.set(x,1.05,z);scene.add(g);return g;
+  }));
+  const partial=shore.steps.map((steps,level)=>steps.slice(0,-1).map((_,i)=>{
+    const g=craft(add=>{
+      const plank=(u,h,v,w,t,d)=>add(box(w,t,d).translate(u,h,v),'#ba8050','driftwood');
+      if(!level){
+        for(const x of [-1.94,1.94])for(const z of [-1.45,1.45]){
+          if(i===0)plank(x,-.64,z,.19,1.25,.19);
+          if(i===3)plank(x,1.02,z,.14,2,.14);
+        }
+        if(i===1)for(const z of [-1.45,1.45])plank(0,-.09,z,4.14,.18,.18);
+        if(i===2)for(let k=0;k<12;k++)plank(0,0,k*.27-1.48,4.2,.11,.26);
+      }else if(level===1){
+        if(!i)for(let k=0;k<21;k++)plank(3.82,0,k*.28-3.85,2.88,.11,.27);
+        else plank(5.15,.66,-1.7,.1,.11,4.15);
+      }else{
+        if(!i)for(const x of [6,8])for(const z of [-.93,.93])plank(x,-.48,z,.14,2.1,.14);
+        if(i===1)for(let k=0;k<11;k++)plank(5.5+k*.25,0,0,.24,.1,2);
+        if(i===2)plank(7,.56,.93,2.18,.1,.1);
+      }
+    });
+    g.position.set(deck.cx,1.05,deck.cz);g.rotation.y=deck.angle;scene.add(g);return g;
+  }));
   let house,extras=[];
   function sync(){
     extras=[];
@@ -56,6 +84,8 @@ function brookTrade(scene,m,rules,place,craft,model){
       offer('gift',29.25,28.26,market.gifts?'🏮':'🌻','Köp dekoration',{effort:0});
     if(s.stage===8 && market.lake!==s.day && load()<12)offer('lake',28.93,12.1,'🎣','Fiska',{duration:2,effort:3});
     const a=s.shore;
+    markers.forEach((group,i)=>group.forEach(g=>g.visible=s.stage===8 && i===a.level));
+    partial.forEach((group,i)=>group.forEach((g,k)=>g.visible=i===a.level && k<a.work));
     if(deck.level!==a.level){
       deck.setLevel(a.level);if(house)scene.remove(house);
       house=craft(add=>deck.build(scene,add,m));scene.add(house);

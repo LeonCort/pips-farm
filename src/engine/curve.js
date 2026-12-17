@@ -21,6 +21,7 @@ const CURVE_GLSL = '\nuniform vec3 uCurveOrigin; uniform float uCurveStrength; u
   /* vertex-only chunk that every built-in vertex shader includes (basic, lambert, standard, depth, distance, sprite, points) */
   SC.logdepthbuf_pars_vertex = CURVE_GLSL + SC.logdepthbuf_pars_vertex;
   /* the projected position: model -> world, bend, world -> view */
+  CURVE.flatProjection=SC.project_vertex;
   put('project_vertex', 'mvPosition = modelViewMatrix * mvPosition;', 'vec3 cwP = ( modelMatrix * mvPosition ).xyz;\nmvPosition = modelViewMatrix * mvPosition;\nif ( uCurveStrength > 0.0 ) mvPosition.xyz -= curveUpView() * worldCurveDrop( cwP );');
   /* the world position used for shadow lookups, so curved receivers read the curved shadow map */
   put('worldpos_vertex', 'worldPosition = modelMatrix * worldPosition;', 'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y -= worldCurveDrop( worldPosition.xyz );');
@@ -38,10 +39,16 @@ const CURVE_GLSL = '\nuniform vec3 uCurveOrigin; uniform float uCurveStrength; u
   /* frustum culling uses the flat positions; test the bent ones so far trees do not pop at the horizon */
   const fSphere = T.Frustum.prototype.intersectsSphere, cs = new T.Sphere();
   T.Frustum.prototype.intersectsSphere = function (s) {
+    if(this===CURVE.sunFrustum)return fSphere.call(this,s);
     if (!CURVE.u.strength.value) return fSphere.call(this, s);
     /* past the fog end everything is fog-coloured anyway: skip it (the sky dome contains the camera, so it stays) */
     const cd = s.center.distanceTo(cam.position) - s.radius; if (cd > CURVE.fogFar || cd > CURVE.detail + s.radius * 8) return false; /* small things fade out sooner */
     const o = CURVE.u.origin.value, dx = s.center.x - o.x, dz = s.center.z - o.z, d = Math.sqrt(dz * dz + dx * dx * CURVE.u.side.value), near = Math.max(0, d - s.radius);
+    if(CURVE.sunFrustum){
+      const low=near*near*CURVE.u.strength.value,high=(d+s.radius)**2*CURVE.u.strength.value;
+      cs.center.copy(s.center);cs.center.y-=(low+high)*.5;cs.radius=s.radius+(high-low)*.5;
+      return fSphere.call(this,cs);
+    }
     cs.center.copy(s.center); cs.center.y -= near * near * CURVE.u.strength.value; cs.radius = s.radius; return fSphere.call(this, cs);
   };
 }

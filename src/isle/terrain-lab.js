@@ -95,7 +95,7 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
-    if(meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.bare(x,z)) continue;
+    if(meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -104,6 +104,25 @@ function terrainGrass(scene,meadow,layer,col) {
     if(meadow.world && (meadow.world.bank(x,z)<.23 || meadow.world.shore(x,z)>.13)) continue;
     if(!meadow.world && z<5.4 && f.values[i]<1.96) continue;
     mask[i]=1;
+  }
+  // The cut mask lives in yard space. Only update after a swing, never on a camera move.
+  const yard=meadow.world?.yard;
+  if(yard && !yard.previous){
+    const data=new Uint8Array(128*128);
+    const tex=new T.DataTexture(data,128,128,T.RedFormat);
+    tex.magFilter=tex.minFilter=T.LinearFilter;
+    yard.wild=tex;
+    yard.cutMask=(nodes,left)=>{
+      data.fill(0);
+      for(const n of nodes)if(n.kind==='grass' && left(n)){
+        const a=(n.x-16)*4,b=(n.z+16)*4;
+        for(let x=Math.floor(a)-4;x<=a+4;x++)for(let y=Math.floor(b)-4;y<=b+4;y++){
+          const i=y*128+x;
+          data[i]=Math.max(data[i],255*(1-smooth(1.6,4,Math.hypot(x+.5-a,y+.5-b))));
+        }
+      }
+      tex.needsUpdate=true;
+    };
   }
   // Allocate the largest window once. Range changes only compact its seeds.
   GR.L=34;
@@ -121,6 +140,11 @@ function terrainGrass(scene,meadow,layer,col) {
       vec3 patchPaint=texture2D(uPigment,groot*.076).rgb;
       float growth=meadowGrowth(patchPaint),gd=1.;
       `+src.slice(end);
+    if(yard?.wild){
+      sh.uniforms.uWild={value:yard.wild};
+      sh.vertexShader='uniform sampler2D uWild;\n'+islandPatch(sh.vertexShader,'float gh = uGH',
+        'float gh = (uGH + .86*texture2D(uWild,(groot-vec2(16.,-16.))/32.).r)');
+    }
     sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
   };
@@ -263,6 +287,7 @@ function terrainScene(meadow) {
   scene.fog=new T.Fog('#d4efeb',19,43);
   const light=new T.DirectionalLight('#fff0d6',1.22);
   light.position.set(-14,20,7); light.castShadow=!gfxLow;
+  if(islandStableSun)CURVE.sunFrustum=light.shadow.getFrustum();
   light.shadow.mapSize.setScalar(gfxLv===2?2048:1024);
   Object.assign(light.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:.5,far:65});
   light.shadow.camera.updateProjectionMatrix(); light.shadow.normalBias=.025; light.shadow.bias=-.00035;
@@ -599,7 +624,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
 
 // Inspect a fixed time without ticking the campaign or its saves.
 // The cloud material shares the game's shader but has its own uniform values.
-function terrainAtmosphere(scene,light,fill,direction,initial,climate){
+function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea){
   const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
   let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
@@ -650,6 +675,14 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate){
       // A portrait overview can put even the village beyond the 150 m sky
       // sphere. Draw the non-depth-writing sky first in these aerial views.
       dome.renderOrder=overview?-2:sky.renderOrder;
+      if(islandStableSun){
+        cam.updateMatrix();
+        const o=CURVE.u.origin.value,dx=cam.position.x-o.x,dz=cam.position.z-o.z;
+        const k=overview?0:CURVE.u.strength.value,side=CURVE.u.side.value;
+        const h=Math.max(0,cam.position.y-sea.position.y+k*(side*dx*dx+dz*dz)),m=cam.matrix.elements;
+        u.uSkyBend.value.set(2*k*side*dx,2*k*dz,4*k*h*side,4*k*h);
+        u.uSkyAxis.value.set(-m[8],-m[10]).normalize();
+      }
       skyDomeFrame(dt,dome,u,light,direction,night,reduced?0:t);
     }
     fxAmbient(dt,FX.k,!inside,overview || cam.position.y>22,light,focus,t,skyCover,heightAt);
@@ -865,10 +898,11 @@ function terrainLab(asset) {
       b.setAttribute('aria-pressed',String(active));
       b.style.cssText='border:0;border-radius:25px;padding:10px;font:bold 14px system-ui;color:'+(active?'#513929;background:#ffefc3':'white;background:transparent');
       b.onclick=()=>{params.set(i===3?'tilt':'level',i===3?(params.get('tilt')==='east'?'west':'east'):i+1);location.search=params.toString();};
-      nav.append(b);
-    });document.body.append(nav);
+      nav.appendChild(b);
+    });document.body.appendChild(nav);
   }
-  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate):null;
+  if(islandStableSun)sunPath='lr';
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea):null;
   if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
@@ -1483,7 +1517,7 @@ function terrainLab(asset) {
     const fov=placing?46:wide?49:scenic?42:canyon?36:48;
     if(deckMap){
       CURVE.u.origin.value.set(p.x,0,p.z);
-      CURVE.u.strength.value=wide || placing?0:lens==='curve'?.022:CURVE_ALT.strength;
+      CURVE.u.strength.value=wide || placing?0:lens==='curve'?.022:islandStableSun?.0085:CURVE_ALT.strength;
       CURVE.u.side.value=CURVE_ALT.side;
     }
     const farClip=wide && world?.large?Math.max(300,world.span*2.42/aspect+70):300;

@@ -46,6 +46,7 @@ stride.js
 ../engine/pets.js
 ../engine/gfx.js
 ../engine/clouds.js
+cloud-relief.js
 ../engine/pollen.js
 ../engine/rays.js
 ../engine/guest2.js
