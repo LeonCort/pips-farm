@@ -108,9 +108,10 @@ function terrainGrass(scene,meadow,layer,col) {
   // The cut mask lives in yard space. Only update after a swing, never on a camera move.
   const yard=meadow.world?.yard;
   if(yard && !yard.previous){
+    // RGBA keeps the growth and path channels readable on WebGL 1 as well.
     // Red grows wild grass, green cuts the lawn under finished path sections.
-    const data=new Uint8Array(128*128*2);
-    const tex=new T.DataTexture(data,128,128,T.RGFormat);
+    const data=new Uint8Array(128*128*4);
+    const tex=new T.DataTexture(data,128,128,T.RGBAFormat);
     tex.magFilter=tex.minFilter=T.LinearFilter;
     yard.wild=tex;
     yard.cutMask=(nodes,left,progress)=>{
@@ -119,7 +120,7 @@ function terrainGrass(scene,meadow,layer,col) {
         const a=(n.x-16)*4,b=(n.z+16)*4;
         for(let x=Math.floor(a)-4;x<=a+4;x++)for(let y=Math.floor(b)-4;y<=b+4;y++){
           if(x<0||y<0||x>=128||y>=128)continue;
-          const i=(y*128+x)*2;
+          const i=(y*128+x)*4;
           data[i]=Math.max(data[i],255*(1-smooth(1.6,4,Math.hypot(x+.5-a,y+.5-b))));
         }
       }
@@ -132,7 +133,7 @@ function terrainGrass(scene,meadow,layer,col) {
           const row=northSection(t,id);
           for(let x=60;x<76;x++){
             const d=Math.abs(16+(x+.5)/4-row.x);
-            data[(y*128+x)*2+1]=255*(1-smooth(row.w-.02,row.w+.13,d));
+            data[(y*128+x)*4+1]=255*(1-smooth(row.w-.02,row.w+.13,d));
           }
         }
       });
@@ -146,7 +147,7 @@ function terrainGrass(scene,meadow,layer,col) {
   const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
   g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
   const base=mat.onBeforeCompile;
-  mat.customProgramCacheKey=()=> 'islandTurfSlope';
+  mat.customProgramCacheKey=()=>yard?.wild?'islandTurfWild':'islandTurfSlope';
   mat.onBeforeCompile=sh=>{
     base(sh);
     const src=sh.vertexShader, start=src.indexOf('vec2 guv ='),end=src.indexOf('float endDist=',start);
@@ -158,7 +159,16 @@ function terrainGrass(scene,meadow,layer,col) {
     if(yard?.wild){
       sh.uniforms.uWild={value:yard.wild};
       sh.vertexShader='uniform sampler2D uWild;\n'+islandPatch(sh.vertexShader,'float gh = uGH',
-        'vec2 yardMask=texture2D(uWild,(groot-vec2(16.,-16.))/32.).rg; float gh = (uGH + .86*yardMask.r)*(1.-yardMask.g)');
+        `vec2 yardUV=(groot-vec2(16.,-16.))/32.;
+        vec2 yardMask=texture2D(uWild,yardUV).rg;
+        if(any(lessThan(yardUV,vec2(0.)))||any(greaterThan(yardUV,vec2(1.))))yardMask=vec2(0.);
+        float wild=yardMask.r*smoothstep(.22,.92,length(groot-uGPush[0].xy));
+        float gh = (uGH + .74*wild)*(1.-yardMask.g)`);
+      // Keep the meadow's tint and gusts. Keep tall tips from folding flat in strong wind.
+      sh.vertexShader=islandPatch(sh.vertexShader,'float gbl = length(gb);',
+        `gb*=1.-.32*wild;
+         vColor.rgb*=mix(vec3(1.),vec3(.94,1.,.88),wild*gt);
+         float gbl = length(gb);`);
     }
     sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
@@ -168,12 +178,18 @@ function terrainGrass(scene,meadow,layer,col) {
   // The field is immutable. Seasonal repainting invalidates colour and height together.
   const tile=terrainRefine?new Int32Array(GR.N):null;
   const cached=tile?new Float32Array(GR.N*4):null;
-  let revision=-1;
+  let revision=-1,wildVersion=-1;
   function sample(x,z,k){
     const i=Math.floor((x-f.x0)/f.step),j=Math.floor((z-f.z0)/f.step);
     if(i<0 || j<0 || i>=f.nx || j>=f.nz) return false;
     const n=i+j*stride;
-    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])) return false;
+    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])){
+      // Planned buildings exclude ordinary turf. Their uncleared grass still
+      // needs real blade roots until the sickle clears this patch.
+      if(!yard?.wild || x<16 || x>=48 || z< -16 || z>=16)return false;
+      const pixel=128*Math.floor((z+16)*4)+Math.floor((x-16)*4);
+      if(!yard.wild.image.data[pixel*4])return false;
+    }
     roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
     return true;
   }
@@ -199,6 +215,11 @@ function terrainGrass(scene,meadow,layer,col) {
   function frame(p,q,elapsed,hidden){
     mesh.visible=!hidden;
     if(hidden) return;
+    if(yard?.wild && wildVersion!==yard.wild.version){
+      wildVersion=yard.wild.version;
+      tile?.fill(0);
+      update.invalidate();
+    }
     if(tile && revision!==col.version){tile.fill(0);revision=col.version;}
     u.uGFocus.value.copy(p);
     u.uGH.value=.27;
@@ -1408,6 +1429,9 @@ function terrainLab(asset) {
     const k=e.key.toLowerCase();
     if(yard?.visit){
       if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
+      else if(e.type==='keydown' && !e.repeat && k==='e')yard.bed.onclick();
+      else yard.roomKey(k,e.type==='keydown');
+      e.preventDefault();e.stopImmediatePropagation();
       return;
     }
     if(yard?.ui && !gamePaused() && !dressing && !yard.ui.dialog.open && k==='escape' && e.type==='keydown' && !yard.planning){

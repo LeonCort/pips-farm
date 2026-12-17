@@ -175,7 +175,9 @@ body.yardMode #ward{z-index:165}
 body.terrainLab.atHome > :not(#scene):not(.brookBedtime){visibility:hidden!important}
 body.atHome .brookBedtime{display:block;pointer-events:auto;touch-action:none}
 .brookBedtime button{position:absolute;transform:translate(-50%,-50%);background:#fff0c9;border:3px solid #714724;border-radius:50%;width:66px;height:66px;font-size:31px;box-shadow:0 4px #693b20,0 6px 15px #27132466}
-.brookBedtime .brookExit{right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));transform:none}
+.brookBedtime .brookExit{left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));transform:none}
+.brookBedtime .yardAction{right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));transform:none;width:auto;height:56px;padding:0 22px;font-size:19px;border-radius:32px;background:#ffcf56}
+.brookBedHint{position:absolute;pointer-events:none;transform:translate(-50%,-100%);border-radius:24px;padding:6px 12px;background:var(--paper);box-shadow:var(--edge);font-size:23px}
 .brookUI button[data-rest]{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));display:grid;place-items:center;width:56px;height:56px;background:var(--paper);border:2px solid var(--line);border-radius:50%;box-shadow:var(--edge)}
 .brookUI button[data-rest].yardRest{background:#ffcf56}
 .brookUI button[data-rest] img{width:34px;height:34px}
