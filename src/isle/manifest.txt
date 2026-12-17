@@ -154,6 +154,7 @@ terrain-shore.js
 terrain-inventory.js
 terrain-village.js
 terrain-trade.js
+terrain-feedback.js
 terrain-camp.js
 terrain-northwest.js
 terrain-support.js
@@ -164,5 +165,6 @@ cottage.js
 rowan.js
 cottage-lab.js
 cottage-world.js
+pup-stride.js
 terrain-lab.js
 start.js

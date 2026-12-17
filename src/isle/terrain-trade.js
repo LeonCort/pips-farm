@@ -66,6 +66,7 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
         if(i===2)plank(7,.56,.93,2.18,.1,.1);
       }
     });
+    if((!level && i===2)||(level===1 && !i)||(level===2 && i===1))g.userData.planks=true;
     g.position.set(deck.cx,1.05,deck.cz);g.rotation.y=deck.angle;scene.add(g);return g;
   }));
   const village=brookVillage(m.world.brook,s,blocks,place,craft);
@@ -73,9 +74,10 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
   function sync(){
     extras=[];
     function offer(job,x,z,icon,label,props={}){
-      extras.push({job,x,z,icon,label,tool:'hand',duration:.87,effort:1,...props});
+      extras.push({job,x,z,icon,label,tool:'hand',duration:job==='construct'&&!reduced?2.65:.87,effort:1,...props});
     }
     village.sync(offer);
+    if(rules.outing())offer('prepare',38,1.83,'🪚','Såga virke',{duration:reduced?1:2.8});
     store.g.visible=s.storage;
     if(s.storage)store.update(campInventory(s).stored,market.coins);
     gifts.forEach((g,i)=>g.visible=market.gifts>i);
