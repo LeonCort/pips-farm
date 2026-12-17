@@ -439,11 +439,11 @@ function brookCamp(scene,m,blocks,control,bar,home){
     for(let i=0;i<7;i++) add(box(.105,.048,.045).rotateY(i).translate(.38*Math.sin(i),.21*hash(i,8),.4*Math.cos(i)),'#ffd991','wood');
   });
   scene.add(chips);chips.visible=false;
-  const target=document.createElement('div');target.id='yardTarget';bar.appendChild(target);
+  const target=document.createElement('div');target.id='yardTarget';
   const action=control('Plocka upp','',act);action.className='yardAction';
   const sleep=control('Sov i tältet','',()=>perform('sleep'));sleep.textContent='🌙';
   const harvest={x:plots[0][0],z:plots[0][1],job:'harvest',duration:.72,tool:'hand',icon:'🥕',label:'Skörda'};
-  const paint={x:plots[1][0],z:plots[1][1],job:'paint',icon:'🎨',label:'Måla staketet'};
+  const paint={x:plots[1][0]-2.55,z:plots[1][1],job:'paint',icon:'🎨',label:'Måla staketet'};
   let current=null,busy=null,held=false,flash=0,spray=0,fall=null,showTime=0;
   // Plan freely before committing. A second visit can move the stakes
   // without resetting cut grass or charging for supplies.
@@ -544,7 +544,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
     // impact, but the sun uses the entire stroke, including recovery.
     timeHold=true;
     const daylight=busy?busy.start-busy.spend*ease(Math.min(1,busy.time/busy.n.duration)):s.energy;
-    const f=dawn?dawn.from+(1.11-dawn.from)*ease(dawn.u):.11+.53*(1-daylight/capacity);
+    const spent=1-daylight/capacity;
+    const f=dawn?dawn.from+(1.11-dawn.from)*ease(dawn.u):.11+.53*spent+.06*smooth(.74,1,spent);
+    isNight=f>.68 && f<.95;
     state.clock=(f%1)*DAY;
     const percent=Math.round(1000*daylight/capacity)/10;
     if(lastPercent!==percent){
@@ -554,7 +556,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   const expansion=brookExpansion(m,rules,craft,place);
   const trade=brookTrade(scene,m,rules,place,craft,model);
   scene.add(hpBar.sp);
-  const ui=brookInterface({rules,trade,bar,at,action,sleep,control,hold,perform,primary:()=>current,choose:n=>act(n),locked:()=>busy||dawn||reveal||planning});
+  const ui=brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hold,perform,primary:()=>current,choose:n=>act(n),locked:()=>busy||dawn||reveal||planning});
   const marks=Array.from({length:4},()=>place(craft(add=>{
     add(box(.09,.68,.09).translate(0,.34,0),'#945a35','wood');
     add(box(.26,.17,.05).translate(.1,.6,0),'#ffce65','cloth');
@@ -578,16 +580,15 @@ function brookCamp(scene,m,blocks,control,bar,home){
     if(j.id==='kitchen'){x=32.92;z=-2;}
     if(j.id==='garden')[x,z]=[[32.92,-2],[29,6.4],[24,4],[20.5,7.5],[20.5,4]][i];
     if(j.id==='trim'){x=28;z=2.55;}
-    // Finish from a walkable apron. Keep the target and the actual
-    // interaction radius identical, even when holding through several steps.
-    const final=i===brookStrokes(j.i).length-1;
-    let edge=false;
-    if(final){
-      const offset=({0:1.55,1:1.68,4:2.55,5:2.24,8:2.24,9:2.15})[j.i];
-      if(offset){z=j.z+offset;edge=true;}
-      if(['hens','bees','shed','cart'].includes(j.id)){z=j.z+j.rz+.76;edge=true;}
-      if(['house','kitchen','cottage'].includes(j.id))edge=true;
-    }
+    // Work from the same clear side throughout an upgrade. Only ground
+    // work and dock planks use positions on the footprint itself.
+    const offset=({0:1.55,1:1.68,2:1.68,4:2.55,5:2.24,6:1.68,8:2.24,9:2.15})[j.i];
+    if(j.i===4)x=j.x-offset;
+    else if(offset)z=j.z+offset;
+    const front=['hens','bees','shed','cart','stall'].includes(j.id);
+    if(front)z=j.z+j.rz+1;
+    const edge=!!offset||front||['house','kitchen','cottage','trim','gate'].includes(j.id);
+    if(j.id==='gate'){x=j.x+1.25;z=j.z;}
     return {x,z,edge,job:'build',i:j.i,icon:j.i===3&&i<9?'⛏️':'🔨',label:brookStrokes(j.i)[i],
       duration:1.02,tool:j.i===3&&i<9?'pick':'hand',effort:s.stage?1:0};
   }
@@ -600,7 +601,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     marks.forEach((g,i)=>{
       g.visible=!!site && ![2,3,4,6].includes(site.i);
       if(g.visible){
-        const d=site.i===8?1.32:.77,rx=site.rx||d,rz=site.rz||d;
+        const d=site.i===8||site.i===5?1.32:.77,rx=site.rx||d,rz=site.rz||d;
         const x=site.x+(i%2?rx:-rx),z=site.z+(i<2?-rz:rz);
         g.position.set(x,at(x,z),z);
       }
@@ -611,7 +612,11 @@ function brookCamp(scene,m,blocks,control,bar,home){
     });
     timber.forEach((g,i)=>{
       g.visible=!!site && site.i<10 && site.i!==3 && site.i!==7 && i<s.work;
-      if(g.visible)g.position.set(site.x,at(site.x,site.z)+i*.11,site.z+.2);
+      if(g.visible){
+        const x=site.x+(site.i===5?-1.86:[2,6].includes(site.i)?-1.6:0);
+        const z=site.z+([2,6].includes(site.i)?1.05:.2);
+        g.position.set(x,at(x,z)+i*.11,z);
+      }
     });
     for(const b of solid) blocks.splice(blocks.indexOf(b),1);
     solid.length=0;
@@ -645,14 +650,13 @@ function brookCamp(scene,m,blocks,control,bar,home){
     stock.forEach((stack,side)=>stack.forEach((obj,i)=>{
       obj.visible=!!job && job.i<10 && job.i!==8 && rules.planned() && s.stage!==2 && s.stage!==6 && (side?s.stone:s.wood)>=Math.ceil((i+1)*(side?job.stone:job.wood)/3);
       if(!obj.visible) return;
-      const x=job.x+(side?1:-1)*(s.stage===0?.37:.76),z=job.z+(s.stage===0?.1:s.stage===1?.4:1.41);
+      const x=job.x+(side?1:-1)*(s.stage===0?.37:.76),z=job.z+(job.i===5?1.95:s.stage===0?.1:s.stage===1?.4:1.41);
       obj.position.set(x,at(x,z)+.09*i,z);obj.rotation.y=i*.4;
     }));
     setTime();
   }
   function recipe(){
     const j=rules.active();
-    if(s.storage && rules.load()>=rules.limit()-2 && !ready())return '🎒 → 📦  Lämna i förrådet';
     if(!j && s.market.bag.some(Boolean) && Math.hypot(p.x-29.25,p.z-28.26)<8)return '🧺 → 🪙';
     if(!j && !s.shore.work && [0,6,10][s.shore.level]>s.market.coins && !trade.extras.some(n=>n.job==='salvage'))
       return '🧺 → 🪙 '+[0,6,10][s.shore.level]+' → 🏝️';
@@ -704,8 +708,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
       const d=distance(n),shoreJob=n.job==='salvage'||n.job==='construct';
       if(n.job==='deposit' && d<=2.35 && (!next||distance(next)>1.1||rules.load()>=rules.limit()-2)){next=n;continue;}
       if(d<=(shoreJob?2.35:1.42) && (!next||d<distance(next)||n.job==='deposit'&&rules.load()>=rules.limit()-2) ||
-          shoreJob && (!next || distance(next)>range(next) && !next.job) ||
-          n.job==='deposit' && !next?.edge && rules.load()>=rules.limit()-2 && (!next||distance(next)>range(next))) next=n;
+          shoreJob && (!next || distance(next)>range(next) && !next.job)) next=n;
     }
     if(!j && s.stage===8 && !s.shore.work && [0,6,10][s.shore.level]>s.market.coins &&
        !trade.extras.some(n=>n.job==='salvage') && (!next||distance(next)>range(next))){
@@ -715,25 +718,29 @@ function brookCamp(scene,m,blocks,control,bar,home){
     // A compact compass keeps the next site findable in portrait.
     const direction=!next || near?-1:(Math.round(Math.atan2(next.x-p.x,p.z-next.z)*4/Math.PI)+8)%8;
     if(next===current && next && near===next.near && direction===bearing){
-      const disabled=!!dawn || !!reveal || (!near && !held && !guide(next));
+      const disabled=!!dawn || !!reveal || (!near && !held);
       if(action.disabled!==disabled) action.disabled=disabled;
       return;
     }
     bearing=direction;
     current=next;
     marker.visible=star.visible=!!next;
-    action.style.display=next?'flex':'none';
+    action.style.display=near?'flex':'none';
+    ui.direction(direction);
     if(!next){
-      if(flash<=0 && target.textContent!=='🌙 → ⚡') target.textContent='🌙 → ⚡';
+      if(flash<=0){
+        const hint=s.energy<1?'🌙 → ⚡':s.storage && rules.load()?'🎒 → 🐶 → 📦':recipe();
+        if(target.textContent!==hint)target.textContent=hint;
+      }
       sleep.className='yardRest';return;
     }
     next.near=near;
     const icon=next.icon || (next.kind==='grass'?'🌾':next.tool==='axe'?'🪓':next.tool==='pick'?'⛏️':'✋');
     const label=next.label || (next.kind==='grass'?'Slå gräset':next.tool==='axe'?'Hugg':next.tool==='pick'?'Hacka':next.kind==='brush'?'Dra upp':'Plocka upp');
     const hits=next.job?0:left(next);
-    ui.setAction(next,label,icon,hits,direction);
-    action.setAttribute('aria-label',(guide(next)?'Gå hit · ':'')+label+(hits>1?' '+hits:''));
-    action.disabled=!!dawn || !!reveal || (!near && !held && !guide(next));
+    ui.setAction(next,label,icon,hits);
+    action.setAttribute('aria-label',label+(hits>1?' '+hits:''));
+    action.disabled=!!dawn || !!reveal || (!near && !held);
     marker.position.set(next.x,(m.onDeck?.(next.x,next.z)?m.deckY(next.z,next.x):at(next.x,next.z))+.053,next.z);
     marker.scale.setScalar(next.edge?range(next):next.job?1:Math.max(.43,next.r+.13));
     star.position.x=next.x;star.position.z=next.z;
@@ -743,11 +750,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
     const work=job==='build',j=rules.active();
     if(trade.extras.includes(n) && job!=='deposit'){
       if(!trade.finish(n))return false;
-      held=false;
     }else if(!rules.doWork(job,work?j:n)) return false;
     if(work && s.work){
       Snd.play('tock',{gain:.36});
-      if(brookStrokes(j.i)[s.work]!==n.label && j.i!==7 && j.i!==8)held=false;
       sync();saveCamp();draw();current=null;seek();return true;
     }
     if(work){held=false;n=j;}
@@ -762,11 +767,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(n.hits>1)hpShow(n,left(n)/n.hits,n.obj.position.y+(n.tree?3.2:1.08));
       if(!left(n) && n.yieldCount && !reduced)invPickup(n.mineral?'stone':'log',n.obj.position);
       if(n.tree && !left(n) && !reduced){fall=n;showTime=0;}
-      // A held chop finishes this obstacle only. Do not spend the
-      // remaining energy on a different trunk or nearby brush.
-      if(n.kind==='grass'){
-        held=false;message(n.find===undefined?'🌾 ✓':'🌾 → '+(nodes[n.find].mineral?'🪨':'🪵'),.8);
-      }else if(n.tool!=='hand' && !left(n)) held=false;
+      if(n.kind==='grass')message(n.find===undefined?'🌾 ✓':'🌾 → '+(nodes[n.find].mineral?'🪨':'🪵'),.8);
       if(!left(n) && n.kind!=='grass') message('+'+n.yieldCount+(n.mineral?' 🪨':' 🪵'),.44);
       Snd.play(n.mineral && n.r?'impact':n.tool==='axe'?'tock':n.kind==='brush'||n.kind==='grass'?'swish':'blip',{f:230+left(n)*48,gain:.34});
       if(!gfxLow && !reduced && n.tool==='axe'){
@@ -776,6 +777,11 @@ function brookCamp(scene,m,blocks,control,bar,home){
     sync();
     saveCamp();
     draw();current=null;seek();return true;
+  }
+  function walk(){
+    if(!guide(current)||busy||fall||planning||dawn||reveal)return;
+    held=false;
+    m.walkToCampMark?.(current.x,current.z);
   }
   function act(choice){
     if(dawn || fall || reveal || planning) return;
@@ -788,31 +794,34 @@ function brookCamp(scene,m,blocks,control,bar,home){
     seek();
     if(choice && (!trade.extras.includes(choice)||distance(choice)>range(choice)||choice.effort>s.energy))return;
     const n=choice||current;
-    if(!choice && guide(n)){
-      held=false;
-      m.walkToCampMark?.(n.x,n.z);
-      return;
-    }
     if(!n || (!choice&&!n.near)) return;
     Snd.init();
     const face=n.edge?(n.job==='construct'?{x:52.5,z:-23.5}:rules.active()):n;
     pip.rotation.y=Math.atan2(face.x-p.x,face.z-p.z);
     if(n.job && n.duration && n.job!=='harvest'){
-      if(n.job!=='build')held=false;
       busy={n,time:0,hit:false,start:s.energy,spend:n.effort};return;
     }
     if(n.job && n.job!=='harvest'){held=false;perform(n.job,n);return;}
     if(n.job==='harvest'){held=false;busy={n,time:0,hit:false,start:s.energy,spend:1};return;}
     busy={n,time:0,hit:false,start:s.energy,spend:cost(n)};
   }
+  // Keep the original kind of work under one finger. Never carry a hold
+  // into a purchase, sale, new project, or a walk to another site.
+  function repeatGroup(n){
+    if(!n?.near)return false;
+    if(!n.job || n.job==='collect')return 'gather';
+    if(n.job==='build')return 'build';
+    if(n.job==='salvage'||n.job==='construct')return n.job+s.shore.level;
+    return false;
+  }
   function hold(down){
-    held=down && !dawn && !reveal && (!current?.job || current.job==='build');
+    held=down && !dawn && !reveal && repeatGroup(current);
     if(down) act();
-    else if(current) action.disabled=!!dawn || !!reveal || (!current.near && !guide(current));
+    else if(current) action.disabled=!!dawn || !!reveal || (!current.near);
   }
   let handled=false;
   action.onpointerdown=e=>{
-    handled=!!current && (!current.job || current.job==='build');
+    handled=!!repeatGroup(current);
     if(!handled) return;
     action.setPointerCapture(e.pointerId);hold(true);
   };
@@ -821,7 +830,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   window.addEventListener('blur',()=>hold(false));
   function tap(hit){
     if(planning){locate(hit.x,hit.z);return true;}
-    if(guide(current) && Math.hypot(hit.x-current.x,hit.z-current.z)<.72){act();return true;}
+    if(guide(current) && Math.hypot(hit.x-current.x,hit.z-current.z)<.72){walk();return true;}
     for(const n of nodes){
       if(left(n) && rules.exposed(n) && !eligible(n) && Math.hypot(n.x-hit.x,n.z-hit.z)<Math.max(.49,n.r)){
         message('🔒　'+(jobs[n.stage-1]?.icon||'📦')+' → '+(n.mineral?'⛏️':n.kind==='brush'?'✋':'🪓'),1.3);
@@ -886,8 +895,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
     }
     action.classList.toggle('working',!!busy);
     setTime();seek();
-    if(follow && follow===current && !wide && (follow.near||guide(follow)))act();
-    if(held && !busy && !wide && current?.near && (!current.job||current.job==='build')) act();
+    if(follow && follow===current && !wide && follow.near)act();
+    if(held && (wide||moving||dawn||reveal||!busy && (held!==repeatGroup(current)||current?.price>0)))held=false;
+    if(held && !busy && !fall)act();
     const a=reduced?0:t;
     star.rotation.y=a*2.7;
     star.position.y=marker.position.y+(current?.tree?3.9:current?.job?1.53:1)+.09*Math.sin(a*3);
