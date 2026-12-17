@@ -266,6 +266,18 @@ assert(!y.perform('build',r.jobs[0]));
 assert(m.world.retreat.level===0);
 assert(T.ShaderChunk.shadowmap_vertex.includes('vec4( cwP'));
 assert(!sky.material.fragmentShader.includes('flat layer'));
+function restAtHome(){
+  y.frame(2,false,0);
+  const day=s.day;
+  y.sleep.onclick();assert.equal(y.visit.phase,'inside');
+  assert.equal(s.day,day);
+  y.roomFrame(.05);
+  y.bed.onclick();y.roomFrame(2);
+  assert.equal(y.visit.phase,'night');assert(!pip.visible);
+  y.frame(6,false,0);assert.equal(y.visit.phase,'exit');
+  y.frame(2,false,0);assert(!y.visit && pip.visible);
+  assert.equal(s.day,day+1);
+}
 function visit(n){
   p.set(n.x,m.field.at(n.x,n.z),n.z);lab.goal.copy(p);y.frame(.05,false,0);
 }
@@ -281,7 +293,7 @@ y.frame(2,false,0);y.frame(2,false,0);
 assert.equal(grassLeft(),afterRelease,'release ends repeat');
 for(let i=0;i<600 && r.active();i++){
   if(s.energy<7 && s.stage){
-    y.sleep.onclick();y.frame(2,false,0);continue;
+    restAtHome();continue;
   }
   if(s.storage && r.load()>=7 && !r.ready()){
     assert(y.perform('deposit'));continue;
@@ -319,6 +331,10 @@ for(let i=0;i<600 && r.active();i++){
   assert(r.load()<=r.limit());
 }
 assert.equal(s.stage,8);
+assert(s.links.campWalk&&s.links.fieldWalk);
+const dayBeforeVisit=s.day,energyBeforeVisit=s.energy;
+y.sleep.onclick();y.roomFrame(.02);y.exit.onclick();y.frame(2,false,0);
+assert(!y.visit && s.day===dayBeforeVisit && s.energy===energyBeforeVisit);
 assert(y.pig.visible && !y.tents[1].visible && s.project===14 && y.bench.visible && y.garden.visible);
 // Flood the finished farm from the front door using the live obstacle list.
 const seen=new Set(),queue=[[111,12]];
@@ -344,7 +360,7 @@ assert(seen.has(114*1000+48),'dock access');
 assert.equal(m.world.yard.dock.length,2.88);
 assert.equal(m.deckY(12,28.5),2.29);
 if(r.load())assert(y.perform('deposit'));
-y.sleep.onclick();y.frame(2,false,0);assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
+restAtHome();assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
 assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,r.capacity-1);
 assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v5')),s);
 audit();
@@ -405,12 +421,12 @@ useAt(35,-14,'grain');useAt(41,-12.5,'egg');useAt(27,-12,'honey');
 assert.equal(s.market.coins,5);
 useAt(27.8,2.6,'colour');assert.equal(s.colour,1);
 assert.equal(r.limit(),20);
-y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+restAtHome();assert(y.perform('harvest'));
 useAt(23.4,-12,'pot');assert.equal(s.flowerDay,s.day);
-y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+restAtHome();assert(y.perform('harvest'));
 const beforeVisit=s.market.coins;
 useAt(38,7.1,'visitor');assert.equal(s.market.coins,beforeVisit+4);
-y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+restAtHome();assert(y.perform('harvest'));
 useAt(35,-14,'grain');useAt(32.92,-2,'soup');assert.equal(s.market.coins,beforeVisit+10);
 assert.equal(s.cooked,s.day);assert.equal(s.grain,0);
 audit();

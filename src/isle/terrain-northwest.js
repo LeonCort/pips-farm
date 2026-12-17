@@ -135,7 +135,12 @@ function northwestMap(scale=0){
       [[33,4],[30.5,4.7],[27.5,5],[25.5,6],layout.bay?[23.5,6]:[21.5,5]],
       [[27.5,5],[28.5,7.4],[28.5,9.3]]);
   }
-  routes.push(...walks);
+  if(layout&&!layout.preview){
+    // Public trail stops at camp. West Bay builds the internal links.
+    east.splice(east.findIndex(a=>a[0]===32&&a[1]===8)+1);
+    routes.length=1;
+    routes.push(...walks.filter((_,i)=>i!==1),walks[1].slice(6));
+  }else routes.push(...walks);
   if(large) Object.assign(brook.starts,{pines:[-8,-14],upland:[37,-14],coastline:[39,47],south:[-8,43]});
   function path(x,z){
     let d=brook?brook.path(x,z):village?village.path(x,z):100;
