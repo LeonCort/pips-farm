@@ -1314,7 +1314,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     if(reduced || stridePrevious || !PIP2.refs?.p2Style)return;
     const n=b.n;
     b.gather=b.pickup?'hand':n.kind==='grass'||n.job==='grain'?'sickle':n.tool||'hand';
-    b.low=!n.tree || !!rules.pile(n);
+    b.low=(!n.tree && n.kind!=='sapling') || !!rules.pile(n);
     b.distance=distance(n);
     b.contact=b.gather==='hand'||b.gather==='sickle'?.60:.72;
   }

@@ -163,22 +163,35 @@ for(const material of ['hand','axe','pick','sickle','boulder','log']){
   const gather=material==='boulder'?'pick':material==='log'?'axe':material;
   const tool=new T.Group();tool.scale.setScalar(1.35);lead.g.add(tool);
   const b={gather,n:{kind:material},contact:gather==='sickle'||gather==='hand'?.6:.72,low:material!=='axe',distance:gather==='sickle'||gather==='hand'?.83:1.10};
+  const sweep=material==='axe'||material==='sickle';
+  const arc=[];
   for(let i=0;i<=100;i++){
     tool.visible=false;
     env.strideStep(.01,false,false,true);
     env.strideGather(runRig,b,i/100,lead,tool);
     if(tool.visible)checkGrip(tool,.36);
+    if(sweep && tool.visible){
+      tool.updateWorldMatrix(true,false);
+      arc[i]=tool.localToWorld(new T.Vector3(0,material==='axe'?-.84:-.9,material==='axe'?.21:.15));
+    }
     if(i===b.contact*100){
       assert.equal(tool.visible,gather!=='hand');
       tool.updateWorldMatrix(true,false);
       const tip=tool.localToWorld(new T.Vector3(0,gather==='axe'?-.84:gather==='pick'?-.884:-.9,gather==='axe'?.21:gather==='pick'?.266:.15));
       const contact=gather==='hand'?handCenter().clone().applyMatrix4(lead.g.matrixWorld):tip;
-      const height={hand:.13,axe:.27,pick:.35,sickle:.07,boulder:.65,log:.16}[material];
+      const height={hand:.13,axe:.36,pick:.35,sickle:.07,boulder:.65,log:.16}[material];
       assert(Math.abs(contact.x)<.125 && Math.abs(contact.y-height)<.07 &&
         Math.abs(contact.z-b.distance)<.19,material+' misses target '+contact.toArray());
     }
   }
   assert(!tool.visible);
+  if(sweep){
+    const t=Math.round(100*b.contact),start=arc[t-28],end=arc[t+12];
+    assert(start.z<0 && start.x<-.6 && end.x>.35,material+' needs a full backswing and follow-through');
+    const slash=arc[t+4].clone().sub(arc[t-4]);
+    assert(slash.x>.39 && slash.x>4*Math.abs(slash.y),material+' must travel sideways through contact');
+    assert(arc.every(p=>p.y>0),material+' clips the ground');
+  }
   if(gather==='axe'||gather==='pick'){
     env.strideGather(runRig,{...b,link:true},1,lead,tool);
     const grip=tool.position.clone(),orientation=tool.quaternion.clone();
