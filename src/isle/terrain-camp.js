@@ -260,10 +260,11 @@ function brookCampRules(plan,saved){
 
 function brookCamp(scene,m,blocks,control,bar,home){
   const plan=m.world.yard,p=pip.position,at=m.field.at;
-  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v5';
-  let saved=null;
-  try {if(key) saved=JSON.parse(localStorage.getItem(key)||localStorage.getItem('pip-brook-homestead-v4'));}catch(_){}
   const params=new URLSearchParams(location.search);
+  const slot=['2','3','4'].includes(params.get('slot'))?params.get('slot'):'1';
+  const key=params.has('practice')?null:'pip-brook-homestead-v5'+(slot==='1'?'':'-'+slot);
+  let saved=null;
+  try {if(key) saved=JSON.parse(localStorage.getItem(key)||(slot==='1'?localStorage.getItem('pip-brook-homestead-v4'):null));}catch(_){}
   const rules=brookCampRules(plan,saved),{s,jobs,nodes,capacity,left,eligible,cost,ready}=rules;
   if(!key && ['shore','garden','dock','phase'].some(k=>params.has(k))){
     s.project=params.has('shore')?farmSites.length:({1:0,2:1,3:8,4:14})[params.get('phase')]||0;
@@ -507,7 +508,15 @@ function brookCamp(scene,m,blocks,control,bar,home){
     }
   }
   function saveCamp(){
-    try {if(key) localStorage.setItem(key,JSON.stringify(s));}catch(_){}
+    try {if(key)localStorage.setItem(key,JSON.stringify(s));}
+    catch(_){message('Kunde inte spara på den här enheten',5);}
+  }
+  if(params.get('mode')==='westbay'){
+    document.title='West Bay · Pip';
+    const back=control('Till startmenyn','<path d="M5 6H14V26H5Z M18 10L25 16L18 22 M11 16H25"/>',()=>{
+      saveCamp();location.href='index.html';
+    });
+    back.className='brookExit';
   }
   window.addEventListener('pagehide',saveCamp);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCamp();});

@@ -701,6 +701,12 @@ function terrainLab(asset) {
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
+  if(params.get('mode')==='westbay'){
+    try{
+      const fps=Number(localStorage.getItem('pips-fps'));
+      if(FPS_OPTS.includes(fps))fpsCap=fps;
+    }catch(_){}
+  }
   renderer.shadowMap.enabled=!gfxLow; gfxApply();
   islandSharedFinishes();
   if(terrainMode==="cottage") return cottageLab(params,asset);
