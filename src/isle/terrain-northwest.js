@@ -30,7 +30,9 @@ function northwestMap(scale=0){
   const study=new URLSearchParams(location.search);
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
   if(yard) brook.starts.home=yard.spawn;
-  const tide=island && (yard || study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  const retreat=yard && !yard.previous?brookBeachHouse(false,0):
+    island && study.get('start')==='retreat'?brookBeachHouse(study.get('tilt')==='east',({1:1,2:2})[study.get('level')]||3):null;
+  const tide=island && (retreat || yard || study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
   if(tide){
     Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
     tide.unlocked=study.get('swim')==='1';
@@ -139,7 +141,8 @@ function northwestMap(scale=0){
     }
     if(yard) y=yard.grade(x,z,y);
     const grade=y+(Math.min(y-2.17,.03)-y)*s;
-    return grade+(.12-grade)*shelf(x,z,edge(x,z));
+    const ground=grade+(.12-grade)*shelf(x,z,edge(x,z));
+    return retreat?retreat.grade(x,z,ground,edge(x,z)):ground;
   }
   function dress(scene,piece,place,m){
     const at=m.field.at;
@@ -188,10 +191,11 @@ function northwestMap(scale=0){
       }
     }
     if(brook) brook.dress(scene,piece,place,m);
+    if(retreat?.level) retreat.build(scene,piece,m);
     const used=[];
     for(let i=0;i<(island?810:large?530:165) && used.length<(island?(gfxLow?124:196):large?(gfxLow?92:136):64);i++){
       const x=lo+span*2*hash(i,33),z=lo+span*2*hash(i,57);
-      if(shallows(x,z)>.5 || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
+      if(shallows(x,z)>.5 || retreat?.clear(x,z) || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-2.1 || bank(x,z)<1.18 || path(x,z)<1.9 ||
          used.some(([a,b])=>Math.hypot(a-x,b-z)<3.1)) continue;
       if(brook && z>10 && z<40 && x> -11 && x<10) continue;
@@ -203,7 +207,7 @@ function northwestMap(scale=0){
     }
     for(let i=0;i<(island?550:large?370:210);i++){
       const x=lo+span*2*hash(i,42),z=lo+span*2*hash(i,19);
-      if(shallows(x,z)>.5 || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
+      if(shallows(x,z)>.5 || retreat?.clear(x,z) || yard?.clearing(x,z) || island && shelf(x,z,edge(x,z))>.88) continue;
       if((large && (!m.field.walkable(x,z,.65) || m.headwater(x,z))) || (x<10 && z<11 && (!large || x> -10 && z> -13)) || edge(x,z)>-.92 || bank(x,z)<.36 || path(x,z)<1.35) continue;
       if((brook || village)?.inside(x,z,.85)) continue;
       if(lot && Math.hypot(x-lot.x,z-lot.z)<3.35) continue;
@@ -212,5 +216,5 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {crossings,shallows,yard,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {crossings,shallows,yard,retreat,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

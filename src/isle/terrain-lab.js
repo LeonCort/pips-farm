@@ -95,7 +95,7 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
-    if(meadow.world?.yard?.bare(x,z)) continue;
+    if(meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.bare(x,z)) continue;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -684,7 +684,7 @@ function terrainLab(asset) {
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
-  const tide=world?.tide, grove=tide && !world.yard && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
+  const tide=world?.tide, grove=tide && !world.yard && !world.retreat && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -704,6 +704,7 @@ function terrainLab(asset) {
       toggle();sync();
     };
   }
+  if(discovery && world?.retreat) world.retreat.install(discovery);
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
   const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
@@ -844,9 +845,29 @@ function terrainLab(asset) {
       p.set(x,at(x,z),z);pip.rotation.y=Math.PI;
       q.set(x-.72,at(x-.72,z+.52),z+.52);tail=count=0;
     }
+    if(world?.retreat && !world.yard){
+      const deck=world.retreat;
+      let [u,v]=({corner:[3.55,2.92],pier:[5.65,0],rear:[4.1,-2.8]})[params.get('spot')]||[.6,3.05];
+      if(!Number.isFinite(deck.floor(...deck.point(u,v))))[u,v]=[3.55,2.92];
+      const [x,z]=deck.point(u,v),[a,b]=deck.point(u-.55,v+.29);
+      p.set(x,deck.floor(x,z),z);pip.rotation.y=deck.angle;q.set(a,deck.floor(a,b),b);
+    }
     lift=0; focus.copy(p); goal.copy(p); tour=-1;
   }
   home();
+  if(world?.retreat && !world.yard){
+    sunPath='lr';
+    const nav=document.createElement('nav');nav.id='retreatStages';
+    nav.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#193238cc;padding:5px;border-radius:32px;display:flex;z-index:90';
+    ['Stuga','Veranda','Brygga','↔'].forEach((label,i)=>{
+      const b=document.createElement('button'),active=world.retreat.level===i+1;
+      b.textContent=label;b.setAttribute('aria-label',i===3?'Vänd strandhuset':label);
+      b.setAttribute('aria-pressed',String(active));
+      b.style.cssText='border:0;border-radius:25px;padding:10px;font:bold 14px system-ui;color:'+(active?'#513929;background:#ffefc3':'white;background:transparent');
+      b.onclick=()=>{params.set(i===3?'tilt':'level',i===3?(params.get('tilt')==='east'?'west':'east'):i+1);location.search=params.toString();};
+      nav.append(b);
+    });document.body.append(nav);
+  }
   const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate):null;
   if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
@@ -1502,7 +1523,7 @@ function terrainLab(asset) {
       // underside of the hill or changing the direction of touch controls.
       // Match the normal outdoor Camera 2 pose in curveFrame, above local ground.
       if(!valley) zoom+=(+close-zoom)*(reduced?1:1-Math.exp(-dt*7));
-      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):1);
+      const alt=scenic?{pitch:aspect<1?26:23,dist:10.65,ahead:1.55}:CURVE_ALT, rad=alt.pitch*Math.PI/180, d=alt.dist*(aspect<1?1.15:1)*(houseTest?1+.31*houseTest.near(p):world?.retreat && scenic?1+.14*(1-smooth(5,11,Math.hypot(p.x-world.retreat.cx-3,p.z-world.retreat.cz))):1);
       const back=canyon?(d*Math.cos(rad)-alt.ahead)*(1-zoom*.33):(10.5-3.45*zoom)*k;
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const villageView=world?.brook?.mill;
