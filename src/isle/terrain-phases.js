@@ -20,6 +20,15 @@ function brookProjects(){
   }));
 }
 const farmSites=brookProjects();
+// Keep these IDs separate from the numbered house upgrades on older saves.
+const campLinks=[
+  {i:24,id:'campWalk',label:'Lägerstigen',x:32.95,z:3.72,steps:['Trampa upp','Jämna ut','Lägg grus'],open:s=>s.storage},
+  {i:25,id:'fieldWalk',label:'Åkerstigen',x:32.48,z:-10.82,steps:['Trampa upp','Jämna ut','Lägg grus'],open:s=>s.project>=3}
+].map(j=>({...j,link:true,job:'build',icon:'👣',wood:0,stone:0,rx:.62,rz:.62}));
+function trackProgress(s){
+  const progress=j=>s.links[j.id]?3:j.open(s)?s.work:0;
+  return [s.project>1?3:s.project===1?s.work:0,...campLinks.map(progress)];
+}
 function brookExpansion(m,rules,craft,place,sites=farmSites){
   const {s}=rules,study=sites!==farmSites,house=sites[7],at=m.field.at;
   const housing=['cottage','house','kitchen','beds','garden'];
@@ -44,14 +53,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
       }
       switch(j.id){
         case 'path':
-          for(let i=0;i<4;i++){
-            const dz=-1.83+k*1.35+i*.32;
-            for(const a of [-1,1]){
-              const x=.33*a+.08*Math.sin(i*3+k),h=at(j.x+x,j.z+dz)-at(j.x,j.z);
-              add(cyl(.37,.4,.14,7).scale(1,.95,.56).rotateY(.18*Math.sin(i+k)).translate(x,h,dz),
-                ['#b5a591','#cdb597','#c0a789'][(k+i+(a>0?1:0))%3],'stone');
-            }
-          }
+          northTrack(add,j,k,at);
           break;
         case 'grain':
           if(!k){
@@ -182,6 +184,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
       }
     }),j.x,j.z);
   }
+  const trails=study?[]:campLinks.map(j=>j.steps.map((_,k)=>place(craft(add=>northTrack(add,j,k,at)),j.x,j.z)));
   const models=sites.map(j=>j.steps.map((_,k)=>piece(j,k)));
   for(const g of models[11]){g.rotation.y=Math.PI/2;g.scale.x=1.65;}
   for(const i of [0,7,8])for(const g of models[i]){
@@ -198,6 +201,10 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
     for(const a of [-1,1])bunch(a*1.35,.2,.53,5,.12);
   }),sites[10].x,sites[10].z);
   return block=>{
+    if(!study){
+      const built=trackProgress(s);
+      trails.forEach((pieces,i)=>pieces.forEach((g,k)=>g.visible=k<built[i+1]));
+    }
     paint.forEach((g,i)=>g.visible=s.project>=13 && (s.colour||0)===i);
     blooms.visible=!!s.flowerDay;
     const expanded=s.project>=8 || s.project===7 && s.work>=2;
@@ -222,4 +229,39 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
       for(let k=0;k<=count;k++)block(x+(u-x)*k/count,z+(v-z)*k/count,.235);
     }
   };
+}
+
+// A worn approach from the kitchen gate to the west edge of the first plot.
+// Both the grass mask and the paving use the same irregular cross-sections.
+function northSection(t,id){
+  if(id==='campWalk')return {x:32+1.24*Math.sin(t*2.35),z:8-9.45*t,w:.57+.067*Math.sin(24*t)};
+  if(id==='fieldWalk')return {x:32.51-.38*Math.sin(t*4.4)+.43*t,z:-8.8-4.1*t,w:.53+.055*Math.sin(21*t)};
+  const x=32.82+.58*Math.sin(t*5.7-.58)+.21*Math.sin(t*7.7);
+  const w=(.59+.08*Math.sin(13*t)+.042*Math.cos(37*t))*(.44+.56*smooth(0,.1,Math.min(t,1-t)));
+  return {x,z:-1.45-7.35*t,w};
+}
+function northTrack(add,j,k,at){
+  const base=at(j.x,j.z);
+  function drape(g,y){
+    const p=g.attributes.position;
+    for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+y+at(j.x+p.getX(i),j.z+p.getZ(i))-base);
+    return g;
+  }
+  const geo=new T.PlaneGeometry(1,1,6,20).rotateX(-Math.PI/2),p=geo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const {x,z,w}=northSection((20*k+Math.floor(i/7))/60,j.id),a=i%7/3-1;
+    p.setXYZ(i,x-j.x+a*w,.018-.04*Math.pow(a,6),z-j.z);
+  }
+  // The rows run north, reversing the plane's winding.
+  const index=geo.index.array;
+  for(let i=0;i<index.length;i+=3)[index[i],index[i+1]]=[index[i+1],index[i]];
+  add(drape(geo,.014),'#c69b68','soil');
+  for(let i=0;i<15;i++){
+    const n=k*15+i,stone=i%4===1,t=(n+.5)/45,{x,z,w}=northSection(t,j.id);
+    const a=stone?.58*hash(n,13)-.29:(n%2?1:-1)*(.73+.32*hash(n,17));
+    const r=stone?.18+.12*hash(n,10):.037+.05*hash(n,4);
+    const g=cyl(r*.89,r,.066,6+n%3).scale(1,1,.6+.23*hash(n,8)).rotateY(hash(n,9))
+      .translate(x-j.x+w*a,0,z-j.z);
+    add(drape(g,stone?.034:.02),['#b89472','#e1bf90','#cca780'][n%3],'stone');
+  }
 }

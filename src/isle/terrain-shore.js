@@ -34,6 +34,7 @@ function islandShorePlan(deck) {
 }
 
 function brookStrokes(i){
+  if(i>=24)return campLinks[i-24].steps;
   if(i>=10)return farmSites[i-10].steps;
   if(i===3)return ['Gräv','Kanta','Så','Vattna'].flatMap((label,k)=>Array([9,4,3,3][k]).fill(label));
   return [
