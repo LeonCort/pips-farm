@@ -162,8 +162,8 @@ function propRuin(L, g, idx) {
 
 /* ----- the first two tents: cloth panels that sag between the poles (one sewn strip per stripe), crossed poles at each
    end with the ridge pole lying in them, rolled-back door flaps with ties, a door mat, a patch on the small one. ----- */
-function propTent(t, r, sy, len, big) {
-  const L = [], wood = campCraft ? [] : L, hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, cA = '#ee7a5a', cB = '#f6cf62', nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
+function propTent(t, r, sy, len, big, cA = '#ee7a5a', cB = '#f6cf62') {
+  const L = [], wood = campCraft ? [] : L, hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
   const sideP = (s, z, b, off) => { const w = Math.sin(Math.PI * (z + zf) / len), sag = (-.105*w + .022*Math.cos(nb*6.283*(z+zf)/len))*Math.sin(Math.PI*b) + (off || 0), fl = b < 0.12 ? 0.05 * (1 - b / 0.12) * (0.3 + 0.7 * w) : 0; return [s * (hw * (1 - b) + nx * sag + fl), top * b + ny * sag, z]; };
   [-1, 1].forEach((s) => { for (let k = 0; k < nb; k++) { const z0 = -zf + k * len / nb, c = tone(k % 2 ? cB : cA, 1320 + k, 0.25);
     prGrid(L, (a, b) => sideP(s, z0 + a * len / nb, b), 4, 7, [s * nx, ny, 0], (cx, cy) => c.clone().multiplyScalar((cy < top * 0.1 ? 0.8 : 0.88) + 0.18 * cy / top), 1320 + k * 2 + s); }

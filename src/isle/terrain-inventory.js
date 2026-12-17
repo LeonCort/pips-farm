@@ -152,7 +152,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   const choices=el('div','brookChoices',bar);
   let expanded=false,choiceKey='';
   function options(){
-    const available=trade.extras.filter(n=>n!==primary()&&s.energy>=n.effort&&Math.hypot(n.x-p.x,n.z-p.z)<=2.35);
+    const available=trade.extras.filter(n=>n!==primary()&&s.energy>=n.effort&&Math.hypot(n.x-p.x,n.z-p.z)<=(n.radius||2.35));
     const key=available.map(n=>n.job+n.x+','+n.z).join('|');
     if(choiceKey===key)return;
     choiceKey=key;choices.textContent='';
@@ -182,10 +182,36 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
       '<p>'+(s.storage?'Byggen använder material från båda platserna.':'')+'</p>';
     deposit.hidden=!s.storage||!load();
   }
-  function toggle(){
+  const town=el('button','brookTown',root),requests=el('section','brookRequests',dialog);
+  const {homes,needs}=trade.village;
+  const flags=homes.map(()=>el('div','brookFlag',root));
+  let destination=null;
+  function order(h){
+    const costs=needs(h).map(({icon,have,q})=>'<span>'+pic(icon)+Math.min(have,q)+'/'+q+(have>=q?' ✓':'')+'</span>');
+    return costs.join(' ');
+  }
+  function townMap(){
+    requests.textContent='';
+    el('h2','',requests).textContent='🏘️ Hjälp byn';
+    el('p','',requests).textContent='Välj ett hem och följ pilen. Ge gåvan vid tältet.';
+    for(const h of homes){
+      const row=el('button','',requests);
+      row.disabled=h.tier===2;
+      row.innerHTML='<b>'+(row.disabled?'🏡':'⛺')+' '+h.name+'</b>'+order(h)+
+        (row.disabled?'✓':('<span>→ '+(h.tier?'🏡':'⛺')+' +'+(h.tier?8:4)+pic('coin')+'</span>'));
+      row.onclick=()=>{destination=h;dialog.close();};
+    }
+  }
+  town.onclick=()=>toggle(true);
+  function toggle(showTown=false){
     if(dialog.open===true){dialog.close();return;}
     if(locked())return;
-    hold(false);menu(false);inventory();dialog.showModal();h2Dock(true);
+    hold(false);menu(false);inventory();
+    requests.hidden=showTown!==true;
+    shelves.hidden=!requests.hidden;
+    dialog.setAttribute('aria-label',requests.hidden?'Ryggsäck och förråd':'Hjälp byn');
+    if(!requests.hidden){deposit.hidden=true;townMap();}
+    dialog.showModal();h2Dock(true);
   }
   close.onclick=toggle;
   dialog.onclose=()=>h2Dock(false);
@@ -205,6 +231,11 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     h2Ring();
   }
   function draw(stroke){
+    town.hidden=!s.storage||!homes.length;
+    if(destination?.tier===2)destination=null;
+    homes.forEach((h,i)=>{
+      flags[i].innerHTML='<strong>'+h.name+'</strong><div>'+order(h)+'</div>';
+    });
     choiceKey=null;
     h2Number(s.day);
     invCount('coin',s.market.coins,true,true);
@@ -262,6 +293,22 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     return [X,Y];
   }
   function project(hide){
+    if(!town.hidden){
+      let nearest=null,best=Infinity;
+      for(const h of homes){
+        pin(flags[h.i],h,1.98,hide||h.tier===2);
+        if(h.tier===2)continue;
+        const d=Math.hypot(h.x-p.x,h.z-p.z);
+        if(d<best){best=d;nearest=h;}
+      }
+      const aim=destination||nearest;
+      let text='🏘️  '+homes.reduce((sum,h)=>sum+h.tier,0)+'/'+homes.length*2;
+      if(aim){
+        const i=(Math.round(Math.atan2(aim.x-p.x,p.z-aim.z)*4/Math.PI)+8)%8;
+        text+='  '+(Math.hypot(aim.x-p.x,aim.z-p.z)<.82?'📍':['↑','↗','→','↘','↓','↙','←','↖'][i]);
+      }
+      if(town.textContent!==text)town.textContent=text;
+    }
     if(expanded)options();
     const n=primary();
     leftovers.forEach((e,i)=>pin(e,lastFew[i],.78,hide||!s.pitched));
@@ -285,5 +332,5 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     cue.innerHTML=next.edge||next.trail?'👣':pic(t);
     action.innerHTML=pic(next.job==='collect'?campItems[next.type+4][2]:t)+'<span>'+label+'</span>'+(hits>1?'<small>×'+hits+'</small>':'');
   }
-  return {draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,menu,toggle,site,stock,deposit};
+  return {draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,town,menu,toggle,site,stock,deposit};
 }

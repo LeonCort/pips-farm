@@ -60,3 +60,11 @@ a.finish(s.shore,a.jobs(s.shore,s.day)[0],s.day);
 assert.equal(a.jobs(s.shore,s.day).length,0);
 assert.equal(a.jobs(s.shore,s.day+1).length,1);
 console.log('Camp, storage, dock and all beach stages passed');
+// Village progress is per slot. Older saves have no village field.
+const existing=JSON.parse(JSON.stringify(s));
+delete existing.village;
+const villageSave=rules(yard(),existing).s;
+assert.deepEqual(villageSave.village,[0,0,0,0,0]);
+villageSave.village[2]=2;
+assert.deepEqual(rules(yard(),JSON.parse(JSON.stringify(villageSave))).s.village,[0,0,2,0,0]);
+assert.deepEqual(rules(yard()).s.village,[0,0,0,0,0]);

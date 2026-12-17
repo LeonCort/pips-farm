@@ -409,6 +409,11 @@ body.atHome .brookBedtime{display:block;pointer-events:auto;touch-action:none}
 .brookUI button[data-rest] img{width:34px;height:34px}
 .brookLeft{position:absolute;left:0;top:0;padding:4px;line-height:1;border-radius:50%;background:#fff3bc;border:2px solid var(--line);box-shadow:0 3px 4px #0003}
 .brookLeft img{width:23px;height:23px;display:block}
+.brookUI .brookTown{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 96px);min-height:46px;padding:5px 10px;background:var(--paper);border:2px solid var(--line);border-radius:24px;box-shadow:var(--edge)}
+.brookRequests button{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;width:100%;margin-top:9px;min-height:54px;padding:6px 9px;border-radius:17px;border:2px solid #aa7342;background:#fff9e7}
+.brookRequests button:disabled{background:#d6e8b3}
+.brookRequests span{display:inline-flex;align-items:center;gap:3px}
+.brookRequests img{width:26px;height:26px}
 </style>
 </head>
 <body>
@@ -879,7 +884,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261217192508">
+<meta name="app-ver" content="20261217193545">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -17497,8 +17502,8 @@ function propRuin(L, g, idx) {
 
 /* ----- the first two tents: cloth panels that sag between the poles (one sewn strip per stripe), crossed poles at each
    end with the ridge pole lying in them, rolled-back door flaps with ties, a door mat, a patch on the small one. ----- */
-function propTent(t, r, sy, len, big) {
-  const L = [], wood = campCraft ? [] : L, hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, cA = '#ee7a5a', cB = '#f6cf62', nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
+function propTent(t, r, sy, len, big, cA = '#ee7a5a', cB = '#f6cf62') {
+  const L = [], wood = campCraft ? [] : L, hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
   const sideP = (s, z, b, off) => { const w = Math.sin(Math.PI * (z + zf) / len), sag = (-.105*w + .022*Math.cos(nb*6.283*(z+zf)/len))*Math.sin(Math.PI*b) + (off || 0), fl = b < 0.12 ? 0.05 * (1 - b / 0.12) * (0.3 + 0.7 * w) : 0; return [s * (hw * (1 - b) + nx * sag + fl), top * b + ny * sag, z]; };
   [-1, 1].forEach((s) => { for (let k = 0; k < nb; k++) { const z0 = -zf + k * len / nb, c = tone(k % 2 ? cB : cA, 1320 + k, 0.25);
     prGrid(L, (a, b) => sideP(s, z0 + a * len / nb, b), 4, 7, [s * nx, ny, 0], (cx, cy) => c.clone().multiplyScalar((cy < top * 0.1 ? 0.8 : 0.88) + 0.18 * cy / top), 1320 + k * 2 + s); }
@@ -25237,6 +25242,7 @@ function terrainBrook(scale,expanded=false){
 // Use the actual door, eaves and counter as rulers against Pip.
 function brookHomes(b,scene,m,blocks,asset,sight){
   const library=rowanLibrary(asset.parts),at=m.field.at,scale=b.scale;
+  b.neighbours=[];
   const models=b.lots.map(h=>{
     const {x,z,c,s,level}=h,y=at(x,z),shop=h===b.lots[0];
     const floor=(u,v)=>(at(x+scale*(c*u+s*v),z+scale*(c*v-s*u))-y)/scale;
@@ -25244,7 +25250,9 @@ function brookHomes(b,scene,m,blocks,asset,sight){
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     if(sight) model.root.traverse(sight.include);
-    blocks.push(...villageWalls(h,model,scale,m,shop,false).walls);
+    const walls=villageWalls(h,model,scale,m,shop,false).walls;
+    blocks.push(...walls);
+    if(!shop)b.neighbours.push({h,model,walls});
     return model;
   });
   const amber=new T.Color('#ff9f3c');
@@ -27093,7 +27101,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   const choices=el('div','brookChoices',bar);
   let expanded=false,choiceKey='';
   function options(){
-    const available=trade.extras.filter(n=>n!==primary()&&s.energy>=n.effort&&Math.hypot(n.x-p.x,n.z-p.z)<=2.35);
+    const available=trade.extras.filter(n=>n!==primary()&&s.energy>=n.effort&&Math.hypot(n.x-p.x,n.z-p.z)<=(n.radius||2.35));
     const key=available.map(n=>n.job+n.x+','+n.z).join('|');
     if(choiceKey===key)return;
     choiceKey=key;choices.textContent='';
@@ -27123,10 +27131,36 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
       '<p>'+(s.storage?'Byggen använder material från båda platserna.':'')+'</p>';
     deposit.hidden=!s.storage||!load();
   }
-  function toggle(){
+  const town=el('button','brookTown',root),requests=el('section','brookRequests',dialog);
+  const {homes,needs}=trade.village;
+  const flags=homes.map(()=>el('div','brookFlag',root));
+  let destination=null;
+  function order(h){
+    const costs=needs(h).map(({icon,have,q})=>'<span>'+pic(icon)+Math.min(have,q)+'/'+q+(have>=q?' ✓':'')+'</span>');
+    return costs.join(' ');
+  }
+  function townMap(){
+    requests.textContent='';
+    el('h2','',requests).textContent='🏘️ Hjälp byn';
+    el('p','',requests).textContent='Välj ett hem och följ pilen. Ge gåvan vid tältet.';
+    for(const h of homes){
+      const row=el('button','',requests);
+      row.disabled=h.tier===2;
+      row.innerHTML='<b>'+(row.disabled?'🏡':'⛺')+' '+h.name+'</b>'+order(h)+
+        (row.disabled?'✓':('<span>→ '+(h.tier?'🏡':'⛺')+' +'+(h.tier?8:4)+pic('coin')+'</span>'));
+      row.onclick=()=>{destination=h;dialog.close();};
+    }
+  }
+  town.onclick=()=>toggle(true);
+  function toggle(showTown=false){
     if(dialog.open===true){dialog.close();return;}
     if(locked())return;
-    hold(false);menu(false);inventory();dialog.showModal();h2Dock(true);
+    hold(false);menu(false);inventory();
+    requests.hidden=showTown!==true;
+    shelves.hidden=!requests.hidden;
+    dialog.setAttribute('aria-label',requests.hidden?'Ryggsäck och förråd':'Hjälp byn');
+    if(!requests.hidden){deposit.hidden=true;townMap();}
+    dialog.showModal();h2Dock(true);
   }
   close.onclick=toggle;
   dialog.onclose=()=>h2Dock(false);
@@ -27146,6 +27180,11 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     h2Ring();
   }
   function draw(stroke){
+    town.hidden=!s.storage||!homes.length;
+    if(destination?.tier===2)destination=null;
+    homes.forEach((h,i)=>{
+      flags[i].innerHTML='<strong>'+h.name+'</strong><div>'+order(h)+'</div>';
+    });
     choiceKey=null;
     h2Number(s.day);
     invCount('coin',s.market.coins,true,true);
@@ -27203,6 +27242,22 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     return [X,Y];
   }
   function project(hide){
+    if(!town.hidden){
+      let nearest=null,best=Infinity;
+      for(const h of homes){
+        pin(flags[h.i],h,1.98,hide||h.tier===2);
+        if(h.tier===2)continue;
+        const d=Math.hypot(h.x-p.x,h.z-p.z);
+        if(d<best){best=d;nearest=h;}
+      }
+      const aim=destination||nearest;
+      let text='🏘️  '+homes.reduce((sum,h)=>sum+h.tier,0)+'/'+homes.length*2;
+      if(aim){
+        const i=(Math.round(Math.atan2(aim.x-p.x,p.z-aim.z)*4/Math.PI)+8)%8;
+        text+='  '+(Math.hypot(aim.x-p.x,aim.z-p.z)<.82?'📍':['↑','↗','→','↘','↓','↙','←','↖'][i]);
+      }
+      if(town.textContent!==text)town.textContent=text;
+    }
     if(expanded)options();
     const n=primary();
     leftovers.forEach((e,i)=>pin(e,lastFew[i],.78,hide||!s.pitched));
@@ -27226,10 +27281,76 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     cue.innerHTML=next.edge||next.trail?'👣':pic(t);
     action.innerHTML=pic(next.job==='collect'?campItems[next.type+4][2]:t)+'<span>'+label+'</span>'+(hits>1?'<small>×'+hits+'</small>':'');
   }
-  return {draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,menu,toggle,site,stock,deposit};
+  return {draw,energy,project,direction,cue,target,courier,setAction,bag,dialog,town,menu,toggle,site,stock,deposit};
+}
+// Each doorstep has two one-off requests. Only renewable goods can be requested.
+// The save stores tiers alone. The visible models and collisions follow them.
+function brookVillage(b,s,blocks,place,craft){
+  const families=[
+    ['Alva','#ba5751',[{mushroom:2},{crop:2,grain:1}]],
+    ['Bo','#45849b',[{berries:2},{fish:1,mushroom:2}]],
+    ['Liv','#dc9939',[{shell:2},{grain:2,berries:1}]],
+    ['Mio','#448574',[{berries:1},{mushroom:2,shell:1}]],
+    ['Signe','#926b9f',[{mushroom:1,berries:1},{crop:2,fish:1}]]
+  ];
+  const homes=(b?.neighbours||[]).slice(0,families.length).map(({h,model,walls},i)=>{
+    const [name,colour,requests]=families[i];
+    const tents=[false,true].map(big=>{
+      const g=new T.Group();
+      propTent(g,big?1.42:1.04,.87,big?2:1.5,big,colour,'#ffe5ad');
+      furnishTent(g,craft,big);
+      g.rotation.y=h.turn;
+      return place(g,h.x,h.z);
+    });
+    const layers=[...tents,model.root];
+    const barriers=[[[h.x,h.z,1]],[[h.x,h.z,1.34]],walls];
+    const reach=2.95*b.scale;
+    return {i,name,requests,layers,barriers,tier:2,x:h.x+h.s*reach,z:h.z+h.c*reach};
+  });
+  function needs(h){
+    const {carry,stored}=campInventory(s);
+    return Object.entries(h.requests[s.village[h.i]]||{}).map(([key,q])=>{
+      const index=campItems.findIndex(item=>item[0]===key);
+      return {key,q,index,have:carry[key]+stored[key],icon:campItems[index][2]};
+    });
+  }
+  function sync(offer){
+    for(const h of homes){
+      const tier=s.village[h.i];
+      if(tier!==h.tier){
+        for(const wall of h.barriers[h.tier]){
+          const index=blocks.indexOf(wall);
+          if(index>=0)blocks.splice(index,1);
+        }
+        blocks.push(...h.barriers[tier]);
+        h.tier=tier;
+      }
+      h.layers.forEach((g,j)=>g.visible=j===tier);
+      if(s.storage && tier<2 && needs(h).every(n=>n.have>=n.q))
+        offer('deliver',h.x,h.z,'🎁','Ge till '+h.name,{house:h,tier,effort:0,radius:.82});
+    }
+  }
+  function deliver({house:h,tier}){
+    if(!s.storage||tier>=2||s.village[h.i]!==tier)return false;
+    const items=needs(h);
+    if(items.some(n=>n.have<n.q))return false;
+    for(const {key,index,q} of items){
+      if(index>=4){
+        const i=index-4,held=Math.min(q,s.carriedFinds[i]);
+        s.market.bag[i]-=q;s.carriedFinds[i]-=held;s.pack.goods-=held;
+      }else{
+        s[key]-=q;
+        if(key==='crop')s.pack.crop=Math.max(0,s.pack.crop-q);
+      }
+    }
+    s.market.coins+=tier?8:4;
+    s.village[h.i]++;
+    return true;
+  }
+  return {homes,needs,sync,deliver};
 }
 // Merge the outdoor jobs into the same proximity, action and save loop as camp.
-function brookTrade(scene,m,rules,place,craft,model){
+function brookTrade(scene,m,rules,place,craft,model,blocks){
   const {s,load}=rules,market=s.market,deck=m.world.retreat,shore=islandShorePlan(deck);
   const icons=['🍄','🫐','🐚','💎','🐟'],prices=[2,2,3,5,4];
   const locs=[[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9],[30.7,25],[26,26.8],[22,30],[35,31],[37.4,36],[32,39],[39,46],[41,49],[35,57],[39,-10],[34,-15],[27,-16],[29,-23],[35,-25],[28,-34],[-6,13],[-8,21],[-6,28],[-4,39],[-8,44]];
@@ -27297,12 +27418,14 @@ function brookTrade(scene,m,rules,place,craft,model){
     });
     g.position.set(deck.cx,1.05,deck.cz);g.rotation.y=deck.angle;scene.add(g);return g;
   }));
+  const village=brookVillage(m.world.brook,s,blocks,place,craft);
   let house,extras=[];
   function sync(){
     extras=[];
     function offer(job,x,z,icon,label,props={}){
       extras.push({job,x,z,icon,label,tool:'hand',duration:.87,effort:1,...props});
     }
+    village.sync(offer);
     store.g.visible=s.storage;
     if(s.storage)store.update(campInventory(s).stored,market.coins);
     gifts.forEach((g,i)=>g.visible=market.gifts>i);
@@ -27350,6 +27473,7 @@ function brookTrade(scene,m,rules,place,craft,model){
   }
   function finish(n){
     if(!extras.includes(n)||s.energy<n.effort)return false;
+    if(n.job==='deliver')return village.deliver(n);
     s.energy-=n.effort;
     if(n.job==='collect'||n.job==='lake'||n.job==='fish'){
       s.pack.goods++;s.carriedFinds[n.type??4]++;market.bag[n.type??4]++;
@@ -27376,7 +27500,7 @@ function brookTrade(scene,m,rules,place,craft,model){
     }
     return true;
   }
-  return {sync,finish,store,shore,get extras(){return extras;}};
+  return {sync,finish,village,store,shore,get extras(){return extras;}};
 }
 // Leon's campsite tutorial. The first three jobs teach picking, building,
 // then tooling up. Save impacts individually so an interrupted log stays cut.
@@ -27526,6 +27650,7 @@ function brookCampRules(plan,saved){
   const s=saved||{day:1,energy:capacity,stage:0,wood:0,stone:0,crop:0,ripe:false,paint:0,hits:{},sites:{}};
   s.pitched??=!!saved;s.storage??=s.stage>=2;s.work??=0;
   s.pack??={wood:0,stone:0,crop:0,goods:0};
+  s.village??=[0,0,0,0,0];
   s.market??={bag:[0,0,0,0,0],dates:{},coins:0,gifts:0,lake:0};
   // Old saves only tracked a combined bag count. Allocate it in market order once.
   if(!s.carriedFinds){
@@ -27687,6 +27812,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
     for(const j of campLinks)s.links[j.id]=j.open(s);
     s.wood=110;s.stone=45;s.crop=3;
     for(const n of nodes)if(n.site===8||n.site===9||n.site>=0&&n.site<s.stage || n.site>=10&&n.site<10+s.project)s.hits[n.id]=n.hits;
+    if(params.get('spot')==='village'){
+      s.market.bag=[7,5,3,0,2];s.grain=3;s.crop=4;
+    }
     if(params.get('spot')==='storage'){
       // A disposable transfer demo. Six items in the bag, several piles on the deck.
       s.wood=30;s.stone=14;s.grain=3;s.crop=6;
@@ -28022,7 +28150,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     }
   }
   const expansion=brookExpansion(m,rules,craft,place);
-  const trade=brookTrade(scene,m,rules,place,craft,model);
+  const trade=brookTrade(scene,m,rules,place,craft,model,blocks);
   scene.add(hpBar.sp);
   const ui=brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hold,perform,primary:()=>current,choose:n=>act(n),locked:()=>busy||dawn||reveal||planning});
   const marks=Array.from({length:4},()=>place(craft(add=>{
@@ -28150,7 +28278,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   }
   function message(str,d){flash=d;target.textContent=str;}
   function distance(n){return Math.hypot(n.x-p.x,n.z-p.z);}
-  const range=n=>n.edge ? .65 : n.job ? 2.35 : n.tool==='hand' ? 1.53 : 1.75;
+  const range=n=>n.radius || (n.edge ? .65 : n.job ? 2.35 : n.tool==='hand' ? 1.53 : 1.75);
   // A tap on the footprints walks Pip over. It never performs the job.
   const guide=n=>n && !n.near && (n.edge || !s.pitched || n.job==='build'&&n.trail);
   let bearing=-1;
@@ -28177,6 +28305,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(next?.job==='build' && (distance(next)<=range(next) || next.edge && distance(next)<3))break;
       if(s.energy<n.effort)continue;
       const d=distance(n),shoreJob=n.job==='salvage'||n.job==='construct';
+      if(n.job==='deliver'){
+        if(d<=range(n)){next=n;break;}
+        continue;
+      }
       if(n.job==='deposit' && d<=2.35 && (!next||distance(next)>1.1||rules.load()>=rules.limit()-2)){next=n;continue;}
       if(d<=(shoreJob?2.35:1.42) && (!next||d<distance(next)||n.job==='deposit'&&rules.load()>=rules.limit()-2) ||
           shoreJob && (!next || distance(next)>range(next) && !next.job)) next=n;
@@ -28230,6 +28362,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
     if(job==='build'){
       if(!reduced && reveals[n.i]){reveal={i:n.i,time:0};showBuild(0);}
       message(n.icon+' ✨'+(n.i===3?' ⛏️':''),1.25);
+      Snd.play('success',{gain:.46});
+    }else if(job==='deliver'){
+      message((n.tier?'🏡 +8':'⛺ +4')+' 🪙',1.5);
       Snd.play('success',{gain:.46});
     }else if(job==='sleep'){
       lastPercent=-1; // Refresh the day label even when resting at full energy.
@@ -28377,13 +28512,17 @@ function brookCamp(scene,m,blocks,control,bar,home){
     for(let i=0;i<3;i++) flames[i].scale.set(.13,.21+.06*Math.sin(8*a+i*3),.12);
   }
   sync();draw();seek();
-  if(!key && params.get('spot')==='storage' && s.storage)home(34.4,3.46);
+  if(!key && params.get('spot')==='village' && s.storage){
+    const door=trade.village.homes[3];
+    if(door)home(door.x,door.z);
+  }
+  else if(!key && params.get('spot')==='storage' && s.storage)home(34.4,3.46);
   else if(!key && (params.has('shore') || params.get('phase')==='4'))home(51.5,-23);
   else if(!key && params.get('phase')==='2')home(31.95,-2);
   else if(!key && params.get('phase')==='3')home(33.25,-2);
   else if(!key && params.has('garden'))home(35,-6.5);
   else if(!key && params.has('dock'))home(28.5,8.4);
-  return {bed,exit,roomFrame,get visit(){return visit;},ui,saveSettings,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+  return {bed,exit,roomFrame,get visit(){return visit;},ui,saveSettings,village:trade.village,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
