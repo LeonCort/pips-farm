@@ -41,26 +41,36 @@ const current=[
  ['Hens',27,-11,3.7,3.3],['Hives',38,-13,2.88,2.7],['Potting',27,-7.55,2.9,2.48],
  ['Cart',28,-2.5,2,1.6],['Stall',34.8,6.85,2.76,1.7],['Dock',28.5,10.8,1.5,2.88]
 ];
+const bayPlan=proposal.map(row=>row.slice());
+bayPlan[0]=['Cottage',29,.5,4,3];
+bayPlan[1]=['Deck',28.075,3,5.85,2];
+bayPlan[2]=['Garden',20.5,6,6,6];
+for(const plan of [proposal,bayPlan]){
+ plan[14]=['Dock',28.5,10.8,1.6,3];
+ plan[7]=['Pigs',42,-8,3.4,2.7];
+}
+const walk='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&layout=';
 function draw(mode){
- const ideal=mode!==1, survey=mode===2;
- const sites=ideal?proposal:current;
+ const ideal=mode!==1, survey=mode===2,bay=mode===0||survey;
+ const sites=bay?bayPlan:ideal?proposal:current;
  const rect=(x,y,w,h,c,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}" ${extra}/>`;
  const label=(x,y,t)=>`<text x="${x}" y="${y}" text-anchor="middle">${t}</text>`;
  const path=(d,c,w)=>`<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
  let a='<defs><pattern id="metres" width="1" height="1" patternUnits="userSpaceOnUse"><path d="M1 0H0V1" stroke="#324937" opacity=".21" stroke-width=".045" fill="none"/></pattern></defs>';
- const inlet='M16 -9C19 -10 23 -10.8 27 -9.5S31 -5.2 27 -4.9Q21 -4.3 16 -5.6Z';
+ const inlet=bay?'M13.5 -3.9a6.7 6.05 0 1 0 13.4 0a6.7 6.05 0 1 0 -13.4 0Z':'M16 -9C19 -10 23 -10.8 27 -9.5S31 -5.2 27 -4.9Q21 -4.3 16 -5.6Z';
  if(ideal&&!survey){
   a+='<path d="M14 -18H18Q21 -14 17 -8Q15 -4 17 2T16 15H14Z M14 13Q21 12 25 9.5Q28 8 33 10T42 12T50 12V15H14Z" fill="#74bfcb" stroke="#ead39b" stroke-width=".45"/>';
  }else for(const [x,z,w] of waterRuns)a+=rect(x,z,w,.51,'#74bfcb');
  if(ideal)a+='<path d="'+inlet+'" '+(survey?'fill="#74bfcb44" stroke="#255976" stroke-dasharray=".32 .18"':'fill="#74bfcb" stroke="#ead39b"')+' stroke-width=".2"/>';
  a+=rect(14,-18,36,33,'url(#metres)');
  if(ideal){
-  a+=rect(17.5,-4,16,12,'#fcf3bd44','stroke="#48653a" stroke-dasharray=".35 .18" stroke-width=".11"');
-
-  a+='<path d="M24.7 2H25.85L25.9 -6H20Z" fill="#fff5a6" opacity=".62"/>';
-  a+=path('M28 4V5.8Q28 7 25.5 7V9 M28 5H30.5Q31.5 5 31.5 4V-12Q31.5 -13 29 -13 M31.5 -11.5H44 M31.5 -5H38V-3 M31.5 3.5H40V7.5L44 10 M31.5 0H34V-1H36 M25.5 7H21.5V5 M25 7V4 M27 -11H21V-11.5','#ebd3a2',.94);
-  a+=path('M17.5 6V-1.6H24 M31 -1.6H29.5 M17.5 6H20 M33.5 5V8H30','#faf0cf',.17);
-  a+=label(23,-7.3,survey?'Proposed inlet':'Northwest inlet')+label(30,11.8,'Fishing lake')+label(38.7,2,'Work yard')+label(44,9,'To village');
+  if(bay){
+    a+=rect(17,2.65,7,6.85,'none','stroke="#48653a" stroke-dasharray=".35 .18" stroke-width=".08"');
+    a+=rect(25.15,-1,1.85,3,'#bd9264');
+    a+='<path d="M27.8 3L25 -4H19L26 3Z" fill="#ffffae" opacity=".55"/>';
+  }
+  a+=path('M28.5 9.3L28.5 7.4L27.5 5L30.5 4.7L33 4L33 0L32 -4L31.5 -11L30 -15L28 -16L25 -16 M31.5 -11L37.5 -11.4H42 M33 3.5H37.7V1 M33 4L32 8V12 M27.5 5L25.5 6L'+(bay?'23.5 6':'21.5 5'),'#ebd3a2',.94);
+  a+=label(20.8,bay?-4:-7.3,bay?'West bay':'Narrow inlet')+label(34.8,13.4,'Fishing lake')+label(39.2,2,'Work yard');
  }else a+=path('M27 6L28.5 9.5 M29 5L31 5V-6H28 M31 -6L31 -9H34 M31 5L35 6.85','#ebd3a2',.78);
  for(const [i,[name,x,z,w,h]] of sites.entries()){
   const earth=survey&&[2,5,7,8,9,11,13].includes(i);
@@ -68,29 +78,30 @@ function draw(mode){
   a+='<g><title>'+name+' · '+w+' × '+h+' m</title>'+rect(x-w/2,z-h/2,w,h,color,'rx=".13" stroke="#4c5535" stroke-width=".08" opacity="'+(survey ? .73 : 1)+'"');
   if([2,6,8].includes(i))for(let k=-1;k<=1;k++)a+=rect(x+k*w*.3-.25,z-h*.43,.5,h*.86,i===2?'#e7a5a1':'#d7c979');
   if([0,5,11,13].includes(i))a+=path('M'+(x-w/2)+' '+z+'h'+w,'#754e38',.11);
-  if(i===2)a+=path(`M${x-.6} ${z+h/2}h${.6-w/2}v${-h}h${w}v${h}h${.6-w/2}`,'#fff6dc',.2);
+  if(i===2&&bay)a+=path('M23.5 5V3H17.5V9H23.5V7','#fff6dc',.2);
+  else if(i===2)a+=path(`M${x-.6} ${z+h/2}h${.6-w/2}v${-h}h${w}v${h}h${.6-w/2}`,'#fff6dc',.2);
   if(!ideal&&[0,1,3,4,5].includes(i)){
     const [tx,ty]=({0:[30,5.8],1:[30,7],3:[30.8,8.2],4:[23.7,8],5:[26.8,1]})[i];
     a+=path(`M${x} ${z}L${tx} ${ty}`,'#4e5939',.06)+label(tx,ty,name);
   }else a+=label(x,z+.24,name);
   a+='</g>';
  }
- a+=path('M28 10V6.4 M27.45 7L28 6.4L28.55 7','#244a43',.15)+label(28,10.8,'Camera looking north');
+ a+=path('M26 12V8 M25.45 8.6L26 8L26.55 8.6','#244a43',.15)+label(23,12.8,'Camera looking north');
  a+=label(47,-15.6,'↑ N')+path('M43 13v.4h5V13','#244a43',.12)+label(45.5,12.7,'5 m');
  document.getElementById('planView').innerHTML=a;
- document.getElementById('legend').textContent='1 m grid · '+(survey?'Blue shows sampled water. The dotted outline marks the new inlet. Orange sites need grading or a bank change.':ideal?'Dashed line marks the 16 × 12 m reserve. Yellow marks the intended view beside the cottage.':'Approximate footprints at in-game positions. Paths illustrate travel.');
+ document.getElementById('legend').textContent='1 m grid · '+(survey?'Blue shows sampled water before grading. Dotted line shows the proposed bay. Orange marks earthworks.':bay?'Yellow marks the view from the offset door. The west deck faces the bay.':'Footprints and paths are approximate. North is up in every view.');
  const notes=document.getElementById('notes');
- notes.innerHTML=survey?`<small>Existing ground · 0.5 m samples</small><h2>Shape the banks first</h2>
- <p><b>West garden</b> · 26 of 169 sample points touch water. Curve the stream around the fence, keeping a wet margin beyond it.</p>
- <p><b>East slope</b> · Height varies by 65 cm under the shed and 1.46 m across the pig pen. Cut two level terraces and join them with a gentle cart path.</p>
- <p><b>Lake edge</b> · Widen the western stream into a northwest inlet. Keep the southern lake for fishing. The two water features play different roles in the camera frame.</p>
- <p>These are terrain targets. Walking, water flow and camera visibility need testing in 3D.</p>`:ideal?`<small>Proposed layout · Design only</small><h2>Water beside the cottage</h2>
- <p><b>At home</b> · The camera looks north. Keep the front porch facing south and offset the 5 × 2 m deck west. From its left edge, leave a gap between the cottage and the 6 × 6 m garden for a glimpse of water beyond. Keep trees and tall fences out of that gap.</p>
- <p><b>Coming back with a full pack</b> · Drop materials at the east store, then cross the yard to the workbench inside the shed. The cart waits at the field entrance.</p>
- <p><b>Off the main path</b> · Keep the fire by the side gate, the fishing dock to the southwest and visitors on the village approach. The northern lane separates flowers and bees from feed and livestock.</p>`:`<small>Playable layout · Today</small><h2>One crowded doorstep</h2><p>The bench is just 2.6 m north of the tent. The crate and fire flank the front step, between the door and the lake.</p><p>The 3 × 3 m garden and 60 cm porch leave little room for furniture. The potting shed sits on the same axis as the cottage.</p><p>The same scale and camera direction apply in all three views.</p>`;
+ notes.innerHTML=survey?`<small>Existing ground · 0.5 m samples</small><h2>Reshape the western stream</h2>
+ <p>Widen the stream into a bay, pull its channel west around the garden and soften the far bank. Keep the southern fishing lake and the existing dock crossing.</p>
+ <p>The original ground varies by 65 cm under the shed and 1.46 m across the proposed pig pen reserve. The studies level these sites into two terraces with a walking route between them.</p>
+ <p>The bay moves the garden beyond the old 16 × 12 m rectangle. The full garden and deck need roughly 14 × 11 m between them, including the open space in front.</p>`:bay?`<small>Recommended · Walkable study</small><h2>Come home beside the water</h2>
+ <p><b>From the porch</b> · The door sits 1.23 m west of centre. Even on a narrow portrait screen, the player sees water past the left wall. Walk west for a wider view.</p>
+ <p><b>From the garden</b> · The 6 × 6 m garden sits on the south bank. Its gate opens east toward home, leaving the view north over the flowers clear.</p>
+ <p><b>Coming back from work</b> · The path passes storage and the bench east of the cottage. Leave the main route to reach the deck.</p>`:ideal?`<small>Earlier idea · Walkable study</small><h2>A gap that disappears</h2><p>The fence and roof leave only a sliver of water in landscape. In portrait, the centred doorway fills the frame.</p><p>The garden feels close to the house, but the western end of the porch looks straight into its fence. Compare the same stops in the bay study.</p>`:`<small>Current game</small><h2>One crowded doorstep</h2><p>The bench sits behind the tent. The crate and fire fill the space between the door and the fishing lake. The regular camera looks north, leaving the southern shore in the foreground.</p><p>The two studies keep that camera and move the work yard east. They use completed buildings and do not touch your save.</p>`;
+ if(ideal)notes.innerHTML+='<section><a href="'+walk+(bay?'bay':'inlet')+'">Walk the '+(bay?'bay':'inlet')+' ↗</a></section><p>Practice only · Use the six buttons to compare locations. Construction and trading are off.</p>';
  document.querySelectorAll('#layoutModes button').forEach((b,i)=>b.setAttribute('aria-pressed',mode===i));
 }
-['Proposed layout','In game today','Terrain changes'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>draw(i);document.getElementById('layoutModes').append(b)});
+['West bay','In game today','Terrain changes','Earlier inlet'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>draw(i);document.getElementById('layoutModes').append(b)});
 draw(0);
 })();
 </script>

@@ -130,6 +130,7 @@ if(['district','brook'].includes(process.argv[3])){
 }
 const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
 if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
+if(fit && process.argv[6]==='layout')C.location.search+='&start=home&practice=1&projection=stable&layout='+process.argv[7];
 if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
 if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
@@ -146,7 +147,25 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='phase' ? `
+const test = fit && process.argv[6]==='layout' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,spots=lab.yard.spots;
+lab.tick(.02);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const key=(x,z)=>1000*x+z;
+const queue=[[Math.round(spots.door[0]*4),12]],seen=new Set();
+for(let i=0;i<queue.length;i++){
+ const [a,b]=queue[i],v=new T.Vector3(a/4,m.field.at(a/4,b/4),b/4);
+ for(const [x,z] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+   if(x<65||x>184||z< -68||z>50||seen.has(key(x,z)))continue;
+   if(Number.isFinite(m.support.step(v,x/4,z/4))){seen.add(key(x,z));queue.push([x,z]);}
+ }
+}
+for(const [id,[x,z]] of Object.entries({...spots,dock:[28.5,12],bench:[38,1.25],hens:[41,-12],hives:[27,-11],potting:[21,-11],stall:[38,7.5],pen:[42,-6]})){
+ assert(seen.has(key(Math.round(4*x),Math.round(4*z))),'unreachable '+id);
+}
+assert(!localStorage.getItem('pip-brook-homestead-v4'));
+console.log('Study routes and finishes passed',m.world.yard.study.mode);
+` : fit && process.argv[6]==='phase' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,r=y.rules,s=r.s;
 const phase=Number(new URLSearchParams(location.search).get('phase'));
 assert.equal(s.project,[0,0,2,8,11][phase]);

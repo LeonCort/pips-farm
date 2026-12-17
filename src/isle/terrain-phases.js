@@ -17,8 +17,9 @@ function brookProjects(){
   }));
 }
 const farmSites=brookProjects();
-function brookExpansion(m,rules,craft,place){
-  const {s}=rules;
+function brookExpansion(m,rules,craft,place,sites=farmSites){
+  const {s}=rules,study=sites!==farmSites,door=study && m.world.yard.study.bay?-.75:0;
+  const windows=door?[0,1]:[-1,1];
   const cream='#ffe9b7',oak='#9d6138',dark='#654630',teal='#357477',red='#ae503a';
   function piece(j,k){
     return place(craft((add,oval)=>{
@@ -30,9 +31,10 @@ function brookExpansion(m,rules,craft,place){
       }
       function flowers(x,z){
         for(let i=0;i<5;i++){
-          const a=x+.32*Math.sin(i*2),b=z+.26*Math.cos(i*2);
-          oval(a,.22,b,.14,.25,.12,'#529152','leaf');
-          oval(a,.44,b,.109,.095,.11,[cream,'#f8ad39','#dc7067'][i%3],'petal');
+          const size=study && j.id==='garden'?.44:1;
+          const a=x+size*.32*Math.sin(i*2),b=z+size*.26*Math.cos(i*2);
+          oval(a,.22,b,.14*size,.25,.12*size,'#529152','leaf');
+          oval(a,.44,b,.109*size,.095,.11*size,[cream,'#f8ad39','#dc7067'][i%3],'petal');
         }
       }
       function fence(w,d){
@@ -50,7 +52,11 @@ function brookExpansion(m,rules,craft,place){
         case 'garden':
           if(!k)for(const a of [-1,1])beam(a*.98,.045,0,.78,.09,2.58,dark);
           if(k===1)fence(1.46,1.49);
-          if(k===2)for(const a of [-1,1])for(const z of [-.87,0,.87])flowers(a*.98,z);
+          if(k===2){
+            if(study){
+              for(const a of [-1,1])for(let i=-4;i<=4;i++)flowers(a*(.93+.09*Math.sin(i*3)),i*.26);
+            }else for(const a of [-1,1])for(const z of [-.87,0,.87])flowers(a*.98,z);
+          }
           break;
         case 'house':
           if(!k)for(let i=0;i<11;i++)beam(0,.068,-1.06+i*.23,2.7,.136,.219,'#c18a52');
@@ -61,9 +67,10 @@ function brookExpansion(m,rules,craft,place){
           }
           if(k===2){roof(2.07,2.83,2.25,red);beam(.81,2.26,-.53,.32,.88,.34,dark);}
           if(k===3){
-            beam(0,.78,.71,.64,1.32,.11,'#e1a441');
-            oval(.2,.8,.79,.052,.052,.052,cream,'brass');
-            for(const a of [-1,1]){
+            beam(door,.78,.71,.64,1.32,.11,'#e1a441');
+            if(study)for(const a of [-1,1])beam(door+.335*a,.78,.78,.045,1.37,.06,cream);
+            oval(door+.2,.8,.79,.052,.052,.052,cream,'brass');
+            for(const a of windows){
               beam(.75*a,1.04,.71,.59,.65,.1,cream);
               beam(.75*a,1.04,.77,.48,.54,.04,'#394e5a');
               beam(.75*a,1.04,.8,.045,.56,.035,cream);
@@ -128,27 +135,38 @@ function brookExpansion(m,rules,craft,place){
       }
     }),j.x,j.z);
   }
-  const models=farmSites.map(j=>j.steps.map((_,k)=>piece(j,k)));
-  for(const g of models[1])m.trees.push({g,x:27,z:4.7,top:g.position.y+2.8,radius:1.42,alpha:1,parts:null});
+  const models=sites.map(j=>j.steps.map((_,k)=>piece(j,k)));
+  const [,house]=sites;
+  if(study){
+    for(const g of models[0])g.scale.set(3/1.46,1,3/1.49);
+    for(const g of models[1])g.scale.set(4/2.43,1.18,3/1.74);
+    for(const g of models[8])g.scale.x=2;
+    if(m.world.yard.study.bay){
+      for(const g of [...models[0],...models[8]])g.rotation.y=Math.PI/2;
+    }
+    for(const g of models[9])g.scale.set(4/2.43,1.18,1);
+  }
+  for(const g of models[1])m.trees.push({g,x:house.x,z:house.z,top:g.position.y+(study?3.4:2.8),radius:study?2.3:1.42,alpha:1,parts:null});
   const paint=[teal,red,'#607aa8'].map(color=>place(craft(add=>{
-    for(const a of [-1,1])add(box(.64,.23,.09).translate(a*.75,1.48,.76),color,'boards');
-    add(box(.58,1.18,.05).translate(0,.76,.781),color,'boards');
-  }),27,4.7));
+    for(const a of windows)add(box(.64,.23,.09).translate(a*.75,1.48,.76),color,'boards');
+    add(box(.58,1.18,.05).translate(door,.76,.781),color,'boards');
+  }),house.x,house.z));
+  if(study)for(const g of paint)g.scale.set(4/2.43,1.18,3/1.74);
   const blooms=place(craft((add,oval)=>{
     for(let i=0;i<12;i++){
       const x=(i%2?1:-1)*.92,z=Math.floor(i/2)*.34-.84;
       oval(x,.59,z,.13,.14,.12,'#bc8ad7','petal');
     }
-  }),23.8,4.8);
+  }),sites[0].x,sites[0].z);
   return block=>{
-    paint.forEach((g,i)=>g.visible=s.project>=10 && (s.colour||0)===i);
+    paint.forEach((g,i)=>g.visible=!study && s.project>=10 && (s.colour||0)===i);
     blooms.visible=!!s.flowerDay;
-    farmSites.forEach((j,i)=>{
+    sites.forEach((j,i)=>{
       models[i].forEach((g,k)=>{
         g.visible=s.project>i || s.project===i && s.work>k && s.stage===8;
         if(j.id==='grain' && k===2)g.scale.y=s.harvestDay===s.day?.24:1;
       });
-      if(s.project<=i)return;
+      if(study || s.project<=i)return;
       if(['shed','stall','hens','house','bees','cart'].includes(j.id)){
         for(const a of [-.64,0,.64])block(j.x+a,j.z,j.id==='house'?.91:.64);
       }

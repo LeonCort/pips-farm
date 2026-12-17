@@ -26,8 +26,10 @@ function northwestMap(scale=0){
   const edge=(x,z)=>large?Math.max(coast(x,z),Math.abs(x-mid)-span+1.6,Math.abs(z-mid)-span+1.6):Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
   const channel=x=>2.79+.26*Math.sin(.94*x)+smooth(6,23,x)*(11.6+2.35*Math.sin(x*.39));
-  const split=z=>mid+
-    smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
+  function split(z){
+    const natural=mid+smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
+    return layout?natural+(14.1-natural)*(1-smooth(9,14,Math.abs(z))):natural;
+  }
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
   // Each basin joins a live channel. The signed distance drives the
   // water mesh, sandy littoral shelf, terrain, collision and picking.
@@ -48,9 +50,14 @@ function northwestMap(scale=0){
     }
     return 100;
   }
-  const bank=(x,z)=>Math.min(lakeBank(x,z),brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  const bank=(x,z)=>Math.min(layout?layout.bank(x,z):100,lakeBank(x,z),brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const study=new URLSearchParams(location.search);
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
+  const layout=yard && !yard.previous && homeStudy(study);
+  if(layout){
+    yard.study=layout;yard.spawn=layout.spawn;
+    yard.clearing=(x,z)=>x>15 && x<47 && z> -18 && z<11;
+  }
   if(yard) brook.starts.home=yard.spawn;
   const retreat=yard && !yard.previous?brookBeachHouse(false,0):
     island && study.get('start')==='retreat'?brookBeachHouse(study.get('tilt')==='east',({1:1,2:2})[study.get('level')]||3):null;
@@ -121,6 +128,13 @@ function northwestMap(scale=0){
     Object.assign(brook.starts,{lake:[28.5,8.5],pinesLake:[24,-25.8],meadowLake:[24,55.9]});
     Object.assign(brook.starts,{strand:beaches[0][2],cove:beaches[1][3]});
   }
+  if(layout){
+    east.splice(-2,2,[33,4],[33,0],[32,-4]);
+    walks[1].splice(0,6,[32,-4],[31.6,-7],[31.5,-11],[30,-15],[28,-16],[25,-16]);
+    routes.push([[31.5,-11],[37.5,-11.4],[42,-11.4]],[[33,3.5],[37.7,3.5],[38,1]],
+      [[33,4],[30.5,4.7],[27.5,5],[25.5,6],layout.bay?[23.5,6]:[21.5,5]],
+      [[27.5,5],[28.5,7.4],[28.5,9.3]]);
+  }
   routes.push(...walks);
   if(large) Object.assign(brook.starts,{pines:[-8,-14],upland:[37,-14],coastline:[39,47],south:[-8,43]});
   function path(x,z){
@@ -169,7 +183,8 @@ function northwestMap(scale=0){
       y+=(2.08+.22*(1-smooth(16,23,z))+.12*smooth(30,36,z)-y)*blend;
       return y+(Math.min(y-2.17,.03)-y)*s*(1-blend);
     }
-    if(yard) y=yard.grade(x,z,y);
+    if(layout)y=layout.grade(x,z,y,d);
+    else if(yard) y=yard.grade(x,z,y);
     const grade=y+(Math.min(y-2.17,.03)-y)*s;
     const ground=grade+(.12-grade)*shelf(x,z,edge(x,z));
     return retreat?retreat.grade(x,z,ground,edge(x,z)):ground;
