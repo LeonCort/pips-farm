@@ -1062,6 +1062,10 @@ function terrainLab(asset) {
     if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
   }):null;
   if(yard){
+    meadow.walkToCampMark=(x,z)=>{
+      stopTour();
+      tapWalk(new T.Vector3(x,at(x,z),z));
+    };
     for(const b of [play,grassBtn,timeBtn]) if(b) b.style.display='none';
     document.body.classList.add('yardMode');
   }
@@ -1463,7 +1467,8 @@ function terrainLab(asset) {
     if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
     const placing=yard?.planning;
     if(placing){held.clear();pointer=null;goal.copy(p);stopTour();wide=false;vista=false;pressed(view,false);}
-    const moving=!placing && move(dt);
+    if(yard?.finishing){tapSteps.length=0;goal.copy(p);}
+    const moving=!placing && !yard?.finishing && move(dt);
     if(moving && vista) followTerraces();
     if(terraces){terraces.tick(p,q,elapsed,dt);if(!discovery) terraces.status();}
     if(compareUI) compareUI.update(p,blocked);

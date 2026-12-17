@@ -14,7 +14,7 @@ const H2 = { el: null, key: '', seen: {}, show: {}, open: false, lv: 0, n: 0, an
 const H2_LEAF = 'M0 0 C7 -12 22 -10 26 0 C18 9 6 9 0 0 Z', H2_MAX = 9, H2_NS = 'http://www.w3.org/2000/svg';
 const h2Leaves = () => clamp(Math.round(enMax() / 33), 3, H2_MAX);
 const h2El = (tag, at, to) => { const e = document.createElementNS(H2_NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (to) to.appendChild(e); return e; };
-function h2Build() {
+function h2Build({preference='pip-isle-pills',openBag=null}={}) {
   const st = document.createElement('style'), SAFE_T = 'max(10px,env(safe-area-inset-top,0px))', SAFE_L = 'max(10px,env(safe-area-inset-left,0px))', R0 = 'max(14px,env(safe-area-inset-right,0px))', B0 = 'max(16px,env(safe-area-inset-bottom,0px))';
   const fan = (dx, dy) => 'right:calc(' + R0 + ' + var(--h2d)/2 - 32px + ' + dx + 'px)!important;bottom:calc(' + B0 + ' + var(--h2d)/2 - 32px + ' + dy + 'px)!important;top:auto!important';
   st.textContent = ':root{--h2d:100px}.enb,.clock{display:none!important}'
@@ -56,23 +56,30 @@ function h2Build() {
   h2El('rect', { x: 11, y: 19, width: 52, height: 52, rx: 10, fill: 'none', stroke: '#f0c888', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
   h2El('rect', { x: 15, y: 63, width: 44, height: 6, rx: 3, fill: '#8a5a36' }, svg); H2.xp = h2El('rect', { x: 15, y: 63, width: 0, height: 6, rx: 3, fill: '#f6d76a' }, svg);
   H2.num = h2El('text', { x: 37, y: 57, 'text-anchor': 'middle', 'font-family': 'Fredoka, sans-serif', 'font-weight': 700, fill: '#3a2a22' }, svg);
+  if(!openBag){
   const pies = document.createElement('div'); pies.className = 'pies'; el.appendChild(pies); H2.pies = pies; H2.pieSrc = bldPic('pie', 64).toDataURL();
+  }
   document.body.appendChild(el); H2.el = el; H2.svg = svg;
   /* the eye after the pills (big screens only); the choice is remembered on this device */
-  { const inv = document.querySelector('.inv:not(.invf)'), t = document.createElement('button'); t.type = 'button'; t.className = 'h2tog';
+  { const inv = INV.el, t = document.createElement('button'); t.type = 'button'; t.className = 'h2tog';
     t.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M4 24 C12 11 36 11 44 24 C36 37 12 37 4 24 Z" fill="#eef3f5" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="24" r="6.5" fill="#22303c"/><path class="sl" d="M9 40 L39 8" stroke="#22303c" stroke-width="8" stroke-linecap="round"/><path class="sl" d="M9 40 L39 8" stroke="#eef3f5" stroke-width="3" stroke-linecap="round"/></svg>';
-    let hide = false; try { hide = localStorage.getItem('pip-isle-pills') === '0'; } catch (e) {}
+    let hide = false; try { hide = localStorage.getItem(preference) === '0'; } catch (e) {}
     const set = (h) => { hide = h; document.body.classList.toggle('h2hide', h); t.setAttribute('aria-pressed', String(!h)); t.setAttribute('aria-label', h ? 'Visa vad Pip har' : 'Göm vad Pip har'); };
     set(hide); if (inv) inv.appendChild(t);
-    t.addEventListener('click', (e) => { e.stopPropagation(); set(!hide); try { localStorage.setItem('pip-isle-pills', hide ? '0' : '1'); } catch (er) {} Snd.init(); Snd.play('pop', { gain: 0.3, f: hide ? 420 : 620 }); });
+    t.addEventListener('click', (e) => { e.stopPropagation(); set(!hide); try { localStorage.setItem(preference, hide ? '0' : '1'); } catch (er) {} Snd.init(); Snd.play('pop', { gain: 0.3, f: hide ? 420 : 620 }); });
     ['pointerdown', 'pointerup', 'touchstart'].forEach((ev) => t.addEventListener(ev, (e) => e.stopPropagation())); }
   /* the backpack button with the day ring */
   const b = document.createElement('button'); b.type = 'button'; b.className = 'h2dock'; b.setAttribute('aria-label', 'Ryggsäck'); b.setAttribute('aria-expanded', 'false');
   const inn = document.createElement('span'); inn.className = 'in'; inn.appendChild(bldPic('packBtn', 96)); b.appendChild(inn);
   const sun = document.createElement('span'); sun.className = 'sun'; b.appendChild(sun); H2.sun = sun; const dot = document.createElement('span'); dot.className = 'dot'; b.appendChild(dot);
   document.body.appendChild(b); H2.dock = b;
-  b.addEventListener('click', (e) => { e.stopPropagation(); Snd.init(); h2Dock(!H2.open); Snd.play('pop', { gain: 0.3, f: H2.open ? 560 : 420 }); });
+  b.onclick=e=>{
+    e?.stopPropagation();Snd.init();
+    if(openBag)openBag();else h2Dock(!H2.open);
+    Snd.play('pop',{gain:.3,f:H2.open?560:420});
+  };
   ['pointerdown', 'pointerup', 'touchstart'].forEach((ev) => b.addEventListener(ev, (e) => e.stopPropagation()));
+  if(openBag)return;
   [BM.btn, MP.btn, PK.btn].forEach((q) => { if (q) q.addEventListener('click', () => h2Dock(false)); });
   window.addEventListener('pointerdown', (e) => { if (H2.open && !(e.target.closest && e.target.closest('.h2dock,.bldBtn'))) h2Dock(false); }, true);
 }
@@ -100,11 +107,17 @@ function h2Vine(N, f, vine=H2) {
   const full = f > 0.97; vine.bud.style.display = full ? '' : 'none'; if (full) { vine.bud.setAttribute('cx', xe + 2); vine.bud.setAttribute('cy', (y(xe) - 2).toFixed(1)); }
   const w = xe + 18; vine.svg.setAttribute('width', w); vine.svg.setAttribute('height', 118); vine.svg.setAttribute('viewBox', '0 0 ' + w + ' 118'); if(vine===H2)document.documentElement.style.setProperty('--h2w', w + 'px');
 }
+function h2Number(n,progress=0){
+  H2.num.textContent=String(n);
+  H2.num.setAttribute('font-size',n>99?23:n>9?32:42);
+  H2.num.setAttribute('y',n>9?53:57);
+  H2.xp.setAttribute('width',progress);
+}
 function h2Draw() {
   const X = xpS(), N = h2Leaves(), f = clamp(state.isle.en / enMax(), 0, 1), np = pies(), oven = bldLv('oven') > 0, xf = Math.round(X.n / xpNeed(X.lv) * 22);
   const key = N + ':' + Math.round(f * N * 8) + ':' + X.lv + ':' + np + ':' + oven + ':' + xf; if (key === H2.key) return; H2.key = key;
   h2Vine(N, f);
-  H2.num.textContent = String(X.lv); H2.num.setAttribute('font-size', X.lv > 9 ? 32 : 42); H2.num.setAttribute('y', X.lv > 9 ? 53 : 57); H2.xp.setAttribute('width', xf * 2);
+  h2Number(X.lv,xf*2);
   if (H2.lv && X.lv > H2.lv) { H2.el.classList.remove('h2up'); void H2.el.offsetWidth; H2.el.classList.add('h2up'); } H2.lv = X.lv;
   if (H2.n && N > H2.n) { H2.el.classList.remove('h2grow'); void H2.el.offsetWidth; H2.el.classList.add('h2grow'); } H2.n = N;
   const want = np || (oven ? 1 : 0); while (H2.pies.children.length < want) { const i = document.createElement('img'); i.alt = ''; i.src = H2.pieSrc; H2.pies.appendChild(i); } while (H2.pies.children.length > want) H2.pies.lastChild.remove();
@@ -115,10 +128,16 @@ function hud2Step(dt) {
   if (!state.isle || typeof state.isle.en !== 'number') return;
   if (!H2.el) { if (!INV.el || !BM.btn || !MP.btn || !PK.btn) return; h2Build(); }
   h2Draw();
+  h2Ring();
+  const can = BM.btn.classList.contains('can'); if (can !== H2.can) { H2.can = can; H2.dock.classList.toggle('can', can); }
+  h2Counters(dt);
+}
+function h2Ring(){
   /* the day ring: midday at the top */
   const a = Math.round((dayFrac() - 0.35) * 360); if (a !== H2.ang) { H2.ang = a; H2.sun.style.transform = 'rotate(' + a + 'deg) translateY(calc(var(--h2d) / -2 + 6px)) rotate(' + -a + 'deg)'; }
   if (isNight !== H2.night) { H2.night = isNight; H2.sun.classList.toggle('moon', isNight); }
-  const can = BM.btn.classList.contains('can'); if (can !== H2.can) { H2.can = can; H2.dock.classList.toggle('can', can); }
+}
+function h2Counters(dt){
   /* a counter that changes shows for a moment (this only matters on a phone, where they are hidden otherwise) */
   for (const t in INV) { const b = INV[t]; if (!b || b.tagName !== 'B') continue; const v = b.textContent;
     if (H2.seen[t] !== undefined && H2.seen[t] !== v) H2.show[t] = 2.6; H2.seen[t] = v; }

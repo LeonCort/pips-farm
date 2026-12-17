@@ -242,6 +242,7 @@ assert(Math.abs(s.energy/r.capacity-(initialEnergy/r.capacity-.2/1800))<1e-8);
 const stationary=state.clock;y.frame(1,false,0);assert.equal(state.clock,stationary);
 const movingStart=s.energy;y.frame(60,false,1,true);
 assert(Math.abs(movingStart-s.energy-r.capacity/30)<1e-8,'one minute of walking');
+assert(y.nodes.filter(n=>n.site===8 && r.left(n)).length>=11);
 assert(!s.pitched && !y.tents[0].visible && !y.fire.visible);
 assert(!y.perform('sleep'));
 assert(!y.perform('clear',y.nodes.find(n=>n.kind==='oak')));
@@ -264,7 +265,16 @@ for(let i=0;i<600 && r.active();i++){
     visit(y.current?.job==='build'?y.current:j);
     if(y.current?.job!=='build'){visit(j);}
     assert.equal(y.current?.job,'build',j.label);
+    const beforeBuild=p.clone();
+    if(j.i===8 && y.current.edge){
+      visit(j);assert(!y.current.near);
+      y.act();assert.equal(s.pitched,false);
+      for(let k=0;k<65;k++)lab.tick(.02);
+      assert(y.current.near && p.z>j.z+1.32,'walk to tent apron');
+      beforeBuild.copy(p);
+    }
     y.act();y.frame(1.2,false,0);y.frame(2,false,0);
+    assert(p.distanceTo(beforeBuild)<.001,'Pip jumped at '+j.label);
   }else{
     const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(b.site===j.i)-Number(a.site===j.i));
     if(!options.length && r.load() && s.storage){assert(y.perform('deposit'));continue;}
@@ -330,14 +340,16 @@ function useAt(x,z,job){
 useAt(28.93,12.1,'lake');
 assert.equal(s.market.bag[4],1);
 assert.equal(campInventory(s).carry.fish,1);
+assert.equal(INV.fishWest.textContent,'1');
 assert.equal(y.store.piles.fish[0].count,0);
 visit({x:35.5,z:3.45});
 y.ui.bag.onclick();
 assert(y.ui.dialog.open && !y.ui.deposit.hidden);
 y.ui.deposit.onclick();y.ui.toggle();
 assert.equal(r.load(),0);assert.equal(campInventory(s).stored.fish,1);
+assert.equal(INV.fishWest.textContent,'1','deposits preserve total');
 assert.equal(y.store.piles.fish[0].count,1);
-useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);assert.equal(y.store.piles.fish[0].count,0);
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);assert.equal(INV.fishWest.textContent,'0');assert.equal(INV.coin.textContent,'4');assert.equal(y.store.piles.fish[0].count,0);
 for(const [x,z] of [[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9]])useAt(x,z,'collect');
 useAt(29.25,28.26,'sell');assert.equal(s.market.coins,16);
 const shorePlan=islandShorePlan(w.retreat);
