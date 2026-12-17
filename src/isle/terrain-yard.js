@@ -345,8 +345,9 @@ function brookYardProps(place,craft,plots){
     }
   }),...plots[0]));
   const rails=['#b2753c','#428e83','#e9825b','#fcdf96'].map(color=>place(craft(add=>{
-    for(const a of [-1,1]){
+    for(const a of [-1,1])
       for(const x of [-1.68,0,1.68]) add(box(.125,.81,.125).translate(x,.37,a*1.34),'#99613a','wood');
+    for(const a of [-1,1]){
       for(const h of [.22,.5]){
         add(box(3.43,.107,.079).translate(0,h,a*1.34),color,'wood');
         add(box(.079,.107,2.7).translate(a*1.68,h,0),color,'wood');

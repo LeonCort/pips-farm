@@ -28,18 +28,22 @@ function houseKit(add,oval){
     add(new T.TorusGeometry(r,t,5,20).translate(x,y,z),c,kind);
   }
   function blossom(x,y,z,r,c){
+    const start=add.beginPlant?.();
     for(let n=0;n<5;n++){
       const a=n*Math.PI*.4;
       add(new T.IcosahedronGeometry(1,0).scale(r*.54,r*.72,r*.33).rotateZ(-a)
         .translate(x+r*.6*Math.sin(a),y+r*.6*Math.cos(a),z),c,'petal');
     }
     oval(x,y,z+r*.31,r*.41,r*.41,r*.32,'#f9b841','petal');
+    add.endPlant?.(start);
   }
   function bunch(x,y,z,n,r){
     for(let i=0;i<n;i++){
+      const start=add.beginPlant?.();
       const h=y+r*(1.1+.63*Math.sin(i*4)),u=x+(i-(n-1)/2)*r*1.72;
       oval(u,y,z,r*1.46,r*1.24,r*1.28,i%2?'#668435':'#397648','leaf');
       blossom(u,h,z+r*.77,r,['#ffe8b6','#e96655','#f29385','#fff2cf'][i%4]);
+      add.endPlant?.(start);
     }
   }
   function lantern(x,y,z,r){

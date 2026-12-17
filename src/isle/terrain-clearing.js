@@ -169,6 +169,12 @@ function brookResourceKit(){
       parts.push(fac(g,color,parts.length+19));
       islandTag(parts,parts.length-1,kind);
     }
+    // Mark a complete plant as one reveal unit, even inside a mixed prop.
+    add.beginPlant=()=>parts.length;
+    add.endPlant=start=>{
+      for(let i=start;i<parts.length-1;i++)parts[i].userData.continues=true;
+      parts[parts.length-1].userData.plant=true;
+    };
     function oval(x,y,z,w,h,d,c,k,turn=0){
       add(new T.IcosahedronGeometry(1,1).scale(w,h,d).rotateY(turn).translate(x,y,z),c,k);
     }
@@ -178,7 +184,19 @@ function brookResourceKit(){
       add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),color,kind);
     }
     build(add,oval,limb);
-    islandMix(parts,'wood',root);
+    const mesh=islandMix(parts,'wood',root);
+    // Keep component boundaries in the merged draw for staged construction.
+    if(parts.length>1){
+      let end=0;
+      const ends=mesh.geometry.userData.ends=[];
+      let plants=0;
+      for(const part of parts){
+        end+=(part.index||part.attributes.position).count;
+        if(!part.userData.continues)ends.push(end);
+        if(part.userData.plant)plants++;
+      }
+      root.userData.grows=plants===ends.length;
+    }
     return root;
   }
   const v=(x,y,z)=>new T.Vector3(x,y,z);

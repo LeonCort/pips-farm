@@ -4,7 +4,7 @@ function brookProjects(){
     ['cottage',29,.5,1.56,1.39,10,4,'🏡','Liten stuga',['Lägg grund','Res väggar','Lägg tak','Inred']],
     ['path',32.7,-4,.79,2.1,0,4,'🪨','Norrstig',['Röj','Lägg sten','Jämna ut']],
     ['grain',35,-14,2,1.8,5,1,'🌾','Spannmål',['Gräv','Kanta','Så']],
-    ['hens',41,-14,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Flytta in']],
+    ['hens',41,-14,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Kläck äggen']],
     ['bees',27,-13,1.44,1.35,5,1,'🐝','Bigård',['Plantera','Bygg kupa','Sätt tak']],
     ['shed',23.4,-13,1.45,1.24,6,2,'🪴','Planteringsbod',['Bygg bänk','Res stolpar','Sätt tak']],
     ['cart',34.5,-3,1,.8,4,1,'🛒','Handkärra',['Montera hjul','Fäst flak','Sätt handtag']],
@@ -34,6 +34,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
   const housing=['cottage','house','kitchen','beds','garden'];
   const cream='#ffe9b7',oak='#9d6138',dark='#654630',teal='#357477',red='#ae503a';
   function piece(j,k){
+    if(j.id==='hens' && k===2)return place(brookHatch(craft),j.x,j.z);
     if(housing.includes(j.id))return place(craft((add,oval)=>homePart(j.id,k,add,oval,house.x,at)),j.id==='kitchen'?j.x-.38:house.x,house.z);
     return place(craft((add,oval)=>{
       function beam(x,y,z,w,h,d,c=oak,a=0){
@@ -62,12 +63,14 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
           }
           if(k===1)for(let i=-2;i<=2;i++)oval(i*.73,.106,0,.35,.117,1.66,'#905338','soil');
           if(k===2)for(let i=-4;i<=4;i++)for(let a=-4;a<=4;a++){
+            const start=add.beginPlant();
             const h=.55+hash(i,a)*.3,u=i*.39+.085*Math.sin(a+i),v=a*.35+.058*Math.cos(a*4+i);
             b(u,h/2,v,.03,h,.03,'#a89538','leaf');
             for(const t of [-1,1]){
               add(new T.OctahedronGeometry(1).scale(.062,.21,.03).rotateZ(.69*t).translate(u-.1*t,h*.65,v),'#a6a442','leaf');
               oval(u+.039*t,h+.055*t,v,.059,.15,.062,t>0?'#ffd36a':'#d99b37','leaf');
             }
+            add.endPlant(start);
           }break;
         case 'hens':
           if(!k)fence(1.76,1.58);
@@ -82,21 +85,7 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
             for(let i=0;i<5;i++)beam(0,.21-i*.042,.31+i*.11,.45,.065,.114,oak);
             ring(0,1.32,.19,.073,.021,cream);
           }
-          if(k===2)for(const a of [-1,1]){
-            const u=a*.81,body=a===1?cream:'#d5843c';
-            oval(u,.3,.82,.29,.26,.33,body,'cloth');
-            oval(u,.54,.98,.18,.19,.18,body,'cloth');
-            for(const t of [-1,1]){
-              oval(u+t*.24,.31,.8,.108,.151,.208,a===1?'#e1ba7c':'#a4492f','cloth');
-              oval(u+t*.088,.72,.98,.071,.092,.084,red,'cloth');
-              oval(u+t*.095,.588,1.112,.03,.03,.03,dark,'stone');
-              oval(u+t*.107,.078,.88,.054,.074,.09,'#f69d25','clay');
-            }
-            oval(u,.75,.98,.073,.106,.08,red,'cloth');
-            oval(u,.52,1.16,.08,.056,.104,'#f69d25','clay');
-            oval(u,.42,1.128,.058,.081,.05,red,'cloth');
-            oval(u,.487,.56,.14,.208,.098,dark,'cloth');
-          }break;
+          break;
         case 'bees':
           for(const a of [-1,1]){
             const u=.65*a;
@@ -174,9 +163,11 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
           }
           if(k===1)add(new T.TorusGeometry(.555,.062,6,18,Math.PI).scale(1,.61,1).translate(0,1.762,0),cream,'boards');
           if(k===2)for(let i=0;i<13;i++){
+            const start=add.beginPlant();
             const u=.56*Math.cos(i*.262),h=1.77+.34*Math.sin(i*.262);
             oval(u,h,.04,.113,.148,.113,'#41804a','leaf');
             for(const side of [-1,1])blossom(u,h+.025,.04+side*.119,.079,i%3?'#ee726a':'#ffe6b5');
+            add.endPlant(start);
           }
           break;
         case 'trim':
@@ -210,6 +201,12 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
     const expanded=s.project>=8 || s.project===7 && s.work>=2;
     sites.forEach((j,i)=>{
       models[i].forEach((g,k)=>{
+        if(g===update.flock){
+          const hatched=s.project>i,eggs=s.project===i && s.stage===8 && s.work===2;
+          g.visible=hatched||eggs;
+          g.rest(hatched);
+          return;
+        }
         g.visible=(s.project>i || s.project===i && s.work>k && s.stage===8) && !(i===0 && expanded);
         if(j.id==='grain' && k===2)g.scale.y=s.harvestDay===s.day?.24:1;
       });
@@ -229,7 +226,9 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
       for(let k=0;k<=count;k++)block(x+(u-x)*k/count,z+(v-z)*k/count,.235);
     }
   };
-  update.pieces=[...models.flat(),...trails.flat()];
+  // Never send an animal through the construction mesh reveal.
+  update.flock=models[sites.findIndex(j=>j.id==='hens')][2];
+  update.pieces=[...models.flat().filter(g=>g!==update.flock),...trails.flat()];
   return update;
 }
 
@@ -266,4 +265,71 @@ function northTrack(add,j,k,at){
       .translate(x-j.x+w*a,0,z-j.z);
     add(drape(g,stone?.034:.02),['#b89472','#e1bf90','#cca780'][n%3],'stone');
   }
+}
+
+// Two intact birds. Shells part at a jagged seam, then each bird hops out.
+// Saved games restore either the eggs or the flock, never an intermediate pose.
+function brookHatch(craft){
+  const root=new T.Group();
+  function half(top){
+    return craft(add=>{
+      const g=new T.SphereGeometry(1,16,6,0,2*Math.PI,top?0:Math.PI/2,Math.PI/2);
+      const pos=g.attributes.position;
+      for(let i=0;i<pos.count;i++){
+        const y=pos.getY(i),r=.193*(1-.14*y);
+        const seam=Math.abs(y)<.001?(i%17%2?-.032:.032):0;
+        pos.setXYZ(i,r*pos.getX(i),.267*y+seam,r*pos.getZ(i));
+      }
+      g.computeVertexNormals();add(g,'#fff1c8','shell');
+    });
+  }
+  const cap=half(true),cup=half(false);
+  const pairs=[-1,1].map((a,i)=>{
+    const bird=craft((add,oval)=>{
+      const body=a===1?'#ffe9b7':'#d5843c',u=0;
+      oval(u,.3,.82,.29,.26,.33,body,'fur');
+      oval(u,.54,.98,.18,.19,.18,body,'fur');
+      for(const t of [-1,1]){
+        oval(u+t*.24,.31,.8,.108,.151,.208,a===1?'#e1ba7c':'#a4492f','fur');
+        oval(u+t*.088,.72,.98,.071,.092,.084,'#ae503a','skin');
+        oval(u+t*.095,.588,1.112,.03,.03,.03,'#35201d','stone');
+        oval(u+t*.107,.078,.88,.054,.074,.09,'#f69d25','skin');
+      }
+      oval(u,.75,.98,.073,.106,.08,'#ae503a','skin');
+      oval(u,.52,1.16,.08,.056,.104,'#f69d25','skin');
+      oval(u,.42,1.128,.058,.081,.05,'#ae503a','skin');
+      oval(u,.487,.56,.14,.208,.098,'#654630','fur');
+    });
+    bird.children[0].position.z=-.82;
+    const egg=new T.Group(),top=i?cap.clone():cap,bottom=i?cup.clone():cup;
+    egg.add(top,bottom);root.add(egg,bird);
+    egg.position.set(a*.81,.27,.82);
+    return {a,egg,top,bottom,bird};
+  });
+  root.pairs=pairs;
+  root.rest=hatched=>{
+    for(const {a,egg,bird} of pairs){
+      egg.visible=!hatched;bird.visible=hatched;
+      bird.position.set(a*.81,0,.82);bird.rotation.set(0,-a*.17,0);bird.scale.setScalar(1);
+    }
+  };
+  root.hatch=time=>{
+    pairs.forEach(({a,egg,top,bottom,bird},i)=>{
+      const t=Math.max(0,time-i*.68),open=smooth(.82,1.22,t);
+      egg.visible=t<1.88;
+      egg.rotation.z=.22*Math.sin(19*t)*smooth(.05,.52,t)*(1-open);
+      top.position.set(a*.37*open,.49*Math.sin(Math.PI*open)-.19*open,0);
+      top.rotation.z=-a*open*2.35;
+      bottom.position.y=-.12*open;
+      egg.scale.setScalar(1-smooth(1.43,1.88,t));
+      const hop=smooth(.91,1.56,t),grown=smooth(1.38,2.38,t);
+      if(t>=.91 && !bird.visible)brookSound('chirp',i);
+      bird.visible=t>=.91;
+      bird.scale.setScalar(.48+.52*grown);
+      bird.position.set(a*.81,.135*(1-hop)+.33*Math.sin(Math.PI*hop),.82+.13*Math.sin(Math.PI*hop));
+      bird.rotation.x=-.19*Math.sin(Math.PI*2*hop)+.12*Math.sin(Math.PI*2*grown);
+      bird.rotation.y=-a*(.17+.29*Math.sin(Math.PI*grown));
+    });
+  };
+  return root;
 }
