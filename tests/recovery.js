@@ -143,3 +143,30 @@ for(let i=0;i<10;i++)walk(.1,false,()=>'grassStep');
 assert.equal(sounds,0);
 for(let i=0;i<10;i++)walk(.1,true,()=>'grassStep');
 assert(sounds>0);
+
+// Record the actual envelopes independently of the browser audio device.
+{
+ const events=[],page={hidden:false},record=(t,o)=>events.push({t,...o});
+ const audio={k:{tone:record,noise:record},ctx:{currentTime:1},base:0};
+ const [steps,cue]=Function('Snd','state','document',fs.readFileSync('src/isle/terrain-feedback.js','utf8')+
+   ';return [brookFootsteps(),brookSound]')(audio,prefs,page);
+ const floor=()=>'floorStep';
+ steps(.02,true,floor,0);
+ steps(.02,true,floor,0);steps(.02,false,floor);steps(.02,true,floor,0);
+ assert.equal(events.length,3);
+ steps(.18,true,floor,1);assert.equal(events.length,6);
+ page.hidden=true;cue('wetStep');page.hidden=false;
+ prefs.sound=false;cue('sandStep');prefs.sound=true;
+ assert.equal(events.length,6);
+ for(const kind of ['floorStep','wetStep','grassStep','sandStep']){
+   events.length=0;
+   for(let i=0;i<32;i++)cue(kind,i%2);
+   const contacts=events.filter(e=>e.t===1.02 && e.color==='pink');
+   assert.equal(contacts.length,32);
+   for(const prop of ['gain','dur'])assert(new Set(contacts.map(e=>e[prop])).size>16);
+   assert(events.every(e=>e.gain<.073 && e.a>0 && e.a<e.dur && e.dur<.17));
+   assert(events.every(e=>e.color || (kind==='floorStep' && e.gain<.015)));
+ }
+ events.length=0;cue('water');
+ assert.equal(events.length,3);assert.equal(events[0].gain,.16);
+}

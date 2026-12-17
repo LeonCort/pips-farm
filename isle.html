@@ -892,7 +892,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261217204347">
+<meta name="app-ver" content="20261217210951">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -27555,12 +27555,7 @@ function brookSound(cue,variant=0){
   }
   switch(cue){
     case 'grassStep':case 'sandStep':case 'floorStep':case 'wetStep':
-      note(variant?158:143,.094,.052,0,66);
-      if(cue==='wetStep')splash();
-      else if(cue==='floorStep'){note(312,.08,.048);rustle(1100,480,.06,.085);}
-      else if(cue==='sandStep')rustle(820,1850,.17,.13,0,.022);
-      else {rustle(1320,570,.1,.095);rustle(2700,1600,.095,.064,.029,.019);}
-      break;
+      brookSole(k,t,cue,variant);break;
     case 'sickle':
       rustle(850,4400,.23,.27,0,.054);
       rustle(3650,620,.22,.21,.062);
@@ -27605,19 +27600,51 @@ function brookSound(cue,variant=0){
       note(587,.29,.08);note(740,.31,.12,.11);note(880,.49,.09,.23);break;
   }
 }
+// Keep the contact on the animation frame. A quiet cushioned impact and a
+// separate toe brush vary independently, without changing the walking rhythm.
+function brookSole(k,t,cue,side){
+  const weight=.78+.28*Math.random(),length=.86+.27*Math.random();
+  const shade=(side ? .985 : 1.015)*(.9+.2*Math.random());
+  const slip=.012+.021*Math.random();
+  function brush(color,start,end,dur,gain,delay,attack,q){
+    dur*=length;
+    k.noise(t+delay,{color,filter:'bandpass',q,dur,gain:gain*weight,a:attack*length,
+      f:[[0,start*shade],[dur*.74,end*shade]]});
+  }
+  brush('pink',315,145,.088,.048,0,.009,.82);
+  switch(cue){
+    case 'floorStep':
+      // Short, damped board resonance. No sustained pitched click.
+      brush('pink',810,390,.071,.043,.004,.006,1.65);
+      k.tone(t,{type:'sine',f:[[0,224*shade],[.039,169*shade]],dur:.069*length,a:.008,gain:.014*weight});
+      break;
+    case 'wetStep':
+      brush('white',750,2070,.127,.068,slip,.021,.9);
+      brush('pink',1390,570,.079,.031,slip*2,.013,1.3);
+      break;
+    case 'sandStep':
+      brush('white',590,1470,.148,.064,slip,.026,.81);
+      break;
+    default:
+      brush('white',1120,510,.108,.047,slip,.016,.95);
+      if(Math.random()<.36)brush('white',2060,1150,.072,.019,slip+.022,.014,1.2);
+  }
+}
 function brookFootsteps(){
-  let phase=0,side=0,last=null;
+  let phase=0,side=0,last=null,since=1;
   return function(dt,moving,surface,contact){
+    since+=dt;
     if(!moving){phase=0;last=null;return;}
     if(contact!=null){
-      if(contact!==last)brookSound(surface(),contact);
+      // Tiny steering interruptions can report the same landing twice.
+      if(contact!==last && since>=.11){brookSound(surface(),contact);since=0;}
       last=contact;return;
     }
     phase+=Math.min(.1,dt);
     if(phase<.16)return;
     phase-=Math.PI/11;
     side=1-side;
-    brookSound(surface(),side);
+    brookSound(surface(),side);since=0;
   };
 }
 function brookActionSound(job,n,stroke,finished){
