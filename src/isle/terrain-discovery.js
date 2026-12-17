@@ -28,9 +28,11 @@ function terrainDiscovery(world=null){
   m.anchors=[...new Map(landings.map(a=>[a.join(','),a])).values()];
   m.discovery=true;
   const east=(x,z)=>world && Math.abs(x-world.mid)<=2.7 && Math.abs(z-28)<=bridge.rail;
-  m.onDeck=(x,z)=>(brook && brook.deck(x,z)) || (m.eastDeck?.visible && east(x,z)) || m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
-  m.deckY=(z,x)=>brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
+  const pier=(x,z)=>world?.yard?.dock?.length>0 && Math.abs(x-28.5)<.84 && z>=9.3 && z<=9.55+world.yard.dock.length;
+  m.onDeck=(x,z)=>pier(x,z) || (brook && brook.deck(x,z)) || (m.eastDeck?.visible && east(x,z)) || m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
+  m.deckY=(z,x)=>pier(x,z)?2.29:brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
+    if(pier(x,z))return 2.29;
     if(world?.tide && m.edge(x,z)>-1.48) return world.tide.step(x,z);
     const from=m.onDeck(v.x,v.z);
     if(brook && Math.abs(z-brook.cz)<=brook.half){

@@ -32,3 +32,19 @@ function islandShorePlan(deck) {
   }
   return {jobs,finish,stakes,steps,debris};
 }
+
+function brookStrokes(i){
+  if(i===3)return ['Gräv','Kanta','Så','Vattna'].flatMap((label,k)=>Array([9,4,3,3][k]).fill(label));
+  return [
+    ['Lägg sten','Stapla ved','Tänd'],
+    ['Såga','Res ben','Fäst skivan','Spika'],
+    ['Forma skaft','Fäst blad'],
+    [],
+    ['Mät','Slå stolpar','Sätt plank','Sätt plank','Bygg grind','Öppna'],
+    ['Förankra','Bär in virke','Bygg golv','Res stolpar','Spänn duk','Inred'],
+    ['Slipa','Förstärk','Fäst blad'],
+    Array(3).fill(['Slå pålar','Lägg balk','Spika brädor']).flat(),
+    ['Rulla ut','Res tältet','Spänn linor'],
+    ['Lägg botten','Fäst sidor','Sätt lock']
+  ][i];
+}

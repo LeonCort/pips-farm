@@ -146,6 +146,7 @@ terrain-clearing.js
 terrain-yard.js
 terrain-beach-house.js
 terrain-shore.js
+terrain-trade.js
 terrain-camp.js
 terrain-northwest.js
 terrain-support.js

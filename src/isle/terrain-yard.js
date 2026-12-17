@@ -3,8 +3,8 @@
 function brookYardPlan(){
   const previous=new URLSearchParams(location.search).get("yard")==="previous";
   const span=12*GS,x=32,z=-6;
-  const plots=[[30,3],[35.5,3],previous?[32.6,-1.7]:[26.8,2.1]];
-  return {previous,x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
+  const plots=[[30.5,3],[35.5,3],previous?[32.6,-1.7]:[26.8,2.1]];
+  return {dock:{length:0},previous,x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
     owns:(u,v)=>Math.max(Math.abs(u-x),Math.abs(v-z))<=span/2,
     clearing:(u,v)=>u>20 && u<49 && v> -17 && v<11,
     bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
