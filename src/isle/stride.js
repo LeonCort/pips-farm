@@ -415,7 +415,16 @@ function strideStep(dt, moving) {
   const r = PIP2.refs;
   if (!r || !r.p2Style) return;
   const bag = r.pack.group;
-  bag.visible = !!(state.isle.tools && state.isle.tools.bag);
+  const fill = ISL.stride.packFill;
+  bag.visible = fill != null || !!state.isle.tools?.bag;
+  if (fill != null) {
+    // Stretch from the strap anchor. The torso and shoulder straps stay fixed.
+    const mesh = r.pack.bag;
+    const u = reduced ? fill : (r.fill ?? fill) + (fill - (r.fill ?? fill)) * Math.min(1, dt * 9);
+    r.fill = u;
+    mesh.scale.set(.9 + .32*u, .84 + .36*u, .86 + .58*u);
+  }
+  const packY = .94 * (1 - r.pack.bag.scale.y), packZ = .15 * (r.pack.bag.scale.z - 1);
   const yaw = pip.rotation.y,
     dyaw = yaw - (r.yaw ?? yaw);
   r.yaw = yaw;
@@ -446,7 +455,7 @@ function strideStep(dt, moving) {
     r.torso.rotation.set(0, 0, 0);
     bag.position.set(0, 0, 0);
     bag.rotation.set(0, 0, 0);
-    r.pack.bag.position.set(0, 0, 0);
+    r.pack.bag.position.set(0, packY, packZ);
     r.pack.bag.rotation.z = 0;
     for (const l of limbs) {
       l.bend(0, 0, 0);
@@ -472,7 +481,7 @@ function strideStep(dt, moving) {
     const l = r.load(step, dt),
       s = r.sway(tw + 0.55 * turn, dt);
     r.pack.bag.rotation.z = 0.048 * s;
-    r.pack.bag.position.set(0.053 * s, 0.014 * l, -0.008 * Math.abs(l));
+    r.pack.bag.position.set(0.053 * s, packY + 0.014 * l, packZ - 0.008 * Math.abs(l));
   }
 }
 // Deform continuous sleeves and trousers using smooth weights across two joints.
