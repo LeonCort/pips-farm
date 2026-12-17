@@ -5,7 +5,18 @@
    The test tools left the menu: five taps on the version line bring up a dark dev bar in the game itself.
    Going home and starting over both ask first, with a picture card: red cross = no, green tick = yes. */
 const M2 = { on: false, ask: null, taps: 0, tapT: 0 };
-const gamePaused = () => M2.on || !!M2.ask;
+const gamePaused = () => M2.on || !!M2.ask || !!(M2.mode && M2.pg?.hidden===false);
+// The sign, wardrobe, confirmation and settings panel belong to Island.
+// A different game loop supplies only its save and camera bindings.
+function m2Connect(mode){
+  M2.mode=mode;
+  for(const el of [$('menuBtn'),M2.el,M2.askEl,M2.pg,$('ward')])el.classList.add('islandMenu');
+  $('menuBtn').setAttribute('aria-label','Paus');
+  $('homeBtn').hidden=false;
+  for(const key of mode.omit)M2P.rows[key].b.hidden=true;
+  const version=M2.pg.querySelector('.m2ver');
+  version.textContent=String(version.textContent).replace('Pips ö',mode.name);
+}
 const M2I = {
   play: '<path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
   sound: '<path d="M10 19 h7 l9 -8 v26 l-9 -8 h-7 z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path class="m2w" d="M31 17 q5 7 0 14 M35 13 q9 11 0 22" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path class="m2m" d="M31 18 l10 12 M41 18 l-10 12" stroke="#b8401f" stroke-width="3.5" stroke-linecap="round"/>',
@@ -33,7 +44,7 @@ function m2Draw() {
   M2.ctl.classList.toggle('tap', !dragMode()); M2.ctl.setAttribute('aria-label', dragMode() ? 'Styrning: dra med fingret' : 'Styrning: tryck dit du vill gå');
   M2.home.hidden = !$('homeBtn') || $('homeBtn').hidden;
 }
-function m2Open() { if (typeof h2Dock === 'function' && H2.dock) h2Dock(false); closeMenu(); M2.on = true; M2.el.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true'); Snd.init(); Snd.play('pop', { gain: 0.4, f: 700 }); m2Draw(); }
+function m2Open() { M2.mode?.pause(); if (typeof h2Dock === 'function' && H2.dock) h2Dock(false); closeMenu(); M2.on = true; M2.el.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true'); Snd.init(); Snd.play('pop', { gain: 0.4, f: 700 }); m2Draw(); }
 function m2Close() { if (!M2.on) return; M2.on = false; M2.el.hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
 /* the yes/no card: what = 'home' | 'again'. No is the easy answer: the cross, a tap beside the card and Escape all mean no. */
 function m2Ask(what, yes) {
@@ -87,10 +98,10 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   row.append(M2.snd, M2.ctl, ward); foot.append(cog, M2.home); sign.append(play, row, foot); el.appendChild(sign); document.body.appendChild(el); M2.el = el;
   play.addEventListener('click', () => { m2Close(); Snd.play('pop', { gain: 0.4, f: 900 }); });
   el.addEventListener('pointerdown', (e) => { if (e.target === el) m2Close(); });
-  M2.snd.addEventListener('click', () => { $('soundBtn').click(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
-  M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); m2Draw(); });
+  M2.snd.addEventListener('click', () => { $('soundBtn').click(); M2.mode?.save(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
+  M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); M2.mode?.save(); m2Draw(); });
   ward.addEventListener('click', () => { m2Close(); openWardrobe(); });
-  M2.home.addEventListener('click', () => m2Ask('home', () => { try { save(); } catch (e) {} const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
+  M2.home.addEventListener('click', () => m2Ask('home', () => { if(M2.mode)M2.mode.save();else save(); const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
   cog.addEventListener('click', () => { m2Close(); m2Page(true); });
 
   /* the yes/no card */
@@ -144,7 +155,7 @@ function m2PageDraw() {
   r.fps.v.innerHTML = m2Chip(fpsCap); r.draw.v.innerHTML = m2Chip(drawLv + 1);
   const hi = typeof FX !== 'undefined' && FX.hi; r.fx.v.innerHTML = m2Tog(hi); r.fx.b.setAttribute('aria-pressed', String(hi));
   r.grass.v.innerHTML = m2Chip(typeof grSize !== 'undefined' ? grSize : '-'); r.grass.b.classList.toggle('dim', !fxUse('grass'));
-  r.cam.v.innerHTML = m2Chip(camMode + 1);
+  r.cam.v.innerHTML = m2Chip(M2.mode?M2.mode.camera():camMode + 1);
   if (r.rfog) { r.rfog.v.innerHTML = m2Tog(RFX.opt.fog); r.rcam.v.innerHTML = m2Tog(RFX.opt.cam); }
   if (r.pay) { r.pay.v.innerHTML = m2Tog(UB.auto); r.pay.b.setAttribute('aria-pressed', String(UB.auto)); } /* off: signs and upgrades are paid by holding the hammer (upbub.js) */
   const up = $('updBtn'); r.upd.b.hidden = !up || up.hidden; if (up) r.upd.t.textContent = up.classList.contains('busy') ? 'Söker…' : up.classList.contains('ok') ? 'Senaste versionen' : up.classList.contains('bad') ? 'Inget nät?' : up.classList.contains('new') ? 'Uppdaterar…' : 'Sök uppdatering';
@@ -200,14 +211,14 @@ function m2Page(on) {
   back.addEventListener('click', (e) => { e.stopPropagation(); m2Page(false); m2Open(); });
   const seg = document.createElement('div'); seg.className = 'm2seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Grafik');
   M2P.seg = ['Lätt', 'Full', 'Ultra'].map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; seg.appendChild(b);
-    b.addEventListener('click', (e) => { e.stopPropagation(); gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
+    b.addEventListener('click', (e) => { e.stopPropagation(); gfxSet(i, true); M2.mode?.graphics(i); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
   const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
   const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
-  ver.addEventListener('click', (e) => { e.stopPropagation(); const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
+  ver.addEventListener('click', (e) => { e.stopPropagation(); if(M2.mode)return; const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
     if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
   inn.append(hd, h('Grafik'), seg,
     row('fps', 'Bilder per sekund', tap('fpsBtn')), row('draw', 'Hur långt man ser', tap('drawBtn')), row('fx', 'Ljuseffekter', tap('fxQBtn')), row('grass', 'Gräs runt Pip', tap('grassBtn')),
-    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
+    h('Spelet'), row('cam', 'Kamera', () => M2.mode?M2.mode.changeCamera():tap('camBtn')()), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
     sep, row('again', 'Börja om från början', () => m2Ask('again', () => isleRestart()), 'red'), fill, ver);
   pg.appendChild(inn); document.body.appendChild(pg); M2.pg = pg;
   pg.addEventListener('pointerdown', (e) => { if (e.target === pg) m2Page(false); });

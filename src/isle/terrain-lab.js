@@ -1061,6 +1061,33 @@ function terrainLab(asset) {
     held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
     if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
   }):null;
+  if(yard?.ui){
+    const prefs=yard.rules.s;
+    close=!!prefs.closeCamera;
+    zoom=+close;
+    m2Connect({
+      name:'West Bay',
+      omit:['draw','grass','pay','rfog','rcam','again'],
+      pause(){
+        held.clear();pointer=null;stopTour();goal.copy(p);
+        yard.hold(false);yard.ui.menu(false);
+      },
+      save:yard.saveSettings,
+      camera:()=>close?2:1,
+      changeCamera(){
+        nearBtn.onclick();prefs.closeCamera=close;yard.saveSettings();
+      },
+      graphics(i){
+        // Terrain meshes and shadow buffers are built once at startup.
+        // Save before recreating them and keep every mode and slot parameter.
+        if(params.get('quality')===GFX_NAMES[i])return;
+        if(params.has('practice')){weather();return;}
+        yard.saveSettings();
+        const url=new URL(location.href);
+        url.searchParams.set('quality',GFX_NAMES[i]);location.replace(url.href);
+      }
+    });
+  }
   if(yard){
     meadow.walkToCampMark=(x,z)=>{
       stopTour();
@@ -1288,7 +1315,7 @@ function terrainLab(asset) {
   function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
-    if(yard?.ui?.dialog.open===true)return;
+    if(yard?.ui && (gamePaused()||dressing||yard.ui.dialog.open===true))return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
       if(e.type==='pointerdown' || (e.type==='pointermove' && e.buttons)){
@@ -1309,7 +1336,7 @@ function terrainLab(asset) {
       pointer.dx=e.clientX-pointer.x; pointer.dz=e.clientY-pointer.y;
     }
     if(e.type==='pointerup'||e.type==='pointercancel'||e.type==='lostpointercapture') {
-      if(e.type==='pointerup' && Math.hypot(pointer.dx,pointer.dz)<9){
+      if(e.type==='pointerup' && (Math.hypot(pointer.dx,pointer.dz)<9 || (yard?.ui && !dragMode()))){
         const r=canvas.getBoundingClientRect();
         ndc.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
         ray.setFromCamera(ndc,cam);
@@ -1361,6 +1388,10 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(yard?.ui && !gamePaused() && !dressing && !yard.ui.dialog.open && k==='escape' && e.type==='keydown' && !yard.planning){
+      e.stopImmediatePropagation();m2Open();return;
+    }
+    if(yard?.ui && (gamePaused()||dressing))return;
     if(yard?.ui && k==='b' && e.type==='keydown' && !e.repeat){yard.ui.toggle();e.preventDefault();return;}
     if(yard?.ui?.dialog.open===true)return;
     if(yard?.planning){
@@ -1401,7 +1432,7 @@ function terrainLab(asset) {
     }
     const down=(a,b)=>Number(held.has(a)||held.has(b));
     let dx=down('d','arrowright')-down('a','arrowleft'), dz=down('s','arrowdown')-down('w','arrowup');
-    if(pointer && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
+    if(pointer && (!yard?.ui || dragMode()) && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
     if(dx||dz) {
       tapSteps.length=0;
       if(river){const a=dx;dx=a*sz()+dz*sx();dz=dz*sz()-a*sx();}
@@ -1461,6 +1492,12 @@ function terrainLab(asset) {
     return meadow.edge(x,z)<-2 && y>1.91 ? y : NaN;
   };
   function tick(dt) {
+    if(yard?.ui && ED.on){
+      // The room is a separate scene at the origin, outside the curved island.
+      CURVE.u.strength.value=0;
+      edRender(dt);return;
+    }
+    if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
     elapsed+=dt;
     if(reach) reach.tick(elapsed);

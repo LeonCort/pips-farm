@@ -525,12 +525,13 @@ function brookCamp(scene,m,blocks,control,bar,home){
     try {if(key)localStorage.setItem(key,JSON.stringify(s));}
     catch(_){message('Kunde inte spara på den här enheten',5);}
   }
-  if(params.get('mode')==='westbay'){
-    document.title='West Bay · Pip';
-    const back=control('Till startmenyn','<path d="M5 6H14V26H5Z M18 10L25 16L18 22 M11 16H25"/>',()=>{
-      saveCamp();location.href='index.html';
-    });
-    back.className='brookExit';
+  if(params.get('mode')==='westbay')document.title='West Bay · Pip';
+  state.sound=s.sound===true;
+  state.ctrl=s.ctrl==='tap'?'tap':'drag';
+  Snd.set(state.sound);
+  function saveSettings(){
+    s.sound=state.sound;s.ctrl=state.ctrl;
+    saveCamp();
   }
   window.addEventListener('pagehide',saveCamp);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCamp();});
@@ -899,5 +900,5 @@ function brookCamp(scene,m,blocks,control,bar,home){
   else if(!key && params.get('phase')==='2')home(31.95,-2);
   else if(!key && params.get('phase')==='3')home(33.25,-2);
   else if(!key && params.has('dock'))home(28.5,8.4);
-  return {ui,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+  return {ui,saveSettings,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
 }
