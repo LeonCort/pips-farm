@@ -421,7 +421,9 @@ function islandGrassSetup() {
 // instead of using the campaign's flat road and building mask.
 function islandGrassWindow(root){
   let previous, seeds, cx, cz, version, range;
-  return function updateGrass() {
+  updateGrass.invalidate=()=>{cx=undefined;};
+  return updateGrass;
+  function updateGrass() {
     if(!GR.mesh || !GR.mesh.visible) return;
     const g=GR.mesh.geometry, a=g.attributes.aI, focus=GR.u.uGFocus.value;
     const x=Math.round(focus.x*2)*.5, z=Math.round(focus.z*2)*.5;

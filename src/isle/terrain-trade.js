@@ -27,7 +27,8 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
     else for(let j=0;j<9;j++)oval(.2*Math.sin(j*.7),1+.2*Math.cos(j*.7),0,.1,.1,.06,'#ffb719','petal');
     if(!i)oval(0,1,.04,.16,.16,.09,'#814523','wood');
   }),25.8+i*4.85,4.95));
-  const pier=Array.from({length:9},(_,i)=>{
+  // One hammer stroke lays four individual boards from the bank outward.
+  const pier=Array.from({length:9},(_,i)=>Array.from({length:i%3===2?4:1},(_,j)=>{
     const g=craft(add=>{
       const k=i%3;
       if(k===0)for(const a of [-1,1]){
@@ -35,9 +36,9 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
         for(const y of [.07,.112])add(cyl(.105,.105,.038,10).translate(.78*a,y,.34),'#edc78d','cloth');
       }
       if(k===1)add(box(1.62,.12,.17).translate(0,-.16,.33),'#885834','driftwood');
-      if(k===2)for(let j=0;j<4;j++)add(box(1.65,.12,.23).translate(0,-.06,j*.24-.36),'#be8957','driftwood');
-    });g.position.set(28.5,2.29,10.03+.96*Math.floor(i/3));scene.add(g);return g;
-  });
+      if(k===2)add(box(1.65,.12,.23).translate(0,-.06,0),'#be8957','driftwood');
+    });g.position.set(28.5,2.29,10.03+.96*Math.floor(i/3)+(i%3===2?j*.24-.36:0));scene.add(g);return g;
+  }));
   const debris=shore.debris.map(group=>group.map(([kind,x,z],id)=>place(model({kind,id,r:.45}),x,z)));
   const markers=shore.stakes.map(group=>group.map(([u,v])=>{
     const g=craft(add=>{
@@ -80,7 +81,7 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
     gifts.forEach((g,i)=>g.visible=market.gifts>i);
     const count=s.stage>=8?9:s.stage===7?s.work:0;
     m.world.yard.dock.length=.96*Math.floor(count/3);
-    pier.forEach((g,i)=>g.visible=i<count);
+    pier.forEach((row,i)=>row.forEach(g=>g.visible=i<count));
     if(s.storage && load())offer('deposit',35.5,1.5,'📦','Lägg i förrådet',{effort:0});
     for(const f of finds){
       f.obj.visible=(market.dates[f.key]||0)<=s.day;
@@ -95,7 +96,7 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
     if(s.project>=5 && s.honeyDay!==s.day)offer('honey',27,-12,'🍯','Samla och sälj honung');
     if(s.project>=6 && s.crop && s.flowerDay!==s.day)offer('pot',23.4,-12,'🌷','Byt morot mot blommor',{effort:0});
     if(s.project>=9 && s.crop && s.grain && s.cooked!==s.day)offer('soup',32.92,-2,'🍲','Laga morotssoppa · 6 mynt',{duration:1.6});
-    if(s.project>=13)offer('colour',27.8,2.6,'🎨','Ändra husfärg',{effort:0});
+    if(s.project>=13)offer('colour',29.6,2.6,'🎨','Ändra husfärg',{effort:0});
     if(s.project>=14 && s.crop && s.visitDay!==s.day)offer('visitor',38,7.1,'🧺','Byt morot mot fyra mynt',{effort:0});
     const a=s.shore;
     markers.forEach((group,i)=>group.forEach(g=>g.visible=(s.earlyShore || s.project===farmSites.length) && i===a.level));
@@ -149,5 +150,5 @@ function brookTrade(scene,m,rules,place,craft,model,blocks){
     }
     return true;
   }
-  return {sync,finish,village,store,shore,get extras(){return extras;}};
+  return {sync,finish,village,store,shore,pieces:[...pier.flat(),...partial.flat(),store.g],get retreat(){return house;},get extras(){return extras;}};
 }
