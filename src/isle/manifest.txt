@@ -145,6 +145,7 @@ terrain-brook.js
 terrain-tide.js
 terrain-clearing.js
 terrain-yard.js
+terrain-housing.js
 terrain-phases.js
 terrain-home-study.js
 terrain-beach-house.js

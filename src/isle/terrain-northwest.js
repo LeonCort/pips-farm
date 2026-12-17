@@ -55,7 +55,7 @@ function northwestMap(scale=0){
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
   const layout=yard && !yard.previous && homeStudy(study);
   if(layout){
-    yard.study=layout;yard.spawn=layout.spawn;
+    yard.study=layout;if(layout.preview)yard.spawn=layout.spawn;
     yard.clearing=(x,z)=>x>15 && x<47 && z> -18 && z<11;
   }
   if(yard) brook.starts.home=yard.spawn;
@@ -71,7 +71,7 @@ function northwestMap(scale=0){
   // Switch back to the original gates with &fords=original.
   const crossings=[];
   if(island && study.get('fords')!=='original'){
-    for(const z of [-33,-15,0,45,63]) crossings.push([split(z),z,true]);
+    for(const z of [-33,layout?-18:-15,layout?10.75:0,45,63]) crossings.push([split(z),z,true]);
     for(const x of [-28,-15,46,64]) crossings.push([x,channel(x),false]);
     for(const x of [-26,-13,7]) crossings.push([x,35+1.55*Math.sin(.43*x)+.67*Math.sin(.83*x),false]);
     for(const l of lakes)crossings.push([l.x+(l.across?0:l.offset),l.z+(l.across?l.offset:0),l.across,l.across?10:6]);

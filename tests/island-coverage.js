@@ -160,20 +160,21 @@ for(let i=0;i<queue.length;i++){
    if(Number.isFinite(m.support.step(v,x/4,z/4))){seen.add(key(x,z));queue.push([x,z]);}
  }
 }
-for(const [id,[x,z]] of Object.entries({...spots,dock:[28.5,12],bench:[38,1.25],hens:[41,-12],hives:[27,-11],potting:[21,-11],stall:[38,7.5],pen:[42,-6]})){
+for(const [id,[x,z]] of Object.entries({...spots,dock:[28.5,12],bench:[38,1.25],hens:[41,-12],hives:[27,-11],potting:[23.4,-11],stall:[38,7.5],pen:[42,-6]})){
  assert(seen.has(key(Math.round(4*x),Math.round(4*z))),'unreachable '+id);
 }
-assert(!localStorage.getItem('pip-brook-homestead-v4'));
+assert(!localStorage.getItem('pip-brook-homestead-v5'));
+for(let level=1;level<=7;level++){lab.yard.switchTo(level);lab.tick(.02);assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);}
 console.log('Study routes and finishes passed',m.world.yard.study.mode);
 ` : fit && process.argv[6]==='phase' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,r=y.rules,s=r.s;
 const phase=Number(new URLSearchParams(location.search).get('phase'));
-assert.equal(s.project,[0,0,2,8,11][phase]);
+assert.equal(s.project,[0,0,1,8,14][phase]);
 assert.equal(r.active()?.phase||4,phase);
 lab.tick(.02);
 assert(!lab.meadow.support.blocked(pip.position,pip.position.x,pip.position.z),'clear arrival');
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
-assert(!localStorage.getItem('pip-brook-homestead-v4'));
+assert(!localStorage.getItem('pip-brook-homestead-v5'));
 console.log('Practice phase passed',phase);
 ` : fit && process.argv[6]==='retreat' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=m.world.retreat;
@@ -273,19 +274,20 @@ for(let i=0;i<600 && r.active();i++){
   assert(r.load()<=r.limit());
 }
 assert.equal(s.stage,8);
-assert(y.pig.visible && !y.tents[1].visible && s.project===11 && y.bench.visible && y.garden.visible);
+assert(y.pig.visible && !y.tents[1].visible && s.project===14 && y.bench.visible && y.garden.visible);
 // Flood the finished farm from the front door using the live obstacle list.
-const seen=new Set(),queue=[[108,24]];
+const seen=new Set(),queue=[[111,12]];
 for(let i=0;i<queue.length;i++){
   const [a,b]=queue[i],v=new T.Vector3(a/4,m.field.at(a/4,b/4),b/4);
   for(const [x,z] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
     const key=x*1000+z;
-    if(x<84 || x>164 || z< -64 || z>49 || seen.has(key))continue;
+    if(x<64 || x>184 || z< -64 || z>49 || seen.has(key))continue;
     if(Number.isFinite(m.support.step(v,x/4,z/4))){seen.add(key);queue.push([x,z]);}
   }
 }
 for(const j of farmSites){
-  assert(queue.some(([x,z])=>Math.hypot(x/4-j.x,z/4-j.z)<1.4),'access '+j.id);
+  const [u,v]=j.id==='house'||j.id==='cottage'?[27.77,3]:j.id==='kitchen'?[32.92,-2]:[j.x,j.z];
+  assert(queue.some(([x,z])=>Math.hypot(x/4-u,z/4-v)<1.4),'access '+j.id);
   if(j.id==='path')continue;
   const h=m.field.at(j.x,j.z);
   for(let a=-j.rx;a<=j.rx+.001;a+=.1)for(let b=-j.rz;b<=j.rz+.001;b+=.1){
@@ -299,7 +301,7 @@ assert.equal(m.deckY(12,28.5),2.29);
 if(r.load())assert(y.perform('deposit'));
 y.sleep.onclick();y.frame(2,false,0);assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
 assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,r.capacity-1);
-assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v4')),s);
+assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v5')),s);
 audit();
 // The actual home route must include the same shelf as the coast study.
 assert(lab.tide && !lab.grove && !lab.clearing && !lab.tide.unlocked);
@@ -335,15 +337,18 @@ for(let i=0;i<60 && s.shore.level<3;i++){
 assert.equal(s.shore.level,3);assert.equal(s.market.coins,0);
 useAt(...w.retreat.point(7.5,-.56),'fish');
 assert.equal(s.shore.caught,s.day);
-useAt(34,-9,'grain');useAt(27,-9.6,'egg');useAt(38,-12,'honey');
+useAt(35,-14,'grain');useAt(41,-12.5,'egg');useAt(27,-12,'honey');
 assert.equal(s.market.coins,5);
-useAt(27,5.94,'colour');assert.equal(s.colour,1);
+useAt(27.8,2.6,'colour');assert.equal(s.colour,1);
 assert.equal(r.limit(),20);
 y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
-useAt(27,-6.55,'pot');assert.equal(s.flowerDay,s.day);
+useAt(23.4,-12,'pot');assert.equal(s.flowerDay,s.day);
 y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
 const beforeVisit=s.market.coins;
-useAt(34.8,7.6,'visitor');assert.equal(s.market.coins,beforeVisit+4);
+useAt(38,7.1,'visitor');assert.equal(s.market.coins,beforeVisit+4);
+y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+useAt(35,-14,'grain');useAt(32.92,-2,'soup');assert.equal(s.market.coins,beforeVisit+10);
+assert.equal(s.cooked,s.day);assert.equal(s.grain,0);
 audit();
 console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `

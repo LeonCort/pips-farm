@@ -31,7 +31,7 @@ const proposal=[
  ['Cottage',28,.5,4,3],['Deck',27.5,3,5,2],['Garden',21.5,2,6,6],
  ['Fire',32,5.5,1.4,1.4],['Storage',35.5,1.5,2.4,2],['Tool shed',38,-1,4,3],
  ['Carrots',35,-8.5,4,4],['Pigs',42,-8,5,5],['Grain',35,-14,5,4],
- ['Hens',41,-14,4,4],['Hives',27,-13,4,4],['Potting',21,-13,3,3],
+ ['Hens',41,-14,4,4],['Hives',27,-13,4,4],['Potting',23.4,-13,3,3],
  ['Cart',34.5,-3,2,1.5],['Stall',38,6,3,2],['Dock',25.5,11,1.5,4]
 ];
 const current=[
@@ -42,7 +42,8 @@ const current=[
  ['Cart',28,-2.5,2,1.6],['Stall',34.8,6.85,2.76,1.7],['Dock',28.5,10.8,1.5,2.88]
 ];
 const bayPlan=proposal.map(row=>row.slice());
-bayPlan[0]=['Cottage',29,.5,4,3];
+bayPlan.push(['Kitchen',30.78,-1.8,2.76,1.94]);
+bayPlan[0]=['House',29,.5,4,3];
 bayPlan[1]=['Deck',28.075,3,5.85,2];
 bayPlan[2]=['Garden',20.5,6,6,6];
 for(const plan of [proposal,bayPlan]){
@@ -78,7 +79,7 @@ function draw(mode){
   a+='<g><title>'+name+' · '+w+' × '+h+' m</title>'+rect(x-w/2,z-h/2,w,h,color,'rx=".13" stroke="#4c5535" stroke-width=".08" opacity="'+(survey ? .73 : 1)+'"');
   if([2,6,8].includes(i))for(let k=-1;k<=1;k++)a+=rect(x+k*w*.3-.25,z-h*.43,.5,h*.86,i===2?'#e7a5a1':'#d7c979');
   if([0,5,11,13].includes(i))a+=path('M'+(x-w/2)+' '+z+'h'+w,'#754e38',.11);
-  if(i===2&&bay)a+=path('M23.5 5V3H17.5V9H23.5V7','#fff6dc',.2);
+  if(i===2&&bay)a+=path('M27 -3.85H32.75V-2.8M32.75 -1V-.53H31.55V2.52M31.55 4.42V6.42H29.32M27.4 6.42H24V8.65H17.55V2.97H24.9V.08L27 -1.5V-3.85','#fff6dc',.2);
   else if(i===2)a+=path(`M${x-.6} ${z+h/2}h${.6-w/2}v${-h}h${w}v${h}h${.6-w/2}`,'#fff6dc',.2);
   if(!ideal&&[0,1,3,4,5].includes(i)){
     const [tx,ty]=({0:[30,5.8],1:[30,7],3:[30.8,8.2],4:[23.7,8],5:[26.8,1]})[i];
@@ -94,18 +95,28 @@ function draw(mode){
  notes.innerHTML=survey?`<small>Existing ground · 0.5 m samples</small><h2>Reshape the western stream</h2>
  <p>Widen the stream into a bay, pull its channel west around the garden and soften the far bank. Keep the southern fishing lake and the existing dock crossing.</p>
  <p>The original ground varies by 65 cm under the shed and 1.46 m across the proposed pig pen reserve. The studies level these sites into two terraces with a walking route between them.</p>
- <p>The bay moves the garden beyond the old 16 × 12 m rectangle. The full garden and deck need roughly 14 × 11 m between them, including the open space in front.</p>`:bay?`<small>Recommended · Walkable study</small><h2>Come home beside the water</h2>
+ <p>The bay moves the garden beyond the old 16 × 12 m rectangle. The full garden and deck need roughly 14 × 11 m between them, including the open space in front.</p>`:bay?`<small>West Bay · Playable</small><h2>Come home beside the water</h2>
  <p><b>From the porch</b> · The door sits 1.23 m west of centre. Even on a narrow portrait screen, the player sees water past the left wall. Walk west for a wider view.</p>
- <p><b>From the garden</b> · The 6 × 6 m garden sits on the south bank. Its gate opens east toward home, leaving the view north over the flowers clear.</p>
- <p><b>Coming back from work</b> · The path passes storage and the bench east of the cottage. Leave the main route to reach the deck.</p>`:ideal?`<small>Earlier idea · Walkable study</small><h2>A gap that disappears</h2><p>The fence and roof leave only a sliver of water in landscape. In portrait, the centred doorway fills the frame.</p><p>The garden feels close to the house, but the western end of the porch looks straight into its fence. Compare the same stops in the bay study.</p>`:`<small>Current game</small><h2>One crowded doorstep</h2><p>The bench sits behind the tent. The crate and fire fill the space between the door and the fishing lake. The regular camera looks north, leaving the southern shore in the foreground.</p><p>The two studies keep that camera and move the work yard east. They use completed buildings and do not touch your save.</p>`;
- if(ideal)notes.innerHTML+='<section><a href="'+walk+(bay?'bay':'inlet')+'">Walk the '+(bay?'bay':'inlet')+' ↗</a></section><p>Practice only · Use the six buttons to compare locations. Construction and trading are off.</p>';
+ <p><b>From the garden</b> · The 6 × 6 m garden sits on the south bank. A low fence wraps around the house and beds. Openings lead to the dock, work yard and kitchen hatch.</p>
+ <p><b>Coming back from work</b> · The path passes storage and the bench east of the cottage. Leave the main route to reach the deck.</p>`:ideal?`<small>Earlier idea · Walkable study</small><h2>A gap that disappears</h2><p>The fence and roof leave only a sliver of water in landscape. In portrait, the centred doorway fills the frame.</p><p>The garden feels close to the house, but the western end of the porch looks straight into its fence. Compare the same stops in the bay study.</p>`:`<small>Previous layout</small><h2>One crowded doorstep</h2><p>The bench sits behind the tent. The crate and fire fill the space between the door and the fishing lake. The regular camera looks north, leaving the southern shore in the foreground.</p><p>The two studies keep that camera and move the work yard east. They use completed buildings and do not touch your save.</p>`;
+ if(ideal)notes.innerHTML+='<section><a href="'+walk+(bay?'bay':'inlet')+'">Walk the '+(bay?'bay':'inlet')+' ↗</a></section><p>Practice only · Compare seven stages from seven viewpoints. Construction and trading are off.</p>';
  document.querySelectorAll('#layoutModes button').forEach((b,i)=>b.setAttribute('aria-pressed',mode===i));
 }
-['West bay','In game today','Terrain changes','Earlier inlet'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>draw(i);document.getElementById('layoutModes').append(b)});
+['West bay','Previous layout','Terrain changes','Earlier inlet'].forEach((t,i)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>draw(i);document.getElementById('layoutModes').append(b)});
 draw(0);
 })();
 </script>
-<h2>Playable milestones</h2><nav id="phases"></nav><main><div><svg id="map" role="img" aria-label="Homestead plan, north up" preserveAspectRatio="xMidYMid slice"></svg>
+<h2>Seven stages at West Bay</h2>
+<p>Walk around each version of the same home. Use the stage selector to compare them without changing your save.</p>
+<nav id="homes"></nav>
+<script>
+['Small tent','Bigger tent','First cottage','Bigger house','Rear kitchen','Front beds','Fenced garden'].forEach((label,i)=>{
+ const link=document.createElement('a');
+ link.href='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&layout=bay&homeLevel='+(i+1)+(i===4?'&spot=kitchen':i>=5?'&spot=approach':'');
+ link.textContent=(i+1)+' · '+label;
+ document.getElementById('homes').appendChild(link);
+});
+</script><h2>Playable milestones</h2><nav id="phases"></nav><main><div><svg id="map" role="img" aria-label="Homestead plan, north up" preserveAspectRatio="xMidYMid slice"></svg>
 <footer id="zoom"></footer></div><article><small id="counter"></small><h2 id="name"></h2><p id="description"></p>
 <input aria-label="Construction milestone" type="range" min="0" id="step">
 <footer><button id="back">← Previous</button><button id="next">Next →</button></footer>
@@ -113,7 +124,7 @@ draw(0);
 <small>Concept map · North up · Gold marks the selected site</small>
 <div id="loop"><small>Economy study</small><h2>A place to come back to</h2>
 <p>Keep the land you clear. Apples, grain, beach finds and fishing replenish through sleep. Spend the proceeds on flowers, paint and furniture. A real-day visit can offer a bonus but every design should remain attainable through ordinary play.</p>
-<p>The yard contains 253 timber and 75 stone. Building through the visitor stall uses 126 timber and 46 stone, leaving 127 timber and 29 stone in reserve. The beach uses local materials.</p>
+<p>The yard contains 253 timber and 75 stone. Building through the visitor stall uses 147 timber and 51 stone, leaving 106 timber and 24 stone in reserve. The beach uses local materials.</p>
 <section><button id="rest">Trade & sleep</button><button id="reset">Reset</button><strong id="report"></strong></section>
 <p>Illustrative balance only. One catch per sleep, one shell every two sleeps and one piece of glass every four. The sample catalogue costs 204 coins.</p></div>
 <script>
@@ -125,27 +136,31 @@ const phases=[
 ['Beach retreat','Reach the northeast shore. Keep the south porch in view and leave room for a boat east of the pier.']
 ];
 const rows=[
-[0,27,4.7,'Clearing','Clear the marked patch by hand. Keep the large trees along its edges.','🌾'],
-[0,27,4.7,'Tent','Unroll the canvas, raise it and tension the lines. This address stays with Pip.','⛺'],
-[0,27.92,6.65,'Campfire','Gather three twigs and two stones. Light the fire to unlock sleep.','🔥'],
-[0,26.12,6.84,'Storage','Build the crate from four wood and one stone. Deposit carried items here.','📦'],
-[0,26.8,2.1,'Workbench','Take five wood and two stone to the bench site.','🪚'],
-[0,26.8,2.1,'Flimsy axe','Shape the handle and attach the blade. Cut branches and logs.','🪓'],
-[0,30.5,3,'Carrot bed','Clear the marked bed. Dig nine squares, edge the soil, sow and water.','🥕'],
-[0,35.5,3,'Pig pen','Break rocks and remove the stump. Build a fence and a gate before moving the pig in.','🐖'],
-[0,27,4.7,'Bigger tent','Upgrade in place and preserve space for a future deck.','⛺'],
-[0,26.8,2.1,'Strong axe','Open routes past mature timber without requiring every tree to fall.','🪓'],
+[0,29,.5,'Clearing','Clear the marked patch by hand. Keep the large trees along its edges.','🌾'],
+[0,29,.5,'Tent','Unroll the canvas, raise it and tension the lines. This address stays with Pip.','⛺'],
+[0,32,5.5,'Campfire','Gather three twigs and two stones. Light the fire to unlock sleep.','🔥'],
+[0,35.5,1.5,'Storage','Build the crate from four wood and one stone. Deposit carried items here.','📦'],
+[0,38,.15,'Workbench','Take five wood and two stone to the bench site.','🪚'],
+[0,38,.15,'Flimsy axe','Shape the handle and attach the blade. Cut branches and logs.','🪓'],
+[0,35,-8.5,'Carrot bed','Clear the marked bed. Dig nine squares, edge the soil, sow and water.','🥕'],
+[0,42,-8,'Pig pen','Break rocks and remove the stump. Build a fence and a gate before moving the pig in.','🐖'],
+[0,29,.5,'Bigger tent','Upgrade in place and preserve space for a future deck.','⛺'],
+[0,38,.15,'Strong axe','Open routes past mature timber without requiring every tree to fall.','🪓'],
 [0,28.5,10.8,'Lake dock','Drive posts, lay beams and fasten planks. Fish once per game day.','🎣'],
-[0,23.8,4.8,'Cottage garden','Add flowers and a low fence, then replace the tent with a cottage and a deck.','🌻'],
-[1,30.5,-3,'North path','Open a route through the tall grass and leave the larger trees for shade.','🪵'],
-[1,34,-9,'Grain field','Grow a renewable source of feed.','🌾'],
-[1,27,-11,'Hen run','Fence a quiet enclosure beside the feed route.','🐓'],
-[1,38,-13,'Apiary','Add flowers beside the hives. Both animal projects fit.','🐝'],
-[1,27,-7.55,'Potting shed','Exchange a carrot for flowers in the cottage garden.','🪴'],
-[1,28,-2.5,'Handcart','Increase carrying capacity from 12 to 20 items.','🛒'],
-[2,23.8,6.35,'Garden gate','Add a flowering arch over the garden entrance.','🌷'],
-[2,27,4.7,'Personal home','Finish the trim and change the colour of the door and shutters.','🏡'],
-[2,34.8,6.85,'Visitor stall','Trade one carrot for four coins each game day.','🎨'],
+[0,29,.5,'First cottage','Lay the foundation, raise timber walls, tile the roof and fit the window.','🏡'],
+[1,32.7,-4,'North path','Open a route through the tall grass and leave the larger trees for shade.','🪵'],
+[1,35,-14,'Grain field','Grow a renewable source of feed.','🌾'],
+[1,41,-14,'Hen run','Fence a quiet enclosure beside the feed route.','🐓'],
+[1,27,-13,'Apiary','Add flowers beside the hives. Both animal projects fit.','🐝'],
+[1,23.4,-13,'Potting shed','Trade a carrot for garden flowers.','🪴'],
+[1,34.5,-3,'Handcart','Increase carrying capacity from 12 to 20 items.','🛒'],
+[1,29,.5,'Bigger house','Widen the deck toward the bay and build a second window bay.','🏠'],
+[2,30.78,-1.8,'Kitchen extension','Build behind the house. Cook carrots and grain at the east hatch.','🍲'],
+[2,28.18,4.06,'Front beds','Edge, plant and water beds on both sides of the entrance.','🌷'],
+[2,20.5,6,'Enclosed garden','Enclose the house and garden together. Leave openings for work, cooking and fishing.','🌻'],
+[2,31.55,3.47,'Garden gate','Add a flowering arch over the garden entrance.','🌷'],
+[2,29,2.02,'Personal home','Finish the trim and change the colour of the door and shutters.','🏡'],
+[2,38,6,'Visitor stall','Trade one carrot for four coins each game day.','🎨'],
 [3,51,-23,'Clear the cove','Remove seven obstacles. Stack recovered timber on site.','🪵'],
 [3,55.6,-25.75,'Beach house','Stand the house on piles and walk from grass onto the porch.','🏠'],
 [3,58,-24,'Wraparound deck','Clear the second patch and spend six coins on the veranda kit.','⛱️'],
@@ -159,7 +174,7 @@ function render(){
  const [p,x,y,title,desc]=rows[index];
  buttons('phases',phases.map(([t],i)=>(i+1)+' · '+t),p,selectPhase);
  buttons('zoom',['Close','Whole region','Current site'],zoom,i=>{zoom=i;render()});
- const [u,v,w]=zoom===1?[36,-7,65]:zoom===2?[x,y,11]:p===3?[55,-24,23]:p===1?[32,-6,32]:[30,5,21];
+ const [u,v,w]=zoom===1?[36,-7,65]:zoom===2?[x,y,11]:p===3?[55,-24,23]:p===1?[32,-5,36]:[30,-1,35];
  $('map').setAttribute('viewBox',[u-w/2,v-w*.39,w,w*.78].join(' '));
  let art='<path fill="#daa96a" stroke="#f3d9a2" stroke-width="2" d="M-5 -44H42 Q59 -32 54 -25T66 -4V35H-5Z"/><path fill="#a8c987" d="M-5 -44H41 Q57 -32 53 -25T65 -4V35H-5Z"/><path fill="#76bec7" stroke="#f0d7a2" stroke-width=".45" d="M9 10Q19 7 28 9.6T43 10Q52 16 28 17T9 10"/>';
  for(let k=0;k<450;k++){
@@ -167,22 +182,23 @@ function render(){
    if(rows.slice(0,index+1).some(r=>Math.hypot(a-r[1],b-r[2])<2))continue;
    art+='<circle cx="'+a+'" cy="'+b+'" r="'+(k%4?.17:.68)+'" fill="'+(k%4?'#829f54':'#508557')+'"/>';
  }
- if(index>0)art+='<path d="M27 5L28.5 9.65 M26 6.7L27 5L27 2L35.5 3'+(index>=12?' M31 3L31 -9L27 -10 M31 -8L38 -13':'')+'" fill="none" stroke="#e1c58f" stroke-linecap="round" stroke-width=".78"/>';
+ if(index>0)art+='<path d="M27.77 3L28.5 9.65 M27.77 3L32 4L35.5 1.5L38 .15'+(index>=12?' M33 4L32.7 -11L23.4 -13 M32 -11L41 -14':'')+'" fill="none" stroke="#e1c58f" stroke-linecap="round" stroke-width=".78"/>';
  if(index>=10)art+='<path d="M28.5 9.4v3" stroke="#996846" stroke-width="1.5"/>';
- if(index>=11)art+='<path d="M25 7h-3V2h3v5M25 5h4" fill="none" stroke="#fff3cd" stroke-width=".24"/>';
- if(index>=22)art+='<g transform="translate(55.6 -25.75) rotate(20)" fill="#a47350"><rect x="-2.2" y="-1.7" width="6.4" height="6"/>'+(index>22?'<rect x="2.3" y="-3.7" width="3" height="8"/>':'')+(index>23?'<rect x="5" y="-1" width="3.3" height="2"/>':'')+'</g>';
+ art+='<ellipse cx="20.2" cy="-3.9" rx="6.05" ry="6.05" fill="#76bec7"/>';
+ if(index>=21)art+='<path d="M27 -3.85H32.75V-2.8M32.75 -1V-.53H31.55V2.52M31.55 4.42V6.42H29.32M27.4 6.42H24V8.65H17.55V2.97H24.9V.08L27 -1.5V-3.85"  fill="none" stroke="#fff3cd" stroke-width=".24"/>';
+ if(index>=26)art+='<g transform="translate(55.6 -25.75) rotate(20)" fill="#a47350"><rect x="-2.2" y="-1.7" width="6.4" height="6"/>'+(index>26?'<rect x="2.3" y="-3.7" width="3" height="8"/>':'')+(index>27?'<rect x="5" y="-1" width="3.3" height="2"/>':'')+'</g>';
  art+='<circle cx="'+x+'" cy="'+y+'" r="1.24" stroke="#ffda59" stroke-width=".23" fill="#fff5ce"/>';
  rows.slice(0,index+1).forEach((r,i)=>{
    if(rows.slice(i+1,index+1).some(t=>t[1]===r[1]&&t[2]===r[2]))return;
    const size=Math.max(1.3,w/22);
-   art+='<text x="'+r[1]+'" y="'+(r[2]+size*.31)+'" text-anchor="middle" font-size="'+size+'"><title>'+r[3]+'</title>'+(index>=11&&i===8?'🏡':r[5])+'</text>';
+   art+='<text x="'+r[1]+'" y="'+(r[2]+size*.31)+'" text-anchor="middle" font-size="'+size+'"><title>'+r[3]+'</title>'+(r[5])+'</text>';
  });
  $('map').innerHTML=art;
  $('name').textContent=title;$('description').textContent=desc;$('goal').textContent=phases[p][1];
  $('counter').textContent='Milestone '+(index+1)+' of '+rows.length;
  $('step').max=rows.length-1;$('step').value=index;$('back').disabled=!index;$('next').disabled=index===rows.length-1;
- $('play').href='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable'+(p===3?'&shore='+(index-20):p?'&phase='+(p+1):index===11?'&phase=1':'');
- $('play').textContent=p===3?'Test this beach stage ↗':p?'Play phase '+(p+1)+' ↗':index===11?'Build the cottage garden ↗':'Play from camp ↗';
+ $('play').href='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable'+(p===3?'&shore='+(index-23):p?'&phase='+(p+1):index===11?'&phase=1':'');
+ $('play').textContent=p===3?'Test this beach stage ↗':p?'Play phase '+(p+1)+' ↗':index===11?'Build the first cottage ↗':'Play from camp ↗';
 }
 $('back').onclick=()=>{index--;render()};$('next').onclick=()=>{index++;render()};
 $('step').oninput=e=>{index=+e.target.value;render()};

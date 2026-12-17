@@ -3,8 +3,8 @@
 function brookYardPlan(){
   const previous=new URLSearchParams(location.search).get("yard")==="previous";
   const span=12*GS,x=32,z=-6;
-  const plots=[[30.5,3],[35.5,3],previous?[32.6,-1.7]:[26.8,2.1]];
-  return {dock:{length:0},previous,x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
+  const plots=previous?[[30.5,3],[35.5,3],[32.6,-1.7]]:[[35,-8.5],[42,-8],[38,.15]];
+  return {dock:{length:0},previous,x,z,span,plots,spawn:previous?[30,5.55]:[27.77,3],tent:previous?[27,4.7]:[29,.5],fire:previous?[27.92,6.65]:[32,5.5],
     owns:(u,v)=>Math.max(Math.abs(u-x),Math.abs(v-z))<=span/2,
     clearing:(u,v)=>u>20 && u<49 && v> -17 && v<11,
     bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
@@ -69,7 +69,7 @@ function brookYardRules(saved){
 }
 
 function brookYard(scene,m,blocks,control,bar,home){
-  if(m.world.yard.study)return walkHomeStudy(scene,m,blocks,home);
+  if(m.world.yard.study?.preview)return walkHomeStudy(scene,m,blocks,home);
   if(!m.world.yard.previous) return brookCamp(scene,m,blocks,control,bar,home);
   const plan=m.world.yard,p=pip.position,at=m.field.at;
   const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v2';

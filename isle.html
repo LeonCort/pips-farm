@@ -25315,8 +25315,8 @@ function brookResourceKit(){
 function brookYardPlan(){
   const previous=new URLSearchParams(location.search).get("yard")==="previous";
   const span=12*GS,x=32,z=-6;
-  const plots=[[30.5,3],[35.5,3],previous?[32.6,-1.7]:[26.8,2.1]];
-  return {dock:{length:0},previous,x,z,span,plots,spawn:[30,5.55],tent:[27,4.7],fire:[27.92,6.65],
+  const plots=previous?[[30.5,3],[35.5,3],[32.6,-1.7]]:[[35,-8.5],[42,-8],[38,.15]];
+  return {dock:{length:0},previous,x,z,span,plots,spawn:previous?[30,5.55]:[27.77,3],tent:previous?[27,4.7]:[29,.5],fire:previous?[27.92,6.65]:[32,5.5],
     owns:(u,v)=>Math.max(Math.abs(u-x),Math.abs(v-z))<=span/2,
     clearing:(u,v)=>u>20 && u<49 && v> -17 && v<11,
     bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
@@ -25381,7 +25381,7 @@ function brookYardRules(saved){
 }
 
 function brookYard(scene,m,blocks,control,bar,home){
-  if(m.world.yard.study)return walkHomeStudy(scene,m,blocks,home);
+  if(m.world.yard.study?.preview)return walkHomeStudy(scene,m,blocks,home);
   if(!m.world.yard.previous) return brookCamp(scene,m,blocks,control,bar,home);
   const plan=m.world.yard,p=pip.position,at=m.field.at;
   const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v2';
@@ -25698,45 +25698,277 @@ function brookYardBoundary(scene,m,plan,at){
   boundary.renderOrder=90;boundary.visible=false;scene.add(boundary);
   return boundary;
 }
+// The same numbered homes are used by construction, saved games and the walkable study.
+const homeLevels=['','Litet tält','Stort tält','Liten stuga','Stort hus','Kök','Rabatter','Inhägnad trädgård'];
+const homeProjects=[0,0,0,1,8,9,10,11];
+function homeLevel(s){
+  if(!s.pitched)return 0;
+  if(s.stage<6)return 1;
+  for(let i=7;i>=3;i--)if(s.project>=homeProjects[i])return i;
+  return 2;
+}
+// Clockwise runs. Keep clear openings toward the dock, kitchen and work yard.
+function estateFence(x){
+  const east=x+2.55,west=x-1.98;
+  return [
+    [[west,-3.85,x+3.75,-3.85],[x+3.75,-3.85,x+3.75,-2.8],[x+3.75,-1,x+3.75,-.53],[x+3.75,-.53,east,-.53],[east,-.53,east,2.52]],
+    [[east,4.42,east,6.42],[east,6.42,x+.32,6.42],[x-1.6,6.42,24,6.42],[24,6.42,24,8.65],[24,8.65,17.55,8.65]],
+    [[17.55,8.65,17.55,2.97],[17.55,2.97,x-4.1,2.97],[x-4.1,2.97,x-4.1,.08],[x-4.1,.08,west,-1.5],[west,-1.5,west,-3.85]]
+  ];
+}
+function houseKit(add,oval){
+  const cream='#ffe5af',oak='#a26136',umber='#573a30',pine='#286865',clay='#b95538';
+  function board(x,y,z,w,h,d,c=oak,kind='boards',angle=0){
+    add(box(w,h,d).rotateZ(angle).translate(x,y,z),c,kind);
+  }
+  function disk(x,y,z,r,h,c,kind='clay',bottom=r){
+    add(cyl(r,bottom,h,12).translate(x,y,z),c,kind);
+  }
+  function ring(x,y,z,r,t,c,kind='brass'){
+    add(new T.TorusGeometry(r,t,5,20).translate(x,y,z),c,kind);
+  }
+  function blossom(x,y,z,r,c){
+    for(let n=0;n<5;n++){
+      const a=n*Math.PI*.4;
+      add(new T.IcosahedronGeometry(1,0).scale(r*.54,r*.72,r*.33).rotateZ(-a)
+        .translate(x+r*.6*Math.sin(a),y+r*.6*Math.cos(a),z),c,'petal');
+    }
+    oval(x,y,z+r*.31,r*.41,r*.41,r*.32,'#f9b841','petal');
+  }
+  function bunch(x,y,z,n,r){
+    for(let i=0;i<n;i++){
+      const h=y+r*(1.1+.63*Math.sin(i*4)),u=x+(i-(n-1)/2)*r*1.72;
+      oval(u,y,z,r*1.46,r*1.24,r*1.28,i%2?'#668435':'#397648','leaf');
+      blossom(u,h,z+r*.77,r,['#ffe8b6','#e96655','#f29385','#fff2cf'][i%4]);
+    }
+  }
+  function lantern(x,y,z,r){
+    disk(x,y,z,.105*r,.26*r,'#ffb74b','glass');
+    disk(x,y+.16*r,z,.063*r,.09*r,umber,'metal',.157*r);
+    disk(x,y-.14*r,z,.132*r,.05*r,umber,'metal');
+    ring(x,y+.235*r,z,.05*r,.014*r,umber,'metal');
+    for(const a of [-1,1])board(x+a*.083*r,y,z+.05*r,.02*r,.25*r,.02*r,umber,'metal');
+  }
+  function gable(x,y,z,w,d,rise,color){
+    const ang=Math.atan2(rise,w/2),len=Math.hypot(w/2,rise),rows=Math.ceil(len/.36);
+    for(const a of [-1,1]){
+      const mid=x+a*w/4;
+      board(mid,y+rise/2,z,len+.04,.14,d,umber,'shingle',-a*ang);
+      for(let i=0;i<rows;i++){
+        const t=(i+.5)/rows;
+        board(x+a*w*t/2,y+rise*(1-t)+.099,z,len/rows+.038,.074,d+.03,i%2?color:'#b55236','clay',-a*ang);
+      }
+      for(const b of [-1,1])board(mid,y+rise/2,z+b*(d/2+.033),len+.09,.145,.105,cream,'boards',-a*ang);
+      board(x+a*w*.49,y-.07,z,.125,.135,d+.08,umber);
+    }
+    add(cyl(.11,.11,d+.21,10).rotateX(Math.PI/2).translate(x,y+rise+.12,z),'#8e3c30','clay');
+  }
+  function windowAt(x,y,z,w,h,lit=false){
+    board(x,y,z,w+.14,h+.14,.12,cream);
+    board(x,y,z+.065,w,h,.036,lit?'#ffbf6b':'#304a54','glass');
+    board(x,y+.23*h,z+.085,w*.92,h*.42,.015,lit?'#ffdfa1':'#608392','glass');
+    board(x,y,z+.107,.044,h,.04,cream);
+    board(x,y,z+.107,w,.044,.04,cream);
+    board(x,y-h/2-.078,z+.067,w+.25,.08,.23,oak);
+  }
+  return {board,disk,ring,blossom,bunch,lantern,gable,windowAt,cream,oak,umber,pine,clay};
+}
+
+function homePart(id,k,add,oval,origin,at){
+  const {board:b,disk,ring,bunch,blossom,lantern,gable,windowAt,cream,oak,umber,pine,clay}=houseKit(add,oval);
+  const x=origin,base=at(x,.5);
+  if(id==='cottage'||id==='house'){
+    const big=id==='house',w=big?4:2.55,d=big?2.95:2,y=big?2.26:1.9,z=d/2,door=big?-1.21:-.56;
+    if(k===0){
+      const west=big?-3.85:-1.55,east=w/2+.08;
+      for(let i=0;i<(big?11:6);i++)b((west+east)/2,.057,z+.098+i*.185,east-west,.114,.179,i%3?'#bd8554':'#c8915e','driftwood');
+      b(0,.12,0,w+.12,.24,d+.09,'#786756','stone');
+      if(big){
+        for(let i=0;i<16;i++)b(-2.95,.055,-1.4+i*.184,1.81,.11,.179,'#c38b57','driftwood');
+        for(const v of [-1.4,0,1.4]){
+          b(-3.74,.44,v,.115,.85,.115,cream);b(-3.74,.89,v,.155,.1,.155,oak);
+        }
+        for(const h of [.37,.76])b(-3.74,h,0,.088,.078,2.89,oak);
+      }
+    }
+    if(k===1){
+      b(0,(y+.18)/2,0,w,y-.18,d,big?pine:'#9b673c');
+      for(let i=0;i<10;i++)b(0,.26+i*(y-.21)/10,0,w+.022,.027,d+.028,big?'#38766d':'#b17a49','driftwood');
+      for(const a of [-1,1])for(const side of [-1,1])b(a*(w/2-.04),y/2+.09,z*side,.125,y-.1,.13,cream);
+      b(door,.88,z+.05,.86,1.53,.1,umber);
+      b(door,.88,z+.119,.72,1.39,.075,'#e1a041');
+      oval(door+.23,.86,z+.232,.056,.056,.056,'#f8cb6a','brass');
+      b(door,1.29,z+.164,.47,.36,.032,cream);
+      b(door,1.29,z+.184,.39,.28,.023,'#355361','glass');
+      b(door,1.29,z+.2,.032,.29,.02,cream);
+      for(const a of [-1,1])b(door+a*.415,.91,z+.14,.081,1.56,.105,cream);
+      b(door,1.69,z+.14,.98,.12,.19,cream);
+    }
+    if(k===2){
+      const rise=big?1.12:.84;
+      add(new T.CylinderGeometry(1,1,d+.02,3).rotateX(-Math.PI/2).scale(w/Math.sqrt(3),rise/1.5,1).translate(0,y+rise/3,0),big?pine:oak,'boards');
+      gable(0,y,0,w+.6,d+.64,rise,'#c86140');
+      b(0,y-.06,z+.05,w+.27,.14,.12,cream);
+      const h=y+rise*.355;
+      add(cyl(.176,.176,.09,22).rotateX(Math.PI/2).translate(0,h,z+.095),'#294653','glass');
+      ring(0,h,z+.15,.174,.035,cream,'boards');
+      for(const a of [0,Math.PI/2])b(0,h,z+.16,.32,.029,.035,cream,'boards',a);
+      if(big){
+        b(1.47,2.89,-.62,.39,1.44,.43,clay,'clay');
+        for(const h of [3.5,3.64])b(1.47,h,-.62,.5,.1,.54,h>3.6?umber:cream,'stone');
+      }
+    }
+    if(k===3){
+      for(const u of big?[.035,1.22]:[.56]){
+        windowAt(u,1.14,z+.105,big?.72:.62,big?.8:.69);
+        b(u,.56,z+.22,.94,.18,.27,oak);b(u,.651,z+.22,.99,.049,.31,umber);
+        bunch(u,.72,z+.27,6,.078);
+      }
+      lantern(door+.57,1.51,z+.22,.79);
+      b(door,.134,z+.4,.91,.032,.42,'#964838','cloth');
+      for(const a of [-1,1])b(door+a*.34,.155,z+.4,.037,.014,.41,cream,'cloth');
+    }
+  }else if(id==='kitchen'){
+    // A real north wing with an east serving hatch. The raised flue reads from the south.
+    if(!k)b(.38,.14,-2.3,2.76,.28,1.94,'#826952','stone');
+    if(k===1){
+      b(.38,1.02,-2.3,2.65,1.88,1.88,'#b7683e');
+      for(const a of [-1,1])b(.38+a*1.29,1,-3.22,.13,2,.13,cream);
+      windowAt(1.19,1.2,-1.31,.72,.68,true);
+      b(1.19,.67,-1.12,.96,.18,.28,oak);
+      bunch(1.19,.81,-1.07,5,.084);
+      b(1.73,1.18,-2.35,.1,.88,1.23,cream);
+      b(1.79,1.18,-2.35,.08,.72,1.08,'#f8bb69','glass');
+      b(1.83,.8,-2.35,.49,.11,1.39,oak);
+    }
+    if(k===2){
+      add(new T.CylinderGeometry(1,1,1.9,3).rotateX(-Math.PI/2).scale(2.65/Math.sqrt(3),.79/1.5,1).translate(.38,1.93+.79/3,-2.3),oak,'boards');
+      gable(.38,1.93,-2.36,3.12,2.28,.79,'#c56142');
+      b(-.56,2.7,-2.62,.42,2.51,.45,'#a9573e','clay');
+      for(const h of [3.8,3.98])b(-.56,h,-2.62,.57,.105,.59,umber,'stone');
+    }
+    if(k===3){
+      disk(1.96,1,-2.44,.18,.24,'#ae5727','metal',.13);
+      disk(1.96,1.13,-2.44,.195,.04,umber,'metal');
+      disk(1.96,1.18,-2.44,.057,.07,'#e1b06b','brass');
+      lantern(1.86,1.6,-1.71,.78);
+      for(const z of [-2.89,-2.13])b(1.84,1.25,z,.07,.72,.05,cream);
+    }
+  }else if(id==='beds'||id==='garden'){
+    const front=id==='beds',count=front?5:9;
+    if(front&&k===1||!front&&k===4){
+      for(const u of (front?[-2.62,.94]:[20.5-origin])){
+        for(const v of (front?[3.56]:[3.18,7.23]))bunch(u,.29,v,count*2,.115);
+      }
+    }else if(front||k===3){
+      for(const u of (front?[-2.62,.94]:[20.5-origin]))for(const v of (front?[3.56]:[3.18,7.23])){
+        if(!k||!front){
+          b(u,.104,v,count*.4,.206,.65,'#64442f','soil');
+          for(const a of [-1,1]){
+            b(u,.14,v+a*.34,count*.4,.24,.055,'#b07a4d');
+            b(u+a*count*.2,.14,v,.065,.24,.72,oak);
+          }
+        }else for(let i=0;i<count;i++)blossom(u+(i-(count-1)/2)*.34,.58+.068*Math.sin(i*4),v,.126,['#ffb632','#f07768',cream][i%3]);
+      }
+    }else{
+      for(const [a,c,end,f] of estateFence(x)[k]){
+        const n=Math.ceil(Math.hypot(end-a,f-c)/1.36),angle=Math.atan2(f-c,end-a);
+        for(let i=0;i<=n;i++){
+          const u=a+(end-a)*i/n,v=c+(f-c)*i/n,h=at(u,v)-base;
+          b(u-x,h+.365,v-.5,.112,.73,.112,cream);
+          b(u-x,h+.751,v-.5,.146,.069,.146,oak);
+          if(i===n)continue;
+          const dx=(end-a)/n,dz=(f-c)/n,dy=at(u+dx,v+dz)-at(u,v);
+          for(const t of [.245,.54])add(box(Math.hypot(dx,dz,dy)+.01,.094,.069).rotateZ(Math.atan2(dy,Math.hypot(dx,dz))).rotateY(-angle)
+            .translate(u+dx/2-x,h+t+dy/2,v+dz/2-.5),cream,'boards');
+        }
+      }
+    }
+  }
+}
+
+// Outdoor furniture uses the same dimensions in play and in the site study.
+function campChest(craft){
+  return craft((add,oval)=>{
+    const {board:b,ring,umber,oak}=houseKit(add,oval);
+    for(let i=0;i<4;i++)b(0,.09+.16*i,0,1,.153,.71,i%2?oak:'#ab7243','driftwood');
+    for(let i=-2;i<=2;i++)b(0,.73-i*i*.015,i*.154,1.1,.12,.15,'#d99d57','driftwood');
+    for(const a of [-1,1]){
+      b(.36*a,.39,0,.074,.77,.82,'#425052','metal');
+      for(const h of [.14,.59])oval(.36*a,h,.414,.022,.022,.015,'#efbb63','brass');
+      b(0,.06,.36*a,1.09,.09,.08,umber);
+    }
+    b(0,.61,.41,.16,.22,.05,'#e3ac48','brass');
+    ring(0,.54,.456,.063,.017,umber,'metal');
+  });
+}
+function benchShelter(craft){
+  return craft((add,oval)=>{
+    const {board:b,lantern,cream,oak,umber}=houseKit(add,oval);
+    for(const a of [-1,1])for(const v of [-1.46,.32]){
+      b(a*1.35,1,v,.14,2,.14,oak);
+      b(a*1.35,.17,v,.22,.34,.22,'#867969','stone');
+      b(a*1.14,1.75,v,.12,.66,.12,cream,'boards',a*-.73);
+    }
+    for(let i=0;i<10;i++)b(0,.135+i*.19,-1.47,2.7,.185,.09,'#895837');
+    for(const v of [-1.46,.32])b(0,1.97,v,3.05,.17,.17,umber);
+    for(let i=0;i<9;i++)add(box(3.2,.12,.302).rotateX(.16).translate(0,2.29-.044*i,i*.28-1.72),i%2?'#356965':'#3e756e','shingle');
+    b(0,1.93,.7,3.25,.13,.09,cream);
+    lantern(1.13,1.64,.44,.88);
+    for(let i=0;i<5;i++){
+      const u=-.88+i*.39;
+      b(u,1.38,-1.31,.062,.61,.08,'#dbad6c');
+      b(u,1.63,-1.29,.265,.118,.12,'#586365','metal');
+    }
+  });
+}
+function furnishTent(g,craft,big){
+  g.add(craft((add,oval)=>{
+    const {board:b,lantern,cream,oak}=houseKit(add,oval);
+    const x=big?1.09:.86,z=big?1.05:.86;
+    b(x,.38,z,.062,.76,.062,oak);
+    b(x-.08,.77,z,.25,.055,.062,oak);
+    lantern(x-.15,.55,z,.76);
+    if(!big)return;
+    b(0,.026,1.26,1.14,.043,.6,'#ad593e','cloth');
+    for(const a of [-1,1])b(.44*a,.052,1.26,.044,.014,.58,cream,'cloth');
+    add(cyl(.163,.163,.76,12).rotateZ(Math.PI/2).translate(-1,.175,1.12),'#48847b','cloth');
+    for(const a of [-1,1])add(cyl(.175,.175,.064,12).rotateZ(Math.PI/2).translate(-1+.23*a,.175,1.12),oak,'leather');
+  }));
+}
 // Half extents include rails and eaves. Keep the centre lane clear for the cart.
 function brookProjects(){
   return [
-    ['garden',23.8,4.8,1.52,1.55,7,2,'🌻','Trädgård',['Rama in','Sätt staket','Plantera']],
-    ['house',27,4.7,1.44,1.38,15,6,'🏡','Stuga',['Bygg altan','Res väggar','Lägg tak','Inred']],
-    ['path',30.5,-3,.96,2.1,0,4,'🪨','Norrstig',['Röj','Lägg sten','Jämna ut']],
-    ['grain',34,-9,2,1.8,5,1,'🌾','Spannmål',['Gräv','Kanta','Så']],
-    ['hens',27,-11,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Flytta in']],
-    ['bees',38,-13,1.44,1.35,5,1,'🐝','Bigård',['Plantera','Bygg kupa','Sätt tak']],
-    ['shed',27,-7.55,1.45,1.24,6,2,'🪴','Planteringsbod',['Bygg bänk','Res stolpar','Sätt tak']],
-    ['cart',28,-2.5,1,.8,4,1,'🛒','Handkärra',['Montera hjul','Fäst flak','Sätt handtag']],
-    ['gate',23.8,6.35,.61,.18,2,0,'🌷','Rosenbåge',['Sätt stolpar','Bygg båge','Plantera']],
-    ['trim',27,5.55,1.27,.14,1,0,'🎨','Husfärg',['Förbered','Måla']],
-    ['stall',34.8,6.85,1.38,.85,5,1,'🧺','Besöksbod',['Bygg disk','Sätt markis','Öppna']]
+    ['cottage',29,.5,1.56,1.39,10,4,'🏡','Liten stuga',['Lägg grund','Res väggar','Lägg tak','Inred']],
+    ['path',32.7,-4,.79,2.1,0,4,'🪨','Norrstig',['Röj','Lägg sten','Jämna ut']],
+    ['grain',35,-14,2,1.8,5,1,'🌾','Spannmål',['Gräv','Kanta','Så']],
+    ['hens',41,-14,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Flytta in']],
+    ['bees',27,-13,1.44,1.35,5,1,'🐝','Bigård',['Plantera','Bygg kupa','Sätt tak']],
+    ['shed',23.4,-13,1.45,1.24,6,2,'🪴','Planteringsbod',['Bygg bänk','Res stolpar','Sätt tak']],
+    ['cart',34.5,-3,1,.8,4,1,'🛒','Handkärra',['Montera hjul','Fäst flak','Sätt handtag']],
+    ['house',29,.5,2.08,1.56,12,4,'🏠','Stort hus',['Förläng altanen','Bygg ut','Lägg tak','Inred']],
+    ['kitchen',30.78,-1.8,1.42,.98,8,3,'🍲','Köksflygel',['Lägg grund','Bygg kök','Mura skorsten','Installera spis']],
+    ['beds',28.18,4.06,2.88,.41,3,0,'🌷','Rabatter',['Kanta','Plantera','Vattna']],
+    ['garden',20.5,6,2.9,2.6,10,2,'🌻','Trädgård',['Hägna in baksidan','Sätt staket mot sjön','Stäng västsidan','Lägg jord','Plantera']],
+    ['gate',31.55,3.47,.18,.94,2,0,'🌷','Rosenbåge',['Sätt stolpar','Bygg båge','Plantera']],
+    ['trim',29,2.02,1.92,.14,1,0,'🎨','Husfärg',['Förbered','Måla']],
+    ['stall',38,6,1.38,.85,5,1,'🧺','Besöksbod',['Bygg disk','Sätt markis','Öppna']]
   ].map(([id,x,z,rx,rz,wood,stone,icon,label,steps],k)=>({
-    id,x,z,rx,rz,wood,stone,icon,label,steps,i:k+10,job:'build',phase:k<2?1:k<8?2:3
+    id,x,z,rx,rz,wood,stone,icon,label,steps,i:k+10,job:'build',phase:k<1?1:k<8?2:3
   }));
 }
 const farmSites=brookProjects();
 function brookExpansion(m,rules,craft,place,sites=farmSites){
-  const {s}=rules,study=sites!==farmSites,door=study && m.world.yard.study.bay?-.75:0;
-  const windows=door?[0,1]:[-1,1];
+  const {s}=rules,study=sites!==farmSites,house=sites[7],at=m.field.at;
+  const housing=['cottage','house','kitchen','beds','garden'];
   const cream='#ffe9b7',oak='#9d6138',dark='#654630',teal='#357477',red='#ae503a';
   function piece(j,k){
+    if(housing.includes(j.id))return place(craft((add,oval)=>homePart(j.id,k,add,oval,house.x,at)),j.id==='kitchen'?j.x-.38:house.x,house.z);
     return place(craft((add,oval)=>{
       function beam(x,y,z,w,h,d,c=oak,a=0){
         add(box(w,h,d).rotateZ(a).translate(x,y,z),c,'driftwood');
       }
-      function roof(y,w,d,c){
-        for(const a of [-1,1])beam(a*w/4,y,0,w*.565,.14,d,c,-a*.45);
-      }
-      function flowers(x,z){
-        for(let i=0;i<5;i++){
-          const size=study && j.id==='garden'?.44:1;
-          const a=x+size*.32*Math.sin(i*2),b=z+size*.26*Math.cos(i*2);
-          oval(a,.22,b,.14*size,.25,.12*size,'#529152','leaf');
-          oval(a,.44,b,.109*size,.095,.11*size,[cream,'#f8ad39','#dc7067'][i%3],'petal');
-        }
-      }
+      const {board:b,gable,windowAt,bunch,blossom,disk,ring,lantern}=houseKit(add,oval);
       function fence(w,d){
         for(const a of [-1,1]){
           for(const b of [-1,1])beam(a*w,.37,b*d,.11,.74,.11,cream);
@@ -25749,155 +25981,208 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
         for(const h of [.23,.52])beam(0,h,-d,w*2,.105,.08,cream);
       }
       switch(j.id){
-        case 'garden':
-          if(!k)for(const a of [-1,1])beam(a*.98,.045,0,.78,.09,2.58,dark);
-          if(k===1)fence(1.46,1.49);
-          if(k===2){
-            if(study){
-              for(const a of [-1,1])for(let i=-4;i<=4;i++)flowers(a*(.93+.09*Math.sin(i*3)),i*.26);
-            }else for(const a of [-1,1])for(const z of [-.87,0,.87])flowers(a*.98,z);
-          }
-          break;
-        case 'house':
-          if(!k)for(let i=0;i<11;i++)beam(0,.068,-1.06+i*.23,2.7,.136,.219,'#c18a52');
-          if(k===1){
-            beam(0,.93,-.2,2.43,1.65,1.74,teal);
-            for(let i=0;i<10;i++)beam(0,1.76+i*.06,-.2,2.5-i*.25,.064,1.76,teal);
-            for(const a of [-1,1])beam(1.19*a,.95,.69,.1,1.72,.1,cream);
-          }
-          if(k===2){roof(2.07,2.83,2.25,red);beam(.81,2.26,-.53,.32,.88,.34,dark);}
-          if(k===3){
-            beam(door,.78,.71,.64,1.32,.11,'#e1a441');
-            if(study)for(const a of [-1,1])beam(door+.335*a,.78,.78,.045,1.37,.06,cream);
-            oval(door+.2,.8,.79,.052,.052,.052,cream,'brass');
-            for(const a of windows){
-              beam(.75*a,1.04,.71,.59,.65,.1,cream);
-              beam(.75*a,1.04,.77,.48,.54,.04,'#394e5a');
-              beam(.75*a,1.04,.8,.045,.56,.035,cream);
-              beam(.75*a,1.04,.8,.51,.045,.035,cream);
-              beam(.75*a,.65,.8,.65,.15,.23,oak);
-            }
-          }break;
         case 'path':
           for(let i=0;i<4;i++){
             const dz=-1.83+k*1.35+i*.32;
-            beam(.21*(i%2?1:-1),.04+m.field.at(j.x,j.z+dz)-m.field.at(j.x,j.z),dz,1.14,.08,.31,'#c5ab86');
+            for(const a of [-1,1]){
+              const x=.33*a+.08*Math.sin(i*3+k),h=at(j.x+x,j.z+dz)-at(j.x,j.z);
+              add(cyl(.37,.4,.14,7).scale(1,.95,.56).rotateY(.18*Math.sin(i+k)).translate(x,h,dz),
+                ['#b5a591','#cdb597','#c0a789'][(k+i+(a>0?1:0))%3],'stone');
+            }
           }
           break;
         case 'grain':
-          if(!k)beam(0,.045,0,3.8,.09,3.34,dark);
-          if(k===1)for(let i=-2;i<=2;i++)beam(i*.76,.11,0,.6,.1,3.23,'#ae653c');
+          if(!k){
+            b(0,.046,0,3.8,.09,3.34,'#73422a','soil');
+            for(const a of [-1,1])beam(1.87*a,.11,0,.09,.19,3.46);
+          }
+          if(k===1)for(let i=-2;i<=2;i++)oval(i*.73,.106,0,.35,.117,1.66,'#905338','soil');
           if(k===2)for(let i=-4;i<=4;i++)for(let a=-4;a<=4;a++){
-            const h=.52+hash(i,a)*.29;
-            beam(i*.39,h/2,a*.35,.044,h,.044,'#b99b32');
-            oval(i*.39,h,a*.35,.075,.19,.076,'#f3cc5b','leaf');
+            const h=.55+hash(i,a)*.3,u=i*.39+.085*Math.sin(a+i),v=a*.35+.058*Math.cos(a*4+i);
+            b(u,h/2,v,.03,h,.03,'#a89538','leaf');
+            for(const t of [-1,1]){
+              add(new T.OctahedronGeometry(1).scale(.062,.21,.03).rotateZ(.69*t).translate(u-.1*t,h*.65,v),'#a6a442','leaf');
+              oval(u+.039*t,h+.055*t,v,.059,.15,.062,t>0?'#ffd36a':'#d99b37','leaf');
+            }
           }break;
         case 'hens':
           if(!k)fence(1.76,1.58);
-          if(k===1){beam(0,.56,-.44,1.56,1.12,1.1,red);roof(1.22,1.92,1.56,dark);beam(0,.32,.13,.46,.64,.06,dark);}
+          if(k===1){
+            beam(0,.67,-.44,1.63,1.02,1.1,red);
+            for(const a of [-1,1]){
+              beam(a*.77,.62,.13,.09,1.22,.11,cream);
+              windowAt(a*.534,.79,.146,.215,.29);
+            }
+            gable(0,1.17,-.44,2.01,1.49,.5,'#91402e');
+            b(0,.53,.127,.53,.72,.08,cream);b(0,.5,.18,.44,.66,.05,dark);
+            for(let i=0;i<5;i++)beam(0,.21-i*.042,.31+i*.11,.45,.065,.114,oak);
+            ring(0,1.32,.19,.073,.021,cream);
+          }
           if(k===2)for(const a of [-1,1]){
-            oval(a*.81,.24,.82,.29,.26,.33,cream,'cloth');
-            oval(a*.81,.52,.98,.18,.19,.18,cream,'cloth');
-            oval(a*.81,.72,.98,.085,.11,.125,red,'cloth');
-            oval(a*.81,.5,1.16,.08,.06,.09,'#f69d25','clay');
-            for(const b of [-1,1])oval(a*.81+b*.098,.57,1.11,.025,.025,.025,dark,'stone');
+            const u=a*.81,body=a===1?cream:'#d5843c';
+            oval(u,.3,.82,.29,.26,.33,body,'cloth');
+            oval(u,.54,.98,.18,.19,.18,body,'cloth');
+            for(const t of [-1,1]){
+              oval(u+t*.24,.31,.8,.108,.151,.208,a===1?'#e1ba7c':'#a4492f','cloth');
+              oval(u+t*.088,.72,.98,.071,.092,.084,red,'cloth');
+              oval(u+t*.095,.588,1.112,.03,.03,.03,dark,'stone');
+              oval(u+t*.107,.078,.88,.054,.074,.09,'#f69d25','clay');
+            }
+            oval(u,.75,.98,.073,.106,.08,red,'cloth');
+            oval(u,.52,1.16,.08,.056,.104,'#f69d25','clay');
+            oval(u,.42,1.128,.058,.081,.05,red,'cloth');
+            oval(u,.487,.56,.14,.208,.098,dark,'cloth');
           }break;
         case 'bees':
           for(const a of [-1,1]){
-            if(!k)flowers(a*.86,.8);
-            if(k===1)for(let i=0;i<4;i++)beam(.65*a,.15+i*.29,-.29,.87,.27,.87,i%2?cream:'#e7ae37');
-            if(k===2){beam(.65*a,1.2,-.29,1,.13,1,teal);beam(.65*a,.2,.16,.29,.074,.05,dark);}
+            const u=.65*a;
+            if(!k)bunch(u,.245,.79,6,.105);
+            if(k===1){
+              for(const t of [-1,1])beam(u+.31*t,.14,-.28,.101,.26,.74,dark);
+              for(let i=0;i<3;i++){
+                b(u,.35+i*.262,-.29,.87,.248,.84,i===1?cream:'#dfa43d');
+                b(u,.36+i*.262,.14,.26,.041,.08,dark);
+              }
+              b(u,.226,.194,.76,.045,.244,oak);
+            }
+            if(k===2){
+              b(u,1.04,-.29,.97,.103,.98,cream);
+              for(const t of [-1,1])beam(u+t*.255,1.21,-.29,.591,.085,1.04,teal,-t*.47);
+              b(u,1.355,-.29,.1,.049,1.07,dark);
+              b(u,.289,.144,.49,.068,.018,dark);
+            }
           }break;
-        case 'shed':case 'stall':
-          if(!k){beam(0,.43,0,2,.86,.91,oak);beam(0,.9,0,2.32,.12,1,cream);}
-          if(k===(j.id==='stall'?1:2))for(let i=-4;i<=4;i++)
-            beam(i*.29,2.02,0,.29,.14,1.6,i%2?cream:j.id==='stall'?red:teal);
-          if(k===1)for(const a of [-1,1])beam(a*1.07,1,0,.12,2,.12,dark);
-          if(k===2)for(let i=-1;i<=1;i++){
-            beam(i*.62,1.06,0,.4,.26,.4,red);
-            oval(i*.62,1.31,0,.26,.21,.23,j.id==='stall'?'#fda232':'#679a4e','leaf');
-          }break;
+        case 'shed':case 'stall':{
+          const sell=j.id==='stall';
+          if(!k){
+            for(const a of [-1,1])for(const t of [-1,1])beam(.95*a,.43,t*.36,.116,.85,.115,dark);
+            for(let i=-4;i<=4;i++)beam(i*.213,.47,.39,.2,.683,.08,i%2?oak:'#b17849');
+            for(const h of [.164,.79])beam(0,h,.452,2.1,.089,.092,dark);
+            beam(0,.9,0,2.32,.12,1,cream);
+          }
+          if(k===1)for(const a of [-1,1]){
+            beam(a*1.07,1.02,-.26,.12,2.04,.12,dark);
+            beam(a*.91,1.79,-.26,.093,.55,.09,oak,a*.75);
+          }
+          if(k===1&&sell)for(let i=-4;i<=4;i++){
+            const c=i%2?cream:red;
+            add(box(.289,.068,1.69).rotateX(.16).translate(i*.29,2.04,0),c,'cloth');
+            oval(i*.29,1.9,.813,.148,.118,.053,c,'cloth');
+          }
+          if(k===2){
+            if(!sell){gable(0,2,-.12,2.68,1.63,.57,'#ca6749');beam(0,1.43,-.41,2.2,.073,.25,oak);}
+            for(let i=-1;i<=1;i++){
+              const u=i*.638;
+              if(sell){
+                beam(u,1.035,0,.59,.16,.71,oak);
+                for(let n=0;n<6;n++)oval(u+(n%3-1)*.162,1.16+.027*(n%2),.129*(n<3?-1:1),.101,.125,.11,
+                  ['#d14e32','#eca02d','#96ac4c'][i+1],'fruit');
+              }else{
+                disk(u,1.116,0,.195,.32,'#b95538','clay',.126);
+                disk(u,1.25,0,.215,.08,'#d6754c');
+                bunch(u,1.31,0,3,.079);
+              }
+            }
+            lantern(-1.04,1.53,.32,.91);
+          }
+          break;
+        }
         case 'cart':
           for(const a of [-1,1]){
-            if(!k)oval(.22,.35,.55*a,.36,.36,.1,dark,'wood');
-            if(k===1)beam(.23,.59,.48*a,1.16,.38,.09,oak);
-            if(k===2)beam(-.48,.53,.35*a,1.14,.086,.086,cream,-.27);
+            if(!k){
+              ring(.22,.37,.548*a,.33,.054,dark,'metal');
+              for(let i=0;i<4;i++)beam(.22,.37,.548*a,.654,.044,.058,oak,i*.785);
+              oval(.22,.37,.568*a,.098,.098,.082,cream,'brass');
+            }
+            if(k===1){
+              for(const h of [.56,.745])beam(.23,h,.469*a,1.16,.167,.085,oak);
+              for(const t of [-1,1])beam(.23+t*.49,.626,.499*a,.076,.523,.081,dark);
+            }
+            if(k===2)beam(-.48,.67,.35*a,1.14,.086,.086,cream,-.27);
           }
-          if(k===1)beam(.23,.43,0,1.15,.12,1,oak);
+          if(k===1){beam(.23,.43,0,1.15,.12,1,oak);beam(.76,.625,0,.078,.42,.9,oak);}
+          if(k===2)for(let i=-1;i<=1;i++)add(cyl(.119,.11,1.07,10).rotateZ(1.57).translate(.21,.778,i*.252),'#8f5838','bark');
           break;
         case 'gate':
-          if(!k)for(const a of [-1,1])beam(.55*a,1,0,.1,2,.11,cream);
-          if(k===1)beam(0,2,0,1.46,.11,.21,cream);
-          if(k===2)for(let i=-2;i<=2;i++)oval(.29*i,2,.1,.16,.15,.15,'#ed7976','petal');
+          if(!k)for(const a of [-1,1]){
+            beam(.55*a,.89,0,.093,1.78,.11,cream);
+            beam(.55*a,.2,0,.14,.4,.17,oak);
+          }
+          if(k===1)add(new T.TorusGeometry(.555,.062,6,18,Math.PI).scale(1,.61,1).translate(0,1.762,0),cream,'boards');
+          if(k===2)for(let i=0;i<13;i++){
+            const u=.56*Math.cos(i*.262),h=1.77+.34*Math.sin(i*.262);
+            oval(u,h,.04,.113,.148,.113,'#41804a','leaf');
+            for(const side of [-1,1])blossom(u,h+.025,.04+side*.119,.079,i%3?'#ee726a':'#ffe6b5');
+          }
           break;
         case 'trim':
-          beam(0,k?1.64:1.55,0,2.54,.085,.15,k?'#efa935':cream);break;
+          for(const u of [.035,1.22])beam(u,1.69,.13,.98,.08,.14,k?'#c86c43':cream);break;
       }
     }),j.x,j.z);
   }
   const models=sites.map(j=>j.steps.map((_,k)=>piece(j,k)));
-  const [,house]=sites;
-  if(study){
-    for(const g of models[0])g.scale.set(3/1.46,1,3/1.49);
-    for(const g of models[1])g.scale.set(4/2.43,1.18,3/1.74);
-    for(const g of models[8])g.scale.x=2;
-    if(m.world.yard.study.bay){
-      for(const g of [...models[0],...models[8]])g.rotation.y=Math.PI/2;
-    }
-    for(const g of models[9])g.scale.set(4/2.43,1.18,1);
+  for(const g of models[11]){g.rotation.y=Math.PI/2;g.scale.x=1.65;}
+  for(const i of [0,7,8])for(const g of models[i]){
+    const j=sites[i];
+    m.trees.push({g,x:j.x,z:j.z,top:g.position.y+(i===0?2.9:4),radius:j.rx,alpha:1,parts:null});
   }
-  for(const g of models[1])m.trees.push({g,x:house.x,z:house.z,top:g.position.y+(study?3.4:2.8),radius:study?2.3:1.42,alpha:1,parts:null});
-  const paint=[teal,red,'#607aa8'].map(color=>place(craft(add=>{
-    for(const a of windows)add(box(.64,.23,.09).translate(a*.75,1.48,.76),color,'boards');
-    add(box(.58,1.18,.05).translate(door,.76,.781),color,'boards');
+  const paint=[teal,red,'#607aa8'].map(color=>place(craft((add,oval)=>{
+    const {board:b}=houseKit(add,oval);
+    b(-1.21,.88,1.645,.71,1.39,.035,color);
+    for(const u of [.035,1.22])for(const a of [-1,1])b(u+a*.49,1.18,1.63,.163,.83,.07,color);
   }),house.x,house.z));
-  if(study)for(const g of paint)g.scale.set(4/2.43,1.18,3/1.74);
   const blooms=place(craft((add,oval)=>{
-    for(let i=0;i<12;i++){
-      const x=(i%2?1:-1)*.92,z=Math.floor(i/2)*.34-.84;
-      oval(x,.59,z,.13,.14,.12,'#bc8ad7','petal');
-    }
-  }),sites[0].x,sites[0].z);
+    const {bunch}=houseKit(add,oval);
+    for(const a of [-1,1])bunch(a*1.35,.2,.53,5,.12);
+  }),sites[10].x,sites[10].z);
   return block=>{
-    paint.forEach((g,i)=>g.visible=!study && s.project>=10 && (s.colour||0)===i);
+    paint.forEach((g,i)=>g.visible=s.project>=13 && (s.colour||0)===i);
     blooms.visible=!!s.flowerDay;
+    const expanded=s.project>=8 || s.project===7 && s.work>=2;
     sites.forEach((j,i)=>{
       models[i].forEach((g,k)=>{
-        g.visible=s.project>i || s.project===i && s.work>k && s.stage===8;
+        g.visible=(s.project>i || s.project===i && s.work>k && s.stage===8) && !(i===0 && expanded);
         if(j.id==='grain' && k===2)g.scale.y=s.harvestDay===s.day?.24:1;
       });
-      if(study || s.project<=i)return;
-      if(['shed','stall','hens','house','bees','cart'].includes(j.id)){
-        for(const a of [-.64,0,.64])block(j.x+a,j.z,j.id==='house'?.91:.64);
-      }
-      if(j.id==='garden')for(const a of [-1,1])for(let t=-3;t<=3;t++){
-        block(j.x+a*1.46,j.z+t*.49,.27);block(j.x+t*.48,j.z-1.49,.27);
-        if(Math.abs(t)>1)block(j.x+t*.48,j.z+1.49,.27);
+      if(!study && s.project>i && ['shed','stall','hens','bees','cart'].includes(j.id)){
+        for(const a of [-.64,0,.64])block(j.x+a,j.z,.64);
       }
     });
+    function solid(x,z,rx,rz){
+      for(let i=0;i<=10;i++)for(const a of [-1,1]){
+        block(x+a*rx,z+rz*(i/5-1),.26);block(x+rx*(i/5-1),z+a*rz,.26);
+      }
+    }
+    if(s.project>=1)solid(house.x,.5,expanded?1.98:1.23,expanded?1.43:.95);
+    if(s.project>=9)solid(sites[8].x,-1.8,1.33,.92);
+    if(s.project>=11)for(const run of estateFence(house.x))for(const [x,z,u,v] of run){
+      const count=Math.ceil(Math.hypot(u-x,v-z)/.38);
+      for(let k=0;k<=count;k++)block(x+(u-x)*k/count,z+(v-z)*k/count,.235);
+    }
   };
 }
 // Disposable, save-free spatial mockup. Keep camera, curvature and walking identical to play.
 function homeStudy(params){
   const mode=params.get('layout');
-  if(!params.has('practice') || !['inlet','bay'].includes(mode))return null;
-  const bay=mode==='bay', x=bay?29:28, garden=bay?[20.5,6]:[21.5,2];
-  const spots={door:[x-(bay?1.23:0),3],corner:[x-2.65,3],approach:[x,7.6],garden:[garden[0],garden[1]],yard:[34,3.5],fields:[31.5,-6]};
+  const preview=params.has('practice') && ['inlet','bay'].includes(mode);
+  const bay=!preview||mode==='bay', x=bay?29:28, garden=[20.5,6];
+  const spots={door:[x-(bay?1.23:0),3],corner:[x-2.65,3],approach:[x,7.6],garden:[garden[0],garden[1]],kitchen:[x+4.25,-2.25],yard:[34,3.5],fields:[31.5,-6]};
   const spawn=Object.hasOwn(spots,params.get('spot'))?spots[params.get('spot')]:spots.door;
   function bank(u,v){
-    const a=bay?(u-20.2)/6.7:(u-22)/7.6,b=bay?(v+3.9)/6.05:(v+7.25)/2.58;
+    const a=bay?(u-20.2)/6.05:(u-22)/7.6,b=bay?(v+3.9)/6.05:(v+7.25)/2.58;
     return (Math.hypot(a,b)-1)*(bay?6:2.58)+.14*Math.sin(.93*u+.68*v);
   }
   function grade(u,v,y,d){
     const fade=(1-smooth(0,3,Math.max(17-u,u-45,-16-v,v-9.25)))*smooth(.12,1,d);
-    const terrace=2.43+1.02*smooth(3.2,5.5,-v);
-    const rim=1-smooth(0,3.8,bank(u,v));
+    const terrace=2.43+1.02*smooth(4.25,6.1,-v);
+    const rim=(1-smooth(0,3.8,bank(u,v)))*smooth(-11.45,-9.6,v);
     const level=terrace+(2.1-terrace)*rim*(1-smooth(23.5,25,u))*smooth(0,2.9,-v);
-    return y+fade*(level-y);
+    const landing=Math.max(smooth(-17.5,-14.7,v),smooth(21.3,25,u));
+    return y+fade*landing*(1-smooth(8.65,10.35,v))*(level-y);
   }
   const bare=(u,v)=>u>x-(bay?4.1:3.3) && u<x+2.42 && v> -1.7 && v<4.26 ||
     Math.abs(u-38)<2.2 && Math.abs(v+1)<1.76 || Math.abs(u-35.5)<1.35 && Math.abs(v-1.5)<1.1;
-  return {mode,bay,x,garden,spots,spawn,bank,grade,bare};
+  return {mode,preview,bay,x,garden,spots,spawn,bank,grade,bare};
 }
 
 function walkHomeStudy(scene,m,blocks,home){
@@ -25914,52 +26199,19 @@ function walkHomeStudy(scene,m,blocks,home){
     for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++)
       if(!i||!j||i===nx||j===nz)blocks.push([u+w*(i/nx-.5),v+d*(j/nz-.5),.31]);
   }
-  const pos={garden,house:[x,.5],path:[31.7,-4],grain:[35,-14],hens:[41,-14],bees:[27,-13],
-    shed:[21,-13],cart:[34.5,-3],gate:bay?[garden[0]+3,garden[1]]:[garden[0],garden[1]+3],trim:[x,1.96],stall:[38,6]};
-  const sites=brookProjects().map(j=>({...j,x:pos[j.id][0],z:pos[j.id][1]}));
-  const show=brookExpansion(m,{s:{project:11,stage:8,day:1}},craft,place,sites);
-  show(()=>{});
-  solid(x,.5,3.94,2.88);
-  for(const [u,v,w,d] of [[38,-1,4,3],[35.5,1.5,2.2,1.7],[42,-8,3.4,2.7],[41,-14,3.4,2.8],[34.5,-3,1.6,1],[38,6,2.4,1.4],[21,-13,2.6,1.6],[27,-13,1.9,1.5]])solid(u,v,w,d);
-  function fence(u,v){
-    blocks.push([garden[0]+(bay?v:u),garden[1]+(bay?-u:v),.31]);
-  }
-  for(let i=-6;i<=6;i++){
-    fence(-3,i*.5);fence(3,i*.5);fence(i*.5,-3);
-    if(Math.abs(i)>2)fence(i*.5,3);
-  }
+  const sites=brookProjects().map(j=>({...j,x:['house','cottage','kitchen','beds','trim','gate'].includes(j.id)?j.x+x-29:j.x}));
+  const state={project:14,stage:8,day:1};
+  const show=brookExpansion(m,{s:state},craft,place,sites);
+  const tents=[false,true].map(big=>{
+    const g=new T.Group();propTent(g,big?1.42:1.04,.87,big?2:1.5,big);
+    furnishTent(g,craft,big);return place(g,x,.5);
+  });
+  for(const [u,v,w,d] of [[38,-.4,2.7,1.8],[35.5,1.5,1,.71],[42,-8,3.4,2.7],[41,-14,3.4,2.8],[34.5,-3,1.6,1],[38,6,2.4,1.4],[23.4,-13,2.6,1.6],[27,-13,1.9,1.5]])solid(u,v,w,d);
   const props=brookYardProps(place,craft,[[35,-8.5],[42,-8],[38,.15]]);
   props.crops[0].visible=false;props.rails.forEach((g,i)=>g.visible=i===0);
   const fire=place(new T.Group(),32,5.5);propFire(fire);blocks.push([32,5.5,.57]);
-  // The garden and cottage use the same models as the live game at their adult sizes.
-  const west=bay?x-3.85:x-3;
-  place(craft(add=>{
-    for(let i=0;i<10;i++)add(box(x+2-west,.09,.19).translate(0,.045,i*.2-.9),'#bc8651','boards');
-  }),(west+x+2)/2,3);
-  if(bay){
-    const side=pad(x-2.96,.5,1.82,3,.09,'#bc8651');
-    side.position.y=at(x,3);
-  }
-  pad(35.5,1.5,2.2,1.7,1.05,'#ac7544');
-  pad(35.5,1.5,2.3,1.8,.12,'#825438').position.y+=1.05;
-  for(const a of [-1,1])pad(35.5+a*.63,2.38,.14,.08,1.16,'#65432e');
-  pad(38,-1.45,3.8,2,1.88,'#9b6849');
-  place(craft(add=>{
-    for(const a of [-1,1])add(box(2.22,.16,3.3).rotateZ(-a*.36).translate(a,2.24,0),'#38625a','boards');
-  }),38,-1);
-  for(const [u,v] of [[38,-1],[35.5,1.5]]){
-    // Leave room to pass the work yard without threading between the buildings.
-    for(const a of [-1,1])pad(u+a*(u===38?1.8:.96),v+(u===38?1.38:.8),.13,.14,u===38?1.95:1.15,'#ffdea3');
-  }
-  // Low rail on the outer edge, with the path from the garden kept open.
-  if(bay){
-    for(const v of [-.9,.5,1.9]){
-      pad(west+.1,v,.12,.12,.74,'#f9e3b2').position.y=at(x,3);
-
-    }
-    pad(west+.1,.5,.1,2.9,.09,'#824f35').position.y=at(x,3)+.67;
-    for(let i=0;i<8;i++)blocks.push([west+.1,-.9+i*.4,.22]);
-  }
+  place(campChest(craft),35.5,1.5);
+  place(benchShelter(craft),38,.15);
   for(const [u,v,size] of [[18,-10.7,2.3],[19.4,-10.6,1.65],[24,-10.2,1.8],[29,-8,2.2],[40,3,1.7],[42,4,2.5],[30.5,7.7,1.2]]){
     const g=place(sapling(),u,v);g.scale.setScalar(size);
     blocks.push([u,v,.28]);m.trees.push({g,x:u,z:v,top:g.position.y+size*1.35,radius:size*.52,alpha:1,parts:null});
@@ -25969,9 +26221,29 @@ function walkHomeStudy(scene,m,blocks,home){
   }),28.5,9.3);
   dock.position.y=2.29;plan.dock.length=2.88;
   const ui=document.createElement('div');ui.id='homeStudy';
-  ui.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;max-width:76vw;display:flex;flex-wrap:wrap;justify-content:center;gap:3px;background:#233e39dd;padding:5px;border-radius:16px';
+  ui.style.cssText='position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:90;width:max-content;max-width:82vw;display:flex;flex-wrap:wrap;justify-content:center;gap:3px;background:#233e39dd;padding:5px;border-radius:16px';
+  const fixedBlocks=blocks.length;
+  let owned=0;
+  const levels=document.createElement('select');levels.setAttribute('aria-label','Home stage');
+  levels.style.cssText='font:bold 13px system-ui;color:#25483d;background:#fff2c9;border-radius:12px;padding:5px';
+  homeLevels.slice(1).forEach((name,i)=>{
+    const option=document.createElement('option');option.value=String(i+1);option.textContent=(i+1)+' · '+name;levels.appendChild(option);
+  });
+  const switchTo=level=>{
+    levels.value=String(level);state.project=level===7?14:homeProjects[level];
+    tents.forEach((g,i)=>g.visible=level===i+1);
+    blocks.splice(fixedBlocks,owned);
+    const dynamic=[];
+    if(level<3)dynamic.push([x,.5,level===1?.92:1.25]);
+    show((...b)=>dynamic.push(b));
+    blocks.splice(fixedBlocks,0,...dynamic);owned=dynamic.length;
+  };
+  const initial=Number(new URLSearchParams(location.search).get('homeLevel'));
+  switchTo(homeLevels[initial]?initial:7);
+  levels.onchange=()=>{switchTo(+levels.value);home(...spots.door);};
+  ui.appendChild(levels);
   const buttons=[];
-  for(const [id,title] of Object.entries({door:'Porch',corner:'West edge',approach:'Approach',garden:'Garden',yard:'Storage',fields:'Fields'})){
+  for(const [id,title] of Object.entries({door:'Porch',corner:'West edge',approach:'Approach',garden:'Garden',kitchen:'Kitchen',yard:'Storage',fields:'Fields'})){
     const b=document.createElement('button');b.textContent=title;
     b.style.cssText='font:bold 12px system-ui;padding:7px;border:0;border-radius:11px;color:#213d36;cursor:pointer';
     buttons.push(b);b.style.background=spots[id]===plan.spawn?'#ffdc8c':'#fff8df';
@@ -25979,7 +26251,7 @@ function walkHomeStudy(scene,m,blocks,home){
     ui.appendChild(b);
   }
   document.body.appendChild(ui);
-  return {frame(){},hold(){},tap(){return false;},spots};
+  return {frame(){},hold(){},tap(){return false;},spots,switchTo};
 }
 // Northeast retreat. Local +v faces Pip's camera, +u runs out to sea.
 function brookBeachHouse(east=false,level=3){
@@ -26223,21 +26495,20 @@ function brookTrade(scene,m,rules,place,craft,model){
     oval(0,.075,0,.08,.063,.08,'#fff5cd','clay');
   });
   scene.add(float);
-  const crates=place(craft(add=>{
-    for(let i=0;i<4;i++)add(box(1,.15,.71).translate(0,.09+.16*i,0),'#a16941','driftwood');
-    add(box(1.09,.12,.8).translate(0,.72,0),'#dfa867','driftwood');
-    for(const a of [-1,1])add(box(.085,.76,.82).translate(.36*a,.39,0),'#535762','stone');
-  }),26.12,6.84);
+  const crates=place(campChest(craft),35.5,1.5);
   const gifts=[0,1].map(i=>place(craft((add,oval)=>{
     add(box(.085,1,.085).translate(0,.5,0),i?'#854431':'#679437','wood');
     if(i)add(box(.34,.43,.34).translate(0,1,0),'#ffd980','glass');
     else for(let j=0;j<9;j++)oval(.2*Math.sin(j*.7),1+.2*Math.cos(j*.7),0,.1,.1,.06,'#ffb719','petal');
     if(!i)oval(0,1,.04,.16,.16,.09,'#814523','wood');
-  }),25.6+i*2.85,5.6));
+  }),25.8+i*4.85,4.95));
   const pier=Array.from({length:9},(_,i)=>{
     const g=craft(add=>{
       const k=i%3;
-      if(k===0)for(const a of [-1,1])add(box(.12,2.1,.12).translate(.78*a,-.86,.34),'#795039','driftwood');
+      if(k===0)for(const a of [-1,1]){
+        add(cyl(.092,.112,2.1,10).translate(.78*a,-.86,.34),'#795039','driftwood');
+        for(const y of [.07,.112])add(cyl(.105,.105,.038,10).translate(.78*a,y,.34),'#edc78d','cloth');
+      }
       if(k===1)add(box(1.62,.12,.17).translate(0,-.16,.33),'#885834','driftwood');
       if(k===2)for(let j=0;j<4;j++)add(box(1.65,.12,.23).translate(0,-.06,j*.24-.36),'#be8957','driftwood');
     });g.position.set(28.5,2.29,10.03+.96*Math.floor(i/3));scene.add(g);return g;
@@ -26282,7 +26553,7 @@ function brookTrade(scene,m,rules,place,craft,model){
     const count=s.stage>=8?9:s.stage===7?s.work:0;
     m.world.yard.dock.length=.96*Math.floor(count/3);
     pier.forEach((g,i)=>g.visible=i<count);
-    if(s.storage && load())offer('deposit',26.12,6.84,'📦','Lägg i förrådet',{effort:0});
+    if(s.storage && load())offer('deposit',35.5,1.5,'📦','Lägg i förrådet',{effort:0});
     for(const f of finds){
       f.obj.visible=(market.dates[f.key]||0)<=s.day;
       if(s.storage && f.obj.visible && load()<rules.limit())offer('collect',f.x,f.z,icons[f.type],'Plocka',f);
@@ -26291,12 +26562,13 @@ function brookTrade(scene,m,rules,place,craft,model){
     else if(market.gifts<2 && market.coins>=[6,14][market.gifts])
       offer('gift',29.25,28.26,market.gifts?'🏮':'🌻','Köp dekoration',{effort:0});
     if(s.stage===8 && market.lake!==s.day && load()<rules.limit())offer('lake',28.93,12.1,'🎣','Fiska',{duration:2,effort:3});
-    if(s.project>=4 && s.harvestDay!==s.day)offer('grain',34,-9,'🌾','Skörda spannmål');
-    if(s.project>=5 && s.grain && s.eggDay!==s.day)offer('egg',27,-9.6,'🥚','Mata hönsen och sälj ägg');
-    if(s.project>=6 && s.honeyDay!==s.day)offer('honey',38,-12,'🍯','Samla och sälj honung');
-    if(s.project>=7 && s.crop && s.flowerDay!==s.day)offer('pot',27,-6.55,'🌷','Byt morot mot blommor',{effort:0});
-    if(s.project>=10)offer('colour',27,5.94,'🎨','Ändra husfärg',{effort:0});
-    if(s.project>=11 && s.crop && s.visitDay!==s.day)offer('visitor',34.8,7.6,'🧺','Byt morot mot fyra mynt',{effort:0});
+    if(s.project>=3 && s.harvestDay!==s.day)offer('grain',35,-14,'🌾','Skörda spannmål');
+    if(s.project>=4 && s.grain && s.eggDay!==s.day)offer('egg',41,-12.5,'🥚','Mata hönsen och sälj ägg');
+    if(s.project>=5 && s.honeyDay!==s.day)offer('honey',27,-12,'🍯','Samla och sälj honung');
+    if(s.project>=6 && s.crop && s.flowerDay!==s.day)offer('pot',23.4,-12,'🌷','Byt morot mot blommor',{effort:0});
+    if(s.project>=9 && s.crop && s.grain && s.cooked!==s.day)offer('soup',32.92,-2,'🍲','Laga morotssoppa · 6 mynt',{duration:1.6});
+    if(s.project>=13)offer('colour',27.8,2.6,'🎨','Ändra husfärg',{effort:0});
+    if(s.project>=14 && s.crop && s.visitDay!==s.day)offer('visitor',38,7.1,'🧺','Byt morot mot fyra mynt',{effort:0});
     const a=s.shore;
     markers.forEach((group,i)=>group.forEach(g=>g.visible=(s.earlyShore || s.project===farmSites.length) && i===a.level));
     partial.forEach((group,i)=>group.forEach((g,k)=>g.visible=i===a.level && k<a.work));
@@ -26332,10 +26604,11 @@ function brookTrade(scene,m,rules,place,craft,model){
     if(n.job==='grain'){s.harvestDay=s.day;s.grain=(s.grain||0)+1;}
     if(n.job==='egg'){s.eggDay=s.day;s.grain--;market.coins+=3;}
     if(n.job==='honey'){s.honeyDay=s.day;market.coins+=2;}
-    if(n.job==='pot'||n.job==='visitor'){
+    if(n.job==='soup'){s.cooked=s.day;s.grain--;market.coins+=6;}
+    if(n.job==='pot'||n.job==='visitor'||n.job==='soup'){
       s.crop--;s.pack.crop=Math.max(0,s.pack.crop-1);
       if(n.job==='visitor'){s.visitDay=s.day;market.coins+=4;}
-      else {s.flowerDay=s.day;}
+      else if(n.job==='pot'){s.flowerDay=s.day;}
     }
     if(n.job==='sell'){
       market.coins+=market.bag.reduce((sum,q,i)=>sum+q*prices[i],0);
@@ -26363,7 +26636,7 @@ function brookCampPlan(plan){
     [bench,8,4,'🪓','Förstärk yxan'],
     [[28.5,9.55],10,3,'🎣','Bygg bryggan'],
     [plan.tent,0,0,'⛺','Res tältet'],
-    [[26.12,6.84],4,1,'📦','Bygg förrådet']
+    [[35.5,1.5],4,1,'📦','Bygg förrådet']
   ].map(([[x,z],wood,stone,icon,label],i)=>({x,z,wood,stone,icon,label,i,job:'build'}));
   // Required stage, swings, effort per swing, yield, radius, seconds per stroke.
   const kinds={
@@ -26446,6 +26719,23 @@ function brookCampPlan(plan){
     for(const a of [-1,1])for(const b of [-1,1])grassAt(j.x+a*.68,j.z+b*.57);
     group(j.id==='grain'?'stump':j.id==='hens'?'branch':'rock',[[j.x,j.z]]);
   }
+  // Preserve the saved hit indices while moving the starter patch and two farm plots.
+  for(const n of nodes){
+    if(n.site===8){n.x+=2;n.z-=4.2;continue;}
+    if(n.site===3 || n.site===4){
+      n.x+=n.site===3?4.5:6.5;n.z-=n.site===3?11.5:11;continue;
+    }
+    if(n.x<27.7 && n.z<2.8 || n.stage>1 && n.x>33.7 && n.x<39.65 && n.z> -1.65 && n.z<2.75 ||
+        Math.hypot(n.x-29,n.z-.5)<1.72 || n.stage>0 && Math.hypot(n.x-32,n.z-5.5)<1.2){
+      const seed=n.cover??n.id;
+      n.x=32.4+hash(seed,14)*11.5;n.z= -4.7-hash(seed,56)*1.3;
+    }
+  }
+  for(const n of nodes)if(n.cover!==undefined){
+    const grass=nodes[n.cover];grass.x=n.x;grass.z=n.z;
+  }
+  // The late garden grows around the house. Leave clear room for its three gates.
+  for(const [x,z] of [[19,4],[21,3.7],[22,6],[19,7],[20,5],[22,7.7],[27.2,-2.5],[29,-2.3],[30,-2],[28,4.1]])grassAt(x,z);
   jobs.push(...farmSites);
   return {jobs,nodes};
 }
@@ -26459,7 +26749,22 @@ function brookCampRules(plan,saved){
   s.shore??={level:0,work:0,hits:{},caught:0};
   s.earlyShore??=!!(s.shore.level || s.shore.work || Object.keys(s.shore.hits).length);
   s.project??=0;
-  const limit=()=>s.project>=8?20:12;
+  if(!s.housingVersion){
+    if(saved){
+      // Preserve the old gate and shore unlocks. Earlier gardens now come later.
+      const prior=s.project;
+      s.project=[0,0,1,2,3,4,5,6,7,12,13,14][prior]??0;
+      if(s.stage===8 && (prior<=1 || prior===8))s.work=0;
+      if(prior>=1 && prior<=8){
+        // Refund the old garden and any difference in the cottage bill.
+        s.wood+=prior===1?7:12;
+        s.stone+=prior===1?2:4;
+      }
+      s.sites={};
+    }
+    s.housingVersion=1;
+  }
+  const limit=()=>s.project>=7?20:12;
   const active=()=>!s.pitched?jobs[8]:s.stage===1&&!s.storage?jobs[9]:s.stage<8?jobs[s.stage]:farmSites[s.project]||null;
   const load=()=>Object.values(s.pack).reduce((a,b)=>a+b,0);
   const free=new URLSearchParams(location.search).get('placement')==='free';
@@ -26484,7 +26789,7 @@ function brookCampRules(plan,saved){
     const hits=nodes.filter(n=>left(n) && inside(n,x,z));
     const lock=hits.find(n=>n.stage>s.stage);
     const garden=s.sites[3];
-    const valid=needsPlan() && Number.isFinite(x+z) && x>=27.5 && x<=35.75 && z>=-2 && z<=6 &&
+    const valid=needsPlan() && Number.isFinite(x+z) && x>=33.5 && x<=43 && z>=-9.5 && z<=-7.25 &&
       !overlaps(x,z,...plan.tent,3.3,2.81) && !overlaps(x,z,...plan.fire,2.48,2.18) &&
       !overlaps(x,z,...plan.plots[2],3.02,2.32) &&
       !(s.stage===4 && overlaps(x,z,...plan.spawn,2.1,1.9)) &&
@@ -26502,16 +26807,23 @@ function brookCampRules(plan,saved){
   for(const n of nodes){
     if(n.site===8){if(s.pitched)s.hits[n.id]=1;continue;}
     n.site=-1;
-    if(Math.hypot(n.x-26.12,n.z-6.84)<.63)n.site=9;
-    if(Math.hypot(n.x-26.8,n.z-2.1)<.9)n.site=1;
+    if(Math.hypot(n.x-35.5,n.z-1.5)<1.25)n.site=9;
+    if(Math.hypot(n.x-32,n.z-5.5)<.55)n.site=0;
+    if(Math.hypot(n.x-38,n.z-.15)<1.42)n.site=1;
+    if(n.site===9 && s.storage || n.site>=0 && n.site<s.stage)s.hits[n.id]=n.hits;
   }
   for(const i of [3,4]) if(s.sites[i]) assign(i,...s.sites[i]);
+  for(const n of nodes)if(n.site>=0 && n.site<s.stage)s.hits[n.id]=n.hits;
   for(const n of nodes)if(n.site===-1){
     const j=farmSites.find(j=>Math.abs(n.x-j.x)<j.rx+n.r+.14 && Math.abs(n.z-j.z)<j.rz+n.r+.14);
     if(j){
       n.site=j.i;
       if(j.i-10<s.project)s.hits[n.id]=n.hits;
     }
+  }
+  for(const n of nodes)if(n.site===-1 && n.x>=17.5 && n.x<=31.95 && n.z>=-3.98 && n.z<=8.65){
+    n.site=20;
+    if(s.project>=11)s.hits[n.id]=n.hits;
   }
   function confirm(x,z){
     if(!inspect(x,z).ok) return false;
@@ -26563,15 +26875,15 @@ function brookCampRules(plan,saved){
 
 function brookCamp(scene,m,blocks,control,bar,home){
   const plan=m.world.yard,p=pip.position,at=m.field.at;
-  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v4';
+  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v5';
   let saved=null;
-  try {if(key) saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+  try {if(key) saved=JSON.parse(localStorage.getItem(key)||localStorage.getItem('pip-brook-homestead-v4'));}catch(_){}
   const params=new URLSearchParams(location.search);
   const rules=brookCampRules(plan,saved),{s,jobs,nodes,capacity,left,eligible,cost,ready}=rules;
   if(!key && ['shore','garden','dock','phase'].some(k=>params.has(k))){
-    s.project=params.has('shore')?farmSites.length:({1:0,2:2,3:8,4:11})[params.get('phase')]||0;
+    s.project=params.has('shore')?farmSites.length:({1:0,2:1,3:8,4:14})[params.get('phase')]||0;
     s.stage=params.has('shore')||params.has('phase')?8:params.has('dock')?7:3;
-    s.storage=s.pitched=true;s.wood=65;s.stone=25;s.crop=3;
+    s.storage=s.pitched=true;s.wood=110;s.stone=45;s.crop=3;
     for(const n of nodes)if(n.site===8||n.site===9||n.site>=0&&n.site<s.stage || n.site>=10&&n.site<10+s.project)s.hits[n.id]=n.hits;
     s.shore.level=Math.max(0,Math.min(3,Number(params.get('shore'))-1||0));
   }
@@ -26585,7 +26897,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   function tent(big){
     const t=new T.Group();
     propTent(t,big?1.42:1.04,.87,big?2:1.5,big);
-    return place(t,...plan.tent);
+    furnishTent(t,craft,big);return place(t,...plan.tent);
   }
   const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire);
   propFire(fire);
@@ -26599,7 +26911,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   const {garden,crops,rails,pig,bench}=brookYardProps(place,craft,plots);
   // Use the woodland sightline fade for the two places where a player
   // can stand behind canvas or behind the worktop.
-  for(const g of [...tents,bench]){
+  const shelter=place(benchShelter(craft),...plots[2]);
+  for(const g of [...tents,bench,shelter]){
     const bounds=new T.Box3().setFromObject(g);
     m.trees.push({g,x:g.position.x,z:g.position.z,top:bounds.max.y,radius:1.26,alpha:1,parts:null});
   }
@@ -26774,7 +27087,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     let start=null;
     dots.count=0;
     for(let i=0;i<17;i++) for(let k=0;k<17;k++){
-      const x=27.5+i*.5,z=-2+k*.5;
+      const x=34+i*.5,z=-9.5+k*.5;
       if(!rules.inspect(x,z).ok) continue;
       dots.setMatrixAt(dots.count++,matrix.makeTranslation(x,at(x,z)+.04,z));
       if(!start || Math.hypot(x-j.x,z-j.z)<Math.hypot(start.x-j.x,start.z-j.z)) start={x,z};
@@ -26845,6 +27158,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       else z+=(i-13)%3*.84-.84;
     }else if(j.i===7)z+=Math.floor(i/3)*.96;
     if(j.i>=10 && j.id!=='path')z+=Math.min(.95,j.rz*.8);
+    if(j.id==='house'||j.id==='cottage'){x=27.8;z=2.65;}
+    if(j.id==='kitchen'){x=32.92;z=-2;}
+    if(j.id==='garden')[x,z]=[[32.92,-2],[29,6.4],[24,4],[20.5,7.5],[20.5,4]][i];
+    if(j.id==='trim'){x=28;z=2.55;}
     return {x,z,job:'build',i:j.i,icon:j.i===3&&i<9?'⛏️':'🔨',label:brookStrokes(j.i)[i],
       duration:1.02,tool:j.i===3&&i<9?'pick':'hand',effort:s.stage?1:0};
   }
@@ -26882,15 +27199,21 @@ function brookCamp(scene,m,blocks,control,bar,home){
     }
     expansion(block);
     if(s.pitched)block(...plan.tent,1.04);
-    if(s.storage)block(26.12,6.84,.5);
+    if(s.storage)block(35.5,1.5,.62);
     pit.visible=s.pitched&&!s.stage;fire.visible=s.stage>=1;
     if(fire.visible) block(...plan.fire,.46);
+    shelter.visible=s.stage>=7;
+    if(shelter.visible){
+      const [x,z]=plots[2];
+      for(let i=-2;i<=2;i++)block(x+i*.61,z-1.46,.34);
+      for(const a of [-1,1])block(x+a*1.35,z+.32,.2);
+    }
     bench.visible=s.stage>=2;
     if(bench.visible) for(const dx of [-.65,0,.65]) block(plots[2][0]+dx,plots[2][1],.58);
     garden.visible=s.stage>=4;crops.forEach((g,i)=>g.visible=garden.visible && i===+s.ripe);
     pig.visible=s.stage>=5;rails.forEach((g,i)=>g.visible=pig.visible && i===s.paint);
     if(pig.visible) for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) block(plots[1][0]+i*1.12,plots[1][1]+j*.87,.68);
-    tents[0].visible=s.pitched&&s.stage<6;tents[1].visible=s.stage>=6 && s.project<2 && !(s.project===1 && s.work>=2);
+    tents[0].visible=s.pitched&&s.stage<6;tents[1].visible=s.stage>=6 && s.project===0 && !(s.stage===8 && s.work>=2);
     stakes.forEach((g,i)=>g.visible=s.stage===3+i && rules.planned());
     const job=rules.active();
     stock.forEach((stack,side)=>stack.forEach((obj,i)=>{
@@ -26923,8 +27246,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
   function draw(){
     hud.innerHTML='<span>'+(s.energy>=1?'☀️':'🌅')+' '+s.day+'</span><span class="campTrack"></span>'+
       '<span>'+(s.stage<3?'✋':s.stage<4?'🪓':'🪓 ⛏️')+'</span>'+(s.stage>=4?'<span>🥕 '+s.crop+'</span>':'');
+    if(s.project>=3)hud.innerHTML+='<span>🌾 '+(s.grain||0)+'</span>';
     if(s.storage)hud.innerHTML+='<span>🎒 '+rules.load()+'/'+rules.limit()+'　🪙 '+s.market.coins+'</span>';
-    sleep.setAttribute('aria-label',s.project>=2?'Sov i stugan':'Sov i tältet');
+    sleep.setAttribute('aria-label','Sov · '+homeLevels[homeLevel(s)]);
     sleep.style.display=s.stage?'grid':'none';
     hud.querySelector?.('.campTrack')?.appendChild(gauge);
     layout.style.display=rules.needsPlan()?'grid':'none';
@@ -26957,6 +27281,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(s.stage>=5 && (s.crop || s.paint) && distance(paint)<2.32) next=paint;
     }
     for(const n of trade.extras){
+      if(next?.job==='build' && distance(next)<=range(next))break;
       if(s.energy<n.effort)continue;
       const d=distance(n),guide=n.job==='salvage'||n.job==='construct';
       if(n.job==='deposit' && rules.load()<8 && d>1)continue;
@@ -27008,11 +27333,12 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(brookStrokes(j.i)[s.work]!==n.label && j.i!==7 && j.i!==8)held=false;
       sync();saveCamp();draw();current=null;seek();return true;
     }
-    if(work){held=false;n=j;if(n.i===8)home(27,5.97);}
+    if(work){held=false;n=j;if(n.i===8)home(27.77,3);}
     if(job==='build'){
       // Step off the footprint if a bench or fence is about to occupy it.
-      if(n.i>=10 && distance(n)<1.55 && !['trim','path','gate','grain'].includes(n.id)){
-        const exit=n.id==='house'?[27,6.08]:[n.x,n.z+n.rz+.41];
+      if(['cottage','house','garden'].includes(n.id))home(27.77,3);
+      else if(n.i>=10 && distance(n)<1.55 && !['trim','path','gate','grain'].includes(n.id)){
+        const exit=n.id==='kitchen'?[32.92,-2]:[n.x,n.z+n.rz+.41];
         home(...exit);
       }else if(n.i===4 && Math.abs(n.x-p.x)<1.91 && Math.abs(n.z-p.z)<1.62){
         // Leave Pip on a free edge even if the player placed the pen
@@ -27148,8 +27474,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   }
   sync();draw();seek();
   if(!key && (params.has('shore') || params.get('phase')==='4'))home(51.5,-23);
-  else if(!key && params.get('phase')==='2')home(30.5,-1);
-  else if(!key && params.get('phase')==='3')home(23.8,7.35);
+  else if(!key && params.get('phase')==='2')home(31.95,-2);
+  else if(!key && params.get('phase')==='3')home(33.25,-2);
   else if(!key && params.has('dock'))home(28.5,8.4);
   return {rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get planning(){return planning;},get current(){return current;}};
 }
@@ -27210,7 +27536,7 @@ function northwestMap(scale=0){
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
   const layout=yard && !yard.previous && homeStudy(study);
   if(layout){
-    yard.study=layout;yard.spawn=layout.spawn;
+    yard.study=layout;if(layout.preview)yard.spawn=layout.spawn;
     yard.clearing=(x,z)=>x>15 && x<47 && z> -18 && z<11;
   }
   if(yard) brook.starts.home=yard.spawn;
@@ -27226,7 +27552,7 @@ function northwestMap(scale=0){
   // Switch back to the original gates with &fords=original.
   const crossings=[];
   if(island && study.get('fords')!=='original'){
-    for(const z of [-33,-15,0,45,63]) crossings.push([split(z),z,true]);
+    for(const z of [-33,layout?-18:-15,layout?10.75:0,45,63]) crossings.push([split(z),z,true]);
     for(const x of [-28,-15,46,64]) crossings.push([x,channel(x),false]);
     for(const x of [-26,-13,7]) crossings.push([x,35+1.55*Math.sin(.43*x)+.67*Math.sin(.83*x),false]);
     for(const l of lakes)crossings.push([l.x+(l.across?0:l.offset),l.z+(l.across?l.offset:0),l.across,l.across?10:6]);

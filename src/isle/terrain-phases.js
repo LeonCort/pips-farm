@@ -1,42 +1,36 @@
 // Half extents include rails and eaves. Keep the centre lane clear for the cart.
 function brookProjects(){
   return [
-    ['garden',23.8,4.8,1.52,1.55,7,2,'🌻','Trädgård',['Rama in','Sätt staket','Plantera']],
-    ['house',27,4.7,1.44,1.38,15,6,'🏡','Stuga',['Bygg altan','Res väggar','Lägg tak','Inred']],
-    ['path',30.5,-3,.96,2.1,0,4,'🪨','Norrstig',['Röj','Lägg sten','Jämna ut']],
-    ['grain',34,-9,2,1.8,5,1,'🌾','Spannmål',['Gräv','Kanta','Så']],
-    ['hens',27,-11,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Flytta in']],
-    ['bees',38,-13,1.44,1.35,5,1,'🐝','Bigård',['Plantera','Bygg kupa','Sätt tak']],
-    ['shed',27,-7.55,1.45,1.24,6,2,'🪴','Planteringsbod',['Bygg bänk','Res stolpar','Sätt tak']],
-    ['cart',28,-2.5,1,.8,4,1,'🛒','Handkärra',['Montera hjul','Fäst flak','Sätt handtag']],
-    ['gate',23.8,6.35,.61,.18,2,0,'🌷','Rosenbåge',['Sätt stolpar','Bygg båge','Plantera']],
-    ['trim',27,5.55,1.27,.14,1,0,'🎨','Husfärg',['Förbered','Måla']],
-    ['stall',34.8,6.85,1.38,.85,5,1,'🧺','Besöksbod',['Bygg disk','Sätt markis','Öppna']]
+    ['cottage',29,.5,1.56,1.39,10,4,'🏡','Liten stuga',['Lägg grund','Res väggar','Lägg tak','Inred']],
+    ['path',32.7,-4,.79,2.1,0,4,'🪨','Norrstig',['Röj','Lägg sten','Jämna ut']],
+    ['grain',35,-14,2,1.8,5,1,'🌾','Spannmål',['Gräv','Kanta','Så']],
+    ['hens',41,-14,1.85,1.65,8,2,'🐓','Hönsgård',['Hägna in','Bygg hus','Flytta in']],
+    ['bees',27,-13,1.44,1.35,5,1,'🐝','Bigård',['Plantera','Bygg kupa','Sätt tak']],
+    ['shed',23.4,-13,1.45,1.24,6,2,'🪴','Planteringsbod',['Bygg bänk','Res stolpar','Sätt tak']],
+    ['cart',34.5,-3,1,.8,4,1,'🛒','Handkärra',['Montera hjul','Fäst flak','Sätt handtag']],
+    ['house',29,.5,2.08,1.56,12,4,'🏠','Stort hus',['Förläng altanen','Bygg ut','Lägg tak','Inred']],
+    ['kitchen',30.78,-1.8,1.42,.98,8,3,'🍲','Köksflygel',['Lägg grund','Bygg kök','Mura skorsten','Installera spis']],
+    ['beds',28.18,4.06,2.88,.41,3,0,'🌷','Rabatter',['Kanta','Plantera','Vattna']],
+    ['garden',20.5,6,2.9,2.6,10,2,'🌻','Trädgård',['Hägna in baksidan','Sätt staket mot sjön','Stäng västsidan','Lägg jord','Plantera']],
+    ['gate',31.55,3.47,.18,.94,2,0,'🌷','Rosenbåge',['Sätt stolpar','Bygg båge','Plantera']],
+    ['trim',29,2.02,1.92,.14,1,0,'🎨','Husfärg',['Förbered','Måla']],
+    ['stall',38,6,1.38,.85,5,1,'🧺','Besöksbod',['Bygg disk','Sätt markis','Öppna']]
   ].map(([id,x,z,rx,rz,wood,stone,icon,label,steps],k)=>({
-    id,x,z,rx,rz,wood,stone,icon,label,steps,i:k+10,job:'build',phase:k<2?1:k<8?2:3
+    id,x,z,rx,rz,wood,stone,icon,label,steps,i:k+10,job:'build',phase:k<1?1:k<8?2:3
   }));
 }
 const farmSites=brookProjects();
 function brookExpansion(m,rules,craft,place,sites=farmSites){
-  const {s}=rules,study=sites!==farmSites,door=study && m.world.yard.study.bay?-.75:0;
-  const windows=door?[0,1]:[-1,1];
+  const {s}=rules,study=sites!==farmSites,house=sites[7],at=m.field.at;
+  const housing=['cottage','house','kitchen','beds','garden'];
   const cream='#ffe9b7',oak='#9d6138',dark='#654630',teal='#357477',red='#ae503a';
   function piece(j,k){
+    if(housing.includes(j.id))return place(craft((add,oval)=>homePart(j.id,k,add,oval,house.x,at)),j.id==='kitchen'?j.x-.38:house.x,house.z);
     return place(craft((add,oval)=>{
       function beam(x,y,z,w,h,d,c=oak,a=0){
         add(box(w,h,d).rotateZ(a).translate(x,y,z),c,'driftwood');
       }
-      function roof(y,w,d,c){
-        for(const a of [-1,1])beam(a*w/4,y,0,w*.565,.14,d,c,-a*.45);
-      }
-      function flowers(x,z){
-        for(let i=0;i<5;i++){
-          const size=study && j.id==='garden'?.44:1;
-          const a=x+size*.32*Math.sin(i*2),b=z+size*.26*Math.cos(i*2);
-          oval(a,.22,b,.14*size,.25,.12*size,'#529152','leaf');
-          oval(a,.44,b,.109*size,.095,.11*size,[cream,'#f8ad39','#dc7067'][i%3],'petal');
-        }
-      }
+      const {board:b,gable,windowAt,bunch,blossom,disk,ring,lantern}=houseKit(add,oval);
       function fence(w,d){
         for(const a of [-1,1]){
           for(const b of [-1,1])beam(a*w,.37,b*d,.11,.74,.11,cream);
@@ -49,131 +43,183 @@ function brookExpansion(m,rules,craft,place,sites=farmSites){
         for(const h of [.23,.52])beam(0,h,-d,w*2,.105,.08,cream);
       }
       switch(j.id){
-        case 'garden':
-          if(!k)for(const a of [-1,1])beam(a*.98,.045,0,.78,.09,2.58,dark);
-          if(k===1)fence(1.46,1.49);
-          if(k===2){
-            if(study){
-              for(const a of [-1,1])for(let i=-4;i<=4;i++)flowers(a*(.93+.09*Math.sin(i*3)),i*.26);
-            }else for(const a of [-1,1])for(const z of [-.87,0,.87])flowers(a*.98,z);
-          }
-          break;
-        case 'house':
-          if(!k)for(let i=0;i<11;i++)beam(0,.068,-1.06+i*.23,2.7,.136,.219,'#c18a52');
-          if(k===1){
-            beam(0,.93,-.2,2.43,1.65,1.74,teal);
-            for(let i=0;i<10;i++)beam(0,1.76+i*.06,-.2,2.5-i*.25,.064,1.76,teal);
-            for(const a of [-1,1])beam(1.19*a,.95,.69,.1,1.72,.1,cream);
-          }
-          if(k===2){roof(2.07,2.83,2.25,red);beam(.81,2.26,-.53,.32,.88,.34,dark);}
-          if(k===3){
-            beam(door,.78,.71,.64,1.32,.11,'#e1a441');
-            if(study)for(const a of [-1,1])beam(door+.335*a,.78,.78,.045,1.37,.06,cream);
-            oval(door+.2,.8,.79,.052,.052,.052,cream,'brass');
-            for(const a of windows){
-              beam(.75*a,1.04,.71,.59,.65,.1,cream);
-              beam(.75*a,1.04,.77,.48,.54,.04,'#394e5a');
-              beam(.75*a,1.04,.8,.045,.56,.035,cream);
-              beam(.75*a,1.04,.8,.51,.045,.035,cream);
-              beam(.75*a,.65,.8,.65,.15,.23,oak);
-            }
-          }break;
         case 'path':
           for(let i=0;i<4;i++){
             const dz=-1.83+k*1.35+i*.32;
-            beam(.21*(i%2?1:-1),.04+m.field.at(j.x,j.z+dz)-m.field.at(j.x,j.z),dz,1.14,.08,.31,'#c5ab86');
+            for(const a of [-1,1]){
+              const x=.33*a+.08*Math.sin(i*3+k),h=at(j.x+x,j.z+dz)-at(j.x,j.z);
+              add(cyl(.37,.4,.14,7).scale(1,.95,.56).rotateY(.18*Math.sin(i+k)).translate(x,h,dz),
+                ['#b5a591','#cdb597','#c0a789'][(k+i+(a>0?1:0))%3],'stone');
+            }
           }
           break;
         case 'grain':
-          if(!k)beam(0,.045,0,3.8,.09,3.34,dark);
-          if(k===1)for(let i=-2;i<=2;i++)beam(i*.76,.11,0,.6,.1,3.23,'#ae653c');
+          if(!k){
+            b(0,.046,0,3.8,.09,3.34,'#73422a','soil');
+            for(const a of [-1,1])beam(1.87*a,.11,0,.09,.19,3.46);
+          }
+          if(k===1)for(let i=-2;i<=2;i++)oval(i*.73,.106,0,.35,.117,1.66,'#905338','soil');
           if(k===2)for(let i=-4;i<=4;i++)for(let a=-4;a<=4;a++){
-            const h=.52+hash(i,a)*.29;
-            beam(i*.39,h/2,a*.35,.044,h,.044,'#b99b32');
-            oval(i*.39,h,a*.35,.075,.19,.076,'#f3cc5b','leaf');
+            const h=.55+hash(i,a)*.3,u=i*.39+.085*Math.sin(a+i),v=a*.35+.058*Math.cos(a*4+i);
+            b(u,h/2,v,.03,h,.03,'#a89538','leaf');
+            for(const t of [-1,1]){
+              add(new T.OctahedronGeometry(1).scale(.062,.21,.03).rotateZ(.69*t).translate(u-.1*t,h*.65,v),'#a6a442','leaf');
+              oval(u+.039*t,h+.055*t,v,.059,.15,.062,t>0?'#ffd36a':'#d99b37','leaf');
+            }
           }break;
         case 'hens':
           if(!k)fence(1.76,1.58);
-          if(k===1){beam(0,.56,-.44,1.56,1.12,1.1,red);roof(1.22,1.92,1.56,dark);beam(0,.32,.13,.46,.64,.06,dark);}
+          if(k===1){
+            beam(0,.67,-.44,1.63,1.02,1.1,red);
+            for(const a of [-1,1]){
+              beam(a*.77,.62,.13,.09,1.22,.11,cream);
+              windowAt(a*.534,.79,.146,.215,.29);
+            }
+            gable(0,1.17,-.44,2.01,1.49,.5,'#91402e');
+            b(0,.53,.127,.53,.72,.08,cream);b(0,.5,.18,.44,.66,.05,dark);
+            for(let i=0;i<5;i++)beam(0,.21-i*.042,.31+i*.11,.45,.065,.114,oak);
+            ring(0,1.32,.19,.073,.021,cream);
+          }
           if(k===2)for(const a of [-1,1]){
-            oval(a*.81,.24,.82,.29,.26,.33,cream,'cloth');
-            oval(a*.81,.52,.98,.18,.19,.18,cream,'cloth');
-            oval(a*.81,.72,.98,.085,.11,.125,red,'cloth');
-            oval(a*.81,.5,1.16,.08,.06,.09,'#f69d25','clay');
-            for(const b of [-1,1])oval(a*.81+b*.098,.57,1.11,.025,.025,.025,dark,'stone');
+            const u=a*.81,body=a===1?cream:'#d5843c';
+            oval(u,.3,.82,.29,.26,.33,body,'cloth');
+            oval(u,.54,.98,.18,.19,.18,body,'cloth');
+            for(const t of [-1,1]){
+              oval(u+t*.24,.31,.8,.108,.151,.208,a===1?'#e1ba7c':'#a4492f','cloth');
+              oval(u+t*.088,.72,.98,.071,.092,.084,red,'cloth');
+              oval(u+t*.095,.588,1.112,.03,.03,.03,dark,'stone');
+              oval(u+t*.107,.078,.88,.054,.074,.09,'#f69d25','clay');
+            }
+            oval(u,.75,.98,.073,.106,.08,red,'cloth');
+            oval(u,.52,1.16,.08,.056,.104,'#f69d25','clay');
+            oval(u,.42,1.128,.058,.081,.05,red,'cloth');
+            oval(u,.487,.56,.14,.208,.098,dark,'cloth');
           }break;
         case 'bees':
           for(const a of [-1,1]){
-            if(!k)flowers(a*.86,.8);
-            if(k===1)for(let i=0;i<4;i++)beam(.65*a,.15+i*.29,-.29,.87,.27,.87,i%2?cream:'#e7ae37');
-            if(k===2){beam(.65*a,1.2,-.29,1,.13,1,teal);beam(.65*a,.2,.16,.29,.074,.05,dark);}
+            const u=.65*a;
+            if(!k)bunch(u,.245,.79,6,.105);
+            if(k===1){
+              for(const t of [-1,1])beam(u+.31*t,.14,-.28,.101,.26,.74,dark);
+              for(let i=0;i<3;i++){
+                b(u,.35+i*.262,-.29,.87,.248,.84,i===1?cream:'#dfa43d');
+                b(u,.36+i*.262,.14,.26,.041,.08,dark);
+              }
+              b(u,.226,.194,.76,.045,.244,oak);
+            }
+            if(k===2){
+              b(u,1.04,-.29,.97,.103,.98,cream);
+              for(const t of [-1,1])beam(u+t*.255,1.21,-.29,.591,.085,1.04,teal,-t*.47);
+              b(u,1.355,-.29,.1,.049,1.07,dark);
+              b(u,.289,.144,.49,.068,.018,dark);
+            }
           }break;
-        case 'shed':case 'stall':
-          if(!k){beam(0,.43,0,2,.86,.91,oak);beam(0,.9,0,2.32,.12,1,cream);}
-          if(k===(j.id==='stall'?1:2))for(let i=-4;i<=4;i++)
-            beam(i*.29,2.02,0,.29,.14,1.6,i%2?cream:j.id==='stall'?red:teal);
-          if(k===1)for(const a of [-1,1])beam(a*1.07,1,0,.12,2,.12,dark);
-          if(k===2)for(let i=-1;i<=1;i++){
-            beam(i*.62,1.06,0,.4,.26,.4,red);
-            oval(i*.62,1.31,0,.26,.21,.23,j.id==='stall'?'#fda232':'#679a4e','leaf');
-          }break;
+        case 'shed':case 'stall':{
+          const sell=j.id==='stall';
+          if(!k){
+            for(const a of [-1,1])for(const t of [-1,1])beam(.95*a,.43,t*.36,.116,.85,.115,dark);
+            for(let i=-4;i<=4;i++)beam(i*.213,.47,.39,.2,.683,.08,i%2?oak:'#b17849');
+            for(const h of [.164,.79])beam(0,h,.452,2.1,.089,.092,dark);
+            beam(0,.9,0,2.32,.12,1,cream);
+          }
+          if(k===1)for(const a of [-1,1]){
+            beam(a*1.07,1.02,-.26,.12,2.04,.12,dark);
+            beam(a*.91,1.79,-.26,.093,.55,.09,oak,a*.75);
+          }
+          if(k===1&&sell)for(let i=-4;i<=4;i++){
+            const c=i%2?cream:red;
+            add(box(.289,.068,1.69).rotateX(.16).translate(i*.29,2.04,0),c,'cloth');
+            oval(i*.29,1.9,.813,.148,.118,.053,c,'cloth');
+          }
+          if(k===2){
+            if(!sell){gable(0,2,-.12,2.68,1.63,.57,'#ca6749');beam(0,1.43,-.41,2.2,.073,.25,oak);}
+            for(let i=-1;i<=1;i++){
+              const u=i*.638;
+              if(sell){
+                beam(u,1.035,0,.59,.16,.71,oak);
+                for(let n=0;n<6;n++)oval(u+(n%3-1)*.162,1.16+.027*(n%2),.129*(n<3?-1:1),.101,.125,.11,
+                  ['#d14e32','#eca02d','#96ac4c'][i+1],'fruit');
+              }else{
+                disk(u,1.116,0,.195,.32,'#b95538','clay',.126);
+                disk(u,1.25,0,.215,.08,'#d6754c');
+                bunch(u,1.31,0,3,.079);
+              }
+            }
+            lantern(-1.04,1.53,.32,.91);
+          }
+          break;
+        }
         case 'cart':
           for(const a of [-1,1]){
-            if(!k)oval(.22,.35,.55*a,.36,.36,.1,dark,'wood');
-            if(k===1)beam(.23,.59,.48*a,1.16,.38,.09,oak);
-            if(k===2)beam(-.48,.53,.35*a,1.14,.086,.086,cream,-.27);
+            if(!k){
+              ring(.22,.37,.548*a,.33,.054,dark,'metal');
+              for(let i=0;i<4;i++)beam(.22,.37,.548*a,.654,.044,.058,oak,i*.785);
+              oval(.22,.37,.568*a,.098,.098,.082,cream,'brass');
+            }
+            if(k===1){
+              for(const h of [.56,.745])beam(.23,h,.469*a,1.16,.167,.085,oak);
+              for(const t of [-1,1])beam(.23+t*.49,.626,.499*a,.076,.523,.081,dark);
+            }
+            if(k===2)beam(-.48,.67,.35*a,1.14,.086,.086,cream,-.27);
           }
-          if(k===1)beam(.23,.43,0,1.15,.12,1,oak);
+          if(k===1){beam(.23,.43,0,1.15,.12,1,oak);beam(.76,.625,0,.078,.42,.9,oak);}
+          if(k===2)for(let i=-1;i<=1;i++)add(cyl(.119,.11,1.07,10).rotateZ(1.57).translate(.21,.778,i*.252),'#8f5838','bark');
           break;
         case 'gate':
-          if(!k)for(const a of [-1,1])beam(.55*a,1,0,.1,2,.11,cream);
-          if(k===1)beam(0,2,0,1.46,.11,.21,cream);
-          if(k===2)for(let i=-2;i<=2;i++)oval(.29*i,2,.1,.16,.15,.15,'#ed7976','petal');
+          if(!k)for(const a of [-1,1]){
+            beam(.55*a,.89,0,.093,1.78,.11,cream);
+            beam(.55*a,.2,0,.14,.4,.17,oak);
+          }
+          if(k===1)add(new T.TorusGeometry(.555,.062,6,18,Math.PI).scale(1,.61,1).translate(0,1.762,0),cream,'boards');
+          if(k===2)for(let i=0;i<13;i++){
+            const u=.56*Math.cos(i*.262),h=1.77+.34*Math.sin(i*.262);
+            oval(u,h,.04,.113,.148,.113,'#41804a','leaf');
+            for(const side of [-1,1])blossom(u,h+.025,.04+side*.119,.079,i%3?'#ee726a':'#ffe6b5');
+          }
           break;
         case 'trim':
-          beam(0,k?1.64:1.55,0,2.54,.085,.15,k?'#efa935':cream);break;
+          for(const u of [.035,1.22])beam(u,1.69,.13,.98,.08,.14,k?'#c86c43':cream);break;
       }
     }),j.x,j.z);
   }
   const models=sites.map(j=>j.steps.map((_,k)=>piece(j,k)));
-  const [,house]=sites;
-  if(study){
-    for(const g of models[0])g.scale.set(3/1.46,1,3/1.49);
-    for(const g of models[1])g.scale.set(4/2.43,1.18,3/1.74);
-    for(const g of models[8])g.scale.x=2;
-    if(m.world.yard.study.bay){
-      for(const g of [...models[0],...models[8]])g.rotation.y=Math.PI/2;
-    }
-    for(const g of models[9])g.scale.set(4/2.43,1.18,1);
+  for(const g of models[11]){g.rotation.y=Math.PI/2;g.scale.x=1.65;}
+  for(const i of [0,7,8])for(const g of models[i]){
+    const j=sites[i];
+    m.trees.push({g,x:j.x,z:j.z,top:g.position.y+(i===0?2.9:4),radius:j.rx,alpha:1,parts:null});
   }
-  for(const g of models[1])m.trees.push({g,x:house.x,z:house.z,top:g.position.y+(study?3.4:2.8),radius:study?2.3:1.42,alpha:1,parts:null});
-  const paint=[teal,red,'#607aa8'].map(color=>place(craft(add=>{
-    for(const a of windows)add(box(.64,.23,.09).translate(a*.75,1.48,.76),color,'boards');
-    add(box(.58,1.18,.05).translate(door,.76,.781),color,'boards');
+  const paint=[teal,red,'#607aa8'].map(color=>place(craft((add,oval)=>{
+    const {board:b}=houseKit(add,oval);
+    b(-1.21,.88,1.645,.71,1.39,.035,color);
+    for(const u of [.035,1.22])for(const a of [-1,1])b(u+a*.49,1.18,1.63,.163,.83,.07,color);
   }),house.x,house.z));
-  if(study)for(const g of paint)g.scale.set(4/2.43,1.18,3/1.74);
   const blooms=place(craft((add,oval)=>{
-    for(let i=0;i<12;i++){
-      const x=(i%2?1:-1)*.92,z=Math.floor(i/2)*.34-.84;
-      oval(x,.59,z,.13,.14,.12,'#bc8ad7','petal');
-    }
-  }),sites[0].x,sites[0].z);
+    const {bunch}=houseKit(add,oval);
+    for(const a of [-1,1])bunch(a*1.35,.2,.53,5,.12);
+  }),sites[10].x,sites[10].z);
   return block=>{
-    paint.forEach((g,i)=>g.visible=!study && s.project>=10 && (s.colour||0)===i);
+    paint.forEach((g,i)=>g.visible=s.project>=13 && (s.colour||0)===i);
     blooms.visible=!!s.flowerDay;
+    const expanded=s.project>=8 || s.project===7 && s.work>=2;
     sites.forEach((j,i)=>{
       models[i].forEach((g,k)=>{
-        g.visible=s.project>i || s.project===i && s.work>k && s.stage===8;
+        g.visible=(s.project>i || s.project===i && s.work>k && s.stage===8) && !(i===0 && expanded);
         if(j.id==='grain' && k===2)g.scale.y=s.harvestDay===s.day?.24:1;
       });
-      if(study || s.project<=i)return;
-      if(['shed','stall','hens','house','bees','cart'].includes(j.id)){
-        for(const a of [-.64,0,.64])block(j.x+a,j.z,j.id==='house'?.91:.64);
-      }
-      if(j.id==='garden')for(const a of [-1,1])for(let t=-3;t<=3;t++){
-        block(j.x+a*1.46,j.z+t*.49,.27);block(j.x+t*.48,j.z-1.49,.27);
-        if(Math.abs(t)>1)block(j.x+t*.48,j.z+1.49,.27);
+      if(!study && s.project>i && ['shed','stall','hens','bees','cart'].includes(j.id)){
+        for(const a of [-.64,0,.64])block(j.x+a,j.z,.64);
       }
     });
+    function solid(x,z,rx,rz){
+      for(let i=0;i<=10;i++)for(const a of [-1,1]){
+        block(x+a*rx,z+rz*(i/5-1),.26);block(x+rx*(i/5-1),z+a*rz,.26);
+      }
+    }
+    if(s.project>=1)solid(house.x,.5,expanded?1.98:1.23,expanded?1.43:.95);
+    if(s.project>=9)solid(sites[8].x,-1.8,1.33,.92);
+    if(s.project>=11)for(const run of estateFence(house.x))for(const [x,z,u,v] of run){
+      const count=Math.ceil(Math.hypot(u-x,v-z)/.38);
+      for(let k=0;k<=count;k++)block(x+(u-x)*k/count,z+(v-z)*k/count,.235);
+    }
   };
 }

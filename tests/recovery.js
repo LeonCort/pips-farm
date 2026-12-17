@@ -1,10 +1,12 @@
 const assert=require('node:assert/strict'),fs=require('fs');
 const location={search:''},GS=4,hash=(x,y)=>Math.abs(Math.sin(x*13+y*23))%1;
-const [yard,rules,shore]=Function('location','GS','hash',
- ['yard','phases','camp','shore'].map(k=>fs.readFileSync('src/isle/terrain-'+k+'.js','utf8')).join('\n')+
- '\nreturn [brookYardPlan,brookCampRules,islandShorePlan]')(location,GS,hash);
+const [yard,rules,shore,homeLevel]=Function('location','GS','hash',
+ ['yard','housing','phases','camp','shore'].map(k=>fs.readFileSync('src/isle/terrain-'+k+'.js','utf8')).join('\n')+
+ '\nreturn [brookYardPlan,brookCampRules,islandShorePlan,homeLevel]')(location,GS,hash);
 let r=rules(yard()),s=r.s;
+const visited=new Set();
 for(let i=0;i<800 && r.active();i++){
+ visited.add(homeLevel(s));
  const j=r.active(),work=r.doWork;
  if(s.energy<6&&s.stage){assert(work('sleep'));continue;}
  if(r.ready()){assert(work('build',j));continue;}
@@ -14,7 +16,14 @@ for(let i=0;i<800 && r.active();i++){
  assert(work('clear',target));assert(r.load()<=r.limit());
  if(i%11===0){r=rules(yard(),JSON.parse(JSON.stringify(s)));s=r.s;}
 }
-assert.equal(s.stage,8);assert.equal(s.project,11);
+assert.deepEqual([...visited],[0,1,2,3,4,5,6,7]);
+const mid=rules(yard(),{...s,housingVersion:undefined,wood:0,stone:0,project:2}).s;
+assert.deepEqual([mid.project,mid.wood,mid.stone],[1,12,4]);
+assert.equal(rules(yard(),mid).s.wood,12);
+const old={...s,housingVersion:undefined,project:11};
+assert.equal(rules(yard(),old).s.project,14);
+assert.equal(rules(yard(),old).s.project,14);
+assert.equal(s.stage,8);assert.equal(s.project,14);
 for(const k of ['wood','stone']){
  const supply=r.nodes.filter(n=>!!n.mineral===(k==='stone')).reduce((t,n)=>t+n.yieldCount,0);
  const cost=r.jobs.reduce((t,j)=>t+(j[k]||0),0);

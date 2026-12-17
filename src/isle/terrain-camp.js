@@ -12,7 +12,7 @@ function brookCampPlan(plan){
     [bench,8,4,'🪓','Förstärk yxan'],
     [[28.5,9.55],10,3,'🎣','Bygg bryggan'],
     [plan.tent,0,0,'⛺','Res tältet'],
-    [[26.12,6.84],4,1,'📦','Bygg förrådet']
+    [[35.5,1.5],4,1,'📦','Bygg förrådet']
   ].map(([[x,z],wood,stone,icon,label],i)=>({x,z,wood,stone,icon,label,i,job:'build'}));
   // Required stage, swings, effort per swing, yield, radius, seconds per stroke.
   const kinds={
@@ -95,6 +95,23 @@ function brookCampPlan(plan){
     for(const a of [-1,1])for(const b of [-1,1])grassAt(j.x+a*.68,j.z+b*.57);
     group(j.id==='grain'?'stump':j.id==='hens'?'branch':'rock',[[j.x,j.z]]);
   }
+  // Preserve the saved hit indices while moving the starter patch and two farm plots.
+  for(const n of nodes){
+    if(n.site===8){n.x+=2;n.z-=4.2;continue;}
+    if(n.site===3 || n.site===4){
+      n.x+=n.site===3?4.5:6.5;n.z-=n.site===3?11.5:11;continue;
+    }
+    if(n.x<27.7 && n.z<2.8 || n.stage>1 && n.x>33.7 && n.x<39.65 && n.z> -1.65 && n.z<2.75 ||
+        Math.hypot(n.x-29,n.z-.5)<1.72 || n.stage>0 && Math.hypot(n.x-32,n.z-5.5)<1.2){
+      const seed=n.cover??n.id;
+      n.x=32.4+hash(seed,14)*11.5;n.z= -4.7-hash(seed,56)*1.3;
+    }
+  }
+  for(const n of nodes)if(n.cover!==undefined){
+    const grass=nodes[n.cover];grass.x=n.x;grass.z=n.z;
+  }
+  // The late garden grows around the house. Leave clear room for its three gates.
+  for(const [x,z] of [[19,4],[21,3.7],[22,6],[19,7],[20,5],[22,7.7],[27.2,-2.5],[29,-2.3],[30,-2],[28,4.1]])grassAt(x,z);
   jobs.push(...farmSites);
   return {jobs,nodes};
 }
@@ -108,7 +125,22 @@ function brookCampRules(plan,saved){
   s.shore??={level:0,work:0,hits:{},caught:0};
   s.earlyShore??=!!(s.shore.level || s.shore.work || Object.keys(s.shore.hits).length);
   s.project??=0;
-  const limit=()=>s.project>=8?20:12;
+  if(!s.housingVersion){
+    if(saved){
+      // Preserve the old gate and shore unlocks. Earlier gardens now come later.
+      const prior=s.project;
+      s.project=[0,0,1,2,3,4,5,6,7,12,13,14][prior]??0;
+      if(s.stage===8 && (prior<=1 || prior===8))s.work=0;
+      if(prior>=1 && prior<=8){
+        // Refund the old garden and any difference in the cottage bill.
+        s.wood+=prior===1?7:12;
+        s.stone+=prior===1?2:4;
+      }
+      s.sites={};
+    }
+    s.housingVersion=1;
+  }
+  const limit=()=>s.project>=7?20:12;
   const active=()=>!s.pitched?jobs[8]:s.stage===1&&!s.storage?jobs[9]:s.stage<8?jobs[s.stage]:farmSites[s.project]||null;
   const load=()=>Object.values(s.pack).reduce((a,b)=>a+b,0);
   const free=new URLSearchParams(location.search).get('placement')==='free';
@@ -133,7 +165,7 @@ function brookCampRules(plan,saved){
     const hits=nodes.filter(n=>left(n) && inside(n,x,z));
     const lock=hits.find(n=>n.stage>s.stage);
     const garden=s.sites[3];
-    const valid=needsPlan() && Number.isFinite(x+z) && x>=27.5 && x<=35.75 && z>=-2 && z<=6 &&
+    const valid=needsPlan() && Number.isFinite(x+z) && x>=33.5 && x<=43 && z>=-9.5 && z<=-7.25 &&
       !overlaps(x,z,...plan.tent,3.3,2.81) && !overlaps(x,z,...plan.fire,2.48,2.18) &&
       !overlaps(x,z,...plan.plots[2],3.02,2.32) &&
       !(s.stage===4 && overlaps(x,z,...plan.spawn,2.1,1.9)) &&
@@ -151,16 +183,23 @@ function brookCampRules(plan,saved){
   for(const n of nodes){
     if(n.site===8){if(s.pitched)s.hits[n.id]=1;continue;}
     n.site=-1;
-    if(Math.hypot(n.x-26.12,n.z-6.84)<.63)n.site=9;
-    if(Math.hypot(n.x-26.8,n.z-2.1)<.9)n.site=1;
+    if(Math.hypot(n.x-35.5,n.z-1.5)<1.25)n.site=9;
+    if(Math.hypot(n.x-32,n.z-5.5)<.55)n.site=0;
+    if(Math.hypot(n.x-38,n.z-.15)<1.42)n.site=1;
+    if(n.site===9 && s.storage || n.site>=0 && n.site<s.stage)s.hits[n.id]=n.hits;
   }
   for(const i of [3,4]) if(s.sites[i]) assign(i,...s.sites[i]);
+  for(const n of nodes)if(n.site>=0 && n.site<s.stage)s.hits[n.id]=n.hits;
   for(const n of nodes)if(n.site===-1){
     const j=farmSites.find(j=>Math.abs(n.x-j.x)<j.rx+n.r+.14 && Math.abs(n.z-j.z)<j.rz+n.r+.14);
     if(j){
       n.site=j.i;
       if(j.i-10<s.project)s.hits[n.id]=n.hits;
     }
+  }
+  for(const n of nodes)if(n.site===-1 && n.x>=17.5 && n.x<=31.95 && n.z>=-3.98 && n.z<=8.65){
+    n.site=20;
+    if(s.project>=11)s.hits[n.id]=n.hits;
   }
   function confirm(x,z){
     if(!inspect(x,z).ok) return false;
@@ -212,15 +251,15 @@ function brookCampRules(plan,saved){
 
 function brookCamp(scene,m,blocks,control,bar,home){
   const plan=m.world.yard,p=pip.position,at=m.field.at;
-  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v4';
+  const key=new URLSearchParams(location.search).has('practice')?null:'pip-brook-homestead-v5';
   let saved=null;
-  try {if(key) saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+  try {if(key) saved=JSON.parse(localStorage.getItem(key)||localStorage.getItem('pip-brook-homestead-v4'));}catch(_){}
   const params=new URLSearchParams(location.search);
   const rules=brookCampRules(plan,saved),{s,jobs,nodes,capacity,left,eligible,cost,ready}=rules;
   if(!key && ['shore','garden','dock','phase'].some(k=>params.has(k))){
-    s.project=params.has('shore')?farmSites.length:({1:0,2:2,3:8,4:11})[params.get('phase')]||0;
+    s.project=params.has('shore')?farmSites.length:({1:0,2:1,3:8,4:14})[params.get('phase')]||0;
     s.stage=params.has('shore')||params.has('phase')?8:params.has('dock')?7:3;
-    s.storage=s.pitched=true;s.wood=65;s.stone=25;s.crop=3;
+    s.storage=s.pitched=true;s.wood=110;s.stone=45;s.crop=3;
     for(const n of nodes)if(n.site===8||n.site===9||n.site>=0&&n.site<s.stage || n.site>=10&&n.site<10+s.project)s.hits[n.id]=n.hits;
     s.shore.level=Math.max(0,Math.min(3,Number(params.get('shore'))-1||0));
   }
@@ -234,7 +273,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   function tent(big){
     const t=new T.Group();
     propTent(t,big?1.42:1.04,.87,big?2:1.5,big);
-    return place(t,...plan.tent);
+    furnishTent(t,craft,big);return place(t,...plan.tent);
   }
   const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire);
   propFire(fire);
@@ -248,7 +287,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   const {garden,crops,rails,pig,bench}=brookYardProps(place,craft,plots);
   // Use the woodland sightline fade for the two places where a player
   // can stand behind canvas or behind the worktop.
-  for(const g of [...tents,bench]){
+  const shelter=place(benchShelter(craft),...plots[2]);
+  for(const g of [...tents,bench,shelter]){
     const bounds=new T.Box3().setFromObject(g);
     m.trees.push({g,x:g.position.x,z:g.position.z,top:bounds.max.y,radius:1.26,alpha:1,parts:null});
   }
@@ -423,7 +463,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     let start=null;
     dots.count=0;
     for(let i=0;i<17;i++) for(let k=0;k<17;k++){
-      const x=27.5+i*.5,z=-2+k*.5;
+      const x=34+i*.5,z=-9.5+k*.5;
       if(!rules.inspect(x,z).ok) continue;
       dots.setMatrixAt(dots.count++,matrix.makeTranslation(x,at(x,z)+.04,z));
       if(!start || Math.hypot(x-j.x,z-j.z)<Math.hypot(start.x-j.x,start.z-j.z)) start={x,z};
@@ -494,6 +534,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       else z+=(i-13)%3*.84-.84;
     }else if(j.i===7)z+=Math.floor(i/3)*.96;
     if(j.i>=10 && j.id!=='path')z+=Math.min(.95,j.rz*.8);
+    if(j.id==='house'||j.id==='cottage'){x=27.8;z=2.65;}
+    if(j.id==='kitchen'){x=32.92;z=-2;}
+    if(j.id==='garden')[x,z]=[[32.92,-2],[29,6.4],[24,4],[20.5,7.5],[20.5,4]][i];
+    if(j.id==='trim'){x=28;z=2.55;}
     return {x,z,job:'build',i:j.i,icon:j.i===3&&i<9?'⛏️':'🔨',label:brookStrokes(j.i)[i],
       duration:1.02,tool:j.i===3&&i<9?'pick':'hand',effort:s.stage?1:0};
   }
@@ -531,15 +575,21 @@ function brookCamp(scene,m,blocks,control,bar,home){
     }
     expansion(block);
     if(s.pitched)block(...plan.tent,1.04);
-    if(s.storage)block(26.12,6.84,.5);
+    if(s.storage)block(35.5,1.5,.62);
     pit.visible=s.pitched&&!s.stage;fire.visible=s.stage>=1;
     if(fire.visible) block(...plan.fire,.46);
+    shelter.visible=s.stage>=7;
+    if(shelter.visible){
+      const [x,z]=plots[2];
+      for(let i=-2;i<=2;i++)block(x+i*.61,z-1.46,.34);
+      for(const a of [-1,1])block(x+a*1.35,z+.32,.2);
+    }
     bench.visible=s.stage>=2;
     if(bench.visible) for(const dx of [-.65,0,.65]) block(plots[2][0]+dx,plots[2][1],.58);
     garden.visible=s.stage>=4;crops.forEach((g,i)=>g.visible=garden.visible && i===+s.ripe);
     pig.visible=s.stage>=5;rails.forEach((g,i)=>g.visible=pig.visible && i===s.paint);
     if(pig.visible) for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) block(plots[1][0]+i*1.12,plots[1][1]+j*.87,.68);
-    tents[0].visible=s.pitched&&s.stage<6;tents[1].visible=s.stage>=6 && s.project<2 && !(s.project===1 && s.work>=2);
+    tents[0].visible=s.pitched&&s.stage<6;tents[1].visible=s.stage>=6 && s.project===0 && !(s.stage===8 && s.work>=2);
     stakes.forEach((g,i)=>g.visible=s.stage===3+i && rules.planned());
     const job=rules.active();
     stock.forEach((stack,side)=>stack.forEach((obj,i)=>{
@@ -572,8 +622,9 @@ function brookCamp(scene,m,blocks,control,bar,home){
   function draw(){
     hud.innerHTML='<span>'+(s.energy>=1?'☀️':'🌅')+' '+s.day+'</span><span class="campTrack"></span>'+
       '<span>'+(s.stage<3?'✋':s.stage<4?'🪓':'🪓 ⛏️')+'</span>'+(s.stage>=4?'<span>🥕 '+s.crop+'</span>':'');
+    if(s.project>=3)hud.innerHTML+='<span>🌾 '+(s.grain||0)+'</span>';
     if(s.storage)hud.innerHTML+='<span>🎒 '+rules.load()+'/'+rules.limit()+'　🪙 '+s.market.coins+'</span>';
-    sleep.setAttribute('aria-label',s.project>=2?'Sov i stugan':'Sov i tältet');
+    sleep.setAttribute('aria-label','Sov · '+homeLevels[homeLevel(s)]);
     sleep.style.display=s.stage?'grid':'none';
     hud.querySelector?.('.campTrack')?.appendChild(gauge);
     layout.style.display=rules.needsPlan()?'grid':'none';
@@ -606,6 +657,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(s.stage>=5 && (s.crop || s.paint) && distance(paint)<2.32) next=paint;
     }
     for(const n of trade.extras){
+      if(next?.job==='build' && distance(next)<=range(next))break;
       if(s.energy<n.effort)continue;
       const d=distance(n),guide=n.job==='salvage'||n.job==='construct';
       if(n.job==='deposit' && rules.load()<8 && d>1)continue;
@@ -657,11 +709,12 @@ function brookCamp(scene,m,blocks,control,bar,home){
       if(brookStrokes(j.i)[s.work]!==n.label && j.i!==7 && j.i!==8)held=false;
       sync();saveCamp();draw();current=null;seek();return true;
     }
-    if(work){held=false;n=j;if(n.i===8)home(27,5.97);}
+    if(work){held=false;n=j;if(n.i===8)home(27.77,3);}
     if(job==='build'){
       // Step off the footprint if a bench or fence is about to occupy it.
-      if(n.i>=10 && distance(n)<1.55 && !['trim','path','gate','grain'].includes(n.id)){
-        const exit=n.id==='house'?[27,6.08]:[n.x,n.z+n.rz+.41];
+      if(['cottage','house','garden'].includes(n.id))home(27.77,3);
+      else if(n.i>=10 && distance(n)<1.55 && !['trim','path','gate','grain'].includes(n.id)){
+        const exit=n.id==='kitchen'?[32.92,-2]:[n.x,n.z+n.rz+.41];
         home(...exit);
       }else if(n.i===4 && Math.abs(n.x-p.x)<1.91 && Math.abs(n.z-p.z)<1.62){
         // Leave Pip on a free edge even if the player placed the pen
@@ -797,8 +850,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
   }
   sync();draw();seek();
   if(!key && (params.has('shore') || params.get('phase')==='4'))home(51.5,-23);
-  else if(!key && params.get('phase')==='2')home(30.5,-1);
-  else if(!key && params.get('phase')==='3')home(23.8,7.35);
+  else if(!key && params.get('phase')==='2')home(31.95,-2);
+  else if(!key && params.get('phase')==='3')home(33.25,-2);
   else if(!key && params.has('dock'))home(28.5,8.4);
   return {rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get planning(){return planning;},get current(){return current;}};
 }

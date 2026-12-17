@@ -20,21 +20,20 @@ function brookTrade(scene,m,rules,place,craft,model){
     oval(0,.075,0,.08,.063,.08,'#fff5cd','clay');
   });
   scene.add(float);
-  const crates=place(craft(add=>{
-    for(let i=0;i<4;i++)add(box(1,.15,.71).translate(0,.09+.16*i,0),'#a16941','driftwood');
-    add(box(1.09,.12,.8).translate(0,.72,0),'#dfa867','driftwood');
-    for(const a of [-1,1])add(box(.085,.76,.82).translate(.36*a,.39,0),'#535762','stone');
-  }),26.12,6.84);
+  const crates=place(campChest(craft),35.5,1.5);
   const gifts=[0,1].map(i=>place(craft((add,oval)=>{
     add(box(.085,1,.085).translate(0,.5,0),i?'#854431':'#679437','wood');
     if(i)add(box(.34,.43,.34).translate(0,1,0),'#ffd980','glass');
     else for(let j=0;j<9;j++)oval(.2*Math.sin(j*.7),1+.2*Math.cos(j*.7),0,.1,.1,.06,'#ffb719','petal');
     if(!i)oval(0,1,.04,.16,.16,.09,'#814523','wood');
-  }),25.6+i*2.85,5.6));
+  }),25.8+i*4.85,4.95));
   const pier=Array.from({length:9},(_,i)=>{
     const g=craft(add=>{
       const k=i%3;
-      if(k===0)for(const a of [-1,1])add(box(.12,2.1,.12).translate(.78*a,-.86,.34),'#795039','driftwood');
+      if(k===0)for(const a of [-1,1]){
+        add(cyl(.092,.112,2.1,10).translate(.78*a,-.86,.34),'#795039','driftwood');
+        for(const y of [.07,.112])add(cyl(.105,.105,.038,10).translate(.78*a,y,.34),'#edc78d','cloth');
+      }
       if(k===1)add(box(1.62,.12,.17).translate(0,-.16,.33),'#885834','driftwood');
       if(k===2)for(let j=0;j<4;j++)add(box(1.65,.12,.23).translate(0,-.06,j*.24-.36),'#be8957','driftwood');
     });g.position.set(28.5,2.29,10.03+.96*Math.floor(i/3));scene.add(g);return g;
@@ -79,7 +78,7 @@ function brookTrade(scene,m,rules,place,craft,model){
     const count=s.stage>=8?9:s.stage===7?s.work:0;
     m.world.yard.dock.length=.96*Math.floor(count/3);
     pier.forEach((g,i)=>g.visible=i<count);
-    if(s.storage && load())offer('deposit',26.12,6.84,'📦','Lägg i förrådet',{effort:0});
+    if(s.storage && load())offer('deposit',35.5,1.5,'📦','Lägg i förrådet',{effort:0});
     for(const f of finds){
       f.obj.visible=(market.dates[f.key]||0)<=s.day;
       if(s.storage && f.obj.visible && load()<rules.limit())offer('collect',f.x,f.z,icons[f.type],'Plocka',f);
@@ -88,12 +87,13 @@ function brookTrade(scene,m,rules,place,craft,model){
     else if(market.gifts<2 && market.coins>=[6,14][market.gifts])
       offer('gift',29.25,28.26,market.gifts?'🏮':'🌻','Köp dekoration',{effort:0});
     if(s.stage===8 && market.lake!==s.day && load()<rules.limit())offer('lake',28.93,12.1,'🎣','Fiska',{duration:2,effort:3});
-    if(s.project>=4 && s.harvestDay!==s.day)offer('grain',34,-9,'🌾','Skörda spannmål');
-    if(s.project>=5 && s.grain && s.eggDay!==s.day)offer('egg',27,-9.6,'🥚','Mata hönsen och sälj ägg');
-    if(s.project>=6 && s.honeyDay!==s.day)offer('honey',38,-12,'🍯','Samla och sälj honung');
-    if(s.project>=7 && s.crop && s.flowerDay!==s.day)offer('pot',27,-6.55,'🌷','Byt morot mot blommor',{effort:0});
-    if(s.project>=10)offer('colour',27,5.94,'🎨','Ändra husfärg',{effort:0});
-    if(s.project>=11 && s.crop && s.visitDay!==s.day)offer('visitor',34.8,7.6,'🧺','Byt morot mot fyra mynt',{effort:0});
+    if(s.project>=3 && s.harvestDay!==s.day)offer('grain',35,-14,'🌾','Skörda spannmål');
+    if(s.project>=4 && s.grain && s.eggDay!==s.day)offer('egg',41,-12.5,'🥚','Mata hönsen och sälj ägg');
+    if(s.project>=5 && s.honeyDay!==s.day)offer('honey',27,-12,'🍯','Samla och sälj honung');
+    if(s.project>=6 && s.crop && s.flowerDay!==s.day)offer('pot',23.4,-12,'🌷','Byt morot mot blommor',{effort:0});
+    if(s.project>=9 && s.crop && s.grain && s.cooked!==s.day)offer('soup',32.92,-2,'🍲','Laga morotssoppa · 6 mynt',{duration:1.6});
+    if(s.project>=13)offer('colour',27.8,2.6,'🎨','Ändra husfärg',{effort:0});
+    if(s.project>=14 && s.crop && s.visitDay!==s.day)offer('visitor',38,7.1,'🧺','Byt morot mot fyra mynt',{effort:0});
     const a=s.shore;
     markers.forEach((group,i)=>group.forEach(g=>g.visible=(s.earlyShore || s.project===farmSites.length) && i===a.level));
     partial.forEach((group,i)=>group.forEach((g,k)=>g.visible=i===a.level && k<a.work));
@@ -129,10 +129,11 @@ function brookTrade(scene,m,rules,place,craft,model){
     if(n.job==='grain'){s.harvestDay=s.day;s.grain=(s.grain||0)+1;}
     if(n.job==='egg'){s.eggDay=s.day;s.grain--;market.coins+=3;}
     if(n.job==='honey'){s.honeyDay=s.day;market.coins+=2;}
-    if(n.job==='pot'||n.job==='visitor'){
+    if(n.job==='soup'){s.cooked=s.day;s.grain--;market.coins+=6;}
+    if(n.job==='pot'||n.job==='visitor'||n.job==='soup'){
       s.crop--;s.pack.crop=Math.max(0,s.pack.crop-1);
       if(n.job==='visitor'){s.visitDay=s.day;market.coins+=4;}
-      else {s.flowerDay=s.day;}
+      else if(n.job==='pot'){s.flowerDay=s.day;}
     }
     if(n.job==='sell'){
       market.coins+=market.bag.reduce((sum,q,i)=>sum+q*prices[i],0);
