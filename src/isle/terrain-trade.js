@@ -1,5 +1,5 @@
 // Merge the outdoor jobs into the same proximity, action and save loop as camp.
-function brookTrade(scene,m,rules,place,craft,model){
+function brookTrade(scene,m,rules,place,craft,model,blocks){
   const {s,load}=rules,market=s.market,deck=m.world.retreat,shore=islandShorePlan(deck);
   const icons=['🍄','🫐','🐚','💎','🐟'],prices=[2,2,3,5,4];
   const locs=[[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9],[30.7,25],[26,26.8],[22,30],[35,31],[37.4,36],[32,39],[39,46],[41,49],[35,57],[39,-10],[34,-15],[27,-16],[29,-23],[35,-25],[28,-34],[-6,13],[-8,21],[-6,28],[-4,39],[-8,44]];
@@ -67,12 +67,14 @@ function brookTrade(scene,m,rules,place,craft,model){
     });
     g.position.set(deck.cx,1.05,deck.cz);g.rotation.y=deck.angle;scene.add(g);return g;
   }));
+  const village=brookVillage(m.world.brook,s,blocks,place,craft);
   let house,extras=[];
   function sync(){
     extras=[];
     function offer(job,x,z,icon,label,props={}){
       extras.push({job,x,z,icon,label,tool:'hand',duration:.87,effort:1,...props});
     }
+    village.sync(offer);
     store.g.visible=s.storage;
     if(s.storage)store.update(campInventory(s).stored,market.coins);
     gifts.forEach((g,i)=>g.visible=market.gifts>i);
@@ -120,6 +122,7 @@ function brookTrade(scene,m,rules,place,craft,model){
   }
   function finish(n){
     if(!extras.includes(n)||s.energy<n.effort)return false;
+    if(n.job==='deliver')return village.deliver(n);
     s.energy-=n.effort;
     if(n.job==='collect'||n.job==='lake'||n.job==='fish'){
       s.pack.goods++;s.carriedFinds[n.type??4]++;market.bag[n.type??4]++;
@@ -146,5 +149,5 @@ function brookTrade(scene,m,rules,place,craft,model){
     }
     return true;
   }
-  return {sync,finish,store,shore,get extras(){return extras;}};
+  return {sync,finish,village,store,shore,get extras(){return extras;}};
 }
