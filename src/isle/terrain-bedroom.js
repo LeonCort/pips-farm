@@ -81,20 +81,77 @@ function brookBedroom(craft,level,coast){
     shadow.geometry.dispose();shadow.material.dispose();
     scene.clear();
   }
-  const bed=new T.Vector3(),aim=new T.Vector3();
-  function draw(u,button){
+  const target=new T.Vector3(.82,0,1.35),pos=target.clone(),keys=new Set();
+  const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
+  const steps=[];
+  function pair(a,b){
+    const l=limbs.find(v=>v.g===a);
+    if(l)steps.push({g:b,amp:l.s*(l.arm?.45:.6)});
+    a.children.forEach((v,i)=>pair(v,b.children[i]));
+  }
+  pair(pip,avatar);
+  let pointer=null,heading=Math.PI,stride=0,bounce=0;
+  function stop(){pointer=null;keys.clear();target.copy(pos);}
+  function roomKey(k,down){if(down)keys.add(k);else keys.delete(k);}
+  function touch(e){
+    if(e.type==='pointerdown'){
+      if(pointer)return;
+      pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dz:0};
+      e.currentTarget.setPointerCapture(e.pointerId);target.copy(pos);
+    }
+    if(!pointer||e.pointerId!==pointer.id)return;
+    pointer.dx=e.clientX-pointer.x;pointer.dz=e.clientY-pointer.y;
+    if(e.type==='pointerup'){
+      if(!dragMode()||Math.hypot(pointer.dx,pointer.dz)<9){
+        ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
+        ray.ray.intersectPlane(floor,target);
+        // Tapping the covers walks to the bedside. Sleeping is always separate.
+        if(target.x<-.22 && target.x> -2 && target.z<1.06)target.set(.04,0,.1);
+      }
+      pointer=null;
+    }else if(e.type==='pointercancel'||e.type==='lostpointercapture')stop();
+  }
+  function free(x,z){
+    return Math.abs(x)<w-(tent?.58:.32) && Math.abs(z)<1.76 &&
+      !(x> -2.03 && x<-.1 && z<1.06) && !(x>-.5&&x<.73&&z<-.65) &&
+      !(level>=5&&!coast&&x>.55&&z<-.72) &&
+      !((level>1||coast)&&Math.hypot(x-w+.56,z)<.54);
+  }
+  function move(dt){
+    const down=(a,b)=>Number(keys.has(a)||keys.has(b));
+    let dx=down('d','arrowright')-down('a','arrowleft'),dz=down('s','arrowdown')-down('w','arrowup');
+    if(pointer && dragMode() && Math.hypot(pointer.dx,pointer.dz)>8){dx=pointer.dx;dz=pointer.dz;}
+    const manual=dx||dz;
+    if(!manual){dx=target.x-pos.x;dz=target.z-pos.z;}
+    const distance=Math.hypot(dx,dz),step=Math.min(3.2*dt,manual?Infinity:distance);
+    let moved=false;
+    if(distance>.018){
+      const count=Math.ceil(step/.065);
+      for(let i=0;i<count;i++){
+        const x=pos.x+dx/distance*step/count,z=pos.z+dz/distance*step/count;
+        if(free(x,pos.z)&&x!==pos.x){pos.x=x;moved=true;}
+        if(free(pos.x,z)&&z!==pos.z){pos.z=z;moved=true;}
+      }
+      heading=Math.atan2(dx,dz);
+    }
+    if(manual||!moved)target.copy(pos);
+    if(moved)stride+=step*4;
+    bounce=moved&&!reduced?.047*Math.abs(Math.sin(stride)):0;
+    for(const l of steps)l.g.rotation.x=moved&&!reduced?Math.sin(stride)*l.amp:0;
+  }
+  function near(){return pos.x<.61 && pos.x>=-.11 && pos.z<.96 && pos.z>-.7;}
+  function draw(u,hint){
     const aspect=innerWidth/innerHeight,d=Math.max(9,(w+.42)/(.29*aspect));
     camera.aspect=aspect;camera.updateProjectionMatrix();
     camera.position.set(0,.9+d*.48,d*.88);camera.lookAt(0,.9,0);
     const walk=smooth(0,.66,u),lie=smooth(.66,1,u);
-    avatar.position.set(.64-.67*walk-1.03*lie,.05+.69*lie+.22*Math.sin(lie*Math.PI),.89-.86*walk+.44*lie);
-    avatar.rotation.set(-lie*Math.PI/2,-.55-1.02*walk+1.57*lie,0,'YXZ');
+    avatar.position.set(pos.x*(1-walk)-.03*walk-1.03*lie,.05+bounce*(1-walk)+.69*lie+.22*Math.sin(lie*Math.PI),pos.z*(1-walk)+.03*walk+.44*lie);
+    avatar.rotation.set(-lie*Math.PI/2,heading*(1-walk)-1.57*(walk-lie),0,'YXZ');
     shadow.position.set(avatar.position.x,.046,avatar.position.z);shadow.visible=lie<.1;
     CURVE.u.strength.value=0;
     renderer.render(scene,camera);
-    aim.set(-1.06,.64,-.36);
-    bed.copy(aim).project(camera);
-    button.style.left=(bed.x+1)*50+'%';button.style.top=(1-bed.y)*50+'%';
+    const bed=new T.Vector3(-1.06,1.05,-.36).project(camera);
+    hint.style.left=(bed.x+1)*50+'%';hint.style.top=(1-bed.y)*50+'%';
   }
-  return {draw,dispose};
+  return {draw,dispose,move,key:roomKey,touch,near,stop};
 }

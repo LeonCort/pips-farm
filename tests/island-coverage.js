@@ -272,6 +272,11 @@ function restAtHome(){
   y.sleep.onclick();assert.equal(y.visit.phase,'inside');
   assert.equal(s.day,day);
   y.roomFrame(.05);
+  assert(y.bed.hidden);
+  y.bed.onclick();assert.equal(y.visit.phase,'inside');
+  y.roomKey('w',true);y.roomFrame(.32);y.roomKey('w',false);
+  y.roomKey('a',true);y.roomFrame(.23);y.roomKey('a',false);
+  assert(!y.bed.hidden);assert.equal(s.day,day);
   y.bed.onclick();y.roomFrame(2);
   assert.equal(y.visit.phase,'night');assert(!pip.visible);
   y.frame(6,false,0);assert.equal(y.visit.phase,'exit');
@@ -283,11 +288,25 @@ function visit(n){
 }
 visit(r.active());
 const grassLeft=()=>y.nodes.filter(n=>n.site===8 && r.left(n)).length;
+const meadowShader={...T.ShaderLib.lambert,uniforms:{}};
+lab.patch.mesh.material.onBeforeCompile(meadowShader);
+assert.equal(meadowShader.uniforms.uWild.value,w.yard.wild);
+assert.equal(w.yard.wild.format,T.RGBAFormat,'portable growth and path texture');
+for(const term of ['meadowCrest(groot)','texture2D(uWild','uGH + .74*wild','uGPush[i]'])
+  assert(meadowShader.vertexShader.includes(term),term);
+const wildAt=n=>w.yard.wild.image.data[4*(128*Math.floor((n.z+16)*4)+Math.floor((n.x-16)*4))];
+const wildNodes=y.nodes.filter(n=>n.kind==='grass' && r.left(n));
+for(const n of wildNodes){
+  assert(!n.obj.children.length && !n.obj.isMesh,'No separate grass props');
+  assert(wildAt(n)>200,'missing tall grass '+[n.x,n.z]);
+}
 const beforeHold=grassLeft();
 y.hold(true);
 for(let i=0;i<80;i++)y.frame(.05,false,0);
 y.hold(false);y.frame(2,false,0);
 assert(beforeHold-grassLeft()>=2,'hold clears nearby targets');
+assert(wildNodes.some(n=>!r.left(n)&&wildAt(n)===0),'sickle restores meadow height');
+assert(wildNodes.some(n=>r.left(n)&&wildAt(n)>200),'distant grass stays tall');
 const afterRelease=grassLeft();
 y.frame(2,false,0);y.frame(2,false,0);
 assert.equal(grassLeft(),afterRelease,'release ends repeat');
@@ -318,7 +337,16 @@ for(let i=0;i<600 && r.active();i++){
       assert(y.current.near && p.z>j.z+1.32,'walk to tent apron');
       beforeBuild.copy(p);
     }
-    y.act();y.frame(1.2,false,0);y.frame(2,false,0);
+    const stroke=s.work;
+    y.act();y.frame(1.2,false,0);
+    if(j.i===7 && stroke%3===2){
+      assert.equal(y.placing.length,4,'individual dock planks');
+      const boards=y.placing.map(a=>a.g);
+      y.frame(.18,false,0);
+      assert(boards[0].scale.x>boards[3].scale.x,'boards arrive in order');
+    }
+    y.frame(2,false,0);
+    assert(!y.placing.length,'finished pieces settle');
     assert(p.distanceTo(beforeBuild)<.001,'Pip jumped at '+j.label);
   }else{
     const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(b.site===j.i)-Number(a.site===j.i));
@@ -333,7 +361,9 @@ for(let i=0;i<600 && r.active();i++){
 assert.equal(s.stage,8);
 assert(s.links.campWalk&&s.links.fieldWalk);
 const dayBeforeVisit=s.day,energyBeforeVisit=s.energy;
-y.sleep.onclick();y.roomFrame(.02);y.exit.onclick();y.frame(2,false,0);
+visit({x:27.79,z:2.6});
+assert.equal(y.current.job,'enter');
+y.act();y.roomFrame(.02);y.exit.onclick();y.frame(2,false,0);
 assert(!y.visit && s.day===dayBeforeVisit && s.energy===energyBeforeVisit);
 assert(y.pig.visible && !y.tents[1].visible && s.project===14 && y.bench.visible && y.garden.visible);
 // Flood the finished farm from the front door using the live obstacle list.
@@ -419,7 +449,7 @@ useAt(...w.retreat.point(7.5,-.56),'fish');
 assert.equal(s.shore.caught,s.day);
 useAt(35,-14,'grain');useAt(41,-12.5,'egg');useAt(27,-12,'honey');
 assert.equal(s.market.coins,5);
-useAt(27.8,2.6,'colour');assert.equal(s.colour,1);
+useAt(29.6,2.6,'colour');assert.equal(s.colour,1);
 assert.equal(r.limit(),20);
 restAtHome();assert(y.perform('harvest'));
 useAt(23.4,-12,'pot');assert.equal(s.flowerDay,s.day);
