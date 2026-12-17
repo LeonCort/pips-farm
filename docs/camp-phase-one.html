@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pip’s Island · Homestead atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:4vw;max-width:1280px;background:#faf6eb;color:#213d36;font:16px/1.5 system-ui}h1,h2{font:normal clamp(32px,4vw,56px)/1.08 Georgia;margin:12px 0 25px}h2{font-size:32px;margin:12px 0}small{font-size:12px;letter-spacing:2px;text-transform:uppercase;font-weight:bold;color:#746242}nav,section,footer{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin:15px 0}button,a{font:600 14px system-ui;background:#efe9d9;border:0;border-radius:22px;padding:11px 16px;color:inherit;text-decoration:none;cursor:pointer}button[aria-pressed=true],a,button:hover{background:#21584b;color:white}button:disabled{opacity:.42}main{display:grid;grid-template-columns:2fr 1fr;gap:30px}svg{display:block;width:100%;height:clamp(335px,46vw,590px);border-radius:24px;background:#80c8cf}article{padding:18px 0}aside{border-top:1px solid #d5cfbf;padding-top:16px;margin-top:22px}input{width:100%;accent-color:#226051}footer{justify-content:space-between}#loop{border-top:1px solid #d5cfbf;margin-top:35px;padding-top:24px}#loop p{max-width:760px}text{font-family:system-ui;paint-order:stroke;stroke:#fff8df;stroke-width:.12px;fill:#253e31;font-weight:650} @media(max-width:740px){main{display:block}button,a{padding:10px 12px}article{padding-top:5px}}
+</style>
+<small>Pip’s Island &nbsp; / &nbsp; Design atlas</small><h1>From a tent to the sea</h1>
+<nav id="phases"></nav><main><div><svg id="map" role="img" aria-label="Homestead plan, north up" preserveAspectRatio="xMidYMid slice"></svg>
+<footer id="zoom"></footer></div><article><small id="counter"></small><h2 id="name"></h2><p id="description"></p>
+<input aria-label="Construction milestone" type="range" min="0" id="step">
+<footer><button id="back">← Previous</button><button id="next">Next →</button></footer>
+<aside id="goal"></aside><section><a id="play">Play from camp ↗</a></section></article></main>
+<small>Concept map · North up · Gold marks the selected site</small>
+<div id="loop"><small>Economy study</small><h2>A place to come back to</h2>
+<p>Keep the land you clear. Apples, grain, beach finds and fishing replenish through sleep. Spend the proceeds on flowers, paint and furniture. A real-day visit can offer a bonus but every design should remain attainable through ordinary play.</p>
+<p>The planning budget reserves 122 timber and 49 stone for major projects. The target supply of 146 and 58 leaves 24 timber and 9 stone to spare. These are design targets. Playable costs are still being tested.</p>
+<section><button id="rest">Trade & sleep</button><button id="reset">Reset</button><strong id="report"></strong></section>
+<p>Illustrative balance only. One catch per sleep, one shell every two sleeps and one piece of glass every four. The sample catalogue costs 204 coins.</p></div>
+<script>
+const $=id=>document.getElementById(id);
+const phases=[
+['Camp','Give the front door a clear view over the lake. Keep the route from the crate to the bench clear and reserve the west edge for a personal garden.'],
+['North meadow','Bring grain and feed into the farm. Hens and bees can be built in either order. Leave a central route for the handcart.'],
+['Home & visitors','Give crops another purpose through colour, materials and visitor trades. Moving decorations stays free.'],
+['Beach retreat','Reach the northeast shore. Keep the south porch in view and leave room for a boat east of the pier.']
+];
+const rows=[
+[0,27,4.7,'Clearing','Clear the marked patch by hand. Keep the large trees along its edges.','🌾'],
+[0,27,4.7,'Tent','Unroll the canvas, raise it and tension the lines. This address stays with Pip.','⛺'],
+[0,27.92,6.65,'Campfire','Gather three twigs and two stones. Light the fire to unlock sleep.','🔥'],
+[0,26.12,6.84,'Storage','Build the crate from four wood and one stone. Deposit carried items here.','📦'],
+[0,26.8,2.1,'Workbench','Take five wood and two stone to the bench site.','🪚'],
+[0,26.8,2.1,'Flimsy axe','Shape the handle and attach the blade. Cut branches and logs.','🪓'],
+[0,30.5,3,'Carrot bed','Clear the marked bed. Dig nine squares, edge the soil, sow and water.','🥕'],
+[0,35.5,3,'Pig pen','Break rocks and remove the stump. Build a fence and a gate before moving the pig in.','🐖'],
+[0,27,4.7,'Bigger tent','Upgrade in place and preserve space for a future deck.','⛺'],
+[0,26.8,2.1,'Strong axe','Open routes past mature timber without requiring every tree to fall.','🪓'],
+[0,28.5,10.8,'Lake dock','Drive posts, lay beams and fasten planks. Fish once per game day.','🎣'],
+[0,24,4.8,'Cottage garden','Phase one design goal. Add flowers, a low fence, a gate and a deck beside the cottage.','🌻'],
+[1,31,-3,'North path','Open a route through the tall grass and leave the larger trees for shade.','🪵'],
+[1,34,-8,'Grain field','Grow a renewable source of feed.','🌾'],
+[1,27,-10,'Hen run','Fence a quiet enclosure beside the feed route.','🐓'],
+[1,38,-13,'Apiary','Add flowers beside the hives. Both animal projects fit.','🐝'],
+[1,27,-5,'Potting shed','Use a separate space to propagate ornamental plants.','🪴'],
+[1,31,-6,'Handcart','Complete the meadow with a link back to storage.','🛒'],
+[2,25,6,'Garden gate','Choose the fence finish and add climbing flowers.','🌷'],
+[2,27,4.7,'Personal home','Choose wall colour, porch furniture and window boxes.','🏡'],
+[2,31,7,'Visitor stall','Exchange crops for designs. Keep requests available at your own pace.','🎨'],
+[3,51,-23,'Clear the cove','Remove seven obstacles. Stack recovered timber on site.','🪵'],
+[3,55.6,-25.75,'Beach house','Stand the house on piles and walk from grass onto the porch.','🏠'],
+[3,58,-24,'Wraparound deck','Clear the second patch and spend six coins on the veranda kit.','⛱️'],
+[3,62,-23.4,'Furnished pier','Clear the last three obstacles, buy the ten-coin kit and fish offshore.','🎣']];
+let index=11,zoom=0,days=0;
+function buttons(id,labels,active,click){
+ $(id).replaceChildren(...labels.map((t,i)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',i===active);b.onclick=()=>click(i);return b;}));
+}
+function selectPhase(p){index=rows.findLastIndex(r=>r[0]===p);history.replaceState(null,'','#phase'+(p+1));render();}
+function render(){
+ const [p,x,y,title,desc]=rows[index];
+ buttons('phases',phases.map(([t],i)=>(i+1)+' · '+t),p,selectPhase);
+ buttons('zoom',['Close','Whole region','Current site'],zoom,i=>{zoom=i;render()});
+ const [u,v,w]=zoom===1?[36,-7,65]:zoom===2?[x,y,11]:p===3?[55,-24,23]:p===1?[32,-6,32]:[30,5,21];
+ $('map').setAttribute('viewBox',[u-w/2,v-w*.39,w,w*.78].join(' '));
+ let art='<path fill="#daa96a" stroke="#f3d9a2" stroke-width="2" d="M-5 -44H42 Q59 -32 54 -25T66 -4V35H-5Z"/><path fill="#a8c987" d="M-5 -44H41 Q57 -32 53 -25T65 -4V35H-5Z"/><path fill="#76bec7" stroke="#f0d7a2" stroke-width=".45" d="M9 10Q19 7 28 9.6T43 10Q52 16 28 17T9 10"/>';
+ for(let k=0;k<450;k++){
+   let a=7+(k*17.134)%46,b=-30+(k*7.793)%39;
+   if(rows.slice(0,index+1).some(r=>Math.hypot(a-r[1],b-r[2])<2))continue;
+   art+='<circle cx="'+a+'" cy="'+b+'" r="'+(k%4?.17:.68)+'" fill="'+(k%4?'#829f54':'#508557')+'"/>';
+ }
+ if(index>0)art+='<path d="M27 5L28.5 9.65 M26 6.7L27 5L27 2L35.5 3'+(index>=12?' M31 3L31 -9L27 -10 M31 -8L38 -13':'')+'" fill="none" stroke="#e1c58f" stroke-linecap="round" stroke-width=".78"/>';
+ if(index>=10)art+='<path d="M28.5 9.4v3" stroke="#996846" stroke-width="1.5"/>';
+ if(index>=11)art+='<path d="M25 7h-3V2h3v5M25 5h4" fill="none" stroke="#fff3cd" stroke-width=".24"/>';
+ if(index>=22)art+='<g transform="translate(55.6 -25.75) rotate(20)" fill="#a47350"><rect x="-2.2" y="-1.7" width="6.4" height="6"/>'+(index>22?'<rect x="2.3" y="-3.7" width="3" height="8"/>':'')+(index>23?'<rect x="5" y="-1" width="3.3" height="2"/>':'')+'</g>';
+ art+='<circle cx="'+x+'" cy="'+y+'" r="1.24" stroke="#ffda59" stroke-width=".23" fill="#fff5ce"/>';
+ rows.slice(0,index+1).forEach((r,i)=>{
+   if(rows.slice(i+1,index+1).some(t=>t[1]===r[1]&&t[2]===r[2]))return;
+   const size=Math.max(1.3,w/22);
+   art+='<text x="'+r[1]+'" y="'+(r[2]+size*.31)+'" text-anchor="middle" font-size="'+size+'"><title>'+r[3]+'</title>'+(index>=11&&i===8?'🏡':r[5])+'</text>';
+ });
+ $('map').innerHTML=art;
+ $('name').textContent=title;$('description').textContent=desc;$('goal').textContent=phases[p][1];
+ $('counter').textContent='Milestone '+(index+1)+' of '+rows.length;
+ $('step').max=rows.length-1;$('step').value=index;$('back').disabled=!index;$('next').disabled=index===rows.length-1;
+ $('play').href='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable'+(p===3?'&shore='+(index-20):'');
+ $('play').textContent=p===3?'Test this beach stage ↗':'Play from camp ↗';
+}
+$('back').onclick=()=>{index--;render()};$('next').onclick=()=>{index++;render()};
+$('step').oninput=e=>{index=+e.target.value;render()};
+function report(){$('report').textContent=days+' sleeps · '+(days*4+Math.floor(days/2)*3+Math.floor(days/4)*5)+' coins / 204';}
+$('rest').onclick=()=>{days++;report()};$('reset').onclick=()=>{days=0;report()};report();
+function route(){if(location.hash==='#loop'){render();$('loop').scrollIntoView();}else selectPhase(Math.max(0,Math.min(3,Number(location.hash.slice(6))-1||0)));}
+window.onhashchange=route;route();
+</script></html>

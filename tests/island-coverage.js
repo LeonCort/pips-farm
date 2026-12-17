@@ -242,6 +242,25 @@ const dist=lab.tide.band(p.x,p.z);
 assert(dist>4 && dist<=lab.tide.shallows && Math.abs(p.y-m.sea+.32)<.03,'homestead wade '+p.toArray());
 beachWalk('s',230);
 assert(lab.tide.band(p.x,p.z)<0,'walk back onto dry land');
+function useAt(x,z,job){
+  visit({x,z});
+  assert.equal(y.current?.job,job,[x,z,y.current?.label].join(' '));
+  assert(y.current.near);
+  y.act();y.frame(2.2,false,0);
+}
+useAt(28.93,12.1,'lake');
+assert.equal(s.market.bag[4],1);
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);
+for(const [x,z] of [[30,8.52],[31.9,10],[30.7,11.44],[33.2,17.9],[31,19.5],[32.6,22.9]])useAt(x,z,'collect');
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,16);
+const shorePlan=islandShorePlan(w.retreat);
+for(let i=0;i<60 && s.shore.level<3;i++){
+  const n=shorePlan.jobs(s.shore,s.day)[0];useAt(n.x,n.z,n.job);
+}
+assert.equal(s.shore.level,3);assert.equal(s.market.coins,0);
+useAt(...w.retreat.point(7.5,-.56),'fish');
+assert.equal(s.shore.caught,s.day);
+audit();
 console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
