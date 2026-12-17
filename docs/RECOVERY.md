@@ -18,3 +18,11 @@ The playable rebuild is on recovery/island. This checkout began as a shallow cop
 Rebuild via python3 tools/build.py and run python3 tools/check.py, node tests/recovery.js, node tests/island-coverage.js ultra brook full mill yard and node tests/island-coverage.js ultra brook full mill retreat. The yard test includes simulated interactions at the job locations. Test walking and balance separately. The optional practice routes do not write progression. The map is a design sketch, not a terrain survey. Later farming, cottage and visitor milestones remain designs. The playable dock leads directly to the shore.
 
 Serve the local play directory with python3 -m http.server 8734 --bind 127.0.0.1 --directory build/play after running sh tools/recovery-preview.sh to prepare it.
+
+## Lakes and coastline
+
+The extended northwest island uses terrain=northwest&brook=1&mill=1. Add start=home&practice=1&projection=stable for camp and wide=1 to see the whole island. Lake preview starts are lake, pinesLake and meadowLake. Leave size unset for the extended island. The earlier size=64 and size=96 maps are comparisons.
+
+The dry-land count excludes freshwater, the coastal guard and ocean. It includes slopes and occupied land. The target is 64 areas of 12 m × 12 m. The extended map measures about 9,278 m² of dry ground. Three basins share the river system and include sandy margins, deeper centres and temporary crossings. Use fords=original to disable the 15 extra crossing corridors. The ocean has a 4.2 m wading shelf, an optional swim zone and a rough-water boundary.
+
+Run node tests/island-coverage.js ultra brook full mill island for the dry-land and village checks. Replace island with yard for the crossing and gameplay checks, tide for the ocean test or retreat for the porch test.

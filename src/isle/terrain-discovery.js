@@ -22,6 +22,10 @@ function terrainDiscovery(world=null){
   // The summit and lower passage can have identical XZ. Assign heights
   // from the authored route before deduplicating, never infer from XZ.
   const outdoor=[...trail,...(world?[...world.trail,...world.east]:[])];
+  // Landings on both sides let tap-to-walk approach a ford from dry land.
+  for(const [x,z,across,length] of world?.crossings||[]){
+    for(const d of [-(length||4),0,length||4])outdoor.push([x+(across?d:0),z+(across?0:d)]);
+  }
   if(brook) for(const line of brook.links) outdoor.push(...line);
   const landings=outdoor.map(([x,z])=>[x,z,field.at(x,z)]);
   for(const [x,z] of passage) landings.push([x,z,m.passage(x,z)?m.floor(x,z):field.at(x,z)]);

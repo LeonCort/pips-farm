@@ -164,25 +164,48 @@ console.log('Retreat passed');
 const lab=window.__farmTest.terrain,m=lab.meadow,y=lab.yard,r=y.rules,s=r.s,p=pip.position;
 assert.equal(m.world.yard.span,48);
 const w=m.world;
-for(const [x,z,across] of w.crossings){
+assert.equal(w.lakes.length,3);
+for(const l of w.lakes){
+  assert(w.surface(l.x,l.z)-m.field.at(l.x,l.z)>.65 && !Number.isFinite(m.support.step(p,l.x,l.z)),l.name+' deep centre');
+}
+for(const [x,z,across,reach=4] of w.crossings){
   const v=new T.Vector3(x,m.field.at(x,z),z);
   let bad=0,wet=0;
-  for(let i=-40;i<=40;i++){
+  for(let i=-reach*10;i<=reach*10;i++){
     const u=x+(across?i/10:0),t=z+(across?0:i/10);
     const h=m.support.step(v,u,t);
-    if(!Number.isFinite(h)) bad++;
+    if(reach>4 && Math.abs(i)===reach*10)assert(w.bank(u,t)>0,'dry landing '+[u,t]);
+    if(!Number.isFinite(h)){if(!bad)console.log('blocked at',u,t,w.bank(u,t),m.field.at(u,t));bad++;}
     if(w.bank(u,t)<0) wet++;
     v.set(u,h,t);
   }
   assert(!bad && wet>15,'walkable ford '+[x,z,bad,wet]);
 }
-assert.equal(w.crossings.length,12);
+assert.equal(w.crossings.length,15);
+// Tap from each bank into the shallows and onward to the opposite bank.
+// Use two taps because the longer approaches exceed the 16 m tap radius.
+for(const [x,z,across,reach] of w.crossings.slice(-3)){
+  for(const sign of [-1,1]){
+    const point=d=>{
+      const a=x+(across?d:0),b=z+(across?0:d);
+      return new T.Vector3(a,m.field.at(a,b),b);
+    };
+    p.copy(point(sign*reach));lab.goal.copy(p);
+    for(const d of [0,-sign*reach]){
+      const target=point(d);
+      lab.tapWalk(target);
+      for(let i=0;i<175 && Math.hypot(p.x-target.x,p.z-target.z)>.15;i++)lab.tick(.02);
+      assert(Math.hypot(p.x-target.x,p.z-target.z)<.2,'lake tap walk '+[p.x,p.z,target.x,target.z]);
+    }
+  }
+}
+lab.home();
 const audit=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 audit();
-const clock=state.clock;
+const clock=state.clock,initialEnergy=s.energy;
 lab.held.add('w');for(let i=0;i<10;i++)lab.tick(.02);lab.held.clear();
 assert(state.clock>clock);
-assert(Math.abs(s.energy/r.capacity-(1-.2/1800))<1e-8);
+assert(Math.abs(s.energy/r.capacity-(initialEnergy/r.capacity-.2/1800))<1e-8);
 const stationary=state.clock;y.frame(1,false,0);assert.equal(state.clock,stationary);
 const movingStart=s.energy;y.frame(60,false,1,true);
 assert(Math.abs(movingStart-s.energy-r.capacity/30)<1e-8,'one minute of walking');
@@ -253,7 +276,7 @@ function useAt(x,z,job){
 useAt(28.93,12.1,'lake');
 assert.equal(s.market.bag[4],1);
 useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);
-for(const [x,z] of [[30,8.52],[31.9,10],[30.7,11.44],[33.2,17.9],[31,19.5],[32.6,22.9]])useAt(x,z,'collect');
+for(const [x,z] of [[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9]])useAt(x,z,'collect');
 useAt(29.25,28.26,'sell');assert.equal(s.market.coins,16);
 const shorePlan=islandShorePlan(w.retreat);
 for(let i=0;i<60 && s.shore.level<3;i++){

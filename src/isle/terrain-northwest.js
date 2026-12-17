@@ -17,8 +17,11 @@ function northwestMap(scale=0){
   const size=new URLSearchParams(location.search).get('size');
   const large=!!brook?.mill && size!=='64', island=large && size!=='96';
   const span=(island?16:large?12:8)*GS,mid=4*GS,lo=mid-span,hi=mid+span;
+  // Extend the east and west headlands, leaving the retreat, north shell
+  // bed and southern walking beaches in their original positions.
   const radius=island?61.8:span;
-  const coast=(x,z)=>Math.hypot(x-mid,z-mid)-radius*(.949+.033*Math.sin(.21*x+.09*z)+.045*Math.cos(.18*z-.06*x))
+  const headland=(x,z)=>island?2.1*smooth(22,43,Math.abs(x-mid))*(1-smooth(24,41,Math.abs(z-mid))):0;
+  const coast=(x,z)=>Math.hypot(x-mid,z-mid)-headland(x,z)-radius*(.949+.033*Math.sin(.21*x+.09*z)+.045*Math.cos(.18*z-.06*x))
     +5.3*Math.exp(-((x-3)**2+(z-59)**2)/88)+4.8*Math.exp(-((x-58)**2+(z-4)**2)/105);
   const edge=(x,z)=>large?Math.max(coast(x,z),Math.abs(x-mid)-span+1.6,Math.abs(z-mid)-span+1.6):Math.max(Math.abs(x-mid)-span+1.6+.64*Math.cos(.53*z),
     Math.abs(z-mid)-span+1.6+.73*Math.sin(.63*x),Math.hypot(x-mid,z-mid)-span*1.215);
@@ -26,13 +29,32 @@ function northwestMap(scale=0){
   const split=z=>mid+
     smooth(4,11,Math.abs(z-28))*(2.5*Math.sin(.34*z)+1.4*Math.cos(.65*z));
   const width=x=>1.15+.68*smooth(0,6,x)+.24*Math.cos(x*.91);
-  const bank=(x,z)=>Math.min(brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
+  // Each basin joins a live channel. The signed distance drives the
+  // water mesh, sandy littoral shelf, terrain, collision and picking.
+  const lakes=island?[
+    {name:'camp',x:28.6,z:14.65,rx:7.45,rz:5.12,across:false,offset:4.7},
+    {name:'pines',x:16.5,z:-22,rx:5.9,rz:7.4,across:true,offset:-3.8},
+    {name:'meadow',x:16,z:52,rx:6.55,rz:7.75,across:true,offset:3.9}
+  ]:[];
+  function lakeBank(x,z){
+    for(const l of lakes){
+      const u=x-l.x,v=z-l.z;
+      if(Math.abs(u)>l.rx+6 || Math.abs(v)>l.rz+6)continue;
+      const bend=.68*Math.sin(v*.68)+.34*Math.sin(v*1.14);
+      const bay=.36*Math.sin(.82*u)+.25*Math.cos(.53*u+.62*v);
+      const d=(Math.hypot((u-bend)/l.rx,(v-bay)/l.rz)-1)*Math.min(l.rx,l.rz);
+      // Protect the raised cottage and its garden south of the fishing dock.
+      return l.name==='camp'?Math.max(d,z-15.15-5.3*smooth(26,32,x)):d;
+    }
+    return 100;
+  }
+  const bank=(x,z)=>Math.min(lakeBank(x,z),brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const study=new URLSearchParams(location.search);
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
   if(yard) brook.starts.home=yard.spawn;
   const retreat=yard && !yard.previous?brookBeachHouse(false,0):
     island && study.get('start')==='retreat'?brookBeachHouse(study.get('tilt')==='east',({1:1,2:2})[study.get('level')]||3):null;
-  const tide=island && (retreat || yard || study.has('tide') || study.has('grove'))?brookTide(edge,bank):null;
+  const tide=island?brookTide(edge,bank):null;
   if(tide){
     Object.assign(brook.starts,{tide:[29,-36],resources:[-11.65,62.9]});
     tide.unlocked=study.get('swim')==='1';
@@ -41,18 +63,25 @@ function northwestMap(scale=0){
   // Temporary routes across the watershed, including all five outlets.
   // Switch back to the original gates with &fords=original.
   const crossings=[];
-  if(yard && study.get('fords')!=='original'){
+  if(island && study.get('fords')!=='original'){
     for(const z of [-33,-15,0,45,63]) crossings.push([split(z),z,true]);
     for(const x of [-28,-15,46,64]) crossings.push([x,channel(x),false]);
     for(const x of [-26,-13,7]) crossings.push([x,35+1.55*Math.sin(.43*x)+.67*Math.sin(.83*x),false]);
+    for(const l of lakes)crossings.push([l.x+(l.across?0:l.offset),l.z+(l.across?l.offset:0),l.across,l.across?10:6]);
   }
   function shallows(x,z){
+    const lake=lakeBank(x,z);
+    let depth=lake<4?smooth(-2.2,-1.27,lake)*(1-smooth(.65,2.38,lake))*smooth(-2,-.92,bank(x,z)):0;
     for(let i=0;i<crossings.length;i++){
       const c=crossings[i],dx=Math.abs(x-c[0]),dz=Math.abs(z-c[1]);
-      if(dx>8 || dz>8) continue;
-      return (1-smooth(1.65,3.8,c[2]?dz:dx))*(1-smooth(4.5,8,c[2]?dx:dz));
+      // The northern approach climbs the pine ridge. Spread its rise
+      // along the trail instead of leaving a step at the water's edge.
+      const reach=c[3]||4.5,end=reach+(c[3] && c[1]<0?11:3.5);
+      if(dx>end || dz>end) continue;
+      const w=c[3]?1.03:1.65;
+      depth=Math.max(depth,(1-smooth(w,w+2.15,c[2]?dz:dx))*(1-smooth(reach,end,c[2]?dx:dz)));
     }
-    return 0;
+    return depth;
   }
   // Level shelves below the bluffs. Widen them at the two southern coves
   // and taper back to the original bank at river mouths to keep fords intact.
@@ -89,6 +118,7 @@ function northwestMap(scale=0){
   if(island){
     walks.push([[-8,51],[-11,55],[-12,60],beaches[0][2]],
       [[33,58],[36,61],[36,64],beaches[1][3]]);
+    Object.assign(brook.starts,{lake:[28.5,8.5],pinesLake:[24,-25.8],meadowLake:[24,55.9]});
     Object.assign(brook.starts,{strand:beaches[0][2],cove:beaches[1][3]});
   }
   routes.push(...walks);
@@ -123,14 +153,14 @@ function northwestMap(scale=0){
         +.83*rise(-5,52,10,9)+.9*rise(35,59,15,10);
       y+=(2-y)*smooth(-9,-3,edge(x,z));
     }
-    if(x>9 || z>5.4 || x< -9){
+    if(x>9 || z>5.4 || x< -9 || island && z< -12 && x>0){
       const hill=Math.hypot((x-36)/9,(z+4)/9);
       const knoll=Math.hypot((x-32)/7,(z-33)/6);
       const high=1.5*(1-smooth(.34,1,hill))+.83*(1-smooth(.3,1,knoll));
       y+=high+.072*Math.sin(x*.92+z*.48)*smooth(.45,1.3,d);
       if(brook) y=brook.grade(x,z,y);
       const wade=brook && z>30?0:1-smooth(.8,1.36,ford(x));
-      const cut=shallows(x,z);
+      const cut=shallows(x,z)*(x>20 && z>15 && z<26?1-smooth(.62,2.1,d):1);
       y=riverBankHeight(y+(2.02-y)*cut,d,Math.max(cut,wade),1.91);
     }
     // Grade the village terrace only. Preserve the existing riverbanks.
@@ -216,5 +246,5 @@ function northwestMap(scale=0){
     }
   }
   const lot=!brook && !village && cottageCompare?{x:6,z:24.6}:null;
-  return {crossings,shallows,yard,retreat,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
+  return {lakes,lakeBank,crossings,shallows,yard,retreat,tide,large,walks,beaches,brook,village,lot,span,mid,lo,hi,spring,source,edge,channel,split,bank,ford,shape,surface,shore,path,dress,trail,east,eastBridge,eastFord};
 }

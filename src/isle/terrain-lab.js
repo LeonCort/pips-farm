@@ -717,7 +717,7 @@ function terrainLab(asset) {
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
-  const tide=world?.tide, grove=tide && !world.yard && !world.retreat && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
+  const tide=world?.tide, grove=tide && params.has('grove') && !world.yard && !world.retreat && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
   if(world && world.lot){
     const {x,z}=world.lot,at=meadow.field.at,original=loopHouseModel('mason',1);
@@ -1256,7 +1256,7 @@ function terrainLab(asset) {
       else if(span.above(p)!==span.above(hit)) goal.copy(p);
       return;
     }
-    if(!discovery || (!meadow.onDeck(hit.x,hit.z) && meadow.bank(hit.x,hit.z)<0)) return;
+    if(!discovery || (!meadow.onDeck(hit.x,hit.z) && meadow.bank(hit.x,hit.z)<0 && !(world?.shallows(hit.x,hit.z)>.89))) return;
     // A tap directly across a locked span should still reveal the lock.
     if(!meadow.deck.visible && meadow.locked.some(([a,b])=>
       Math.min(Math.hypot(p.x-a[0],p.z-a[1])+Math.hypot(hit.x-b[0],hit.z-b[1]),

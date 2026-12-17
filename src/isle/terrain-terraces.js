@@ -255,7 +255,7 @@ function terrainTerraces(discovery=false,world=null){
     optics=terrainWaterLight(bank,world?world.surface:()=>water,impacts,scene.background,channel,world && world.split);
     const stream=terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery,world,optics);
     clock=stream.tick;
-    steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && ford(x)<.9?1:0);
+    steps=reduced?null:terrainWakes(scene,()=>water,(z,x)=>bank(x,z)<0 && (ford(x)<.9 || world?.shallows(x,z)>.89)?1:0);
   }
   function install(ground,grass){
     // Instanced roots use world positions and are hidden on cave entry.
