@@ -5,7 +5,7 @@ function islandShorePlan(deck) {
     [['log',55.2,-20.3],['stone',56.6,-21.5],['brush',54.1,-19.8]]
   ];
   const steps = [
-    [['Sätt pålar',51.8,-24],['Fäst bärlinor',52,-22.8],['Lägg golv',52.8,-22.1],['Res stommen',52,-23],['Lägg tak',52.5,-23.5]],
+    [['Sätt pålar',51.8,-24],['Fäst bärlinor',52,-22.8],['Lägg golv',52.8,-22.1],['Res stommen',52,-23],['Lägg tak',51.5,-23]],
     [['Förläng däcket',2.8,2.7],['Sätt räcken',3.65,2.4],['Spänn segelduk',1.8,3.2]],
     [['Slå ned pålar',4.35,-.65],['Lägg bryggan',4.65,0],['Montera räcken',4.55,.72],['Inred',4,0]]
   ];
@@ -23,7 +23,7 @@ function islandShorePlan(deck) {
     if(blocked.length)return blocked;
     const [label,u,v]=steps[s.level][s.work];
     const [x,z]=s.level?deck.point(u,v):[u,v];
-    return [{job:'construct',label,x,z,kit:s.work===0}];
+    return [{job:'construct',label,x,z,edge:!s.level&&s.work===steps[0].length-1,kit:s.work===0}];
   }
   function finish(s,n,day) {
     if(n.job==='fish')s.caught=day;

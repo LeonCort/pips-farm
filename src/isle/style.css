@@ -34,7 +34,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.inv,.h2v,.h2pop,.h2dock,.invfly) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -93,16 +93,8 @@ body.yardMode #terrainControls .campPlan.yardRest{box-shadow:0 0 0 3px #935c24,0
 .brookUI{--ink:#54351f;--paper:#fff6db;--line:#714724;--edge:0 3px #744423,0 6px 9px #24170833;position:fixed;inset:0;pointer-events:none;z-index:24;color:var(--ink);font:700 16px Fredoka,system-ui,sans-serif}
 .brookUI button,.brookBoard{pointer-events:auto;color:inherit;font:inherit;touch-action:manipulation;cursor:pointer}
 .brookUI [hidden]{display:none!important}
-.brookDay,.brookCoins,.brookBag,.brookFlag{position:absolute;background:var(--paper);border:2px solid var(--line);border-radius:28px;display:flex;align-items:center;box-shadow:var(--edge)}
-.brookDay,.brookCoins{top:calc(16px + env(safe-area-inset-top));height:38px;gap:6px;padding:0 12px}
-.brookDay{left:max(12px,env(safe-area-inset-left))}
-.brookDay svg{width:clamp(74px,22vw,108px);height:50px;overflow:visible}
-.brookCoins{right:max(12px,env(safe-area-inset-right));padding:0 10px 0 6px}
-.brookCoins img{width:29px;height:29px}
-.brookBag{right:calc(12px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));border-radius:50%;width:62px;height:62px;justify-content:center;background:radial-gradient(circle,#fff6db 57%,transparent 59%),conic-gradient(#84c84e var(--remaining),#bb9061 0)}
-.brookBag img{width:46px;height:46px}
-.brookBag b,.brookSlot b{position:absolute;bottom:-9px;border-radius:20px;padding:2px 7px;background:#623e25;color:#fff4d9;font-size:13px;white-space:nowrap}
-.brookBag.full b{background:#a4371e}
+.brookFlag{position:absolute;background:var(--paper);border:2px solid var(--line);border-radius:28px;display:flex;align-items:center;box-shadow:var(--edge)}
+.brookCapacity,.brookSlot b{position:absolute;bottom:-9px;border-radius:20px;padding:2px 7px;background:#623e25;color:#fff4d9;font-size:13px;white-space:nowrap}
 .brookFlag{top:0;left:0;flex-direction:column;gap:3px;padding:6px 13px 7px;font-size:14px;border-radius:17px;max-width:min(235px,75vw);text-align:center;will-change:transform}
 .brookFlag:after{content:"";position:absolute;bottom:-8px;width:12px;height:12px;background:var(--paper);transform:rotate(45deg);box-shadow:3px 3px var(--line)}
 .brookFlag strong{color:#246250;font-size:15px}
@@ -135,7 +127,7 @@ body.yardMode #terrainControls.brookBar .yardAction{align-items:center;justify-c
 #terrainControls.brookBar img{width:33px;height:33px}
 #terrainControls.brookBar.expanded{width:max-content;flex-wrap:wrap}
 #terrainControls.brookBar .brookMore{order:-1}
-@media(max-width:370px){.brookDay,.brookCoins{font-size:13px;padding:0 7px}.brookDay svg{width:67px}body.yardMode #terrainControls.brookBar .yardAction{font-size:14px;padding:0 8px}.brookBoard{padding:10px}}
+@media(max-width:370px){body.yardMode #terrainControls.brookBar .yardAction{font-size:14px;padding:0 8px}.brookBoard{padding:10px}}
 #terrainControls.brookBar{left:auto;right:calc(84px + env(safe-area-inset-right));transform:none;max-width:calc(100vw - 94px - env(safe-area-inset-right));justify-content:flex-end;flex-wrap:wrap}
 #terrainControls.brookBar #yardTarget{width:max-content;max-width:min(76vw,310px);left:auto;right:0;transform:none}
 #terrainControls.brookBar .yardAction{order:10}
@@ -153,3 +145,17 @@ body.yardMode #terrainControls.brookBar .brookOption{display:flex;align-items:ce
 .brookBoard p{margin:10px 0 0}
 }
 @media(max-width:400px){body.yardMode #terrainControls.brookBar .yardAction{max-width:calc(100vw - 208px);padding:0 7px;font-size:14px}}
+
+body.yardMode .invfly{z-index:26}
+.brookDeposit img{width:30px;height:30px;vertical-align:middle}
+body.yardMode .h2dock,body.yardMode .inv,body.yardMode .h2v,body.yardMode .h2pop{z-index:25}
+body.yardMode .h2dock{display:grid;place-items:center}
+body.yardMode .brookCapacity{bottom:-7px}
+body.yardMode .h2dock.full .brookCapacity{background:#a4371e}
+body.yardMode #terrainControls.brookBar{right:calc(var(--h2d) + 22px + env(safe-area-inset-right));max-width:calc(100vw - var(--h2d) - 30px - env(safe-area-inset-right))}
+@media(max-width:520px){body.yardMode{--h2d:68px}}
+.brookUI .brookCue{padding:0;position:absolute;top:0;left:0;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#ffdf80;border:2px solid var(--line);box-shadow:0 3px #714724;font-size:21px}
+.brookCue img{width:29px;height:29px}
+
+.brookProgress{width:90%;height:6px;border-radius:6px;background:linear-gradient(to right,#468859 var(--done),#dfcfad var(--done));margin:1px 0 4px}
+body.yardMode #terrainControls.brookBar .yardAction.working{transform:translateY(3px);box-shadow:inset 0 2px 3px #71472466}
