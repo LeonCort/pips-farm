@@ -135,6 +135,7 @@ if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].in
 if(fit && process.argv[6]==='layout')C.location.search+='&start=home&practice=1&projection=stable&layout='+process.argv[7];
 if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
 if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
+if(fit && process.argv[6]==='tool')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot='+process.argv[7];
 if(fit && process.argv[6]==='run')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot=run';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
@@ -150,7 +151,43 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='run' ? `
+const test = fit && process.argv[6]==='tool' ? `
+const lab=window.__farmTest.terrain,y=lab.yard;
+lab.tick(.02);
+const n=y.current,kind=n.kind==='grass'?'sickle':n.tool;
+
+assert.equal(n.kind,'${({wood:'oak',stone:'boulder',cut:'grass',gather:'twig'})[process.argv[7]]}');
+assert(n.near);
+const before=y.rules.left(n),tool=TOOL[kind];
+y.act();
+let frames=0,landed=false;
+for(let i=0;i<90;i++){
+ lab.tick(1/60);
+ if(tool?.visible)frames++;
+ if(!landed && y.rules.left(n)<before){
+   landed=true;
+   if(tool){
+     assert(tool.visible);
+     tool.updateWorldMatrix(true,false);
+     const tip=tool.localToWorld(new T.Vector3(0,kind==='axe'?-.84:kind==='pick'?-.884:-.9,kind==='axe'?.21:kind==='pick'?.266:.15));
+     const height=tip.y-n.obj.position.y;
+     assert(Math.hypot(tip.x-n.x,tip.z-n.z)<.24 && height>0 && height<.85,'missed '+kind+' '+tip.toArray());
+     console.log(kind,'impact height',height);
+   }
+ }
+}
+assert(landed && (!tool||frames>30&&!tool.visible));
+assert.equal(y.rules.left(n),before-1);
+if(kind==='axe'||kind==='pick'){
+ y.hold(true);
+ for(let i=0;i<42;i++){
+   lab.tick(1/30);
+   if(i>3)assert(tool.visible,'held stroke lost its tool '+i);
+ }
+ y.hold(false);
+}
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+` : fit && process.argv[6]==='run' ? `
 const lab=window.__farmTest.terrain;
 let left=100,north=100,fast=0,bounds=0;
 for(let i=0;i<340;i++){

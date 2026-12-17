@@ -454,7 +454,7 @@ function strideStep(dt, moving, carrying=false, building=false) {
     // Give tools, beds, rides and the rain suit the undeformed bind pose.
     r.active = false;
     r.speed=r.bank=r.carry=0;
-    pb.position.x = 0;
+    pb.position.x = pb.position.z = 0;
     r.hg.position.x = r.hg.position.z = 0;
     r.hg.position.y=1.3;
     r.hg.rotation.set(0, 0, 0);
@@ -676,7 +676,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
 // Construction lives on the same skeleton as running. Keep the feet planted
 // while the knees take the impact. The lead shoulder carries the tool, the
 // opposite hand steadies the work or cups the remaining seeds.
-function strideWork(r,b,u,mallet,lead){
+function strideWork(r,b,u,mallet,lead,pick){
   const kind=b.gesture,seed=kind==='seed',water=kind==='water',dig=kind==='dig';
   const welcome=kind==='welcome',reach=seed||water||kind==='cloth'||welcome;
   const enter=p2S(0,.14,u),exit=1-p2S(.86,1,u),weight=enter*exit;
@@ -719,15 +719,90 @@ function strideWork(r,b,u,mallet,lead){
       const angle=.21+weight*(-1.32-(dig?1.64:1.04)*wind+.37*force);
       l.g.rotation.x=angle;
       l.bend(joint,0,0);
-      if(!dig){
-        mallet.visible=weight>.04;
-        mallet.position.set(-.054,.192*(1-Math.cos(joint)),-.192*Math.sin(joint));
+      const tool=dig?pick:mallet;
+      if(tool){
+        tool.visible=weight>.04;
+        if(tool.visible)strideGrip(l,tool,joint,0,0,dig?angle-.39*force:angle,0,dig?Math.PI:0,dig?.36:.326);
       }
     }else{
       const forward=driver?(seed?.58+.23*force:water?.92:.76):dig?1.1+1.12*wind:.57;
       const upper=.21-weight*(.21+forward);
       const curl=.42+side*.083+weight*(driver?.56*wind-.23*force:.44-.16*force);
       l.bend(upper,upper-curl,upper-curl+.12+.18*force);
+    }
+  }
+}
+
+// A tool's origin is the shoulder in the old rigid rig. Reconstruct the palm
+// from the same elbow and wrist lengths as strideRig, then rotate around the
+// centre of the leather wrap. All angles here are in Pip's local frame.
+const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
+function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
+  const palm=strideGripPoint.set(-l.s*.054,
+    -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
+    -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
+  tool.rotation.set(pitch,yaw,0,'YXZ');
+  tool.rotateY(blade);
+  tool.quaternion.premultiply(strideGripAxis.copy(l.g.quaternion).invert());
+  tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion).add(palm);
+  tool.visible=true;
+}
+
+// The chest starts the swing, then the elbow opens and the wrist catches up.
+// Contact uses the same normalized time as the resource, sound and chips.
+function strideGather(r,b,u,lead,tool){
+  const kind=b.gather,cut=kind==='sickle',pick=kind==='pick',hand=kind==='hand';
+  const at=b.contact,top=pick?.49:cut?.31:.4;
+  const enter=b.linked?1:p2S(0,hand?.32:.22,u),out=p2S(hand?.74:.83,1,u);
+  const w=enter*(1-out),ready=b.link?out:0,wind=p2S(0,top,u);
+  const swing=p2S(pick?.535:cut?.26:.405,at,u);
+  const drive=p2S(pick?.47:cut?.21:.33,at,u);
+  const hit=p2S(at-.08,at,u)*(1-p2S(at,at+.2,u));
+  const lift=p2S(at,at+.19,u);
+  const pull=p2S(.08,at,u)*(1-p2S(at+.02,.97,u));
+  const low=b.low,reach=hand?pull:drive*w;
+  const highRock=pick && b.n?.kind==='boulder';
+  const coil=pick?.21:.47;
+  const arc=p2S(.22,.91,u);
+  const twist=w*(hand?.19*pull:cut?1.39*arc-.74:coil*(drive*1.6-.74))-ready*coil*.74;
+  const crouch=hand?.376*pull:cut?.15*w:(pick?.072:low?.13:.085)*reach+.043*hit*w;
+  const hip=.624-crouch;
+  const lean=.022+(hand?.99*pull:cut?.44*w:(pick?.26:low?.44:.32)*reach-.13*wind*(1-drive));
+  strideBody(r,hip,lean,twist,w*(.055-.096*reach)+ready*.055,.014-.052*reach,
+    -.145+w*(hand?.53:cut?.43:.19+.14*drive)+ready*.19,twist*.34);
+  // A short weight transfer keeps the hand close to a distant pickup.
+  pb.position.z=reach*Math.min(.31,Math.max(-.12,b.distance-(hand?.47:cut?.68:1.04)));
+  r.pack.group.position.copy(r.torso.position);
+  r.pack.group.rotation.copy(r.torso.rotation);
+  for(const l of limbs){
+    if(!l.arm){
+      strideLeg(l,hip,l.s*(.042-.126*(w+ready)),0,0);
+      continue;
+    }
+    const side=-l.s,driver=l===lead;
+    l.g.rotation.z=side*(.178+ready*(driver?.08:.25)+w*(driver?(hand?-.82:.08-.31*drive):.25));
+    if(!driver){
+      const balance=.21-.55*ready-w*(.55+.45*wind-.74*drive);
+      l.bend(balance,balance-.42-.42*(w+ready),balance-.29-.47*(w+ready));
+    }else if(hand){
+      // Fold the elbow after grasping, drawing the find back to the chest.
+      const upper=.21-w*(.52+.20*pull),lower=upper-.42+w*(.31*pull-.88*lift);
+      l.bend(upper,lower,lower+.13-.25*pull);
+    }else{
+      const high=pick?-2.41:cut?-.81:-1.84;
+      const recoil=.15*Math.sin(Math.PI*lift);
+      const end=cut?-.67:pick?(highRock?-1.49:-1.14):low?-.94:-1.07;
+      const upper=.21-.68*ready+w*(-.68+(high+.47)*wind*(1-drive)+(end+.47)*drive-recoil);
+      const lower=upper-.42+w*(.21*drive-.37*wind*(1-drive));
+      const wrist=lower+.13-.16*(w+ready);
+      l.bend(upper,lower,wrist);
+      // The leading edge is +Z on the axe and both ends of the pick.
+      // Roll it under the handle on descent. A sickle cuts sideways instead.
+      const raise=cut?-.99:(pick?-2.96:-2.48);
+      const aim=cut?-.87:pick?(highRock?-1.91:-1.59):low?-1.35:-1.39;
+      const pitch=-1.05+(raise+1.05)*wind*(1-swing)+(aim+1.05)*swing-.24*recoil-.32*lift;
+      const yaw=cut?1.74*arc-.86:.43*drive-.11*wind*(1-drive);
+      if(w+ready>.035)strideGrip(l,tool,upper,lower,wrist,-1.05+(pitch+1.05)*(1-out),yaw*(1-out),cut?Math.PI/2:Math.PI);
     }
   }
 }

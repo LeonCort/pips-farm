@@ -892,7 +892,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261217210951">
+<meta name="app-ver" content="20261217212635">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -6317,7 +6317,7 @@ function strideStep(dt, moving, carrying=false, building=false) {
     // Give tools, beds, rides and the rain suit the undeformed bind pose.
     r.active = false;
     r.speed=r.bank=r.carry=0;
-    pb.position.x = 0;
+    pb.position.x = pb.position.z = 0;
     r.hg.position.x = r.hg.position.z = 0;
     r.hg.position.y=1.3;
     r.hg.rotation.set(0, 0, 0);
@@ -6539,7 +6539,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
 // Construction lives on the same skeleton as running. Keep the feet planted
 // while the knees take the impact. The lead shoulder carries the tool, the
 // opposite hand steadies the work or cups the remaining seeds.
-function strideWork(r,b,u,mallet,lead){
+function strideWork(r,b,u,mallet,lead,pick){
   const kind=b.gesture,seed=kind==='seed',water=kind==='water',dig=kind==='dig';
   const welcome=kind==='welcome',reach=seed||water||kind==='cloth'||welcome;
   const enter=p2S(0,.14,u),exit=1-p2S(.86,1,u),weight=enter*exit;
@@ -6582,15 +6582,90 @@ function strideWork(r,b,u,mallet,lead){
       const angle=.21+weight*(-1.32-(dig?1.64:1.04)*wind+.37*force);
       l.g.rotation.x=angle;
       l.bend(joint,0,0);
-      if(!dig){
-        mallet.visible=weight>.04;
-        mallet.position.set(-.054,.192*(1-Math.cos(joint)),-.192*Math.sin(joint));
+      const tool=dig?pick:mallet;
+      if(tool){
+        tool.visible=weight>.04;
+        if(tool.visible)strideGrip(l,tool,joint,0,0,dig?angle-.39*force:angle,0,dig?Math.PI:0,dig?.36:.326);
       }
     }else{
       const forward=driver?(seed?.58+.23*force:water?.92:.76):dig?1.1+1.12*wind:.57;
       const upper=.21-weight*(.21+forward);
       const curl=.42+side*.083+weight*(driver?.56*wind-.23*force:.44-.16*force);
       l.bend(upper,upper-curl,upper-curl+.12+.18*force);
+    }
+  }
+}
+
+// A tool's origin is the shoulder in the old rigid rig. Reconstruct the palm
+// from the same elbow and wrist lengths as strideRig, then rotate around the
+// centre of the leather wrap. All angles here are in Pip's local frame.
+const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
+function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
+  const palm=strideGripPoint.set(-l.s*.054,
+    -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
+    -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
+  tool.rotation.set(pitch,yaw,0,'YXZ');
+  tool.rotateY(blade);
+  tool.quaternion.premultiply(strideGripAxis.copy(l.g.quaternion).invert());
+  tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion).add(palm);
+  tool.visible=true;
+}
+
+// The chest starts the swing, then the elbow opens and the wrist catches up.
+// Contact uses the same normalized time as the resource, sound and chips.
+function strideGather(r,b,u,lead,tool){
+  const kind=b.gather,cut=kind==='sickle',pick=kind==='pick',hand=kind==='hand';
+  const at=b.contact,top=pick?.49:cut?.31:.4;
+  const enter=b.linked?1:p2S(0,hand?.32:.22,u),out=p2S(hand?.74:.83,1,u);
+  const w=enter*(1-out),ready=b.link?out:0,wind=p2S(0,top,u);
+  const swing=p2S(pick?.535:cut?.26:.405,at,u);
+  const drive=p2S(pick?.47:cut?.21:.33,at,u);
+  const hit=p2S(at-.08,at,u)*(1-p2S(at,at+.2,u));
+  const lift=p2S(at,at+.19,u);
+  const pull=p2S(.08,at,u)*(1-p2S(at+.02,.97,u));
+  const low=b.low,reach=hand?pull:drive*w;
+  const highRock=pick && b.n?.kind==='boulder';
+  const coil=pick?.21:.47;
+  const arc=p2S(.22,.91,u);
+  const twist=w*(hand?.19*pull:cut?1.39*arc-.74:coil*(drive*1.6-.74))-ready*coil*.74;
+  const crouch=hand?.376*pull:cut?.15*w:(pick?.072:low?.13:.085)*reach+.043*hit*w;
+  const hip=.624-crouch;
+  const lean=.022+(hand?.99*pull:cut?.44*w:(pick?.26:low?.44:.32)*reach-.13*wind*(1-drive));
+  strideBody(r,hip,lean,twist,w*(.055-.096*reach)+ready*.055,.014-.052*reach,
+    -.145+w*(hand?.53:cut?.43:.19+.14*drive)+ready*.19,twist*.34);
+  // A short weight transfer keeps the hand close to a distant pickup.
+  pb.position.z=reach*Math.min(.31,Math.max(-.12,b.distance-(hand?.47:cut?.68:1.04)));
+  r.pack.group.position.copy(r.torso.position);
+  r.pack.group.rotation.copy(r.torso.rotation);
+  for(const l of limbs){
+    if(!l.arm){
+      strideLeg(l,hip,l.s*(.042-.126*(w+ready)),0,0);
+      continue;
+    }
+    const side=-l.s,driver=l===lead;
+    l.g.rotation.z=side*(.178+ready*(driver?.08:.25)+w*(driver?(hand?-.82:.08-.31*drive):.25));
+    if(!driver){
+      const balance=.21-.55*ready-w*(.55+.45*wind-.74*drive);
+      l.bend(balance,balance-.42-.42*(w+ready),balance-.29-.47*(w+ready));
+    }else if(hand){
+      // Fold the elbow after grasping, drawing the find back to the chest.
+      const upper=.21-w*(.52+.20*pull),lower=upper-.42+w*(.31*pull-.88*lift);
+      l.bend(upper,lower,lower+.13-.25*pull);
+    }else{
+      const high=pick?-2.41:cut?-.81:-1.84;
+      const recoil=.15*Math.sin(Math.PI*lift);
+      const end=cut?-.67:pick?(highRock?-1.49:-1.14):low?-.94:-1.07;
+      const upper=.21-.68*ready+w*(-.68+(high+.47)*wind*(1-drive)+(end+.47)*drive-recoil);
+      const lower=upper-.42+w*(.21*drive-.37*wind*(1-drive));
+      const wrist=lower+.13-.16*(w+ready);
+      l.bend(upper,lower,wrist);
+      // The leading edge is +Z on the axe and both ends of the pick.
+      // Roll it under the handle on descent. A sickle cuts sideways instead.
+      const raise=cut?-.99:(pick?-2.96:-2.48);
+      const aim=cut?-.87:pick?(highRock?-1.91:-1.59):low?-1.35:-1.39;
+      const pitch=-1.05+(raise+1.05)*wind*(1-swing)+(aim+1.05)*swing-.24*recoil-.32*lift;
+      const yaw=cut?1.74*arc-.86:.43*drive-.11*wind*(1-drive);
+      if(w+ready>.035)strideGrip(l,tool,upper,lower,wrist,-1.05+(pitch+1.05)*(1-out),yaw*(1-out),cut?Math.PI/2:Math.PI);
     }
   }
 }
@@ -28111,11 +28186,13 @@ function brookCamp(scene,m,blocks,control,bar,home){
     s.crate={site:j.i,placed:true};
     s.work=s.stage===7?2:params.get('spot')==='seeds'?13:0;
   }
-  const woodTest=!key && s.storage && params.get('spot')==='wood' && nodes.find(n=>n.kind==='oak'&&n.x===39.8);
-  if(woodTest){
-    s.pack.wood=rules.limit()-1;
-    for(const n of nodes)if(n!==woodTest && Math.hypot(n.x-woodTest.x,n.z-woodTest.z)<1.9)s.hits[n.id]=n.hits;
-    s.hits[woodTest.id]=0;
+  const demoKind=({wood:'oak',stone:'boulder',gather:'twig',cut:'grass'})[params.get('spot')];
+  const gatherSample=!key && s.storage && demoKind && nodes.find(n=>n.kind===demoKind &&
+    (demoKind==='oak'?n.x===39.8:demoKind==='boulder'?n.x===40.68:n.site===-1 && n.cover===undefined));
+  if(gatherSample){
+    if(demoKind==='oak')s.pack.wood=rules.limit()-1;
+    for(const n of nodes)if(n!==gatherSample && Math.hypot(n.x-gatherSample.x,n.z-gatherSample.z)<2.95)s.hits[n.id]=n.hits;
+    s.hits[gatherSample.id]=0;
   }
   if(s.storage && rules.load()>=rules.limit())rules.doWork('deposit');
   const {craft,stones,sapling,wood,stump,v}=brookResourceKit();
@@ -29017,6 +29094,14 @@ function brookCamp(scene,m,blocks,control,bar,home){
     held=false;
     m.walkToCampMark?.(current.x,current.z);
   }
+  function gatherPose(b){
+    if(reduced || stridePrevious || !PIP2.refs?.p2Style)return;
+    const n=b.n;
+    b.gather=b.pickup?'hand':n.kind==='grass'||n.job==='grain'?'sickle':n.tool||'hand';
+    b.low=!n.tree || !!rules.pile(n);
+    b.distance=distance(n);
+    b.contact=b.gather==='hand'||b.gather==='sickle'?.60:.72;
+  }
   function act(choice){
     if(visit || dawn || fall || reveal || planning) return;
     if(busy){
@@ -29036,7 +29121,8 @@ function brookCamp(scene,m,blocks,control,bar,home){
     pip.rotation.y=Math.atan2(face.x-p.x,face.z-p.z);
     if(n.job && n.duration && n.job!=='harvest'){
       busy={n,time:0,hit:false,start:s.energy,spend:n.effort};
-      if(n.arrival && !reduced)busy.gesture='welcome';
+      if(['salvage','collect','grain','egg','honey'].includes(n.job))gatherPose(busy);
+      else if(n.arrival && !reduced)busy.gesture='welcome';
       else if(!stridePrevious && !reduced && (n.job==='build'||n.job==='construct')){
         busy.gesture=/Så$|Plantera/.test(n.label)?'seed':/Vattna/.test(n.label)?'water':
           /duk|Rulla ut|Spänn|Inred|Måla|Tänd|Flytta in/.test(n.label)?'cloth':
@@ -29045,9 +29131,10 @@ function brookCamp(scene,m,blocks,control,bar,home){
       return;
     }
     if(n.job && n.job!=='harvest'){held=false;perform(n.job,n);return;}
-    if(n.job==='harvest'){held=false;busy={n,time:0,hit:false,start:s.energy,spend:1};return;}
+    if(n.job==='harvest'){held=false;busy={n,time:0,hit:false,start:s.energy,spend:1};gatherPose(busy);return;}
     busy={n,time:0,hit:false,start:s.energy,spend:cost(n),
       pickup:rules.loose(n),duration:rules.loose(n)?.44:rules.pile(n)?.78:n.duration};
+    gatherPose(busy);
   }
   // Keep the original kind of work under one finger. Never carry a hold
   // into a purchase, sale, new project, or a walk to another site.
@@ -29134,7 +29221,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
       chips.position.y=at(chips.position.x,chips.position.z)+.25+.49*Math.sin(u*Math.PI);
       chips.scale.setScalar(.3+u);chips.rotation.y=u*1.73;chips.visible=spray>0;
     }
-    let follow;
+    let follow,link;
     if(busy){
       const b=busy,n=b.n,duration=b.duration||n.duration;
       b.time+=dt;
@@ -29143,12 +29230,23 @@ function brookCamp(scene,m,blocks,control,bar,home){
       const building=!reduced && (n.job==='build'||n.job==='construct');
       const hand=b.pickup||n.tool==='hand',pick=n.tool==='pick';
       {
-        if(n.arrival && !reduced){
+        if(b.gather && PIP2.refs?.active && arm && !moving){
+          // Keep the tool in hand between consecutive hits on the same target.
+          if(u>=.81 && b.link==null)b.link=!!(held && current===n && !n.job &&
+            (b.gather==='axe'||b.gather==='pick') && eligible(n) && !rules.loose(n) && !fall && s.energy>=cost(n));
+          strideGather(PIP2.refs,b,u,arm,TOOL[b.gather]);
+          if(n.kind==='grass' && !b.hit)n.obj.scale.y=n.base*(1-.83*smooth(.28,b.contact,u));
+          if(n.obj?.visible && n!==fall){
+            const after=Math.max(0,(u-b.contact)/(1-b.contact));
+            n.obj.rotation.z=(hand?.038:.084)*Math.sin(Math.PI*after)*(1-after);
+          }
+        }else if(n.arrival && !reduced){
           if(PIP2.refs?.active && !moving)strideWork(PIP2.refs,b,u,mallet,arm);
         }else if(b.gesture && PIP2.refs?.active && arm && !moving){
-          strideWork(PIP2.refs,b,u,mallet,arm);
-          if(b.gesture==='dig')TOOL.pick.visible=u>.025 && u<.96;
+          strideWork(PIP2.refs,b,u,mallet,arm,TOOL.pick);
         }else if(!reduced){
+          const fallback=n.kind==='grass'?TOOL.sickle:!hand&&TOOL[n.tool];
+          if(fallback){fallback.position.set(0,.12,0);fallback.rotation.set(0,0,0);}
           const cycle=b.tail?1+(u-.36)/.64*b.beats:u/.36;
           const wave=building?Math.sqrt(Math.sin(u*Math.PI))*(.66+.34*Math.cos(cycle*2*Math.PI)):Math.sin(u*Math.PI);
           const motion=hand?{a:-1.22*wave,lean:.48*wave}:pick?toolHeavy(u,3,1):toolChop(u,2.95,1);
@@ -29161,18 +29259,21 @@ function brookCamp(scene,m,blocks,control,bar,home){
           pb.rotation.x=motion.lean;pb.position.y+=hand?-.17*wave:motion.hop||0;
           if(n.obj?.visible && n!==fall) n.obj.rotation.z=u>.7?.09*Math.sin((u-.7)*Math.PI/.3):0;
         }
-        if(!b.hit && u>=(building?.36:hand?.6:.72)){
+        if(!b.hit && u>=(b.contact??(building?.36:hand?.6:.72))){
           b.hit=true;b.impact=b.time;perform(n.job||'clear',n);
           if(b.tail){b.tail=Math.max(duration*.64,b.tail);b.progress=.36;}
         }
-        if(u===1 && !placing.length && (!b.tail || b.time>b.impact)){b.sprout?.();b.celebrate?.();if(n.obj && n!==fall)n.obj.rotation.z=0;follow=b.follow;busy=null;}
+        if(u===1 && !placing.length && (!b.tail || b.time>b.impact)){b.sprout?.();b.celebrate?.();if(n.obj && n!==fall)n.obj.rotation.z=0;follow=b.follow;if(b.link)link=n;busy=null;}
       }
     }
     action.classList.toggle('working',!!busy);
     setTime();seek();
     if(follow && follow===current && !wide && follow.near)act();
     if(held && (wide||moving||dawn||reveal||!busy && (held!==repeatGroup(current)||current?.price>0)))held=false;
-    if(held && !busy && !fall)act();
+    if(held && !busy && !fall){
+      act();
+      if(link && busy?.n===link)busy.linked=true;
+    }
     const a=reduced?0:t;
     star.rotation.y=a*2.7;
     star.position.y=marker.position.y+(current?.tree&&!rules.pile(current)?3.9:current?.job?1.53:1)+.09*Math.sin(a*3);
@@ -29182,7 +29283,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   sync();draw();seek();
   if(!key && params.get('spot')==='hatch' && nextStroke?.arrival)home(nextStroke.x+.48,nextStroke.z+.16);
   else if(sample)home(nextStroke.x+1.29,nextStroke.z+(s.stage===7?-.65:.6));
-  else if(woodTest)home(woodTest.x,woodTest.z+1.18);
+  else if(gatherSample)home(gatherSample.x+.78,gatherSample.z+(gatherSample.tool==='hand'?.28:.78));
   else if(!key && params.get('spot')==='village' && s.storage){
     const door=trade.village.homes[3];
     if(door)home(door.x,door.z);
@@ -29194,7 +29295,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   else if(!key && params.has('garden'))home(35,-6.5);
   else if(!key && params.has('dock'))home(28.5,8.4);
   return {tufts,dogTarget,mallet,flock:expansion.flock,get carrying(){return !!s.crate && !s.crate.placed;},
-    get building(){return !!busy?.gesture;},get outingGoal(){return outingGoal;},get delivery(){return delivery;},fatigue,placing,bed,exit,roomKey,roomFrame,get visit(){return visit;},ui,saveSettings,village:trade.village,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+    get building(){return !!(busy?.gesture||busy?.gather);},get outingGoal(){return outingGoal;},get delivery(){return delivery;},fatigue,placing,bed,exit,roomKey,roomFrame,get visit(){return visit;},ui,saveSettings,village:trade.village,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.

@@ -141,6 +141,52 @@ for(const fps of [24,60]){
   assert(runRig.speed<.001 && Math.abs(runRig.bank)<.001);
   assert(Math.abs(runRig.torso.rotation.x-.022)<.001);
 }
+// Use the original hand vertices to check the moving grip in arm space.
+const lead=hands.find(l=>l.g.position.x<0),verts=lead.g.children[0].geometry.attributes.position;
+lead.bend(0,0,0);
+const region=[];
+for(let i=0;i<verts.count;i++)if(verts.getY(i)<-.368)region.push(i);
+assert(region.length>10);
+const point=new T.Vector3(),center=new T.Vector3(),grip=new T.Vector3();
+function handCenter(){
+  center.set(0,0,0);
+  for(const i of region)center.add(point.fromBufferAttribute(verts,i));
+  center.divideScalar(region.length);
+  return center;
+}
+function checkGrip(tool,handle){
+  handCenter();
+  grip.set(0,-handle*tool.scale.y,0).applyQuaternion(tool.quaternion).add(tool.position);
+  assert(grip.distanceTo(center)<.043,'handle misses palm '+grip.distanceTo(center));
+}
+for(const material of ['hand','axe','pick','sickle','boulder','log']){
+  const gather=material==='boulder'?'pick':material==='log'?'axe':material;
+  const tool=new T.Group();tool.scale.setScalar(1.35);lead.g.add(tool);
+  const b={gather,n:{kind:material},contact:gather==='sickle'||gather==='hand'?.6:.72,low:material!=='axe',distance:gather==='sickle'||gather==='hand'?.83:1.10};
+  for(let i=0;i<=100;i++){
+    tool.visible=false;
+    env.strideStep(.01,false,false,true);
+    env.strideGather(runRig,b,i/100,lead,tool);
+    if(tool.visible)checkGrip(tool,.36);
+    if(i===b.contact*100){
+      assert.equal(tool.visible,gather!=='hand');
+      tool.updateWorldMatrix(true,false);
+      const tip=tool.localToWorld(new T.Vector3(0,gather==='axe'?-.84:gather==='pick'?-.884:-.9,gather==='axe'?.21:gather==='pick'?.266:.15));
+      const contact=gather==='hand'?handCenter().clone().applyMatrix4(lead.g.matrixWorld):tip;
+      const height={hand:.13,axe:.27,pick:.35,sickle:.07,boulder:.65,log:.16}[material];
+      assert(Math.abs(contact.x)<.125 && Math.abs(contact.y-height)<.07 &&
+        Math.abs(contact.z-b.distance)<.19,material+' misses target '+contact.toArray());
+    }
+  }
+  assert(!tool.visible);
+  if(gather==='axe'||gather==='pick'){
+    env.strideGather(runRig,{...b,link:true},1,lead,tool);
+    const grip=tool.position.clone(),orientation=tool.quaternion.clone();
+    env.strideGather(runRig,{...b,linked:true},0,lead,tool);
+    assert(tool.visible && grip.distanceTo(tool.position)<.001 && orientation.angleTo(tool.quaternion)<.001);
+  }
+  lead.g.remove(tool);
+}
 const mallet=new T.Group();
 for(const gesture of ['hammer','seed','dig','water','cloth']){
   const b={gesture,impact:1,period:.54,beats:4};
@@ -151,6 +197,7 @@ for(const gesture of ['hammer','seed','dig','water','cloth']){
     env.strideStep(1/60,false,false,true);
     env.strideWork(runRig,b,u,mallet,hands[0]);
     assert(Number.isFinite(runRig.torso.rotation.x));
+    if(mallet.visible)checkGrip(mallet,.326);
     if(i===60)assert.deepEqual(mallet.visible,gesture==='hammer');
   }
   for(const l of env.limbs)assert(l.g.children[0].geometry.attributes.position.array.every(Number.isFinite));
