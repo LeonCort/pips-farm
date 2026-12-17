@@ -2,7 +2,7 @@
 // river prototypes in one walk without introducing campaign state.
 function terrainDiscovery(world=null){
   const m=terrainTerraces(true,world),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
-  const {dress,travel,tick,field}=m;
+  const {dress,travel,tick,field}=m,brook=world && world.brook;
   // Share crossing approaches with the walking tour. Both directions must
   // enter a bridge at an end and stay inside the same movement guards.
   const westFord=[[-5,5.25],[-5,.18]], caveBridge=[[0,5.25],[0,.24]];
@@ -16,22 +16,34 @@ function terrainDiscovery(world=null){
     m.crossings=[westFord,caveBridge,world.eastBridge,world.eastFord];
     const approach=world.trail.map(([x,z])=>new T.Vector3(x,0,z));
     const east=world.east.map(([x,z])=>new T.Vector3(x,0,z));
-    m.points=[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
+    m.points=brook?approach:[...approach,...m.points.slice(1),...approach.slice(5).reverse(),...east];
   }
-  m.locked=world?[caveBridge,world.eastBridge]:[caveBridge];
+  m.locked=brook?.mill?[caveBridge]:world?[caveBridge,world.eastBridge]:[caveBridge];
   // The summit and lower passage can have identical XZ. Assign heights
   // from the authored route before deduplicating, never infer from XZ.
   const outdoor=[...trail,...(world?[...world.trail,...world.east]:[])];
+  // Landings on both sides let tap-to-walk approach a ford from dry land.
+  for(const [x,z,across,length] of world?.crossings||[]){
+    for(const d of [-(length||4),0,length||4])outdoor.push([x+(across?d:0),z+(across?0:d)]);
+  }
+  if(brook) for(const line of brook.links) outdoor.push(...line);
   const landings=outdoor.map(([x,z])=>[x,z,field.at(x,z)]);
   for(const [x,z] of passage) landings.push([x,z,m.passage(x,z)?m.floor(x,z):field.at(x,z)]);
   m.anchors=[...new Map(landings.map(a=>[a.join(','),a])).values()];
   m.discovery=true;
   const east=(x,z)=>world && Math.abs(x-world.mid)<=2.7 && Math.abs(z-28)<=bridge.rail;
-  m.onDeck=(x,z)=>m.deck.visible && (east(x,z) || Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail);
-  m.deckY=(z,x)=>east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
+  const pier=(x,z)=>world?.yard?.dock?.length>0 && Math.abs(x-28.5)<.84 && z>=9.3 && z<=9.55+world.yard.dock.length;
+  m.onDeck=(x,z)=>pier(x,z) || (brook && brook.deck(x,z)) || (m.eastDeck?.visible && east(x,z)) || m.deck.visible && Math.abs(z-mid)<=half && Math.abs(x)<=bridge.rail;
+  m.deckY=(z,x)=>pier(x,z)?2.29:brook && Math.abs(z-brook.cz)<=brook.half+.2?brook.height(z):east(x,z)?bridge.height((x-world.mid)*bridge.end/2.7):bridge.height((z-mid)*bridge.end/half);
   m.travel=(v,x,z)=>{
+    if(pier(x,z))return 2.29;
+    if(world?.tide && m.edge(x,z)>-1.48) return world.tide.step(x,z);
     const from=m.onDeck(v.x,v.z);
-    if(world && m.deck.visible && Math.abs(x-world.mid)<2.7){
+    if(brook && Math.abs(z-brook.cz)<=brook.half){
+      if(brook.deck(x,z)) return from || Math.abs(v.z-brook.cz)>=brook.half?brook.height(z):NaN;
+      if(Math.abs(x-brook.cx)<1.32) return NaN;
+    }
+    if(world && m.eastDeck.visible && Math.abs(x-world.mid)<2.7){
       if(east(x,z)) return from || Math.abs(v.x-world.mid)>=2.7?m.deckY(z,x):NaN;
       if(Math.abs(z-28)<1.29) return NaN;
     }
@@ -60,12 +72,14 @@ function terrainDiscovery(world=null){
       piece(new T.CylinderGeometry(.123,.123,.14,8).translate(x,2.73,z),'#dc432b','cloth');
     }
     for(const [x,z,k] of [[-4.3,10.4,1.15],[3.5,10.5,1.04],[-7.6,6.9,1.16],[-6.9,-8.4,1.3],world?[6.9,-12,1.2]:[7.3,-7,1.5],[-3.4,-10.7,1.12]]){
+      if(brook && z>9) continue;
       if(world && (m.headwater(x,z) || world.village && world.village.inside(x,z,1.7))) continue;
       const tree=propTree(z>9 && !world?'palm':z<0?'pine':'tree',Math.round(441+z*12+x),1);
       tree.scale.setScalar(k);place(tree,x,z,.51);
     }
     // Framing only. The ridge lies beyond the coast and has no collision.
-    for(let i=0;i<8;i++){
+    // The full island has its own north ridge in this space.
+    if(!world?.large) for(let i=0;i<8;i++){
       // Taper the eastern end beyond the northwest beach. The last cone
       // used to fill the corner of the play camera with a dark stone face.
       const end=world?smooth(4,7,i):0;
@@ -104,7 +118,7 @@ function terrainDiscovery(world=null){
       }
       ray.at(hi,hit);
       hit.y=m.support.visible(p,hit.x,hit.z);
-      return m.edge(hit.x,hit.z)<-.4?hit:null;
+      return m.edge(hit.x,hit.z)<-.4 || world?.tide && Number.isFinite(world.tide.step(hit.x,hit.z))?hit:null;
     }
     return null;
   };

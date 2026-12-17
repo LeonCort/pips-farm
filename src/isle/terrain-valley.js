@@ -158,18 +158,7 @@ function terrainValley(params){
       const pearl=new T.Mesh(new T.OctahedronGeometry(.2),islandTint('gemstone',{color:'#ffc13a',emissive:0x9a4105}));
       pearl.position.set(x,lakeY+.26,z);scene.add(pearl);pearls.push(pearl);
     }
-    const rings=[.46,.39].map(r=>{
-      const g=new T.TorusGeometry(r,.135,9,32).rotateX(-Math.PI/2);
-      const pos=g.attributes.position,colors=[],c=new T.Color();
-      for(let j=0;j<pos.count;j++){
-        const a=Math.atan2(pos.getZ(j),pos.getX(j));
-        c.set(Math.cos(4*a)>.66?'#fff5ce':'#ff6826');
-        colors.push(c.r,c.g,c.b);
-      }
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      const ring=new T.Mesh(g,islandTint('cloth',{vertexColors:true}));
-      ring.visible=false;scene.add(ring);return ring;
-    });
+    const rings=terrainSwimRings(scene);
     function tick(p,q,cam,t,dt){
       chamber.tick(p,dt);
       high.reveal(local.copy(p).setX(p.x-cx),cam,dt);
@@ -201,4 +190,20 @@ function terrainValley(params){
   }
   const valley={cave,sea,spawn,travel,above,inside,radius,blocked,dress,build,toggle,cx,span,lakeY};
   return {...basin,points,distance,valley,ledge,face:blocked};
+}
+
+// Both water studies use the same visible swimming gear.
+function terrainSwimRings(scene){
+  return [.46,.39].map(r=>{
+    const g=new T.TorusGeometry(r,.135,9,32).rotateX(-Math.PI/2);
+    const pos=g.attributes.position,colors=[],c=new T.Color();
+    for(let j=0;j<pos.count;j++){
+      const a=Math.atan2(pos.getZ(j),pos.getX(j));
+      c.set(Math.cos(4*a)>.66?'#fff5ce':'#ff6826');
+      colors.push(c.r,c.g,c.b);
+    }
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    const ring=new T.Mesh(g,islandTint('cloth',{vertexColors:true}));
+    ring.visible=false;scene.add(ring);return ring;
+  });
 }

@@ -42,7 +42,7 @@ sky.material = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: 
       gl_FragColor = vec4(col, 1.0);
     }` });
 // Cache the installed cloud shader, after it replaces the initial gradient.
-const skyFrag = sky.material.fragmentShader;
+let skyFrag = sky.material.fragmentShader;
 const SKY_COVER = { clear: 0.3, windy: 0.45, rain: 0.85, heavy: 0.97, mist: 0.75, snow: 0.85 }, SEASON_COVER = { spring: 0.08, summer: -0.08, autumn: 0.15, winter: 0.12 };
 let skyCover = 0.35;
 const _sk = new T.Vector3();
@@ -82,6 +82,7 @@ function skyFrame(dt) {
 }
 function skyDomeFrame(dt,sky,SKYU,sun,direction,nightAmt,time) {
   skyHorizon(sky, SKYU);
+  if(SKYU.uSkyWeather){const f=dayFrac();SKYU.uSkyWeather.value.set(rainAmt,snowAmt,1-smooth(.012,.103,Math.min(f,1-f,Math.abs(f-.62))));}
   const k = state.wx && state.wx.k, want = clamp((SKY_COVER[k] == null ? 0.35 : SKY_COVER[k]) + (SEASON_COVER[season] || 0), 0.1, 1);
   skyCover += (want - skyCover) * Math.min(1, dt * 0.15); SKYU.uCover.value = skyCover;
   const w = 0.012 + 0.05 * (typeof windAmt === 'number' ? windAmt : 0), ang = typeof wxAng === 'number' ? wxAng : 0;

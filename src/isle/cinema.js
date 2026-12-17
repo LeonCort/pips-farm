@@ -1,3 +1,12 @@
+// The camera bends the island. Sun depth and receiver coordinates stay in terrain space.
+const islandStableSun=terrainMode==='northwest' && new URLSearchParams(location.search).get('projection')==='stable';
+if(islandStableSun){
+  const chunks=T.ShaderChunk,depth=T.ShaderLib.depth;
+  depth.vertexShader=depth.vertexShader.replace('#include <project_vertex>',CURVE.flatProjection);
+  chunks.shadowmap_vertex=chunks.shadowmap_vertex.replace('shadowWorldPosition = worldPosition + vec4( shadowWorldNormal * directionalLightShadows','shadowWorldPosition = vec4( cwP, 1.0 ) + vec4( shadowWorldNormal * directionalLightShadows');
+  const lookup=/getShadow\( directionalShadowMap\[ i \][^;]*?vDirectionalShadowCoord\[ i \] \)/;
+  chunks.lights_fragment_begin=chunks.lights_fragment_begin.replace(lookup,'mix( $&, 1.0, smoothstep(0.9,1.0,max(abs(vDirectionalShadowCoord[ i ].x*2.0-1.0),abs(vDirectionalShadowCoord[ i ].y*2.0-1.0))) )');
+}
 // One render index per surface. Editable campaign triangles keep their live
 // attributes and height envelope. Fixed terrain can use tighter bounds and
 // indexed material groups. Neither path changes the raycast or simulation mesh.
@@ -43,7 +52,9 @@ function islandTiles(source, fixed=false, yOffset=0) {
       // The farthest vertex bounds the drop. The nearest point bounds the crest.
       a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
       c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const seen=frustum.intersectsBox(b.box) || !!(shadow && shadow.intersectsBox(b.box));
+      const visible=frustum.intersectsBox(b.box);
+      if(islandStableSun && shadow){a.y=b.bottom;c.y=b.top;}
+      const seen=visible || !!(shadow && shadow.intersectsBox(b.box));
       if(seen!==b.seen){b.seen=seen;changed=true;}
     }
     if(changed){
