@@ -829,7 +829,7 @@ function storeStep2(dt) {
 /* ---- the counter at the top: how many of each Pip has (crate and backpack together), pictures and numbers ---- */
 let invDirty = true, invLast = '';
 const INV = {};
-function invBuild() {
+function invBuild(main=KINDS.concat(['coin']), finds=FINDS) {
   if (INV.el) return;
   const el = document.createElement('div'); el.className = 'inv'; el.setAttribute('role', 'status'); el.setAttribute('aria-label', 'What Pip has');
   const st = document.createElement('style');
@@ -841,24 +841,36 @@ function invBuild() {
     + '.invfly{position:fixed;left:0;top:0;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;z-index:6;will-change:transform;filter:drop-shadow(0 3px 0 rgba(34,48,60,.25))}.inv.invf{top:calc(max(12px,env(safe-area-inset-top,0px)) + 64px);left:calc(max(16px,env(safe-area-inset-left,0px)) + 204px);gap:6px}.inv.invf .it{padding:2px 10px 2px 4px;border-width:2.5px}.inv.invf img{width:30px;height:30px}.inv.invf b{font-size:21px}'
     + '@media (max-width:520px){.inv.invf{top:calc(max(12px,env(safe-area-inset-top,0px)) + 51px);left:calc(max(16px,env(safe-area-inset-left,0px)) + 158px);gap:3px}.inv.invf img{width:22px;height:22px}.inv.invf b{font-size:16px}.inv.invf .it{padding:1px 6px 1px 2px}.inv img{width:30px;height:30px}.inv b{font-size:22px}.inv .it{padding:3px 10px 3px 4px}}';
   document.head.appendChild(st);
-  KINDS.concat(['coin']).forEach((t) => { const c = document.createElement('canvas'); c.width = c.height = 64; isleIcon(c.getContext('2d'), t, 32, 32, 1.25);
-    const it = document.createElement('div'); it.className = 'it'; INV['p' + t] = it; const img = document.createElement('img'); img.alt = ''; img.src = c.toDataURL(); INV['i' + t] = img.src; INV['m' + t] = img; const b = document.createElement('b'); b.textContent = '0';
-    it.appendChild(img); it.appendChild(b); el.appendChild(it); INV[t] = b; });
+  function row(parent,items,hidden){
+    for(const t of items){
+      const c=document.createElement('canvas');c.width=c.height=64;
+      isleIcon(c.getContext('2d'),t,32,32,1.25);
+      const it=document.createElement('div'),img=document.createElement('img'),b=document.createElement('b');
+      it.className='it';if(hidden)it.style.display='none';
+      img.alt='';img.src=c.toDataURL();b.textContent='0';
+      it.appendChild(img);it.appendChild(b);parent.appendChild(it);
+      INV['p'+t]=it;INV['i'+t]=img.src;INV['m'+t]=img;INV[t]=b;
+    }
+  }
+  row(el,main,false);
   document.body.appendChild(el); INV.el = el;
   /* the special finds (honey, copper, ...) in a smaller row beside the energy bar: each shows once Pip has had one */
   const fd = document.createElement('div'); fd.className = 'inv invf'; fd.setAttribute('role', 'status'); fd.setAttribute('aria-label', 'Special finds');
-  FINDS.forEach((t) => { const c = document.createElement('canvas'); c.width = c.height = 64; isleIcon(c.getContext('2d'), t, 32, 32, 1.25);
-    const it = document.createElement('div'); it.className = 'it'; it.style.display = 'none'; INV['p' + t] = it; const img = document.createElement('img'); img.alt = ''; img.src = c.toDataURL(); INV['i' + t] = img.src; const b = document.createElement('b'); b.textContent = '0';
-    it.appendChild(img); it.appendChild(b); fd.appendChild(it); INV[t] = b; });
+  row(fd,finds,true);
   document.body.appendChild(fd); INV.fd = fd;
 }
 /* a gathered piece flies from where it landed up to its counter; the counter wiggles as each one arrives (Leon) */
 const invFlies = [];
 function invFly(t, wp) {
   if (!INV.el) { state.isle.store[t] = storeN(t) + 1; return; }
+  invPickup(t,wp,()=>{state.isle.store[t]=storeN(t)+1;});
+}
+// The original game credits on arrival. Other modes can credit at impact
+// and use the exact same flight without double-counting the reward.
+function invPickup(t,wp,onLand){
   const r = canvas.getBoundingClientRect(), v = tmpV.set(wp.x, wp.y + 0.3, wp.z).project(cam);
   const el = document.createElement('img'); el.className = 'invfly'; el.alt = ''; el.src = INV['i' + t]; document.body.appendChild(el);
-  const f = { t, el, x0: r.left + (v.x + 1) / 2 * r.width, y0: r.top + (1 - v.y) / 2 * r.height, u: -invFlies.length * 0.06, D: 0.6 + Math.random() * 0.12, side: (Math.random() - 0.5) * 120 };
+  const f = { t, el, onLand, x0: r.left + (v.x + 1) / 2 * r.width, y0: r.top + (1 - v.y) / 2 * r.height, u: -invFlies.length * 0.06, D: 0.6 + Math.random() * 0.12, side: (Math.random() - 0.5) * 120 };
   el.style.transform = 'translate(' + f.x0 + 'px,' + f.y0 + 'px) scale(0.6)'; el.style.opacity = '0';
   invFlies.push(f); Snd.play('pop', { gain: 0.3, f: 480 + (storeN(t) % 8) * 40 });
 }
@@ -867,17 +879,24 @@ function invFlyStep(dt) {
     const u = Math.min(1, f.u), e = u * u * (3 - 2 * u), q = ((typeof h2FlyTo === 'function' && h2FlyTo()) || INV['m' + f.t]).getBoundingClientRect(), /* the calm HUD sends finds into the backpack while the pills are hidden (hud2.js) */ x1 = q.left + q.width / 2, y1 = q.top + q.height / 2;
     const x = f.x0 + (x1 - f.x0) * e + f.side * Math.sin(u * Math.PI) * (1 - u), y = f.y0 + (y1 - f.y0) * e - 90 * Math.sin(u * Math.PI), s = 0.6 + 0.7 * Math.sin(u * Math.PI) + 0.35 * u;
     f.el.style.opacity = String(Math.min(1, u * 6)); f.el.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + (u > 0.85 ? s * (1 - (u - 0.85) * 3) : s) + ') rotate(' + (u * 360 * (f.side > 0 ? 1 : -1)) + 'deg)';
-    if (u >= 1) { f.el.remove(); invFlies.splice(k, 1); state.isle.store[f.t] = storeN(f.t) + 1; invWig(f.t); if (typeof h2Land === 'function') h2Land(); Snd.play('tock', { gain: 0.3, f: 560 + (storeN(f.t) % 8) * 35 }); } }
+    if (u >= 1) { f.el.remove(); invFlies.splice(k, 1); f.onLand?.(); invWig(f.t); if (typeof h2Land === 'function') h2Land(); Snd.play('tock', { gain: 0.3, f: 560 + (storeN(f.t) % 8) * 35 }); } }
 }
 function invWig(t) { const it = INV['p' + t]; if (!it) return; it.classList.remove('wig'); void it.offsetWidth; it.classList.add('wig'); }
+function invCount(t,value,visible,wiggle=false){
+  if(visible!==undefined)INV['p'+t].style.display=visible?'':'none';
+  const b=INV[t];
+  if(b.textContent===String(value))return;
+  b.textContent=String(value);b.classList.remove('bump');void b.offsetWidth;b.classList.add('bump');
+  if(wiggle)invWig(t);
+}
 function invStep() {
   if (!INV.el) return;
   const K = KINDS.concat(['coin']), v = K.map((t) => storeN(t) + carry.count(t) + invFlies.filter((f) => f.t === t).length * 0), key = v.join(',') + (state.isle.store.hay != null ? 'h' : '') + (state.isle.store.crystal != null ? 'c' : '') + invFlies.map((f) => f.t[0]).join('');
   if (ENB.el && INV.fd && (INV.fdN = (INV.fdN || 0) + 1) % 30 === 1) { const r = ENB.el.getBoundingClientRect(), at = Math.round(r.right + 8); if (r.width && at !== INV.fdAt) { INV.fd.style.left = at + 'px'; INV.fdAt = at; } } /* the finds row starts where the energy bar ends */
   const fv = FINDS.map((t) => state.isle.store[t] || 0), fk = state.isle.fk || (state.isle.fk = {});
   if (key + '|' + fv.join(',') === invLast) return; invLast = key + '|' + fv.join(',');
-  FINDS.forEach((t, k) => { if (fv[k] && !fk[t]) fk[t] = 1; INV['p' + t].style.display = fk[t] ? '' : 'none'; const b = INV[t]; if (b.textContent !== String(fv[k])) { b.textContent = fv[k]; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); invWig(t); } });
-  K.forEach((t, k) => { if (VALUABLE[t]) INV['p' + t].style.display = v[k] ? '' : 'none'; else if (t === 'crystal') INV['p' + t].style.display = state.isle.store[t] != null || invFlies.some((f) => f.t === t) ? '' : 'none'; const b = INV[t]; if (b.textContent !== String(v[k])) { b.textContent = v[k]; b.classList.remove('bump'); void b.offsetWidth; b.classList.add('bump'); } });
+  FINDS.forEach((t,k)=>{if(fv[k])fk[t]=1;invCount(t,fv[k],!!fk[t],true);});
+  K.forEach((t,k)=>invCount(t,v[k],VALUABLE[t]?!!v[k]:t==='crystal'?state.isle.store[t]!=null||invFlies.some(f=>f.t===t):undefined));
 }
 
 /* ---- a health bar over the thing Pip is working on: it drains with each hit ---- */
@@ -893,11 +912,11 @@ function hpDraw(f) {
     x.beginPath(); x.roundRect(13, 13, Math.max(10, 142 * f - 8), 5, 3); x.fillStyle = 'rgba(255,255,255,0.45)'; x.fill(); }
   hpBar.tex.needsUpdate = true;
 }
-function hpShow(n) { if (hpBar.n !== n) hpBar.shown = 1; hpBar.n = n; hpBar.t = 2.2; hpBar.sp.visible = true; hpBar.goal = Math.max(0, Math.min(1, n.hp / (n.hpMax || nodeHits(n)))); }
+function hpShow(n,remaining=n.hp/(n.hpMax||nodeHits(n)),height) { hpBar.height=height; if (hpBar.n !== n) hpBar.shown = 1; hpBar.n = n; hpBar.t = 2.2; hpBar.sp.visible = true; hpBar.goal = Math.max(0, Math.min(1,remaining)); }
 function hpStep(dt) {
   const b = hpBar; if (!b.sp.visible || !b.n) return;
   b.t -= dt; b.shown += (b.goal - b.shown) * Math.min(1, dt * 10); hpDraw(b.shown);
-  b.sp.position.set(b.n.x, b.n.g.position.y + HP_H[b.n.kind] * (b.n.kind === 'tree' ? b.n.full : 1), b.n.z);
+  b.sp.position.set(b.n.x, b.height ?? b.n.g.position.y + HP_H[b.n.kind] * (b.n.kind === 'tree' ? b.n.full : 1), b.n.z);
   b.sp.material.opacity = Math.min(1, b.t * 3);
   if (b.t <= 0 || (b.n.st !== 'ready' && b.shown < 0.02 && b.t < 1.6)) { b.sp.visible = false; b.n = null; }
 }
