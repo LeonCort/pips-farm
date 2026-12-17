@@ -429,6 +429,24 @@ useAt(38,7.1,'visitor');assert.equal(s.market.coins,beforeVisit+4);
 restAtHome();assert(y.perform('harvest'));
 useAt(35,-14,'grain');useAt(32.92,-2,'soup');assert.equal(s.market.coins,beforeVisit+10);
 assert.equal(s.cooked,s.day);assert.equal(s.grain,0);
+if(r.load())assert(y.perform('deposit'));
+assert.equal(y.village.homes.length,5);
+const coins=s.market.coins,energy=s.energy;
+s.market.bag=[7,5,3,0,2];s.crop=4;s.grain=3;
+s.pack.crop=1;assert(y.perform('deposit'));
+s.pack.goods=1;s.carriedFinds[0]=1;s.pack.crop=1;
+y.ui.town.onclick();assert(y.ui.dialog.open);y.ui.toggle();
+for(const h of y.village.homes){
+  assert(h.layers[0].visible);
+  for(let tier=0;tier<2;tier++){
+    useAt(h.x,h.z,'deliver');
+    assert.equal(s.village[h.i],tier+1);
+    assert(h.layers[tier+1].visible && !h.layers[tier].visible);
+    assert(!y.village.deliver({house:h,tier}));
+  }
+}
+assert.equal(s.energy,energy);assert.equal(s.market.coins,coins+60);
+assert.equal(r.load()+s.crop+s.grain+s.market.bag.reduce((a,b)=>a+b),0);
 audit();
 console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `
