@@ -798,6 +798,7 @@ function terrainLab(asset) {
   const sx=()=>river?east[river.side]:0, sz=()=>river?south[river.side]:1;
   let {at}=meadow.field;
   const p=pip.position, pup=dog.g, q=pup.position;
+  const pupStep=!stridePrevious && !reduced && dog.kind==='dog' ? pupStride(dog,p) : null;
   scene.add(pip,pup); pup.visible=pip.visible=true;
   const goal=new T.Vector3(), focus=new T.Vector3(), dir=new T.Vector3();
   const shadows=[pip,pup].map((o,i)=>{
@@ -1615,7 +1616,8 @@ function terrainLab(asset) {
       if(visiting)goal.copy(p);
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building);
+    else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       if(yard?.ui&&!i)m.visible=pip.visible;

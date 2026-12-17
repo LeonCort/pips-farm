@@ -165,5 +165,6 @@ cottage.js
 rowan.js
 cottage-lab.js
 cottage-world.js
+pup-stride.js
 terrain-lab.js
 start.js

@@ -152,12 +152,14 @@ const src = fs
 // unlocks hidden areas directly and injects deliberately broken meshes.
 const test = fit && process.argv[6]==='run' ? `
 const lab=window.__farmTest.terrain;
-let left=100,north=100,fast=0;
+let left=100,north=100,fast=0,bounds=0;
 for(let i=0;i<340;i++){
  lab.tick(1/30);
  left=Math.min(left,pip.position.x);north=Math.min(north,pip.position.z);
  if(PIP2.refs.speed>.93)fast++;
+ if(Math.abs(dog.tail.rotation.y)>.25 && Math.abs(dog.legs[0].rotation.x-dog.legs[2].rotation.x)>.4)bounds++;
 }
+assert(bounds>15,'dog bounds on the route '+bounds);
 assert(left<26.2 && north< -8 && fast>220,'run sample '+[left,north,fast,pip.position.x,pip.position.z]);
 lab.held.add('a');lab.tick(1/30);lab.held.clear();
 for(let i=0;i<30;i++)lab.tick(1/30);
