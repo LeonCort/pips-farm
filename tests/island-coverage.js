@@ -300,6 +300,17 @@ for(const n of wildNodes){
   assert(!n.obj.children.length && !n.obj.isMesh,'No separate grass props');
   assert(wildAt(n)>200,'missing tall grass '+[n.x,n.z]);
 }
+function tentRoots(){
+  lab.patch.frame(p,p,0,false);
+  const g=lab.patch.mesh.geometry,seeds=g.attributes.aI;
+  let roots=0;
+  for(let i=0;i<g.instanceCount;i++){
+    const dx=seeds.getX(i)-29,dz=seeds.getY(i)-.5;
+    if(Math.hypot(dx-GR.L*Math.round(dx/GR.L),dz-GR.L*Math.round(dz/GR.L))<1.46)roots++;
+  }
+  return roots;
+}
+assert(tentRoots()>25,'blade roots inside the future house footprint');
 const beforeHold=grassLeft();
 y.hold(true);
 for(let i=0;i<80;i++)y.frame(.05,false,0);
@@ -358,6 +369,8 @@ for(let i=0;i<600 && r.active();i++){
   }
   assert(r.load()<=r.limit());
 }
+visit({x:27.79,z:2.6});
+assert.equal(tentRoots(),0,'no tall grass under the finished house');
 assert.equal(s.stage,8);
 assert(s.links.campWalk&&s.links.fieldWalk);
 const dayBeforeVisit=s.day,energyBeforeVisit=s.energy;

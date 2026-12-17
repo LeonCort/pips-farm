@@ -886,7 +886,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261217194116">
+<meta name="app-ver" content="20261217194315">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -19925,7 +19925,9 @@ function islandGrassSetup() {
 // instead of using the campaign's flat road and building mask.
 function islandGrassWindow(root){
   let previous, seeds, cx, cz, version, range;
-  return function updateGrass() {
+  updateGrass.invalidate=()=>{cx=undefined;};
+  return updateGrass;
+  function updateGrass() {
     if(!GR.mesh || !GR.mesh.visible) return;
     const g=GR.mesh.geometry, a=g.attributes.aI, focus=GR.u.uGFocus.value;
     const x=Math.round(focus.x*2)*.5, z=Math.round(focus.z*2)*.5;
@@ -26949,6 +26951,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     town.hidden=!s.storage||!homes.length;
     if(destination?.tier===2)destination=null;
     homes.forEach((h,i)=>{
+      flags[i].hidden=true;
       flags[i].innerHTML='<strong>'+h.name+'</strong><div>'+order(h)+'</div>';
     });
     choiceKey=null;
@@ -29850,12 +29853,18 @@ function terrainGrass(scene,meadow,layer,col) {
   // The field is immutable. Seasonal repainting invalidates colour and height together.
   const tile=terrainRefine?new Int32Array(GR.N):null;
   const cached=tile?new Float32Array(GR.N*4):null;
-  let revision=-1;
+  let revision=-1,wildVersion=-1;
   function sample(x,z,k){
     const i=Math.floor((x-f.x0)/f.step),j=Math.floor((z-f.z0)/f.step);
     if(i<0 || j<0 || i>=f.nx || j>=f.nz) return false;
     const n=i+j*stride;
-    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])) return false;
+    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])){
+      // Planned buildings exclude ordinary turf. Their uncleared grass still
+      // needs real blade roots until the sickle clears this patch.
+      if(!yard?.wild || x<16 || x>=48 || z< -16 || z>=16)return false;
+      const pixel=128*Math.floor((z+16)*4)+Math.floor((x-16)*4);
+      if(!yard.wild.image.data[pixel*4])return false;
+    }
     roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
     return true;
   }
@@ -29881,6 +29890,11 @@ function terrainGrass(scene,meadow,layer,col) {
   function frame(p,q,elapsed,hidden){
     mesh.visible=!hidden;
     if(hidden) return;
+    if(yard?.wild && wildVersion!==yard.wild.version){
+      wildVersion=yard.wild.version;
+      tile?.fill(0);
+      update.invalidate();
+    }
     if(tile && revision!==col.version){tile.fill(0);revision=col.version;}
     u.uGFocus.value.copy(p);
     u.uGH.value=.27;

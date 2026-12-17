@@ -234,6 +234,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
     town.hidden=!s.storage||!homes.length;
     if(destination?.tier===2)destination=null;
     homes.forEach((h,i)=>{
+      flags[i].hidden=true;
       flags[i].innerHTML='<strong>'+h.name+'</strong><div>'+order(h)+'</div>';
     });
     choiceKey=null;

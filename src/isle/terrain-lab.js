@@ -178,12 +178,18 @@ function terrainGrass(scene,meadow,layer,col) {
   // The field is immutable. Seasonal repainting invalidates colour and height together.
   const tile=terrainRefine?new Int32Array(GR.N):null;
   const cached=tile?new Float32Array(GR.N*4):null;
-  let revision=-1;
+  let revision=-1,wildVersion=-1;
   function sample(x,z,k){
     const i=Math.floor((x-f.x0)/f.step),j=Math.floor((z-f.z0)/f.step);
     if(i<0 || j<0 || i>=f.nx || j>=f.nz) return false;
     const n=i+j*stride;
-    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])) return false;
+    if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])){
+      // Planned buildings exclude ordinary turf. Their uncleared grass still
+      // needs real blade roots until the sickle clears this patch.
+      if(!yard?.wild || x<16 || x>=48 || z< -16 || z>=16)return false;
+      const pixel=128*Math.floor((z+16)*4)+Math.floor((x-16)*4);
+      if(!yard.wild.image.data[pixel*4])return false;
+    }
     roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
     return true;
   }
@@ -209,6 +215,11 @@ function terrainGrass(scene,meadow,layer,col) {
   function frame(p,q,elapsed,hidden){
     mesh.visible=!hidden;
     if(hidden) return;
+    if(yard?.wild && wildVersion!==yard.wild.version){
+      wildVersion=yard.wild.version;
+      tile?.fill(0);
+      update.invalidate();
+    }
     if(tile && revision!==col.version){tile.fill(0);revision=col.version;}
     u.uGFocus.value.copy(p);
     u.uGH.value=.27;
