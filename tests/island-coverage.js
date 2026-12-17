@@ -13,7 +13,9 @@ function element() {
     width: 512,
     clientWidth: 1024, clientHeight: 768,
     height: 512,
-    style: {},
+    style: {setProperty(k,v){this[k]=v;}},
+    offsetWidth: 140,offsetHeight: 54,open:false,
+    showModal(){this.open=true;},close(){this.open=false;},
     dataset: {},
     children: [],
     appendChild(i) {
@@ -91,7 +93,7 @@ const C = {
   innerWidth: 1024,
   innerHeight: 768,
   devicePixelRatio: 1,
-  location: { search: process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]+(process.argv[4]==='follow'?'&follow=1':''):process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
+  location: { search: process.argv[3]==='brook'?'?terrain=northwest&brook=1&quality='+process.argv[2]:process.argv[3]==='district'?'?terrain=northwest&village=12&quality='+process.argv[2]+(process.argv[4]==='follow'?'&follow=1':''):process.argv[3]==='house'?'?house=new&quality='+process.argv[2]+(process.argv[4]==='village'?'&open=1':'&terrain=northwest'):process.argv[3]==='cottage'?'?terrain=cottage&quality='+process.argv[2]:process.argv[3]==='northwest'?'?terrain=northwest&start=beach&quality='+process.argv[2]:process.argv[3]==='discovery'?'?terrain=discovery&quality='+process.argv[2]:process.argv[3]==='reach'?'?terrain=reach&quality='+process.argv[2]:process.argv[3]==='rises'?'?terrain=compare&rise=1&quality='+process.argv[2]:process.argv[3]==='terraces'?'?terrain=terraces&quality='+process.argv[2]:process.argv[3]==='compare'?'?terrain=compare&quality='+process.argv[2]:process.argv[3]==='valley'?'?terrain=valley&quality='+process.argv[2]+(process.argv[4]==='mountain'?'&start=mountain':''):process.argv[3]==='river'?'?terrain=river&quality='+(process.argv[2]||'ultra')+'&crossing='+(process.argv[4]||'ford')+'&width='+(process.argv[5]||'normal'):process.argv[3]==='falls'?'?terrain=falls&quality='+(process.argv[2]||'ultra'):process.argv[3]==='bridge'?'?terrain=bridge&quality='+(process.argv[2]||'ultra'):process.argv[3]==='canyon'?'?terrain=canyon&quality='+(process.argv[2]||'ultra'):process.argv[3]==='terrain' ? ('?terrain=1'+(process.argv[2]?'&quality='+process.argv[2]:'')) : '?open=1', pathname: '/isle.html' },
   matchMedia: () => ({ matches: false }),
   URLSearchParams,
   localStorage: {
@@ -117,6 +119,25 @@ const C = {
   __farmTest: 1,
 };
 C.window = C;
+if(['district','brook'].includes(process.argv[3])){
+ const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
+ const shop=fs.readFileSync(__dirname+'/../assets/isle/bakehouse.glb');
+ const groveFile=fs.readFileSync(__dirname+'/../assets/isle/grove.glb');
+ C.groveBytes=groveFile.buffer.slice(groveFile.byteOffset,groveFile.byteOffset+groveFile.byteLength);
+ C.shopBytes=shop.buffer.slice(shop.byteOffset,shop.byteOffset+shop.byteLength);
+ C.hazelTile=new Uint8Array(fs.readFileSync(__dirname+'/../assets/isle/hazel-relief.bin'));
+ C.hazelBytes=hazel.buffer.slice(hazel.byteOffset,hazel.byteOffset+hazel.byteLength);
+ const bytes=fs.readFileSync(__dirname+'/../assets/isle/rowan.glb');
+ C.rowanBytes=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+}
+const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]);
+if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
+if(fit && process.argv[6]==='layout')C.location.search+='&start=home&practice=1&projection=stable&layout='+process.argv[7];
+if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
+if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
+if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
+if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
+if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
 C.localStorage.setItem('pips-gfx', level);
@@ -128,9 +149,575 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = process.argv[3]==='district' ? `
+const test = fit && process.argv[6]==='layout' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,spots=lab.yard.spots;
+lab.tick(.02);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+const key=(x,z)=>1000*x+z;
+const queue=[[Math.round(spots.door[0]*4),12]],seen=new Set();
+for(let i=0;i<queue.length;i++){
+ const [a,b]=queue[i],v=new T.Vector3(a/4,m.field.at(a/4,b/4),b/4);
+ for(const [x,z] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+   if(x<65||x>184||z< -68||z>50||seen.has(key(x,z)))continue;
+   if(Number.isFinite(m.support.step(v,x/4,z/4))){seen.add(key(x,z));queue.push([x,z]);}
+ }
+}
+for(const [id,[x,z]] of Object.entries({...spots,dock:[28.5,12],bench:[38,1.25],hens:[41,-12],hives:[27,-11],potting:[23.4,-11],stall:[38,7.5],pen:[42,-6]})){
+ assert(seen.has(key(Math.round(4*x),Math.round(4*z))),'unreachable '+id);
+}
+assert(!localStorage.getItem('pip-brook-homestead-v5'));
+for(let level=1;level<=7;level++){lab.yard.switchTo(level);lab.tick(.02);assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);}
+console.log('Study routes and finishes passed',m.world.yard.study.mode);
+` : fit && process.argv[6]==='phase' ? `
+const lab=window.__farmTest.terrain,y=lab.yard,r=y.rules,s=r.s;
+const phase=Number(new URLSearchParams(location.search).get('phase'));
+assert.equal(s.project,[0,0,1,8,14][phase]);
+assert.equal(r.active()?.phase||4,phase);
+lab.tick(.02);
+assert(!lab.meadow.support.blocked(pip.position,pip.position.x,pip.position.z),'clear arrival');
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert(!localStorage.getItem('pip-brook-homestead-v5'));
+console.log('Practice phase passed',phase);
+` : fit && process.argv[6]==='retreat' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,d=m.world.retreat;
+assert.equal(d.level,3);
+assert.equal(pip.position.y,1.05);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+for(const level of [1,2,3]){
+  d.setLevel(level);
+  assert.equal(d.floor(...d.point(0,3)),1.05);
+  const [x,z]=d.point(0,4.58),v=new T.Vector3(x,m.field.at(x,z),z);
+  assert.equal(m.travel(v,...d.point(0,4.52)),1.05,'walk from lawn onto the porch');
+  assert.equal(Number.isFinite(d.floor(...d.point(4,-2))),level>=2);
+  assert.equal(Number.isFinite(d.floor(...d.point(7,0))),level===3);
+  lab.tick(.02);
+}
+console.log('Retreat passed');
+` : fit && process.argv[6]==='yard' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,y=lab.yard,r=y.rules,s=r.s,p=pip.position;
+assert.equal(m.world.yard.span,48);
+const w=m.world;
+assert.equal(w.lakes.length,3);
+for(const l of w.lakes){
+  assert(w.surface(l.x,l.z)-m.field.at(l.x,l.z)>.65 && !Number.isFinite(m.support.step(p,l.x,l.z)),l.name+' deep centre');
+}
+for(const [x,z,across,reach=4] of w.crossings){
+  const v=new T.Vector3(x,m.field.at(x,z),z);
+  let bad=0,wet=0;
+  for(let i=-reach*10;i<=reach*10;i++){
+    const u=x+(across?i/10:0),t=z+(across?0:i/10);
+    const h=m.support.step(v,u,t);
+    if(reach>4 && Math.abs(i)===reach*10)assert(w.bank(u,t)>0,'dry landing '+[u,t]);
+    if(!Number.isFinite(h)){if(!bad)console.log('blocked at',u,t,w.bank(u,t),m.field.at(u,t));bad++;}
+    if(w.bank(u,t)<0) wet++;
+    v.set(u,h,t);
+  }
+  assert(!bad && wet>15,'walkable ford '+[x,z,bad,wet]);
+}
+assert.equal(w.crossings.length,15);
+// Tap from each bank into the shallows and onward to the opposite bank.
+// Use two taps because the longer approaches exceed the 16 m tap radius.
+for(const [x,z,across,reach] of w.crossings.slice(-3)){
+  for(const sign of [-1,1]){
+    const point=d=>{
+      const a=x+(across?d:0),b=z+(across?0:d);
+      return new T.Vector3(a,m.field.at(a,b),b);
+    };
+    p.copy(point(sign*reach));lab.goal.copy(p);
+    for(const d of [0,-sign*reach]){
+      const target=point(d);
+      lab.tapWalk(target);
+      for(let i=0;i<175 && Math.hypot(p.x-target.x,p.z-target.z)>.15;i++)lab.tick(.02);
+      assert(Math.hypot(p.x-target.x,p.z-target.z)<.2,'lake tap walk '+[p.x,p.z,target.x,target.z]);
+    }
+  }
+}
+lab.home();
+const audit=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+audit();
+const clock=state.clock,initialEnergy=s.energy;
+lab.held.add('w');for(let i=0;i<10;i++)lab.tick(.02);lab.held.clear();
+assert(state.clock>clock);
+assert(Math.abs(s.energy/r.capacity-(initialEnergy/r.capacity-.2/1800))<1e-8);
+const stationary=state.clock;y.frame(1,false,0);assert.equal(state.clock,stationary);
+const movingStart=s.energy;y.frame(60,false,1,true);
+assert(Math.abs(movingStart-s.energy-r.capacity/30)<1e-8,'one minute of walking');
+assert(!s.pitched && !y.tents[0].visible && !y.fire.visible);
+assert(!y.perform('sleep'));
+assert(!y.perform('clear',y.nodes.find(n=>n.kind==='oak')));
+assert(!y.perform('build',r.jobs[0]));
+assert(m.world.retreat.level===0);
+assert(T.ShaderChunk.shadowmap_vertex.includes('vec4( cwP'));
+assert(!sky.material.fragmentShader.includes('flat layer'));
+function visit(n){
+  p.set(n.x,m.field.at(n.x,n.z),n.z);lab.goal.copy(p);y.frame(.05,false,0);
+}
+for(let i=0;i<600 && r.active();i++){
+  if(s.energy<7 && s.stage){
+    y.sleep.onclick();y.frame(2,false,0);continue;
+  }
+  if(s.storage && r.load()>=7 && !r.ready()){
+    assert(y.perform('deposit'));continue;
+  }
+  const j=r.active();
+  if(r.ready()){
+    visit(y.current?.job==='build'?y.current:j);
+    if(y.current?.job!=='build'){visit(j);}
+    assert.equal(y.current?.job,'build',j.label);
+    y.act();y.frame(1.2,false,0);y.frame(2,false,0);
+  }else{
+    const options=y.nodes.filter(r.eligible).sort((a,b)=>Number(b.site===j.i)-Number(a.site===j.i));
+    if(!options.length && r.load() && s.storage){assert(y.perform('deposit'));continue;}
+    const n=options[0];assert(n,'no resource for '+j.label);
+    if(!s.pitched){
+      visit(n);assert.equal(y.current?.site,8);y.act();y.frame(1.2,false,0);
+    }else assert(y.perform('clear',n));
+  }
+  assert(r.load()<=r.limit());
+}
+assert.equal(s.stage,8);
+assert(y.pig.visible && !y.tents[1].visible && s.project===14 && y.bench.visible && y.garden.visible);
+// Flood the finished farm from the front door using the live obstacle list.
+const seen=new Set(),queue=[[111,12]];
+for(let i=0;i<queue.length;i++){
+  const [a,b]=queue[i],v=new T.Vector3(a/4,m.field.at(a/4,b/4),b/4);
+  for(const [x,z] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+    const key=x*1000+z;
+    if(x<64 || x>184 || z< -64 || z>49 || seen.has(key))continue;
+    if(Number.isFinite(m.support.step(v,x/4,z/4))){seen.add(key);queue.push([x,z]);}
+  }
+}
+for(const j of farmSites){
+  const [u,v]=j.id==='house'||j.id==='cottage'?[27.77,3]:j.id==='kitchen'?[32.92,-2]:[j.x,j.z];
+  assert(queue.some(([x,z])=>Math.hypot(x/4-u,z/4-v)<1.4),'access '+j.id);
+  if(j.id==='path')continue;
+  const h=m.field.at(j.x,j.z);
+  for(let a=-j.rx;a<=j.rx+.001;a+=.1)for(let b=-j.rz;b<=j.rz+.001;b+=.1){
+    const x=j.x+a,z=j.z+b;
+    assert(w.yard.owns(x,z) && w.bank(x,z)>0 && Math.abs(h-m.field.at(x,z))<.035,'footprint '+[j.id,x,z,m.field.at(x,z)-h]);
+  }
+}
+assert(seen.has(114*1000+48),'dock access');
+assert.equal(m.world.yard.dock.length,2.88);
+assert.equal(m.deckY(12,28.5),2.29);
+if(r.load())assert(y.perform('deposit'));
+y.sleep.onclick();y.frame(2,false,0);assert(s.ripe);assert(y.perform('harvest'));assert(!y.perform('harvest'));
+assert(y.perform('paint'));assert(y.perform('paint'));assert.equal(s.energy,r.capacity-1);
+assert.deepEqual(JSON.parse(localStorage.getItem('pip-brook-homestead-v5')),s);
+audit();
+// The actual home route must include the same shelf as the coast study.
+assert(lab.tide && !lab.grove && !lab.clearing && !lab.tide.unlocked);
+assert(lab.tide.shells.length>0);
+p.set(29,m.field.at(29,-36),-36);lab.goal.copy(p);
+function beachWalk(key,n){lab.held.add(key);for(let i=0;i<n;i++)lab.tick(.02);lab.held.clear();}
+const shell=lab.tide.shells[1];
+const shoreHit=m.pick(new T.Ray(new T.Vector3(shell.x,10,shell.z),new T.Vector3(0,-1,0)),p);
+assert(shoreHit);
+lab.tapWalk(shoreHit);
+for(let i=0;i<180;i++)lab.tick(.02);
+assert(lab.tide.band(p.x,p.z)>1.8,'tap into shallows');
+beachWalk('w',230);
+const dist=lab.tide.band(p.x,p.z);
+assert(dist>4 && dist<=lab.tide.shallows && Math.abs(p.y-m.sea+.32)<.03,'homestead wade '+p.toArray());
+beachWalk('s',230);
+assert(lab.tide.band(p.x,p.z)<0,'walk back onto dry land');
+function useAt(x,z,job){
+  visit({x,z});
+  assert.equal(y.current?.job,job,[x,z,y.current?.label].join(' '));
+  assert(y.current.near);
+  y.act();y.frame(2.2,false,0);
+}
+useAt(28.93,12.1,'lake');
+assert.equal(s.market.bag[4],1);
+assert.equal(campInventory(s).carry.fish,1);
+assert.equal(y.store.piles.fish[0].count,0);
+visit({x:35.5,z:3.45});
+y.ui.bag.onclick();
+assert(y.ui.dialog.open && !y.ui.deposit.hidden);
+y.ui.deposit.onclick();y.ui.toggle();
+assert.equal(r.load(),0);assert.equal(campInventory(s).stored.fish,1);
+assert.equal(y.store.piles.fish[0].count,1);
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,4);assert.equal(y.store.piles.fish[0].count,0);
+for(const [x,z] of [[30,8.52],[31.9,8.52],[34.4,8.94],[37.6,18.3],[31.7,21.2],[32.6,22.9]])useAt(x,z,'collect');
+useAt(29.25,28.26,'sell');assert.equal(s.market.coins,16);
+const shorePlan=islandShorePlan(w.retreat);
+for(let i=0;i<60 && s.shore.level<3;i++){
+  const n=shorePlan.jobs(s.shore,s.day)[0];useAt(n.x,n.z,n.job);
+}
+assert.equal(s.shore.level,3);assert.equal(s.market.coins,0);
+useAt(...w.retreat.point(7.5,-.56),'fish');
+assert.equal(s.shore.caught,s.day);
+useAt(35,-14,'grain');useAt(41,-12.5,'egg');useAt(27,-12,'honey');
+assert.equal(s.market.coins,5);
+useAt(27.8,2.6,'colour');assert.equal(s.colour,1);
+assert.equal(r.limit(),20);
+y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+useAt(23.4,-12,'pot');assert.equal(s.flowerDay,s.day);
+y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+const beforeVisit=s.market.coins;
+useAt(38,7.1,'visitor');assert.equal(s.market.coins,beforeVisit+4);
+y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+useAt(35,-14,'grain');useAt(32.92,-2,'soup');assert.equal(s.market.coins,beforeVisit+10);
+assert.equal(s.cooked,s.day);assert.equal(s.grain,0);
+audit();
+console.log('Camp tutorial passed',requestedLevel,s.day);
+` : process.argv[3]==='brook' ? `
+const lab=window.__farmTest.terrain,m=lab.meadow,b=m.world.brook;
+assert(!lab.district && !m.deck.visible);
+assert.equal(b.lots.length,b.mill?6:location.search.includes('homes=')?3:0);
+if(b.mill){
+  const previous=Number(new URLSearchParams(location.search).get('size'));
+  const f=m.field,w=m.world,margin=w.tide?.clear?3.2:0;
+  assert.equal(f.nx*f.step,w.hi-w.lo+2*margin);
+  assert.equal(f.nz*f.step,w.hi-w.lo+2*margin);
+  assert.equal(w.walks.length,previous===64?0:previous===96?4:6);
+  if(previous) assert.equal(f.nx*f.step,previous);
+  else {
+    // Count each patch once, including occupied ground and slopes. Never
+    // credit the sea, coastal guard, riverbeds, springs or bridge decks.
+    assert.equal(w.beaches.length,2);
+    for(const beach of w.beaches) for(const [x,z] of beach){
+      assert(w.edge(x,z)>-8 && w.edge(x,z)<-1.48);
+      for(const dz of [-1,0,1]) assert(Math.abs(f.at(x,z+dz)-.12)<.02,'coastal shelf '+[x,z,dz]);
+    }
+    let cells=0,localSlope=0;
+    for(let i=0;i<f.nx;i++) for(let j=0;j<f.nz;j++){
+      const x=f.x0+(i+.5)*f.step,z=f.z0+(j+.5)*f.step;
+      if(w.edge(x,z)>-1.48 || w.bank(x,z)<0 || m.headwater(x,z) || f.at(x,z)<=m.sea) continue;
+      cells++;
+      if(f.walkable(x,z)) localSlope++;
+    }
+    const dry=cells*f.step*f.step,goal=64*(3*GS)**2;
+    console.log('Brook dry interior, slope-compatible ground (m²)',dry,localSlope*f.step*f.step);
+    assert(dry>=goal && dry<goal+144,'8 × 8 dry land budget');
+  }
+  assert(m.onDeck(m.world.mid,28) && !m.onDeck(0,2.79));
+  assert(m.support.blocked(pip.position,b.mill.x,b.mill.z));
+  for(const h of b.lots.slice(1)){
+    for(const u of [-3,0,3]) for(const v of [-2,0,3]){
+      const x=h.x+h.c*u+h.s*v,z=h.z+h.c*v-h.s*u;
+      assert(Math.abs(m.field.at(x,z)-m.field.at(h.x,h.z))<.08,'plot '+[x,z]);
+    }
+  }
+}
+for(const h of b.lots) assert(m.support.blocked(new T.Vector3(h.x,m.field.at(h.x,h.z),h.z),h.x,h.z));
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert.equal(GFX_NAMES[gfxLv],requestedLevel);
+assert.equal(pip.position.x,b.cx);
+assert(m.field.at(2,12)-m.field.at(0,30)>2.94);
+assert(!Number.isFinite(m.support.step(pip.position,0,35)));
+assert(m.onDeck(b.cx,b.cz));
+assert(!Number.isFinite(m.support.step(new T.Vector3(b.cx,b.height(b.cz),b.cz),b.cx+.95,b.cz)));
+// The trail must become fully walkable once its blockers have been removed.
+if(location.search.includes('grove=1')){
+  const p=pip.position,origin=p.clone();
+  const trail=lab.clearing;
+  assert.equal(trail.nodes.length,14);
+  for(const n of trail.nodes){
+    p.set(n.x,m.field.at(n.x,n.z+n.block[2]+.09),n.z+n.block[2]+.09);
+    lab.goal.copy(p);
+    assert.deepEqual(islandFinishAudit(n.obj).gaps,[]);
+    const actions=n.hits+n.level;
+    if(n.block[2]) assert(m.support.blocked(p,n.x,n.z));
+    for(let i=0;i<actions;i++){
+      trail.frame(.02,false);trail.button.onclick();trail.act();
+      trail.frame(.56,false);
+      assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+      if(n.level && i===actions-n.level-1) assert(n.hits===n.level && n.obj.visible);
+    }
+    trail.frame(.81,false);
+    assert(!n.hits && !n.obj.visible && !m.support.blocked(p,n.x,n.z),'clear '+[n.x,n.z]);
+  }
+  assert.deepEqual({...trail.bag},{twig:1,pebble:1,wood:9,shell:2,pearl:1,glass:2});
+  p.copy(origin);lab.goal.copy(p);
+}
+for(const line of [b.tour,...b.links,...m.world.walks,...m.world.beaches]) for(const path of [line,line.slice().reverse()]){
+  const [x,z]=path[0],v=new T.Vector3(x,m.field.at(x,z),z);
+  for(const [a,c] of path.slice(1)){
+    const u=v.clone(),n=Math.ceil(Math.hypot(u.x-a,u.z-c)/.06);
+    for(let i=1;i<=n;i++){
+      const X=u.x+(a-u.x)*i/n,Z=u.z+(c-u.z)*i/n,Y=m.support.step(v,X,Z);
+      if(m.world.beaches.includes(line)) assert(Math.abs(Y-.12)<.02,'level beach '+[X,Z,Y]);
+      assert(Math.abs(Y-v.y)<.085,'brook step '+[X,Z,v.y,Y,m.support.blocked(v,X,Z)]);
+      v.set(X,Y,Z);
+    }
+  }
+}
+lab.tick(.02);
+lab.play.onclick();
+let climbed=false,returnedWest=false,visitedEast=false;
+for(let i=0;i<(b.mill?3400:1600);i++){
+  if(pip.position.x>34) visitedEast=true;
+  lab.tick(.02);
+  if(pip.position.y>5) climbed=true;
+  if(climbed && pip.position.x< -7) returnedWest=true;
+}
+assert(returnedWest,'tour must visit both slopes');
+if(b.mill) assert(visitedEast,'cross to the common');
+assert(Math.hypot(pip.position.x-b.cx,pip.position.z-b.main[0][1])<.2,'return '+pip.position.toArray());
+if(location.search.includes('grove=1')){
+  assert(lab.tide && lab.grove);
+  if(!gfxLow){
+    const sea=lab.scene.children.find(o=>o.name==='Ocean');
+    const shader={...T.ShaderLib.standard,uniforms:{}};
+    sea.material.onBeforeCompile(shader,renderer);
+    assert(sea.material.transparent && shader.fragmentShader.includes('diffuseColor.a=mix(diffuseColor.a,1.,foam)'));
+    assert.equal(shader.fragmentShader.split('vec3 pool=').length,2);
+  }
+  for(const [j,root] of lab.grove.roots.entries()){
+    lab.grove.select(j);
+    assert(root.visible && lab.grove.roots.filter(r=>r.visible).length===1);
+    assert.deepEqual(islandFinishAudit(root).gaps,[]);
+    for(const obj of root.children){
+      let tris=0,calls=0;
+      obj.traverseVisible(o=>{if(o.isMesh){calls++;tris+=(o.geometry.index||o.geometry.attributes.position).count/3*(o.isInstancedMesh?o.count:1);}});
+      console.log(j?'GLB'+j:'JS',obj.position.x,tris,calls);
+    }
+  }
+  const t=lab.tide,p=pip.position;
+  assert(t.breakers+.6<SEA.far,'foam must end inside the distance texture');
+  p.set(29,m.field.at(29,-36),-36);lab.goal.copy(p);
+  function walk(key,n){lab.held.add(key);for(let i=0;i<n;i++)lab.tick(.02);lab.held.clear();}
+  walk('w',230);
+  assert(t.shallows>=4 && t.band(p.x,p.z)>t.shallows-.15 && t.band(p.x,p.z)<=t.shallows,'wade '+p.toArray());
+  assert(Math.abs(p.y-m.sea+.32)<.03);
+  t.unlocked=true;walk('w',180);
+  assert(t.band(p.x,p.z)>t.breakers-.15 && t.band(p.x,p.z)<=t.breakers,'breakers '+p.toArray());
+  assert(t.stroke(p)>.95 && t.rings[0].visible);
+  for(const ring of t.rings) assert.deepEqual(islandFinishAudit(ring).gaps,[]);
+  walk('s',260);
+  assert(t.band(p.x,p.z)<0,'return to beach');
+
+}
+console.log('Brook passed',requestedLevel);
+` : process.argv[3]==='district' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=lab.district;
 assert.equal(d.models.length,12);
+const parts=rowanGeometry(rowanBytes),library=rowanLibrary(parts);
+assert.throws(()=>rowanGeometry(new ArrayBuffer(16)));
+const row=library.place(()=>0,0),other=library.place(()=>0,1);
+assert.deepEqual(islandFinishAudit(row.root).gaps,[]);
+assert.equal(row.fixed.geometry.attributes.position,other.fixed.geometry.attributes.position);
+assert.notEqual(row.fixed.geometry.attributes.color,other.fixed.geometry.attributes.color);
+assert(row.leaf.position.distanceTo(d.models[0].model.leaf.position)<1e-5);
+assert(!row.cap.visible && !row.distant.visible);
+const triangles=key=>row[key].geometry.index.count/3;
+const near=triangles('fixed')+triangles('leaf')+triangles('panes');
+assert(near<=13500 && triangles('distant')<near*.55);
+assert.equal(parts.opaque+parts.panes.index.count,parts.distant.index.count);
+// A top-only tile leaves a dark slot below its nose at the gameplay angle.
+// Check outward-facing vertical shingle edges on both slopes of every course.
+assert.equal(hazelTile.length,256*256*4);
+const original=rowanGeometry(hazelBytes,true);
+const detailed=rowanGeometry(hazelBytes,true,hazelTile);
+for(const key of ['fixed','distant','leaf']){
+  assert.notDeepEqual(detailed[key].attributes.uv.array,original[key].attributes.uv.array);
+  assert(detailed[key].attributes.uv.array.every(Number.isFinite));
+  assert.deepEqual(detailed[key].index.array,original[key].index.array);
+}
+const forest=rowanLibrary(gfxLow?original:detailed);
+const hazel=forest.place(()=>0,0),tinted=forest.place(()=>0,1);
+assert.deepEqual(islandFinishAudit(hazel.root).gaps,[]);
+const gardener=forest.place((x,z)=>.04*z,0,true);
+assert(!hazel.garden && !row.garden && gardener.blooms);
+assert.deepEqual(islandFinishAudit(gardener.root).gaps,[]);
+for(const key of ['garden','blooms','bedSnow']){
+  const src=detailed[key].attributes.position,dst=gardener[key].geometry.attributes.position;
+  assert.notEqual(src,dst);
+  for(let i=0;i<src.count;i++) assert(Math.abs(src.getY(i)+src.getZ(i)*.04-dst.getY(i))<1e-5);
+}
+assert((detailed.garden.index.count+detailed.blooms.index.count)/3<6000);
+const yardBlocks=[],yard=villageBuild(m.world.village,new T.Scene(),{field:m.field,anchors:[]},yardBlocks,{parts:detailed,load:0,decode:0});
+assert.equal(yard.models.filter(h=>h.model.garden).length,1);
+// Measure the lab cottage against the campaign's own plot, including winter and distant geometry.
+const spec=LOT.size.friend,cell=LOT.cell,[hx,hz]=lotAt(0,0,spec);
+const [lx,lz,rx,rz]=lotBlock([0,0,spec.w,spec.d,lotG(spec)]);
+const bounds=[(lx-.5)*cell,(lz-.5)*cell,(rx+.5)*cell,(rz+.5)*cell];
+// A design probe only. Keep the pivot in the north-east cell, away from its outer edges.
+// A shipping adapter would also have to move the door, plan ghost and interaction points.
+const dx=-1.95,dz=1.35;
+assert(Math.abs(hx+dx)<cell/2 && Math.abs(hz+dz)<cell/2);
+// Optional west strip for a handcrafted workspace and a private yard.
+// Exercise the same clash rules as plan view without changing existing saves.
+const wideGarden=lotG(spec).slice();
+wideGarden[0]++;
+const wideLot=[0,0,spec.w,spec.d,wideGarden];
+const yardWest=lotBlock(wideLot)[0];
+assert.equal(yardWest,lx-1);
+for(const j of [lz,rz]){
+  assert(lotClash(wideLot,[yardWest,j,1,1]));
+  assert(!lotClash(wideLot,[yardWest-1,j,1,1]));
+}
+assert(!lotClash(wideLot,[rx-yardWest+1,0,spec.w,spec.d,wideGarden]));
+assert(lotClash(wideLot,[rx-yardWest,0,spec.w,spec.d,wideGarden]));
+for(const [lot,trade] of ['gardener','baker'].entries()){
+  const envelope=new T.Box3(),origin=m.world.village.lots[lot];
+  assert.equal(origin.turn,0);
+  for(let level=1;level<=4;level++){
+    const pieces=settlementPlan({residents:[{lot,trade,level}],commons:{}},2);
+    const garden=pieces.some(p=>p.part==='garden');
+    const house=forest.place(()=>0,0,garden);
+    house.root.scale.copy(yard.models[lot].model.root.scale);
+    envelope.expandByObject(house.root);
+    const extra=settlementBuild(new T.Scene(),()=>0,[{x:0,z:0,turn:0},{x:0,z:0,turn:0}],pieces);
+    if(extra.mesh) envelope.expandByObject(extra.mesh);
+    const local=yard.models[lot].walls.map(([x,z,r])=>[x-origin.x,z-origin.z,r]);
+    for(const [x,z,r] of local.concat(extra.blocks)){
+      for(const sign of [-1,1]) envelope.expandByPoint(new T.Vector3(x+sign*r,0,z+sign*r));
+    }
+    // Reserve a straight approach from the street edge to the lab steps.
+    // This is a geometric check, not a substitute for campaign pathfinding.
+    for(const [x,z,r] of local.concat(extra.blocks)){
+      const nearest=Math.max(2.7,Math.min(z,bounds[3]-hz-dz));
+      assert(Math.hypot(x,nearest-z)-r>=.6,trade+' obstructs the front walk at level '+level);
+    }
+    extra.dispose();
+  }
+  const margins=(x,z)=>[x+envelope.min.x-bounds[0],z+envelope.min.z-bounds[1],
+    bounds[2]-x-envelope.max.x,bounds[3]-z-envelope.max.z];
+  const shifted=margins(hx+dx,hz+dz);
+  console.log('Plot margins W/N/E/S',trade,margins(hx,hz),shifted);
+  assert(shifted.every(m=>m>=.45),trade+' exceeds the proposed flat plot');
+}
+const home=yard.models[0],savedWeather=season;
+season='winter';yard.frame(1);assert(!home.model.blooms.visible && home.model.bedSnow.visible);
+season='summer';yard.frame(0);assert(home.model.blooms.visible && !home.model.bedSnow.visible);
+season=savedWeather;
+const wall=home.walls[0];
+assert(yardBlocks.includes(wall));
+yard.select(0);assert(!yardBlocks.includes(wall));yard.select(12);
+const route=m.world.village.route;
+for(let i=1;i<route.length;i++){
+ const [x,z]=route[i-1],[u,v]=route[i];
+ for(let j=0;j<=100;j++) for(const [a,b,r] of home.walls)
+   assert(Math.hypot(x+(u-x)*j/100-a,z+(v-z)*j/100-b)>r,'blocked market approach');
+}
+console.log('Hazel garden buffers',yard.profile.bytes);
+// Preview visual state is independent of home purchase logic and saves.
+const townScene=new T.Scene(),townBlocks=[];
+const demo=villageBuild(m.world.village,townScene,{field:m.field,anchors:[]},townBlocks,
+ {parts:detailed,load:0,decode:0},new URLSearchParams('settlement=1'));
+const first=demo.models[0].model,baseline=townBlocks.length;
+assert(!yard.stageButton);
+const own=settlementPreview(1);
+own.residents[1].level=4;
+assert.deepEqual(settlementPlan(own,2).map(p=>p.part),['seedBox','oven','counter','awning','board']);
+for(let stage=1;stage<=3;stage++){
+  demo.frame(0);
+  assert.equal(first.garden.visible,stage>1);
+  assert.equal(first.blooms.visible,stage>1 && season!=='winter');
+  assert.deepEqual(islandFinishAudit(townScene).gaps,[]);
+  for(let i=1;i<route.length;i++){
+    const [x,z]=route[i-1],[u,v]=route[i];
+    for(let j=0;j<=100;j++) for(const [a,b,r] of townBlocks)
+      assert(Math.hypot(x+(u-x)*j/100-a,z+(v-z)*j/100-b)>r,'blocked street '+stage+' '+a+' '+b);
+  }
+  for(const h of m.world.village.lots.slice(0,2)) for(const [a,b,r] of townBlocks)
+    assert(Math.hypot(h.x-a,h.z+3.1-b)>r,'blocked door');
+  assert(demo.profile.bytes<=10*1024*1024,'street geometry budget');
+  console.log('Settlement',stage,townBlocks.length,demo.profile.bytes);
+  demo.stageButton.onclick();
+}
+assert.equal(townBlocks.length,baseline);
+demo.select(0);assert.equal(townBlocks.length,4);
+demo.select(1);demo.frame(0);assert(!demo.models[1].model.root.visible);
+// All six walks must connect the rotated steps to the street, including market day.
+assert(!villagePlan(new URLSearchParams('village=12&angles=B')).study);
+const breadShop=rowanGeometry(shopBytes,true,gfxLow?null:hazelTile);
+for(const shop of [false,true])for(const letter of 'ABCD'){
+  const params=new URLSearchParams('village=6&angles='+letter+'&settlement=1');
+  if(shop){params.set('settlement','3');params.set('bakery','1');}
+  const plan=villagePlan(params),blockers=[],viewScene=new T.Scene();
+  assert.equal(plan.lots.length,6);
+  const study=villageBuild(plan,viewScene,{field:m.field,anchors:[]},blockers,{parts:detailed,bakery:shop?breadShop:null,load:0,decode:0},params);
+  if(shop){
+    assert(study.models[1].shop);
+    assert(study.models[1].model.fixed.geometry.index===breadShop.fixed.index);
+    const bakeryModel=study.models[1].model;
+    bakeryModel.root.updateMatrixWorld(true);
+    const reserved=new T.Box3(),pt=new T.Vector3();
+    bakeryModel.root.traverse(o=>{
+      if(!o.isMesh)return;
+      const pos=o.geometry.attributes.position;
+      for(let i=0;i<pos.count;i++)reserved.expandByPoint(pt.fromBufferAttribute(pos,i).applyMatrix4(o.matrixWorld));
+    });
+    console.log('Bakehouse',letter,study.profile.bytes,reserved.min.toArray(),reserved.max.toArray());
+    assert(study.profile.bytes<=10*1024*1024);
+    assert(reserved.max.z<17.4 && reserved.max.z-reserved.min.z<8 && reserved.max.x-reserved.min.x<8);
+    for(const block of blockers){
+      if(study.models[1].walls.includes(block))continue;
+      const [x,z,r]=block;
+      assert(reserved.distanceToPoint(pt.set(x,reserved.min.y,z))>r,'reserved bakery space crossed by '+[x,z]);
+    }
+  }
+  for(let stage=1;stage<=3;stage++){
+    study.frame(0);
+    for(const [k,line] of [...plan.walks,plan.route].entries()){
+      if(k<6){
+        const h=plan.lots[k],v=new T.Vector3(0,0,2.85).applyAxisAngle(new T.Vector3(0,1,0),study.models[k].model.root.rotation.y);
+        assert(Math.hypot(line[1][0]-h.x-v.x,line[1][1]-h.z-v.z)<1e-6);
+        assert(plan.inside(h.x,h.z));
+      }
+      for(let j=1;j<line.length;j++){
+        const [ax,az]=line[j-1],[bx,bz]=line[j];
+        if(k<6)assert(plan.path((ax+bx)/2,(az+bz)/2)<1e-6);
+        if(k<6 && j===1)continue; // Painted under the stairs.
+        for(const [x,z,r] of blockers)
+          assert(segD(x,z,ax,az,bx,bz)>r,'blocked '+letter+' '+stage+' walk '+k+' near '+[x,z,r]);
+      }
+    }
+    assert.deepEqual(islandFinishAudit(viewScene).gaps,[]);
+    if(shop){assert(!study.models[1].proxy);break;}
+    study.stageButton.onclick();
+  }
+}
+const panels=detailed.shutters.fixed;
+assert.equal(panels.length,8);
+assert.deepEqual(panels.map(p=>p.axis),detailed.shutters.distant.map(p=>p.axis));
+const sampleWindow=forest.place(()=>0,0),rest=hazel.fixed.geometry.attributes;
+const swing=cottageShutterMotion(sampleWindow.fixed,panels);
+swing(1);
+const moved=sampleWindow.fixed.geometry.attributes;
+assert.notEqual(moved.position,rest.position);
+for(const {axis:[x,z],vertices} of panels){
+  const front=Math.abs(z)>Math.abs(x);
+  for(const i of vertices){
+    const dist=front?moved.position.getZ(i)-z:moved.position.getX(i)-x;
+    assert(Math.abs(dist)<.095,'closed shutter misses the jamb');
+  }
+}
+swing(0);
+assert.deepEqual(moved.position.array,rest.position.array);
+assert.deepEqual(moved.normal.array,rest.normal.array);
+if(!gfxLow){
+  const m=hazel.fixed.material;
+  assert.equal(m.bumpMap,tinted.fixed.material.bumpMap);
+  assert.notEqual(m.bumpMap,islandMixed().bumpMap);
+  const shader={...T.ShaderLib.standard,uniforms:{}};
+  m.onBeforeCompile(shader);
+  assert.notEqual(shader.uniforms.uFinishes.value,islandPalette);
+  assert.equal(shader.uniforms.uFinishFilm,islandFilm);
+}
+assert(hazel.leaf.position.distanceTo(row.leaf.position)<1e-5);
+assert.equal(hazel.fixed.geometry.attributes.position,tinted.fixed.geometry.attributes.position);
+assert.notDeepEqual(hazel.fixed.geometry.attributes.color.array,tinted.fixed.geometry.attributes.color.array);
+assert(['fixed','leaf','panes'].reduce((sum,k)=>sum+hazel[k].geometry.index.count/3,0)<=25000);
+assert(hazel.distant.geometry.index.count/3<=7000);
+for(const mesh of [row.fixed,row.distant,hazel.fixed,hazel.distant]){
+  const {position:p,normal:n,coat}=mesh.geometry.attributes;
+  const lips=new Set();
+  for(let i=0;i<p.count;i++){
+    if(coat.getX(i)!==islandFinishIds.indexOf('shingle') || Math.abs(n.getY(i))>.001) continue;
+    const x=p.getX(i),z=p.getZ(i),course=Math.round((Math.abs(x)-.37)/.319);
+    if(Math.abs(Math.abs(x)-(.37+course*.319))>.001 || x*n.getX(i)<=0) continue;
+    lips.add([Math.sign(x),course,Math.round(z*100)].join('/'));
+  }
+  assert.equal(lips.size,2*4*(10+11),'missing shingle lips');
+}
+console.log('Rowan triangles', near, triangles('distant'),triangles('cap'));
+const slope=library.place(()=>-1,0);
+slope.fixed.geometry.computeBoundingBox();
+assert(slope.fixed.geometry.boundingBox.min.y<-1);
 const sample=d.models[0].model;
 console.log('Village buffers and construction',d.profile);
 assert(d.profile.shapes<d.models.length);
@@ -165,20 +752,38 @@ console.log('Full and distant triangles',full/3,verts(sample.distant)/3);
 assert(verts(sample.distant)<full*(requestedLevel==='low'?.65:.42));
 assert.equal(verts(sample.distant)-sample.opaque,verts(sample.panes));
 const probe=(x,night=0)=>d.frame(night,sample.root.position.clone().add(new T.Vector3(x,0,0)));
-probe(9);
-assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
-probe(6.5,1);
-assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
-probe(6);
-assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
-probe(6.5);
-assert(!sample.distant.visible);
-probe(8);
-assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
-d.detail.onclick();probe(12);assert(!sample.distant.visible);
-d.detail.onclick();probe(12);assert(sample.distant.visible);
+if(requestedLevel==='ultra'){
+ for(const x of [30,12,8,6,9,20]){
+   probe(x,1);
+   assert(sample.fixed.visible && sample.leaf.visible && sample.panes.visible && !sample.distant.visible);
+ }
+}else{
+  probe(10);
+  assert(sample.distant.visible && !sample.fixed.visible && !sample.leaf.visible && !sample.panes.visible);
+  probe(8.5,1);
+  assert(sample.distant.visible && sample.panes.visible && sample.distant.geometry.drawRange.count===sample.opaque);
+  probe(6);
+  assert(!sample.distant.visible && sample.fixed.visible && sample.leaf.visible && sample.panes.visible);
+  probe(8.5);
+  assert(!sample.distant.visible);
+  probe(10);
+  assert(sample.distant.visible && sample.distant.geometry.drawRange.count===Infinity);
+  d.detail.onclick();probe(12);assert(!sample.distant.visible);
+  d.detail.onclick();probe(12);assert(sample.distant.visible);
+}
 d.frame(0,pip.position,true);
 assert(d.models.every(h=>h.model.distant.visible));
+// Replay the primary approach in 5 cm increments, including the first
+// frame after overview. Neither market facade should change LOD on screen.
+for(let step=0;step<=232;step++){
+ const pos=new T.Vector3(0,0,29-step*.05);
+ d.frame(0,pos);
+ for(const {model} of d.models.slice(0,2)){
+   assert(model.fixed.visible && !model.distant.visible,'late market detail at '+pos.z);
+   if(!gfxLow && step===0) assert(!model.fixed.castShadow && !model.leaf.castShadow);
+ }
+}
+d.frame(0,pip.position,true);
 const batch=d.shadow.batch;
 if(gfxLow) assert.equal(batch,null);
 else {
@@ -265,7 +870,9 @@ for(const h of m.world.village.lots){
 lab.play.onclick();
 let maxZ=0,minZ=50,west=0,east=0;
 for(let i=0;i<320;i++){
- lab.tick(.05);maxZ=Math.max(maxZ,p.z);minZ=Math.min(minZ,p.z);west=Math.min(west,p.x);east=Math.max(east,p.x);
+ lab.tick(.05);
+ if(requestedLevel==='ultra') assert(d.models.every(({model:h})=>h.fixed.visible && !h.distant.visible),'Ultra mesh swap at '+i);
+ maxZ=Math.max(maxZ,p.z);minZ=Math.min(minZ,p.z);west=Math.min(west,p.x);east=Math.max(east,p.x);
 }
 console.log('Village walk',minZ,maxZ,west,east,p);
 assert(minZ<17.6 && maxZ>34.6 && west< -4 && east>4 && p.distanceTo(m.points[0])<.2);
@@ -1619,5 +2226,21 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  src.replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
+
+// Optional offline Blender fixture from the real, level first village plot.
+// Geometry is local to each part. Keep the hinge origin and lot scale separate.
+if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
+  const model=C.__farmTest.terrain.district.models[0].model;
+  const parts={};
+  for(const name of ['fixed','leaf','panes','cap','distant']){
+    const mesh=model[name],geometry=mesh.geometry;
+    assert(!geometry.index);
+    const attributes={};
+    for(const key of ['position','normal','color','uv','coat'])
+      attributes[key]=Array.from(geometry.attributes[key].array);
+    parts[name]={offset:mesh.position.toArray(),attributes};
+  }
+  fs.writeFileSync(process.env.PIPS_COTTAGE_FIXTURE,JSON.stringify({scale:model.root.scale.x,parts}));
+}

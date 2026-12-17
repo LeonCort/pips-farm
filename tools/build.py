@@ -41,7 +41,7 @@ GAMES = {
 
 # the loading screen's frame hook lives in the loop file itself
 SOUND = ['engine/sound/soundkit.js', 'engine/sound/sfx.js']
-BOOT = ('engine/boot/boot.css', 'engine/boot/boot.js', 'engine/boot/load.js')
+BOOT = ('engine/boot/boot.css', 'engine/boot/load.html', 'engine/boot/load.js')
 HEAD = 'engine/head.part'
 LOG = 'engine/log.js'  # its own script, first in <body>, so it still runs when the game script fails
 
@@ -60,8 +60,8 @@ def script(manifest):
 
 def loading_screen():
     """goes first in <body> so it paints before the big scripts"""
-    css, js, load = (r(p) for p in BOOT)
-    return '<style>\n' + css + '</style>\n<div id="boot" role="img" aria-label="Loading"></div>\n<script>\n' + js + '\n' + load + '\n</script>\n'
+    css, html, load = (r(p) for p in BOOT)
+    return '<style>\n' + css + '</style>\n' + html + '<script>\n' + load + '\n</script>\n'
 
 
 def body(g, three):

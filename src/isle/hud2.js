@@ -51,11 +51,7 @@ function h2Build() {
   /* the plaque and the vine */
   const el = document.createElement('div'); el.className = 'h2v'; el.setAttribute('role', 'meter'); el.setAttribute('aria-label', 'Energi'); el.setAttribute('aria-valuemin', '0');
   const svg = h2El('svg', { 'aria-hidden': 'true' }, el);
-  H2.out = h2El('path', { fill: 'none', stroke: '#22303c', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
-  H2.dry = h2El('path', { fill: 'none', stroke: '#a8875a', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
-  H2.grn = h2El('path', { fill: 'none', stroke: '#5a9a3c', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
-  H2.lf = []; for (let i = 0; i < H2_MAX; i++) H2.lf.push(h2El('path', { d: H2_LEAF, class: 'lf', stroke: '#22303c', 'stroke-width': 2.5, fill: '#9be05c' }, svg));
-  H2.bud = h2El('circle', { r: 6, fill: '#f2c14a', stroke: '#22303c', 'stroke-width': 2.5 }, svg);
+  h2Branch(svg,H2);
   h2El('rect', { class: 'pl', x: 4, y: 12, width: 66, height: 66, rx: 16, fill: '#c98c52', stroke: '#5e3f28', 'stroke-width': 4 }, svg);
   h2El('rect', { x: 11, y: 19, width: 52, height: 52, rx: 10, fill: 'none', stroke: '#f0c888', 'stroke-width': 2, 'stroke-dasharray': '5 4' }, svg);
   h2El('rect', { x: 15, y: 63, width: 44, height: 6, rx: 3, fill: '#8a5a36' }, svg); H2.xp = h2El('rect', { x: 15, y: 63, width: 0, height: 6, rx: 3, fill: '#f6d76a' }, svg);
@@ -82,20 +78,27 @@ function h2Build() {
 }
 function h2Dock(on) { H2.open = on; document.body.classList.toggle('dockOpen', on); H2.dock.setAttribute('aria-expanded', String(on)); }
 /* the vine: a wavy stem from the plaque, sagging past the last green leaf as the energy runs out */
-function h2Vine(N, f) {
+function h2Branch(svg,vine){
+  vine.out = h2El('path', { fill: 'none', stroke: '#22303c', 'stroke-width': 9, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+  vine.dry = h2El('path', { fill: 'none', stroke: '#a8875a', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+  vine.grn = h2El('path', { fill: 'none', stroke: '#5a9a3c', 'stroke-width': 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
+  vine.lf = []; for (let i = 0; i < H2_MAX; i++) vine.lf.push(h2El('path', { d: H2_LEAF, class: 'lf', stroke: '#22303c', 'stroke-width': 2.5, fill: '#9be05c' }, svg));
+  vine.bud = h2El('circle', { r: 6, fill: '#f2c14a', stroke: '#22303c', 'stroke-width': 2.5 }, svg);
+}
+function h2Vine(N, f, vine=H2) {
   const x0 = 68, xe = 92 + (N - 1) * 24 + 20, g = f * N, xg = Math.min(xe, 80 + g * 24), sag = (1 - f) * 24;
   const y = (x) => 46 - (x - x0) * 0.09 + Math.sin((x - x0) / 21) * 7 + (x > xg ? sag * Math.pow((x - xg) / (xe - xg + 1), 2) : 0);
   let all = '', grn = '';
   for (let x = x0; x <= xe + 0.1; x += 4) { const p = (x === x0 ? 'M' : 'L') + x + ' ' + y(x).toFixed(1); all += p; if (x <= xg) grn += p; }
-  H2.out.setAttribute('d', all); H2.dry.setAttribute('d', all); H2.grn.setAttribute('d', grn || 'M' + x0 + ' ' + y(x0).toFixed(1));
-  H2.lf.forEach((L, i) => {
+  vine.out.setAttribute('d', all); vine.dry.setAttribute('d', all); vine.grn.setAttribute('d', grn || 'M' + x0 + ' ' + y(x0).toFixed(1));
+  vine.lf.forEach((L, i) => {
     if (i >= N) { L.style.display = 'none'; return; } L.style.display = '';
     const s = clamp(g - i, 0, 1), lx = 92 + i * 24, up = i % 2 ? -68 : 42, a = 95 + (up - 95) * s * s * (3 - 2 * s), k = 0.82 + 0.18 * s;
     L.style.transform = 'translate(' + lx + 'px,' + y(lx).toFixed(1) + 'px) rotate(' + a.toFixed(0) + 'deg) scale(' + k.toFixed(2) + ')';
     L.style.fill = s > 0.66 ? '#9be05c' : s > 0.2 ? '#e0cf5a' : '#b98a55';
   });
-  const full = f > 0.97; H2.bud.style.display = full ? '' : 'none'; if (full) { H2.bud.setAttribute('cx', xe + 2); H2.bud.setAttribute('cy', (y(xe) - 2).toFixed(1)); }
-  const w = xe + 18; H2.svg.setAttribute('width', w); H2.svg.setAttribute('height', 118); H2.svg.setAttribute('viewBox', '0 0 ' + w + ' 118'); document.documentElement.style.setProperty('--h2w', w + 'px');
+  const full = f > 0.97; vine.bud.style.display = full ? '' : 'none'; if (full) { vine.bud.setAttribute('cx', xe + 2); vine.bud.setAttribute('cy', (y(xe) - 2).toFixed(1)); }
+  const w = xe + 18; vine.svg.setAttribute('width', w); vine.svg.setAttribute('height', 118); vine.svg.setAttribute('viewBox', '0 0 ' + w + ' 118'); if(vine===H2)document.documentElement.style.setProperty('--h2w', w + 'px');
 }
 function h2Draw() {
   const X = xpS(), N = h2Leaves(), f = clamp(state.isle.en / enMax(), 0, 1), np = pies(), oven = bldLv('oven') > 0, xf = Math.round(X.n / xpNeed(X.lv) * 22);

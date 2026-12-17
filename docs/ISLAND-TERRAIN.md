@@ -18,13 +18,17 @@ be able to predict the next walkable surface before testing it.
 | Square | GS = 4 | 4 × 4 m |
 | Area | 3 × 3 squares | 12 × 12 m |
 | Region | 4 × 4 areas = 12 × 12 squares | 48 × 48 m |
-| Island | 2 × 2 regions = 8 × 8 areas = 24 × 24 squares | 96 × 96 m |
+| Island land budget | 8 × 8 areas or 4 region equivalents | 9,216 m² of dry interior |
 
-Use this scale for new island plans, matching the big-island test in PR #108
-(`?big=8x2`). The Northwest lab still uses four 32 × 32 m quarters on a
-64 × 64 m test map. When resizing, update the terrain and river sampling
-bounds, crossing anchors, camera starts and route tests together. Keep Pip's
-stride and the width of walkable passages in world units.
+Budget each island separately. A square of 96 × 96 m is the equivalent land
+area. The surrounding sea, inter-island routes, shoreline guard, rivers and
+springs do not count. Count slopes and occupied lots once. Traversability
+and buildable space need separate checks.
+
+The Brook mill preview samples a 128 × 128 m window. Check its dry footprint
+with `node tests/island-coverage.js ultra brook small mill`. Add `&size=96`
+or `&size=64` to compare the earlier sampling windows. Keep Pip's stride,
+crossings and passage widths in world units when changing the shoreline.
 
 Author the shore, streams and trails across grid boundaries.
 Gate a connected area at a visible crossing. Test the coastline for bypasses.
