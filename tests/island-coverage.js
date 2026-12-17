@@ -235,6 +235,15 @@ for(const [x,z,across,reach] of w.crossings.slice(-3)){
 lab.home();
 const audit=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 audit();
+assert.equal(M2.mode.name,'West Bay');
+assert(M2P.rows.again.b.hidden && M2P.rows.pay.b.hidden);
+const pausedPosition=p.clone(),pausedEnergy=s.energy;
+m2Open();assert(gamePaused());lab.held.add('w');lab.tick(.05);lab.held.clear();
+assert.equal(p.distanceTo(pausedPosition),0);assert.equal(s.energy,pausedEnergy);
+m2Close();assert(!gamePaused());
+const initialCam=M2.mode.camera();
+M2.mode.changeCamera();assert.notEqual(M2.mode.camera(),initialCam);
+M2.mode.changeCamera();assert.equal(M2.mode.camera(),initialCam);
 const clock=state.clock,initialEnergy=s.energy;
 lab.held.add('w');for(let i=0;i<10;i++)lab.tick(.02);lab.held.clear();
 assert(state.clock>clock);

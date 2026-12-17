@@ -262,7 +262,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.inv,.h2v,.h2pop,.h2dock,.invfly) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -387,6 +387,9 @@ body.yardMode #terrainControls.brookBar{right:calc(var(--h2d) + 22px + env(safe-
 
 .brookProgress{width:90%;height:6px;border-radius:6px;background:linear-gradient(to right,#468859 var(--done),#dfcfad var(--done));margin:1px 0 4px}
 body.yardMode #terrainControls.brookBar .yardAction.working{transform:translateY(3px);box-shadow:inset 0 2px 3px #71472466}
+
+body.yardMode #menuBtn{z-index:26}
+body.yardMode #ward{z-index:165}
 </style>
 </head>
 <body>
@@ -857,17 +860,17 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261217183204">
+<meta name="app-ver" content="20261217184243">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
-<script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
-<script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
+<script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
+<script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
 var b=document.getElementById("updBtn");if(!b)return;b.hidden=false;
 var m=document.querySelector('meta[name="app-ver"]'),cur=m?m.content:"";
 function ask(){return fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(j){var v=String(j.v);try{localStorage.setItem("pipsVer",v);}catch(e){}return v;});}
 function set(s,l){b.classList.remove("busy","ok","new","bad");if(s)b.classList.add(s);b.setAttribute("aria-label",l||"Check for updates");}
 ask().then(function(v){if(v!==cur)b.classList.add("has");}).catch(function(){});
 b.addEventListener("click",function(){if(b.classList.contains("busy"))return;set("busy","Checking for updates");
-ask().then(function(v){if(v!==cur){set("new","Updating");setTimeout(function(){location.replace(location.pathname+"?v="+encodeURIComponent(v));},700);}else{b.classList.remove("has");set("ok","Up to date");setTimeout(function(){set("");},2500);}})
+ask().then(function(v){if(v!==cur){set("new","Updating");setTimeout(function(){var u=new URL(location.href);u.searchParams.set("v",v);location.replace(u.href);},700);}else{b.classList.remove("has");set("ok","Up to date");setTimeout(function(){set("");},2500);}})
 .catch(function(){set("bad","Could not check, no internet?");setTimeout(function(){set("");},2500);});});})();</script>
 <script src="three.min.js"></script>
 <script>
@@ -18986,7 +18989,18 @@ function h2PopOne(t, on) {
    The test tools left the menu: five taps on the version line bring up a dark dev bar in the game itself.
    Going home and starting over both ask first, with a picture card: red cross = no, green tick = yes. */
 const M2 = { on: false, ask: null, taps: 0, tapT: 0 };
-const gamePaused = () => M2.on || !!M2.ask;
+const gamePaused = () => M2.on || !!M2.ask || !!(M2.mode && M2.pg?.hidden===false);
+// The sign, wardrobe, confirmation and settings panel belong to Island.
+// A different game loop supplies only its save and camera bindings.
+function m2Connect(mode){
+  M2.mode=mode;
+  for(const el of [$('menuBtn'),M2.el,M2.askEl,M2.pg,$('ward')])el.classList.add('islandMenu');
+  $('menuBtn').setAttribute('aria-label','Paus');
+  $('homeBtn').hidden=false;
+  for(const key of mode.omit)M2P.rows[key].b.hidden=true;
+  const version=M2.pg.querySelector('.m2ver');
+  version.textContent=String(version.textContent).replace('Pips ö',mode.name);
+}
 const M2I = {
   play: '<path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/>',
   sound: '<path d="M10 19 h7 l9 -8 v26 l-9 -8 h-7 z" fill="#fff6e4" stroke="#22303c" stroke-width="3" stroke-linejoin="round"/><path class="m2w" d="M31 17 q5 7 0 14 M35 13 q9 11 0 22" fill="none" stroke="#22303c" stroke-width="3" stroke-linecap="round"/><path class="m2m" d="M31 18 l10 12 M41 18 l-10 12" stroke="#b8401f" stroke-width="3.5" stroke-linecap="round"/>',
@@ -19014,7 +19028,7 @@ function m2Draw() {
   M2.ctl.classList.toggle('tap', !dragMode()); M2.ctl.setAttribute('aria-label', dragMode() ? 'Styrning: dra med fingret' : 'Styrning: tryck dit du vill gå');
   M2.home.hidden = !$('homeBtn') || $('homeBtn').hidden;
 }
-function m2Open() { if (typeof h2Dock === 'function' && H2.dock) h2Dock(false); closeMenu(); M2.on = true; M2.el.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true'); Snd.init(); Snd.play('pop', { gain: 0.4, f: 700 }); m2Draw(); }
+function m2Open() { M2.mode?.pause(); if (typeof h2Dock === 'function' && H2.dock) h2Dock(false); closeMenu(); M2.on = true; M2.el.hidden = false; $('menuBtn').setAttribute('aria-expanded', 'true'); Snd.init(); Snd.play('pop', { gain: 0.4, f: 700 }); m2Draw(); }
 function m2Close() { if (!M2.on) return; M2.on = false; M2.el.hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
 /* the yes/no card: what = 'home' | 'again'. No is the easy answer: the cross, a tap beside the card and Escape all mean no. */
 function m2Ask(what, yes) {
@@ -19068,10 +19082,10 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   row.append(M2.snd, M2.ctl, ward); foot.append(cog, M2.home); sign.append(play, row, foot); el.appendChild(sign); document.body.appendChild(el); M2.el = el;
   play.addEventListener('click', () => { m2Close(); Snd.play('pop', { gain: 0.4, f: 900 }); });
   el.addEventListener('pointerdown', (e) => { if (e.target === el) m2Close(); });
-  M2.snd.addEventListener('click', () => { $('soundBtn').click(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
-  M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); m2Draw(); });
+  M2.snd.addEventListener('click', () => { $('soundBtn').click(); M2.mode?.save(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
+  M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); M2.mode?.save(); m2Draw(); });
   ward.addEventListener('click', () => { m2Close(); openWardrobe(); });
-  M2.home.addEventListener('click', () => m2Ask('home', () => { try { save(); } catch (e) {} const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
+  M2.home.addEventListener('click', () => m2Ask('home', () => { if(M2.mode)M2.mode.save();else save(); const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
   cog.addEventListener('click', () => { m2Close(); m2Page(true); });
 
   /* the yes/no card */
@@ -19125,7 +19139,7 @@ function m2PageDraw() {
   r.fps.v.innerHTML = m2Chip(fpsCap); r.draw.v.innerHTML = m2Chip(drawLv + 1);
   const hi = typeof FX !== 'undefined' && FX.hi; r.fx.v.innerHTML = m2Tog(hi); r.fx.b.setAttribute('aria-pressed', String(hi));
   r.grass.v.innerHTML = m2Chip(typeof grSize !== 'undefined' ? grSize : '-'); r.grass.b.classList.toggle('dim', !fxUse('grass'));
-  r.cam.v.innerHTML = m2Chip(camMode + 1);
+  r.cam.v.innerHTML = m2Chip(M2.mode?M2.mode.camera():camMode + 1);
   if (r.rfog) { r.rfog.v.innerHTML = m2Tog(RFX.opt.fog); r.rcam.v.innerHTML = m2Tog(RFX.opt.cam); }
   if (r.pay) { r.pay.v.innerHTML = m2Tog(UB.auto); r.pay.b.setAttribute('aria-pressed', String(UB.auto)); } /* off: signs and upgrades are paid by holding the hammer (upbub.js) */
   const up = $('updBtn'); r.upd.b.hidden = !up || up.hidden; if (up) r.upd.t.textContent = up.classList.contains('busy') ? 'Söker…' : up.classList.contains('ok') ? 'Senaste versionen' : up.classList.contains('bad') ? 'Inget nät?' : up.classList.contains('new') ? 'Uppdaterar…' : 'Sök uppdatering';
@@ -19181,14 +19195,14 @@ function m2Page(on) {
   back.addEventListener('click', (e) => { e.stopPropagation(); m2Page(false); m2Open(); });
   const seg = document.createElement('div'); seg.className = 'm2seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Grafik');
   M2P.seg = ['Lätt', 'Full', 'Ultra'].map((n, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = n; seg.appendChild(b);
-    b.addEventListener('click', (e) => { e.stopPropagation(); gfxSet(i, true); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
+    b.addEventListener('click', (e) => { e.stopPropagation(); gfxSet(i, true); M2.mode?.graphics(i); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
   const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
   const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
-  ver.addEventListener('click', (e) => { e.stopPropagation(); const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
+  ver.addEventListener('click', (e) => { e.stopPropagation(); if(M2.mode)return; const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
     if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
   inn.append(hd, h('Grafik'), seg,
     row('fps', 'Bilder per sekund', tap('fpsBtn')), row('draw', 'Hur långt man ser', tap('drawBtn')), row('fx', 'Ljuseffekter', tap('fxQBtn')), row('grass', 'Gräs runt Pip', tap('grassBtn')),
-    h('Spelet'), row('cam', 'Kamera', tap('camBtn')), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
+    h('Spelet'), row('cam', 'Kamera', () => M2.mode?M2.mode.changeCamera():tap('camBtn')()), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),
     sep, row('again', 'Börja om från början', () => m2Ask('again', () => isleRestart()), 'red'), fill, ver);
   pg.appendChild(inn); document.body.appendChild(pg); M2.pg = pg;
   pg.addEventListener('pointerdown', (e) => { if (e.target === pg) m2Page(false); });
@@ -27671,12 +27685,13 @@ function brookCamp(scene,m,blocks,control,bar,home){
     try {if(key)localStorage.setItem(key,JSON.stringify(s));}
     catch(_){message('Kunde inte spara på den här enheten',5);}
   }
-  if(params.get('mode')==='westbay'){
-    document.title='West Bay · Pip';
-    const back=control('Till startmenyn','<path d="M5 6H14V26H5Z M18 10L25 16L18 22 M11 16H25"/>',()=>{
-      saveCamp();location.href='index.html';
-    });
-    back.className='brookExit';
+  if(params.get('mode')==='westbay')document.title='West Bay · Pip';
+  state.sound=s.sound===true;
+  state.ctrl=s.ctrl==='tap'?'tap':'drag';
+  Snd.set(state.sound);
+  function saveSettings(){
+    s.sound=state.sound;s.ctrl=state.ctrl;
+    saveCamp();
   }
   window.addEventListener('pagehide',saveCamp);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)saveCamp();});
@@ -28045,7 +28060,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
   else if(!key && params.get('phase')==='2')home(31.95,-2);
   else if(!key && params.get('phase')==='3')home(33.25,-2);
   else if(!key && params.has('dock'))home(28.5,8.4);
-  return {ui,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+  return {ui,saveSettings,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
 }
 // North-west playtest, 14 Dec 2026. A grid is a ruler for authoring.
 // Progress is a crossing that connects entire regions, never a tile mask.
@@ -30421,6 +30436,33 @@ function terrainLab(asset) {
     held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
     if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
   }):null;
+  if(yard?.ui){
+    const prefs=yard.rules.s;
+    close=!!prefs.closeCamera;
+    zoom=+close;
+    m2Connect({
+      name:'West Bay',
+      omit:['draw','grass','pay','rfog','rcam','again'],
+      pause(){
+        held.clear();pointer=null;stopTour();goal.copy(p);
+        yard.hold(false);yard.ui.menu(false);
+      },
+      save:yard.saveSettings,
+      camera:()=>close?2:1,
+      changeCamera(){
+        nearBtn.onclick();prefs.closeCamera=close;yard.saveSettings();
+      },
+      graphics(i){
+        // Terrain meshes and shadow buffers are built once at startup.
+        // Save before recreating them and keep every mode and slot parameter.
+        if(params.get('quality')===GFX_NAMES[i])return;
+        if(params.has('practice')){weather();return;}
+        yard.saveSettings();
+        const url=new URL(location.href);
+        url.searchParams.set('quality',GFX_NAMES[i]);location.replace(url.href);
+      }
+    });
+  }
   if(yard){
     meadow.walkToCampMark=(x,z)=>{
       stopTour();
@@ -30648,7 +30690,7 @@ function terrainLab(asset) {
   function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
-    if(yard?.ui?.dialog.open===true)return;
+    if(yard?.ui && (gamePaused()||dressing||yard.ui.dialog.open===true))return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
       if(e.type==='pointerdown' || (e.type==='pointermove' && e.buttons)){
@@ -30669,7 +30711,7 @@ function terrainLab(asset) {
       pointer.dx=e.clientX-pointer.x; pointer.dz=e.clientY-pointer.y;
     }
     if(e.type==='pointerup'||e.type==='pointercancel'||e.type==='lostpointercapture') {
-      if(e.type==='pointerup' && Math.hypot(pointer.dx,pointer.dz)<9){
+      if(e.type==='pointerup' && (Math.hypot(pointer.dx,pointer.dz)<9 || (yard?.ui && !dragMode()))){
         const r=canvas.getBoundingClientRect();
         ndc.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
         ray.setFromCamera(ndc,cam);
@@ -30721,6 +30763,10 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(yard?.ui && !gamePaused() && !dressing && !yard.ui.dialog.open && k==='escape' && e.type==='keydown' && !yard.planning){
+      e.stopImmediatePropagation();m2Open();return;
+    }
+    if(yard?.ui && (gamePaused()||dressing))return;
     if(yard?.ui && k==='b' && e.type==='keydown' && !e.repeat){yard.ui.toggle();e.preventDefault();return;}
     if(yard?.ui?.dialog.open===true)return;
     if(yard?.planning){
@@ -30761,7 +30807,7 @@ function terrainLab(asset) {
     }
     const down=(a,b)=>Number(held.has(a)||held.has(b));
     let dx=down('d','arrowright')-down('a','arrowleft'), dz=down('s','arrowdown')-down('w','arrowup');
-    if(pointer && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
+    if(pointer && (!yard?.ui || dragMode()) && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
     if(dx||dz) {
       tapSteps.length=0;
       if(river){const a=dx;dx=a*sz()+dz*sx();dz=dz*sz()-a*sx();}
@@ -30821,6 +30867,12 @@ function terrainLab(asset) {
     return meadow.edge(x,z)<-2 && y>1.91 ? y : NaN;
   };
   function tick(dt) {
+    if(yard?.ui && ED.on){
+      // The room is a separate scene at the origin, outside the curved island.
+      CURVE.u.strength.value=0;
+      edRender(dt);return;
+    }
+    if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
