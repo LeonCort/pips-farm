@@ -12,14 +12,14 @@
 <small>Concept map · North up · Gold marks the selected site</small>
 <div id="loop"><small>Economy study</small><h2>A place to come back to</h2>
 <p>Keep the land you clear. Apples, grain, beach finds and fishing replenish through sleep. Spend the proceeds on flowers, paint and furniture. A real-day visit can offer a bonus but every design should remain attainable through ordinary play.</p>
-<p>The planning budget reserves 122 timber and 49 stone for major projects. The target supply of 146 and 58 leaves 24 timber and 9 stone to spare. These are design targets. Playable costs are still being tested.</p>
+<p>The yard contains 253 timber and 75 stone. Building through the visitor stall uses 126 timber and 46 stone, leaving 127 timber and 29 stone in reserve. The beach uses local materials.</p>
 <section><button id="rest">Trade & sleep</button><button id="reset">Reset</button><strong id="report"></strong></section>
 <p>Illustrative balance only. One catch per sleep, one shell every two sleeps and one piece of glass every four. The sample catalogue costs 204 coins.</p></div>
 <script>
 const $=id=>document.getElementById(id);
 const phases=[
 ['Camp','Give the front door a clear view over the lake. Keep the route from the crate to the bench clear and reserve the west edge for a personal garden.'],
-['North meadow','Bring grain and feed into the farm. Hens and bees can be built in either order. Leave a central route for the handcart.'],
+['North meadow','Bring grain and feed into the farm. Build the hen run, then the apiary. Leave a central route for the handcart.'],
 ['Home & visitors','Give crops another purpose through colour, materials and visitor trades. Moving decorations stays free.'],
 ['Beach retreat','Reach the northeast shore. Keep the south porch in view and leave room for a boat east of the pier.']
 ];
@@ -35,16 +35,16 @@ const rows=[
 [0,27,4.7,'Bigger tent','Upgrade in place and preserve space for a future deck.','⛺'],
 [0,26.8,2.1,'Strong axe','Open routes past mature timber without requiring every tree to fall.','🪓'],
 [0,28.5,10.8,'Lake dock','Drive posts, lay beams and fasten planks. Fish once per game day.','🎣'],
-[0,24,4.8,'Cottage garden','Phase one design goal. Add flowers, a low fence, a gate and a deck beside the cottage.','🌻'],
-[1,31,-3,'North path','Open a route through the tall grass and leave the larger trees for shade.','🪵'],
-[1,34,-8,'Grain field','Grow a renewable source of feed.','🌾'],
-[1,27,-10,'Hen run','Fence a quiet enclosure beside the feed route.','🐓'],
+[0,23.8,4.8,'Cottage garden','Add flowers and a low fence, then replace the tent with a cottage and a deck.','🌻'],
+[1,30.5,-3,'North path','Open a route through the tall grass and leave the larger trees for shade.','🪵'],
+[1,34,-9,'Grain field','Grow a renewable source of feed.','🌾'],
+[1,27,-11,'Hen run','Fence a quiet enclosure beside the feed route.','🐓'],
 [1,38,-13,'Apiary','Add flowers beside the hives. Both animal projects fit.','🐝'],
-[1,27,-5,'Potting shed','Use a separate space to propagate ornamental plants.','🪴'],
-[1,31,-6,'Handcart','Complete the meadow with a link back to storage.','🛒'],
-[2,25,6,'Garden gate','Choose the fence finish and add climbing flowers.','🌷'],
-[2,27,4.7,'Personal home','Choose wall colour, porch furniture and window boxes.','🏡'],
-[2,31,7,'Visitor stall','Exchange crops for designs. Keep requests available at your own pace.','🎨'],
+[1,27,-7.55,'Potting shed','Exchange a carrot for flowers in the cottage garden.','🪴'],
+[1,28,-2.5,'Handcart','Increase carrying capacity from 12 to 20 items.','🛒'],
+[2,23.8,6.35,'Garden gate','Add a flowering arch over the garden entrance.','🌷'],
+[2,27,4.7,'Personal home','Finish the trim and change the colour of the door and shutters.','🏡'],
+[2,34.8,6.85,'Visitor stall','Trade one carrot for four coins each game day.','🎨'],
 [3,51,-23,'Clear the cove','Remove seven obstacles. Stack recovered timber on site.','🪵'],
 [3,55.6,-25.75,'Beach house','Stand the house on piles and walk from grass onto the porch.','🏠'],
 [3,58,-24,'Wraparound deck','Clear the second patch and spend six coins on the veranda kit.','⛱️'],
@@ -80,8 +80,8 @@ function render(){
  $('name').textContent=title;$('description').textContent=desc;$('goal').textContent=phases[p][1];
  $('counter').textContent='Milestone '+(index+1)+' of '+rows.length;
  $('step').max=rows.length-1;$('step').value=index;$('back').disabled=!index;$('next').disabled=index===rows.length-1;
- $('play').href='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable'+(p===3?'&shore='+(index-20):'');
- $('play').textContent=p===3?'Test this beach stage ↗':'Play from camp ↗';
+ $('play').href='../isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable'+(p===3?'&shore='+(index-20):p?'&phase='+(p+1):index===11?'&phase=1':'');
+ $('play').textContent=p===3?'Test this beach stage ↗':p?'Play phase '+(p+1)+' ↗':index===11?'Build the cottage garden ↗':'Play from camp ↗';
 }
 $('back').onclick=()=>{index--;render()};$('next').onclick=()=>{index++;render()};
 $('step').oninput=e=>{index=+e.target.value;render()};

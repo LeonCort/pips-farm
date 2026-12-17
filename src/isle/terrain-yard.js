@@ -10,6 +10,15 @@ function brookYardPlan(){
     bare:(u,v)=>plots.some(([a,b])=>Math.abs(u-a)<1.86 && Math.abs(v-b)<1.62) ||
       Math.hypot(u-27,v-4.7)<1.46 || Math.hypot(u-27.92,v-6.65)<.69,
     grade(u,v,y){
+      if(!previous && u>20 && u<45 && v<10 && v> -20){
+        // A gentle rise joins two level terraces. Feather the edges back
+        // into the ridge before reaching the lake and the northern trail.
+        const margin=Math.max(24.8-u,u-40,-15-v,v+2);
+        const h=2.43+1.02*smooth(3.35,6.1,-v);
+        y+=(h-y)*(1-smooth(0,4,margin));
+        const pad=Math.max(22-u,u-37.6,-3.35-v,v-7.8);
+        return y+(2.43-y)*(1-smooth(0,2.1,pad));
+      }
       const d=Math.max(25.5-u,u-37.6,-3.6-v,v-7.5);
       return y+(2.43-y)*(1-smooth(0,3.8,d));
     }};

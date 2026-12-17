@@ -132,6 +132,7 @@ const fit=process.argv[3]==='brook' && ['small','full'].includes(process.argv[4]
 if(fit && process.argv[5]==='mill') C.location.search+='&mill=1'+(['64','96'].includes(process.argv[6])?'&size='+process.argv[6]:'');
 if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
 if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
+if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
@@ -145,7 +146,17 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='retreat' ? `
+const test = fit && process.argv[6]==='phase' ? `
+const lab=window.__farmTest.terrain,y=lab.yard,r=y.rules,s=r.s;
+const phase=Number(new URLSearchParams(location.search).get('phase'));
+assert.equal(s.project,[0,0,2,8,11][phase]);
+assert.equal(r.active()?.phase||4,phase);
+lab.tick(.02);
+assert(!lab.meadow.support.blocked(pip.position,pip.position.x,pip.position.z),'clear arrival');
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+assert(!localStorage.getItem('pip-brook-homestead-v4'));
+console.log('Practice phase passed',phase);
+` : fit && process.argv[6]==='retreat' ? `
 const lab=window.__farmTest.terrain,m=lab.meadow,d=m.world.retreat;
 assert.equal(d.level,3);
 assert.equal(pip.position.y,1.05);
@@ -240,10 +251,30 @@ for(let i=0;i<600 && r.active();i++){
       visit(n);assert.equal(y.current?.site,8);y.act();y.frame(1.2,false,0);
     }else assert(y.perform('clear',n));
   }
-  assert(r.load()<=12);
+  assert(r.load()<=r.limit());
 }
 assert.equal(s.stage,8);
-assert(y.pig.visible && y.tents[1].visible && y.bench.visible && y.garden.visible);
+assert(y.pig.visible && !y.tents[1].visible && s.project===11 && y.bench.visible && y.garden.visible);
+// Flood the finished farm from the front door using the live obstacle list.
+const seen=new Set(),queue=[[108,24]];
+for(let i=0;i<queue.length;i++){
+  const [a,b]=queue[i],v=new T.Vector3(a/4,m.field.at(a/4,b/4),b/4);
+  for(const [x,z] of [[a+1,b],[a-1,b],[a,b+1],[a,b-1]]){
+    const key=x*1000+z;
+    if(x<84 || x>164 || z< -64 || z>49 || seen.has(key))continue;
+    if(Number.isFinite(m.support.step(v,x/4,z/4))){seen.add(key);queue.push([x,z]);}
+  }
+}
+for(const j of farmSites){
+  assert(queue.some(([x,z])=>Math.hypot(x/4-j.x,z/4-j.z)<1.4),'access '+j.id);
+  if(j.id==='path')continue;
+  const h=m.field.at(j.x,j.z);
+  for(let a=-j.rx;a<=j.rx+.001;a+=.1)for(let b=-j.rz;b<=j.rz+.001;b+=.1){
+    const x=j.x+a,z=j.z+b;
+    assert(w.yard.owns(x,z) && w.bank(x,z)>0 && Math.abs(h-m.field.at(x,z))<.035,'footprint '+[j.id,x,z,m.field.at(x,z)-h]);
+  }
+}
+assert(seen.has(114*1000+48),'dock access');
 assert.equal(m.world.yard.dock.length,2.88);
 assert.equal(m.deckY(12,28.5),2.29);
 if(r.load())assert(y.perform('deposit'));
@@ -285,6 +316,15 @@ for(let i=0;i<60 && s.shore.level<3;i++){
 assert.equal(s.shore.level,3);assert.equal(s.market.coins,0);
 useAt(...w.retreat.point(7.5,-.56),'fish');
 assert.equal(s.shore.caught,s.day);
+useAt(34,-9,'grain');useAt(27,-9.6,'egg');useAt(38,-12,'honey');
+assert.equal(s.market.coins,5);
+useAt(27,5.94,'colour');assert.equal(s.colour,1);
+assert.equal(r.limit(),20);
+y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+useAt(27,-6.55,'pot');assert.equal(s.flowerDay,s.day);
+y.sleep.onclick();y.frame(2,false,0);assert(y.perform('harvest'));
+const beforeVisit=s.market.coins;
+useAt(34.8,7.6,'visitor');assert.equal(s.market.coins,beforeVisit+4);
 audit();
 console.log('Camp tutorial passed',requestedLevel,s.day);
 ` : process.argv[3]==='brook' ? `
