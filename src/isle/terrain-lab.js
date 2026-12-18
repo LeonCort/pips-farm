@@ -211,6 +211,10 @@ function terrainGrass(scene,meadow,layer,col) {
     }
     return true;
   });
+  if(meadow.world?.harbour)meadow.clearTurf=contains=>{
+    for(let i=0;i<mask.length;i++)if(mask[i]&&contains(f.x0+i%stride*f.step,f.z0+Math.floor(i/stride)*f.step))mask[i]=0;
+    tile?.fill(0);update.invalidate();
+  };
   const sizes=Object.keys(GR_SIZES).map(Number);
   let size=grSize;
   function select(n){
@@ -575,6 +579,15 @@ function terrainScene(meadow) {
       }
     }
     const blades=new T.BufferGeometry();
+    if(meadow.world?.harbour)meadow.clearTurf=contains=>{
+      const pos=blades.attributes.position;
+      const stride=lush?15:9;
+      for(let i=0;i<pos.count;i+=stride){
+        if(!contains(pos.getX(i),pos.getZ(i)))continue;
+        for(let j=0;j<stride;j++)pos.setY(i+j,-2);
+      }
+      pos.needsUpdate=true;
+    };
     if(lush) blades.setIndex(indices);
     blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
     blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
@@ -1369,6 +1382,7 @@ function terrainLab(asset) {
   function touch(e) {
     e.stopImmediatePropagation();
     if(yard?.visit)return;
+    if(e.type==='pointerdown'&&yard?.dismissMap?.())return;
     if(yard?.ui && (gamePaused()||dressing||yard.ui.dialog.open===true))return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
@@ -1443,6 +1457,10 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(yard?.shortcut&&['escape','b','t','enter'].includes(k)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      if(e.type==='keydown'&&!e.repeat)yard.shortcut(k);
+      e.preventDefault();e.stopImmediatePropagation();return;
+    }
     if(yard?.visit){
       if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
       else if(e.type==='keydown' && !e.repeat && k==='e')yard.bed.onclick();
@@ -1467,7 +1485,7 @@ function terrainLab(asset) {
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    if(e.type==='keydown') {if(yard?.ui && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
+    if(e.type==='keydown') {yard?.dismissMap?.();if(yard?.ui && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
   }
   window.addEventListener('keydown',key,true); window.addEventListener('keyup',key,true);
   window.addEventListener('blur',()=>{pointer=null;held.clear();goal.copy(p);stopTour();});

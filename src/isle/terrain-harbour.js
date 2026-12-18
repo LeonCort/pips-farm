@@ -77,7 +77,19 @@ function harbourTerrain(world){
       const tree=propTree(i%3?'pine':'tree',510+i,1);
       tree.scale.setScalar(.78+.54*hash(i,81));place(tree,x,z,.45);
     }
-    const pose=new T.Object3D();
+    const pose=new T.Object3D(),beds=[];
+    plan.clearPlants=contains=>{
+      for(const plants of beds){
+        const matrix=new T.Matrix4();
+        for(let i=0;i<plants.count;i++){
+          plants.getMatrixAt(i,matrix);
+          if(contains(matrix.elements[12],matrix.elements[14])){
+            matrix.elements[13]=-2;plants.setMatrixAt(i,matrix);
+          }
+        }
+        plants.instanceMatrix.needsUpdate=true;
+      }
+    };
     for(const [type,coat] of [['flower','petal'],['fern','leaf']]){
       const plants=new T.InstancedMesh(woodlandPlant(type),islandScatterFinish(coat,T.DoubleSide),160);
       plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
@@ -86,7 +98,7 @@ function harbourTerrain(world){
         if(bank(x,z)<.54||edge(x,z)>-5||path(x,z)<.94||plan.bare(x,z))continue;
         woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
       }
-      scene.add(plants);
+      beds.push(plants);scene.add(plants);
     }
     for(let i=0;i<950;i++){
       const x=hash(i,13)*42-24,z=hash(i,77)*62-31,d=bank(x,z);
