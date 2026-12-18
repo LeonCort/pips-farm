@@ -136,6 +136,7 @@ if(fit && process.argv[6]==='layout')C.location.search+='&start=home&practice=1&
 if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
 if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
 if(fit && process.argv[6]==='tool')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot='+process.argv[7];
+if(fit && process.argv[6]==='opening')C.location.search+='&start=home&practice=1&projection=stable&opening='+process.argv[7];
 if(fit && process.argv[6]==='run')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot=run';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
@@ -151,7 +152,44 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='tool' ? `
+const test = fit && process.argv[6]==='opening' ? `
+const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
+lab.tick(.02);
+assert.equal(y.morning.job,'hello');
+const choice=(y.morning.plan.opening==='green'?1:0)^('${level}'==='full'?1:0);
+if('${level}'==='full'){
+ const [x,z]=y.morning.plan.wood[3];
+ lab.meadow.walkToCampMark(x,z+.6);
+ for(let j=0;j<90;j++)lab.tick(.05);
+ y.hold(true);
+ for(let j=0;j<30;j++)lab.tick(.05);
+ y.hold(false);
+ assert.equal(y.morning.job,'hello');
+ assert.equal(y.morning.bag.wood,1);
+}
+const seen=[];
+for(let i=0;i<30&&y.morning.job;i++){
+ const a=y.morning,n=a.targets.find(n=>n.i===choice)||a.targets[0];
+ seen.push(a.job);
+ const [x,z]=n.pos;
+ lab.meadow.walkToCampMark(...a.approach(n));
+ for(let j=0;j<160;j++){
+   lab.tick(.05);
+   if(p.distanceTo(lab.goal)<.025&&Math.hypot(p.x-x,p.z-z)<1.65)break;
+ }
+ assert(Math.hypot(p.x-x,p.z-z)<1.65,'stuck '+a.job+' '+p.toArray()+' to '+n.pos);
+ y.hold(true);
+ for(let j=0;j<125&&y.building;j++)lab.tick(.05);
+ y.hold(false);
+ assert(!y.building);
+}
+assert.equal(y.morning.job,undefined,seen.join(' '));
+assert.equal(y.morning.site,choice);
+assert.equal(y.morning.hits,3);
+assert.equal(y.morning.bag.wood+y.morning.bag.stone,0);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+console.log('First morning',seen.join(' '));
+` : fit && process.argv[6]==='tool' ? `
 const lab=window.__farmTest.terrain,y=lab.yard;
 lab.tick(.02);
 const n=y.current,kind=n.kind==='grass'?'sickle':n.tool;

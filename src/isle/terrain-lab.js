@@ -1788,6 +1788,7 @@ function terrainLab(asset) {
       }
       showerGeo.attributes.position.needsUpdate=true;
     }
+    if(yard?.project){cam.updateMatrixWorld();yard.project();}
     if(yard?.ui){
       cam.updateMatrixWorld();
       yard.ui.project(wide||vista||placing);

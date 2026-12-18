@@ -69,6 +69,7 @@ function brookYardRules(saved){
 }
 
 function brookYard(scene,m,blocks,control,bar,home){
+  if(m.world.yard.study?.opening)return morningGame(scene,m,blocks,control,bar);
   if(m.world.yard.study?.preview)return walkHomeStudy(scene,m,blocks,home);
   if(!m.world.yard.previous) return brookCamp(scene,m,blocks,control,bar,home);
   const plan=m.world.yard,p=pip.position,at=m.field.at;

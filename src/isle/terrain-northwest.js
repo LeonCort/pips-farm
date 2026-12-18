@@ -53,9 +53,9 @@ function northwestMap(scale=0){
   const bank=(x,z)=>Math.min(layout?layout.bank(x,z):100,lakeBank(x,z),brook?brook.bank(x,z):100,Math.abs(z-channel(x))-width(x),Math.abs(x-split(z))-1.86);
   const study=new URLSearchParams(location.search);
   const yard=island && study.get('start')==='home'?brookYardPlan():null;
-  const layout=yard && !yard.previous && homeStudy(study);
+  const layout=yard && !yard.previous && (morningPlan(study)||homeStudy(study));
   if(layout){
-    yard.study=layout;if(layout.preview)yard.spawn=layout.spawn;
+    yard.study=layout;if(layout.preview||layout.opening)yard.spawn=layout.spawn;
     yard.clearing=(x,z)=>x>15 && x<47 && z> -18 && z<11;
   }
   if(yard) brook.starts.home=yard.spawn;
@@ -140,6 +140,7 @@ function northwestMap(scale=0){
     east.splice(east.findIndex(a=>a[0]===32&&a[1]===8)+1);
     routes.length=1;
     routes.push(...walks.filter((_,i)=>i!==1),walks[1].slice(6));
+    if(layout.opening)routes.push(...layout.paths);
   }else routes.push(...walks);
   if(large) Object.assign(brook.starts,{pines:[-8,-14],upland:[37,-14],coastline:[39,47],south:[-8,43]});
   function path(x,z){
