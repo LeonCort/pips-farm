@@ -614,18 +614,13 @@ function morningGame(scene,m,blocks,control,bar){
       if(k==='enter')choose(document.activeElement===packTent?-1:1);
       return;
     }
-    if(pockets&&k==='enter'){
-      const i=pack.slots.indexOf(document.activeElement);
-      if(i>=0&&i<pack.tools.length)selectItem(pack.tools[i]);
-      else closePack();
-      return;
-    }
+    if(pockets&&pack.navigate(k))return;
     if(k==='escape'){
       if(chartOpen)chart.onclick();
       else if(preview)cancelPlacement();
       else closePack();
     }else if(!talk&&!busy&&!chartOpen&&index>0){
-      if(k==='b'&&!preview)backpack.onclick();
+      if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
       if(/^[1-6]$/.test(k))selectItem(pack.tools[Number(k)-1]);
       if(k==='enter'&&preview)confirmPlacement();
@@ -706,6 +701,6 @@ function morningGame(scene,m,blocks,control,bar){
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
+  },get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
     get morning(){return {plan,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

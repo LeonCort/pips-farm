@@ -1462,8 +1462,10 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
-    if(yard?.shortcut&&(['escape','b','t','enter'].includes(k)||/^[1-6]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
-      if(e.type==='keydown'&&!e.repeat)yard.shortcut(k);
+    const packMove=yard?.inventoryOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
+    if(yard?.shortcut&&(packMove||(yard.inventoryOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-6]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
+      if(yard.inventoryOpen||packMove)held.clear();
       e.preventDefault();e.stopImmediatePropagation();return;
     }
     if(yard?.visit){

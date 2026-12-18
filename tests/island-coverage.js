@@ -112,7 +112,7 @@ const C = {
   clearTimeout() {},
   setInterval() {},
   requestAnimationFrame() {},
-  getComputedStyle: () => element(),
+  getComputedStyle: () => Object.assign(element(),{getPropertyValue:k=>k==='--cols'?'6':''}),
   Image: class {
     constructor() {
       return element();
@@ -281,7 +281,9 @@ assert.equal(y.morning.job,'hello');
 go(2,25.1);chat();
 assert.equal(y.morning.job,'pitch');
 assert(!y.morning.tentSlot.hidden);
-y.morning.tentSlot.onclick();lab.tick(.05);
+y.shortcut('q');assert(y.inventoryOpen);
+y.shortcut('q');assert(!y.inventoryOpen);
+y.shortcut('q');y.shortcut('e');lab.tick(.05);
 assert(y.morning.preview&&y.morning.confirmTent.disabled);
 y.morning.confirmTent.onclick();assert(!y.building&&!y.morning.camp);
 y.morning.cancelTent.onclick();lab.tick(.05);
@@ -381,7 +383,12 @@ function vaultTo(i){
 vaultTo(1);workAt(plan.chest,1.13);
 assert(y.morning.pockets&&y.morning.pack.slots[0].hidden);
 for(const i of [1,2,3,4,5])assert(!y.morning.pack.slots[i].hidden);
-y.morning.pack.slots[3].onclick();
+const packStart=p.clone();
+for(const [key,slot] of [['arrowright',3],['s',9],['arrowleft',8],['w',2],['a',1],['arrowdown',7],['arrowup',1],['d',2],['d',3]]){
+ y.shortcut(key);lab.tick(.05);assert.equal(y.morning.pack.cursor,slot);
+}
+assert(p.distanceTo(packStart)<.001);
+y.shortcut('e');assert(!y.inventoryOpen&&!y.building);
 const plot=y.morning.bed.pos;
 assert(m.distance(...plot)>.9&&!m.wall(...plot),'keep the patch off the trail');
 assert.equal(y.morning.active,'pick');

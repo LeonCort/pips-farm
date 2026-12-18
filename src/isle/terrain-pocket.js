@@ -23,14 +23,39 @@ function morningPocket(hud,button,tentIcon,choose,close){
   panel.innerHTML='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
   const grid=document.createElement('div');grid.className='pocketGrid';panel.appendChild(grid);
   const exit=button('Stäng ryggsäcken','✕','pocketClose',close);panel.appendChild(exit);
+  let cursor=0;
+  const cells=[];
+  function point(i){
+    cells[cursor].classList.remove('pocketCursor');
+    cursor=i;cells[i].classList.add('pocketCursor');
+  }
   const slots=Array.from({length:12},(_,i)=>{
     const k=keys[i],slot=document.createElement('div');grid.appendChild(slot);
-    slot.className='pocketCell';
+    slot.className='pocketCell';cells.push(slot);
     if(!k)return null;
     const item=button(names[k],'','pocketItem',()=>choose(k));slot.appendChild(item);
     item.disabled=!tools.includes(k);
+    item.onfocus=item.onpointerenter=()=>point(i);
     return item;
   });
+  function navigate(k){
+    if(k==='enter'||k==='e'){
+      if(document.activeElement===exit){close();return true;}
+      const item=slots[cursor];
+      if(item&&!item.hidden&&!item.disabled)choose(keys[cursor]);
+      return true;
+    }
+    // Read the displayed row width, including after rotating a tablet.
+    const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||6;
+    const step={arrowleft:-1,a:-1,arrowright:1,d:1,arrowup:-cols,w:-cols,arrowdown:cols,s:cols}[k];
+    if(!step)return false;
+    point((cursor+step+cells.length)%cells.length);
+    const item=slots[cursor];
+    if(item&&!item.hidden&&!item.disabled)item.focus({preventScroll:true});
+    else grid.focus({preventScroll:true});
+    return true;
+  }
+  grid.tabIndex=-1;
   function show(owned,active,bag,colour,needed){
     icons.tent=tentIcon(colour);
     shade.hidden=false;
@@ -43,8 +68,10 @@ function morningPocket(hud,button,tentIcon,choose,close){
       item.classList.toggle('pocketHint',k===needed);
       if(!item.disabled)item.setAttribute('aria-pressed',String(k===active));
     });
+    const start=keys.indexOf(needed||active);
+    point(start>=0?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
   }
-  return {tools,icons,names,slots,show,hide(){shade.hidden=true;}};
+  return {tools,icons,names,slots,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.
