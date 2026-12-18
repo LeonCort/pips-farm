@@ -263,6 +263,7 @@ function morningGame(scene,m,blocks,control,bar){
   function reviewTent(keep){
     if(!reviewing)return;
     reviewing=false;
+    if(pb.userData.head)pb.userData.head.rotation.set(0,0,0,'XYZ');
     const g=camps[colour];
     if(!keep){
       scene.remove(g);
@@ -416,7 +417,10 @@ function morningGame(scene,m,blocks,control,bar){
       if(id==='fell'&&hits===2){
         pole.visible=false;brookSound('morning');
       }
-      if(id==='pitch')reviewing=true;
+      if(id==='pitch'){
+        reviewing=true;turnTime=gaze=aim=choice=0;
+        startYaw=pip.rotation.y;
+      }
       else finish(b);
       busy=null;TOOL.axe.visible=false;
       if(held&&id==='fell'&&hits<3)hold(true);
@@ -474,10 +478,61 @@ function morningGame(scene,m,blocks,control,bar){
   }));
   const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
   const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
-  const packTent=hudButton('Packa ihop tältet','👎','pitchChoice cancel',()=>reviewTent(false));
-  const keepTent=hudButton('Behåll tältet här','👍','pitchChoice accept',()=>reviewTent(true));
+  // The same scalloped silhouette marks a villager's invitation and Pip's thoughts.
+  function cloud(icon){
+    return '<svg class="puff" viewBox="0 0 120 86" aria-hidden="true"><path d="M24 68C-3 68 -4 30 19 29C21 14 35 9 45 14C55 -2 79 1 85 18C97 14 108 22 107 34C126 44 115 71 96 69C90 81 72 84 61 76C49 86 31 82 24 68Z"/></svg><span aria-hidden="true">'+icon+'</span>';
+  }
+  let gaze=0,aim=0,choice=0,choiceTime=0,turnTime=0,startYaw=0;
+  function choose(side){
+    if(!reviewing||choice)return;
+    choice=aim=side;choiceTime=0;
+    if(reduced)reviewTent(side>0);
+  }
+  function thought(label,icon,side){
+    const button=hudButton(label,cloud(icon),'thought '+(side>0?'yes':'no'),()=>choose(side));
+    button.onfocus=button.onpointerenter=button.onpointerdown=()=>{if(!choice)aim=side;};
+    button.onblur=button.onpointerleave=button.onpointercancel=()=>{
+      if(!choice&&aim===side)aim=0;
+    };
+    return button;
+  }
+  const packTent=thought('Packa ihop tältet','👎',-1);
+  const keepTent=thought('Behåll tältet här','👍',1);
+  function ponder(dt){
+    // Turn toward the viewer once, then lead with the head as the pointer changes sides.
+    turnTime+=dt;
+    const turn=reduced?1:smooth(0,.39,turnTime);
+    gaze+=(aim-gaze)*(reduced?1:1-Math.exp(-dt*15));
+    pip.rotation.y=startYaw*(1-turn)+.21*gaze*turn;
+    const head=pb.userData.head;
+    if(head)head.rotation.set(-.14-turn*(.18+.28*Math.abs(gaze)),.79*gaze*turn,.09*gaze*turn,'YXZ');
+    // A quick tap still gets a visible glance before the clouds disappear.
+    if(choice&&(choiceTime+=dt)>.29)reviewTent(choice>0);
+  }
+  function projectThoughts(){
+    const hidden=!reviewing||(!reduced&&turnTime<.32);
+    packTent.hidden=keepTent.hidden=hidden;
+    if(hidden)return;
+    const head=pb.userData.head;
+    if(head)head.getWorldPosition(point);
+    else point.set(p.x,p.y+1.3,p.z);
+    point.project(cam);
+    const x=(1+point.x)*innerWidth/2,y=(1-point.y)*innerHeight/2;
+    const spread=clamp(innerWidth*.275,76,144);
+    const center=clamp(x,spread+59,innerWidth-spread-59);
+    const top=clamp(y-clamp(innerHeight*.105,54,102),48,innerHeight-52);
+    for(const side of [-1,1]){
+      const button=side>0?keepTent:packTent;
+      const left=center+side*spread;
+      button.style.left=Math.round(left)+'px';
+      button.style.top=Math.round(top)+'px';
+      button.style.setProperty('--dx',(x-left)+'px');
+      button.style.setProperty('--dy',(y-top)+'px');
+      button.classList.toggle('watch',aim===side);
+    }
+  }
   function packDraw(job){
-    packTent.hidden=keepTent.hidden=!reviewing;
+    projectThoughts();
     const hidden=reviewing||!!talk||!!busy||chartOpen||index===0;
     backpack.hidden=hidden||preview;
     backpack.setAttribute('aria-expanded',String(pockets));
@@ -492,7 +547,8 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function shortcut(k){
     if(reviewing){
-      if(k==='escape'||k==='enter')reviewTent(k==='enter');
+      if(k==='escape')choose(-1);
+      if(k==='enter')choose(document.activeElement===packTent?-1:1);
       return;
     }
     if(k==='escape'){
@@ -542,8 +598,8 @@ function morningGame(scene,m,blocks,control,bar){
     const key=j?.id||'invite';
     if(bubble.dataset.card!==key){
       bubble.dataset.card=key;
-      bubble.className=talk?'speech open':'speech';
-      bubble.innerHTML=!talk?'💬':welcome?morningChart(plan,p,camp):cost(j)+' → '+icons[j.reward];
+      bubble.className=talk?'speech open':'speech invitation';
+      bubble.innerHTML=!talk?cloud('<i></i><i></i><i></i>'):welcome?morningChart(plan,p,camp):cost(j)+' → '+icons[j.reward];
     }
     bubble.destination=pos;
     bubble.setAttribute('aria-label',!talk?names[actor]:j.id==='hello'?'Ta tältet och följ stigen norrut till lägret':j===trade?'Fem grenar till snickaren för en yxa':'Två stenar till eldstaden');
@@ -567,6 +623,7 @@ function morningGame(scene,m,blocks,control,bar){
       if(!reduced)actor.scale.y=1+.012*Math.sin(t*3+a.x);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
+    if(reviewing)ponder(dt);
     if(busy)animate(dt);
   }
   function dismissMap(){

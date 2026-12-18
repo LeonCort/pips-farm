@@ -456,6 +456,40 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 .brookUI.morning button.cancel{left:calc(50% - 56px);background:#d54b3e}
 .brookUI.morning button.accept{left:calc(50% + 56px);background:#26895c}
 .brookUI.morning button.accept:disabled{background:#948c7e;color:#e3ddcf;cursor:default}
+
+/* Projected thought clouds. Keep the hit area still when the cloud lifts. */
+.brookUI.morning button:is(.thought,.invitation){
+  display:grid;place-items:center;isolation:isolate;padding:0;border:0;background:none;box-shadow:none;
+  width:102px;height:76px;transform:translate(-50%,-50%);font-size:35px;line-height:1;
+  -webkit-tap-highlight-color:transparent;overflow:visible
+}
+.brookUI.morning button.invitation{width:74px;height:54px;transform:translate(-50%,-125%)}
+.brookUI.morning .puff{
+  position:absolute;inset:0;width:100%;height:100%;fill:#fffdf3;stroke:#fff8df;stroke-width:2;
+  filter:drop-shadow(0 3px 0 #e7d6ac) drop-shadow(0 4px 5px #4e391c42)
+}
+.brookUI.morning :is(.thought,.invitation) span{position:relative;display:flex;gap:4px;padding-top:2px}
+.brookUI.morning .invitation i{width:7px;height:8px;background:#533e31;border-radius:50%}
+.brookUI.morning button:is(.thought,.invitation):before,
+.brookUI.morning button:is(.thought,.invitation):after{
+  content:'';display:block;position:absolute;pointer-events:none;border-radius:50%;
+  background:#fffdf3;box-shadow:0 2px #e7d6ac,0 3px 4px #4e391c30;
+  width:16px;height:14px;left:calc(50% + var(--dx)*.45);top:calc(50% + var(--dy)*.44);transform:translate(-50%,-50%)
+}
+.brookUI.morning button:is(.thought,.invitation):after{
+  width:9px;height:9px;left:calc(50% + var(--dx)*.62);top:calc(50% + var(--dy)*.64)
+}
+.brookUI.morning button.invitation:before{left:36%;top:104%;width:10px;height:10px}
+.brookUI.morning button.invitation:after{left:45%;top:124%;width:6px;height:6px}
+.brookUI.morning .thought.yes{--rim:#68bc84}
+.brookUI.morning .thought.no{--rim:#ed886e}
+.brookUI.morning .thought.watch .puff{stroke:var(--rim);stroke-width:4;fill:#fff9db}
+.brookUI.morning .thought.watch :is(.puff,span){transform:translateY(-4px) scale(1.09)}
+@media(prefers-reduced-motion:no-preference){
+  .brookUI.morning :is(.thought,.invitation) :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
+  .brookUI.morning :is(.thought,.invitation){animation:pipThink .24s ease-out}
+  @keyframes pipThink{from{opacity:0;scale:.87}to{opacity:1;scale:1}}
+}
 </style>
 </head>
 <body>
@@ -926,7 +960,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218194514">
+<meta name="app-ver" content="20261218200214">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -26304,6 +26338,7 @@ function morningGame(scene,m,blocks,control,bar){
   function reviewTent(keep){
     if(!reviewing)return;
     reviewing=false;
+    if(pb.userData.head)pb.userData.head.rotation.set(0,0,0,'XYZ');
     const g=camps[colour];
     if(!keep){
       scene.remove(g);
@@ -26457,7 +26492,10 @@ function morningGame(scene,m,blocks,control,bar){
       if(id==='fell'&&hits===2){
         pole.visible=false;brookSound('morning');
       }
-      if(id==='pitch')reviewing=true;
+      if(id==='pitch'){
+        reviewing=true;turnTime=gaze=aim=choice=0;
+        startYaw=pip.rotation.y;
+      }
       else finish(b);
       busy=null;TOOL.axe.visible=false;
       if(held&&id==='fell'&&hits<3)hold(true);
@@ -26515,10 +26553,61 @@ function morningGame(scene,m,blocks,control,bar){
   }));
   const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
   const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
-  const packTent=hudButton('Packa ihop tältet','👎','pitchChoice cancel',()=>reviewTent(false));
-  const keepTent=hudButton('Behåll tältet här','👍','pitchChoice accept',()=>reviewTent(true));
+  // The same scalloped silhouette marks a villager's invitation and Pip's thoughts.
+  function cloud(icon){
+    return '<svg class="puff" viewBox="0 0 120 86" aria-hidden="true"><path d="M24 68C-3 68 -4 30 19 29C21 14 35 9 45 14C55 -2 79 1 85 18C97 14 108 22 107 34C126 44 115 71 96 69C90 81 72 84 61 76C49 86 31 82 24 68Z"/></svg><span aria-hidden="true">'+icon+'</span>';
+  }
+  let gaze=0,aim=0,choice=0,choiceTime=0,turnTime=0,startYaw=0;
+  function choose(side){
+    if(!reviewing||choice)return;
+    choice=aim=side;choiceTime=0;
+    if(reduced)reviewTent(side>0);
+  }
+  function thought(label,icon,side){
+    const button=hudButton(label,cloud(icon),'thought '+(side>0?'yes':'no'),()=>choose(side));
+    button.onfocus=button.onpointerenter=button.onpointerdown=()=>{if(!choice)aim=side;};
+    button.onblur=button.onpointerleave=button.onpointercancel=()=>{
+      if(!choice&&aim===side)aim=0;
+    };
+    return button;
+  }
+  const packTent=thought('Packa ihop tältet','👎',-1);
+  const keepTent=thought('Behåll tältet här','👍',1);
+  function ponder(dt){
+    // Turn toward the viewer once, then lead with the head as the pointer changes sides.
+    turnTime+=dt;
+    const turn=reduced?1:smooth(0,.39,turnTime);
+    gaze+=(aim-gaze)*(reduced?1:1-Math.exp(-dt*15));
+    pip.rotation.y=startYaw*(1-turn)+.21*gaze*turn;
+    const head=pb.userData.head;
+    if(head)head.rotation.set(-.14-turn*(.18+.28*Math.abs(gaze)),.79*gaze*turn,.09*gaze*turn,'YXZ');
+    // A quick tap still gets a visible glance before the clouds disappear.
+    if(choice&&(choiceTime+=dt)>.29)reviewTent(choice>0);
+  }
+  function projectThoughts(){
+    const hidden=!reviewing||(!reduced&&turnTime<.32);
+    packTent.hidden=keepTent.hidden=hidden;
+    if(hidden)return;
+    const head=pb.userData.head;
+    if(head)head.getWorldPosition(point);
+    else point.set(p.x,p.y+1.3,p.z);
+    point.project(cam);
+    const x=(1+point.x)*innerWidth/2,y=(1-point.y)*innerHeight/2;
+    const spread=clamp(innerWidth*.275,76,144);
+    const center=clamp(x,spread+59,innerWidth-spread-59);
+    const top=clamp(y-clamp(innerHeight*.105,54,102),48,innerHeight-52);
+    for(const side of [-1,1]){
+      const button=side>0?keepTent:packTent;
+      const left=center+side*spread;
+      button.style.left=Math.round(left)+'px';
+      button.style.top=Math.round(top)+'px';
+      button.style.setProperty('--dx',(x-left)+'px');
+      button.style.setProperty('--dy',(y-top)+'px');
+      button.classList.toggle('watch',aim===side);
+    }
+  }
   function packDraw(job){
-    packTent.hidden=keepTent.hidden=!reviewing;
+    projectThoughts();
     const hidden=reviewing||!!talk||!!busy||chartOpen||index===0;
     backpack.hidden=hidden||preview;
     backpack.setAttribute('aria-expanded',String(pockets));
@@ -26533,7 +26622,8 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function shortcut(k){
     if(reviewing){
-      if(k==='escape'||k==='enter')reviewTent(k==='enter');
+      if(k==='escape')choose(-1);
+      if(k==='enter')choose(document.activeElement===packTent?-1:1);
       return;
     }
     if(k==='escape'){
@@ -26583,8 +26673,8 @@ function morningGame(scene,m,blocks,control,bar){
     const key=j?.id||'invite';
     if(bubble.dataset.card!==key){
       bubble.dataset.card=key;
-      bubble.className=talk?'speech open':'speech';
-      bubble.innerHTML=!talk?'💬':welcome?morningChart(plan,p,camp):cost(j)+' → '+icons[j.reward];
+      bubble.className=talk?'speech open':'speech invitation';
+      bubble.innerHTML=!talk?cloud('<i></i><i></i><i></i>'):welcome?morningChart(plan,p,camp):cost(j)+' → '+icons[j.reward];
     }
     bubble.destination=pos;
     bubble.setAttribute('aria-label',!talk?names[actor]:j.id==='hello'?'Ta tältet och följ stigen norrut till lägret':j===trade?'Fem grenar till snickaren för en yxa':'Två stenar till eldstaden');
@@ -26608,6 +26698,7 @@ function morningGame(scene,m,blocks,control,bar){
       if(!reduced)actor.scale.y=1+.012*Math.sin(t*3+a.x);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
+    if(reviewing)ponder(dt);
     if(busy)animate(dt);
   }
   function dismissMap(){

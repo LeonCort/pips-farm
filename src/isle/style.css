@@ -228,3 +228,37 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 .brookUI.morning button.cancel{left:calc(50% - 56px);background:#d54b3e}
 .brookUI.morning button.accept{left:calc(50% + 56px);background:#26895c}
 .brookUI.morning button.accept:disabled{background:#948c7e;color:#e3ddcf;cursor:default}
+
+/* Projected thought clouds. Keep the hit area still when the cloud lifts. */
+.brookUI.morning button:is(.thought,.invitation){
+  display:grid;place-items:center;isolation:isolate;padding:0;border:0;background:none;box-shadow:none;
+  width:102px;height:76px;transform:translate(-50%,-50%);font-size:35px;line-height:1;
+  -webkit-tap-highlight-color:transparent;overflow:visible
+}
+.brookUI.morning button.invitation{width:74px;height:54px;transform:translate(-50%,-125%)}
+.brookUI.morning .puff{
+  position:absolute;inset:0;width:100%;height:100%;fill:#fffdf3;stroke:#fff8df;stroke-width:2;
+  filter:drop-shadow(0 3px 0 #e7d6ac) drop-shadow(0 4px 5px #4e391c42)
+}
+.brookUI.morning :is(.thought,.invitation) span{position:relative;display:flex;gap:4px;padding-top:2px}
+.brookUI.morning .invitation i{width:7px;height:8px;background:#533e31;border-radius:50%}
+.brookUI.morning button:is(.thought,.invitation):before,
+.brookUI.morning button:is(.thought,.invitation):after{
+  content:'';display:block;position:absolute;pointer-events:none;border-radius:50%;
+  background:#fffdf3;box-shadow:0 2px #e7d6ac,0 3px 4px #4e391c30;
+  width:16px;height:14px;left:calc(50% + var(--dx)*.45);top:calc(50% + var(--dy)*.44);transform:translate(-50%,-50%)
+}
+.brookUI.morning button:is(.thought,.invitation):after{
+  width:9px;height:9px;left:calc(50% + var(--dx)*.62);top:calc(50% + var(--dy)*.64)
+}
+.brookUI.morning button.invitation:before{left:36%;top:104%;width:10px;height:10px}
+.brookUI.morning button.invitation:after{left:45%;top:124%;width:6px;height:6px}
+.brookUI.morning .thought.yes{--rim:#68bc84}
+.brookUI.morning .thought.no{--rim:#ed886e}
+.brookUI.morning .thought.watch .puff{stroke:var(--rim);stroke-width:4;fill:#fff9db}
+.brookUI.morning .thought.watch :is(.puff,span){transform:translateY(-4px) scale(1.09)}
+@media(prefers-reduced-motion:no-preference){
+  .brookUI.morning :is(.thought,.invitation) :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
+  .brookUI.morning :is(.thought,.invitation){animation:pipThink .24s ease-out}
+  @keyframes pipThink{from{opacity:0;scale:.87}to{opacity:1;scale:1}}
+}
