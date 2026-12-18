@@ -53,8 +53,8 @@ def portrait(blink,speak):
     x=(c.u-.5)*tau*.337
     a=np.abs(x)
     y=.67*(1-c.v)-.04
-    c.shade(12*fade(y/.48)-17*fade((.17-y)/.13))
-    c.shade(6*np.cos(8*x)*np.exp(-((y-.4)/.19)**2))
+    c.shade(6*fade(y/.48)-17*fade((.17-y)/.13))
+    c.shade(3*np.cos(8*x)*np.exp(-((y-.4)/.19)**2))
     c.over(.58*np.exp(-((a-.253)/.061)**2-((y-.207)/.055)**2),'ff9482')
     c.oval(x,y-.175,.166,.137,'ffda96',.085)
     c.shade(7*np.exp(-(x/.131)**2-((y-.204)/.081)**2))
@@ -112,8 +112,8 @@ def cardigan(sleeve=False):
         c.shade(-21*np.exp(-(d/.008)**2)*fade((.45-y)/.04))
         c.shade((8+6*rib)*(np.abs(a-.262)<.088)*((y>.405)&(y<.459)))
         c.shade(-30.*((a-.262)**2<.088**2)*np.exp(-((y-.4)/.009)**2))
-        c.over(fade((y-.749-a*1.52)*210),'fff0cd')
-        for cy in [.23,.414,.598]:
+        c.over(fade((y-.715-a*1.15)*210),'fff5da')
+        for cy in [.195,.362,.529]:
             dy=(y-cy)*.55
             for sign in (-1,1):
                 c.thread(np.maximum(0,a-.084),dy+sign*.007,.005,'edc187')
@@ -123,7 +123,7 @@ def cardigan(sleeve=False):
             c.oval(x-.49*dy,dy,.012,.034,'df9951')
             c.oval(x-.49*dy+.004,dy-.004,.003,.026,'ffe6a1')
         bx=x+.163
-        by=(y-.609)*.54
+        by=(y-.548)*.54
         for r,col in [(.05,'62351f'),(.046,'ffc24c'),(.038,'cc7b1c')]:
             c.oval(bx,by,r,r,col)
         c.over(fade((.026+.004*np.cos(8*np.arctan2(by,bx))-np.hypot(bx,by))/.002),'ffe794')
@@ -136,7 +136,7 @@ def material(name,path=None):
     m.use_nodes=True
     nodes=m.node_tree.nodes
     surface=nodes.get('Principled BSDF')
-    surface.inputs['Roughness'].default_value=.82
+    surface.inputs['Roughness'].default_value=1
     # Active vertex colours are exported as COLOR_0; Blender also shows the bake.
     attr=nodes.new('ShaderNodeVertexColor')
     attr.layer_name='Pigment'
@@ -239,32 +239,77 @@ loft('Jacket',[(y,w,d,0,.009,white) for y,w,d in coat],(0,.35,0),'Knit',
 collar=[(.775,.187,.171,'185641'),(.782,.246,.213,'247358'),(.816,.26,.227,'338961'),
         (.871,.238,.214,'45976a'),(.904,.18,.165,'2f815a'),(.9,.123,.123,'1a6248')]
 def fold(x,y,z,t,j):
-    v=max(0,cos(t))**10
-    return x,y-.076*v+.029*(1-cos(t)),z+.055*v
+    v=max(0,cos(t))**6
+    return x,y-.088*v+.029*(1-cos(t)),z+.055*v
 loft('Shawl',[(h,w,d,0,0,c) for h,w,d,c in collar],(0,.35,0),'Felt',fold,n=40)
-loft('Breeches',[(.182,.09,.099,0,-.013,'192039'),(.211,.241,.179,0,-.02,'24304a'),
-    (.316,.315,.227,0,-.01,'34425b'),(.401,.281,.209,0,0,'384560'),(.443,.171,.16,0,0,'293552')],(0,0,0),'Twill')
+loft('Breeches',[(.182,.09,.099,0,-.013,'1e2643'),(.211,.241,.179,0,-.02,'2a3957'),
+    (.316,.315,.227,0,-.01,'3d4e6b'),(.401,.281,.209,0,0,'425171'),(.443,.171,.16,0,0,'293552')],(0,0,0),'Twill')
 loft('Tail',[(.281,.026,.035,0,-.274,fur),(.311,.077,.081,0,-.258,fur),
     (.375,.075,.069,0,-.254,fur),(.408,.013,.024,0,-.269,'d48e53')],(0,0,0),'Felt',n=16)
 for s,side in [(-1,'L'),(1,'R')]:
     leg=[(.002,.066,.122,.043,'864826'),(.008,.102,.136,.045,'9a562f'),(.05,.109,.154,.059,fur),
          (.086,.1,.132,.032,fur),(.143,.104,.104,0,'995630'),(.164,.113,.124,0,'743f22'),
-         (.164,.133,.141,0,'374764'),(.188,.134,.141,0,'3d506e'),(.195,.126,.136,0,'263450'),
-         (.28,.139,.161,0,'303f58'),(.368,.145,.151,0,'27344c')]
+         (.164,.133,.141,0,'415476'),(.188,.134,.141,0,'485e82'),(.195,.126,.136,0,'2d3d5e'),
+         (.28,.139,.161,0,'394a68'),(.368,.145,.151,0,'2e3d5a')]
     loft('Leg.'+side,[(h,w,d,s*(.155-.055*h),z,c) for h,w,d,z,c in leg],(0,0,0),'Twill',n=24)
-    origin=(s*.238,.751,0)
+    origin=(s*.31,.751,0)
     sleeve=[(.436,.088,.097,.428,.035),(.444,.103,.11,.428,.034),(.49,.106,.114,.409,.026),
             (.508,.1,.107,.401,.022),(.52,.111,.114,.39,.021),(.627,.113,.113,.349,.013),
             (.74,.103,.114,.282,.003),(.793,.079,.086,.243,0),(.815,.034,.044,.226,0)]
+    # Bake the relaxed stance into the editable mesh and its contact shadows.
+    def relaxed(x,y,z):
+        dx=x-origin[0]+s*(.035+.018*min(1,max(0,(.59-y)/.17)))
+        dy=y-origin[1]
+        angle=-s*.33
+        return origin[0]+dx*cos(angle)-dy*sin(angle),origin[1]+dy*cos(angle)+dx*sin(angle),z
     def sleeveShape(x,y,z,t,j):
-        return x,y+s*(x-s*sleeve[j][3])*.4,z
+        # Bring the shoulder out over the rib cage and curve the forearm forward.
+        elbow=max(0,.61-y)
+        return relaxed(x+s*.014*min(1,(y-.436)/.24),y+s*(x-s*sleeve[j][3])*.4,z+.48*elbow)
     loft('Sleeve.'+side,[(h,w,d,s*x,z,white) for h,w,d,x,z in sleeve],origin,'Sleeves',sleeveShape,
         lambda u,j:(u,.015+.97*(sleeve[j][0]-.436)/.379),n=24)
     paw=[(.301,.023,.032,.462),(.322,.061,.06,.465),(.367,.085,.079,.454),(.411,.082,.08,.439),(.479,.077,.075,.418),(.494,.041,.045,.411)]
     def thumb(x,y,z,t,j):
         pad=exp(-((t+s*.89)/.51)**2-((y-.375)/.048)**2)
-        return x-s*.045*pad,y-.015*pad,z+.041*pad
+        return relaxed(x-s*.045*pad,y-.015*pad,z+.041*pad+.48*(.61-y))
     loft('Paw.'+side,[(h,w,d,s*x,.047,fur) for h,w,d,x in paw],origin,'Felt',thumb,n=24)
+
+# One pair of curved wire frames. Clear openings keep the painted eyes legible.
+def spectacles():
+    wire=bpy.data.curves.new('Spectacles','CURVE')
+    wire.dimensions='3D'
+    wire.bevel_depth=.007
+    wire.bevel_resolution=1
+    wire.use_fill_caps=True
+    def stroke(points,loop=False):
+        spline=wire.splines.new('POLY')
+        spline.points.add(len(points)-1)
+        for v,xyz in zip(spline.points,points):
+            v.co=(*(point(*xyz)-point(*crown)),1)
+        spline.use_cyclic_u=loop
+    for side in (-1,1):
+        rim=[]
+        for i in range(48):
+            t=tau*i/48
+            x=.148+.076*cos(t)
+            rim.append((side*x,1.193+.076*sin(t),.37-.52*x-.027*sin(t)))
+        stroke(rim,True)
+        stroke([(side*(.224+.12*sin(t*pi/2)+.028*sin(pi*t)-.055*t**6),1.193+.117*t**3,.254-.29*t) for t in (i/20 for i in range(21))])
+    stroke([(.072*t,1.193+.016*(1-t*t),.333+.021*(1-t*t)) for t in (i/10 for i in range(-10,11))])
+    obj=bpy.data.objects.new('Spectacles',wire)
+    bpy.context.collection.objects.link(obj)
+    obj.location=point(*crown)
+    bpy.context.view_layer.objects.active=obj
+    obj.select_set(True)
+    bpy.ops.object.convert(target='MESH')
+    obj.select_set(False)
+    obj.data.materials.append(mats['Felt'])
+    attr=obj.data.color_attributes.new(name='Pigment',type='FLOAT_COLOR',domain='POINT')
+    for v in attr.data:v.color=tuple((rgb('532e20')/255)**2.2)+(1,)
+    for f in obj.data.polygons:f.use_smooth=True
+    obj.data.uv_layers.new(name='Illustration')
+    objects.append(obj)
+spectacles()
 
 # Bake short-range ambient occlusion into the subdivision cages.
 graph=bpy.context.evaluated_depsgraph_get()
@@ -291,7 +336,10 @@ for o,surface in zip(objects,surfaces):
             ray=n*sqrt(1-u)+(a*cos(t)+b*sin(t))*sqrt(u)
             d=scene.ray_cast(pos+n*.002,ray,.155)[3]
             if d is not None:shadow+=(1-d/.155)**2
-        p.color=tuple(c*(1-.76*shadow/samples) for c in p.color[:3])+(1,)
+        strength=.76
+        if o.name=='Jacket' and pos.y<-.12 and pos.z>.709:
+            strength=.18
+        p.color=tuple(c*(1-strength*shadow/samples) for c in p.color[:3])+(1,)
 for screen in bpy.data.screens:
     for area in screen.areas:
         if area.type=='VIEW_3D':

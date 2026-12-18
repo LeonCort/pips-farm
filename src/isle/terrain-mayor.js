@@ -26,7 +26,12 @@ function mayorGLB(buffer){
   const materials=doc.materials.map(m=>{
     const id=m.pbrMetallicRoughness.baseColorTexture?.index;
     const map=id===undefined?null:images[doc.textures[id].source].texture;
-    return islandTint(['Portrait','Felt'].includes(m.name)?'fur':'cloth',{vertexColors:true,map});
+    const material=islandTint(['Portrait','Felt'].includes(m.name)?'fur':'cloth',{vertexColors:true,map});
+    if(material.isMeshStandardMaterial){
+      material.roughness=1;
+      material.metalness=0;
+    }
+    return material;
   });
   const actor=new T.Group(),parts=new Map();
   actor.name='Camp resident';
@@ -64,7 +69,7 @@ function mayorGLB(buffer){
     }
     return group;
   }
-  const chest=joint('Jacket','Shawl'),head=joint('Head','Lock.L','Lock.R','Ear.L','Ear.R');
+  const chest=joint('Jacket','Shawl'),head=joint('Head','Spectacles','Lock.L','Lock.R','Ear.L','Ear.R');
   const left=joint('Sleeve.L','Paw.L'),right=joint('Sleeve.R','Paw.R');
   for(const o of [head,left,right]){
     o.position.sub(chest.position);
@@ -85,8 +90,8 @@ function mayorGLB(buffer){
     chest.rotation.set(.012*breath+.03*wave,.049*shift*(1-.7*attention),.028*shift+.018*wave);
     head.rotation.set(-.024+.016*breath+.055*speech*nod+attention*(.024-.72*sightline),
       .098*shift*(1-.85*attention),.03*shift+.028*wave);
-    left.rotation.set(-.08-.04*shift-.61*wave,0,-.03-.033*breath-.14*wave);
-    right.rotation.set(-.05+.037*shift-.09*wave,0,.034+.03*breath);
+    left.rotation.set(-.08-.04*shift-.61*wave,0,-.023*breath-.24*wave);
+    right.rotation.set(-.05+.037*shift-.09*wave,0,.023*breath);
     // Two independent axes of a single atlas. No material swaps while speaking.
     face.offset.set(morningBlink(t+.65)<.46?.5:0,voice&&Math.sin(t*21+nod)>.02?.5:0);
   };

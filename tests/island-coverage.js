@@ -308,6 +308,19 @@ if(plan.landing){
  assert(Math.max(...castHeights)-Math.min(...castHeights)>.17);
  const portrait=heads.find(h=>h.getObjectByName('Head'));
  assert(portrait && portrait.getObjectByName('Ear.L'));
+ assert.equal(portrait.getObjectByName('Spectacles').parent,portrait);
+ const mayorChest=portrait.parent;
+ mayorChest.parent.traverse(o=>{
+   if(o.material?.isMeshStandardMaterial){
+     assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);
+   }
+ });
+ for(const side of ['L','R']){
+   const paw=mayorChest.getObjectByName('Paw.'+side);
+   paw.geometry.computeBoundingBox();
+   const center=paw.geometry.boundingBox.getCenter(new T.Vector3()).add(paw.parent.position);
+   assert(Math.abs(center.x)<.41 && center.z>.12,'relaxed paws bend forward');
+ }
  const painted=portrait.getObjectByName('Head');
  assert(painted.material.map && painted.geometry.attributes.uv);
  assert(heads.filter(h=>h!==portrait).every(h=>h.scale.x>=1.15&&h.scale.x<=1.25));
