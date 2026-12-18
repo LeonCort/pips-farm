@@ -55,7 +55,35 @@ function landingGrass(plan){
     for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)data[pixel(x+a/4,z+b/4)]=240;
   }
   tex.needsUpdate=true;
-  plan.height=(x,z)=>data[pixel(x,z)]/255;
+  // The blade moves from local -X to +X. Use the same projected distance
+  // for the turf shader, low-detail clumps and the pickups underneath.
+  const sweep=plan.sweep=new T.Vector4(0,0,0,0),edge=plan.cutEdge={value:-2};
+  const radius=1.58;
+  function fall(x,z){
+    const dx=x-sweep.x,dz=z-sweep.y;
+    if(dx*dx+dz*dz>=radius*radius)return 0;
+    const across=(dx*sweep.z+dz*sweep.w)/radius;
+    const forward=(dz*sweep.z-dx*sweep.w)/radius;
+    return smooth(0,.52,edge.value-across*(1-.38*forward));
+  }
+  plan.height=(x,z)=>data[pixel(x,z)]/255*(edge.value===-2?1:1-fall(x,z));
+  plan.beginSweep=(x,z,yaw)=>{
+    sweep.set(x,z,Math.cos(yaw),-Math.sin(yaw));
+    const bend=plan.gatherClumps?.(x,z,radius);
+    return (u,contact)=>{
+      // Leave a short wake for tips to lean before settling into stubble.
+      const travel=sickleTravel(contact,u);
+      edge.value=2.24*travel-1.12+Math.max(0,u-contact-.235)*4;
+      if(edge.value<1.6){
+        bend?.(fall,sweep.z,sweep.w);
+        return;
+      }
+      bend?.(()=>1,0,0);
+      edge.value=-2;
+      plan.mow(x,z,radius);
+      return true;
+    };
+  };
   plan.mow=(x,z,r)=>{
     for(let i=Math.floor((x-r)*4);i<=(x+r)*4;i++)for(let j=Math.floor((z-r)*4);j<=(z+r)*4;j++){
       const u=(i+.5)/4,v=(j+.5)/4;

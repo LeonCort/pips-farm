@@ -455,7 +455,8 @@ function morningGame(scene,m,blocks,control,bar){
     const [x,z]=n.pos;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     if(n.kind==='blade'){
-      busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54};return;
+      busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54,
+        sweep:plan.beginSweep(x,z,pip.rotation.y)};return;
     }
     if(n.bed){
       const id=n.kind,duration=id==='can'?2.4:id==='pick'?1.34:1.9;
@@ -486,9 +487,10 @@ function morningGame(scene,m,blocks,control,bar){
     }
     if(id==='mow'){
       if(!reduced&&PIP2.refs?.active&&arm)strideSweep(PIP2.refs,b,u,arm,gear.blade);
-      if(!b.hit&&u>=b.contact){
-        b.hit=true;brookSound('sickle');plan.mow(...b.n.pos,1.58);
-        for(const d of drops)if(!d.taken&&plan.height(...d.pos)<.2)d.g.visible=true;
+      if(!b.hit&&u>=b.contact){b.hit=true;brookSound('sickle');}
+      if(!b.cut&&u>=(reduced?b.contact:b.contact-.24)){
+        b.cut=b.sweep(reduced?1:u,b.contact);
+        for(const d of drops)if(!d.taken&&!d.g.visible&&plan.height(...d.pos)<.2)d.g.visible=true;
       }
       if(u===1)busy=null;
       return;

@@ -462,6 +462,14 @@ if(plan.landing){
    let samples=0;
    for(let j=0;j<19;j++){
      wait(1);
+     if(j===8){
+       // Facing north means local -X is world east. The leading tufts
+       // should already be short while the far side still hides its loot.
+       const [x,z]=d.pos;
+       assert(plan.height(x+.68,z)<.2 && plan.height(x-.68,z)>.8,'cut must travel with the stroke');
+       assert(!d.g.visible,'centre pickup revealed before the edge arrived');
+     }
+     if(j===11)assert(d.g.visible,'pickup should appear before the backswing ends');
      if(!blade.visible)continue;
      pb.updateWorldMatrix(true,true);
      const handle=blade.localToWorld(new T.Vector3(0,-.36,0));
@@ -480,7 +488,23 @@ if(plan.landing){
  assert.equal(y.morning.job,undefined);
  assert.deepEqual(plan.homes.map(h=>h.owner),['pip','west','east']);
  assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
- console.log('Three tents and machete passed');
+ for(const yaw of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+   const patch={edge:()=>-10,bank:()=>5,bare:()=>false,wood:[[0,0],[2,0]],stone:[]};
+   const mask=landingGrass(patch),version=mask.version;
+   const stroke=patch.beginSweep(0,0,yaw),x=.63*Math.cos(yaw),z=-.63*Math.sin(yaw);
+   stroke(.38,.54);
+   assert(patch.height(-x,-z)>.9);
+   stroke(.54,.54);
+   assert(patch.height(-x,-z)<.2 && patch.height(x,z)>.9);
+   stroke(.58,.54);
+   assert(patch.height(0,0)>.2 && patch.height(0,0)<.85);
+   assert.equal(mask.version,version);
+   assert(stroke(1,.54));
+   assert.equal(mask.version,version+1);
+   assert.equal(patch.height(x,z),0);
+   assert(patch.height(2,0)>.9);
+ }
+ console.log('Three tents and directional machete passed');
 }else{
 const near=flood(plan.spawn),far=flood(plan.landings[1]);
 for(const pos of [...plan.wood,...plan.stone,...plan.sites,...plan.fires,plan.landings[0],[6,30]])

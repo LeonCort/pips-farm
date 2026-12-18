@@ -1051,7 +1051,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218224858">
+<meta name="app-ver" content="20261218225808">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -6806,6 +6806,9 @@ function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
 
 // Tree trunks take a cross-body chop. Grass lets the blade travel all the
 // way through. Load the back leg first, then unwind hips, elbow and edge.
+function sickleTravel(contact,u){
+  return p2S(contact-.24,contact+.235,u);
+}
 function strideSweep(r,b,u,lead,tool){
   const cut=b.gather==='sickle',at=b.contact;
   const enter=b.linked?1:p2S(0,.22,u),out=p2S(cut?.82:.855,1,u);
@@ -6816,7 +6819,7 @@ function strideSweep(r,b,u,lead,tool){
   // Cross centre at contact with speed still in the edge. Arrest the axe
   // earlier than the shoulders and let the sickle describe a longer arc.
   const trail=cut?.235:.105;
-  const blade=p2S(at-.24,at+trail,u);
+  const blade=cut?sickleTravel(at,u):p2S(at-.24,at+trail,u);
   const middle=p2S(-.24,trail,0);
   const arc=(blade-middle)/middle;
   const follow=p2S(at,at+trail,u);
@@ -25997,7 +26000,35 @@ function landingGrass(plan){
     for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)data[pixel(x+a/4,z+b/4)]=240;
   }
   tex.needsUpdate=true;
-  plan.height=(x,z)=>data[pixel(x,z)]/255;
+  // The blade moves from local -X to +X. Use the same projected distance
+  // for the turf shader, low-detail clumps and the pickups underneath.
+  const sweep=plan.sweep=new T.Vector4(0,0,0,0),edge=plan.cutEdge={value:-2};
+  const radius=1.58;
+  function fall(x,z){
+    const dx=x-sweep.x,dz=z-sweep.y;
+    if(dx*dx+dz*dz>=radius*radius)return 0;
+    const across=(dx*sweep.z+dz*sweep.w)/radius;
+    const forward=(dz*sweep.z-dx*sweep.w)/radius;
+    return smooth(0,.52,edge.value-across*(1-.38*forward));
+  }
+  plan.height=(x,z)=>data[pixel(x,z)]/255*(edge.value===-2?1:1-fall(x,z));
+  plan.beginSweep=(x,z,yaw)=>{
+    sweep.set(x,z,Math.cos(yaw),-Math.sin(yaw));
+    const bend=plan.gatherClumps?.(x,z,radius);
+    return (u,contact)=>{
+      // Leave a short wake for tips to lean before settling into stubble.
+      const travel=sickleTravel(contact,u);
+      edge.value=2.24*travel-1.12+Math.max(0,u-contact-.235)*4;
+      if(edge.value<1.6){
+        bend?.(fall,sweep.z,sweep.w);
+        return;
+      }
+      bend?.(()=>1,0,0);
+      edge.value=-2;
+      plan.mow(x,z,radius);
+      return true;
+    };
+  };
   plan.mow=(x,z,r)=>{
     for(let i=Math.floor((x-r)*4);i<=(x+r)*4;i++)for(let j=Math.floor((z-r)*4);j<=(z+r)*4;j++){
       const u=(i+.5)/4,v=(j+.5)/4;
@@ -27692,7 +27723,8 @@ function morningGame(scene,m,blocks,control,bar){
     const [x,z]=n.pos;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     if(n.kind==='blade'){
-      busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54};return;
+      busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54,
+        sweep:plan.beginSweep(x,z,pip.rotation.y)};return;
     }
     if(n.bed){
       const id=n.kind,duration=id==='can'?2.4:id==='pick'?1.34:1.9;
@@ -27723,9 +27755,10 @@ function morningGame(scene,m,blocks,control,bar){
     }
     if(id==='mow'){
       if(!reduced&&PIP2.refs?.active&&arm)strideSweep(PIP2.refs,b,u,arm,gear.blade);
-      if(!b.hit&&u>=b.contact){
-        b.hit=true;brookSound('sickle');plan.mow(...b.n.pos,1.58);
-        for(const d of drops)if(!d.taken&&plan.height(...d.pos)<.2)d.g.visible=true;
+      if(!b.hit&&u>=b.contact){b.hit=true;brookSound('sickle');}
+      if(!b.cut&&u>=(reduced?b.contact:b.contact-.24)){
+        b.cut=b.sweep(reduced?1:u,b.contact);
+        for(const d of drops)if(!d.taken&&!d.g.visible&&plan.height(...d.pos)<.2)d.g.visible=true;
       }
       if(u===1)busy=null;
       return;
@@ -33346,7 +33379,7 @@ function terrainGrass(scene,meadow,layer,col) {
   const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
   g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
   const base=mat.onBeforeCompile;
-  mat.customProgramCacheKey=()=>yard?.wild?'islandTurfWild':'islandTurfSlope';
+  mat.customProgramCacheKey=()=>yard?.study?.landing?'landingSweep':yard?.wild?'islandTurfWild':'islandTurfSlope';
   mat.onBeforeCompile=sh=>{
     base(sh);
     const src=sh.vertexShader, start=src.indexOf('vec2 guv ='),end=src.indexOf('float endDist=',start);
@@ -33368,6 +33401,25 @@ function terrainGrass(scene,meadow,layer,col) {
         `gb*=1.-.32*wild;
          vColor.rgb*=mix(vec3(1.),vec3(.94,1.,.88),wild*gt);
          float gbl = length(gb);`);
+    }
+    if(yard?.study?.landing){
+      sh.uniforms.uSweep={value:yard.study.sweep};
+      sh.uniforms.uCutEdge=yard.study.cutEdge;
+      sh.vertexShader='uniform vec4 uSweep; uniform float uCutEdge;\n'+islandPatch(sh.vertexShader,'float wild=yardMask.r',
+        `float bow=0.;
+         if(uCutEdge>-2.){
+           vec2 rel=(groot-uSweep.xy)/1.58;
+           if(dot(rel,rel)<1.){
+             float across=dot(rel,uSweep.zw);
+             float ahead=dot(rel,vec2(-uSweep.w,uSweep.z));
+             float fall=smoothstep(0.,.52,uCutEdge-across*(1.-.38*ahead));
+             bow=4.*fall*(1.-fall)*yardMask.r;
+             yardMask.r*=1.-fall;
+           }
+         }
+         float wild=yardMask.r`);
+      sh.vertexShader=islandPatch(sh.vertexShader,'float gbl = length(gb);',
+        'gb+=uSweep.zw*bow*1.14; float gbl = length(gb);');
     }
     sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
@@ -33782,6 +33834,26 @@ function terrainScene(meadow) {
         for(let j=0;j<stride;j++)pos.setY(i+j,-2);
       }
       pos.needsUpdate=true;
+    };
+    // Index only the clumps inside this swing once. Keep their rest tips
+    // so the lean is absolute and repeated swings cannot drag the roots.
+    if(landing)fieldPlan.gatherClumps=(x,z,r)=>{
+      const pos=blades.attributes.position,stride=lush?15:9,tips=[];
+      for(let i=0;i<pos.count;i+=stride){
+        const y=pos.getY(i),u=pos.getX(i),v=pos.getZ(i);
+        if(y<0||Math.hypot(u-x,v-z)>=r)continue;
+        for(let j=i+1;j<i+stride;j++){
+          const h=pos.getY(j)-y-.18;
+          if(h>0)tips.push({j,u,v,h,x:pos.getX(j),y:pos.getY(j),z:pos.getZ(j)});
+        }
+      }
+      return (fall,dx,dz)=>{
+        for(const tip of tips){
+          const t=fall(tip.u,tip.v),lean=2.6*t*(1-t)*tip.h;
+          pos.setXYZ(tip.j,tip.x+dx*lean,tip.y-tip.h*t,tip.z+dz*lean);
+        }
+        if(tips.length)pos.needsUpdate=true;
+      };
     };
     if(landing)fieldPlan.shorten=(x,z,r)=>{
       const pos=blades.attributes.position,stride=lush?15:9;

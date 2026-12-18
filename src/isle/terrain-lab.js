@@ -154,7 +154,7 @@ function terrainGrass(scene,meadow,layer,col) {
   const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
   g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
   const base=mat.onBeforeCompile;
-  mat.customProgramCacheKey=()=>yard?.wild?'islandTurfWild':'islandTurfSlope';
+  mat.customProgramCacheKey=()=>yard?.study?.landing?'landingSweep':yard?.wild?'islandTurfWild':'islandTurfSlope';
   mat.onBeforeCompile=sh=>{
     base(sh);
     const src=sh.vertexShader, start=src.indexOf('vec2 guv ='),end=src.indexOf('float endDist=',start);
@@ -176,6 +176,25 @@ function terrainGrass(scene,meadow,layer,col) {
         `gb*=1.-.32*wild;
          vColor.rgb*=mix(vec3(1.),vec3(.94,1.,.88),wild*gt);
          float gbl = length(gb);`);
+    }
+    if(yard?.study?.landing){
+      sh.uniforms.uSweep={value:yard.study.sweep};
+      sh.uniforms.uCutEdge=yard.study.cutEdge;
+      sh.vertexShader='uniform vec4 uSweep; uniform float uCutEdge;\n'+islandPatch(sh.vertexShader,'float wild=yardMask.r',
+        `float bow=0.;
+         if(uCutEdge>-2.){
+           vec2 rel=(groot-uSweep.xy)/1.58;
+           if(dot(rel,rel)<1.){
+             float across=dot(rel,uSweep.zw);
+             float ahead=dot(rel,vec2(-uSweep.w,uSweep.z));
+             float fall=smoothstep(0.,.52,uCutEdge-across*(1.-.38*ahead));
+             bow=4.*fall*(1.-fall)*yardMask.r;
+             yardMask.r*=1.-fall;
+           }
+         }
+         float wild=yardMask.r`);
+      sh.vertexShader=islandPatch(sh.vertexShader,'float gbl = length(gb);',
+        'gb+=uSweep.zw*bow*1.14; float gbl = length(gb);');
     }
     sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
@@ -590,6 +609,26 @@ function terrainScene(meadow) {
         for(let j=0;j<stride;j++)pos.setY(i+j,-2);
       }
       pos.needsUpdate=true;
+    };
+    // Index only the clumps inside this swing once. Keep their rest tips
+    // so the lean is absolute and repeated swings cannot drag the roots.
+    if(landing)fieldPlan.gatherClumps=(x,z,r)=>{
+      const pos=blades.attributes.position,stride=lush?15:9,tips=[];
+      for(let i=0;i<pos.count;i+=stride){
+        const y=pos.getY(i),u=pos.getX(i),v=pos.getZ(i);
+        if(y<0||Math.hypot(u-x,v-z)>=r)continue;
+        for(let j=i+1;j<i+stride;j++){
+          const h=pos.getY(j)-y-.18;
+          if(h>0)tips.push({j,u,v,h,x:pos.getX(j),y:pos.getY(j),z:pos.getZ(j)});
+        }
+      }
+      return (fall,dx,dz)=>{
+        for(const tip of tips){
+          const t=fall(tip.u,tip.v),lean=2.6*t*(1-t)*tip.h;
+          pos.setXYZ(tip.j,tip.x+dx*lean,tip.y-tip.h*t,tip.z+dz*lean);
+        }
+        if(tips.length)pos.needsUpdate=true;
+      };
     };
     if(landing)fieldPlan.shorten=(x,z,r)=>{
       const pos=blades.attributes.position,stride=lush?15:9;

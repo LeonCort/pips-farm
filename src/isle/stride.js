@@ -784,6 +784,9 @@ function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
 
 // Tree trunks take a cross-body chop. Grass lets the blade travel all the
 // way through. Load the back leg first, then unwind hips, elbow and edge.
+function sickleTravel(contact,u){
+  return p2S(contact-.24,contact+.235,u);
+}
 function strideSweep(r,b,u,lead,tool){
   const cut=b.gather==='sickle',at=b.contact;
   const enter=b.linked?1:p2S(0,.22,u),out=p2S(cut?.82:.855,1,u);
@@ -794,7 +797,7 @@ function strideSweep(r,b,u,lead,tool){
   // Cross centre at contact with speed still in the edge. Arrest the axe
   // earlier than the shoulders and let the sickle describe a longer arc.
   const trail=cut?.235:.105;
-  const blade=p2S(at-.24,at+trail,u);
+  const blade=cut?sickleTravel(at,u):p2S(at-.24,at+trail,u);
   const middle=p2S(-.24,trail,0);
   const arc=(blade-middle)/middle;
   const follow=p2S(at,at+trail,u);
