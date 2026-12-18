@@ -330,12 +330,14 @@ function morningPip(){
   }
 }
 
-function morningListener(){
-  morningPip();
+function morningListener(outfit){
+  if(!outfit||!dressCampPip(outfit))morningPip();
   let weight=0,nod=0,lastBeat=-1;
   return (dt,t,talk,rest,sightline)=>{
     if(reduced)return;
-    for(const eye of eyes)eye.scale.y=1.17*morningBlink(t+1.63);
+    const blink=morningBlink(t+1.63);
+    if(PIP2.refs?.portrait)PIP2.refs.portrait.offset.x=blink<.48?.5:0;
+    else for(const eye of eyes)eye.scale.y=1.17*blink;
     const r=PIP2.refs;
     if(!r?.active||!rest){weight=nod=0;lastBeat=-1;return;}
     const listening=!!talk?.job.actor;

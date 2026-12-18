@@ -245,7 +245,8 @@ async function rowanPreview(model){
     const query=new URLSearchParams(location.search);
     const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
       villagePlan(query)?.study);
-    const [data,relief,shop,resources,mayor]=await Promise.all([
+    const landing=bakery && query.get('opening')==='landing';
+    const [data,relief,shop,resources,mayor,outfit]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
@@ -253,11 +254,13 @@ async function rowanPreview(model){
       }).catch(error=>{console.warn(error);return null;}):null,
       bakery?binary('bakehouse.glb'):null,
       bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null,
-      bakery && query.get('opening')==='landing' && query.get('mayor')!=='classic'
-        ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null
+      landing && query.get('mayor')!=='classic'
+        ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
+      landing && query.get('outfit')!=='classic'
+        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null
     ]);
     const loaded=performance.now();
-    asset={mayor,resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
+    asset={outfit,mayor,resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');

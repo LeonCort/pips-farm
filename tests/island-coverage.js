@@ -125,6 +125,8 @@ const C = {
 };
 C.window = C;
 if(['district','brook'].includes(process.argv[3])){
+ const outfit=fs.readFileSync(__dirname+'/../assets/isle/pip.glb');
+ C.outfitBytes=outfit.buffer.slice(outfit.byteOffset,outfit.byteOffset+outfit.byteLength);
  const mayor=fs.readFileSync(__dirname+'/../assets/isle/mayor.glb');
  C.mayorBytes=mayor.buffer.slice(mayor.byteOffset,mayor.byteOffset+mayor.byteLength);
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
@@ -295,6 +297,10 @@ if(plan.landing){
    return box.max.y-box.min.y;
  });
  // Stowed tools and spare clothing are still attached to Pip's skeleton.
+ const puffer=pb.getObjectByName('Jacket');
+ assert(puffer?.isSkinnedMesh && puffer.skeleton.bones.length===5);
+ assert.equal(pb.getObjectByName('Face').material.map,PIP2.refs.portrait);
+ assert(pb.getObjectByName('Beanie') && pb.getObjectByName('ScarfEnd'));
  const pipBox=new T.Box3();
  pb.updateWorldMatrix(true,true);
  pb.traverseVisible(o=>{
@@ -392,7 +398,19 @@ if(plan.landing){
    const d=y.morning.drops.find(d=>d.kind===kind);
    assert(!d.g.visible);
    viewAt(d.pos[0],d.pos[1]+.89);pip.rotation.y=Math.PI;
-   tap();wait(19);assert(d.g.visible&&plan.height(...d.pos)===0);
+   tap();
+   const blade=pb.getObjectByName('Camp machete'),hand=pb.getObjectByName('Hand.L');
+   let samples=0;
+   for(let j=0;j<19;j++){
+     wait(1);
+     if(!blade.visible)continue;
+     pb.updateWorldMatrix(true,true);
+     const handle=blade.localToWorld(new T.Vector3(0,-.36,0));
+     const palm=hand.localToWorld(new T.Vector3(-.054,-.056,.003));
+     assert(handle.distanceTo(palm)<.001,'Pip grip slipped');
+     samples++;
+   }
+   assert(samples>=6 && d.g.visible&&plan.height(...d.pos)===0);
    tap();wait(10);assert.equal(y.morning.bag[kind],1);assert(!y.building);
  }
  for(const [key,i] of [['west',1],['east',2]]){
@@ -2915,7 +2933,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  (fit?src.replace("rowanPreview('hazel');","terrainLab({mayor:location.search.includes('opening=landing')?mayorGLB(mayorBytes).actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({outfit:location.search.includes('opening=landing')?pipOutfit(outfitBytes):null,mayor:location.search.includes('opening=landing')?mayorGLB(mayorBytes).actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

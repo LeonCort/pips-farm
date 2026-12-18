@@ -784,7 +784,10 @@ function terrainLab(asset) {
   const reach=terrainMode==='reach'?terrainReach():null;
   const scale=asset?.bakery?brookScale(params):0;
   const world=terrainMode==='northwest'?(harbourIsland(params,scale)||northwestMap(scale)):null;
-  if(world?.yard?.study?.landing)world.yard.study.mayor=asset?.mayor;
+  if(world?.yard?.study?.landing){
+    world.yard.study.mayor=asset?.mayor;
+    world.yard.study.outfit=asset?.outfit;
+  }
   const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
   const deckMap=discovery || reach;
   const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);

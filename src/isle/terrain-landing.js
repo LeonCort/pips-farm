@@ -118,6 +118,7 @@ function landingBlade(craft){
     shape.quadraticCurveTo(.12,-1.02,.067,-.52);shape.closePath();
     add(new T.ExtrudeGeometry(shape,{depth:.025,bevelEnabled:false,curveSegments:5}).translate(0,0,-.012),'#bbd4d7','metal');
   });
+  blade.name='Camp machete';
   blade.visible=false;return blade;
 }
 

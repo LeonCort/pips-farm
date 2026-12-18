@@ -792,7 +792,7 @@ function morningGame(scene,m,blocks,control,bar){
     bubble.style.left=clamp(left,w,innerWidth-w)+'px';
     bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
   }
-  const listen=morningListener();
+  const listen=morningListener(plan.outfit);
   const cast=Object.entries(people);
   function frame(dt,wide,t,moving){
     talk?.writer?.paint(dt);
