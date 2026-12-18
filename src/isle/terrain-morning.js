@@ -417,7 +417,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function hold(down){
     held=down;
-    if(!down||busy||reviewing)return;
+    if(plan.lineup||!down||busy||reviewing)return;
     if(state.sound&&window.navigator?.userActivation?.isActive)Snd.init();
     approaching=null;
     if(chartOpen){chart.onclick();return;}
@@ -714,6 +714,7 @@ function morningGame(scene,m,blocks,control,bar){
   memory.className='request';memory.hidden=true;
   const point=new T.Vector3();
   function draw(){
+    if(plan.lineup){hud.hidden=bar.hidden=true;return;}
     const job=stage(),n=localAction(targets());
     chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
     prize.hidden=busy?.id!=='receive';
@@ -811,7 +812,7 @@ function morningGame(scene,m,blocks,control,bar){
       actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
-    if(landing)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
+    if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!moving&&!busy&&!reviewing&&!preview);
     carry(t,moving);
     if(reviewing)ponder(dt);
@@ -821,12 +822,22 @@ function morningGame(scene,m,blocks,control,bar){
     if(!chartOpen)return false;
     chart.onclick();return true;
   }
+  // A fixed comparison shot for validating the cast on the same ground plane.
+  function lineup(aspect){
+    pip.rotation.y=0;dog.g.visible=false;
+    for(const [key,g] of cast){
+      g.position.set(key==='host'?.48:key==='west'?-1.44:1.44,p.y,p.z);
+      g.rotation.set(0,0,0);
+    }
+    cam.position.set(0,p.y+1.06,p.z+Math.max(1.63,2.02/aspect)/Math.tan(cam.fov*Math.PI/360));
+    cam.lookAt(0,p.y+.73,p.z);
+  }
   const camera=morningCamera(p);
-  return {frame,conversationView:(dt,aspect)=>camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
+  return {frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
+  },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
     get morning(){return {plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

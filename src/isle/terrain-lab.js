@@ -1659,7 +1659,8 @@ function terrainLab(asset) {
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
-      if(yard?.ui&&!i)m.visible=pip.visible;
+      if(i)m.visible=pup.visible;
+      else if(yard?.ui)m.visible=pip.visible;
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
         m.position.y=deckMap.deckY(v.z,v.x)+.022;

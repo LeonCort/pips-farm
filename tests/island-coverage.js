@@ -284,6 +284,22 @@ if(plan.landing){
  const heads=[];
  lab.scene.traverse(o=>{if(o.name==='Camp speaker')heads.push(o);});
  assert.equal(heads.length,3);
+ const castHeights=heads.map(h=>{
+   const actor=h.parent,box=new T.Box3().setFromObject(actor);
+   return box.max.y-box.min.y;
+ });
+ // Stowed tools and spare clothing are still attached to Pip's skeleton.
+ const pipBox=new T.Box3();
+ pb.updateWorldMatrix(true,true);
+ pb.traverseVisible(o=>{
+   if(!o.isMesh)return;
+   o.geometry.computeBoundingBox();
+   pipBox.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+ });
+ const pipHeight=pipBox.max.y-pipBox.min.y;
+ console.log('Camp heights',castHeights,'Pip',pipHeight);
+ assert(castHeights.every(h=>h>pipHeight*.78&&h<pipHeight*1.16));
+ assert(Math.max(...castHeights)-Math.min(...castHeights)>.1);
  const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
  wait(12);
  assert(heads.every((h,i)=>h.rotation.z!==idlePose[i]));

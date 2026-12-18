@@ -1,7 +1,8 @@
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
-function landingIsland(){
+function landingIsland(lineup=false){
   const spawn=[0,24],host=[0,7],west=[-14,2],east=[19,4];
+  if(lineup)spawn.splice(0,2,-.48,7.3);
   const river=[[-25,39],[-24,22],[-27,12],[-24,5],[-25,-8],[-17,-15],[-5,-14],[4,-17],[19,-13],[28,-16],[48,-14]];
   function bank(x,z){
     let d=99;
@@ -17,7 +18,7 @@ function landingIsland(){
   const wood=[[2,14],[-5,12],[-8,2],[-16,9],[11,8],[17,2],[8,-6],[24,5],[-13,-7],[0,19]];
   const stone=[[-3,15],[7,12],[-11,8],[14,1],[-18,-2],[3,-5],[21,12],[26,-4]];
   const sites=[[0,-6],[-16,-2],[20,-2]];
-  const plan={landing:true,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
+  const plan={landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
@@ -143,6 +144,7 @@ function landingPeople(plan,place,blocks){
       }
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
       g.position.y=.57+(stroll&&!reduced?.055*Math.abs(Math.sin(walker.phase*8)):0);
+      g.step?.(stroll?walker.phase*8:null);
       g.rotation.z=stroll&&!reduced?.046*Math.sin(walker.phase*8):0;
     }
   };

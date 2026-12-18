@@ -102,7 +102,7 @@ function harbourLinden(seed){
 // coast, including the full width of the beach at their most exposed points.
 function harbourIsland(params,scale){
   const opening=params.get('opening');
-  if(opening==='landing'&&params.get('start')==='home')return landingIsland();
+  if(opening==='landing'&&params.get('start')==='home')return landingIsland(params.get('lineup')==='1');
   if(params.get('start')!=='home'||!['cove','green'].includes(opening))return null;
   const green=opening==='green';
   const river=[[-9,40],[-9,26],[-6,21],[-7,15],green?[-4,9]:[-1,8],
