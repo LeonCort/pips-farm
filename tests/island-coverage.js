@@ -182,35 +182,65 @@ function workAt(pos,d=.68){
  for(let j=0;j<125&&y.building;j++)lab.tick(.05);
  y.hold(false);assert(!y.building);
 }
-function crossNorth(){go(32,22);go(32,8);go(32,4);}
-function crossSouth(){go(32,4);go(32,8);go(32,22);go(32,28);}
+// Look for a walking bypass at either mouth or the beach. Flood at the
+// resolution of the terrain, including diagonal steps and real collisions.
+const m=lab.meadow;
+function flood(origin){
+ const f=m.field,w=f.nx+1,seen=new Uint8Array(f.values.length);
+ const cell=([x,z])=>Math.round((z-f.z0)/f.step)*w+Math.round((x-f.x0)/f.step);
+ const queue=[cell(origin)];seen[queue[0]]=1;
+ for(let i=0;i<queue.length;i++){
+   for(const d of [1,-1,w,-w,w+1,w-1,-w+1,-w-1]){
+     const k=queue[i]+d;
+     if(seen[k])continue;
+     const x=f.x0+k%w*f.step,z=f.z0+Math.floor(k/w)*f.step;
+     if(!m.wall(x,z)&&!m.support.blocked(p,x,z)){seen[k]=1;queue.push(k);}
+   }
+ }
+ return pos=>!!seen[cell(pos)];
+}
+const near=flood(plan.spawn),far=flood(plan.landings[1]);
+for(const pos of [...plan.wood,...plan.stone,...plan.sites,...plan.fires,plan.landings[0],[6,30]])
+ assert(near(pos),'unreachable '+pos);
+assert(!near(plan.landings[1])&&!far(plan.spawn));
+assert(far([plan.chest[0],plan.chest[1]+1]));
+assert(!near([-14,0])&&far([-14,0]),'western shore belongs to the second region');
 assert.equal(y.morning.job,'hello');
-go(29.5,39.3);chat();
+go(2,25.1);chat();
 assert.equal(y.morning.job,'choose');
 travelTime=0;
-go(35.9,38);go(36,30);go(34,29.7);
+go(7,24);go(7,18);go(10,16.1);
 if(!other){chat();assert(y.morning.accepted);}
-go(32,28);crossNorth();
+function north(){go(5,12);go(5,7);go(8,3);go(6,-2);}
+north();
 workAt(plan.sites[choice],1.13);
 console.log('Run to camp',plan.opening,choice,travelTime);
 assert(travelTime>=10&&travelTime<=16);
 workAt(plan.sites[choice],1.13);
 assert.equal(y.morning.job,'light');
-workAt(plan.stone[1]);workAt(plan.stone[0]);
+workAt(plan.stone[2]);workAt(plan.stone[1]);
 workAt(plan.fires[choice],1.13);
 assert.equal(y.morning.job,'trade');
-for(const i of [3,5,4])workAt(plan.wood[i]);
+go(8,-10);go(8,-13);go(...plan.landings[0]);tap();
+assert(!y.vaulting&&p.z>-14,'crossing must stay locked without the pole');
+go(8,-13);go(7,-8);
+for(const i of [3,4,2])workAt(plan.wood[i]);
 assert.equal(y.morning.bag.wood,3);
-crossSouth();go(34,29.7);chat();
+go(10,16.1);chat();
 assert(y.morning.accepted&&y.morning.job==='trade');
-workAt(plan.wood[1]);go(32,28);workAt(plan.wood[2]);
+workAt(plan.wood[1]);go(7,24);workAt(plan.wood[0]);
 assert.equal(y.morning.bag.wood,5);
-go(32,28);go(34,29.7);chat();
+go(7,24);go(7,18);go(10,16.1);chat();
 for(let j=0;j<55;j++)lab.tick(.05);
 assert.equal(y.morning.job,'fell');
-go(32,28);crossNorth();
-workAt(plan.gate,1.13);workAt(plan.chest,1.13);
-go(...plan.gate);workAt(plan.sites[choice],1.13);
+north();workAt(plan.gate,1.13);
+function vaultTo(i){
+ go(...plan.landings[1-i]);tap();assert(y.vaulting);
+ for(let j=0;j<30;j++)lab.tick(.05);
+ assert(Math.hypot(p.x-plan.landings[i][0],p.z-plan.landings[i][1])<.1,'vault '+p.toArray());
+}
+vaultTo(1);workAt(plan.chest,1.13);
+vaultTo(0);go(...plan.gate);workAt(plan.sites[choice],1.13);
 assert.equal(y.morning.job,undefined);
 assert.equal(y.morning.site,choice);
 assert.equal(y.morning.hits,3);

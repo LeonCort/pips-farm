@@ -1,37 +1,3 @@
-// Opening studies. Coordinates are island metres, with north along negative Z.
-// Paths, collision, scenery, prompts and interaction share the same anchors.
-function morningPlan(params){
-  const opening=params.get('opening');
-  if(!['green','cove'].includes(opening))return null;
-  const green=opening==='green';
-  // The host and carpenter live at existing cottage doors on the south
-  // bank. Both trails share the ford, then split on the far shore.
-  const host=[29.5,38.2],smith=[34,28.6],spawn=[30.4,42.4];
-  const ford=[[32,22],[32,8]],fork=[32,4];
-  const map=green?{
-    sites:[[26,-2],[39,-4]],gate:[32,-10],pond:[19,-3,4.7],
-    trees:[[25,2],[24,-5],[28,-6],[36,-4],[42,-6],[39,1],[35,5],[29,7]]
-  }:{
-    sites:[[28,-4],[41,-2]],gate:[35,-10],pond:[20,-4,6.1],
-    trees:[[25,2],[28,-8],[31,-5],[38,-5],[43,-6],[41,2],[36,5],[29,7]]
-  };
-  const {sites,gate,trees}=map,chest=[gate[0],gate[1]-3];
-  const fires=sites.map(([x,z],i)=>[x+(i?-1.65:1.65),z+1.35]);
-  const wood=[[24,36],[40,31],[29,22],[26,5],[40,5],[33,-3],[43,-8]];
-  const stone=[[29,8],[37,2],[25,0],[36,-7]];
-  const [a,b]=map.pond,bank=(x,z)=>Math.hypot(x-a,z-b)-map.pond[2]+.16*Math.sin(x+z*.55);
-  const grade=(x,z,y,d)=>{
-    const blend=smooth(.12,1,d)*(1-smooth(0,3,Math.max(18-x,x-44,-15-z,z-8)));
-    const level=2.43+1.02*smooth(green?7.6:4,green?10:6.4,-z);
-    return y+(level-y)*blend;
-  };
-  const paths=[[ford[1],fork],...fires.map(([x,z],i)=>[fork,[i?36:29,2],[x,z]]),
-    [[32,4],[33,0],[34,-6],gate,chest]];
-  const clear=[...sites,...fires,host,smith,gate,chest];
-  return {opening,paths,spawn,host,smith,gate,chest,sites,fires,bank,grade,ford,fork,
-    wood,stone,trees,bare:(x,z)=>clear.some(([u,v])=>Math.hypot(x-u,z-v)<1.17)};
-}
-
 // A request has a giver, a cost and a reward. Only resources actually
 // handed over are consumed. Stockpiling doesn't skip the conversation.
 function morningStory(){
@@ -44,30 +10,62 @@ function morningStory(){
   ];
 }
 
-// A pocket map of landmarks only. Both sites and the player use the same
-// projection. The ford stays clear of symbols so the crossing reads.
-function morningChart(plan,p,site,job){
-  const X=x=>115+(x-32)*7,Y=z=>45+z*3.35;
-  const path=ps=>ps.map(([x,z])=>X(x)+','+Y(z)).join(' ');
-  const siteIcon=([x,z],i)=>site>=0&&site!==i?'':`<g transform="translate(${X(x)} ${Y(z)})">
-    <ellipse cy="9" rx="23" ry="5" fill="#748951" opacity=".32"/>
-    <path d="M-19 9L-6-15H7L21 9Z" fill="${i?'#309783':'#eca435'}" stroke="#75522f" stroke-width="2"/>
-    <path d="M-19 9L-6-15 7 9Z" fill="#fff1cb" stroke="#805733" stroke-width="2"/>
-    <path d="M-12 9L-6-3 0 9Z" fill="#754933"/>
-    </g>`;
-  const dot=(x,z,icon)=>`<text x="${X(x)}" y="${Y(z)+7}" text-anchor="middle" font-size="21">${icon}</text>`;
-  return `<svg viewBox="0 0 230 202" width="230" aria-hidden="true">
-    <rect width="230" height="202" rx="23" fill="#dbe9ae"/>
-    <path fill="#79c9c6" d="M0 25Q50 11 47 39T0 61M0 85Q36 89 58 81T106 85Q116 92 144 87T230 83V100Q188 92 151 99T106 105Q81 128 49 102L0 99Z"/>
-    <g fill="none" stroke="#fff4cc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round">
-      <polyline points="${path([plan.host,[36,38],[36,31],plan.smith,[32,26],...plan.ford,plan.fork])}"/>
-      ${plan.sites.map(s=>`<polyline points="${path([plan.fork,s])}"/>`).join('')}
-    </g>
-    <path d="M115 87V104" fill="none" stroke="#497d81" stroke-width="6" stroke-dasharray="2 4"/>
-    ${plan.sites.map(siteIcon).join('')}
-    ${dot(...plan.host,'🏡')}${dot(...plan.smith,'🛠️')}${dot(25,30,'🌳')}${dot(42,24,'🌳')}${dot(22,4,'🌲')}
+// Cache lateral slices of the actual shore and banks. No second shoreline
+// for artists to keep in sync and no resource coordinates on the chart.
+function morningChart(plan,p,site,job,pole=false){
+  const X=x=>123+x*4,Y=z=>140+z*4;
+  if(!plan.chart){
+    // Flood from the starting point on this same projection. Keep every
+    // pixel of the beach in the calculation so a gap at a mouth is visible.
+    const cells=new Int8Array(230*280),open=new Uint8Array(cells.length);
+    for(let i=0;i<cells.length;i++){
+      const x=(i%230-123)/4,z=(Math.floor(i/230)-140)/4,e=plan.edge(x,z);
+      cells[i]=e>-.8||plan.bank(x,z)<0?-1:e>-4?0:
+        plan.paths.some(line=>line.some(([u,v],idx)=>idx&&segD(x,z,...line[idx-1],u,v)<.52))?2:1;
+    }
+    const queue=[Math.round(Y(plan.spawn[1]))*230+Math.round(X(plan.spawn[0]))];
+    open[queue[0]]=1;
+    for(let i=0;i<queue.length;i++)for(const d of [1,-1,230,-230]){
+      const next=queue[i]+d;
+      if(cells[next]>=0&&!open[next]){open[next]=1;queue.push(next);}
+    }
+    const paths=['','','',''];
+    for(let j=0;j<280;j++){
+      let start=0,last=-1,shade=-1;
+      for(let i=0;i<=230;i++){
+        const key=j*230+i,k=i===230?-1:cells[key];
+        if(last!==k){
+          if(last>=0)paths[last]+=`M${start} ${j}h${i-start}`;
+          last=k;start=i;
+        }
+        if(k>=0&&!open[key]){
+          if(shade<0)shade=i;
+        }else if(shade>=0){
+          paths[3]+=`M${shade} ${j}h${i-shade}`;shade=-1;
+        }
+      }
+    }
+    plan.shade=paths.pop();
+    plan.chart=paths.map((d,i)=>`<path d="${d}" stroke="${['#ffe2a0','#98c86b','#ffefbc'][i]}" stroke-width="1.25"/>`).join('');
+  }
+  const destination=job==='trade'?plan.smith:job==='fell'?plan.gate:
+    job==='find'?plan.chest:job==='home'?plan.sites[site]:null;
+  const dot=(x,z,icon)=>`<text x="${X(x)}" y="${Y(z)+6}" text-anchor="middle" font-size="17">${icon}</text>`;
+  return `<svg viewBox="0 0 230 280" width="230" aria-hidden="true">
+    <rect width="230" height="280" rx="18" fill="#63bfc5"/>
+    ${plan.chart}
+    ${pole?'':'<path d="'+plan.shade+'" stroke="#43695c" stroke-width="1.25" opacity=".53"/>'}
+    ${destination?`<circle cx="${X(destination[0])}" cy="${Y(destination[1])}" r="14" fill="#ffe59b" stroke="#fff9dc" stroke-width="2"/>`:''}
+    ${plan.sites.map(([x,z],i)=>site>=0&&site!==i?'':`<g transform="translate(${X(x)} ${Y(z)})">
+      <path d="M-13 6L-4-10H5L14 6Z" fill="${i?'#309783':'#eca435'}" stroke="#75522f" stroke-width="1.6"/>
+      <path d="M-13 6L-4-10 5 6Z" fill="#fff1cb" stroke="#805733" stroke-width="1.5"/>
+      <path d="M-8 6L-4-2 0 6Z" fill="#754933"/>
+    </g>`).join('')}
+    ${dot(2,20,'🏡')}${dot(...plan.smith,'🛠️')}${dot(-16,-4,'🌲')}${dot(-14,12,'🌲')}
+    ${pole?dot(...plan.chest,'🎁'):'<g transform="translate(143 47)"><circle r="12" fill="#325450"/><path d="M-4 0V-4a4 4 0 0 1 8 0V0" fill="none" stroke="#fff2c6" stroke-width="2.5"/><rect x="-6" y="-1" width="12" height="8" rx="2" fill="#fff2c6"/></g>'}
     ${job==='fell'?dot(...plan.gate,'🪵'):''}
-    <circle cx="${clamp(X(p.x),7,223)}" cy="${clamp(Y(p.z),7,195)}" r="5.6" fill="#d34f3e" stroke="white" stroke-width="2.6"/>
+    ${pole?`<polyline points="${plan.landings.map(([x,z])=>X(x)+','+Y(z)).join(' ')}" fill="none" stroke="#fff7c0" stroke-width="4" stroke-dasharray="4 3"/>`:''}
+    <circle cx="${X(p.x)}" cy="${Y(p.z)}" r="5" fill="#d34f3e" stroke="white" stroke-width="2.4"/>
   </svg>`;
 }
 
@@ -79,8 +77,8 @@ function morningGame(scene,m,blocks,control,bar){
   let talk=null,index=0,accepted=false,site=-1,busy=null,held=false,hits=0;
   const stage=()=>story[index];
   let quiet=0,approaching=null,chartOpen=false;
-  const icons={host:'💬',smith:'💬',wood:'🪵',stone:'🪨',fire:'🔥',tent:'⛺',axe:'🪓',find:'🎁',home:'🏮'};
-  const names={host:'Prata med stickaren',smith:'Prata med snickaren',wood:'Samla en gren',stone:'Samla sten',fire:'Tänd elden',tent:'Res tältet',axe:'Hugg stocken',find:'Öppna kistan',home:'Häng upp lyktan'};
+  const icons={vault:'🦯',host:'💬',smith:'💬',wood:'🪵',stone:'🪨',fire:'🔥',tent:'⛺',axe:'🪓',find:'🎁',home:'🏮'};
+  const names={vault:'Hoppa över floden',host:'Prata med stickaren',smith:'Prata med snickaren',wood:'Samla en gren',stone:'Samla sten',fire:'Tänd elden',tent:'Res tältet',axe:'Hugg stocken',find:'Öppna kistan',home:'Häng upp lyktan'};
   function place(g,[x,z],radius=0){
     g.position.set(x,at(x,z),z);scene.add(g);
     if(radius)blocks.push([x,z,radius]);
@@ -95,8 +93,7 @@ function morningGame(scene,m,blocks,control,bar){
   const people={host:place(loopFolkModel('knitter'),plan.host,.33),smith:place(loopFolkModel('mason'),plan.smith,.34)};
   // Trail ribbons repeat the colours of the two pitches. The short
   // crossbars point along the path, including the turn behind the house.
-  for(const [x,z,dir,colors] of [[31.7,38.8,1,3],[35.2,32,0,3],[32.9,24,0,3],
-    [31,8,0,3],[30.4,3.8,-1,1],[33.6,3.8,1,2]]){
+  for(const [x,z,dir,colors] of plan.signs){
     place(craft(add=>{
       add(cyl(.048,.065,1.27,8).translate(0,.61,0),'#84512e','wood');
       for(const i of [0,1])if(colors&(1<<i)){
@@ -134,15 +131,42 @@ function morningGame(scene,m,blocks,control,bar){
     limb(v(-.85,.4,0),v(-1.2,.92,.28),.13,.08);
   }),plan.gate);
   const barrier=[];
-  for(let i=-6;i<=6;i++){
-    const block=[gx+i*.67,gz,.42];blocks.push(block);
-    if(Math.abs(i)<3)barrier.push(block);
-    else place(craft((add,oval)=>{
-      oval(0,.52,0,.68,.68,.66,i%2?'#699345':'#487a45','leaf');
-      oval(.2,.82,.29,.45,.46,.39,'#87b64b','leaf');
-    }),block);
+  for(let i=-2;i<=2;i++){
+    const block=[gx+i*.67,gz,.42];blocks.push(block);barrier.push(block);
   }
-  for(const s of [-1,1])tree([gx+s*4.4,gz-1.1],s+13);
+  // Paired ribbon posts mark the single safe take-off and landing.
+  for(const [x,z] of plan.landings){
+    for(const s of [-1,1])place(craft(add=>{
+      add(cyl(.064,.087,.74,9).translate(0,.35,0),'#86512d','wood');
+      add(cyl(.072,.075,.16,9).translate(0,.57,0),'#e55f49','cloth');
+      add(cyl(.079,.079,.058,9).translate(0,.7,0),'#ffe3ad','rope');
+    }),[x+s*1.04,z]);
+  }
+  const pole=craft(add=>{
+    add(cyl(.042,.056,3.55,10).translate(0,1.775,0),'#d39b53','wood');
+    for(const y of [.18,2.95,3.37])add(cyl(.058,.058,.14,10).translate(0,y,0),'#cc4e38','cloth');
+  });
+  scene.add(pole);pole.visible=false;
+  const poleIcon='<svg viewBox="0 0 40 40" width="1.2em" height="1.2em" aria-hidden="true"><path d="M6 34L34 6" stroke="#85542a" stroke-width="6" stroke-linecap="round"/><path d="M9 31L13 27M27 13L31 9" stroke="#ed6840" stroke-width="7"/><path d="M4 23Q12 6 22 8M18 3L24 8L18 13" fill="none" stroke="#467969" stroke-width="3"/></svg>';
+  function vault(b,u){
+    const [x,z]=b.n.pos,[,end]=plan.landings[1-b.n.i],dir=Math.sign(end-z);
+    const t=smooth(.19,.89,u),h=4*t*(1-t),enter=smooth(0,.19,u);
+    p.set(b.start.x+(x-b.start.x)*enter,at(x,z)+(reduced?0:1.55*h),b.start.z+(z-b.start.z)*enter+(end-z)*t);
+    pip.rotation.y=dir<0?Math.PI:0;
+    pole.visible=u<.94;
+    const foot=(z+end)*.5;
+    pole.position.set(x-dir*.26,m.sea,foot);
+    pole.rotation.x=Math.atan2(p.z-foot,p.y+.76-m.sea);
+    if(!reduced)pb.rotation.x=-.26*h;
+    // The pup follows a little later and lands beside Pip. Break the old
+    // movement trail here so it cannot pull the dog back across the water.
+    const q=dog.g.position,k=smooth(.3,.99,u);
+    q.set(b.pup.x+((x+.48)-b.pup.x)*smooth(0,.3,u),
+      at(x,z)+(reduced?0:4.7*k*(1-k)),b.pup.z+(z-b.pup.z)*smooth(0,.3,u)+(end-z)*k);
+    dog.g.rotation.y=pip.rotation.y;
+    if(u>=.19&&!b.hit){b.hit=true;brookSound('water');}
+    if(u===1){pb.rotation.x=0;brookSound('grassStep');busy=null;}
+  }
   const chest=place(new T.Group(),plan.chest,.4),lid=new T.Group();
   lid.position.set(0,.42,-.24);chest.add(lid);propChest(chest,lid);
   const lamp=craft((add,oval)=>{
@@ -177,6 +201,10 @@ function morningGame(scene,m,blocks,control,bar){
   // The carpenter can ask for branches on the outward journey. There is
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
+    if(hits>=3){
+      const i=plan.landings.findIndex(pos=>distance(pos)<1.44);
+      if(i>=0)return {kind:'vault',pos:plan.landings[i],i};
+    }
     const first=list[0];
     if(!first)return null;
     if(distance(first.pos)<=1.65)return first;
@@ -231,6 +259,9 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const n=localAction(targets());
     if(!n)return;
+    if(n.kind==='vault'){
+      busy={id:'vault',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:1.35};return;
+    }
     const d=distance(n.pos);
     const [x,z]=n.pos;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
@@ -246,6 +277,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function animate(dt){
     const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
+    if(id==='vault'){vault(b,u);return;}
     if(!b.hit&&u>=(b.gather?b.contact:.36)){
       b.hit=true;brookSound(b.gather==='axe'?'chop':b.gather?'lift':id==='pitch'?'fabric':'chirp');
     }
@@ -280,7 +312,16 @@ function morningGame(scene,m,blocks,control,bar){
       lamp.rotation.y=k*Math.PI*2;
     }
     if(id==='fell'&&b.hit)log.rotation.z=.045*Math.sin((u-b.contact)*Math.PI/(1-b.contact));
+    if(id==='fell'&&hits===2&&u>.72){
+      const k=smooth(.72,1,u);
+      pole.visible=true;pole.position.copy(log.position);
+      pole.position.x-=1.5*(1-k);pole.position.y+=.36+.38*k;
+      pole.rotation.set(0,0,-1.57*(1-k));
+    }
     if(u===1){
+      if(id==='fell'&&hits===2){
+        pole.visible=false;brookSound('morning');
+      }
       finish(b);busy=null;TOOL.axe.visible=false;
       if(held&&id==='fell'&&hits<3)hold(true);
     }
@@ -301,7 +342,7 @@ function morningGame(scene,m,blocks,control,bar){
   chart.onclick=()=>{
     chartOpen=!chartOpen;
     approaching=null;
-    chart.innerHTML=chartOpen?morningChart(plan,p,site,stage()?.id):'🗺️';
+    chart.innerHTML=chartOpen?morningChart(plan,p,site,stage()?.id,hits>=3):'🗺️';
     chart.className=chartOpen?'trailMap expanded':'trailMap';
     chart.setAttribute('aria-label',chartOpen?'Stäng kartan':'Visa stigen');
   };
@@ -323,16 +364,17 @@ function morningGame(scene,m,blocks,control,bar){
     action.hidden=!n||!!talk||chartOpen;
     const icon=n?icons[n.kind]:'';
     if(action.dataset.icon!==icon){
-      action.dataset.icon=icon;action.innerHTML=n?.kind==='wood'?branch:icon;action.setAttribute('aria-label',n?names[n.kind]:'Klar');
+      action.dataset.icon=icon;action.innerHTML=n?.kind==='wood'?branch:n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]:'Klar');
     }
     action.style.setProperty('--done',(busy?busy.time/busy.duration:0)*360+'deg');
     const cost=j=>Object.entries(j.cost).map(([k,count])=>(k==='wood'?branch:icons[k])+' '+bag[k]+'/'+count).join(' ');
     const request=job?.id==='light'?job:accepted?trade:null;
-    memory.hidden=!!talk||!request||!!busy;
+    const crossing=distance(plan.landings[0])<2.1&&!busy&&hits<3;
+    memory.hidden=!!talk||chartOpen||(!request&&!crossing)||!!busy;
     if(!memory.hidden){
-      const label=cost(request);
+      const label=crossing?icons.axe+' → '+poleIcon:cost(request);
       if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
-      memory.setAttribute('aria-label',request===trade?'Grenar till snickaren':'Stenar till eldstaden');
+      memory.setAttribute('aria-label',crossing?'Hugg en stav för att korsa floden':request===trade?'Grenar till snickaren':'Stenar till eldstaden');
     }
     // A small invitation belongs to the speaker. Only a deliberate tap
     // opens the full exchange. Never point to a particular collectible.
@@ -353,7 +395,7 @@ function morningGame(scene,m,blocks,control,bar){
       bubble.innerHTML=!talk?'💬':welcome?morningChart(plan,p,site):cost(j)+' → '+icons[j.reward];
     }
     bubble.destination=pos;
-    bubble.setAttribute('aria-label',!talk?names[actor]:j.id==='hello'?'Ta tältet och följ färgerna norrut över vattnet':j===trade?'Fem grenar till snickaren för en yxa':'Två stenar till eldstaden');
+    bubble.setAttribute('aria-label',!talk?names[actor]:j.id==='hello'?'Ta tältet och följ stigen norrut till lägret':j===trade?'Fem grenar till snickaren för en yxa':'Två stenar till eldstaden');
     const w=bubble.offsetWidth/2+8;
     bubble.style.left=clamp(left,w,innerWidth-w)+'px';
     bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
@@ -374,6 +416,6 @@ function morningGame(scene,m,blocks,control,bar){
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     if(busy)animate(dt);
   }
-  return {frame,project:draw,hold,tap(){approaching=null;return !!talk||chartOpen;},get building(){return !!busy&&!busy.gift;},get finishing(){return !!busy||!!talk||chartOpen;},
+  return {frame,project:draw,hold,tap(){approaching=null;return !!talk||chartOpen;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return !!busy||!!talk||chartOpen;},
     get morning(){return {plan,talking:!!talk,job:stage()?.id,targets:targets(),bag,site,accepted,hits};}};
 }

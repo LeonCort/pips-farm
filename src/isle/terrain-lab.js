@@ -756,7 +756,8 @@ function terrainLab(asset) {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const world=terrainMode==='northwest'?northwestMap(asset?.bakery?brookScale(params):0):null;
+  const scale=asset?.bakery?brookScale(params):0;
+  const world=terrainMode==='northwest'?(harbourIsland(params,scale)||northwestMap(scale)):null;
   const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
   const deckMap=discovery || reach;
   const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
@@ -1321,7 +1322,7 @@ function terrainLab(asset) {
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
-    islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
+    islandTilePass([ground,sea,meadow.riverMesh].filter(Boolean),drawScene,true) : null;
   function drawLab(){
     if(tiles && !wide) tiles(0,light);
     else drawScene();
@@ -1614,6 +1615,7 @@ function terrainLab(asset) {
       const visiting=!!yard.visit;
       yard.frame(dt,wide || vista,elapsed,moving);
       if(visiting)goal.copy(p);
+      if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
     if(clearing) clearing.frame(dt,wide || vista);
     if(pupStep)pupStep(dt,elapsed,!!yard?.building);
@@ -1716,8 +1718,8 @@ function terrainLab(asset) {
         const target=valleyTilt*sight.obstruction(p,baseEye);
         lift+=(target-lift)*(1-Math.exp(-dt*(target>lift?4:2.6)));
       } else if(discovery){
-        const cave=p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
-        const hollow=1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
+        const cave=!world?.harbour && p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
+        const hollow=world?.harbour?0:1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
         // The north beach drops two metres directly behind the camera.
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
