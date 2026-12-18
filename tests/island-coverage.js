@@ -155,40 +155,68 @@ const src = fs
 const test = fit && process.argv[6]==='opening' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
 lab.tick(.02);
-assert.equal(y.morning.job,'hello');
-const choice=(y.morning.plan.opening==='green'?1:0)^('${level}'==='full'?1:0);
-if('${level}'==='full'){
- const [x,z]=y.morning.plan.wood[3];
- lab.meadow.walkToCampMark(x,z+.6);
- for(let j=0;j<90;j++)lab.tick(.05);
- y.hold(true);
- for(let j=0;j<30;j++)lab.tick(.05);
- y.hold(false);
- assert.equal(y.morning.job,'hello');
- assert.equal(y.morning.bag.wood,1);
-}
-const seen=[];
-for(let i=0;i<30&&y.morning.job;i++){
- const a=y.morning,n=a.targets.find(n=>n.i===choice)||a.targets[0];
- seen.push(a.job);
- const [x,z]=n.pos;
- lab.meadow.walkToCampMark(...a.approach(n));
- for(let j=0;j<160;j++){
-   lab.tick(.05);
-   if(p.distanceTo(lab.goal)<.025&&Math.hypot(p.x-x,p.z-z)<1.65)break;
+const plan=y.morning.plan,other='${level}'==='full';
+const choice=Number((plan.opening==='green')!==other);
+let travelTime=0;
+function go(x,z){
+ lab.meadow.walkToCampMark(x,z);
+ for(let j=0;j<125;j++){
+   lab.tick(.05);travelTime+=.05;
+   if(Math.hypot(p.x-x,p.z-z)<.11)return;
  }
- assert(Math.hypot(p.x-x,p.z-z)<1.65,'stuck '+a.job+' '+p.toArray()+' to '+n.pos);
- y.hold(true);
- for(let j=0;j<125&&y.building;j++)lab.tick(.05);
- y.hold(false);
- assert(!y.building);
+ assert.fail('stuck '+y.morning.job+' '+p.toArray()+' to '+[x,z]);
 }
-assert.equal(y.morning.job,undefined,seen.join(' '));
+function tap(){
+ y.hold(true);y.hold(false);lab.tick(.05);
+}
+function chat(){
+ tap();assert(y.morning.talking&&!y.building);
+ for(let j=0;j<10;j++)lab.tick(.05);
+ assert(y.morning.talking);
+ tap();assert(!y.morning.talking);
+}
+function workAt(pos,d=.68){
+ go(pos[0],pos[1]+d);
+ y.hold(true);
+ assert(y.building,'no action '+pos);
+ for(let j=0;j<125&&y.building;j++)lab.tick(.05);
+ y.hold(false);assert(!y.building);
+}
+function crossNorth(){go(32,22);go(32,8);go(32,4);}
+function crossSouth(){go(32,4);go(32,8);go(32,22);go(32,28);}
+assert.equal(y.morning.job,'hello');
+go(29.5,39.3);chat();
+assert.equal(y.morning.job,'choose');
+travelTime=0;
+go(35.9,38);go(36,30);go(34,29.7);
+if(!other){chat();assert(y.morning.accepted);}
+go(32,28);crossNorth();
+workAt(plan.sites[choice],1.13);
+console.log('Run to camp',plan.opening,choice,travelTime);
+assert(travelTime>=10&&travelTime<=16);
+workAt(plan.sites[choice],1.13);
+assert.equal(y.morning.job,'light');
+workAt(plan.stone[1]);workAt(plan.stone[0]);
+workAt(plan.fires[choice],1.13);
+assert.equal(y.morning.job,'trade');
+for(const i of [3,5,4])workAt(plan.wood[i]);
+assert.equal(y.morning.bag.wood,3);
+crossSouth();go(34,29.7);chat();
+assert(y.morning.accepted&&y.morning.job==='trade');
+workAt(plan.wood[1]);go(32,28);workAt(plan.wood[2]);
+assert.equal(y.morning.bag.wood,5);
+go(32,28);go(34,29.7);chat();
+for(let j=0;j<55;j++)lab.tick(.05);
+assert.equal(y.morning.job,'fell');
+go(32,28);crossNorth();
+workAt(plan.gate,1.13);workAt(plan.chest,1.13);
+go(...plan.gate);workAt(plan.sites[choice],1.13);
+assert.equal(y.morning.job,undefined);
 assert.equal(y.morning.site,choice);
 assert.equal(y.morning.hits,3);
 assert.equal(y.morning.bag.wood+y.morning.bag.stone,0);
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
-console.log('First morning',seen.join(' '));
+console.log('First morning passed');
 ` : fit && process.argv[6]==='tool' ? `
 const lab=window.__farmTest.terrain,y=lab.yard;
 lab.tick(.02);
