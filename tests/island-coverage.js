@@ -187,6 +187,29 @@ function workAt(pos,d=.68){
 // Look for a walking bypass at either mouth or the beach. Flood at the
 // resolution of the terrain, including diagonal steps and real collisions.
 const m=lab.meadow;
+const grove=m.trees.filter(t=>t.g.name==='Cove linden'),pines=m.trees.filter(t=>t.g.name==='High pine');
+assert(grove.length>=plan.trees.length&&plan.trees.length>18);
+assert(pines.length&&pines.every(t=>t.x< -14||t.z< -23));
+const crowns=new Set();
+for(const t of grove){
+ const crown=t.g.children.find(o=>o.userData.y0!==undefined);
+ assert(t.top-t.g.position.y>3,'short crown');
+ assert(m.distance(t.x,t.z)>1.3&&m.bank(t.x,t.z)>.85&&m.edge(t.x,t.z)<-4.9,'tree on the trail or shore');
+ assert.equal(crown.geometry.attributes.leafFold.count,crown.geometry.attributes.position.count);
+ crowns.add(crown.geometry);
+}
+assert(crowns.size<=8);
+const blooms=lab.scene.getObjectByName('Wildflowers');
+assert(blooms.isInstancedMesh&&blooms.count>50&&blooms.visible);
+const flowerPose=new T.Matrix4();
+for(let i=0;i<blooms.count;i++){
+ blooms.getMatrixAt(i,flowerPose);
+ const x=flowerPose.elements[12],z=flowerPose.elements[14];
+ assert(m.distance(x,z)>1&&!plan.bare(x,z)&&m.bank(x,z)>.85);
+}
+plan.plantSeason('winter');assert(!blooms.visible);
+plan.plantSeason('summer');assert(blooms.visible);
+console.log('Grove',grove.length,pines.length,blooms.count);
 function viewAt(x,z){
  p.set(x,m.field.at(x,z),z);lab.focus.copy(p);lab.goal.copy(p);
  for(let i=0;i<24;i++)lab.tick(.05);

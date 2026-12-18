@@ -84,12 +84,6 @@ function morningGame(scene,m,blocks,control,bar){
     if(radius)blocks.push([x,z,radius]);
     return g;
   }
-  function tree(pos,i){
-    const g=place(propTree(i%3?'tree':'pine',380+i,1),pos,.46);
-    g.scale.setScalar(.85+.12*(i%4));
-    m.trees.push({g,x:pos[0],z:pos[1],top:new T.Box3().setFromObject(g).max.y,radius:1.4,alpha:1,parts:null});
-  }
-  plan.trees.forEach(tree);
   const people={host:place(loopFolkModel('knitter'),plan.host,.33),smith:place(loopFolkModel('mason'),plan.smith,.34)};
   // Trail ribbons point out suggested clearings on the map. The short
   // crossbars point along the path, including the turn behind the house.

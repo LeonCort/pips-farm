@@ -270,12 +270,17 @@ function layeredMaterial() {
   return layeredMaterial.shared;
 }
 // Overlapping leaf skirts around a small opaque core. One merged canopy per tree.
-function layeredCrown(list,x,y,z,r,seed,squash) {
-  const core=islandCrown(r*.94,seed,true);
+function layeredCrown(list,x,y,z,r,seed,squash,folds=null) {
+  const broad=!!folds;
+  const core=islandCrown(r*(broad?.84:.94),seed,true);
   core.scale(1,squash*1.36,1).translate(x,y,z); list.push(core);
+  if(broad)for(let i=0;i<core.index.count;i++)folds.push(.66,0);
   const coords=[];
   const phase=hash(seed,113)*6.283;
-  for(const [row,count,start,end,top,drop,width] of [
+  for(const [row,count,start,end,top,drop,width] of broad?[
+    [0,12,.55,1.2,.41,1.03,.31],[1,10,.39,1.14,.78,.88,.34],
+    [2,8,.12,.91,1.01,.57,.37],[3,5,-.05,.56,1.04,.24,.37]
+  ]:[
     [0,16,.68,1.15,.42,.78,.26], [1,14,.47,1.09,.77,.71,.29],
     [2,10,.19,.86,.98,.50,.30], [3,5,-.05,.54,1.01,.16,.29]
   ]) {
@@ -290,7 +295,20 @@ function layeredCrown(list,x,y,z,r,seed,squash) {
       }
       const root=at(0,0,-.07), l=at(.56,-width,0), m=at(.59,0,.115);
       const b=at(.54,width,.015), tip=at(1,0,-.045);
-      coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+      if(broad){
+        // Baked light at the fold, darker where the next row overlaps.
+        // Second channel anchors the stem while the free end flutters.
+        const lift=.86+.23*hash(seed,n+442);
+        const root=.48,edge=.82,ridge=1.1,tip=1.26;
+        const values=gfxLow?[root,edge,ridge,ridge,edge,tip,root,ridge,edge,edge,ridge,tip]:
+          [root,edge,ridge,ridge,edge,1, ridge,1,tip,root,ridge,edge,edge,ridge,1,1,ridge,tip];
+        for(const v of values)folds.push(v*lift,v===root?0:v===tip?1:.48);
+      }
+      if(broad&&!gfxLow){
+        const left=at(.86,-width*.79,-.077),right=at(.86,width*.79,-.067);
+        coords.push(...root,...b,...m,...m,...b,...right,...m,...right,...tip,
+          ...root,...m,...l,...l,...m,...left,...left,...m,...tip);
+      }else coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
     }
   }
   const geo=new T.BufferGeometry();

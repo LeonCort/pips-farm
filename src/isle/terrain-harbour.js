@@ -1,3 +1,66 @@
+// One wind clock and one material per species. Offset the wave by
+// world position so it crosses the lane, with a shorter ripple at the tips.
+function harbourFoliage(source,pine){
+  const mat=source.clone();
+  mat.customProgramCacheKey=()=>pine?'harbour-pine':'harbour-linden';
+  mat.onBeforeCompile=sh=>{
+    source.onBeforeCompile(sh);
+    sh.uniforms.uBreeze=meadowWind;
+    if(!pine){
+      sh.vertexShader='attribute vec2 leafFold;\n'+sh.vertexShader.replace('#include <color_vertex>',`
+        #include <color_vertex>
+        vColor.rgb*=leafFold.x;
+      `);
+    }
+    sh.vertexShader='uniform vec4 uBreeze;\n'+sh.vertexShader.replace('vBud=position;',`
+      vBud=position;
+      ${pine?'':'vBud.y=.64+(position.y-1.42)*.74;'}
+      float phase=dot(modelMatrix[3].xz,vec2(.51,.32));
+      float bend=smoothstep(${pine?'.3,2.4':'1.32,3.54'},position.y);
+      float sway=sin(1.48*uBreeze.z-phase)+.37*sin(2.41*uBreeze.z+phase);
+      float ripple=sin(3.43*uBreeze.z+phase+dot(position,vec3(3.8,2.6,2.1)));
+      float power=(uBreeze.z==0.?0.:.45+.55*uBreeze.w)*(.36+.64*bend);
+      ${pine?'':'ripple*=.3+1.6*leafFold.y;'}
+      transformed.xz+=uBreeze.xy*(.108*sway+.032*ripple)*power;
+      transformed.y+=.025*ripple*power;
+    `);
+  };
+  return mat;
+}
+
+// Round, tapering bole and five buttress roots. Each fork carries a skirt
+// of foliage, with two offset tiers above it. Still two draws per tree.
+function harbourLinden(seed){
+  const g=new T.Group(),wood=[],leaves=[],folds=[],phase=hash(seed,4)*6.283;
+  const spread=.56+.18*hash(seed,32),rise=.92+.18*hash(seed,33);
+  const trunk=new T.CylinderGeometry(1,1,1,20,9,true),p=trunk.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const t=p.getY(i)+.5,a=Math.atan2(p.getZ(i),p.getX(i));
+    const rib=.5+.5*Math.cos(a*5+phase);
+    const r=.218+.092*(1-t)+(.11+.26*rib**2)*(1-t)**8+.013*Math.sin(7*a+.8*t);
+    p.setXYZ(i,Math.cos(a)*r+.09*t*t,1.98*t-.05,Math.sin(a)*r+.046*Math.sin(t*4));
+  }
+  wood.push(fac(trunk,(x,y,z)=>new T.Color('#b57b45').multiplyScalar(
+    (.87+.11*Math.cos(5*Math.atan2(z,x)+phase))*(.78+.26*smooth(0,.35,y)-.38*smooth(1.12,1.85,y)))));
+  for(let i=0;i<5;i++){
+    const a=phase+i*1.257,dx=Math.cos(a),dz=Math.sin(a);
+    const limb=new T.CylinderGeometry(.062,.144,.86,8).rotateZ(-.84).rotateY(-a);
+    wood.push(fac(limb.translate(.31*dx,1.59,.31*dz),'#885533',seed+i));
+    layeredCrown(leaves,spread*dx,1.96+.26*hash(seed,i),spread*dz,.61+.09*hash(i,seed),seed+i,.87,folds);
+  }
+  for(let i=0;i<3;i++){
+    const a=phase+.8+i*2.094;
+    layeredCrown(leaves,.62*spread*Math.cos(a),2+.55*rise+.16*hash(seed,i),.62*spread*Math.sin(a),.68,seed+i+5,.9,folds);
+  }
+  layeredCrown(leaves,.21*Math.cos(phase),2+1.09*rise,.21*Math.sin(phase),.59,seed+8,.88,folds);
+  part(islandUV(prJoin(wood)),g).material=islandMaterial('wood');
+  const base=['#81b64a','#70ac50','#8ebc50','#67a955'][seed%4],y0=1.36,y1=3.56;
+  const crown=part(fac(mergeGeos(leaves),(x,y,z,k)=>leafY(base,y,y0,y1,k)),g);
+  crown.geometry.setAttribute('leafFold',new T.Float32BufferAttribute(folds,2));
+  crown.userData={base,y0,y1};leafs.push(crown);
+  return g;
+}
+
 // One watershed for terrain, player support, trail painting and the pocket map.
 // North is -Z. Distances are metres. The two river mouths continue past the
 // coast, including the full width of the beach at their most exposed points.
@@ -17,8 +80,10 @@ function harbourIsland(params,scale){
   const signs=[[4,24.5,1,3],[7.8,20,0,3],[4.2,9,0,3],[8.8,3,0,3],[5,-2,-1,1],[7,-2,1,2]];
   const wood=[[-2,26],[13,21],[1,14],[12,5],[2,1],[-3,-9],[11,-12]];
   const stone=[[13,8],[1,-4],[10,-2],[3,18]];
-  const trees=[[-3,24],[-2,18],[0,16],[13,18],[12,24],[10,26],[3,9],[9,8],[13,3],
-    [1,0],[4,-4],[-4,-6],[8,-9],[13,-11],[0,-12],[10,-21],[-4,-22],[12,-23]];
+  const trees=[[-3.4,23.6],[-2,18],[0,16],[12.8,18.6],[12.4,22.2],[9.6,17.4],[3,9],[8.6,8],[11.7,3.9],
+    [-.55,24.6],[8.8,23.5],[9.1,20.5],[4.4,15.1],[12.5,15.4],[2.7,5.7],[10.7,1.3],
+    [3.7,-1.3],[13.2,-4.7],[2.6,-10.5],[7.7,-19.5],
+    [1,0],[-4,-6],[8,-9],[13,-11],[0,-12],[10,-21],[-4,-22],[-2.7,-19.2]];
   const lots=[[2,20.5,0,2],[10,11.5,-.12,3]].map(([x,z,turn,paint])=>
     ({x,z,turn,paint,level:0,c:Math.cos(turn),s:Math.sin(turn)}));
   const inside=(x,z,r=0)=>lots.some(h=>Math.abs(x-h.x)<3.55+r&&Math.abs(z-h.z)<3.2+r);
@@ -69,12 +134,35 @@ function harbourTerrain(world){
     return sand>.5?2:d<.22||trail>.5?1:0;
   }
   function dress(scene,piece,place){
-    for(let i=0;i<145;i++){
+    // Share geometry across rotations and sizes. Register the prototypes
+    // once for seasonal repainting, while every tree can fade independently.
+    const models=new Map(),planted=[];
+    const lindenMat=harbourFoliage(layeredMaterial(),false),pineMat=harbourFoliage(crownMaterial(),true);
+    function tree(x,z,seed,pine=false){
+      const id=pine?100+seed%3:seed%8;
+      if(!models.has(id)){
+        const model=pine?propTree('pine',510+id,2):harbourLinden(380+id);
+        model.children[1].material=pine?pineMat:lindenMat;
+        models.set(id,model);
+      }
+      const g=models.get(id).clone(),size=.91+.21*hash(seed,81);
+      g.name=pine?'High pine':'Cove linden';
+      g.userData.crownMargin=.24;
+      g.rotation.y=hash(seed,62)*6.283;
+      g.scale.setScalar(size*(pine?1.36:1));
+      place(g,x,z,size*(pine?.39:.46));
+      planted.push([x,z]);
+    }
+    plan.trees.forEach(([x,z],i)=>tree(x,z,380+i));
+    // Keep an open meadow around the two camps. Only the deep west woods
+    // and the stand above the mill carry conifers.
+    for(let i=0;i<230;i++){
       const x=hash(i,52)*44-24,z=hash(i,39)*60-30;
-      if(x> -4&&z> -19||bank(x,z)<1.1||edge(x,z)>-5||path(x,z)<2||
-        Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z))continue;
-      const tree=propTree(i%3?'pine':'tree',510+i,1);
-      tree.scale.setScalar(.78+.54*hash(i,81));place(tree,x,z,.45);
+      const grove=x< -12||z< -20;
+      if(!grove||bank(x,z)<1.2||edge(x,z)>-5||path(x,z)<2||
+        Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z)||
+        planted.some(([u,v])=>Math.hypot(x-u,z-v)<2.75))continue;
+      tree(x,z,510+i,(x< -14||z< -23)&&i%3!==0);
     }
     const pose=new T.Object3D(),beds=[];
     plan.clearPlants=contains=>{
@@ -89,16 +177,35 @@ function harbourTerrain(world){
         plants.instanceMatrix.needsUpdate=true;
       }
     };
-    for(const [type,coat] of [['flower','petal'],['fern','leaf']]){
-      const plants=new T.InstancedMesh(woodlandPlant(type),islandScatterFinish(coat,T.DoubleSide),160);
-      plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
-      for(let j=0;j<620&&plants.count<160;j++){
-        const k=j+(type==='fern'?720:0),x=hash(k,7)*32-15,z=hash(k,23)*54-27;
-        if(bank(x,z)<.54||edge(x,z)>-5||path(x,z)<.94||plan.bare(x,z))continue;
-        woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
-      }
-      beds.push(plants);scene.add(plants);
+    // Loose drifts, with room for single flowers along the outside edge.
+    // Reuse the shoreline blooms and clear them with the same camp footprint.
+    const open=(x,z)=>bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
+      !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&Math.hypot(x-plan.mill.x,z-plan.mill.z)>2;
+    const patches=[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
+    for(let i=0;i<220;i++){
+      const x=hash(i,432)*39-22,z=hash(i,533)*53-26;
+      if(open(x,z)&&!patches.some(([u,v])=>Math.hypot(x-u,z-v)<2.6))patches.push([x,z]);
     }
+    const flowers=new T.InstancedMesh(woodlandPlant('flower',true),islandScatterFinish('petal',T.DoubleSide),patches.length*5);
+    flowers.name='Wildflowers';flowers.count=0;flowers.receiveShadow=true;flowers.frustumCulled=false;
+    patches.forEach(([u,v],i)=>{
+      const count=2+Math.floor(hash(i,78)*(gfxLow?2:4));
+      for(let j=0;j<count;j++){
+        const k=i*7+j,a=2.4*j+hash(i,80)*6.28,d=.48*Math.sqrt(j);
+        const x=u+d*Math.cos(a),z=v+d*Math.sin(a);
+        if(open(x,z))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
+      }
+    });
+    beds.push(flowers);scene.add(flowers);
+    plan.plantSeason=s=>{for(const bed of beds)bed.visible=s!=='winter';};
+    const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
+    plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
+    for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){
+      const k=j+720,x=hash(k,7)*32-15,z=hash(k,23)*54-27;
+      if(!open(x,z)||patches.some(([u,v])=>Math.hypot(x-u,z-v)<1))continue;
+      woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
+    }
+    beds.push(plants);scene.add(plants);
     for(let i=0;i<950;i++){
       const x=hash(i,13)*42-24,z=hash(i,77)*62-31,d=bank(x,z);
       if(edge(x,z)>-2||d<-.26||d>.54||plan.bare(x,z))continue;

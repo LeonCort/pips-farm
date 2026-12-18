@@ -61,7 +61,7 @@ function terrainTreeView(trees,p,eye,overview,dt){
       const y=p.y+.65+(eye.y-p.y-.65)*t;
       const d=terrainRefine?Math.sqrt((tx-dx*t)**2+(tz-dz*t)**2):Math.abs(tx-dx*t);
       if(y>tree.g.position.y-.42 && y<tree.top+.24)
-        target=smooth(tree.radius*.6,tree.radius+.21,d);
+        target=smooth(tree.radius*.6,tree.radius+.21,d-(tree.g.userData.crownMargin||0));
     }
     if(target===1 && tree.alpha===1) continue;
     if(!tree.parts){
@@ -432,7 +432,7 @@ function terrainScene(meadow) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
     if(contacts && r) contacts.trunk(x,z,r);
-    if(meadow.terraces) g.traverse(o=>{if(o.isMesh) shadeTargets.add(o);});
+    if(meadow.terraces) g.traverse(o=>{if(o.isMesh && o.userData.y0===undefined) shadeTargets.add(o);});
     if(meadow.world && r){
       const box=new T.Box3().setFromObject(g);
       trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
@@ -654,6 +654,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     col.needsUpdate=true;
     if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
     grass.visible=!winter;
+    meadow.world?.yard?.study?.plantSeason?.(s);
     if(winter && !snowReady) snowMask();
     if(!winter) {SNX.lx=null;pip.userData.snP=dog.g.userData.snP=null;}
     previewWeather(ZONE_WX[s][0],true);
