@@ -281,6 +281,13 @@ if(plan.landing){
  assert(!reach([-31,0])&&!reach([0,-21])&&!reach([0,34]));
  go(0,29);assert(p.y<m.sea,'walk into the shallows');go(0,21);go(0,8.2);
  function wait(n){for(let j=0;j<n;j++)lab.tick(.05);}
+ const heads=[];
+ lab.scene.traverse(o=>{if(o.name==='Camp speaker')heads.push(o);});
+ assert.equal(heads.length,3);
+ const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
+ wait(12);
+ assert(heads.every((h,i)=>h.rotation.z!==idlePose[i]));
+ assert.notEqual(pb.userData.head.rotation.x,pipPose);
  function receive(k){
    tap();assert(y.morning.talking&&y.choosing);
    const card=y.morning.bubble;
@@ -288,7 +295,13 @@ if(plan.landing){
    assert(card.innerHTML.includes('<b>1</b>')&&card.innerHTML.includes('<svg'));
    assert(card.letters.map(l=>l.textContent).join('').includes(k==='blade'?'machete':'tält'));
    wait(14);assert(card.letters[3].style.visibility&&!card.letters.at(-1).style.visibility);
+   const mouths=heads.map(h=>h.getObjectByName('Speaking mouth'));
+   const rest=mouths.map(o=>o.scale.y);
+   wait(5);
+   assert.equal(mouths.filter((o,i)=>Math.abs(o.scale.y-rest[i])>.001).length,1);
    y.shortcut('e');assert(y.morning.talking&&card.letters.at(-1).style.visibility);
+   wait(15);
+   assert(mouths.every(o=>Math.min(Math.abs(o.scale.y-.43),Math.abs(o.scale.y-1))<.001));
    y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
    wait(24);assert.equal(y.morning.active,k);

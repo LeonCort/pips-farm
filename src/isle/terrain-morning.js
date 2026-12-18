@@ -96,7 +96,7 @@ function morningGame(scene,m,blocks,control,bar){
     Object.assign(icons,{west:'💬',east:'💬'});
     Object.assign(names,{host:'Prata med borgmästaren',west:'Prata med kaninen',east:'Prata med ankan'});
   }
-  const people=landing?landingPeople(plan,place,blocks):{host:place(loopFolkModel('knitter'),plan.host,.33),smith:place(loopFolkModel('mason'),plan.smith,.34)};
+  const people=landing?landingPeople(plan,place,blocks):{host:place(morningActor('knitter'),plan.host,.33),smith:place(morningActor('mason'),plan.smith,.34)};
   // Trail ribbons point out suggested clearings on the map. The short
   // crossbars point along the path, including the turn behind the house.
   for(const [x,z,dir,colors] of plan.signs){
@@ -791,6 +791,8 @@ function morningGame(scene,m,blocks,control,bar){
     bubble.style.left=clamp(left,w,innerWidth-w)+'px';
     bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
   }
+  const listen=morningListener();
+  const cast=Object.entries(people);
   function frame(dt,wide,t,moving){
     talk?.writer?.paint(dt);
     if(preview)positionTent();
@@ -802,13 +804,15 @@ function morningGame(scene,m,blocks,control,bar){
     }
     quiet=Math.max(0,quiet-dt);
     steps(dt,moving,()=>'grassStep',PIP2.refs?.contact);
-    for(const actor of Object.values(people)){
+    for(const [key,actor] of cast){
       const a=actor.position;
       actor.rotation.y=Math.atan2(p.x-a.x,p.z-a.z);
-      if(!reduced)actor.scale.y=1+.012*Math.sin(t*3+a.x);
+      const addressed=talk?.job.actor===key;
+      actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     if(landing)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
+    listen(dt,t,talk,!moving&&!busy&&!reviewing&&!preview);
     carry(t,moving);
     if(reviewing)ponder(dt);
     if(busy)animate(dt);
@@ -823,6 +827,6 @@ function morningGame(scene,m,blocks,control,bar){
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
+  },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
     get morning(){return {plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

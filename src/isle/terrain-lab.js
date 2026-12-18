@@ -1655,7 +1655,7 @@ function terrainLab(asset) {
       if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    if(pupStep)pupStep(dt,elapsed,!!yard?.building);
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker);
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];

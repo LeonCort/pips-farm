@@ -48,18 +48,20 @@ function morningCard(button,card,art){
     (hint?'<strong>'+text(hint)+'</strong>':'')+'</span><span class="next" aria-hidden="true">▾</span>';
 
   const letters=button.querySelectorAll('i');
-  let elapsed=0,index=0;
+  let elapsed=0,index=0,beat=0;
   function paint(dt){
     elapsed+=dt;
     while(index<letters.length&&elapsed>=0){
       const letter=letters[index++];
       letter.style.visibility='visible';
-      elapsed-=/[.!?]/.test(letter.textContent)?.19:letter.textContent===','?.09:.032;
+      const pause=/[.!?]/.test(letter.textContent);
+      if(pause)beat++;
+      elapsed-=pause?.19:letter.textContent===','?.09:.032;
     }
     button.classList.toggle('writing',index<letters.length);
   }
   paint(reduced?Infinity:0);
-  return {paint,finish(){
+  return {paint,get beat(){return beat;},get speaking(){return index<letters.length&&elapsed>-.07;},finish(){
     if(index===letters.length)return false;
     paint(Infinity);return true;
   }};
