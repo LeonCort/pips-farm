@@ -125,6 +125,8 @@ const C = {
 };
 C.window = C;
 if(['district','brook'].includes(process.argv[3])){
+ const mayor=fs.readFileSync(__dirname+'/../assets/isle/mayor.glb');
+ C.mayorBytes=mayor.buffer.slice(mayor.byteOffset,mayor.byteOffset+mayor.byteLength);
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
  const shop=fs.readFileSync(__dirname+'/../assets/isle/bakehouse.glb');
  const groveFile=fs.readFileSync(__dirname+'/../assets/isle/grove.glb');
@@ -304,7 +306,11 @@ if(plan.landing){
  console.log('Camp heights',castHeights,'Pip',pipHeight);
  assert(castHeights.every(h=>h>pipHeight*.78&&h<pipHeight*1.16));
  assert(Math.max(...castHeights)-Math.min(...castHeights)>.17);
- assert(heads.every(h=>h.scale.x>=1.15&&h.scale.x<=1.25));
+ const portrait=heads.find(h=>h.getObjectByName('Head'));
+ assert(portrait && portrait.getObjectByName('Ear.L'));
+ const painted=portrait.getObjectByName('Head');
+ assert(painted.material.map && painted.geometry.attributes.uv);
+ assert(heads.filter(h=>h!==portrait).every(h=>h.scale.x>=1.15&&h.scale.x<=1.25));
  assert(pb.userData.head.scale.x>=PIP2.refs.look.head*1.15);
  const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
  wait(12);
@@ -317,14 +323,19 @@ if(plan.landing){
    assert(card.innerHTML.includes('<b>1</b>')&&card.innerHTML.includes('<svg'));
    assert(card.letters.map(l=>l.textContent).join('').includes(k==='blade'?'machete':'tält'));
    wait(14);assert(card.letters[3].style.visibility&&!card.letters.at(-1).style.visibility);
-   const mouths=heads.map(h=>h.getObjectByName('Speaking mouth'));
-   const jaw=o=>o.scale.y+o.rotation.x;
+   const mouths=heads.map(h=>h===portrait?painted:h.getObjectByName('Speaking mouth'));
+   const jaw=o=>o===painted?o.material.map.offset.y:o.scale.y+o.rotation.x;
    const rest=mouths.map(jaw);
-   wait(5);
-   assert.equal(mouths.filter((o,i)=>Math.abs(jaw(o)-rest[i])>.001).length,1);
+   const changed=new Set();
+   for(let j=0;j<5;j++){
+     wait(1);
+     mouths.forEach((o,i)=>{if(Math.abs(jaw(o)-rest[i])>.001)changed.add(o);});
+   }
+   assert.equal(changed.size,1);
+   assert.equal(changed.has(painted),plan.homes.length===0||k==='blade');
    y.shortcut('e');assert(y.morning.talking&&card.letters.at(-1).style.visibility);
    wait(15);
-   assert(mouths.every(o=>Math.min(Math.abs(o.scale.y-.43),Math.abs(jaw(o)-1))<.001));
+   assert(mouths.every(o=>o===painted?jaw(o)===0:Math.min(Math.abs(o.scale.y-.43),Math.abs(jaw(o)-1))<.001));
    y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
    wait(24);assert.equal(y.morning.active,k);
@@ -2877,7 +2888,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  (fit?src.replace("rowanPreview('hazel');","terrainLab({resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({mayor:location.search.includes('opening=landing')?mayorGLB(mayorBytes).actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

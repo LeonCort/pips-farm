@@ -148,6 +148,7 @@ terrain-landing.js
 terrain-harbour.js
 terrain-pocket.js
 terrain-actors.js
+terrain-mayor.js
 terrain-dialogue.js
 terrain-morning.js
 terrain-yard.js
