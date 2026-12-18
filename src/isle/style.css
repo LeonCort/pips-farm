@@ -201,8 +201,6 @@ body.yardMode #terrainControls.morningBar button[hidden]{display:none!important}
 body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;background:radial-gradient(circle,#fff1bc 58%,transparent 60%),conic-gradient(#47977d var(--done),#ffc954 0)}
 .brookUI.morning button{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;border:2px solid #fff9db;border-radius:22px;background:#fff2cf;padding:7px 12px;box-shadow:var(--edge);font-size:19px}
 .brookUI.morning button:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-7px;width:12px;height:12px;background:#fff2cf;transform:rotate(45deg)}
-.brookUI.morning button.speech.open{width:max-content;padding:14px 18px 34px;border-radius:33px;max-width:94vw;font-size:clamp(23px,6.7vw,34px);line-height:1.25;white-space:nowrap;box-shadow:0 4px #a67042,0 12px 24px #35211642}
-.brookUI.morning button.speech.open:before{content:'✓';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:23px;color:#337e68}
 .brookUI.morning .request{position:absolute;left:16px;top:calc(16px + env(safe-area-inset-top));padding:8px 14px;border-radius:22px;background:#fff2cfed;box-shadow:var(--edge);font-size:18px}
 .brookUI.morning svg{vertical-align:middle;max-width:70vw}
 .brookUI.morning button.trailMap{top:calc(16px + env(safe-area-inset-top));right:16px;transform:none;padding:9px;font-size:23px}
@@ -273,36 +271,29 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 .brookUI.morning button.accept:disabled{background:#948c7e;color:#e3ddcf;cursor:default}
 
 /* Projected thought clouds. Keep the hit area still when the cloud lifts. */
-.brookUI.morning button:is(.thought,.invitation){
+.brookUI.morning button.thought{
   display:grid;place-items:center;isolation:isolate;padding:0;border:0;background:none;box-shadow:none;
   width:102px;height:76px;transform:translate(-50%,-50%);font-size:35px;line-height:1;
   -webkit-tap-highlight-color:transparent;overflow:visible
 }
-.brookUI.morning button.invitation{width:74px;height:54px;transform:translate(-50%,-125%)}
 .brookUI.morning .puff{
   position:absolute;inset:0;width:100%;height:100%;fill:#fffdf3;stroke:#fff8df;stroke-width:2;
   filter:drop-shadow(0 3px 0 #e7d6ac) drop-shadow(0 4px 5px #4e391c42)
 }
-.brookUI.morning :is(.thought,.invitation) span{position:relative;display:flex;gap:4px;padding-top:2px}
-.brookUI.morning .invitation i{width:7px;height:8px;background:#533e31;border-radius:50%}
-.brookUI.morning button:is(.thought,.invitation):before,
-.brookUI.morning button:is(.thought,.invitation):after{
+.brookUI.morning .thought span{position:relative;display:flex;gap:4px;padding-top:2px}
+.brookUI.morning button.thought:before,
+.brookUI.morning button.thought:after{
   content:'';display:block;position:absolute;pointer-events:none;border-radius:50%;
   background:#fffdf3;box-shadow:0 2px #e7d6ac,0 3px 4px #4e391c30;
   width:16px;height:14px;left:calc(50% + var(--dx)*.45);top:calc(50% + var(--dy)*.44);transform:translate(-50%,-50%)
 }
-.brookUI.morning button:is(.thought,.invitation):after{
+.brookUI.morning button.thought:after{
   width:9px;height:9px;left:calc(50% + var(--dx)*.62);top:calc(50% + var(--dy)*.64)
 }
-.brookUI.morning button.invitation:before{left:36%;top:104%;width:10px;height:10px}
-.brookUI.morning button.invitation:after{left:45%;top:124%;width:6px;height:6px}
-.brookUI.morning .thought.yes{--rim:#68bc84}
-.brookUI.morning .thought.no{--rim:#ed886e}
-.brookUI.morning .thought.watch .puff{stroke:var(--rim);stroke-width:4;fill:#fff9db}
 .brookUI.morning .thought.watch :is(.puff,span){transform:translateY(-4px) scale(1.09)}
 @media(prefers-reduced-motion:no-preference){
-  .brookUI.morning :is(.thought,.invitation) :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
-  .brookUI.morning :is(.thought,.invitation){animation:pipThink .24s ease-out}
+  .brookUI.morning .thought :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
+  .brookUI.morning .thought{animation:pipThink .24s ease-out}
   @keyframes pipThink{from{opacity:0;scale:.87}to{opacity:1;scale:1}}
 }
 .brookUI.morning .landingPrize{
@@ -311,7 +302,6 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
   box-shadow:0 0 25px #ffda458c;pointer-events:none
 }
 .brookUI.morning .landingPrize svg{width:62px;height:62px;filter:drop-shadow(0 3px 1px #76472740)}
-.brookUI.morning .speech.open svg[viewBox="0 0 56 56"]{width:42px;height:42px}
 @media(prefers-reduced-motion:no-preference){
   .landingPrize{animation:pipThink .26s ease-out}
 }
@@ -322,4 +312,42 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
   content:'';position:absolute;left:calc(50% - 5px);top:calc(50% - 8px);
   border-left:10px solid #ffbc4c;border-block:8px solid transparent;
   transform:rotate(var(--direction)) translateX(26px);filter:drop-shadow(0 1px 1px #70432285);
+}
+.brookUI.morning button.speech.greet{padding:9px 18px;font-size:18px}
+.brookUI.morning button.dialogue{
+  left:50%;bottom:max(4vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+  box-sizing:border-box;width:min(92vw,660px);white-space:normal;text-align:left;
+  background:#fff9df;border:0;border-radius:12% 10% 12% 9% / 30% 34% 26% 32%;
+  padding:1.15em 7% .8em;padding-inline:min(6vw,48px);
+  color:#533f30;font-size:clamp(18px,min(5vw,3.8vh),27px);line-height:1.32;
+  box-shadow:0 4px #dfcfa4,0 12px 24px #35211642
+}
+.brookUI.morning .speaker{
+  position:absolute;left:6%;top:-1.12em;transform:rotate(-4deg);padding:.26em 1.15em;
+  font-size:.86em;color:white;background:#16786c;border-radius:44px;box-shadow:0 2px #115748
+}
+.brookUI.morning .line{display:block;text-wrap:pretty}
+.brookUI.morning .task{
+  display:flex;align-items:center;gap:.6em;margin-top:.46em;padding-right:1em;
+  font-size:.88em;color:#136b5c;line-height:1.2
+}
+.brookUI.morning .task .item{
+  position:relative;display:grid;place-items:center;flex:none;
+  width:2.55em;height:2.55em;background:#ffe5a1;border-radius:50%;margin-right:.45em
+}
+.brookUI.morning .task svg,.brookUI.morning .request svg{width:2em;height:2em;vertical-align:middle}
+.brookUI.morning .task b{
+  position:absolute;right:-.55em;bottom:-.1em;background:#197a70;border-radius:1em;
+  padding:.07em .38em;color:white;font-size:.86em
+}
+.brookUI.morning .next{position:absolute;bottom:.42em;right:6%;color:#197a70;font-size:1.45em}
+.brookUI.morning .thought span{align-items:center;font-size:26px}
+.brookUI.morning .thought b{font-size:17px}
+.brookUI.morning .thought.watch .puff{
+  stroke:#197a70;stroke-width:3.5;fill:#55c7b5;filter:drop-shadow(0 3px #259282)
+}
+.brookUI.morning .thought.watch b{color:#143f36}
+@media(max-height:460px){
+  .brookUI.morning button.dialogue{bottom:max(9px,env(safe-area-inset-bottom));font-size:16px;padding-block:14px 9px}
+  .brookUI.morning .task{margin-top:4px}
 }

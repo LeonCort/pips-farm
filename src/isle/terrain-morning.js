@@ -425,6 +425,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(pockets){closePack();return;}
     if(talk){
       const {job,n}=talk;
+      bubble.dataset.card='';
       talk=null;
       if(landing){
         if(job.reward){
@@ -535,7 +536,7 @@ function morningGame(scene,m,blocks,control,bar){
         pole.visible=false;brookSound('morning');
       }
       if(id==='pitch'){
-        reviewing=true;turnTime=gaze=aim=choice=0;
+        reviewing=true;turnTime=gaze=choice=0;aim=1;
         startYaw=pip.rotation.y;
       }
       else finish(b);
@@ -573,7 +574,6 @@ function morningGame(scene,m,blocks,control,bar){
       m.walkToCampMark(pos[0]+1.02,pos[1]+1.06);
     }else {hold(true);hold(false);}
   };
-  const branch='<svg width="1.55em" height="1em" viewBox="0 0 60 40" aria-hidden="true"><path d="M6 32L49 10M23 23L21 10" stroke="#94532d" stroke-width="7" stroke-linecap="round"/><path d="M36 17Q48 18 51 31Q39 31 36 17M36 17Q28 5 41 2Z" fill="#739938"/></svg>';
   function hudButton(label,icon,style,fn){
     const el=document.createElement('button');el.className=style;el.type='button';
     el.innerHTML=icon;el.setAttribute('aria-label',label);el.onclick=fn;
@@ -615,7 +615,7 @@ function morningGame(scene,m,blocks,control,bar){
   const equipped=hudButton('Byt verktyg','','readyTool',()=>openPack());
   const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
   const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
-  // The same scalloped silhouette marks a villager's invitation and Pip's thoughts.
+  // Keep the review choices anchored to Pip.
   function cloud(icon){
     return '<svg class="puff" viewBox="0 0 120 86" aria-hidden="true"><path d="M24 68C-3 68 -4 30 19 29C21 14 35 9 45 14C55 -2 79 1 85 18C97 14 108 22 107 34C126 44 115 71 96 69C90 81 72 84 61 76C49 86 31 82 24 68Z"/></svg><span aria-hidden="true">'+icon+'</span>';
   }
@@ -626,11 +626,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(reduced)reviewTent(side>0);
   }
   function thought(label,icon,side){
-    const button=hudButton(label,cloud(icon),'thought '+(side>0?'yes':'no'),()=>choose(side));
+    const button=hudButton(label,cloud(icon+'<b>'+(side>0?'Ja':'Nej')+'</b>'),'thought '+(side>0?'yes':'no'),()=>choose(side));
     button.onfocus=button.onpointerenter=button.onpointerdown=()=>{if(!choice)aim=side;};
-    button.onblur=button.onpointerleave=button.onpointercancel=()=>{
-      if(!choice&&aim===side)aim=0;
-    };
     return button;
   }
   const packTent=thought('Packa ihop tältet','👎',-1);
@@ -666,6 +663,7 @@ function morningGame(scene,m,blocks,control,bar){
       button.style.setProperty('--dx',(x-left)+'px');
       button.style.setProperty('--dy',(y-top)+'px');
       button.classList.toggle('watch',aim===side);
+      button.setAttribute('aria-pressed',String(aim===side));
     }
   }
   function packDraw(job){
@@ -689,7 +687,14 @@ function morningGame(scene,m,blocks,control,bar){
   function shortcut(k){
     if(reviewing){
       if(k==='escape')choose(-1);
-      if(k==='enter')choose(document.activeElement===packTent?-1:1);
+      if(choice)return;
+      if(['arrowleft','arrowup','a','w'].includes(k))aim=-1;
+      if(['arrowright','arrowdown','d','s'].includes(k))aim=1;
+      if(k==='enter'||k==='e')choose(aim);
+      return;
+    }
+    if(talk){
+      if(k==='enter'||k==='e')bubble.onclick();
       return;
     }
     if(pockets&&pack.navigate(k))return;
@@ -707,13 +712,6 @@ function morningGame(scene,m,blocks,control,bar){
   const memory=document.createElement('div');hud.appendChild(memory);
   memory.className='request';memory.hidden=true;
   const point=new T.Vector3();
-  function landingMessage(j){
-    const who=j.next||j.actor;
-    const face=who==='west'?'🐰':'🦆';
-    if(j.id==='hello')return '🎒 → '+tentIcon(colour)+' → 👍';
-    if(j.id==='help')return face+' → '+tentIcon(colour)+' ❔';
-    return (j.reward?pack.icons.blade+' 🌿　':'')+'→ '+face+' '+tentIcon(colour);
-  }
   function draw(){
     const job=stage(),n=localAction(targets());
     chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
@@ -730,10 +728,10 @@ function morningGame(scene,m,blocks,control,bar){
     action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen;
     const icon=n?pack.icons[n.kind]||icons[n.kind]:'';
     if(action.dataset.icon!==icon){
-      action.dataset.icon=icon;action.innerHTML=n?.kind==='wood'?branch:n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
+      action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
     }
     action.style.setProperty('--done',(busy?busy.time/busy.duration:0)*360+'deg');
-    const cost=j=>Object.entries(j.cost).map(([k,count])=>(k==='wood'?branch:icons[k])+' '+bag[k]+'/'+count).join(' ');
+    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+bag[k]+'/'+count).join(' ');
     const request=job?.id==='light'?job:accepted?trade:null;
     const crossing=!landing&&distance(plan.landings[0])<2.1&&!busy&&hits<3;
     memory.hidden=reviewing||preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
@@ -768,21 +766,26 @@ function morningGame(scene,m,blocks,control,bar){
       }
     }
     if(bubble.hidden)return;
+    if(talk){
+      if(bubble.dataset.card!=='talk'){
+        bubble.dataset.card='talk';
+        morningCard(bubble,morningDialogue(talk.job,landing,bag),
+          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item]);
+      }
+      return;
+    }
     const [x,z]=pos,c=CURVE.u,dx=x-p.x,dz=z-p.z;
     point.set(x,at(x,z)+1.85-c.strength.value*(c.side.value*dx*dx+dz*dz),z).project(cam);
     const left=(1+point.x)*innerWidth/2,top=(1-point.y)*innerHeight/2;
     if(!talk&&(left<0||left>innerWidth||top<20||top>innerHeight-90)){bubble.hidden=true;return;}
     if(guide)guide.hidden=true;
-    const j=talk?.job;
-    const welcome=j?.id==='hello';
-    const key=j?'talk'+index:'invite';
-    if(bubble.dataset.card!==key){
-      bubble.dataset.card=key;
-      bubble.className=talk?'speech open':'speech invitation';
-      bubble.innerHTML=!talk?cloud('<i></i><i></i><i></i>'):landing?landingMessage(j):welcome?morningChart(plan,p,camp):cost(j)+' → '+icons[j.reward];
+    if(bubble.dataset.card!=='invite'){
+      bubble.dataset.card='invite';
+      bubble.className='speech greet';
+      bubble.innerHTML='Prata';
     }
     bubble.destination=pos;
-    bubble.setAttribute('aria-label',!talk?names[actor]:landing?names[j.actor]:j.id==='hello'?'Ta tältet och följ stigen norrut till lägret':j===trade?'Fem grenar till snickaren för en yxa':'Två stenar till eldstaden');
+    bubble.setAttribute('aria-label',names[actor]);
     const w=bubble.offsetWidth/2+8;
     bubble.style.left=clamp(left,w,innerWidth-w)+'px';
     bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
@@ -817,6 +820,6 @@ function morningGame(scene,m,blocks,control,bar){
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
-    get morning(){return {plan,drops,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
+  },get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
+    get morning(){return {plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

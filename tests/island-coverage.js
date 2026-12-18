@@ -279,7 +279,12 @@ if(plan.landing){
  go(0,29);assert(p.y<m.sea,'walk into the shallows');go(0,21);go(0,8.2);
  function wait(n){for(let j=0;j<n;j++)lab.tick(.05);}
  function receive(k){
-   tap();assert(y.morning.talking);tap();wait(18);
+   tap();assert(y.morning.talking&&y.choosing);
+   const card=y.morning.bubble;
+   assert.equal(card.className,'dialogue');
+   assert(card.innerHTML.includes('<b>1</b>')&&card.innerHTML.includes('<svg'));
+   assert(card.innerHTML.includes(k==='blade'?'machete':'tält'));
+   y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
    wait(24);assert.equal(y.morning.active,k);
  }
@@ -290,10 +295,12 @@ if(plan.landing){
    assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
    tap();wait(119);assert(y.morning.reviewing);
    if(i===1){
-     y.morning.packTent.onclick();wait(8);assert.equal(plan.homes.length,1);
+     y.shortcut('arrowleft');wait(5);assert(pb.userData.head.rotation.y<-.6);
+     y.shortcut('d');wait(5);assert(pb.userData.head.rotation.y>.6);
+     y.shortcut('w');y.shortcut('e');wait(8);assert.equal(plan.homes.length,1);
      y.shortcut('t');tap();wait(119);
    }
-   y.morning.keepTent.onclick();wait(9);
+   y.shortcut('a');y.shortcut('arrowright');y.shortcut('e');wait(9);
    assert.equal(plan.homes.length,i+1);
    const models=lab.scene.children.filter(g=>g.name==='Pitched tent');
    assert.equal(models.length,i+1);assert(models.every(g=>g.scale.x===1.5));

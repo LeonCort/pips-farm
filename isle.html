@@ -429,8 +429,6 @@ body.yardMode #terrainControls.morningBar button[hidden]{display:none!important}
 body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;background:radial-gradient(circle,#fff1bc 58%,transparent 60%),conic-gradient(#47977d var(--done),#ffc954 0)}
 .brookUI.morning button{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;border:2px solid #fff9db;border-radius:22px;background:#fff2cf;padding:7px 12px;box-shadow:var(--edge);font-size:19px}
 .brookUI.morning button:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-7px;width:12px;height:12px;background:#fff2cf;transform:rotate(45deg)}
-.brookUI.morning button.speech.open{width:max-content;padding:14px 18px 34px;border-radius:33px;max-width:94vw;font-size:clamp(23px,6.7vw,34px);line-height:1.25;white-space:nowrap;box-shadow:0 4px #a67042,0 12px 24px #35211642}
-.brookUI.morning button.speech.open:before{content:'✓';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);font-size:23px;color:#337e68}
 .brookUI.morning .request{position:absolute;left:16px;top:calc(16px + env(safe-area-inset-top));padding:8px 14px;border-radius:22px;background:#fff2cfed;box-shadow:var(--edge);font-size:18px}
 .brookUI.morning svg{vertical-align:middle;max-width:70vw}
 .brookUI.morning button.trailMap{top:calc(16px + env(safe-area-inset-top));right:16px;transform:none;padding:9px;font-size:23px}
@@ -501,36 +499,29 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 .brookUI.morning button.accept:disabled{background:#948c7e;color:#e3ddcf;cursor:default}
 
 /* Projected thought clouds. Keep the hit area still when the cloud lifts. */
-.brookUI.morning button:is(.thought,.invitation){
+.brookUI.morning button.thought{
   display:grid;place-items:center;isolation:isolate;padding:0;border:0;background:none;box-shadow:none;
   width:102px;height:76px;transform:translate(-50%,-50%);font-size:35px;line-height:1;
   -webkit-tap-highlight-color:transparent;overflow:visible
 }
-.brookUI.morning button.invitation{width:74px;height:54px;transform:translate(-50%,-125%)}
 .brookUI.morning .puff{
   position:absolute;inset:0;width:100%;height:100%;fill:#fffdf3;stroke:#fff8df;stroke-width:2;
   filter:drop-shadow(0 3px 0 #e7d6ac) drop-shadow(0 4px 5px #4e391c42)
 }
-.brookUI.morning :is(.thought,.invitation) span{position:relative;display:flex;gap:4px;padding-top:2px}
-.brookUI.morning .invitation i{width:7px;height:8px;background:#533e31;border-radius:50%}
-.brookUI.morning button:is(.thought,.invitation):before,
-.brookUI.morning button:is(.thought,.invitation):after{
+.brookUI.morning .thought span{position:relative;display:flex;gap:4px;padding-top:2px}
+.brookUI.morning button.thought:before,
+.brookUI.morning button.thought:after{
   content:'';display:block;position:absolute;pointer-events:none;border-radius:50%;
   background:#fffdf3;box-shadow:0 2px #e7d6ac,0 3px 4px #4e391c30;
   width:16px;height:14px;left:calc(50% + var(--dx)*.45);top:calc(50% + var(--dy)*.44);transform:translate(-50%,-50%)
 }
-.brookUI.morning button:is(.thought,.invitation):after{
+.brookUI.morning button.thought:after{
   width:9px;height:9px;left:calc(50% + var(--dx)*.62);top:calc(50% + var(--dy)*.64)
 }
-.brookUI.morning button.invitation:before{left:36%;top:104%;width:10px;height:10px}
-.brookUI.morning button.invitation:after{left:45%;top:124%;width:6px;height:6px}
-.brookUI.morning .thought.yes{--rim:#68bc84}
-.brookUI.morning .thought.no{--rim:#ed886e}
-.brookUI.morning .thought.watch .puff{stroke:var(--rim);stroke-width:4;fill:#fff9db}
 .brookUI.morning .thought.watch :is(.puff,span){transform:translateY(-4px) scale(1.09)}
 @media(prefers-reduced-motion:no-preference){
-  .brookUI.morning :is(.thought,.invitation) :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
-  .brookUI.morning :is(.thought,.invitation){animation:pipThink .24s ease-out}
+  .brookUI.morning .thought :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
+  .brookUI.morning .thought{animation:pipThink .24s ease-out}
   @keyframes pipThink{from{opacity:0;scale:.87}to{opacity:1;scale:1}}
 }
 .brookUI.morning .landingPrize{
@@ -539,7 +530,6 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
   box-shadow:0 0 25px #ffda458c;pointer-events:none
 }
 .brookUI.morning .landingPrize svg{width:62px;height:62px;filter:drop-shadow(0 3px 1px #76472740)}
-.brookUI.morning .speech.open svg[viewBox="0 0 56 56"]{width:42px;height:42px}
 @media(prefers-reduced-motion:no-preference){
   .landingPrize{animation:pipThink .26s ease-out}
 }
@@ -550,6 +540,44 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
   content:'';position:absolute;left:calc(50% - 5px);top:calc(50% - 8px);
   border-left:10px solid #ffbc4c;border-block:8px solid transparent;
   transform:rotate(var(--direction)) translateX(26px);filter:drop-shadow(0 1px 1px #70432285);
+}
+.brookUI.morning button.speech.greet{padding:9px 18px;font-size:18px}
+.brookUI.morning button.dialogue{
+  left:50%;bottom:max(4vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+  box-sizing:border-box;width:min(92vw,660px);white-space:normal;text-align:left;
+  background:#fff9df;border:0;border-radius:12% 10% 12% 9% / 30% 34% 26% 32%;
+  padding:1.15em 7% .8em;padding-inline:min(6vw,48px);
+  color:#533f30;font-size:clamp(18px,min(5vw,3.8vh),27px);line-height:1.32;
+  box-shadow:0 4px #dfcfa4,0 12px 24px #35211642
+}
+.brookUI.morning .speaker{
+  position:absolute;left:6%;top:-1.12em;transform:rotate(-4deg);padding:.26em 1.15em;
+  font-size:.86em;color:white;background:#16786c;border-radius:44px;box-shadow:0 2px #115748
+}
+.brookUI.morning .line{display:block;text-wrap:pretty}
+.brookUI.morning .task{
+  display:flex;align-items:center;gap:.6em;margin-top:.46em;padding-right:1em;
+  font-size:.88em;color:#136b5c;line-height:1.2
+}
+.brookUI.morning .task .item{
+  position:relative;display:grid;place-items:center;flex:none;
+  width:2.55em;height:2.55em;background:#ffe5a1;border-radius:50%;margin-right:.45em
+}
+.brookUI.morning .task svg,.brookUI.morning .request svg{width:2em;height:2em;vertical-align:middle}
+.brookUI.morning .task b{
+  position:absolute;right:-.55em;bottom:-.1em;background:#197a70;border-radius:1em;
+  padding:.07em .38em;color:white;font-size:.86em
+}
+.brookUI.morning .next{position:absolute;bottom:.42em;right:6%;color:#197a70;font-size:1.45em}
+.brookUI.morning .thought span{align-items:center;font-size:26px}
+.brookUI.morning .thought b{font-size:17px}
+.brookUI.morning .thought.watch .puff{
+  stroke:#197a70;stroke-width:3.5;fill:#55c7b5;filter:drop-shadow(0 3px #259282)
+}
+.brookUI.morning .thought.watch b{color:#143f36}
+@media(max-height:460px){
+  .brookUI.morning button.dialogue{bottom:max(9px,env(safe-area-inset-bottom));font-size:16px;padding-block:14px 9px}
+  .brookUI.morning .task{margin-top:4px}
 }
 </style>
 </head>
@@ -1021,7 +1049,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218203727">
+<meta name="app-ver" content="20261218204601">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -26438,6 +26466,52 @@ function morningBed(plan,place,craft,stones,v,arm){
       flowers.visible=step>=2;flowers.scale.setScalar(step===3?1:.32);
     }};
 }
+// One exchange per card. Objectives use the same inventory keys as the
+// actual handoff. Only authored copy and local illustrations go into the card.
+function morningDialogue(job,landing,bag){
+  const mayor='Borgmästaren';
+  const friends={west:'Kaninen',east:'Ankan'};
+  if(job.id==='hello')return {
+    speaker:landing?mayor:'Stickaren',item:'tent',count:1,
+    lines:landing?['Välkommen till ön, Pip!','Sätt upp ditt tält.','Kom sedan tillbaka.']:
+      ['Här är ditt tält!','Följ stigen till lägret.']
+  };
+  if(job.id==='help')return {
+    speaker:friends[job.actor],item:'tent',count:1,
+    lines:job.actor==='west'?['Var ska jag bo?','Kan du sätta upp mitt tält?']:
+      ['Jag behöver också en plats.','Vill du sätta upp mitt tält?'],
+    hint:'Gå sedan till borgmästaren.'
+  };
+  if(job.id==='report')return job.reward?{
+    speaker:mayor,item:job.reward,count:1,
+    lines:['Här får du en machete!','Skär ner det höga gräset.'],
+    hint:'Prata med kaninen i väster.',friend:'🐰'
+  }:{
+    speaker:mayor,item:'tent',count:1,
+    lines:['Tack för hjälpen!','Ankan behöver också ett tält.'],
+    hint:'Prata med ankan i öster.',friend:'🦆'
+  };
+  const [item,count]=Object.entries(job.cost)[0];
+  const done=bag[item]>=count;
+  return {speaker:job.id==='trade'?'Snickaren':'Pip',item,count,progress:Math.min(bag[item],count),
+    reward:job.reward,lines:job.id==='trade'?
+      (done?['Tack för grenarna!','Här får du en yxa.']:['Samla '+count+' grenar åt mig.','Då får du en yxa.']):
+      ['Jag behöver '+count+' stenar.','Sedan kan jag tända elden.']};
+}
+
+function morningCard(button,card,art){
+  const {speaker,lines,item,count,progress,reward,hint,friend}=card;
+  const amount=progress==null?count:progress+'/'+count;
+  button.className='dialogue';
+  button.style.left=button.style.top='';
+  button.setAttribute('lang','sv');
+  button.setAttribute('aria-label',[speaker,...lines,hint,'Fortsätt'].filter(Boolean).join(' '));
+  button.innerHTML='<span class="speaker">'+speaker+'</span>'+
+    lines.map(line=>'<span class="line">'+line+'</span>').join('')+
+    '<span class="task"><span class="item">'+art(item)+'<b>'+amount+'</b></span>'+
+    (reward?' → '+art(reward):'')+(friend?'<span aria-hidden="true">'+friend+'</span>':'')+
+    (hint?'<strong>'+hint+'</strong>':'')+'</span><span class="next" aria-hidden="true">▾</span>';
+}
 // A request has a giver, a cost and a reward. Only resources actually
 // handed over are consumed. Stockpiling doesn't skip the conversation.
 function morningStory(){
@@ -26865,6 +26939,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(pockets){closePack();return;}
     if(talk){
       const {job,n}=talk;
+      bubble.dataset.card='';
       talk=null;
       if(landing){
         if(job.reward){
@@ -26975,7 +27050,7 @@ function morningGame(scene,m,blocks,control,bar){
         pole.visible=false;brookSound('morning');
       }
       if(id==='pitch'){
-        reviewing=true;turnTime=gaze=aim=choice=0;
+        reviewing=true;turnTime=gaze=choice=0;aim=1;
         startYaw=pip.rotation.y;
       }
       else finish(b);
@@ -27013,7 +27088,6 @@ function morningGame(scene,m,blocks,control,bar){
       m.walkToCampMark(pos[0]+1.02,pos[1]+1.06);
     }else {hold(true);hold(false);}
   };
-  const branch='<svg width="1.55em" height="1em" viewBox="0 0 60 40" aria-hidden="true"><path d="M6 32L49 10M23 23L21 10" stroke="#94532d" stroke-width="7" stroke-linecap="round"/><path d="M36 17Q48 18 51 31Q39 31 36 17M36 17Q28 5 41 2Z" fill="#739938"/></svg>';
   function hudButton(label,icon,style,fn){
     const el=document.createElement('button');el.className=style;el.type='button';
     el.innerHTML=icon;el.setAttribute('aria-label',label);el.onclick=fn;
@@ -27055,7 +27129,7 @@ function morningGame(scene,m,blocks,control,bar){
   const equipped=hudButton('Byt verktyg','','readyTool',()=>openPack());
   const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
   const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
-  // The same scalloped silhouette marks a villager's invitation and Pip's thoughts.
+  // Keep the review choices anchored to Pip.
   function cloud(icon){
     return '<svg class="puff" viewBox="0 0 120 86" aria-hidden="true"><path d="M24 68C-3 68 -4 30 19 29C21 14 35 9 45 14C55 -2 79 1 85 18C97 14 108 22 107 34C126 44 115 71 96 69C90 81 72 84 61 76C49 86 31 82 24 68Z"/></svg><span aria-hidden="true">'+icon+'</span>';
   }
@@ -27066,11 +27140,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(reduced)reviewTent(side>0);
   }
   function thought(label,icon,side){
-    const button=hudButton(label,cloud(icon),'thought '+(side>0?'yes':'no'),()=>choose(side));
+    const button=hudButton(label,cloud(icon+'<b>'+(side>0?'Ja':'Nej')+'</b>'),'thought '+(side>0?'yes':'no'),()=>choose(side));
     button.onfocus=button.onpointerenter=button.onpointerdown=()=>{if(!choice)aim=side;};
-    button.onblur=button.onpointerleave=button.onpointercancel=()=>{
-      if(!choice&&aim===side)aim=0;
-    };
     return button;
   }
   const packTent=thought('Packa ihop tältet','👎',-1);
@@ -27106,6 +27177,7 @@ function morningGame(scene,m,blocks,control,bar){
       button.style.setProperty('--dx',(x-left)+'px');
       button.style.setProperty('--dy',(y-top)+'px');
       button.classList.toggle('watch',aim===side);
+      button.setAttribute('aria-pressed',String(aim===side));
     }
   }
   function packDraw(job){
@@ -27129,7 +27201,14 @@ function morningGame(scene,m,blocks,control,bar){
   function shortcut(k){
     if(reviewing){
       if(k==='escape')choose(-1);
-      if(k==='enter')choose(document.activeElement===packTent?-1:1);
+      if(choice)return;
+      if(['arrowleft','arrowup','a','w'].includes(k))aim=-1;
+      if(['arrowright','arrowdown','d','s'].includes(k))aim=1;
+      if(k==='enter'||k==='e')choose(aim);
+      return;
+    }
+    if(talk){
+      if(k==='enter'||k==='e')bubble.onclick();
       return;
     }
     if(pockets&&pack.navigate(k))return;
@@ -27147,13 +27226,6 @@ function morningGame(scene,m,blocks,control,bar){
   const memory=document.createElement('div');hud.appendChild(memory);
   memory.className='request';memory.hidden=true;
   const point=new T.Vector3();
-  function landingMessage(j){
-    const who=j.next||j.actor;
-    const face=who==='west'?'🐰':'🦆';
-    if(j.id==='hello')return '🎒 → '+tentIcon(colour)+' → 👍';
-    if(j.id==='help')return face+' → '+tentIcon(colour)+' ❔';
-    return (j.reward?pack.icons.blade+' 🌿　':'')+'→ '+face+' '+tentIcon(colour);
-  }
   function draw(){
     const job=stage(),n=localAction(targets());
     chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
@@ -27170,10 +27242,10 @@ function morningGame(scene,m,blocks,control,bar){
     action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen;
     const icon=n?pack.icons[n.kind]||icons[n.kind]:'';
     if(action.dataset.icon!==icon){
-      action.dataset.icon=icon;action.innerHTML=n?.kind==='wood'?branch:n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
+      action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
     }
     action.style.setProperty('--done',(busy?busy.time/busy.duration:0)*360+'deg');
-    const cost=j=>Object.entries(j.cost).map(([k,count])=>(k==='wood'?branch:icons[k])+' '+bag[k]+'/'+count).join(' ');
+    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+bag[k]+'/'+count).join(' ');
     const request=job?.id==='light'?job:accepted?trade:null;
     const crossing=!landing&&distance(plan.landings[0])<2.1&&!busy&&hits<3;
     memory.hidden=reviewing||preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
@@ -27208,21 +27280,26 @@ function morningGame(scene,m,blocks,control,bar){
       }
     }
     if(bubble.hidden)return;
+    if(talk){
+      if(bubble.dataset.card!=='talk'){
+        bubble.dataset.card='talk';
+        morningCard(bubble,morningDialogue(talk.job,landing,bag),
+          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item]);
+      }
+      return;
+    }
     const [x,z]=pos,c=CURVE.u,dx=x-p.x,dz=z-p.z;
     point.set(x,at(x,z)+1.85-c.strength.value*(c.side.value*dx*dx+dz*dz),z).project(cam);
     const left=(1+point.x)*innerWidth/2,top=(1-point.y)*innerHeight/2;
     if(!talk&&(left<0||left>innerWidth||top<20||top>innerHeight-90)){bubble.hidden=true;return;}
     if(guide)guide.hidden=true;
-    const j=talk?.job;
-    const welcome=j?.id==='hello';
-    const key=j?'talk'+index:'invite';
-    if(bubble.dataset.card!==key){
-      bubble.dataset.card=key;
-      bubble.className=talk?'speech open':'speech invitation';
-      bubble.innerHTML=!talk?cloud('<i></i><i></i><i></i>'):landing?landingMessage(j):welcome?morningChart(plan,p,camp):cost(j)+' → '+icons[j.reward];
+    if(bubble.dataset.card!=='invite'){
+      bubble.dataset.card='invite';
+      bubble.className='speech greet';
+      bubble.innerHTML='Prata';
     }
     bubble.destination=pos;
-    bubble.setAttribute('aria-label',!talk?names[actor]:landing?names[j.actor]:j.id==='hello'?'Ta tältet och följ stigen norrut till lägret':j===trade?'Fem grenar till snickaren för en yxa':'Två stenar till eldstaden');
+    bubble.setAttribute('aria-label',names[actor]);
     const w=bubble.offsetWidth/2+8;
     bubble.style.left=clamp(left,w,innerWidth-w)+'px';
     bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
@@ -27257,8 +27334,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
-    get morning(){return {plan,drops,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
+  },get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return pockets||reviewing||!!busy||!!talk||chartOpen;},
+    get morning(){return {plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }
 // Leon's one-island MVP. A region is 4 × 4 areas, each three grid squares.
 // Keep the ford, the village and the rest of the island open from day one.
@@ -33816,10 +33893,11 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
-    const packMove=yard?.inventoryOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
-    if(yard?.shortcut&&(packMove||(yard.inventoryOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-6]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    const menuOpen=yard?.inventoryOpen||yard?.choosing;
+    const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
+    if(yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-6]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
-      if(yard.inventoryOpen||packMove)held.clear();
+      if(menuOpen||yard.inventoryOpen)held.clear();
       e.preventDefault();e.stopImmediatePropagation();return;
     }
     if(yard?.visit){
