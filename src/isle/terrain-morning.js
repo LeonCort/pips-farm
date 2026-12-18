@@ -295,7 +295,10 @@ function morningGame(scene,m,blocks,control,bar){
     const [x,z]=pending.pos;
     // Keep collision and ground cover intact until Pip approves the site.
     for(const tree of pending.trees)tree.g.visible=false;
-    camps[colour].name='Pitched tent';place(camps[colour],pending.pos);camps[colour].visible=false;
+    // Keep the templates free of the camera cutaway shader installed on
+    // confirmation. Each neighbour needs an independent instance.
+    const g=pending.model=landing?camps[colour].clone():camps[colour];
+    g.name='Pitched tent';place(g,pending.pos);g.visible=false;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     busy={id:'pitch',n:{pos:pending.pos,kind:'tent'},time:0,duration:5.4,distance:distance(pending.pos),
       gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
@@ -304,7 +307,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(!reviewing)return;
     reviewing=false;
     if(pb.userData.head)pb.userData.head.rotation.set(0,0,0,'XYZ');
-    const g=camps[colour];
+    const g=pending.model;
     if(!keep){
       scene.remove(g);
       for(const tree of pending.trees)tree.g.visible=true;
@@ -330,7 +333,6 @@ function morningGame(scene,m,blocks,control,bar){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=true;
       }
-      camps[colour]=g.clone();camps[colour].name='';
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       index++;brookSound('morning');plan.walk(0,p,true);return;
     }
@@ -503,7 +505,7 @@ function morningGame(scene,m,blocks,control,bar){
       flame.visible=true;flame.scale.setScalar(smooth(.55,.93,u));
     }
     if(id==='pitch'){
-      const g=camps[colour];g.visible=true;
+      const g=pending.model;g.visible=true;
       g.children.forEach((part,i)=>{
         const start=i/g.children.length;
         const t=smooth(start,start+1/g.children.length,u);
@@ -794,7 +796,12 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const listen=morningListener(plan.outfit);
   const cast=Object.entries(people);
+  const rehearsal=plan.lineup&&!reduced&&new URLSearchParams(location.search).get('motion')==='1';
+  let beat=0;
+  if(rehearsal)PIP2.refs.rehearse=()=>beat<2||beat>=8?0:beat<5?1.39:3.58;
   function frame(dt,wide,t,moving){
+    beat=rehearsal?t%12:0;
+    const walking=beat>=2&&beat<8;
     talk?.writer?.paint(dt);
     if(preview)positionTent();
 
@@ -814,11 +821,13 @@ function morningGame(scene,m,blocks,control,bar){
         const pipEyes=p.y+(1.3+.091*pb.userData.head.scale.y)*pb.scale.y;
         sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
       }
-      actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0,sightline);
+      const gesture=beat>=8.6&&beat<11.4;
+      if(rehearsal)actor.step?.(walking?dt*(key==='west'?.51:.44):null,dt);
+      actor.perform?.(dt,t,addressed||gesture,gesture||addressed&&talk.writer?.speaking?1:0,sightline);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
-    listen(dt,t,talk,!moving&&!busy&&!reviewing&&!preview,sightline);
+    listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
     carry(t,moving);
     if(reviewing)ponder(dt);
     if(busy)animate(dt);

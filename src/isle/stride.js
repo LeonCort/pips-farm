@@ -490,6 +490,9 @@ function strideStep(dt, moving, carrying=false, building=false) {
   else if(building){
     // The construction pass supplies the joint angles after advancing its clock.
     r.speed=r.bank=0;
+  }else if(r.rehearse){
+    const speed=r.rehearse();
+    strideRun(r,dt,speed>0,dt*speed,0,false);
   }else strideRun(r,dt,moving,travel,turn,carrying);
   bag.position.copy(r.torso.position);
   bag.rotation.copy(r.torso.rotation);
@@ -651,6 +654,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
   const old=r.cycle||0;
   const cycle=r.cycle=(old+Math.min(distance,dt*4.4)/(span*pb.scale.y))%1;
   if(moving && w>.06)r.contact=cycle<.5?0:1;
+  const pose=r.campStride?.(cycle,w,run);
   const phase=cycle*2*Math.PI,breath=Math.sin(time*2.7),stride=Math.sin(phase);
   const bounce=Math.cos(2*phase-2*Math.PI*stance);
   const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run)*bounce);
@@ -659,6 +663,11 @@ function strideRun(r,dt,moving,distance,turn,carrying){
   strideBody(r,hip,lean,twist,.037*w*stride-.16*bank,
     .014*(1-w)+.022*w*stride,-.145+.063*run+.026*w*Math.sin(phase*2-.5)+.018*breath*(1-w),
     .092*(1-w)*Math.sin(time*1.35)+.16*bank+.16*twist);
+  if(pose){
+    r.torso.rotation.z+=pose.z*.55;
+    r.torso.rotation.y+=pose.y*.45;
+    pose.set(0,0,0);
+  }
   for(const l of limbs){
     if(l.arm){
       // A soft elbow, delayed wrist and unequal trailing hands keep the pose alive.
@@ -668,7 +677,14 @@ function strideRun(r,dt,moving,distance,turn,carrying){
       const upper=(swing+(back-swing)*trail)*(1-carry)-.48*carry;
       const lower=upper-(.42+side*.08)*(1-trail)-.17*trail-.33*carry;
       l.g.rotation.z=side*(.178+.24*trail+.06*drive*w-.26*carry);
-      l.bend(upper,lower,lower+.13-.19*trail+.07*w*Math.sin(phase-.65)*side);
+      if(pose){
+        const [arm,elbow,wrist]=l.chain;
+        arm.rotation.x+=(1-w)*.22-side*.12*bank;
+        elbow.rotation.x-=(1-w)*.36;
+        arm.rotation.x+=(-.48-arm.rotation.x)*carry;
+        elbow.rotation.x+=(-.33-elbow.rotation.x)*carry;
+        wrist.rotation.x=.12-.18*trail;
+      }else l.bend(upper,lower,lower+.13-.19*trail+.07*w*Math.sin(phase-.65)*side);
       continue;
     }
     const f=(cycle+(l.s>0?0:.5))%1;
@@ -678,7 +694,16 @@ function strideRun(r,dt,moving,distance,turn,carrying){
     const z=reach-span*f+span*q*q*(3-2*q);
     const foot=w*arch*((.34+.23*run)*Math.cos(Math.PI*q)+.13*run);
     const lift=w*arch*arch*(.07+.085*run);
+    // Keep contact exact, releasing into the keyed passing pose in flight.
+    const blend=pose?w*arch*arch*.58:0;
+    const thigh=l.chain?.[0].rotation.x,knee=l.chain?.[1].rotation.x,ankle=l.chain?.[2].rotation.x;
     strideLeg(l,hip,l.s*.042*(1-w)+w*z,lift,foot);
+    if(blend){
+      const [a,b,c]=l.chain;
+      a.rotation.x+=(thigh-a.rotation.x)*blend;
+      b.rotation.x+=(knee-b.rotation.x)*blend;
+      c.rotation.x+=(ankle-c.rotation.x)*blend;
+    }
   }
 }
 

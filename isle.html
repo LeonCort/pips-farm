@@ -1051,7 +1051,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218223531">
+<meta name="app-ver" content="20261218224858">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -6512,6 +6512,9 @@ function strideStep(dt, moving, carrying=false, building=false) {
   else if(building){
     // The construction pass supplies the joint angles after advancing its clock.
     r.speed=r.bank=0;
+  }else if(r.rehearse){
+    const speed=r.rehearse();
+    strideRun(r,dt,speed>0,dt*speed,0,false);
   }else strideRun(r,dt,moving,travel,turn,carrying);
   bag.position.copy(r.torso.position);
   bag.rotation.copy(r.torso.rotation);
@@ -6673,6 +6676,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
   const old=r.cycle||0;
   const cycle=r.cycle=(old+Math.min(distance,dt*4.4)/(span*pb.scale.y))%1;
   if(moving && w>.06)r.contact=cycle<.5?0:1;
+  const pose=r.campStride?.(cycle,w,run);
   const phase=cycle*2*Math.PI,breath=Math.sin(time*2.7),stride=Math.sin(phase);
   const bounce=Math.cos(2*phase-2*Math.PI*stance);
   const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run)*bounce);
@@ -6681,6 +6685,11 @@ function strideRun(r,dt,moving,distance,turn,carrying){
   strideBody(r,hip,lean,twist,.037*w*stride-.16*bank,
     .014*(1-w)+.022*w*stride,-.145+.063*run+.026*w*Math.sin(phase*2-.5)+.018*breath*(1-w),
     .092*(1-w)*Math.sin(time*1.35)+.16*bank+.16*twist);
+  if(pose){
+    r.torso.rotation.z+=pose.z*.55;
+    r.torso.rotation.y+=pose.y*.45;
+    pose.set(0,0,0);
+  }
   for(const l of limbs){
     if(l.arm){
       // A soft elbow, delayed wrist and unequal trailing hands keep the pose alive.
@@ -6690,7 +6699,14 @@ function strideRun(r,dt,moving,distance,turn,carrying){
       const upper=(swing+(back-swing)*trail)*(1-carry)-.48*carry;
       const lower=upper-(.42+side*.08)*(1-trail)-.17*trail-.33*carry;
       l.g.rotation.z=side*(.178+.24*trail+.06*drive*w-.26*carry);
-      l.bend(upper,lower,lower+.13-.19*trail+.07*w*Math.sin(phase-.65)*side);
+      if(pose){
+        const [arm,elbow,wrist]=l.chain;
+        arm.rotation.x+=(1-w)*.22-side*.12*bank;
+        elbow.rotation.x-=(1-w)*.36;
+        arm.rotation.x+=(-.48-arm.rotation.x)*carry;
+        elbow.rotation.x+=(-.33-elbow.rotation.x)*carry;
+        wrist.rotation.x=.12-.18*trail;
+      }else l.bend(upper,lower,lower+.13-.19*trail+.07*w*Math.sin(phase-.65)*side);
       continue;
     }
     const f=(cycle+(l.s>0?0:.5))%1;
@@ -6700,7 +6716,16 @@ function strideRun(r,dt,moving,distance,turn,carrying){
     const z=reach-span*f+span*q*q*(3-2*q);
     const foot=w*arch*((.34+.23*run)*Math.cos(Math.PI*q)+.13*run);
     const lift=w*arch*arch*(.07+.085*run);
+    // Keep contact exact, releasing into the keyed passing pose in flight.
+    const blend=pose?w*arch*arch*.58:0;
+    const thigh=l.chain?.[0].rotation.x,knee=l.chain?.[1].rotation.x,ankle=l.chain?.[2].rotation.x;
     strideLeg(l,hip,l.s*.042*(1-w)+w*z,lift,foot);
+    if(blend){
+      const [a,b,c]=l.chain;
+      a.rotation.x+=(thigh-a.rotation.x)*blend;
+      b.rotation.x+=(knee-b.rotation.x)*blend;
+      c.rotation.x+=(ankle-c.rotation.x)*blend;
+    }
   }
 }
 
@@ -26060,9 +26085,10 @@ function landingPeople(plan,place,blocks){
         pos[1]=base[1]+.63*Math.sin(2*walker.phase);
         g.rotation.y=Math.atan2(1.13*Math.cos(walker.phase),1.26*Math.cos(2*walker.phase));
       }
+      const travel=Math.hypot(pos[0]-g.position.x,pos[1]-g.position.z);
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
       g.position.y=.57;
-      g.step?.(stroll?walker.phase*8:null);
+      g.step?.(stroll?travel:null,dt);
 
     }
   };
@@ -26887,9 +26913,28 @@ function campModel(buffer,label){
     }
     return material;
   });
-  const parts=new Map();
+  const parts=new Map(),bones={},actor=new T.Group();
+  // Blender's bone basis is Z-up. Absorb the root's quarter turn into the
+  // local axes so tool sockets and gaze corrections still use game space.
+  const skin=doc.skins[0],nodes=new Map();
+  for(const id of skin.joints){
+    const node=doc.nodes[id],b=new T.Bone();
+    b.name=node.name;
+    const [x,y,z]=node.translation||[0,0,0];
+    if(node.name==='Hips')b.position.set(x,y,z);
+    else b.position.set(x,z,-y);
+    nodes.set(id,b);
+    bones[b.name]=b;
+  }
+  for(const [id,b] of nodes)for(const child of doc.nodes[id].children||[])b.add(nodes.get(child));
+  actor.add(bones.Hips);
+  actor.updateMatrixWorld(true);
+  const skeleton=new T.Skeleton([...nodes.values()]);
+  const motion=campActions(doc,read,check,bones);
+  const rigid=new Map();
   for(const node of doc.nodes){
-    check(!parts.has(node.name)&&!node.rotation&&!node.scale&&!node.matrix);
+    if(node.mesh===undefined)continue;
+    check(node.skin===0&&!parts.has(node.name)&&!node.rotation&&!node.scale&&!node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
     check(mesh.primitives.length===1 && (p.mode===undefined||p.mode===4));
     const pos=read(a.POSITION,'VEC3',5126,3),norm=read(a.NORMAL,'VEC3',5126,3);
@@ -26905,188 +26950,120 @@ function campModel(buffer,label){
       g.setAttribute(key,new T.BufferAttribute(data,size));
     g.setIndex(new T.BufferAttribute(ids,1));
     const material=materials[p.material];
+    const indices=read(a.JOINTS_0,'VEC4',5121,4),weights=read(a.WEIGHTS_0,'VEC4',5126,4);
+    check(indices.length===4*n && weights.length===4*n && indices.every(i=>i<skin.joints.length));
+    const joint=skeleton.bones[indices[0]];
     let o;
-    if(node.name==='Jacket'){
-      // The knit is continuous across the shoulders. Blend the cuff motion
-      // back to the chest using the weight field subdivided with the mesh.
-      const flex=read(a._SLEEVE,'SCALAR',5126,1);
-      check(flex.length===n && flex.every(w=>w>=-.001 && w<=1.001));
-      const joints=new Uint16Array(4*n),weights=new Float32Array(4*n);
-      for(let i=0;i<n;i++){
-        joints[4*i+1]=pos[i*3]<0?1:2;
-        weights[4*i+1]=clamp(flex[i],0,1);
-        weights[4*i]=1-weights[4*i+1];
-      }
-      if(label==='Pip'){
-        // Split each sleeve between the upper arm and forearm.
-        for(let i=0;i<n;i++){
-          const elbow=smooth(.132,.252,1.042-pos[3*i+1]/.74);
-          joints[4*i+2]=joints[4*i+1]+2;
-          weights[4*i+2]=weights[4*i+1]*elbow;
-          weights[4*i+1]*=1-elbow;
-        }
-      }
-      g.setAttribute('skinIndex',new T.BufferAttribute(joints,4));
+    // Rigid islands such as glasses follow one bone without a skinning shader.
+    if(weights.every((w,i)=>i%4?w===0:w===1&&indices[i]===indices[0])){
+      const pivot=joint.getWorldPosition(new T.Vector3());
+      g.translate(-pivot.x,-pivot.y,-pivot.z);
+      if(!rigid.has(material))rigid.set(material,material.clone());
+      o=new T.Mesh(g,rigid.get(material));
+      joint.add(o);
+    }else{
+      g.setAttribute('skinIndex',new T.BufferAttribute(indices,4));
       g.setAttribute('skinWeight',new T.BufferAttribute(weights,4));
       material.skinning=true;
       o=new T.SkinnedMesh(g,material);
-    }else o=new T.Mesh(g,material);
+      actor.add(o);
+      o.bind(skeleton,new T.Matrix4());
+      o.frustumCulled=false;
+    }
     o.castShadow=o.receiveShadow=true;
     o.name=node.name;
-    if(node.translation)o.position.fromArray(node.translation);
     parts.set(o.name,o);
-
   }
-  return {parts,images};
-}
-// The Blender mayor uses the origins in tools/mayor.py as animation pivots.
-// Only the landing camp requests this GLB. The classic actor covers load errors.
-async function loadMayor(buffer){
-  const {actor}=await loadCampModel(mayorGLB(buffer));
-  return actor;
+  return {parts,images,actor,bones,motion,skeleton};
 }
 
-function mayorGLB(buffer){
-  const {parts,images}=campModel(buffer,'Mayor');
-  const actor=new T.Group();
-  actor.name='Camp resident';
-  for(const o of parts.values())actor.add(o);
-  function joint(...names){
-    const group=new T.Group();
-    group.position.copy(parts.get(names[0]).position);
-    actor.add(group);
-    for(const name of names){
-      const o=parts.get(name);
-      o.position.sub(group.position);
-      group.add(o);
+// Sample the baked Blender actions by normalized phase. The walk and run
+// clips share contact frames even when distance, speed and clip length differ.
+function campActions(doc,read,check,bones){
+  const clips={};
+  for(const action of doc.animations){
+    const tracks=[],clip={duration:0};
+    for(const channel of action.channels){
+      const {node,path}=channel.target,key=doc.nodes[node].name;
+      const root=key==='Hips';
+      if(path!==(root?'translation':'rotation'))continue;
+      const s=action.samplers[channel.sampler],times=read(s.input,'SCALAR',5126,1);
+      const values=read(s.output,root?'VEC3':'VEC4',5126,root?3:4);
+      check(bones[key]&&(!s.interpolation||s.interpolation==='LINEAR'||s.interpolation==='STEP')&&values.length===times.length*(root?3:4));
+      if(!root)for(let i=0;i<values.length;i+=4){
+        const y=values[i+1];values[i+1]=values[i+2];values[i+2]=-y;
+      }
+      const track=root?new T.VectorKeyframeTrack(key,times,values):new T.QuaternionKeyframeTrack(key,times,values);
+      if(s.interpolation==='STEP')track.setInterpolation(T.InterpolateDiscrete);
+      tracks.push([key,track.createInterpolant()]);
+      clip.duration=Math.max(clip.duration,times[times.length-1]);
     }
-    return group;
+    check(clip.duration>0);
+    clip.apply=(phase,weight)=>{
+      if(!weight)return;
+      const t=phase*clip.duration;
+      for(const [key,track] of tracks){
+        const b=bones[key],v=track.evaluate(t);
+        if(key==='Hips')b.position.lerp(delta.fromArray(v),weight);
+        else b.quaternion.slerp(q.fromArray(v).normalize(),weight);
+      }
+    };
+    clips[action.name]=clip;
   }
-  const chest=joint('Jacket','Shawl'),head=joint('Head','Spectacles','Lock.L','Lock.R','Ear.L','Ear.R');
-  head.position.sub(chest.position);
-  chest.add(head);
-  const jacket=parts.get('Jacket'),spine=new T.Bone();
-  jacket.add(spine);
-  const [left,right]=['L','R'].map(side=>{
-    const arm=new T.Bone(),paw=parts.get('Paw.'+side);
-    arm.position.copy(paw.position).sub(chest.position);
-    spine.add(arm);
-    paw.position.set(0,0,0);
-    arm.add(paw);
-    return arm;
-  });
-  jacket.bind(new T.Skeleton([spine,left,right]));
-  head.name='Camp speaker';
-  const face=parts.get('Head').material.map;
-  if(!face || images.length!==2)throw Error('Missing mayor portrait');
-  actor.scale.setScalar(1.055);
-  actor.eyeHeight=1.201*actor.scale.y;
-  let attention=0,speech=0;
-  actor.perform=(dt,t,addressed,voice,sightline)=>{
-    attention+=(+addressed-attention)*(1-Math.exp(-dt*8));
-    speech+=(voice-speech)*(1-Math.exp(-dt*14));
-    const breath=Math.sin(2.15*t),shift=Math.sin(1.14*t+.4);
-    const nod=Math.sin(8*t+.44*Math.sin(5*t)),wave=speech*(.5+.5*Math.sin(4.3*t));
-    chest.scale.y=1+.02*breath;
-    chest.rotation.set(.012*breath+.03*wave,.049*shift*(1-.7*attention),.028*shift+.018*wave);
-    head.rotation.set(-.024+.016*breath+.055*speech*nod+attention*(.024-.72*sightline),
-      .098*shift*(1-.85*attention),.03*shift+.028*wave);
-    left.rotation.set(-.08-.04*shift-.61*wave,0,-.023*breath-.24*wave);
-    right.rotation.set(-.05+.037*shift-.09*wave,0,.023*breath);
-    // Two independent axes of a single atlas. No material swaps while speaking.
-    face.offset.set(morningBlink(t+.65)<.46?.5:0,voice&&Math.sin(t*21+nod)>.02?.5:0);
-  };
-  return {actor,images};
+  const q=new T.Quaternion(),delta=new T.Vector3();
+  check(clips.Idle&&clips.Talk);
+  return clips;
 }
-// The two scouts use their own Blender pivots and a shared camp interface.
+async function loadMayor(buffer){
+  return loadNeighbour(buffer,'Mayor');
+}
+// Blend the cast's authored actions, then layer eye contact and syllables.
 async function loadNeighbour(buffer,species){
   const model=neighbourGLB(buffer,species);
   await loadCampModel(model);
   return model.actor;
 }
-
 function neighbourGLB(buffer,species){
-  const {parts,images}=campModel(buffer,species),duck=species==='Duck';
-  const actor=new T.Group(),body=new T.Group(),chest=new T.Group(),head=new T.Group();
+  const model=campModel(buffer,species);
+  const {actor,parts,bones,motion}=model;
+  const duck=species==='Duck',mayor=species==='Mayor';
+  const face=parts.get(mayor?'Head':species+'Face').material.map;
+  const head=bones.Skull,smile=parts.get('Smile');
+  if(!face||(!mayor&&!motion.Walk)||(duck&&(!bones.Beak||!smile)))throw Error('Missing resident rig');
   actor.name='Camp resident';
-  actor.eyeHeight=duck?.933:.917;
+  actor.scale.setScalar(mayor?1.055:1);
+  actor.eyeHeight=(mayor?1.201:duck?.933:.917)*actor.scale.y;
   head.name='Camp speaker';
-  actor.add(body);
-  body.add(chest);
-  chest.add(head);
-  const jacket=parts.get('Jacket'),portrait=parts.get(species+'Face');
-  const face=portrait.material.map;
-  if(!face||!jacket.isSkinnedMesh)throw Error('Missing neighbour outfit');
-  chest.position.copy(jacket.position);
-  const neck=portrait.position.clone();
-  head.position.copy(neck).sub(chest.position);
-  const spine=new T.Bone(),arms=[],feet=[],ears=[];
-  jacket.add(spine);
-  for(const [name,mesh] of parts){
-    if(name.startsWith('Foot.')){
-      body.add(mesh);
-      feet.push(mesh);
-    }else if(name.startsWith(duck?'Wing.':'Paw.')){
-      const bone=new T.Bone();
-      bone.position.copy(mesh.position).sub(chest.position);
-      spine.add(bone);
-      bone.add(mesh);
-      mesh.position.set(0,0,0);
-      arms[name.endsWith('.L')?0:1]=bone;
-    }else if(mesh.position.y===chest.position.y){
-      chest.add(mesh);
-      mesh.position.set(0,0,0);
-    }else{
-      head.add(mesh);
-      mesh.position.sub(neck);
-      if(name.startsWith('Ear.'))ears.push(mesh);
-    }
+  let attention=0,voice=0,walk=0,phase=0,clock=0,speechTime=0;
+  function pose(){
+    motion.Idle.apply(clock/motion.Idle.duration%1,1);
+    if(walk)motion.Walk.apply(phase,walk);
+    motion.Talk.apply(speechTime/motion.Talk.duration%1,voice);
   }
-  if(arms.length!==2||feet.length!==2||(duck?(!parts.has('Jaw')||!parts.has('Smile')):ears.length!==2))throw Error('Incomplete neighbour rig');
-  jacket.bind(new T.Skeleton([spine,...arms]));
-  const jaw=parts.get('Jaw'),smile=parts.get('Smile');
-  const footHeight=feet[0].position.y;
-  let attention=0,voice=0;
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
+    speechTime=speaking||voice>.01?speechTime+dt:0;
+    clock=t+(mayor?.65:duck?2.7:.83);
     attention+=(+addressed-attention)*(1-Math.exp(-dt*8));
     voice+=(speaking-voice)*(1-Math.exp(-dt*16));
-    const u=duck?t*1.12+2.7:t+.83,shift=Math.sin(u*1.24),breath=Math.sin(u*2.7);
-    const beat=Math.sin(u*9+.5*shift),gesture=voice*(.56+.44*Math.sin(u*5));
-    const syllable=.5+.5*Math.sin(20*u+beat);
-    face.offset.set(morningBlink(u)<.48?.5:0,!duck&&speaking&&syllable>.45?.5:0);
-    chest.scale.y=1+.026*breath;
-    chest.rotation.set(.019*breath+.043*gesture,.06*shift*(1-attention),.035*shift);
-    head.rotation.set(-.04+.02*breath+.062*voice*beat-.74*attention*sightline,
-      .13*shift*(1-.91*attention),.054*shift+(duck?-.04:.04)*gesture);
-    arms[0].rotation.set(-.053-.046*shift-.68*gesture,0,-.04*breath-(duck?.72:.24)*gesture);
-    arms[1].rotation.set(-.047+.05*shift-(duck?.26:.6)*gesture,0,.03*breath+(duck?.29:-.27)*gesture);
+    pose();
+    head.rotation.x-=.74*attention*sightline;
+    head.rotation.y*=1-.85*attention;
+    const syllable=.5+.5*Math.sin(20*clock+Math.sin(8*clock));
+    face.offset.set(morningBlink(clock)<.48?.5:0,!duck&&speaking&&syllable>.45?.5:0);
     if(duck){
       const open=voice*(.04+.24*syllable);
-      jaw.rotation.x=open;
-      smile.rotation.x=.54*open;
+      bones.Beak.rotation.x=open;
+      smile.rotation.x=-.46*open;
       smile.scale.y=1+open*2.3;
-    }else{
-      const flick=Math.max(0,Math.sin(1.7*u))**12;
-      ears[0].rotation.z=.041*breath+.15*flick;
-      ears[1].rotation.z=-.036*shift-.08*gesture;
     }
   };
-  actor.step=phase=>{
-    const swing=phase===null?0:Math.sin(phase),lift=Math.abs(swing);
-    body.position.y=lift*(duck?.009:.027);
-    chest.rotation.z+=swing*(duck?.082:.021);
-    for(const foot of feet){
-      const side=Math.sign(foot.position.x),stride=side*swing;
-      const step=phase===null?0:Math.max(0,side*Math.cos(phase));
-      foot.rotation.x=stride*(duck?.39:.35);
-      // Counter the body bounce on the planted foot. Lift the other on its return.
-      foot.position.y=footHeight-body.position.y+step*(duck?.061:.049)+Math.max(0,stride)*.037;
-    }
-    arms[0].rotation.x+=.22*swing;
-    arms[1].rotation.x-=.22*swing;
-    if(!duck)for(const ear of ears)ear.rotation.x=.13*swing;
+  if(!mayor)actor.step=(distance,dt)=>{
+    const moving=distance!==null;
+    if(moving)phase=(phase+distance/(duck?.31:.37))%1;
+    walk+=(+moving-walk)*(1-Math.exp(-dt*16));
+    if(walk<.001)walk=0;
   };
-  return {actor,images};
+  return model;
 }
 // Pip's Blender meshes are authored at standing height. The stride rig works
 // in uncompressed units, including the tool sockets on the two wrists.
@@ -27094,11 +27071,11 @@ function pipOutfit(buffer){
   const outfit=campModel(buffer,'Pip'),parts=outfit.parts;
   for(const name of ['Face','Beanie','Wrap','ScarfEnd','Jeans','Jacket','Hand.L','Hand.R','Leg.L','Leg.R'])
     if(!parts.has(name))throw Error('Missing Pip mesh '+name);
-  if(!parts.get('Face').material.map || !parts.get('Jacket').isSkinnedMesh)throw Error('Invalid Pip outfit');
+  if(!outfit.motion.Walk||!outfit.motion.Run||!parts.get('Face').material.map || !parts.get('Jacket').isSkinnedMesh)throw Error('Invalid Pip outfit');
   return outfit;
 }
 
-function dressCampPip({parts}){
+function dressCampPip({parts,bones,motion,skeleton}){
   const r=PIP2.refs;
   if(!r?.p2Style?.openSmile||r.campLook)return false;
   r.campLook=true;
@@ -27111,68 +27088,53 @@ function dressCampPip({parts}){
   r.torso.geometry.dispose();
   const hips=pb.children.find(o=>o.isMesh&&o!==r.torso);
   if(hips)pb.remove(hips);
-  const take=name=>{
-    const mesh=parts.get(name);
-    parts.delete(name);
+  // Convert the exported bind pose once into the stride controller's units.
+  for(const bone of skeleton.bones)bone.position.y/=pb.scale.y;
+  bones.Hips.updateWorldMatrix(false,true);
+  skeleton.calculateInverses();
+  for(const mesh of parts.values())if(mesh.isSkinnedMesh){
     mesh.geometry.scale(1,1/pb.scale.y,1);
-    mesh.position.set(0,0,0);
-    return mesh;
-  };
-  pb.add(take('Jeans'));
-  const jacket=take('Jacket');
-  pb.add(jacket);
-  const spine=new T.Bone(),bones=[spine],inverse=[new T.Matrix4()];
-  r.torso.add(spine);
-  for(const l of limbs){
-    const side=l.arm?-l.s:l.s,key=side<0?'L':'R';
-    const old=l.g.children[0];
-    if(!l.arm){
-      const leg=take('Leg.'+key);
-      old.geometry.dispose();
-      old.geometry=leg.geometry;
-      old.material=leg.material;
-      strideRig(l);
-      continue;
-    }
-    l.g.remove(old);
-    old.geometry.dispose();
-    const shoulder=new T.Bone(),elbow=new T.Bone(),wrist=new T.Bone();
-    l.g.add(shoulder);
-    shoulder.add(elbow);
-    elbow.add(wrist);
-    elbow.position.y=-.192;
-    wrist.position.y=-.158;
-    wrist.add(take('Hand.'+key));
-    const i=side<0?1:2;
-    bones[i]=shoulder;bones[i+2]=elbow;
-    inverse[i]=new T.Matrix4().makeTranslation(-side*.211,-1.042,0);
-    inverse[i+2]=new T.Matrix4().makeTranslation(-side*.211,-.85,0);
-    l.bend=(upper,lower,hand)=>{
-      shoulder.rotation.x=upper;
-      elbow.rotation.x=lower-upper;
-      wrist.rotation.x=hand-lower;
-    };
+    pb.add(mesh);
   }
-  jacket.bind(new T.Skeleton(bones,inverse),new T.Matrix4());
-  jacket.frustumCulled=false;
-  const wrap=take('Wrap');
+  pb.add(bones.Hips);
+  const hip=bones.Hips.position.y;
+  const wrap=parts.get('Wrap');
+  wrap.parent.remove(wrap);
+  wrap.geometry.translate(0,hip*pb.scale.y,0).scale(1,1/pb.scale.y,1);
   r.torso.geometry=wrap.geometry;
   r.torso.material=wrap.material;
-  const tail=new T.Group();
-  tail.position.copy(parts.get('ScarfEnd').position);
-  tail.position.y/=pb.scale.y;
-  r.torso.add(tail);
-  for(const name of parts.keys())if(name==='ScarfEnd'||name.startsWith('Tassel'))tail.add(take(name));
-  r.scarf=(turn,lift)=>tail.rotation.set(-.2*lift,0,.19*turn);
-  const head=new T.Group();
-  head.scale.set(1/pb.scale.x,1/pb.scale.y,1/pb.scale.z).divideScalar(r.hg.scale.x);
-  head.rotation.x=.095;
+  r.torso.add(bones.Spine);
+  bones.Spine.position.y=hip;
+  const head=bones.Skull;
   r.hg.add(head);
+  head.position.set(0,0,0);
+  head.scale.set(1/pb.scale.x,1/pb.scale.y,1/pb.scale.z).divideScalar(r.hg.scale.x);
   r.portrait=parts.get('Face').material.map;
-  for(const mesh of parts.values()){
-    mesh.position.set(0,0,0);
-    head.add(mesh);
+  r.scarf=(turn,lift)=>bones.Scarf.rotation.set(-.2*lift,0,.19*turn);
+  for(const l of limbs){
+    const side=l.arm?-l.s:l.s,key=side<0?'.L':'.R';
+    const old=l.g.children[0];
+    l.g.remove(old);
+    old.geometry.dispose();
+    const a=bones[(l.arm?'Arm':'Thigh')+key],b=a.children[0],c=b.children[0];
+    l.g.add(a);
+    a.position.set(0,0,0);
+    if(l.arm)parts.get('Hand'+key).geometry.scale(1,1/pb.scale.y,1);
+    l.bend=(upper,lower,end)=>{
+      a.rotation.set(upper,0,0);
+      b.rotation.set(lower-upper,0,0);
+      c.rotation.set(end-lower,0,0);
+    };
+    l.chain=[a,b,c];
   }
+  r.campStride=(cycle,w,run)=>{
+    motion.Idle.apply(time/motion.Idle.duration%1,1);
+    motion.Walk.apply(cycle,w);
+    motion.Run.apply(cycle,run);
+    bones.Hips.position.set(0,hip,0);
+    head.rotation.x+=.095;
+    return bones.Spine.rotation;
+  };
   return true;
 }
 // One exchange per card. Objectives use the same inventory keys as the
@@ -27570,7 +27532,10 @@ function morningGame(scene,m,blocks,control,bar){
     const [x,z]=pending.pos;
     // Keep collision and ground cover intact until Pip approves the site.
     for(const tree of pending.trees)tree.g.visible=false;
-    camps[colour].name='Pitched tent';place(camps[colour],pending.pos);camps[colour].visible=false;
+    // Keep the templates free of the camera cutaway shader installed on
+    // confirmation. Each neighbour needs an independent instance.
+    const g=pending.model=landing?camps[colour].clone():camps[colour];
+    g.name='Pitched tent';place(g,pending.pos);g.visible=false;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     busy={id:'pitch',n:{pos:pending.pos,kind:'tent'},time:0,duration:5.4,distance:distance(pending.pos),
       gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
@@ -27579,7 +27544,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(!reviewing)return;
     reviewing=false;
     if(pb.userData.head)pb.userData.head.rotation.set(0,0,0,'XYZ');
-    const g=camps[colour];
+    const g=pending.model;
     if(!keep){
       scene.remove(g);
       for(const tree of pending.trees)tree.g.visible=true;
@@ -27605,7 +27570,6 @@ function morningGame(scene,m,blocks,control,bar){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=true;
       }
-      camps[colour]=g.clone();camps[colour].name='';
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       index++;brookSound('morning');plan.walk(0,p,true);return;
     }
@@ -27778,7 +27742,7 @@ function morningGame(scene,m,blocks,control,bar){
       flame.visible=true;flame.scale.setScalar(smooth(.55,.93,u));
     }
     if(id==='pitch'){
-      const g=camps[colour];g.visible=true;
+      const g=pending.model;g.visible=true;
       g.children.forEach((part,i)=>{
         const start=i/g.children.length;
         const t=smooth(start,start+1/g.children.length,u);
@@ -28069,7 +28033,12 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const listen=morningListener(plan.outfit);
   const cast=Object.entries(people);
+  const rehearsal=plan.lineup&&!reduced&&new URLSearchParams(location.search).get('motion')==='1';
+  let beat=0;
+  if(rehearsal)PIP2.refs.rehearse=()=>beat<2||beat>=8?0:beat<5?1.39:3.58;
   function frame(dt,wide,t,moving){
+    beat=rehearsal?t%12:0;
+    const walking=beat>=2&&beat<8;
     talk?.writer?.paint(dt);
     if(preview)positionTent();
 
@@ -28089,11 +28058,13 @@ function morningGame(scene,m,blocks,control,bar){
         const pipEyes=p.y+(1.3+.091*pb.userData.head.scale.y)*pb.scale.y;
         sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
       }
-      actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0,sightline);
+      const gesture=beat>=8.6&&beat<11.4;
+      if(rehearsal)actor.step?.(walking?dt*(key==='west'?.51:.44):null,dt);
+      actor.perform?.(dt,t,addressed||gesture,gesture||addressed&&talk.writer?.speaking?1:0,sightline);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
-    listen(dt,t,talk,!moving&&!busy&&!reviewing&&!preview,sightline);
+    listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
     carry(t,moving);
     if(reviewing)ponder(dt);
     if(busy)animate(dt);
@@ -32673,7 +32644,7 @@ function islandBinaryMesh(buffer,label){
   check(u32(start-4)===0x004e4942 && start+u32(start-8)===buffer.byteLength);
   function read(id,type,component,width){
     const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];
-    const ArrayType=component===5123?Uint16Array:Float32Array;
+    const ArrayType=component===5121?Uint8Array:component===5123?Uint16Array:Float32Array;
     check(a.type===type && a.componentType===component && !a.sparse && !v.byteStride && v.buffer===0);
     const offset=a.byteOffset||0;
     check(offset+width*a.count*ArrayType.BYTES_PER_ELEMENT<=v.byteLength);

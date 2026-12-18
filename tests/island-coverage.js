@@ -302,7 +302,7 @@ if(plan.landing){
  });
  // Stowed tools and spare clothing are still attached to Pip's skeleton.
  const puffer=pb.getObjectByName('Jacket');
- assert(puffer?.isSkinnedMesh && puffer.skeleton.bones.length===5);
+ assert(puffer?.isSkinnedMesh && puffer.skeleton.bones.length===16);
  assert.equal(pb.getObjectByName('Face').material.map,PIP2.refs.portrait);
  assert(pb.getObjectByName('Beanie') && pb.getObjectByName('ScarfEnd'));
  const pipBox=new T.Box3();
@@ -325,38 +325,70 @@ if(plan.landing){
      assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);
    }
  });
- const knit=mayorChest.getObjectByName('Jacket');
- assert(knit.isSkinnedMesh && knit.skeleton.bones.length===3);
- const {skinIndex,skinWeight,position:knitPos}=knit.geometry.attributes;
- for(const side of ['L','R']){
-   const paw=mayorChest.getObjectByName('Paw.'+side);
-   const bone=knit.skeleton.bones.indexOf(paw.parent);
-   assert(bone>0);
-   let blended=0,cuff=0;
-   for(let i=0;i<knitPos.count;i++){
-     if(skinIndex.getY(i)!==bone)continue;
-     const w=skinWeight.getY(i);
-     assert(Math.abs(skinWeight.getX(i)+w-1)<.0001);
-     if(w>.05&&w<.95)blended++;
-     if(w>.999&&knitPos.getY(i)<.1)cuff++;
+ const knit=plan.mayor.getObjectByName('Jacket');
+ function checkSkin(mesh){
+   assert(mesh.isSkinnedMesh);
+   const {skinWeight}=mesh.geometry.attributes;
+   let blended=0;
+   for(let i=0;i<skinWeight.count;i++){
+     const w=new T.Vector4().fromBufferAttribute(skinWeight,i);
+     assert(Math.abs(w.x+w.y+w.z+w.w-1)<.0001);
+     if(w.y>.05)blended++;
    }
-   assert(blended>20 && cuff>20,'soft shoulder and attached cuff');
-   paw.geometry.computeBoundingBox();
-   const center=paw.geometry.boundingBox.getCenter(new T.Vector3()).add(paw.parent.position);
-   assert(Math.abs(center.x)<.41 && center.z>.12,'relaxed paws bend forward');
+   assert(blended>20,mesh.name+' needs soft joints');
+   for(const side of ['L','R']){
+     for(const key of ['Wrist','Forearm','Arm','Thigh','Shin','Ankle']){
+       const bone=mesh.skeleton.getBoneByName(key+'.'+side);
+       assert(bone?.isBone);
+     }
+   }
  }
+ checkSkin(knit);checkSkin(puffer);
+ for(const side of ['L','R']){
+   const leg=pb.getObjectByName('Leg.'+side);
+   checkSkin(leg);
+   assert.equal(leg.skeleton,puffer.skeleton);
+   assert.equal(pb.getObjectByName('Hand.'+side).parent.name,'Wrist.'+side);
+ }
+ // The mayor's cuffs blend into the forearms on each side.
+ for(const side of ['L','R']){
+   const {skinIndex,skinWeight}=knit.geometry.attributes;
+   const joint=knit.skeleton.getBoneByName('Forearm.'+side);
+   const id=knit.skeleton.bones.indexOf(joint);
+   assert(knit.parent.getObjectByName('Paw.'+side).skeleton===knit.skeleton);
+   assert(skinIndex.array.some((j,i)=>j===id&&skinWeight.array[i]>.7));
+ }
+ // Play actual exported poses. Both arms should trail during the sprint,
+ // and a full loop must return to the same contact with no mesh rewrites.
+ const runner=PIP2.refs;
+ const shin=puffer.skeleton.getBoneByName('Shin.R');
+ const legPos=pb.getObjectByName('Leg.R').geometry.attributes.position;
+ const revision=legPos.version;
+ runner.campStride(0,1,1);
+ const contact=shin.quaternion.clone();
+ for(const side of ['L','R'])assert(puffer.skeleton.getBoneByName('Arm.'+side).rotation.x>.75);
+ runner.campStride(.625,1,1);
+ assert(shin.rotation.x>1.3);
+ runner.campStride(1,1,1);
+ assert(Math.abs(contact.dot(shin.quaternion))>.99999);
+ assert.equal(legPos.version,revision);
+ runner.campStride(0,0,0);
  const painted=portrait.getObjectByName('Head');
  assert(painted.material.map && painted.geometry.attributes.uv);
  const bunny=plan.neighbours.west,duck=plan.neighbours.east;
- const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Jaw');
+ const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Beak');
  assert(snout.material.map && duck.getObjectByName('DuckFace').material.map);
  for(const scout of [bunny,duck]){
    const garment=scout.getObjectByName('Jacket');
-   assert(garment.isSkinnedMesh && garment.skeleton.bones.length===3);
-   scout.step(1);
-   assert(scout.getObjectByName('Foot.L').rotation.x*scout.getObjectByName('Foot.R').rotation.x<0);
-   scout.step(null);
-   assert(scout.getObjectByName('Foot.L').rotation.x===0);
+   checkSkin(garment);
+   const left=scout.getObjectByName('Thigh.L'),right=scout.getObjectByName('Thigh.R');
+   scout.step(.012,.5);
+   scout.perform(.05,1,false,0,0);
+   assert(left.rotation.x*right.rotation.x<0);
+   assert(scout.getObjectByName('Shin.L').rotation.x>0);
+   scout.step(null,.5);
+   scout.perform(.05,1,false,0,0);
+   assert(Math.abs(left.rotation.x)<.001);
  }
  assert(pb.userData.head.scale.x>=PIP2.refs.look.head*1.15);
  const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
@@ -403,6 +435,19 @@ if(plan.landing){
    assert.equal(plan.homes.length,i+1);
    const models=lab.scene.children.filter(g=>g.name==='Pitched tent');
    assert.equal(models.length,i+1);assert(models.every(g=>g.scale.x===1.5));
+   for(const [j,g] of models.entries()){
+     assert.deepEqual([g.position.x,g.position.z],plan.homes[j].pos);
+     let surfaces=0;
+     g.traverseVisible(mesh=>{
+       if(!mesh.isMesh)return;
+       const shader={...T.ShaderLib[mesh.material.isMeshLambertMaterial?'lambert':'standard'],uniforms:{}};
+       mesh.material.onBeforeCompile(shader,renderer);
+       for(const source of [shader.vertexShader,shader.fragmentShader])
+         assert.equal(source.split('uniform vec4 uSight;').length-1,1,'camera cutaway applied more than once to tent '+(j+1));
+       surfaces++;
+     });
+     assert(surfaces>1,'tent must have visible canvas and frame');
+   }
  }
  y.morning.chart.onclick();assert(y.morning.chart.innerHTML.includes('328 240'));y.dismissMap();
  receive('tent');assert(y.morning.drops.every(d=>!d.g.visible));
@@ -2947,7 +2992,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  (fit?src.replace("rowanPreview('hazel');","terrainLab({neighbours:location.search.includes('opening=landing')?{west:neighbourGLB(rabbitBytes,'Rabbit').actor,east:neighbourGLB(duckBytes,'Duck').actor}:null,outfit:location.search.includes('opening=landing')?pipOutfit(outfitBytes):null,mayor:location.search.includes('opening=landing')?mayorGLB(mayorBytes).actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({neighbours:location.search.includes('opening=landing')?{west:neighbourGLB(rabbitBytes,'Rabbit').actor,east:neighbourGLB(duckBytes,'Duck').actor}:null,outfit:location.search.includes('opening=landing')?pipOutfit(outfitBytes):null,mayor:location.search.includes('opening=landing')?neighbourGLB(mayorBytes,'Mayor').actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

@@ -143,9 +143,10 @@ function landingPeople(plan,place,blocks){
         pos[1]=base[1]+.63*Math.sin(2*walker.phase);
         g.rotation.y=Math.atan2(1.13*Math.cos(walker.phase),1.26*Math.cos(2*walker.phase));
       }
+      const travel=Math.hypot(pos[0]-g.position.x,pos[1]-g.position.z);
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
       g.position.y=.57;
-      g.step?.(stroll?walker.phase*8:null);
+      g.step?.(stroll?travel:null,dt);
 
     }
   };

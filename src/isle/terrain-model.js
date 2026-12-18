@@ -33,9 +33,28 @@ function campModel(buffer,label){
     }
     return material;
   });
-  const parts=new Map();
+  const parts=new Map(),bones={},actor=new T.Group();
+  // Blender's bone basis is Z-up. Absorb the root's quarter turn into the
+  // local axes so tool sockets and gaze corrections still use game space.
+  const skin=doc.skins[0],nodes=new Map();
+  for(const id of skin.joints){
+    const node=doc.nodes[id],b=new T.Bone();
+    b.name=node.name;
+    const [x,y,z]=node.translation||[0,0,0];
+    if(node.name==='Hips')b.position.set(x,y,z);
+    else b.position.set(x,z,-y);
+    nodes.set(id,b);
+    bones[b.name]=b;
+  }
+  for(const [id,b] of nodes)for(const child of doc.nodes[id].children||[])b.add(nodes.get(child));
+  actor.add(bones.Hips);
+  actor.updateMatrixWorld(true);
+  const skeleton=new T.Skeleton([...nodes.values()]);
+  const motion=campActions(doc,read,check,bones);
+  const rigid=new Map();
   for(const node of doc.nodes){
-    check(!parts.has(node.name)&&!node.rotation&&!node.scale&&!node.matrix);
+    if(node.mesh===undefined)continue;
+    check(node.skin===0&&!parts.has(node.name)&&!node.rotation&&!node.scale&&!node.matrix);
     const mesh=doc.meshes[node.mesh],p=mesh.primitives[0],a=p.attributes;
     check(mesh.primitives.length===1 && (p.mode===undefined||p.mode===4));
     const pos=read(a.POSITION,'VEC3',5126,3),norm=read(a.NORMAL,'VEC3',5126,3);
@@ -51,37 +70,67 @@ function campModel(buffer,label){
       g.setAttribute(key,new T.BufferAttribute(data,size));
     g.setIndex(new T.BufferAttribute(ids,1));
     const material=materials[p.material];
+    const indices=read(a.JOINTS_0,'VEC4',5121,4),weights=read(a.WEIGHTS_0,'VEC4',5126,4);
+    check(indices.length===4*n && weights.length===4*n && indices.every(i=>i<skin.joints.length));
+    const joint=skeleton.bones[indices[0]];
     let o;
-    if(node.name==='Jacket'){
-      // The knit is continuous across the shoulders. Blend the cuff motion
-      // back to the chest using the weight field subdivided with the mesh.
-      const flex=read(a._SLEEVE,'SCALAR',5126,1);
-      check(flex.length===n && flex.every(w=>w>=-.001 && w<=1.001));
-      const joints=new Uint16Array(4*n),weights=new Float32Array(4*n);
-      for(let i=0;i<n;i++){
-        joints[4*i+1]=pos[i*3]<0?1:2;
-        weights[4*i+1]=clamp(flex[i],0,1);
-        weights[4*i]=1-weights[4*i+1];
-      }
-      if(label==='Pip'){
-        // Split each sleeve between the upper arm and forearm.
-        for(let i=0;i<n;i++){
-          const elbow=smooth(.132,.252,1.042-pos[3*i+1]/.74);
-          joints[4*i+2]=joints[4*i+1]+2;
-          weights[4*i+2]=weights[4*i+1]*elbow;
-          weights[4*i+1]*=1-elbow;
-        }
-      }
-      g.setAttribute('skinIndex',new T.BufferAttribute(joints,4));
+    // Rigid islands such as glasses follow one bone without a skinning shader.
+    if(weights.every((w,i)=>i%4?w===0:w===1&&indices[i]===indices[0])){
+      const pivot=joint.getWorldPosition(new T.Vector3());
+      g.translate(-pivot.x,-pivot.y,-pivot.z);
+      if(!rigid.has(material))rigid.set(material,material.clone());
+      o=new T.Mesh(g,rigid.get(material));
+      joint.add(o);
+    }else{
+      g.setAttribute('skinIndex',new T.BufferAttribute(indices,4));
       g.setAttribute('skinWeight',new T.BufferAttribute(weights,4));
       material.skinning=true;
       o=new T.SkinnedMesh(g,material);
-    }else o=new T.Mesh(g,material);
+      actor.add(o);
+      o.bind(skeleton,new T.Matrix4());
+      o.frustumCulled=false;
+    }
     o.castShadow=o.receiveShadow=true;
     o.name=node.name;
-    if(node.translation)o.position.fromArray(node.translation);
     parts.set(o.name,o);
-
   }
-  return {parts,images};
+  return {parts,images,actor,bones,motion,skeleton};
+}
+
+// Sample the baked Blender actions by normalized phase. The walk and run
+// clips share contact frames even when distance, speed and clip length differ.
+function campActions(doc,read,check,bones){
+  const clips={};
+  for(const action of doc.animations){
+    const tracks=[],clip={duration:0};
+    for(const channel of action.channels){
+      const {node,path}=channel.target,key=doc.nodes[node].name;
+      const root=key==='Hips';
+      if(path!==(root?'translation':'rotation'))continue;
+      const s=action.samplers[channel.sampler],times=read(s.input,'SCALAR',5126,1);
+      const values=read(s.output,root?'VEC3':'VEC4',5126,root?3:4);
+      check(bones[key]&&(!s.interpolation||s.interpolation==='LINEAR'||s.interpolation==='STEP')&&values.length===times.length*(root?3:4));
+      if(!root)for(let i=0;i<values.length;i+=4){
+        const y=values[i+1];values[i+1]=values[i+2];values[i+2]=-y;
+      }
+      const track=root?new T.VectorKeyframeTrack(key,times,values):new T.QuaternionKeyframeTrack(key,times,values);
+      if(s.interpolation==='STEP')track.setInterpolation(T.InterpolateDiscrete);
+      tracks.push([key,track.createInterpolant()]);
+      clip.duration=Math.max(clip.duration,times[times.length-1]);
+    }
+    check(clip.duration>0);
+    clip.apply=(phase,weight)=>{
+      if(!weight)return;
+      const t=phase*clip.duration;
+      for(const [key,track] of tracks){
+        const b=bones[key],v=track.evaluate(t);
+        if(key==='Hips')b.position.lerp(delta.fromArray(v),weight);
+        else b.quaternion.slerp(q.fromArray(v).normalize(),weight);
+      }
+    };
+    clips[action.name]=clip;
+  }
+  const q=new T.Quaternion(),delta=new T.Vector3();
+  check(clips.Idle&&clips.Talk);
+  return clips;
 }

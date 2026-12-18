@@ -10,7 +10,7 @@ function islandBinaryMesh(buffer,label){
   check(u32(start-4)===0x004e4942 && start+u32(start-8)===buffer.byteLength);
   function read(id,type,component,width){
     const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];
-    const ArrayType=component===5123?Uint16Array:Float32Array;
+    const ArrayType=component===5121?Uint8Array:component===5123?Uint16Array:Float32Array;
     check(a.type===type && a.componentType===component && !a.sparse && !v.byteStride && v.buffer===0);
     const offset=a.byteOffset||0;
     check(offset+width*a.count*ArrayType.BYTES_PER_ELEMENT<=v.byteLength);

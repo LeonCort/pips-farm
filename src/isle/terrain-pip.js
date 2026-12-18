@@ -4,11 +4,11 @@ function pipOutfit(buffer){
   const outfit=campModel(buffer,'Pip'),parts=outfit.parts;
   for(const name of ['Face','Beanie','Wrap','ScarfEnd','Jeans','Jacket','Hand.L','Hand.R','Leg.L','Leg.R'])
     if(!parts.has(name))throw Error('Missing Pip mesh '+name);
-  if(!parts.get('Face').material.map || !parts.get('Jacket').isSkinnedMesh)throw Error('Invalid Pip outfit');
+  if(!outfit.motion.Walk||!outfit.motion.Run||!parts.get('Face').material.map || !parts.get('Jacket').isSkinnedMesh)throw Error('Invalid Pip outfit');
   return outfit;
 }
 
-function dressCampPip({parts}){
+function dressCampPip({parts,bones,motion,skeleton}){
   const r=PIP2.refs;
   if(!r?.p2Style?.openSmile||r.campLook)return false;
   r.campLook=true;
@@ -21,67 +21,52 @@ function dressCampPip({parts}){
   r.torso.geometry.dispose();
   const hips=pb.children.find(o=>o.isMesh&&o!==r.torso);
   if(hips)pb.remove(hips);
-  const take=name=>{
-    const mesh=parts.get(name);
-    parts.delete(name);
+  // Convert the exported bind pose once into the stride controller's units.
+  for(const bone of skeleton.bones)bone.position.y/=pb.scale.y;
+  bones.Hips.updateWorldMatrix(false,true);
+  skeleton.calculateInverses();
+  for(const mesh of parts.values())if(mesh.isSkinnedMesh){
     mesh.geometry.scale(1,1/pb.scale.y,1);
-    mesh.position.set(0,0,0);
-    return mesh;
-  };
-  pb.add(take('Jeans'));
-  const jacket=take('Jacket');
-  pb.add(jacket);
-  const spine=new T.Bone(),bones=[spine],inverse=[new T.Matrix4()];
-  r.torso.add(spine);
-  for(const l of limbs){
-    const side=l.arm?-l.s:l.s,key=side<0?'L':'R';
-    const old=l.g.children[0];
-    if(!l.arm){
-      const leg=take('Leg.'+key);
-      old.geometry.dispose();
-      old.geometry=leg.geometry;
-      old.material=leg.material;
-      strideRig(l);
-      continue;
-    }
-    l.g.remove(old);
-    old.geometry.dispose();
-    const shoulder=new T.Bone(),elbow=new T.Bone(),wrist=new T.Bone();
-    l.g.add(shoulder);
-    shoulder.add(elbow);
-    elbow.add(wrist);
-    elbow.position.y=-.192;
-    wrist.position.y=-.158;
-    wrist.add(take('Hand.'+key));
-    const i=side<0?1:2;
-    bones[i]=shoulder;bones[i+2]=elbow;
-    inverse[i]=new T.Matrix4().makeTranslation(-side*.211,-1.042,0);
-    inverse[i+2]=new T.Matrix4().makeTranslation(-side*.211,-.85,0);
-    l.bend=(upper,lower,hand)=>{
-      shoulder.rotation.x=upper;
-      elbow.rotation.x=lower-upper;
-      wrist.rotation.x=hand-lower;
-    };
+    pb.add(mesh);
   }
-  jacket.bind(new T.Skeleton(bones,inverse),new T.Matrix4());
-  jacket.frustumCulled=false;
-  const wrap=take('Wrap');
+  pb.add(bones.Hips);
+  const hip=bones.Hips.position.y;
+  const wrap=parts.get('Wrap');
+  wrap.parent.remove(wrap);
+  wrap.geometry.translate(0,hip*pb.scale.y,0).scale(1,1/pb.scale.y,1);
   r.torso.geometry=wrap.geometry;
   r.torso.material=wrap.material;
-  const tail=new T.Group();
-  tail.position.copy(parts.get('ScarfEnd').position);
-  tail.position.y/=pb.scale.y;
-  r.torso.add(tail);
-  for(const name of parts.keys())if(name==='ScarfEnd'||name.startsWith('Tassel'))tail.add(take(name));
-  r.scarf=(turn,lift)=>tail.rotation.set(-.2*lift,0,.19*turn);
-  const head=new T.Group();
-  head.scale.set(1/pb.scale.x,1/pb.scale.y,1/pb.scale.z).divideScalar(r.hg.scale.x);
-  head.rotation.x=.095;
+  r.torso.add(bones.Spine);
+  bones.Spine.position.y=hip;
+  const head=bones.Skull;
   r.hg.add(head);
+  head.position.set(0,0,0);
+  head.scale.set(1/pb.scale.x,1/pb.scale.y,1/pb.scale.z).divideScalar(r.hg.scale.x);
   r.portrait=parts.get('Face').material.map;
-  for(const mesh of parts.values()){
-    mesh.position.set(0,0,0);
-    head.add(mesh);
+  r.scarf=(turn,lift)=>bones.Scarf.rotation.set(-.2*lift,0,.19*turn);
+  for(const l of limbs){
+    const side=l.arm?-l.s:l.s,key=side<0?'.L':'.R';
+    const old=l.g.children[0];
+    l.g.remove(old);
+    old.geometry.dispose();
+    const a=bones[(l.arm?'Arm':'Thigh')+key],b=a.children[0],c=b.children[0];
+    l.g.add(a);
+    a.position.set(0,0,0);
+    if(l.arm)parts.get('Hand'+key).geometry.scale(1,1/pb.scale.y,1);
+    l.bend=(upper,lower,end)=>{
+      a.rotation.set(upper,0,0);
+      b.rotation.set(lower-upper,0,0);
+      c.rotation.set(end-lower,0,0);
+    };
+    l.chain=[a,b,c];
   }
+  r.campStride=(cycle,w,run)=>{
+    motion.Idle.apply(time/motion.Idle.duration%1,1);
+    motion.Walk.apply(cycle,w);
+    motion.Run.apply(cycle,run);
+    bones.Hips.position.set(0,hip,0);
+    head.rotation.x+=.095;
+    return bones.Spine.rotation;
+  };
   return true;
 }

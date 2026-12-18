@@ -208,6 +208,8 @@ def export(name):
                 space.region_3d.view_location=(0,0,.76)
                 space.region_3d.view_distance=2.8
                 space.region_3d.view_rotation=Vector((.22,1,-.12)).to_track_quat('-Z','Y')
+    from camp_rig import rig
+    rig(name,objects)
     bpy.ops.wm.save_as_mainfile(filepath=str(out/(name+'.blend')),compress=True,relative_remap=False)
     # glTF automatically multiplies baseColorTexture by COLOR_0.
     for m in mats.values():
@@ -218,4 +220,4 @@ def export(name):
         for node in tree.nodes:
             if node.type=='TEX_IMAGE':tree.links.new(node.outputs['Color'],base)
     bpy.ops.export_scene.gltf(filepath=str(root/'assets/isle'/(name.lower()+'.glb')),export_format='GLB',
-        export_attributes=True,export_apply=True,export_yup=True,export_vertex_color='ACTIVE',export_materials='EXPORT')
+        export_animation_mode="ACTIONS",export_attributes=False,export_apply=True,export_yup=True,export_vertex_color='ACTIVE',export_materials='EXPORT')
