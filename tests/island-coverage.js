@@ -153,6 +153,7 @@ if(fit && process.argv[6]==='opening')C.location.search+='&start=home&practice=1
 if(fit && process.argv[6]==='run')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot=run';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
+if(process.argv[8]==='days')C.location.search+='&days=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -282,7 +283,64 @@ function flood(origin){
  }
  return pos=>!!seen[cell(pos)];
 }
-if(plan.landing){
+if(plan.days){
+ const reach=flood(plan.spawn);
+ for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
+ assert(!reach([0,-12])&&!reach([-31,0]));
+ const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
+ let turns=0;
+ while(y.morning.wallet.day<12){
+   const {stage,targets,wallet,market}=y.morning;
+   if(stage.id==='work'){
+     for(const site of targets){
+       const [x,z]=site.pos;
+       assert([0,.84,-.84].some(dx=>[0,.84,-.84].some(dz=>reach([x+dx,z+dz]))),'blocked '+site.kind+' '+site.pos);
+       if(site.water)assert(site.model.visible&&plan.bank(site.water.x,site.water.z)<0&&plan.bank(x,z)>0);
+     }
+   }
+   assert(++turns<160,'loop');
+   if(stage.actor){
+     const [x,z]=plan[stage.actor];viewAt(x,z+1);
+     chat();wait(41);
+     if(stage.lines.join('').includes('[5 wood]'))assert(y.morning.bubble.innerHTML.includes('token'));
+   }else if(stage.id==='pitch'){
+     const [x,z]=plan.sites[plan.homes.length];
+     y.shortcut('t');viewAt(x,z+2.36);
+     assert(y.morning.candidate.valid,'bad site '+x);
+     tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
+   }else if(stage.id==='rest'){
+     const [x,z]=targets[0].pos;viewAt(x,z);tap();assert(y.visit);
+     if(wallet.day===1){
+       assert.equal(wallet.coins,36);
+       y.roomKey('w',true);wait(4);y.roomKey('w',false);
+       market.exit.onclick();assert(!y.visit);tap();assert(y.visit);
+       market.buy('plant',1);market.buy('plant',2);market.buy('goldRod');market.buy('light',0);
+       assert.equal(wallet.coins,4);assert.equal(market.furniture.get('plant').slot,2);
+     }
+     y.bed.onclick();wait(55);assert(!y.visit);
+   }else{
+     assert(targets.length,'missing sites');
+     const n=targets[0],[x,z]=n.pos;
+     viewAt(x,z+.88);pip.rotation.y=Math.PI;
+     if(stage.tool&&y.morning.active!==stage.tool)y.shortcut(String(y.morning.pack.tools.indexOf(stage.tool)+1));
+     if(n.g&&!n.g.visible){tap();wait(21);assert(n.g.visible,'drop '+n.pos);}
+     tap();
+     if(n.kind==='fish'){
+       const cast=y.morning.busy;
+       tap();assert(!cast.caught,'too early');
+       wait(Math.ceil((cast.bite+2.55)/.05));
+       assert(!n.done&&!cast.signal,'missed bite must reset');
+       for(let j=0;j<90&&!y.morning.busy?.signal;j++)lab.tick(.05);
+       assert(y.morning.busy?.signal);tap();
+     }
+     for(let j=0;j<125&&y.morning.busy;j++)lab.tick(.05);
+     assert(n.taken||n.done||n.kind==='apple','action '+n.kind);
+   }
+ }
+ assert.equal(y.morning.wallet.coins,202);
+ console.log('Days complete');
+}else if(plan.landing){
+
  const reach=flood(plan.spawn);
  assert(!plan.paths.length&&!m.world.brook.lots.length);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[0,29],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);

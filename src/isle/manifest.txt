@@ -153,6 +153,9 @@ terrain-model.js
 terrain-mayor.js
 terrain-neighbours.js
 terrain-pip.js
+terrain-days.js
+terrain-errands.js
+terrain-market.js
 terrain-dialogue.js
 terrain-morning.js
 terrain-yard.js

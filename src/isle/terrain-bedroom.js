@@ -83,13 +83,17 @@ function brookBedroom(craft,level,coast){
   }
   const target=new T.Vector3(.82,0,1.35),pos=target.clone(),keys=new Set();
   const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
-  const steps=[];
+  const obstacles=[],steps=[],copies=new Map();
   function pair(a,b){
+    copies.set(a,b);
     const l=limbs.find(v=>v.g===a);
     if(l)steps.push({g:b,amp:l.s*(l.arm?.45:.6)});
     a.children.forEach((v,i)=>pair(v,b.children[i]));
   }
   pair(pip,avatar);
+  for(const [a,b] of copies)if(a.isSkinnedMesh){
+    b.bind(new T.Skeleton(a.skeleton.bones.map(bone=>copies.get(bone)),a.skeleton.boneInverses),a.bindMatrix);
+  }
   let pointer=null,heading=Math.PI,stride=0,bounce=0;
   function stop(){pointer=null;keys.clear();target.copy(pos);}
   function roomKey(k,down){if(down)keys.add(k);else keys.delete(k);}
@@ -112,7 +116,7 @@ function brookBedroom(craft,level,coast){
     }else if(e.type==='pointercancel'||e.type==='lostpointercapture')stop();
   }
   function free(x,z){
-    return Math.abs(x)<w-(tent?.58:.32) && Math.abs(z)<1.76 &&
+    return obstacles.every(p=>Math.hypot(x-p.x,z-p.z)>.46) && Math.abs(x)<w-(tent?.58:.32) && Math.abs(z)<1.76 &&
       !(x> -2.03 && x<-.1 && z<1.06) && !(x>-.5&&x<.73&&z<-.65) &&
       !(level>=5&&!coast&&x>.55&&z<-.72) &&
       !((level>1||coast)&&Math.hypot(x-w+.56,z)<.54);
@@ -155,5 +159,5 @@ function brookBedroom(craft,level,coast){
     const bed=new T.Vector3(-1.06,1.05,-.36).project(camera);
     hint.style.left=(bed.x+1)*50+'%';hint.style.top=(1-bed.y)*50+'%';
   }
-  return {draw,dispose,move,key:roomKey,touch,near,stop};
+  return {room,obstacles,draw,dispose,move,key:roomKey,touch,near,stop};
 }

@@ -79,7 +79,8 @@ function morningChart(plan,p,camp,job,pole=false){
 function morningGame(scene,m,blocks,control,bar){
   const plan=m.world.yard.study,p=pip.position,at=m.field.at;
   const {craft,wood,stones,v}=brookResourceKit(),steps=brookFootsteps();
-  const landing=plan.landing,story=landing?landingStory():morningStory(),bag={wood:0,stone:0};
+  const days=plan.days,wallet={day:1,coins:0};
+  const landing=plan.landing,story=days?islandDay(1):landing?landingStory():morningStory(),bag={wood:0,stone:0};
   const trade=story.find(job=>job.id==='trade');
   let talk=null,index=0,accepted=false,camp=null,colour=0,busy=null,held=false,hits=0;
   const stage=()=>story[index];
@@ -224,7 +225,7 @@ function morningGame(scene,m,blocks,control,bar){
     arm.g.rotation.z=-.31;
     arm.bend(upper,lower,lower+.12);
     const stick=active==='pole',can=active==='can';
-    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
+    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:active==='rod'?.62+bob:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
   }
   const owned=new Set();
   let active=null;
@@ -364,18 +365,29 @@ function morningGame(scene,m,blocks,control,bar){
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=true;
       }
       owned.delete('tent');active=owned.has('blade')?'blade':null;
-      index++;brookSound('morning');plan.walk(0,p,true);return;
+      advance();brookSound('morning');plan.walk(0,p,true);return;
     }
     const inCamp=(u,v)=>Math.abs(u-x)<1.17&&Math.abs(v-z)<1.04||Math.hypot(u-camp.fire[0],v-camp.fire[1])<.64;
     m.clearTurf?.(inCamp);
     plan.clearPlants(inCamp);
     finish({n:{pos:camp.pos}});
   }
+  function door(){
+    const home=plan.homes[0];
+    return home&&{door:true,kind:'rest',pos:[home.pos[0],home.pos[1]+1.72]};
+  }
+  function advance(){
+    index++;
+    errands?.start(stage());
+    if(days&&stage().kind==='fire')state.clock=.55*DAY;
+  }
   function targets(){
     const job=stage();
     if(!job)return [];
     if(job.actor)return [{kind:job.actor,pos:plan[job.actor]}];
     switch(job.id){
+      case 'rest':return [door()];
+      case 'work':return job.kind==='supplies'?drops.filter(d=>!d.taken&&bag[d.kind]<job.cost[d.kind]):errands.sites.filter(n=>!n.done);
       case 'pitch':return [];
       case 'light':return [{pos:camp.fire,kind:'fire'}];
       case 'fell':return [{pos:plan.gate,kind:'axe'}];
@@ -387,7 +399,10 @@ function morningGame(scene,m,blocks,control,bar){
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
     if(landing){
-      if(list[0]&&distance(list[0].pos)<=1.65)return list[0];
+      const near=list.find(n=>!n.g&&distance(n.pos)<=1.65);
+      if(near)return near;
+      const home=days&&door();
+      if(home&&distance(home.pos)<1.17&&stage().id!=='pitch')return home;
       const drop=drops.find(d=>d.g.visible&&distance(d.pos)<1.23);
       if(drop)return drop;
       if(!owned.has('blade')||p.y<.46)return null;
@@ -448,6 +463,7 @@ function morningGame(scene,m,blocks,control,bar){
     brookSound(job.reward||!stage()?'morning':'lift');
   }
   function hold(down){
+    if(down&&busy?.n?.kind==='fish'){errands.reel(busy);return;}
     held=down;
     if(plan.lineup||!down||busy||reviewing)return;
     if(state.sound&&window.navigator?.userActivation?.isActive)Snd.init();
@@ -461,10 +477,15 @@ function morningGame(scene,m,blocks,control,bar){
       bubble.dataset.card='';
       talk=null;
       if(landing){
-        if(job.reward){
+        if(job.pay){
+          wallet.coins+=job.pay;wallet.paid=job.pay;wallet.flash=2.2;
+          brookSound('basket');
+        }
+        for(const [k,count] of Object.entries(job.take||{}))bag[k]-=count;
+        if(job.reward&&!owned.has(job.reward)){
           busy={id:'receive',item:job.reward,yaw:pip.rotation.y,time:0,duration:reduced?.85:1.87};
           brookSound('morning');
-        }else {index++;brookSound('chirp');}
+        }else {advance();brookSound('chirp');}
         return;
       }
       if(job===trade){
@@ -476,7 +497,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const n=localAction(targets());
     if(!n)return;
-    const required=n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
+    const required=n.tool?n.tool:n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
     if(required&&active!==required){openPack(required);return;}
     if(n.kind==='vault'){
       busy={id:'vault',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:1.35};return;
@@ -484,6 +505,8 @@ function morningGame(scene,m,blocks,control,bar){
     const d=distance(n.pos);
     const [x,z]=n.pos;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
+    if(n.door){market.enter();return;}
+    if(n.errand){busy=errands.begin(n);return;}
     if(n.kind==='blade'){
       busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54,
         sweep:plan.beginSweep(x,z,pip.rotation.y)};return;
@@ -507,6 +530,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function animate(dt){
     const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
+    if(id==='errand'){if(errands.pose(b,u))busy=null;return;}
     if(id==='vault'){vault(b,u);return;}
     if(id==='receive'){
       const raise=landingPose(b,u);
@@ -519,7 +543,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       if(u===1){
         owned.add(b.item);active=b.item;
-        index++;quiet=.35;busy=null;
+        advance();quiet=.35;busy=null;
       }
       return;
     }
@@ -648,10 +672,17 @@ function morningGame(scene,m,blocks,control,bar){
     </svg>`;
   }
   const tentSlot=hudButton('Placera tält',tentIcon(0),'tentSlot',beginPlacement);
-  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing);
+  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days);
+  const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet}):null;
+  const market=days?islandMarket(craft,hud,bar,wallet,pack,()=>stage().id==='rest',()=>{
+    errands.morning();
+    story.splice(0,story.length,...islandDay(++wallet.day));
+    index=0;errands.start(stage());brookSound('morning');
+  }):null;
+  if(days)timeHold=true;
   function closePack(){pockets=false;pack.hide();}
   function openPack(needed){
-    if(preview||reviewing||talk||chartOpen||!index)return;
+    if(preview||reviewing||talk||chartOpen||(!index&&wallet.day===1))return;
     pockets=true;approaching=null;held=false;
     pack.show(owned,active,bag,colour,needed);
     brookSound('fabric');
@@ -726,7 +757,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function packDraw(job){
     projectThoughts();
-    const hidden=reviewing||!!talk||!!busy||chartOpen||index===0;
+    const hidden=reviewing||!!talk||!!busy||chartOpen||(index===0&&wallet.day===1);
     backpack.hidden=hidden||preview||pockets;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -760,10 +791,10 @@ function morningGame(scene,m,blocks,control,bar){
       if(chartOpen)chart.onclick();
       else if(preview)cancelPlacement();
       else closePack();
-    }else if(!talk&&!busy&&!chartOpen&&index>0){
+    }else if(!talk&&!busy&&!chartOpen&&(index>0||wallet.day>1)){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
-      if(/^[1-6]$/.test(k))selectItem(pack.tools[Number(k)-1]);
+      if(/^[1-8]$/.test(k))selectItem(pack.tools[Number(k)-1]);
       if(k==='enter'&&preview)confirmPlacement();
     }
   }
@@ -780,17 +811,19 @@ function morningGame(scene,m,blocks,control,bar){
       prize.style.left=(1+point.x)*innerWidth/2+'px';
       prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
       if(prize.dataset.item!==busy.item){
-        prize.dataset.item=busy.item;prize.innerHTML=pack.icons.blade;
+        prize.dataset.item=busy.item;prize.innerHTML=pack.icons[busy.item];
       }
     }
     packDraw(job);
     action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen||busy?.id==='receive';
-    const icon=n?pack.icons[n.kind]||icons[n.kind]:'';
+    const fishing=busy?.n?.kind==='fish';
+    const icon=fishing?(busy.caught?pack.icons.fish:busy.signal?'<small>Napp!</small>':'…'):n?pack.icons[n.kind]||icons[n.kind]:'';
     if(action.dataset.icon!==icon){
+      action.classList.toggle('bite',!!(fishing&&busy.signal&&!busy.caught));
       action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
     }
     action.style.setProperty('--done',(busy?busy.time/busy.duration:0)*360+'deg');
-    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+bag[k]+'/'+count).join(' ');
+    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+(bag[k]||0)+'/'+count).join(' ');
     const request=job?.id==='light'?job:accepted?trade:null;
     const crossing=!landing&&distance(plan.landings[0])<2.1&&!busy&&hits<3;
     memory.hidden=reviewing||preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
@@ -799,15 +832,25 @@ function morningGame(scene,m,blocks,control,bar){
       if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
       memory.setAttribute('aria-label',crossing?'Hugg en stav för att korsa floden':request===trade?'Grenar till snickaren':'Stenar till eldstaden');
     }
+    if(days){
+      memory.className='request daily';
+      memory.hidden=reviewing||preview||pockets||!!talk||chartOpen;
+      const status=job.id==='work'?cost(job)+'<small>'+job.tip+'</small>':job.id==='rest'?job.tip:'';
+      const earned=wallet.flash>0?'<b> +'+wallet.paid+'</b>':'';
+      const label='Dag '+wallet.day+' · '+pack.icons.coin+wallet.coins+earned+(status?'<br>'+status:'');
+      if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
+      if(job.kind==='supplies'||job.id==='rest')plan.dayMarks=targets().map(n=>n.pos);
+    }
     // A small invitation belongs to the speaker. Only a deliberate tap
     // opens the full exchange. Never point to a particular collectible.
     const actor=job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
     bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6));
+    const goal=days&&!actor?targets().sort((a,b)=>distance(a.pos)-distance(b.pos))[0]?.pos:pos;
     if(guide){
       guide.hidden=true;
-      if(actor&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
-        const dx=pos[0]-p.x,dz=pos[1]-p.z;
+      if(goal&&(actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
+        const dx=goal[0]-p.x,dz=goal[1]-p.z;
         // Leave the first approach to the canopy visible across the meadow.
         if(index>0||dz>=0||Math.abs(dx)>4){
           const k=Math.max(Math.abs(dx)/Math.max(1,innerWidth/2-36),Math.abs(dz)/Math.max(1,innerHeight/2-106));
@@ -818,7 +861,7 @@ function morningGame(scene,m,blocks,control,bar){
             guide.style.setProperty('--direction',Math.atan2(dz,dx)+'rad');
             if(guide.dataset.actor!==actor){
               guide.dataset.actor=actor;
-              guide.textContent=actor==='host'?'⭐':actor==='west'?'🐰':'🦆';
+              guide.textContent=!actor?'✦':actor==='host'?'⭐':actor==='west'?'🐰':'🦆';
             }
           }
         }
@@ -828,8 +871,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(talk){
       if(bubble.dataset.card!=='talk'){
         bubble.dataset.card='talk';
-        talk.writer=morningCard(bubble,morningDialogue(talk.job,landing,bag),
-          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item]);
+        talk.writer=morningCard(bubble,days?dayCard(talk.job):morningDialogue(talk.job,landing,bag),
+          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item],pack.names);
       }
       return;
     }
@@ -886,6 +929,9 @@ function morningGame(scene,m,blocks,control,bar){
     carry(t,moving);
     if(reviewing)ponder(dt);
     if(busy)animate(dt);
+    if(wallet.flash>0)wallet.flash-=dt;
+    errands?.tick(dt,t);
+    if(days&&stage().id==='work'&&ready(stage()))advance();
   }
   function dismissMap(){
     if(!chartOpen)return false;
@@ -904,11 +950,12 @@ function morningGame(scene,m,blocks,control,bar){
     cam.lookAt(0,p.y+.73,p.z);
   }
   const camera=morningCamera(p);
-  return {frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
+  return {get visit(){return market?.visit;},bed:market?.bed,exit:market?.exit,roomKey:market?.key,roomFrame:market?.frame,
+    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
   },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
-    get morning(){return {plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
+    get morning(){return {wallet,errands,market,stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

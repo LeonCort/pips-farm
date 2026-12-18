@@ -1,9 +1,10 @@
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
-function landingIsland(lineup=false){
+function landingIsland(lineup=false,days=false){
   const spawn=[0,24],host=[0,7],west=[-14,2],east=[19,4];
   if(lineup)spawn.splice(0,2,-.48,7.3);
   const river=[[-25,39],[-24,22],[-27,12],[-24,5],[-25,-8],[-17,-15],[-5,-14],[4,-17],[19,-13],[28,-16],[48,-14]];
+  if(days)river.splice(4,7,[-24,-1],[-17,-8],[-5,-6],[4,-9],[19,-5],[28,-8],[48,-7]);
   function bank(x,z){
     let d=99;
     for(let i=1;i<river.length;i++)d=Math.min(d,segD(x,z,...river[i-1],...river[i]));
@@ -18,7 +19,13 @@ function landingIsland(lineup=false){
   const wood=[[2,14],[-5,12],[-8,2],[-16,9],[11,8],[17,2],[8,-6],[24,5],[-13,-7],[0,19]];
   const stone=[[-3,15],[7,12],[-11,8],[14,1],[-18,-2],[3,-5],[21,12],[26,-4]];
   const sites=[[0,-6],[-16,-2],[20,-2]];
-  const plan={landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
+  if(days){
+    sites.splice(0,3,[0,16],[-16,11],[20,12]);
+    wood.splice(6,1,[8,1]);wood.splice(8,1,[-13,0]);
+    stone.splice(5,1,[3,1]);stone.splice(7,1,[26,2]);
+    for(const t of trees)if(t[1]<0&&bank(...t)<1.5)t[1]=0;
+  }
+  const plan={days,landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
@@ -214,6 +221,6 @@ function landingMarkers(plan,job,X,Y){
   const target=job?.actor&&plan[job.actor];
   const mark=([x,z],icon)=>'<text x="'+X(x)+'" y="'+(Y(z)+5)+'" text-anchor="middle" font-size="15">'+icon+'</text>';
   return (target?'<circle cx="'+X(target[0])+'" cy="'+Y(target[1])+'" r="13" fill="#ffda59" stroke="white" stroke-width="2"/>':'')+
-    mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
+    (plan.dayMarks||[]).map(([x,z])=>mark([x,z],'✦')).join('')+mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
     plan.homes.map(h=>mark(h.pos,'⛺')).join('');
 }

@@ -262,7 +262,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -581,6 +581,23 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 }
 .brookUI.morning .dialogue i{visibility:hidden;font-style:normal}
 .brookUI.morning .dialogue.writing .next{visibility:hidden}
+
+.brookUI.morning .dialogue .token{display:inline-flex;align-items:center;vertical-align:middle;white-space:nowrap;gap:.12em;padding:0 .22em;border-radius:1em;background:#ffe9a7;color:#226858}
+.brookUI.morning .dialogue .token svg{width:1.55em;height:1.55em}
+.brookUI.morning .request.daily{font-size:clamp(14px,2.1vw,17px);max-width:min(270px,100vw - 210px);padding:7px 10px;line-height:1.2}
+.brookUI.morning .daily small{display:block;margin:4px 0}
+.brookUI.morning .daily svg,.tentRoom svg{width:1.55em;height:1.55em;vertical-align:middle}
+.brookUI.morning .dayPack{--cell:min(12vw,76px,15vh)}
+@media(max-width:600px){.brookUI.morning .dayPack{--cell:min(17vw,64px,12vh)}}
+.tentRoom{position:fixed;inset:0;touch-action:none;z-index:90;text-align:center;color:#563c2b;font:bold 17px ui-rounded,system-ui,sans-serif}
+.tentRoom>div:last-child{position:absolute;bottom:max(6vh,env(safe-area-inset-bottom));width:100%}
+.tentRoom>div:first-child:not(:empty){position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#fff5da;padding:18px;border-radius:32px;display:grid;gap:8px;width:min(78vw,320px);max-height:70vh;overflow:auto;z-index:2;touch-action:pan-y}
+.tentRoom button{font:inherit;border:0;border-radius:26px;background:#ffe3a2;color:inherit;box-shadow:0 3px #a06239;padding:11px 16px;margin:4px;cursor:pointer}
+.tentRoom button:disabled{opacity:.52}
+.tentRoom button:enabled:is(:hover,:focus-visible){background:#89dec1}
+.brookUI.morning .daily b{color:#197a70;background:#ffdd79;border-radius:20px;padding:2px 6px}
+body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;color:#154e43;outline:4px solid #fff9dd}
+.tentRoom{font-family:Fredoka,system-ui,sans-serif}
 </style>
 </head>
 <body>
@@ -1051,7 +1068,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218231244">
+<meta name="app-ver" content="20261218233324">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -26043,10 +26060,11 @@ function neighbourTent(craft,colour){
 }
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
-function landingIsland(lineup=false){
+function landingIsland(lineup=false,days=false){
   const spawn=[0,24],host=[0,7],west=[-14,2],east=[19,4];
   if(lineup)spawn.splice(0,2,-.48,7.3);
   const river=[[-25,39],[-24,22],[-27,12],[-24,5],[-25,-8],[-17,-15],[-5,-14],[4,-17],[19,-13],[28,-16],[48,-14]];
+  if(days)river.splice(4,7,[-24,-1],[-17,-8],[-5,-6],[4,-9],[19,-5],[28,-8],[48,-7]);
   function bank(x,z){
     let d=99;
     for(let i=1;i<river.length;i++)d=Math.min(d,segD(x,z,...river[i-1],...river[i]));
@@ -26061,7 +26079,13 @@ function landingIsland(lineup=false){
   const wood=[[2,14],[-5,12],[-8,2],[-16,9],[11,8],[17,2],[8,-6],[24,5],[-13,-7],[0,19]];
   const stone=[[-3,15],[7,12],[-11,8],[14,1],[-18,-2],[3,-5],[21,12],[26,-4]];
   const sites=[[0,-6],[-16,-2],[20,-2]];
-  const plan={landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
+  if(days){
+    sites.splice(0,3,[0,16],[-16,11],[20,12]);
+    wood.splice(6,1,[8,1]);wood.splice(8,1,[-13,0]);
+    stone.splice(5,1,[3,1]);stone.splice(7,1,[26,2]);
+    for(const t of trees)if(t[1]<0&&bank(...t)<1.5)t[1]=0;
+  }
+  const plan={days,landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
@@ -26257,7 +26281,7 @@ function landingMarkers(plan,job,X,Y){
   const target=job?.actor&&plan[job.actor];
   const mark=([x,z],icon)=>'<text x="'+X(x)+'" y="'+(Y(z)+5)+'" text-anchor="middle" font-size="15">'+icon+'</text>';
   return (target?'<circle cx="'+X(target[0])+'" cy="'+Y(target[1])+'" r="13" fill="#ffda59" stroke="white" stroke-width="2"/>':'')+
-    mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
+    (plan.dayMarks||[]).map(([x,z])=>mark([x,z],'✦')).join('')+mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
     plan.homes.map(h=>mark(h.pos,'⛺')).join('');
 }
 // The grass clock supplies direction, elapsed time and weather strength.
@@ -26364,7 +26388,7 @@ function harbourLinden(seed){
 // coast, including the full width of the beach at their most exposed points.
 function harbourIsland(params,scale){
   const opening=params.get('opening');
-  if(opening==='landing'&&params.get('start')==='home')return landingIsland(params.get('lineup')==='1');
+  if(opening==='landing'&&params.get('start')==='home')return landingIsland(params.get('lineup')==='1',params.get('days')==='1');
   if(params.get('start')!=='home'||!['cove','green'].includes(opening))return null;
   const green=opening==='green';
   const river=[[-9,40],[-9,26],[-6,21],[-7,15],green?[-4,9]:[-1,8],
@@ -26534,9 +26558,9 @@ function harbourTerrain(world){
 }
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
-function morningPocket(hud,button,tentIcon,choose,close,landing=false){
-  const tools=landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
-  const keys=[...tools,'wood','stone'];
+function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
+  const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
+  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell']:[])];
   const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
@@ -26549,6 +26573,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false){
     wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
     stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
   };
+  if(days)islandDayArt(art,names);
   const icons={};
   for(const k in art)icons[k]='<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+art[k]+'</svg>';
   const shade=document.createElement('div');shade.className='pocketShade';shade.hidden=true;hud.appendChild(shade);
@@ -26564,7 +26589,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false){
     cells[cursor].classList.remove('pocketCursor');
     cursor=i;cells[i].classList.add('pocketCursor');
   }
-  const slots=Array.from({length:12},(_,i)=>{
+  if(days)panel.classList.add('dayPack');
+  const slots=Array.from({length:days?18:12},(_,i)=>{
     const k=keys[i],slot=document.createElement('div');grid.appendChild(slot);
     slot.className='pocketCell';cells.push(slot);
     if(!k)return null;
@@ -27291,6 +27317,495 @@ function dressCampPip({parts,bones,motion,skeleton}){
   };
   return true;
 }
+// The script describes handoffs. A work step stays live until every part
+// of its request is met. Only the next speaker can collect those items.
+function islandDay(day){
+  const story=[];
+  const say=(actor,lines,opts={})=>story.push({id:'speak',actor,lines,...opts});
+  const mayor=(lines,opts)=>say('host',lines,opts);
+  const work=(kind,cost,tip,tool)=>story.push({id:'work',kind,cost,tip,tool});
+  const pitch=owner=>story.push({id:'pitch',owner});
+  if(day===1){
+    mayor(['Välkommen till ön, Pip! Båten gungar visst än. Eller är det mina ben?',
+      'Här får du [tent]. Välj en fin plats och kom tillbaka när tältet står!'],{reward:'tent'});
+    pitch('pip');
+    mayor(['Snyggt jobbat! Nu har ön sitt första hem. Här får du [blade] för att röja gräs.',
+      'Rut letar efter en tältplats i väster. Vill du hjälpa henne?'],{reward:'blade',pay:5});
+    say('west',['Hej, jag heter Rut! Mina öron får precis plats i mitt [tent].',
+      'Var skulle du sätta upp det? Jag gillar skugga. Kom och visa mig sen!'],{reward:'tent'});
+    pitch('west');
+    say('west',['Åh, här kan jag läsa i fred! Och båda öronen får plats.',
+      'Hälsa borgmästaren att jag flyttat in!'],{pay:6});
+    mayor(['Rut har redan packat upp sina böcker. Alla sjutton!',
+      'Kan du hjälpa Tage också? Han är österut.']);
+    say('east',['Kvack! Tage heter jag. Jag sover bäst till ljudet av vågor.',
+      'Hittar du en plats för mitt [tent]? Vi ses vid dörren!'],{reward:'tent'});
+    pitch('east');
+    say('east',['Perfekt! Här ska jag öva på min morgonsång. Lite tyst, jag lovar.',
+      'Säg till borgmästaren att alla har tak över huvudet.'],{pay:6});
+    mayor(['Tre hem! Men var ska vi äta tillsammans?',
+      'Röj gräs med [blade] och ge mig [5 wood] och [2 stone] till en brasa.']);
+    work('supplies',{wood:5,stone:2},'Röj gräs och plocka upp det du hittar.','blade');
+    mayor(['En hel famn med ved! Stenarna håller glöden på plats.',
+      'Bygg vår brasa på torget, precis här framför mig.'],{take:{wood:5,stone:2},pay:8});
+    work('fire',{fire:1},'Bygg brasan på torget.');
+    mayor(['Nu knastrar det! Rut har bröd och Tage har med sig… en gaffel.',
+      'Skaka träden och plocka [3 apple]. Vi ses vid brasan!'],{pay:5});
+    work('apple',{apple:3},'Skaka äppelträd och plocka frukten.');
+    work('dinner',{dinner:1},'Ät med dina vänner vid brasan.');
+    mayor(['Varma äpplen och nybakat bröd. Vilken första kväll!',
+      'I ditt [tent] kan du handla och sova. Vi ses i morgon!'],{pay:6});
+  }else{
+    const jobs={
+      fish:['rod',2,'Fiska vid floden. Vänta på napp och tryck igen.',
+        'Tage såg något blänka i ån. Han tror att det är hans sked.',
+        'Kasta med [rod] vid ån. Tryck igen vid napp. Ta med [2 fish] hit!',
+        'Två fiskar! Och titta, skeden låg i Tages ficka.'],
+      fossil:['shovel',2,'Gräv där du ser en spricka.',
+        'Rut undrar vem som bodde här före oss.',
+        'Gräv med [shovel] vid sprickorna. Visa mig [2 fossil]!',
+        'Ett gammalt hav! Tänk att vi står på havets botten.'],
+      flower:['can',3,'Vattna de törstiga blommorna.',
+        'Mina blommor hänger med huvudet. De sov nog också dåligt.',
+        'Kan du ge [3 flower] lite vatten med [can] och komma tillbaka?',
+        'Nu tittar de upp igen! Den minsta slog ut först.'],
+      tree:['axe',2,'Hugg ner två märkta träd.',
+        'Vi behöver virke till en brygga där Tage kan sjunga.',
+        'Använd [axe] på [2 tree] med gula band. Kom sedan hit!',
+        'Det räcker till en fin brygga. Och kanske en liten scen!'],
+      seed:['seed',2,'Plantera i de två jordhögarna.',
+        'Jag saknar redan de två träden. Gör du också det?',
+        'Sätt [2 seed] i jorden där de stod. Visa mig sen!',
+        'Två nya träd! En dag kan Rut läsa i deras skugga.'],
+      rock:['pick',2,'Slå sönder stenblocken.',
+        'Det ligger stora stenblock där vi brukar leka kull.',
+        'Ta [pick] och slå sönder [2 rock]. Kom tillbaka sen!',
+        'Nu kan vi springa igen. Du tar den som är sist!'],
+      shell:[null,4,'Leta snäckor längs stranden i söder.',
+        'Rut vill höra havet när hon läser.',
+        'Kan du hitta [4 shell] på stranden och ta med dem hit?',
+        'Lyssna! Jag hör… Tage som sjunger!'],
+      apple:[null,3,'Skaka äppelträd och plocka frukten.',
+        'Det doftar höst i dag. Ska vi baka en paj?',
+        'Skaka träden och ta med [3 apple] hit.',
+        'En bit till var och en. Du får den största!']
+    };
+    const rotation=[['shell','fish'],['apple','flower'],['fossil','rock'],['tree','seed'],['shell','apple'],['fish','flower'],['rock','shell']];
+    const list=day===2?['fish','fossil','flower']:day===3?['tree','seed','rock']:rotation[(day-4)%rotation.length];
+    let last='';
+    for(const kind of list){
+      const [tool,count,tip,first,ask,thanks]=jobs[kind];
+      mayor([last||first,ask],{reward:tool, ...last&&{pay:9,take:story.at(-1).cost}});
+      work(kind,{[kind]:count},tip,tool);
+      last=thanks;
+    }
+    mayor([last,'Tack för i dag! Sov i ditt [tent] när du vill börja en ny dag.'],{take:story.at(-1).cost,pay:9});
+  }
+  story.push({id:'rest',tip:'Gå in i ditt tält och sov.'});
+  return story;
+}
+
+function islandDayArt(art,names){
+  Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Trädfrön',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
+  Object.assign(art,{
+    rod:'<path d="M8 49Q19 11 42 5L47 36" stroke-width="2"/><path d="M8 49Q19 11 42 5" stroke="#ae6436" stroke-width="6"/><ellipse cx="46" cy="36" rx="6" ry="9" fill="#ffefbc"/><path d="M40 36H52" stroke="#ed5941" stroke-width="6"/>',
+    fish:'<path d="M4 28Q17 5 39 22L52 15V41L39 34Q18 51 4 28Z" fill="#50bec7"/><path d="M11 33Q26 45 39 30" fill="#fff3cd"/><circle cx="16" cy="25" r="3" fill="#593b24"/>',
+    apple:'<path d="M28 17C1 3 2 50 21 50L28 48C49 59 59 5 28 17Z" fill="#f35a42"/><path d="M27 21L25 6M28 15Q30 2 46 5Q43 17 28 15Z" fill="#87c657"/><path d="M14 29L17 24" stroke="white" stroke-width="4"/>',
+    fossil:'<path d="M5 32L13 12 35 5 50 22 45 43 23 51 7 44Z" fill="#966548"/><path d="M37 39C5 45 11 10 32 16C47 21 32 38 25 29L28 24" stroke="#ffe8be" stroke-width="5"/>',
+    flower:'<path d="M27 50V25M27 49Q6 48 7 35Q20 34 27 49Z" fill="#76b655"/>'+Array.from({length:6},(_,i)=>'<ellipse transform="rotate('+60*i+' 28 22)" cx="28" cy="11" rx="7" ry="9" fill="#fff6d8"/>').join('')+'<circle cx="28" cy="22" r="8" fill="#ffc545"/>',
+    tree:'<path d="M22 29L17 51H39L34 29" fill="#b07541"/><path d="M12 37Q-4 30 10 18Q10 1 28 6Q45 0 46 19Q61 38 34 38Z" fill="#76bf57"/><path d="M22 41L36 38" stroke="#ffce3c" stroke-width="6"/>',
+    rock:'<path d="M3 42L11 18 27 7 44 14 53 39 32 49Z" fill="#8597a8"/><path d="M11 18L32 24 44 14 27 7Z" fill="#d2dfde"/><path d="M32 24L27 32 35 36 31 48"/>',
+    seed:'<ellipse cx="27" cy="41" rx="14" ry="10" fill="#be8448"/><path d="M27 38Q25 23 31 13M28 32Q8 31 6 16Q24 12 28 32ZM29 20Q30 4 50 6Q47 23 29 20Z" fill="#76c35c"/>',
+    shell:'<path d="M21 48L4 25Q0 14 12 14Q14 5 23 10Q28 1 35 10Q44 6 46 16Q57 17 51 28L35 48Z" fill="#ffb693"/><path d="M14 18L25 41M29 12V41M43 18L33 41" stroke="#fff4d8" stroke-width="4"/>',
+    coin:'<circle cx="28" cy="29" r="22" fill="#e69d25"/><circle cx="28" cy="26" r="20" fill="#ffdc61"/><path d="M17 33Q15 16 39 15Q37 37 17 33L29 24" fill="#f4a323"/>',
+    fire:'<path d="M8 48L48 39M9 39L47 48" stroke-width="8"/><path d="M26 40Q4 35 18 15L22 22L31 3Q58 39 26 40Z" fill="#ff7439"/><path d="M27 37Q19 33 29 23Q39 35 27 37Z" fill="#ffe873"/>'
+  });
+  art.dinner=art.apple;art.shake=art.tree;art.rest='<path d="M35 5A22 22 0 1 0 51 37Q18 41 35 5Z" fill="#ffda59"/>';
+}
+
+function dayCard(job){
+  return {speaker:{west:'Rut',east:'Tage',host:'Borgmästaren'}[job.actor],lines:job.lines,inline:true};
+}
+// Work sites are chosen after the tents are pitched. The map, hints and
+// interaction radius all use these same positions.
+function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet}){
+  const at=m.field.at,centre=[-2.25,8.05],sites=[],holes=[],growing=[];
+  let dinner=false;
+  const garden=[];
+  const make=build=>craft(build);
+  const apple=make((add,oval,limb)=>{
+    oval(0,.14,0,.15,.15,.143,'#ed4b31','petal');
+    limb(v(0,.23,0),v(.036,.35,0),.02,.016);
+    oval(-.06,.31,0,.086,.029,.045,'#86c542','leaf');
+  });
+  const splash=make((add,oval)=>{
+    for(let i=0;i<8;i++)oval(.12*Math.sin(i*3),i*.063,.116*Math.cos(i),.04,.065,.04,'#80e1f3','glaze');
+  });
+  const float=make((add,oval)=>{
+    oval(0,0,0,.116,.14,.116,'#ff5532','petal');
+    oval(0,.06,0,.12,.036,.12,'#fff5ce','cloth');
+  });
+  const fish=make((add,oval)=>{
+    oval(0,0,0,.24,.135,.098,'#56bbbe','glaze');
+    oval(0,-.056,0,.198,.087,.09,'#ffecbb','glaze');
+    for(const side of [-1,1]){
+      oval(-.225,side*.052,0,.092,.058,.04,'#f98b56','petal',side*.52);
+      oval(.127,.026,side*.081,.027,.03,.021,'#343342','stone');
+    }
+  });
+  const ring=make(add=>add(new T.TorusGeometry(.36,.024,6,36).rotateX(-Math.PI/2),'#a2f9ef','glaze'));
+  const string=new T.Line(new T.BufferGeometry().setFromPoints([v(0,0,0),v(0,0,0)]),new T.LineBasicMaterial({color:0xfff9d7}));
+  string.frustumCulled=false;
+  scene.add(splash,float,string,fish);
+  fish.visible=splash.visible=float.visible=string.visible=false;
+  const sprout=make((add,oval,limb)=>{
+    limb(v(0,0,0),v(0,.58,0),.048,.025);
+    for(const s of [-1,1])oval(.125*s,.5+.055*s,0,.19,.1,.132,'#7cbe42','leaf');
+  });
+  const band=make(add=>add(cyl(.42,.443,.16,18).translate(0,.85,0),'#ffd647','cloth'));
+  const flower=make((add,oval,limb)=>{
+    for(const x of [-.23,0,.23]){
+      const h=x?.36:.52;
+      limb(v(x,0,0),v(x,h,0),.024,.018,'#5f983f','leaf');
+      oval(x+.07,h/2,0,.112,.04,.055,'#84b536','leaf');
+      for(let j=0;j<6;j++)oval(x+.10*Math.cos(j*1.047),h+.06*Math.sin(j*1.047),.077*Math.sin(j*1.047),.072,.062,.07,x?'#fff5cc':'#fd9388','petal');
+      oval(x,h+.035,.043,.075,.064,.073,'#ffd343','petal');
+    }
+  });
+  const shell=make((add,oval)=>{
+    for(let j=-3;j<=3;j++)oval(j*.056,.071,.016*j*j,.057,.091,.177,j%2?'#ffb79b':'#ffebc8','shell',-j*.16);
+  });
+  const earth=make((add,oval,limb)=>{
+    oval(0,.018,0,.46,.085,.38,'#b67b50','soil');
+    for(let j=0;j<5;j++)limb(v(0,.107,0),v(.27*Math.cos(j*2.51),.087,.24*Math.sin(j*2.51)),.026,.009,'#553824','soil');
+  });
+  const fossil=make((add,oval)=>{
+    oval(0,.19,0,.24,.21,.17,'#945637','stone');
+    for(let j=0;j<16;j++)oval(.01*j*Math.cos(j*.55),.19+.01*j*Math.sin(j*.55),.147,.038,.038,.036,'#ffe7b0','stone');
+  });
+  const tools={
+    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
+    can:make((add,oval,limb)=>{
+      add(cyl(.145,.16,.245,14).translate(0,-.224,0),'#37aa9a','metal');
+      add(new T.TorusGeometry(.117,.022,6,14).rotateY(1.57).translate(0,-.111,0),'#367878','metal');
+      limb(v(0,-.27,.09),v(0,-.12,.39),.057,.029,'#59bcb3','metal');
+      limb(v(0,-.12,.39),v(0,-.10,.44),.034,.062,'#ffc056','brass');
+    }),
+    rod:make((add,oval,limb)=>{
+      limb(v(0,-.52,0),v(0,1.14,0),.034,.012,'#d7a051','wood');
+      limb(v(0,-.52,0),v(0,-.19,0),.049,.049,'#824623','leather');
+      oval(0,-.15,0,.08,.08,.068,'#deb645','brass');
+    }),
+    seed:make((add,oval)=>oval(0,-.36,0,.088,.062,.062,'#b4743b','wood'))
+  };
+  Object.assign(gear,tools);
+  for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
+  const light=new T.PointLight(0xff943f,0,6);
+  light.position.set(centre[0],1.53,centre[1]);scene.add(light);
+  const logs=[];
+  for(let i=0;i<5;i++){
+    const log=make(add=>add(cyl(.09,.115,1.04,9).rotateZ(.97).translate(.15,.43,0),'#894928','wood'));
+    place(log,centre);log.rotation.y=1.257*i;log.visible=false;logs.push(log);
+  }
+  function hearth(lit){
+    place(fire,centre);fire.scale.setScalar(1.63);flame.visible=lit;
+    for(const log of logs)log.visible=lit;
+    light.intensity=lit?1.8:0;
+  }
+  function add(kind,pos,model,tool){
+    const n={kind,pos,model,tool,size:model.scale.x,errand:true};
+    sites.push(n);return n;
+  }
+  function clear(){
+    for(const s of sites)if(s.prop)scene.remove(s.prop);
+    sites.length=0;plan.dayMarks=[];
+  }
+  function free(x,z){
+    return !m.wall(x,z)&&blocks.every(([u,w,r])=>Math.hypot(u-x,w-z)>r+.87)&&
+      sites.every(s=>Math.hypot(x-s.pos[0],z-s.pos[1])>1.8);
+  }
+  function spot(x,z){
+    for(let i=0;i<180;i++){
+      const u=x+.46*Math.sqrt(i)*Math.cos(i*2.4),w=z+.46*Math.sqrt(i)*Math.sin(i*2.4);
+      if(free(u,w)&&plan.bank(u,w)>1&&plan.edge(u,w)<-5)return [u,w];
+    }
+    return [x,z];
+  }
+  function start(job){
+    clear();
+    if(job.id==='rest')return;
+    if(job.id!=='work')return;
+    const k=job.kind;
+    if(k==='fire'||k==='dinner'){
+      add(k,centre,fire);
+      if(k==='dinner')dinner=true;
+    }
+    if(k==='fish'||k==='shell'){
+      const beach=k==='shell';
+      for(const x of beach?[-13,-6,4,12]:[-11,1,11]){
+        // Find the southern bank by walking north from the meadow.
+        let z=beach?29:3;
+        if(beach){
+          while(z>18&&(plan.edge(x,z)>-2.48||!free(x,z)))z-=.1;
+        }else{
+          while(z> -14&&plan.bank(x,z)>.05)z-=.1;
+          const waterZ=z-.95;
+          z+=1.18;
+          while(z<4&&!free(x,z))z+=.1;
+          const pos=[x,z],model=place(ring.clone(),pos);
+          const n=add(k,pos,model,job.tool);
+          n.prop=model;model.position.set(x,m.sea+.042,waterZ);n.water=model.position;
+          plan.mow(...pos,1.35);
+          continue;
+        }
+        const pos=[x,z],model=place(shell.clone(),pos);
+        const n=add(k,pos,model,job.tool);
+        n.prop=model;
+      }
+    }
+    if(k==='apple'||k==='tree'){
+      const trees=m.trees.filter(t=>t.g.userData.campTree&&t.z>0&&Math.abs(t.x)<24&&!t.cut)
+        .sort((a,b)=>Math.hypot(a.x,a.z-9)-Math.hypot(b.x,b.z-9));
+      for(const tree of trees.slice(0,k==='apple'?5:2)){
+        const pos=[tree.x,tree.z],n=add(k==='apple'?'shake':'tree',pos,tree.g,job.tool);
+        n.tree=tree;n.prop=place((k==='apple'?apple:band).clone(),pos);
+        if(k==='apple'){n.prop.position.y+=1.49;n.prop.position.z+=.48;n.prop.scale.setScalar(1.25);}
+        plan.mow(...pos,1.57);
+      }
+    }
+    const coords={flower:[[3.3,6],[4.5,7.8],[3.1,9]],rock:[[-9,12],[12,14]],fossil:[[-7,10],[9,9]],seed:holes};
+    if(k==='flower')for(const bloom of garden.splice(0))scene.remove(bloom);
+    if(coords[k])for(const point of coords[k]){
+      const pos=k==='seed'?point:spot(...point);
+      const model=place(k==='rock'?stones():k==='flower'?flower.clone():earth.clone(),pos);
+      model.scale.setScalar(k==='rock'?3.2:k==='flower'?.59:1);
+      const n=add(k,pos,model,job.tool);n.prop=model;
+      plan.mow(...pos,1.15);
+    }
+    plan.dayMarks=sites.map(n=>n.pos);
+  }
+  function begin(n){
+    const durations={fire:4.7,dinner:5.6,shake:1.55,tree:2.35,flower:1.65,fossil:1.8,seed:1.75,rock:1.95,fish:6};
+    const b={id:'errand',time:0,n,duration:durations[n.kind]||.55,contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
+    if(n.kind==='fish')b.bite=1.3+Math.random()*1.5;
+    if(n.kind==='fossil'){b.find=place(fossil.clone(),n.pos);b.find.visible=false;}
+    if(n.kind==='dinner'){
+      b.meal=place(apple.clone(),[pip.position.x,pip.position.z]);
+      b.meal.position.y+=.96;b.meal.position.z+=.31;
+      pip.rotation.y=0;
+    }
+    return b;
+  }
+  function reel(b){
+    if(b.n.kind!=='fish'||b.caught)return;
+    if(b.time<b.bite){brookSound('fabric');return;}
+    b.caught=true;b.duration=b.time+.58;brookSound('lift');
+  }
+  function pose(b,u){
+    const n=b.n,k=n.kind,model=n.model;
+    if(!reduced&&PIP2.refs?.active&&arm){
+      if(k==='tree'||k==='rock'){
+        b.gather=n.tool;
+        strideGather(PIP2.refs,b,Math.min(1,u*2.45-(u>=.4082?1:0)),arm,gear[n.tool]);
+      }else if(k==='fish'||k==='flower'){
+        const tool=gear[n.tool],pour=k==='flower'?smooth(.06,.32,u)*(1-smooth(.68,.94,u)):0;
+        arm.bend(-.7,-1.23,-1.11);
+        strideGrip(arm,tool,-.7,-1.23,-1.11,k==='fish'?(b.caught?.32:1.04):.8*pour,0,0,k==='fish'?.36:0);
+      }else{
+        b.gesture=k==='fossil'?'dig':k==='seed'?'seed':k==='dinner'?'welcome':'cloth';
+        b.hit=b.time>b.impact;
+        strideWork(PIP2.refs,b,u,null,arm,k==='fossil'?gear.shovel:null);
+      }
+    }
+    if(k==='fish'){
+      const bite=b.time>=b.bite;
+      if(bite&&!b.signal){b.signal=true;brookSound('chirp');}
+      if(!b.caught&&b.time>b.bite+(wallet.goldRod?2.45:1.65)){b.time=0;b.signal=false;return false;}
+      float.visible=string.visible=true;
+      float.position.copy(n.water);float.position.y+=.085+Math.sin(b.time*(bite?25:6))*(bite?.13:.028);
+      if(b.caught){
+        const lift=smooth(b.duration-.58,b.duration,b.time);
+        float.position.lerp(pip.position,lift);
+        float.position.y+=1.17*lift+1.6*Math.sin(Math.PI*lift);
+        fish.visible=true;fish.position.copy(float.position);fish.position.y-=.17;
+        fish.rotation.z=.35*Math.sin(16*lift);
+      }
+      gear.rod.updateWorldMatrix(true,false);
+      const tip=gear.rod.localToWorld(v(0,1.14,0)),line=string.geometry.attributes.position;
+      line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
+    }
+    if(k==='fire'){
+      if(!fire.parent)hearth(false);
+      fire.scale.setScalar(1.63*smooth(0,.26,u));
+      logs.forEach((g,i)=>{g.visible=u>.24+.119*i;g.scale.setScalar(smooth(.23+.119*i,.35+.119*i,u));});
+      flame.visible=u>.87;light.intensity=1.8*smooth(.87,1,u);
+    }
+    if(k==='flower'){
+      splash.position.copy(model.position);splash.position.y+=.21+.18*(1-b.time*4%1);
+      splash.visible=u>.22&&u<.79;model.scale.setScalar(.59+.65*smooth(.29,.92,u));
+    }
+    if(k==='tree'||k==='rock'){
+      if(!reduced)model.rotation.z=.068*Math.sin(29*u)*(1-smooth(.65,.85,u));
+      if(k==='tree')model.rotation.z+=1.4*smooth(.67,1,u);
+      if(u>.82)model.scale.setScalar(n.size*(1-smooth(.82,1,u)));
+    }
+    if(k==='fossil'){
+      b.find.visible=u>.44;b.find.position.y=at(...n.pos)+.22+1.25*Math.sin(Math.PI*smooth(.44,1,u));
+    }
+    if(k==='shake'){
+      if(!reduced)model.rotation.z=.11*Math.sin(22*u)*(1-smooth(.54,.91,u));
+      const t=smooth(.41,.89,u);
+      n.prop.position.y=at(...n.pos)+1.49-1.46*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
+      n.prop.position.z=n.pos[1]+.48+.38*t;
+    }
+    if(k==='dinner'){
+      state.clock=(.57+.23*smooth(0,.87,u))*DAY;
+      b.meal.scale.setScalar(1-smooth(.29,.73,u));
+      b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
+    }
+    if(u<1||(k==='fish'&&!b.caught))return false;
+    if(k==='fish'){fish.visible=float.visible=string.visible=false;model.visible=false;}
+    if(k==='dinner'){scene.remove(b.meal);bag.apple-=3;dinner=false;}
+    if(k==='shake'){
+      n.pos=[n.prop.position.x,n.prop.position.z];n.model=n.prop;n.kind='apple';
+      plan.mow(...n.pos,.87);brookSound('lift');return true;
+    }
+    if(k==='tree'){
+      model.parent?.remove(model);model.visible=false;model.rotation.z=0;model.scale.setScalar(n.size);n.tree.cut=true;
+      const i=blocks.indexOf(n.tree.block);if(i>=0)blocks.splice(i,1);
+      holes.push(n.pos);growing.push(n.tree);
+    }
+    if(k==='fossil')scene.remove(b.find);
+    if(k==='seed'){
+      const tree=growing.find(t=>t.x===n.pos[0]&&t.z===n.pos[1]);
+      tree.shoot=place(sprout.clone(),n.pos);
+    }
+    if(k==='flower'){garden.push(model);n.prop=null;n.model.visible=true;}
+    if(n.prop)scene.remove(n.prop);
+    bag[k]=(bag[k]||0)+1;n.done=true;
+    plan.dayMarks=sites.filter(s=>!s.done).map(s=>s.pos);
+    brookSound('basket');return true;
+  }
+  function morning(){
+    for(const t of growing){
+      scene.remove(t.shoot);scene.add(t.g);t.g.visible=true;t.cut=false;blocks.push(t.block);
+    }
+    holes.length=growing.length=0;
+    state.clock=.26*DAY;light.intensity=0;flame.visible=false;
+  }
+  function tick(dt,t){
+    if(fire.parent&&flame.visible)light.intensity=1.9+.16*Math.sin(7*t);
+    if(!dinner)return;
+    for(const [key,dx] of [['west',-1.56],['east',1.56]]){
+      const actor=people[key],a=actor.position;
+      a.set(centre[0]+dx,.57,centre[1]-.48);
+      actor.rotation.y=-dx*.63;
+    }
+  }
+  return {start,begin,reel,pose,tick,morning,sites,hearth,get dinner(){return dinner;}};
+}
+// The shop lives in Pip's tent. Buying a decoration places it immediately.
+// Moving to an occupied spot swaps the two pieces without charging again.
+function islandMarket(craft,hud,bar,wallet,pack,canSleep,dawn){
+  const panel=document.createElement('div');
+  panel.className='tentRoom';panel.hidden=true;document.body.appendChild(panel);
+  const rack=document.createElement('div');panel.appendChild(rack);
+  let room,visit,selection;
+  const slots=[[1.24,-1.34],[1.37,-.25],[-1.28,1.52]];
+  const furniture=new Map();
+  const catalogue={
+    plant:['Blomkruka',8],stool:['Pall',12],light:['Golvlampa',16],goldRod:['Guldspö · längre napp',24]
+  };
+  function piece(k){
+    return craft((add,oval)=>{
+      const {bunch,board}=houseKit(add,oval);
+      if(k==='plant'){
+        add(cyl(.25,.17,.33,16).translate(0,.17,0),'#da6643','clay');
+        add(cyl(.27,.27,.07,16).translate(0,.31,0),'#ffda88','clay');
+        bunch(0,.34,0,5,.15);
+      }else if(k==='stool'){
+        for(const x of [-.18,.18])for(const z of [-.18,.18])board(x,.21,z,.078,.42,.078,'#86442a');
+        add(cyl(.34,.34,.1,18).translate(0,.42,0),'#cb8348','wood');
+        oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
+      }else{
+        add(cyl(.22,.25,.07,16).translate(0,.04,0),'#935434','wood');
+        add(cyl(.035,.05,1,10).translate(0,.55,0),'#c78c42','brass');
+        add(cyl(.19,.32,.39,18).translate(0,1.06,0),'#ffd877','cloth');
+      }
+    });
+  }
+  function button(parent,text,click){
+    const b=document.createElement('button');parent.appendChild(b);
+    b.innerHTML=text;b.onclick=click;return b;
+  }
+  function place(k,i){
+    const entry=furniture.get(k),[x,z]=slots[i];
+    entry.slot=i;entry.mesh.position.set(x,0,z);
+  }
+  function buy(k,i){
+    if(!visit||visit.phase!=='inside'||!catalogue[k])return;
+    if(!furniture.has(k)){
+      const price=catalogue[k][1];
+      if(wallet.coins<price||k==='goldRod'&&wallet.goldRod)return;
+      if(k==='goldRod')wallet.goldRod=true;
+      else{
+        const mesh=piece(k);room.room.add(mesh);room.obstacles.push(mesh.position);
+        furniture.set(k,{mesh,slot:slots.findIndex((_,j)=>![...furniture.values()].some(e=>e.slot===j))});
+      }
+      wallet.coins-=price;brookSound('basket');
+    }
+    if(k!=='goldRod'){
+      const old=furniture.get(k).slot;
+      if(!slots[i])i=old;
+      for(const [key,e] of furniture)if(e.slot===i)place(key,old);
+      place(k,i);
+    }
+    menu();
+  }
+  function menu(k){
+    selection=k;rack.innerHTML='';
+    if(!k)return;
+    const label=document.createElement('strong');rack.appendChild(label);
+    label.innerHTML=pack.icons.coin+wallet.coins+' · '+(k==='shop'?'Tältbutiken':'Välj plats');
+    if(k==='shop'){
+      for(const [key,[name,price]] of Object.entries(catalogue)){
+        const have=furniture.has(key),rod=key==='goldRod';
+        const b=button(rack,name+' · '+(have?'Flytta':rod&&wallet.goldRod?'Köpt':price+' mynt'),()=>rod?buy(key):menu(key));
+        b.disabled=rod&&wallet.goldRod||!have&&wallet.coins<price;
+      }
+    }else ['Vid väggen','Till höger','Vid sängen'].forEach((name,i)=>button(rack,name,()=>buy(k,i)));
+    button(rack,'Stäng',()=>menu());
+  }
+  const nav=document.createElement('div');panel.appendChild(nav);
+  const exit=button(nav,'Gå ut',()=>{
+    if(selection){menu();return;}
+    if(visit?.phase==='inside')leave();
+  });
+  button(nav,'Butik',()=>{if(visit?.phase==='inside')menu('shop');});
+  const bed=button(nav,'Sov',()=>{
+    if(!canSleep()||selection||visit?.phase!=='inside')return;
+    room.stop();visit.phase='settle';nav.hidden=true;
+  });
+  function enter(){
+    if(!room)room=brookBedroom(craft,1,false);
+    visit={phase:'inside',time:0};panel.hidden=nav.hidden=false;
+    hud.hidden=bar.hidden=true;bed.hidden=!canSleep();
+    for(const ev of ['pointerdown','pointermove','pointerup','pointercancel'])panel['on'+ev]=e=>{
+      if(!selection&&visit.phase==='inside'&&e.target===panel)room.touch(e);
+    };
+  }
+  function leave(){
+    room.stop();visit=null;panel.hidden=true;hud.hidden=bar.hidden=false;
+  }
+  function frame(dt){
+    if(visit.phase==='inside'&&!selection)room.move(dt);
+    if(visit.phase==='settle')visit.time+=dt;
+    room.draw(Math.min(1,visit.time/1.82),bed);
+    if(visit.time>2.42){leave();dawn();}
+    return true;
+  }
+  return {enter,frame,bed,exit,buy,furniture,get visit(){return visit;},key:(k,down)=>room.key(k,down)};
+}
 // One exchange per card. Objectives use the same inventory keys as the
 // actual handoff. Only authored copy and local illustrations go into the card.
 function morningDialogue(job,landing,bag){
@@ -27324,21 +27839,32 @@ function morningDialogue(job,landing,bag){
       ['Jag behöver '+count+' stenar.','Sedan kan jag tända elden.']};
 }
 
-function morningCard(button,card,art){
+function morningCard(button,card,art,names={}){
   const {speaker,lines,item,count,progress,reward,hint,friend}=card;
   const amount=progress==null?count:progress+'/'+count;
   button.className='dialogue';
   button.style.left=button.style.top='';
   button.setAttribute('lang','sv');
-  button.setAttribute('aria-label',[speaker,...lines,hint,'Fortsätt'].filter(Boolean).join(' '));
+  const token=/\[(?:(\d+) )?([a-z]+)\]/g;
+  const spoken=lines.map(line=>line.replace(token,(_,n,k)=>(n?n+' ':'')+(names[k]||k)));
+  button.setAttribute('aria-label',[speaker,...spoken,hint,'Fortsätt'].filter(Boolean).join(' '));
   // Reserve the final line breaks from the start. Only reveal ink as time
   // passes, so the speaker tag and task stay still even on narrow screens.
-  const text=line=>Array.from(line,c=>'<i>'+c+'</i>').join('');
+  const lettersFor=line=>Array.from(line,c=>'<i>'+c+'</i>').join('');
+  function text(line){
+    let out='',start=0;
+    for(const match of line.matchAll(token)){
+      const [,number,key]=match;
+      out+=lettersFor(line.slice(start,match.index))+'<i class="token">'+(number?'<b>'+number+'</b>':'')+art(key)+'</i>';
+      start=match.index+match[0].length;
+    }
+    return out+lettersFor(line.slice(start));
+  }
   button.innerHTML='<span class="speaker">'+speaker+'</span>'+
     lines.map(line=>'<span class="line">'+text(line)+'</span>').join('')+
-    '<span class="task"><span class="item">'+art(item)+'<b>'+amount+'</b></span>'+
+    (card.inline?'':'<span class="task"><span class="item">'+art(item)+'<b>'+amount+'</b></span>'+
     (reward?' → '+art(reward):'')+(friend?'<span aria-hidden="true">'+friend+'</span>':'')+
-    (hint?'<strong>'+text(hint)+'</strong>':'')+'</span><span class="next" aria-hidden="true">▾</span>';
+    (hint?'<strong>'+text(hint)+'</strong>':'')+'</span>')+'<span class="next" aria-hidden="true">▾</span>';
 
   const letters=button.querySelectorAll('i');
   let elapsed=0,index=0,beat=0;
@@ -27470,7 +27996,8 @@ function morningChart(plan,p,camp,job,pole=false){
 function morningGame(scene,m,blocks,control,bar){
   const plan=m.world.yard.study,p=pip.position,at=m.field.at;
   const {craft,wood,stones,v}=brookResourceKit(),steps=brookFootsteps();
-  const landing=plan.landing,story=landing?landingStory():morningStory(),bag={wood:0,stone:0};
+  const days=plan.days,wallet={day:1,coins:0};
+  const landing=plan.landing,story=days?islandDay(1):landing?landingStory():morningStory(),bag={wood:0,stone:0};
   const trade=story.find(job=>job.id==='trade');
   let talk=null,index=0,accepted=false,camp=null,colour=0,busy=null,held=false,hits=0;
   const stage=()=>story[index];
@@ -27615,7 +28142,7 @@ function morningGame(scene,m,blocks,control,bar){
     arm.g.rotation.z=-.31;
     arm.bend(upper,lower,lower+.12);
     const stick=active==='pole',can=active==='can';
-    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
+    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:active==='rod'?.62+bob:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
   }
   const owned=new Set();
   let active=null;
@@ -27755,18 +28282,29 @@ function morningGame(scene,m,blocks,control,bar){
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=true;
       }
       owned.delete('tent');active=owned.has('blade')?'blade':null;
-      index++;brookSound('morning');plan.walk(0,p,true);return;
+      advance();brookSound('morning');plan.walk(0,p,true);return;
     }
     const inCamp=(u,v)=>Math.abs(u-x)<1.17&&Math.abs(v-z)<1.04||Math.hypot(u-camp.fire[0],v-camp.fire[1])<.64;
     m.clearTurf?.(inCamp);
     plan.clearPlants(inCamp);
     finish({n:{pos:camp.pos}});
   }
+  function door(){
+    const home=plan.homes[0];
+    return home&&{door:true,kind:'rest',pos:[home.pos[0],home.pos[1]+1.72]};
+  }
+  function advance(){
+    index++;
+    errands?.start(stage());
+    if(days&&stage().kind==='fire')state.clock=.55*DAY;
+  }
   function targets(){
     const job=stage();
     if(!job)return [];
     if(job.actor)return [{kind:job.actor,pos:plan[job.actor]}];
     switch(job.id){
+      case 'rest':return [door()];
+      case 'work':return job.kind==='supplies'?drops.filter(d=>!d.taken&&bag[d.kind]<job.cost[d.kind]):errands.sites.filter(n=>!n.done);
       case 'pitch':return [];
       case 'light':return [{pos:camp.fire,kind:'fire'}];
       case 'fell':return [{pos:plan.gate,kind:'axe'}];
@@ -27778,7 +28316,10 @@ function morningGame(scene,m,blocks,control,bar){
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
     if(landing){
-      if(list[0]&&distance(list[0].pos)<=1.65)return list[0];
+      const near=list.find(n=>!n.g&&distance(n.pos)<=1.65);
+      if(near)return near;
+      const home=days&&door();
+      if(home&&distance(home.pos)<1.17&&stage().id!=='pitch')return home;
       const drop=drops.find(d=>d.g.visible&&distance(d.pos)<1.23);
       if(drop)return drop;
       if(!owned.has('blade')||p.y<.46)return null;
@@ -27839,6 +28380,7 @@ function morningGame(scene,m,blocks,control,bar){
     brookSound(job.reward||!stage()?'morning':'lift');
   }
   function hold(down){
+    if(down&&busy?.n?.kind==='fish'){errands.reel(busy);return;}
     held=down;
     if(plan.lineup||!down||busy||reviewing)return;
     if(state.sound&&window.navigator?.userActivation?.isActive)Snd.init();
@@ -27852,10 +28394,15 @@ function morningGame(scene,m,blocks,control,bar){
       bubble.dataset.card='';
       talk=null;
       if(landing){
-        if(job.reward){
+        if(job.pay){
+          wallet.coins+=job.pay;wallet.paid=job.pay;wallet.flash=2.2;
+          brookSound('basket');
+        }
+        for(const [k,count] of Object.entries(job.take||{}))bag[k]-=count;
+        if(job.reward&&!owned.has(job.reward)){
           busy={id:'receive',item:job.reward,yaw:pip.rotation.y,time:0,duration:reduced?.85:1.87};
           brookSound('morning');
-        }else {index++;brookSound('chirp');}
+        }else {advance();brookSound('chirp');}
         return;
       }
       if(job===trade){
@@ -27867,7 +28414,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const n=localAction(targets());
     if(!n)return;
-    const required=n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
+    const required=n.tool?n.tool:n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
     if(required&&active!==required){openPack(required);return;}
     if(n.kind==='vault'){
       busy={id:'vault',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:1.35};return;
@@ -27875,6 +28422,8 @@ function morningGame(scene,m,blocks,control,bar){
     const d=distance(n.pos);
     const [x,z]=n.pos;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
+    if(n.door){market.enter();return;}
+    if(n.errand){busy=errands.begin(n);return;}
     if(n.kind==='blade'){
       busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54,
         sweep:plan.beginSweep(x,z,pip.rotation.y)};return;
@@ -27898,6 +28447,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function animate(dt){
     const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
+    if(id==='errand'){if(errands.pose(b,u))busy=null;return;}
     if(id==='vault'){vault(b,u);return;}
     if(id==='receive'){
       const raise=landingPose(b,u);
@@ -27910,7 +28460,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       if(u===1){
         owned.add(b.item);active=b.item;
-        index++;quiet=.35;busy=null;
+        advance();quiet=.35;busy=null;
       }
       return;
     }
@@ -28039,10 +28589,17 @@ function morningGame(scene,m,blocks,control,bar){
     </svg>`;
   }
   const tentSlot=hudButton('Placera tält',tentIcon(0),'tentSlot',beginPlacement);
-  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing);
+  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days);
+  const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet}):null;
+  const market=days?islandMarket(craft,hud,bar,wallet,pack,()=>stage().id==='rest',()=>{
+    errands.morning();
+    story.splice(0,story.length,...islandDay(++wallet.day));
+    index=0;errands.start(stage());brookSound('morning');
+  }):null;
+  if(days)timeHold=true;
   function closePack(){pockets=false;pack.hide();}
   function openPack(needed){
-    if(preview||reviewing||talk||chartOpen||!index)return;
+    if(preview||reviewing||talk||chartOpen||(!index&&wallet.day===1))return;
     pockets=true;approaching=null;held=false;
     pack.show(owned,active,bag,colour,needed);
     brookSound('fabric');
@@ -28117,7 +28674,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function packDraw(job){
     projectThoughts();
-    const hidden=reviewing||!!talk||!!busy||chartOpen||index===0;
+    const hidden=reviewing||!!talk||!!busy||chartOpen||(index===0&&wallet.day===1);
     backpack.hidden=hidden||preview||pockets;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -28151,10 +28708,10 @@ function morningGame(scene,m,blocks,control,bar){
       if(chartOpen)chart.onclick();
       else if(preview)cancelPlacement();
       else closePack();
-    }else if(!talk&&!busy&&!chartOpen&&index>0){
+    }else if(!talk&&!busy&&!chartOpen&&(index>0||wallet.day>1)){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
-      if(/^[1-6]$/.test(k))selectItem(pack.tools[Number(k)-1]);
+      if(/^[1-8]$/.test(k))selectItem(pack.tools[Number(k)-1]);
       if(k==='enter'&&preview)confirmPlacement();
     }
   }
@@ -28171,17 +28728,19 @@ function morningGame(scene,m,blocks,control,bar){
       prize.style.left=(1+point.x)*innerWidth/2+'px';
       prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
       if(prize.dataset.item!==busy.item){
-        prize.dataset.item=busy.item;prize.innerHTML=pack.icons.blade;
+        prize.dataset.item=busy.item;prize.innerHTML=pack.icons[busy.item];
       }
     }
     packDraw(job);
     action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen||busy?.id==='receive';
-    const icon=n?pack.icons[n.kind]||icons[n.kind]:'';
+    const fishing=busy?.n?.kind==='fish';
+    const icon=fishing?(busy.caught?pack.icons.fish:busy.signal?'<small>Napp!</small>':'…'):n?pack.icons[n.kind]||icons[n.kind]:'';
     if(action.dataset.icon!==icon){
+      action.classList.toggle('bite',!!(fishing&&busy.signal&&!busy.caught));
       action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
     }
     action.style.setProperty('--done',(busy?busy.time/busy.duration:0)*360+'deg');
-    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+bag[k]+'/'+count).join(' ');
+    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+(bag[k]||0)+'/'+count).join(' ');
     const request=job?.id==='light'?job:accepted?trade:null;
     const crossing=!landing&&distance(plan.landings[0])<2.1&&!busy&&hits<3;
     memory.hidden=reviewing||preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
@@ -28190,15 +28749,25 @@ function morningGame(scene,m,blocks,control,bar){
       if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
       memory.setAttribute('aria-label',crossing?'Hugg en stav för att korsa floden':request===trade?'Grenar till snickaren':'Stenar till eldstaden');
     }
+    if(days){
+      memory.className='request daily';
+      memory.hidden=reviewing||preview||pockets||!!talk||chartOpen;
+      const status=job.id==='work'?cost(job)+'<small>'+job.tip+'</small>':job.id==='rest'?job.tip:'';
+      const earned=wallet.flash>0?'<b> +'+wallet.paid+'</b>':'';
+      const label='Dag '+wallet.day+' · '+pack.icons.coin+wallet.coins+earned+(status?'<br>'+status:'');
+      if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
+      if(job.kind==='supplies'||job.id==='rest')plan.dayMarks=targets().map(n=>n.pos);
+    }
     // A small invitation belongs to the speaker. Only a deliberate tap
     // opens the full exchange. Never point to a particular collectible.
     const actor=job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
     bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6));
+    const goal=days&&!actor?targets().sort((a,b)=>distance(a.pos)-distance(b.pos))[0]?.pos:pos;
     if(guide){
       guide.hidden=true;
-      if(actor&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
-        const dx=pos[0]-p.x,dz=pos[1]-p.z;
+      if(goal&&(actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
+        const dx=goal[0]-p.x,dz=goal[1]-p.z;
         // Leave the first approach to the canopy visible across the meadow.
         if(index>0||dz>=0||Math.abs(dx)>4){
           const k=Math.max(Math.abs(dx)/Math.max(1,innerWidth/2-36),Math.abs(dz)/Math.max(1,innerHeight/2-106));
@@ -28209,7 +28778,7 @@ function morningGame(scene,m,blocks,control,bar){
             guide.style.setProperty('--direction',Math.atan2(dz,dx)+'rad');
             if(guide.dataset.actor!==actor){
               guide.dataset.actor=actor;
-              guide.textContent=actor==='host'?'⭐':actor==='west'?'🐰':'🦆';
+              guide.textContent=!actor?'✦':actor==='host'?'⭐':actor==='west'?'🐰':'🦆';
             }
           }
         }
@@ -28219,8 +28788,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(talk){
       if(bubble.dataset.card!=='talk'){
         bubble.dataset.card='talk';
-        talk.writer=morningCard(bubble,morningDialogue(talk.job,landing,bag),
-          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item]);
+        talk.writer=morningCard(bubble,days?dayCard(talk.job):morningDialogue(talk.job,landing,bag),
+          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item],pack.names);
       }
       return;
     }
@@ -28277,6 +28846,9 @@ function morningGame(scene,m,blocks,control,bar){
     carry(t,moving);
     if(reviewing)ponder(dt);
     if(busy)animate(dt);
+    if(wallet.flash>0)wallet.flash-=dt;
+    errands?.tick(dt,t);
+    if(days&&stage().id==='work'&&ready(stage()))advance();
   }
   function dismissMap(){
     if(!chartOpen)return false;
@@ -28295,13 +28867,14 @@ function morningGame(scene,m,blocks,control,bar){
     cam.lookAt(0,p.y+.73,p.z);
   }
   const camera=morningCamera(p);
-  return {frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
+  return {get visit(){return market?.visit;},bed:market?.bed,exit:market?.exit,roomKey:market?.key,roomFrame:market?.frame,
+    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
   },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
-    get morning(){return {plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
+    get morning(){return {wallet,errands,market,stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }
 // Leon's one-island MVP. A region is 4 × 4 areas, each three grid squares.
 // Keep the ford, the village and the rest of the island open from day one.
@@ -29007,13 +29580,17 @@ function brookBedroom(craft,level,coast){
   }
   const target=new T.Vector3(.82,0,1.35),pos=target.clone(),keys=new Set();
   const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
-  const steps=[];
+  const obstacles=[],steps=[],copies=new Map();
   function pair(a,b){
+    copies.set(a,b);
     const l=limbs.find(v=>v.g===a);
     if(l)steps.push({g:b,amp:l.s*(l.arm?.45:.6)});
     a.children.forEach((v,i)=>pair(v,b.children[i]));
   }
   pair(pip,avatar);
+  for(const [a,b] of copies)if(a.isSkinnedMesh){
+    b.bind(new T.Skeleton(a.skeleton.bones.map(bone=>copies.get(bone)),a.skeleton.boneInverses),a.bindMatrix);
+  }
   let pointer=null,heading=Math.PI,stride=0,bounce=0;
   function stop(){pointer=null;keys.clear();target.copy(pos);}
   function roomKey(k,down){if(down)keys.add(k);else keys.delete(k);}
@@ -29036,7 +29613,7 @@ function brookBedroom(craft,level,coast){
     }else if(e.type==='pointercancel'||e.type==='lostpointercapture')stop();
   }
   function free(x,z){
-    return Math.abs(x)<w-(tent?.58:.32) && Math.abs(z)<1.76 &&
+    return obstacles.every(p=>Math.hypot(x-p.x,z-p.z)>.46) && Math.abs(x)<w-(tent?.58:.32) && Math.abs(z)<1.76 &&
       !(x> -2.03 && x<-.1 && z<1.06) && !(x>-.5&&x<.73&&z<-.65) &&
       !(level>=5&&!coast&&x>.55&&z<-.72) &&
       !((level>1||coast)&&Math.hypot(x-w+.56,z)<.54);
@@ -29079,7 +29656,7 @@ function brookBedroom(craft,level,coast){
     const bed=new T.Vector3(-1.06,1.05,-.36).project(camera);
     hint.style.left=(bed.x+1)*50+'%';hint.style.top=(1-bed.y)*50+'%';
   }
-  return {draw,dispose,move,key:roomKey,touch,near,stop};
+  return {room,obstacles,draw,dispose,move,key:roomKey,touch,near,stop};
 }
 // Half extents include rails and eaves. Keep the centre lane clear for the cart.
 function brookProjects(){
@@ -34933,7 +35510,7 @@ function terrainLab(asset) {
     const k=e.key.toLowerCase();
     const menuOpen=yard?.inventoryOpen||yard?.choosing;
     const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
-    if(yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-6]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-8]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
       if(menuOpen||yard.inventoryOpen)held.clear();
       e.preventDefault();e.stopImmediatePropagation();return;

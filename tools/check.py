@@ -39,6 +39,7 @@ for test in ('island-finishes', 'stone', 'island-coverage'):
 # Independent Node VMs. Bound concurrency to keep geometry memory predictable.
 cases = [('ultra', 'brook', 'full', 'mill', 'yard')]
 cases += [(q, 'brook', 'full', 'mill', 'opening', preset) for q, preset in [('low','green'), ('full','cove'), ('ultra','cove'), ('low','landing'), ('ultra','landing')]]
+cases += [(q, 'brook', 'full', 'mill', 'opening', 'landing', 'days') for q in ('low','ultra')]
 cases += [(q, scene) for scene in ('bridge', 'falls', 'valley') for q in ('low', 'full', 'ultra')]
 cases += [('ultra', 'river', crossing, width)
           for crossing in ('mixed', 'ford', 'bridge', 'deep') for width in ('normal', 'wide')]

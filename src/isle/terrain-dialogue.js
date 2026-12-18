@@ -31,21 +31,32 @@ function morningDialogue(job,landing,bag){
       ['Jag behöver '+count+' stenar.','Sedan kan jag tända elden.']};
 }
 
-function morningCard(button,card,art){
+function morningCard(button,card,art,names={}){
   const {speaker,lines,item,count,progress,reward,hint,friend}=card;
   const amount=progress==null?count:progress+'/'+count;
   button.className='dialogue';
   button.style.left=button.style.top='';
   button.setAttribute('lang','sv');
-  button.setAttribute('aria-label',[speaker,...lines,hint,'Fortsätt'].filter(Boolean).join(' '));
+  const token=/\[(?:(\d+) )?([a-z]+)\]/g;
+  const spoken=lines.map(line=>line.replace(token,(_,n,k)=>(n?n+' ':'')+(names[k]||k)));
+  button.setAttribute('aria-label',[speaker,...spoken,hint,'Fortsätt'].filter(Boolean).join(' '));
   // Reserve the final line breaks from the start. Only reveal ink as time
   // passes, so the speaker tag and task stay still even on narrow screens.
-  const text=line=>Array.from(line,c=>'<i>'+c+'</i>').join('');
+  const lettersFor=line=>Array.from(line,c=>'<i>'+c+'</i>').join('');
+  function text(line){
+    let out='',start=0;
+    for(const match of line.matchAll(token)){
+      const [,number,key]=match;
+      out+=lettersFor(line.slice(start,match.index))+'<i class="token">'+(number?'<b>'+number+'</b>':'')+art(key)+'</i>';
+      start=match.index+match[0].length;
+    }
+    return out+lettersFor(line.slice(start));
+  }
   button.innerHTML='<span class="speaker">'+speaker+'</span>'+
     lines.map(line=>'<span class="line">'+text(line)+'</span>').join('')+
-    '<span class="task"><span class="item">'+art(item)+'<b>'+amount+'</b></span>'+
+    (card.inline?'':'<span class="task"><span class="item">'+art(item)+'<b>'+amount+'</b></span>'+
     (reward?' → '+art(reward):'')+(friend?'<span aria-hidden="true">'+friend+'</span>':'')+
-    (hint?'<strong>'+text(hint)+'</strong>':'')+'</span><span class="next" aria-hidden="true">▾</span>';
+    (hint?'<strong>'+text(hint)+'</strong>':'')+'</span>')+'<span class="next" aria-hidden="true">▾</span>';
 
   const letters=button.querySelectorAll('i');
   let elapsed=0,index=0,beat=0;

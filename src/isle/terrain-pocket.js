@@ -1,8 +1,8 @@
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
-function morningPocket(hud,button,tentIcon,choose,close,landing=false){
-  const tools=landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
-  const keys=[...tools,'wood','stone'];
+function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
+  const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
+  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell']:[])];
   const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
@@ -15,6 +15,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false){
     wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
     stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
   };
+  if(days)islandDayArt(art,names);
   const icons={};
   for(const k in art)icons[k]='<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+art[k]+'</svg>';
   const shade=document.createElement('div');shade.className='pocketShade';shade.hidden=true;hud.appendChild(shade);
@@ -30,7 +31,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false){
     cells[cursor].classList.remove('pocketCursor');
     cursor=i;cells[i].classList.add('pocketCursor');
   }
-  const slots=Array.from({length:12},(_,i)=>{
+  if(days)panel.classList.add('dayPack');
+  const slots=Array.from({length:days?18:12},(_,i)=>{
     const k=keys[i],slot=document.createElement('div');grid.appendChild(slot);
     slot.className='pocketCell';cells.push(slot);
     if(!k)return null;
