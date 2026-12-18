@@ -926,7 +926,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218082105">
+<meta name="app-ver" content="20261218122419">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -9637,11 +9637,11 @@ function fxRender(dt) {
   dynStep(dt); fxLight(dt); fxSharp(fxUse('sharp')); fxWorld(dt);
   fxCompose(sc,sun,camFocus);
 }
-function fxCompose(sc,sun,camFocus) {
+function fxCompose(sc,sun,camFocus,drawScene) {
   renderer.info.autoReset = false; renderer.info.reset();
   const post = fxUse('rays') || fxUse('bloom') || fxUse('grade');
-  if (!post) { renderer.setRenderTarget(null); renderer.render(sc, cam); return; }
-  fxTargets(); renderer.setRenderTarget(fxMain); renderer.render(sc, cam);
+  if (!post) { renderer.setRenderTarget(null); if(drawScene) drawScene(); else renderer.render(sc, cam); return; }
+  fxTargets(); renderer.setRenderTarget(fxMain); if(drawScene) drawScene(); else renderer.render(sc, cam);
   const k = FX.k, rays = fxUse('rays') && k.sun > 0.02, bloom = fxUse('bloom'), qw = fxA.width, qh = fxA.height;
   if (rays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
   if (rays) { fxSource(sun,camFocus); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
@@ -23115,7 +23115,7 @@ function terrainSight(scene,field){
       `);
       sh.fragmentShader=header+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
-        float cutDist=min(vBlock.x-.56-.48*abs(vBlock.z),vBlock.y-.29-.23*vBlock.x);
+        float cutDist=${field?'min(vBlock.x-.56-.48*abs(vBlock.z),vBlock.y-.29-.23*vBlock.x)':'min(vBlock.x+.12,vBlock.y-.08)'};
         if(uSight.w>0. && cutDist>0.) discard;
       `).replace('#include <dithering_fragment>',`
         #include <dithering_fragment>
@@ -23135,7 +23135,7 @@ function terrainSight(scene,field){
     if(!o.isMesh) return;
     o.material=Array.isArray(o.material)?o.material.map(attach):attach(o.material);
   }
-  scene.traverse(include);
+  if(field)scene.traverse(include);
 
   const crop=new T.PerspectiveCamera(),centre=new T.Vector3(),size=new T.Vector2();
   const windowNdc=new T.Vector4(),mix={value:0};
@@ -23200,12 +23200,12 @@ function terrainSight(scene,field){
     if(blocked(p,eye,.85)) return 1;
     return blocked(p,eye,.21) ? .55 : 0;
   }
-  function update(p,dx,dz,enabled,dt){
+  function update(p,dx,dz,enabled,dt,blockedView){
     origin.value.set(p.x,p.y,p.z,0);
     axis.value.set(dx,dz);
     if(!enabled){mix.value=0;return;}
     // Only reveal what the raised camera still cannot see.
-    const amount=obstruction(p,cam.position) ? .96 : 0;
+    const amount=(blockedView ?? obstruction(p,cam.position)) ? .96 : 0;
     mix.value+=(amount-mix.value)*(reduced?1:1-Math.exp(-dt*(amount>mix.value?24:11)));
     if(mix.value<.003 && amount===0) mix.value=0;
   }
@@ -23214,7 +23214,8 @@ function terrainSight(scene,field){
     if(!mix.value) return;
     const o=origin.value;
     centre.set(o.x,o.y+.66,o.z).project(cam);
-    const w=1.18/cam.aspect,h=.84;
+    // A ridge hides a trail. A roof only needs a small opening around Pip.
+    const width=field?1.18:.25,w=width/cam.aspect,h=field?.84:.29;
     windowNdc.set(centre.x,centre.y,w,h);
     // Crop projection only. Never change the walking camera or its lens.
     crop.position.copy(cam.position);crop.quaternion.copy(cam.quaternion);
@@ -23224,9 +23225,10 @@ function terrainSight(scene,field){
     if(!target){
       renderer.getDrawingBufferSize(size);
       const n=Math.min(gfxLow?384:gfxLv===2?1024:768,Math.max(256,size.y||512));
-      target=new T.WebGLRenderTarget(Math.ceil(n*1.18),Math.ceil(n*h));
+      target=new T.WebGLRenderTarget(Math.ceil(n*width),Math.ceil(n*h));
       texture.value=target.texture;
     }
+    const destination=renderer.getRenderTarget();
     const bg=scene.background,alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
     const shadows=renderer.shadowMap.autoUpdate;
     try{
@@ -23234,24 +23236,93 @@ function terrainSight(scene,field){
       scene.background=null;renderer.setClearAlpha(0);
       renderer.setRenderTarget(target);o.w=1;
       renderer.render(scene,crop);
-      renderer.setRenderTarget(null);renderer.autoClear=false;
+      renderer.setRenderTarget(destination);renderer.autoClear=false;
       renderer.render(overlay,screen);
     }finally{
       o.w=0;scene.background=bg;renderer.setClearAlpha(alpha);
       renderer.autoClear=auto;renderer.shadowMap.autoUpdate=shadows;
-      renderer.setRenderTarget(null);
+      renderer.setRenderTarget(destination);
     }
   }
   // Match the composited view when selecting ground through a ridge.
   function obscures(v){
     const o=origin.value,a=axis.value,d=(v.x-o.x)*a.x+(v.z-o.z)*a.y;
     const side=Math.abs((v.z-o.z)*a.x-(v.x-o.x)*a.y);
-    if(!mix.value || d<=.56+.48*side || v.y-o.y<=.29+.23*d) return false;
+    if(!mix.value || (field ? d<=.56+.48*side || v.y-o.y<=.29+.23*d : d<=-.12 || v.y-o.y<=.08)) return false;
     centre.copy(v).project(cam);
     const x=(centre.x-windowNdc.x)/windowNdc.z,y=(centre.y-windowNdc.y)/windowNdc.w;
     return mix.value*(1-smooth(.12,.98,.65*(x*x+y*y)+.35*(x**4+y**4)))>.5;
   }
   return {include,cliff,obstruction,update,obscures,weather,draw,mix};
+}
+// North-facing walking camera. Bake the roof surface once, independently of
+// lighting, collision circles and LOD changes. Translation stays live.
+function buildingView(scene){
+  const reveal=terrainSight(scene,null),buildings=[],step=.125;
+  function profile(root,shape){
+    root.updateWorldMatrix(true,true);
+    const origin=root.position,columns=new Map(),a=new T.Vector3(),b=new T.Vector3();
+    function edge(i,j,pos,matrix){
+      a.fromBufferAttribute(pos,i).applyMatrix4(matrix).sub(origin);
+      b.fromBufferAttribute(pos,j).applyMatrix4(matrix).sub(origin);
+      const n=Math.max(1,Math.ceil(Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/step));
+      for(let k=0;k<=n;k++){
+        const t=k/n,x=Math.round((a.x+(b.x-a.x)*t)/step),z=Math.round((a.z+(b.z-a.z)*t)/step);
+        const y=a.y+(b.y-a.y)*t;
+        if(!columns.has(x))columns.set(x,new Map());
+        const row=columns.get(x);
+        if(!row.has(z)||row.get(z)<y)row.set(z,y);
+      }
+    }
+    // A triangle's steepest sightline at a given X lies on an edge.
+    shape.traverse(o=>{
+      if(!o.isMesh)return;
+      const {index,attributes}=o.geometry,pos=attributes.position;
+      for(let i=0;i<(index||pos).count;i+=3){
+        const u=index?index.getX(i):i,v=index?index.getX(i+1):i+1,w=index?index.getX(i+2):i+2;
+        edge(u,v,pos,o.matrixWorld);edge(v,w,pos,o.matrixWorld);edge(w,u,pos,o.matrixWorld);
+      }
+    });
+    return columns;
+  }
+  function add(root,shape=root){
+    root.traverse(reveal.include);
+    buildings.push({root,shape,columns:profile(root,shape),rotation:root.quaternion.clone(),scale:root.scale.clone()});
+  }
+  // Sample a narrow band around Pip. The extra shoulder margin eases the
+  // camera in at corners, without lifting anywhere along a clear side wall.
+  function lift(p,eye,pitch,margin=.32){
+    const far=eye.z-p.z;
+    if(far<=0)return 0;
+    const drift=(eye.x-p.x)/far,base=p.y+.32,slope=(eye.y-base)/far;
+    let need=0;
+    for(const entry of buildings){
+      const {root,shape,rotation,scale}=entry;
+      if(!root.visible||root.parent!==scene)continue;
+      if(!rotation.equals(root.quaternion)||!scale.equals(root.scale)){
+        entry.columns=profile(root,shape);rotation.copy(root.quaternion);scale.copy(root.scale);
+      }
+      const dx=p.x-root.position.x,dz=root.position.z-p.z;
+      const end=eye.x-root.position.x;
+      for(let i=Math.ceil((Math.min(dx,end)-margin)/step);i*step<=Math.max(dx,end)+margin;i++){
+        const row=entry.columns.get(i);
+        if(!row)continue;
+        for(const [z,y] of row){
+          const d=dz+z*step;
+          if(d<=.03||d>=far)continue;
+          const h=root.position.y+y-base;
+          if(h<=slope*d)continue;
+          const side=Math.abs(i*step-dx-drift*d);
+          if(side>=margin)continue;
+          // Stop at 72 degrees. Use the cutaway for overhanging eaves.
+          const angle=Math.min(1.26,Math.atan2(h+.32,d));
+          need=Math.max(need,(angle-pitch)*(1-smooth(.16,margin,side)));
+        }
+      }
+    }
+    return need;
+  }
+  return {add,lift,reveal};
 }
 // One set of landmarks, three ways to specify where Pip can travel.
 // The logical levels are relative to the starting meadow. Sea is below it.
@@ -25241,22 +25312,7 @@ function terrainBrook(scale,expanded=false){
       tree.scale.setScalar(1.05+.6*hash(x,z));place(tree,x,z,.49);
     }
   }
-  // With the north-facing camera a cottage downhill can fill the whole
-  // portrait view. Ease up before its eaves cross the walking line.
-  const roofs=mill?[...lots,mill]:[];
-  function roofLift(p){
-    let lift=0;
-    for(const roof of roofs){
-      const dz=roof.z-p.z,dx=Math.abs(roof.x-p.x);
-      if(dz<0 || dz>11 || dx>5) continue;
-      const width=roof===mill?1.65:roof===lots[0]?3.45:2.7;
-      const side=1-smooth(width-.25,width+1.55,dx);
-      const near=smooth(.2,1.8,dz)*(1-smooth(3.2,roof===mill?11:9,dz));
-      lift=Math.max(lift,near*side);
-    }
-    return lift;
-  }
-  return {roofLift,mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+  return {mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
 }
 
 // Use the actual door, eaves and counter as rulers against Pip.
@@ -25270,13 +25326,14 @@ function brookHomes(b,scene,m,blocks,asset,sight){
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     if(sight) model.root.traverse(sight.include);
+    m.buildings.add(model.root,model.distant);
     const walls=villageWalls(h,model,scale,m,shop,false).walls;
     blocks.push(...walls);
     if(!shop)b.neighbours.push({h,model,walls});
     return model;
   });
   const amber=new T.Color('#ff9f3c');
-  const sails=b.mill && brookMill(b.mill,scene,at,blocks,sight);
+  const sails=b.mill && brookMill(b.mill,scene,at,blocks,sight,m.buildings);
   return function(night,p,wide,dt){
     if(sails) sails.rotation.z-=dt*.34;
     for(const h of models){
@@ -25297,7 +25354,7 @@ function brookHomes(b,scene,m,blocks,asset,sight){
 
 // Ridge mill for the two-bank study. Only the cloth sails and their spars
 // rotate. Keep the hub high enough for Pip to pass under the sweep.
-function brookMill({x,z},scene,at,blocks,sight){
+function brookMill({x,z},scene,at,blocks,sight,buildings){
   const root=new T.Group(),sails=new T.Group(),wall=[],arms=[];
   root.position.set(x,at(x,z),z);root.rotation.y=.16;scene.add(root);
   blocks.push([x,z,1.56]);
@@ -25337,8 +25394,9 @@ function brookMill({x,z},scene,at,blocks,sight){
     slat(.35,2.95,.64,.19,.004,tile,'cloth');
   }
   add(arms,new T.CylinderGeometry(.22,.26,.38,12).rotateX(Math.PI/2),'#db923f','brass');
-  islandMix(wall,'wood',root);islandMix(arms,'wood',sails);
+  const tower=islandMix(wall,'wood',root);islandMix(arms,'wood',sails);
   if(sight) root.traverse(sight.include);
+  buildings.add(root,tower);
   return sails;
 }
 // Brook swimming study. Shore distance is shared by movement, the visible
@@ -25737,8 +25795,7 @@ function harbourIsland(params,scale){
   const clear=[...sites,...fires,host,smith,gate,chest,...landings,...wood,...stone];
   const plan={opening,paths,spawn,host,smith,gate,chest,sites,fires,landings,signs,mill,
     lane,wood,stone,trees,bank,edge,bare:(x,z)=>inside(x,z)||clear.some(([u,v])=>Math.hypot(x-u,z-v)<.84)};
-  const brook={lots,scale,mill,inside,starts:{home:spawn},links:paths,main:lane,lane,
-    roofLift:p=>Math.max(0,...lots.map(h=>p.z<h.z?0:1-smooth(2,7,Math.hypot(h.x-p.x,h.z-p.z))))};
+  const brook={lots,scale,mill,inside,starts:{home:spawn},links:paths,main:lane,lane};
   return {harbour:true,brook,yard:{study:plan,spawn,previous:false},mid:0,span:36,lo:-36,hi:36,
     large:true,bank,edge,path,shore:(x,z)=>smooth(-5,-3,edge(x,z)),surface:()=>-.26,shallows:()=>0};
 }
@@ -26060,7 +26117,7 @@ function morningGame(scene,m,blocks,control,bar){
     const inCamp=(u,v)=>Math.abs(u-x)<1.17&&Math.abs(v-z)<1.04||Math.hypot(u-camp.fire[0],v-camp.fire[1])<.64;
     m.clearTurf?.(inCamp);
     plan.clearPlants(inCamp);
-    place(camps[colour],camp.pos);camps[colour].visible=false;
+    camps[colour].name='Pitched tent';place(camps[colour],camp.pos);camps[colour].visible=false;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     busy={id:'pitch',n:{pos:camp.pos,kind:'tent'},time:0,duration:5.4,distance:distance(camp.pos),
       gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
@@ -26100,7 +26157,7 @@ function morningGame(scene,m,blocks,control,bar){
       for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
     }
     switch(job.id){
-      case 'pitch':blocks.push([...n.pos,.91]);place(fire,camp.fire,.42);flame.visible=false;break;
+      case 'pitch':m.buildings.add(camps[colour]);blocks.push([...n.pos,.91]);place(fire,camp.fire,.42);flame.visible=false;break;
       case 'light':flame.visible=true;break;
       case 'fell':
         if(++hits<3)return;
@@ -26447,6 +26504,7 @@ function brookYard(scene,m,blocks,control,bar,home){
     return place(t,...plan.tent);
   }
   const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire,.52);
+  for(const t of tents)m.buildings.add(t);
   blocks.push([...plan.tent,1.04]);propFire(fire);
   const flames=[];
   for(let i=0;i<3;i++){
@@ -28961,6 +29019,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     furnishTent(t,craft,big);return place(t,...plan.tent);
   }
   const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire);
+  for(const t of tents)m.buildings.add(t);
   propFire(fire);
   const flames=[];
   for(let i=0;i<3;i++){
@@ -32215,6 +32274,7 @@ function terrainLab(asset) {
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
+  const buildings=meadow.buildings=(world?.brook?.scale||world?.yard)?buildingView(scene):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
   const tide=world?.tide, grove=tide && params.has('grove') && !world.yard && !world.retreat && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
@@ -32415,6 +32475,7 @@ function terrainLab(asset) {
     if(atmosphere) return atmosphere.apply();
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
     if(sight) sight.weather();
+    if(buildings) buildings.reveal.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
@@ -32767,7 +32828,7 @@ function terrainLab(asset) {
   }
   function drawDistrict(){return district.shadow.draw(drawWorld);}
   function drawWorld(){
-    if(atmosphere) fxCompose(scene,light,focus);
+    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
@@ -32869,7 +32930,8 @@ function terrainLab(asset) {
           pointer=null;return;
         }
         const groundHits=ray.intersectObject(ground);
-        let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
+        const cutaway=sight||buildings?.reveal;
+        let hit=cutaway?(groundHits.find(h=>!cutaway.obscures(h.point)) || groundHits[0]):groundHits[0];
         if(inland){
           // Tap the visible surface, not the bed behind the crystal.
           const lake=ray.intersectObject(inland.water)[0];
@@ -33177,8 +33239,9 @@ function terrainLab(asset) {
         // The north beach drops two metres directly behind the camera.
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
-        const roofs=villageView?world.brook.roofLift(p):0;
-        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs*(1.39-pitch));
+        baseEye.set(focus.x,focus.y+radius*Math.sin(pitch),focus.z+radius*Math.cos(pitch));
+        const roofs=buildings?buildings.lift(p,baseEye,pitch):0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs);
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
@@ -33222,6 +33285,10 @@ function terrainLab(asset) {
     }
     if(world) terrainTreeView(meadow.trees,p,cam.position,placing || wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
+    if(buildings){
+      const enabled=!(placing||wide||vista);
+      buildings.reveal.update(p,0,1,enabled,dt,enabled&&buildings.lift(p,cam.position,0,.2)>0);
+    }
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
       if(meter.textContent!==label) meter.textContent=label;

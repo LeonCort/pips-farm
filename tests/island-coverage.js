@@ -77,6 +77,8 @@ const C = {
           shadowMap: {}, offscreen:false,
           info: { reset(){},render:{calls:0,triangles:0} },
           getDrawingBufferSize: v=>v.set(1024,768),
+          getClearAlpha(){return 1;},setClearAlpha(){},
+          getRenderTarget(){ return this.target||null; },
           setRenderTarget(target){ this.target=target; if(target) this.offscreen=true; },
           capabilities: { isWebGL2:true, getMaxAnisotropy: () => 4 },
           domElement: element(),
@@ -185,6 +187,21 @@ function workAt(pos,d=.68){
 // Look for a walking bypass at either mouth or the beach. Flood at the
 // resolution of the terrain, including diagonal steps and real collisions.
 const m=lab.meadow;
+function viewAt(x,z){
+ p.set(x,m.field.at(x,z),z);lab.focus.copy(p);lab.goal.copy(p);
+ for(let i=0;i<24;i++)lab.tick(.05);
+ return Math.atan2(cam.position.y-p.y,cam.position.z-p.z);
+}
+const normal=viewAt(2,25);
+for(const {x,z} of m.world.brook.lots){
+ const side=viewAt(x+4.4,z),front=viewAt(x,z+3.8),rear=viewAt(x,z-3.1);
+ if(x===10)assert(m.buildings.reveal.mix.value>.9,'reveal Pip beneath overhanging eaves');
+ assert(Math.abs(side-normal)<.01&&Math.abs(front-normal)<.01,'keep the view level beside and in front');
+ assert(rear>normal+.25,'lift behind the roof');
+ assert(Math.abs(viewAt(x-4.4,z)-normal)<.01,'release after clearing a corner');
+ assert.equal(m.buildings.reveal.mix.value,0);
+}
+lab.home();
 function flood(origin){
  const f=m.field,w=f.nx+1,seen=new Uint8Array(f.values.length);
  const cell=([x,z])=>Math.round((z-f.z0)/f.step)*w+Math.round((x-f.x0)/f.step);
@@ -245,6 +262,17 @@ assert(y.building&&!y.morning.preview);
 for(let j=0;j<115;j++)lab.tick(.05);
 assert.equal(y.morning.job,'light');
 assert.equal(y.morning.camp.colour,Number(other));
+const tent=lab.scene.getObjectByName('Pitched tent');
+assert(tent);
+const afterBuild=p.clone();
+assert(viewAt(tx,tz-1.3)>normal+.15,'lift behind the pitched tent');
+tent.position.x+=3;
+assert(Math.abs(viewAt(tx,tz-1.3)-normal)<.01,'old tent position must clear');
+assert(viewAt(tx+3,tz-1.3)>normal+.15,'camera follows the moved model');
+tent.visible=false;
+assert(Math.abs(viewAt(tx+3,tz-1.3)-normal)<.01,'hidden tent must not lift camera');
+tent.visible=true;tent.position.x=tx;
+viewAt(afterBuild.x,afterBuild.z);
 workAt(plan.stone[2]);workAt(plan.stone[1]);
 workAt(y.morning.camp.fire,1.13);
 assert.equal(y.morning.job,'trade');

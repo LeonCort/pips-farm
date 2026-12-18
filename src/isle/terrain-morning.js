@@ -251,7 +251,7 @@ function morningGame(scene,m,blocks,control,bar){
     const inCamp=(u,v)=>Math.abs(u-x)<1.17&&Math.abs(v-z)<1.04||Math.hypot(u-camp.fire[0],v-camp.fire[1])<.64;
     m.clearTurf?.(inCamp);
     plan.clearPlants(inCamp);
-    place(camps[colour],camp.pos);camps[colour].visible=false;
+    camps[colour].name='Pitched tent';place(camps[colour],camp.pos);camps[colour].visible=false;
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     busy={id:'pitch',n:{pos:camp.pos,kind:'tent'},time:0,duration:5.4,distance:distance(camp.pos),
       gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
@@ -291,7 +291,7 @@ function morningGame(scene,m,blocks,control,bar){
       for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
     }
     switch(job.id){
-      case 'pitch':blocks.push([...n.pos,.91]);place(fire,camp.fire,.42);flame.visible=false;break;
+      case 'pitch':m.buildings.add(camps[colour]);blocks.push([...n.pos,.91]);place(fire,camp.fire,.42);flame.visible=false;break;
       case 'light':flame.visible=true;break;
       case 'fell':
         if(++hits<3)return;

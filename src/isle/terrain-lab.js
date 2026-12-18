@@ -779,6 +779,7 @@ function terrainLab(asset) {
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
+  const buildings=meadow.buildings=(world?.brook?.scale||world?.yard)?buildingView(scene):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
   const tide=world?.tide, grove=tide && params.has('grove') && !world.yard && !world.retreat && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
@@ -979,6 +980,7 @@ function terrainLab(asset) {
     if(atmosphere) return atmosphere.apply();
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
     if(sight) sight.weather();
+    if(buildings) buildings.reveal.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
@@ -1331,7 +1333,7 @@ function terrainLab(asset) {
   }
   function drawDistrict(){return district.shadow.draw(drawWorld);}
   function drawWorld(){
-    if(atmosphere) fxCompose(scene,light,focus);
+    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
@@ -1433,7 +1435,8 @@ function terrainLab(asset) {
           pointer=null;return;
         }
         const groundHits=ray.intersectObject(ground);
-        let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
+        const cutaway=sight||buildings?.reveal;
+        let hit=cutaway?(groundHits.find(h=>!cutaway.obscures(h.point)) || groundHits[0]):groundHits[0];
         if(inland){
           // Tap the visible surface, not the bed behind the crystal.
           const lake=ray.intersectObject(inland.water)[0];
@@ -1741,8 +1744,9 @@ function terrainLab(asset) {
         // The north beach drops two metres directly behind the camera.
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
-        const roofs=villageView?world.brook.roofLift(p):0;
-        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs*(1.39-pitch));
+        baseEye.set(focus.x,focus.y+radius*Math.sin(pitch),focus.z+radius*Math.cos(pitch));
+        const roofs=buildings?buildings.lift(p,baseEye,pitch):0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs);
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
@@ -1786,6 +1790,10 @@ function terrainLab(asset) {
     }
     if(world) terrainTreeView(meadow.trees,p,cam.position,placing || wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
+    if(buildings){
+      const enabled=!(placing||wide||vista);
+      buildings.reveal.update(p,0,1,enabled,dt,enabled&&buildings.lift(p,cam.position,0,.2)>0);
+    }
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
       if(meter.textContent!==label) meter.textContent=label;

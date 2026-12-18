@@ -44,8 +44,7 @@ function harbourIsland(params,scale){
   const clear=[...sites,...fires,host,smith,gate,chest,...landings,...wood,...stone];
   const plan={opening,paths,spawn,host,smith,gate,chest,sites,fires,landings,signs,mill,
     lane,wood,stone,trees,bank,edge,bare:(x,z)=>inside(x,z)||clear.some(([u,v])=>Math.hypot(x-u,z-v)<.84)};
-  const brook={lots,scale,mill,inside,starts:{home:spawn},links:paths,main:lane,lane,
-    roofLift:p=>Math.max(0,...lots.map(h=>p.z<h.z?0:1-smooth(2,7,Math.hypot(h.x-p.x,h.z-p.z))))};
+  const brook={lots,scale,mill,inside,starts:{home:spawn},links:paths,main:lane,lane};
   return {harbour:true,brook,yard:{study:plan,spawn,previous:false},mid:0,span:36,lo:-36,hi:36,
     large:true,bank,edge,path,shore:(x,z)=>smooth(-5,-3,edge(x,z)),surface:()=>-.26,shallows:()=>0};
 }
