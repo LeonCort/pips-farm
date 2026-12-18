@@ -303,7 +303,9 @@ if(plan.landing){
  const pipHeight=pipBox.max.y-pipBox.min.y;
  console.log('Camp heights',castHeights,'Pip',pipHeight);
  assert(castHeights.every(h=>h>pipHeight*.78&&h<pipHeight*1.16));
- assert(Math.max(...castHeights)-Math.min(...castHeights)>.1);
+ assert(Math.max(...castHeights)-Math.min(...castHeights)>.17);
+ assert(heads.every(h=>h.scale.x>=1.15&&h.scale.x<=1.25));
+ assert(pb.userData.head.scale.x>=PIP2.refs.look.head*1.15);
  const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
  wait(12);
  assert(heads.every((h,i)=>h.rotation.z!==idlePose[i]));

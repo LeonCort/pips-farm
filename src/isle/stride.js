@@ -1,5 +1,7 @@
 // Only the island remaster opts into these proportions. All other games and looks keep the shared builders.
+const campPortrait=typeof location!=='undefined'&&['landing','green','cove'].includes(new URLSearchParams(location.search).get('opening'));
 ISL.stride = {
+  openSmile:campPortrait,
   look: { head: 1.115, line: 0, film: true },
   surface: () =>
     p2Surf(
@@ -47,6 +49,12 @@ function strideFringe(L, hp) {
   }
 }
 function strideBoot(L, shoe, k, sole) {
+  if(campPortrait){
+    const ankle=p2Lathe([[.077,-.59],[.082,-.5],[.09,-.449],[.073,-.43]],14);
+    L.push(p2Paint(ankle,p2G(shoe,-.59,-.43,.88,1.12)));
+    sole(p2Mix(shoe,'#c19974',.5),.035);
+    return;
+  }
   let g;
   g = p2Lathe(
     [

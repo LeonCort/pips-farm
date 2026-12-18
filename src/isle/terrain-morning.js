@@ -811,7 +811,7 @@ function morningGame(scene,m,blocks,control,bar){
       actor.rotation.y=Math.atan2(p.x-a.x,p.z-a.z);
       const addressed=talk?.job.actor===key;
       if(addressed){
-        const pipEyes=p.y+(1.3+.091*1.115)*pb.scale.y;
+        const pipEyes=p.y+(1.3+.091*pb.userData.head.scale.y)*pb.scale.y;
         sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
       }
       actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0,sightline);
