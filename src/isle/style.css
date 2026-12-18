@@ -211,15 +211,55 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 
 /* A single ready item beside the map. The rest of the bag opens on demand. */
 .brookUI.morning button:not(.speech):after{display:none}
-.brookUI.morning :is(button.pack,button.tentSlot,button.fabric){
+.brookUI.morning :is(button.pack,button.tentSlot,button.fabric,button.readyTool){
   top:calc(16px + env(safe-area-inset-top));right:74px;transform:none;
   padding:0;width:48px;height:48px;font-size:23px;border-radius:20px
 }
 .brookUI.morning button.tentSlot{right:132px;background:#ffe69d}
-.brookUI.morning button.fabric,.brookUI.morning .items{top:calc(77px + env(safe-area-inset-top))}
-.brookUI.morning .items{position:absolute;width:auto;right:16px;border-radius:20px;padding:0 12px;font-size:17px;line-height:48px;white-space:nowrap;background:var(--paper);box-shadow:var(--edge)}
-.brookUI.morning button.fabric0{right:236px}
-.brookUI.morning button.fabric1{right:178px}
+.brookUI.morning button.fabric{right:74px;background:#fff2cf}
+.brookUI.morning button.readyTool{right:132px;background:#a5e5ce}
+.brookUI.morning button.readyTool svg,.morningBar .yardAction svg{width:37px;height:37px}
+.brookUI.morning .pocketShade{
+  pointer-events:auto;position:absolute;inset:0;z-index:5;background:linear-gradient(#1b383b48,#1b383b0d);
+  display:flex;align-items:flex-start;justify-content:center;padding-top:max(env(safe-area-inset-top),8vh)
+}
+.brookUI.morning .pocketPanel{
+  --cell:min(12.5vw,81px,max(48px,14vh));position:relative;padding:calc(.54 * var(--cell)) calc(.64 * var(--cell));
+  filter:drop-shadow(0 5px 0 #e7c592) drop-shadow(0 10px 12px #452d2338)
+}
+.brookUI.morning .pocketPaper{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+.brookUI.morning .pocketGrid{display:grid;grid-template-columns:repeat(6,var(--cell));position:relative}
+.brookUI.morning .pocketCell{height:var(--cell);position:relative;display:grid;place-items:center}
+.brookUI.morning .pocketCell:before{content:'';width:38%;aspect-ratio:1;border-radius:50%;background:#e8dfc7;box-shadow:inset 0 2px 2px #91684d13}
+.brookUI.morning .pocketCell:is(:nth-child(6n+1),:nth-child(6n)){transform:translateY(9%)}
+.brookUI.morning .pocketCell:is(:nth-child(6n+3),:nth-child(6n+4)){transform:translateY(-5%)}
+.brookUI.morning button.pocketItem{
+  display:grid;place-items:center;transform:none;width:91%;height:91%;background:#fff0c8;
+  box-shadow:none;border:0;border-radius:50%;padding:0;opacity:1
+}
+.brookUI.morning .pocketItem svg{width:77%;height:77%;filter:drop-shadow(0 2px 0 #7346282b)}
+.brookUI.morning .pocketItem:disabled{background:transparent;cursor:default}
+.brookUI.morning .pocketItem b{
+  position:absolute;bottom:1%;right:0;background:#755037;color:white;padding:2px 6px;border-radius:16px;
+  font:800 16px/1.1 system-ui
+}
+.brookUI.morning .pocketItem[aria-pressed=true]{background:#55c7b5;box-shadow:0 3px #259282}
+.brookUI.morning .pocketItem.pocketHint{background:#ffdf7b;outline:3px dashed #b87625}
+.brookUI.morning .pocketItem:is(:focus-visible,:hover):enabled{outline:3px solid #197a70;background:#97ebce}
+.brookUI.morning button.pocketClose{
+  top:12%;right:1%;transform:translateY(-50%);background:#267f77;color:#fff9dd;
+  display:grid;place-items:center;width:44px;height:44px;padding:0;border:3px solid #fff9dd;box-shadow:none
+}
+@media(max-width:540px) and (orientation:portrait){
+  .brookUI.morning .pocketPanel{--cell:min(17.5vw,10.6vh)}
+  .brookUI.morning .pocketGrid{grid-template-columns:repeat(4,var(--cell))}
+  .brookUI.morning .pocketGrid .pocketCell:nth-child(n){transform:none}
+  .brookUI.morning .pocketGrid .pocketCell:is(:nth-child(4n+1),:nth-child(4n)){transform:translateY(7%)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .brookUI.morning .pocketPanel{animation:pipThink .19s ease-out}
+  .brookUI.morning .pocketItem:enabled:hover svg{transform:rotate(-6deg) scale(1.09)}
+}
 .brookUI.morning button.pitchChoice{
   top:auto;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
   width:74px;height:74px;border-radius:50%;border:4px solid #fff9db;

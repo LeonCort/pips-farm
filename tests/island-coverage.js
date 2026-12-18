@@ -293,7 +293,8 @@ function north(){go(5,12);go(5,7);go(8,3);go(6,-2);}
 north();
 if(other){
  y.morning.backpack.onclick();lab.tick(.05);
- y.morning.options[1].onclick();
+ assert(y.morning.pockets&&!y.morning.pack.slots[0].hidden&&y.morning.pack.slots[1].hidden);
+ y.morning.pack.slots[0].onclick();y.morning.swap.onclick();
 }else y.morning.tentSlot.onclick();
 lab.tick(.05);
 const initial=y.morning.candidate.pos;
@@ -378,6 +379,23 @@ function vaultTo(i){
  assert(Math.hypot(p.x-plan.landings[i][0],p.z-plan.landings[i][1])<.1,'vault '+p.toArray());
 }
 vaultTo(1);workAt(plan.chest,1.13);
+assert(y.morning.pockets&&y.morning.pack.slots[0].hidden);
+for(const i of [1,2,3,4,5])assert(!y.morning.pack.slots[i].hidden);
+y.morning.pack.slots[3].onclick();
+const plot=y.morning.bed.pos;
+assert(m.distance(...plot)>.9&&!m.wall(...plot),'keep the patch off the trail');
+assert.equal(y.morning.active,'pick');
+y.shortcut('4');assert.equal(y.morning.active,null);
+y.shortcut('4');assert.equal(y.morning.active,'pick');
+workAt(plot,1.12);
+assert.equal(y.morning.bed.tool,'shovel');
+tap();assert(y.morning.pockets&&!y.building);
+y.shortcut('5');workAt(plot,1.12);
+assert.equal(y.morning.bed.tool,'can');
+y.shortcut('6');workAt(plot,1.12);
+assert(!y.morning.bed.tool&&y.morning.job==='home');
+go(...plan.landings[1]);tap();assert(y.morning.pockets&&!y.vaulting);
+y.morning.pack.slots[2].onclick();
 vaultTo(0);go(...plan.gate);workAt(y.morning.camp.pos,1.13);
 assert.equal(y.morning.job,undefined);
 assert.deepEqual(y.morning.camp.pos,[tx,tz]);

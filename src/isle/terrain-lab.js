@@ -1462,7 +1462,7 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
-    if(yard?.shortcut&&['escape','b','t','enter'].includes(k)&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(yard?.shortcut&&(['escape','b','t','enter'].includes(k)||/^[1-6]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(e.type==='keydown'&&!e.repeat)yard.shortcut(k);
       e.preventDefault();e.stopImmediatePropagation();return;
     }
