@@ -108,7 +108,7 @@ function terrainGrass(scene,meadow,layer,col) {
   }
   // The cut mask lives in yard space. Only update after a swing, never on a camera move.
   const yard=meadow.world?.yard;
-  if(yard && !yard.previous){
+  if(yard && !yard.previous && !yard.study?.landing){
     // RGBA keeps the growth and path channels readable on WebGL 1 as well.
     // Red grows wild grass, green cuts the lawn under finished path sections.
     const data=new Uint8Array(128*128*4);
@@ -166,7 +166,7 @@ function terrainGrass(scene,meadow,layer,col) {
     if(yard?.wild){
       sh.uniforms.uWild={value:yard.wild};
       sh.vertexShader='uniform sampler2D uWild;\n'+islandPatch(sh.vertexShader,'float gh = uGH',
-        `vec2 yardUV=(groot-vec2(16.,-16.))/32.;
+        `vec2 yardUV=${yard.study?.landing?'(groot+vec2(48.))/96.':'(groot-vec2(16.,-16.))/32.'};
         vec2 yardMask=texture2D(uWild,yardUV).rg;
         if(any(lessThan(yardUV,vec2(0.)))||any(greaterThan(yardUV,vec2(1.))))yardMask=vec2(0.);
         float wild=yardMask.r*smoothstep(.22,.92,length(groot-uGPush[0].xy));
@@ -193,7 +193,7 @@ function terrainGrass(scene,meadow,layer,col) {
     if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])){
       // Planned buildings exclude ordinary turf. Their uncleared grass still
       // needs real blade roots until the sickle clears this patch.
-      if(!yard?.wild || x<16 || x>=48 || z< -16 || z>=16)return false;
+      if(!yard?.wild || yard.study?.landing || x<16 || x>=48 || z< -16 || z>=16)return false;
       const pixel=128*Math.floor((z+16)*4)+Math.floor((x-16)*4);
       if(!yard.wild.image.data[pixel*4])return false;
     }
@@ -226,7 +226,7 @@ function terrainGrass(scene,meadow,layer,col) {
   function frame(p,q,elapsed,hidden){
     mesh.visible=!hidden;
     if(hidden) return;
-    if(yard?.wild && wildVersion!==yard.wild.version){
+    if(yard?.wild && !yard.study?.landing && wildVersion!==yard.wild.version){
       wildVersion=yard.wild.version;
       tile?.fill(0);
       update.invalidate();
@@ -539,7 +539,9 @@ function terrainScene(meadow) {
   function staticGrass(){
     const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
     const verts=[],colors=[],indices=[];
-    for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
+    const fieldPlan=meadow.world?.yard?.study;
+    const landing=fieldPlan?.landing;
+    for(let i=0;i<(landing?14500:lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -554,7 +556,7 @@ function terrainScene(meadow) {
       if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
       if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
       if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
-      const y=f.at(x,z), h=.09+.19*hash(i,121);
+      const y=f.at(x,z), h=(.09+.19*hash(i,121))*(landing?1+2.55*fieldPlan.height(x,z):1);
       if(lush){
         const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
         for(let k=0;k<3;k++){
@@ -574,7 +576,7 @@ function terrainScene(meadow) {
         verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
         colors.push(.23,.48,.12,.27,.54,.11,.73,.85,.25);
       }
-      if(i%39===0) {
+      if(!landing&&i%39===0) {
         piece(new T.SphereGeometry(.086,5,3).scale(1,.66,1).translate(x,y+h*.81,z),
           ['#fff6df','#ffca42','#ff8869'][i%5%3],'petal');
       }
@@ -586,6 +588,15 @@ function terrainScene(meadow) {
       for(let i=0;i<pos.count;i+=stride){
         if(!contains(pos.getX(i),pos.getZ(i)))continue;
         for(let j=0;j<stride;j++)pos.setY(i+j,-2);
+      }
+      pos.needsUpdate=true;
+    };
+    if(landing)fieldPlan.shorten=(x,z,r)=>{
+      const pos=blades.attributes.position,stride=lush?15:9;
+      for(let i=0;i<pos.count;i+=stride){
+        const y=pos.getY(i);
+        if(y<0||Math.hypot(pos.getX(i)-x,pos.getZ(i)-z)>=r)continue;
+        for(let j=1;j<stride;j++)pos.setY(i+j,Math.min(y+.18,pos.getY(i+j)));
       }
       pos.needsUpdate=true;
     };

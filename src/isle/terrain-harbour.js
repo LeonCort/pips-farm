@@ -102,6 +102,7 @@ function harbourLinden(seed){
 // coast, including the full width of the beach at their most exposed points.
 function harbourIsland(params,scale){
   const opening=params.get('opening');
+  if(opening==='landing'&&params.get('start')==='home')return landingIsland();
   if(params.get('start')!=='home'||!['cove','green'].includes(opening))return null;
   const green=opening==='green';
   const river=[[-9,40],[-9,26],[-6,21],[-7,15],green?[-4,9]:[-1,8],
@@ -154,17 +155,22 @@ function harbourTerrain(world){
   const {edge,bank,path}=world,plan=world.yard.study,sea=-.26;
   // Flat turf, then one soft step down to the sand. The sea itself fills
   // the estuary, so it remains continuous even at the two outlets.
-  const field=terrainField(-26,-36,260,360,.2,(x,z)=>{
+  const field=terrainField(...(plan.landing?[-46,-36,460,360]:[-26,-36,260,360]),.2,(x,z)=>{
     const e=edge(x,z),d=bank(x,z);
+    if(world.tide&&e> -1.48){
+      const shelf=world.tide.step(x,z);
+      if(Number.isFinite(shelf))return shelf;
+      return -world.tide.depth(e+.8);
+    }
     const land=.08+.49*(1-smooth(-5.3,-3.3,e));
     return -1.32+(land+1.32)*(1-smooth(-1.5,.1,e))*smooth(-.94,.52,d);
   });
-  const wall=(x,z)=>edge(x,z)>-1.42||bank(x,z)<.51;
+  const wall=(x,z)=>world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
   const travel=(v,x,z)=>wall(x,z)?NaN:field.at(x,z);
   const gold=new T.Color('#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){
     const d=bank(x,z),sand=smooth(-4.86,-3.86,e+.08*n);
-    const trail=1-smooth(.39,.89,path(x,z)+.08*Math.sin(z*3+x)+.09*n);
+    const trail=plan.landing?1-smooth(.95,1.04,plan.plaza(x,z)+.02*n):1-smooth(.39,.89,path(x,z)+.08*Math.sin(z*3+x)+.09*n);
     c.set('#87bc52').multiplyScalar(.98+.055*Math.sin(x*1.41+z)+.065*Math.cos(z*1.3-x*.4))
       .lerp(earth,trail).lerp(gold,sand).lerp(rim,(1-sand)*(1-smooth(.05,.46,d))).multiplyScalar(.91+.14*n);
     return sand>.5?2:d<.22||trail>.5?1:0;
@@ -192,11 +198,11 @@ function harbourTerrain(world){
     plan.trees.forEach(([x,z],i)=>tree(x,z,380+i));
     // Keep an open meadow around the two camps. Only the deep west woods
     // and the stand above the mill carry conifers.
-    for(let i=0;i<230;i++){
-      const x=hash(i,52)*44-24,z=hash(i,39)*60-30;
-      const grove=x< -12||z< -20;
+    for(let i=0;i<(plan.landing?390:230);i++){
+      const x=plan.landing?hash(i,52)*70-35:hash(i,52)*44-24,z=hash(i,39)*60-30;
+      const grove=plan.landing?x< -27||z< -18:x< -12||z< -20;
       if(!grove||bank(x,z)<1.2||edge(x,z)>-5||path(x,z)<2||
-        Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z)||
+        plan.mill&&Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z)||
         planted.some(([u,v])=>Math.hypot(x-u,z-v)<2.75))continue;
       tree(x,z,510+i,(x< -14||z< -23)&&i%3!==0);
     }
@@ -216,10 +222,10 @@ function harbourTerrain(world){
     // Loose drifts, with room for single flowers along the outside edge.
     // Reuse the shoreline blooms and clear them with the same camp footprint.
     const open=(x,z)=>bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
-      !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&Math.hypot(x-plan.mill.x,z-plan.mill.z)>2;
-    const patches=[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
+      !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&(!plan.mill||Math.hypot(x-plan.mill.x,z-plan.mill.z)>2);
+    const patches=plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
     for(let i=0;i<220;i++){
-      const x=hash(i,432)*39-22,z=hash(i,533)*53-26;
+      const x=plan.landing?hash(i,432)*68-34:hash(i,432)*39-22,z=hash(i,533)*53-26;
       if(open(x,z)&&!patches.some(([u,v])=>Math.hypot(x-u,z-v)<2.6))patches.push([x,z]);
     }
     const flowers=new T.InstancedMesh(woodlandPlant('flower',true),islandScatterFinish('petal',T.DoubleSide),patches.length*5);
@@ -249,8 +255,9 @@ function harbourTerrain(world){
       piece(stoneForm(r,1200+i,true).scale(1,.75,1).translate(x,Math.max(-.35,field.at(x,z)),z),'#a2967d','stone');
     }
   }
-  const points=plan.lane.map(([x,z])=>new T.Vector3(x,field.at(x,z),z));
-  const anchors=plan.paths.flat().map(([x,z])=>[x,z,field.at(x,z)]);
+  const points=(plan.landing?[plan.spawn,plan.host,...plan.sites]:plan.lane).map(([x,z])=>new T.Vector3(x,field.at(x,z),z));
+  const anchors=(plan.landing?[plan.spawn,...plan.sites,[-8,10],[8,10],[-8,2],[8,2]]:plan.paths.flat()).map(([x,z])=>[x,z,field.at(x,z)]);
+  if(plan.landing)world.yard.wild=landingGrass(plan);
   const no=()=>false;
   return {world,terraces:true,discovery:true,hybrid:true,headwater:no,bank,field,points,edge,distance:path,
     paint,wall,travel,below:no,passage:no,onDeck:no,anchors,locked:[],deck:{visible:false},dress,

@@ -1,11 +1,12 @@
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
-function morningPocket(hud,button,tentIcon,choose,close){
-  const tools=['tent','axe','pole','pick','shovel','can'];
+function morningPocket(hud,button,tentIcon,choose,close,landing=false){
+  const tools=landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
   const keys=[...tools,'wood','stone'];
-  const names={tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
+  const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
+    blade:'<path d="M17 33L42 6Q52 16 42 27L25 40Z" fill="#accdd0"/><path d="M26 35L41 23Q46 18 43 12" stroke="#f6fffe" stroke-width="4"/><path d="M6 45L17 32L25 40L12 52Z" fill="#ba6940"/><path d="M15 31L26 42" stroke="#ebac42" stroke-width="5"/>',
     axe:handle+'<path d="M27 8L35 4L51 20Q48 31 37 34L29 21L33 17Z" fill="#91b5bd"/><path d="M38 33Q48 30 51 20L47 16Q44 26 35 28Z" fill="#e1f3eb"/>',
     pole:'<path d="M7 48L48 7" stroke-width="8"/><path d="M7 48L48 7" stroke="#edb45f" stroke-width="4"/><path d="M11 44L15 40M39 16L43 12" stroke="#ee674a" stroke-width="7"/><path d="M6 29Q7 11 25 10M20 5L26 10L20 16" stroke="#28877c" stroke-width="4" fill="none"/>',
     pick:handle+'<path d="M10 7Q41 1 50 42L35 24L28 25L27 19Z" fill="#89adbb"/><path d="M18 9Q38 11 45 30" stroke="#e2f5ef" fill="none"/>',

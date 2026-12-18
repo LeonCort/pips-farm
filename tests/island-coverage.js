@@ -271,6 +271,54 @@ function flood(origin){
  }
  return pos=>!!seen[cell(pos)];
 }
+if(plan.landing){
+ const reach=flood(plan.spawn);
+ assert(!plan.paths.length&&!m.world.brook.lots.length);
+ for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[0,29],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
+ assert(!reach([-31,0])&&!reach([0,-21])&&!reach([0,34]));
+ go(0,29);assert(p.y<m.sea,'walk into the shallows');go(0,21);go(0,8.2);
+ function wait(n){for(let j=0;j<n;j++)lab.tick(.05);}
+ function receive(k){
+   tap();assert(y.morning.talking);tap();wait(18);
+   assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
+   wait(24);assert.equal(y.morning.active,k);
+ }
+ function pitch(i){
+   const [x,z]=plan.sites[i];
+   y.shortcut('q');y.shortcut('e');
+   viewAt(x,z+2.36);
+   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
+   tap();wait(119);assert(y.morning.reviewing);
+   if(i===1){
+     y.morning.packTent.onclick();wait(8);assert.equal(plan.homes.length,1);
+     y.shortcut('t');tap();wait(119);
+   }
+   y.morning.keepTent.onclick();wait(9);
+   assert.equal(plan.homes.length,i+1);
+   const models=lab.scene.children.filter(g=>g.name==='Pitched tent');
+   assert.equal(models.length,i+1);assert(models.every(g=>g.scale.x===1.5));
+ }
+ y.morning.chart.onclick();assert(y.morning.chart.innerHTML.includes('328 240'));y.dismissMap();
+ receive('tent');assert(y.morning.drops.every(d=>!d.g.visible));
+ pitch(0);assert.equal(y.morning.job,'report');
+ viewAt(0,8.2);receive('blade');
+ for(const kind of ['wood','stone']){
+   const d=y.morning.drops.find(d=>d.kind===kind);
+   assert(!d.g.visible);
+   viewAt(d.pos[0],d.pos[1]+.89);pip.rotation.y=Math.PI;
+   tap();wait(19);assert(d.g.visible&&plan.height(...d.pos)===0);
+   tap();wait(10);assert.equal(y.morning.bag[kind],1);assert(!y.building);
+ }
+ for(const [key,i] of [['west',1],['east',2]]){
+   assert.equal(y.morning.targets[0].kind,key);
+   const [x,z]=plan[key];viewAt(x,z+1.12);receive('tent');pitch(i);
+   if(i===1){viewAt(0,8.2);chat();}
+ }
+ assert.equal(y.morning.job,undefined);
+ assert.deepEqual(plan.homes.map(h=>h.owner),['pip','west','east']);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ console.log('Three tents and machete passed');
+}else{
 const near=flood(plan.spawn),far=flood(plan.landings[1]);
 for(const pos of [...plan.wood,...plan.stone,...plan.sites,...plan.fires,plan.landings[0],[6,30]])
  assert(near(pos),'unreachable '+pos);
@@ -410,6 +458,7 @@ assert.equal(y.morning.hits,3);
 assert.equal(y.morning.bag.wood+y.morning.bag.stone,0);
 assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
 console.log('First morning passed');
+}
 ` : fit && process.argv[6]==='tool' ? `
 const lab=window.__farmTest.terrain,y=lab.yard;
 lab.tick(.02);

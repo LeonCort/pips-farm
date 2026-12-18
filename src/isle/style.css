@@ -305,3 +305,21 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
   .brookUI.morning :is(.thought,.invitation){animation:pipThink .24s ease-out}
   @keyframes pipThink{from{opacity:0;scale:.87}to{opacity:1;scale:1}}
 }
+.brookUI.morning .landingPrize{
+  position:absolute;transform:translate(-50%,-50%);width:80px;height:80px;display:grid;place-items:center;
+  border-radius:50%;background:radial-gradient(#fffde6 30%,#ffec92 68%,#ffde5800 71%);
+  box-shadow:0 0 25px #ffda458c;pointer-events:none
+}
+.brookUI.morning .landingPrize svg{width:62px;height:62px;filter:drop-shadow(0 3px 1px #76472740)}
+.brookUI.morning .speech.open svg[viewBox="0 0 56 56"]{width:42px;height:42px}
+@media(prefers-reduced-motion:no-preference){
+  .landingPrize{animation:pipThink .26s ease-out}
+}
+.brookUI.morning button.landingGuide{
+  width:42px;height:42px;transform:translate(-50%,-50%);padding:0;background:#fff9db;
+}
+.brookUI.morning button.landingGuide:before{
+  content:'';position:absolute;left:calc(50% - 5px);top:calc(50% - 8px);
+  border-left:10px solid #ffbc4c;border-block:8px solid transparent;
+  transform:rotate(var(--direction)) translateX(26px);filter:drop-shadow(0 1px 1px #70432285);
+}

@@ -1,0 +1,169 @@
+// The first boat. Keep authored positions here so the camp can move without
+// moving the shoreline, traversal rules or the conversation sequence.
+function landingIsland(){
+  const spawn=[0,24],host=[0,7],west=[-14,2],east=[19,4];
+  const river=[[-25,39],[-24,22],[-27,12],[-24,5],[-25,-8],[-17,-15],[-5,-14],[4,-17],[19,-13],[28,-16],[48,-14]];
+  function bank(x,z){
+    let d=99;
+    for(let i=1;i<river.length;i++)d=Math.min(d,segD(x,z,...river[i-1],...river[i]));
+    return d-2.05-.18*Math.sin(.53*x+.47*z);
+  }
+  const edge=(x,z)=>31*(Math.pow((x/38)**4+(z/28)**4,.25)-1)+.67*Math.sin(.36*x+.25*z)+.48*Math.cos(.42*z-.12*x);
+  const plaza=(x,z)=>Math.pow((x/6.1)**6+((z-6.5)/4.3)**6,1/6);
+  const bare=(x,z)=>plaza(x,z)<1.02;
+  const tide=brookTide(edge,bank);
+  const trees=[[-7,18],[6,19],[10,14],[-11,14],[-18,16],[22,17],[28,14],[-19,7],[8,6],[-9,5],
+    [-17,-5],[-7,-6],[2,-10],[12,-6],[25,-7],[29,1],[25,8],[14,9],[9,-1],[-3,0],[5,-3],[-19,11]];
+  const wood=[[2,14],[-5,12],[-8,2],[-16,9],[11,8],[17,2],[8,-6],[24,5],[-13,-7],[0,19]];
+  const stone=[[-3,15],[7,12],[-11,8],[14,1],[-18,-2],[3,-5],[21,12],[26,-4]];
+  const sites=[[0,-6],[-16,-2],[20,-2]];
+  const plan={landing:true,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
+    paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
+  const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
+  return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
+    bank,edge,path:()=>100,shore:(x,z)=>smooth(-5,-3,edge(x,z)),surface:()=>-.26,shallows:()=>0};
+}
+
+function landingStory(){
+  return [
+    {id:'hello',actor:'host',reward:'tent'},
+    {id:'pitch',owner:'pip'},
+    {id:'report',actor:'host',reward:'blade',next:'west'},
+    {id:'help',actor:'west',reward:'tent'},
+    {id:'pitch',owner:'west'},
+    {id:'report',actor:'host',next:'east'},
+    {id:'help',actor:'east',reward:'tent'},
+    {id:'pitch',owner:'east'}
+  ];
+}
+
+// The wild channel belongs to this island. It is also the authority for
+// hidden pickups, so the low-detail blades and the GPU turf agree on cuts.
+function landingGrass(plan){
+  const n=384,data=new Uint8Array(n*n*4);
+  const tex=new T.DataTexture(data,n,n,T.RGBAFormat);
+  tex.magFilter=tex.minFilter=T.LinearFilter;
+  const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
+  for(let j=76;j<308;j++)for(let i=36;i<348;i++){
+    const x=(i+.5)/4-48,z=(j+.5)/4-48;
+    if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
+    const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
+    data[4*(j*n+i)]=Math.round(235*smooth(-1.65,-.86,wave));
+  }
+  for(const [x,z] of [...plan.wood,...plan.stone]){
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)data[pixel(x+a/4,z+b/4)]=240;
+  }
+  tex.needsUpdate=true;
+  plan.height=(x,z)=>data[pixel(x,z)]/255;
+  plan.mow=(x,z,r)=>{
+    for(let i=Math.floor((x-r)*4);i<=(x+r)*4;i++)for(let j=Math.floor((z-r)*4);j<=(z+r)*4;j++){
+      const u=(i+.5)/4,v=(j+.5)/4;
+      if(Math.hypot(u-x,v-z)<r)data[pixel(u,v)]=0;
+    }
+    tex.needsUpdate=true;
+    plan.shorten?.(x,z,r);
+  };
+  return tex;
+}
+
+// Striped canvas, a noticeboard and cargo from the boat frame the mayor.
+function landingSquare(plan,place,craft,v,blocks,m){
+  const [x,z]=plan.host;
+  const booth=craft((add,oval,limb)=>{
+    for(const s of [-1,1]){
+      for(const b of [-1,1])limb(v(s*2,0,b*1.25),v(s*2,2.24,b*1.25),.075,.068);
+      for(let j=0;j<9;j++){
+        const color=j%2?'#fff0c4':'#339883';
+        add(box(.53,.105,1.82).rotateX(s*.48).translate((j-4)*.52,2.54,s*.78),color,'cloth');
+        add(box(.52,.27,.09).translate((j-4)*.52,2.03,s*1.55),color,'cloth');
+      }
+    }
+    add(box(4.1,2.1,.08).translate(0,1.04,-1.23),'#358775','cloth');
+    add(box(3.9,.86,.72).translate(0,.43,.69),'#bc7643','boards');
+    add(box(4.12,.11,.9).translate(0,.9,.69),'#ffce87','wood');
+    for(let i=0;i<3;i++)add(box(.44,.07,.35).translate(-1.3,.99+i*.07,.7),i===1?'#488f82':'#fff3d4','cloth');
+    limb(v(0,2.8,0),v(0,4.35,0),.052,.049);
+    add(box(1,.54,.06).translate(.52,3.98,0),'#ee7944','cloth');
+    oval(.45,3.98,.045,.155,.155,.025,'#fff2bf','cloth');
+  });
+  place(booth,[x,z-2.85]);m.buildings.add(booth);
+  for(let i=-2;i<=2;i++)blocks.push([x+i,z-2.85,1.48]);
+  const board=craft((add,oval,limb)=>{
+    for(const s of [-1,1])limb(v(s*.83,0,0),v(s*.83,2,0),.087,.078);
+    add(box(2.15,1.26,.15).translate(0,1.28,0),'#a86836','boards');
+    add(box(2.37,.17,.43).translate(0,1.99,0),'#286e66','boards');
+    for(let i=0;i<3;i++){
+      add(box(.48,.73,.032).rotateZ(.12-i*.1).translate((i-1)*.62,1.32,.1),i===1?'#ffd477':'#fff0bd','cloth');
+      oval((i-1)*.62,1.6,.14,.05,.05,.04,'#d94c33','cloth');
+    }
+  });
+  place(board,[x-4.2,z-1.6],1.05);
+  for(const [dx,dz,h] of [[3.5,-1,0],[4.5,-1,0],[4,-1,.91],[4.5,0,0],[-4.7,.3,0]]){
+    const crate=craft(add=>{
+      add(box(.94,.9,.92).translate(0,h+.45,0),'#cb9153','boards');
+      for(const a of [-.32,.32])add(box(.11,.94,.96).translate(a,h+.46,0),'#87532d','wood');
+      add(box(.28,.22,.03).translate(0,h+.55,.46),'#fff3bf','cloth');
+    });
+    place(crate,[x+dx,z+dz],h?0:.68);
+  }
+}
+
+function landingBlade(craft){
+  const blade=craft(add=>{
+    add(cyl(.043,.047,.29,9).translate(0,-.37,0),'#8e4a25','wood');
+    for(const y of [-.25,-.51])add(cyl(.055,.055,.046,9).translate(0,y,0),'#ffbf50','brass');
+    const shape=new T.Shape();
+    shape.moveTo(-.04,-.52);shape.lineTo(-.075,-1.06);
+    shape.quadraticCurveTo(.12,-1.02,.067,-.52);shape.closePath();
+    add(new T.ExtrudeGeometry(shape,{depth:.025,bevelEnabled:false,curveSegments:5}).translate(0,0,-.012),'#bbd4d7','metal');
+  });
+  blade.visible=false;return blade;
+}
+
+// Both campers scout a small loop. Reserve that loop until their own tent
+// is up, then they settle at the door instead of walking through canvas.
+function landingPeople(plan,place,blocks){
+  const people={host:place(loopFolkModel('diver'),plan.host,.45)};
+  const walkers=['west','east'].map((key,i)=>{
+    const g=people[key]=place(loopFolkModel(i?'fisher':'knitter'),plan[key],.34);
+    return {key,g,block:blocks[blocks.length-1],phase:i*3};
+  });
+  plan.walk=(dt,p,paused)=>{
+    for(const walker of walkers){
+      const {key,g,block}=walker,pos=plan[key],base=plan.centres[key];
+      const home=plan.homes.find(h=>h.owner===key);
+      const stroll=!home&&!paused&&Math.hypot(pos[0]-p.x,pos[1]-p.z)>2.35;
+      if(home){
+        pos[0]=home.pos[0]+1.25;pos[1]=home.pos[1]+1.91;
+      }else if(stroll){
+        walker.phase+=dt*.67;
+        pos[0]=base[0]+1.13*Math.sin(walker.phase);
+        pos[1]=base[1]+.63*Math.sin(2*walker.phase);
+        g.rotation.y=Math.atan2(1.13*Math.cos(walker.phase),1.26*Math.cos(2*walker.phase));
+      }
+      block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
+      g.position.y=.57+(stroll&&!reduced?.055*Math.abs(Math.sin(walker.phase*8)):0);
+      g.rotation.z=stroll&&!reduced?.046*Math.sin(walker.phase*8):0;
+    }
+  };
+  return people;
+}
+
+function landingPose(b,u){
+  const t=reduced?1:smooth(0,.27,u),raise=reduced?1:smooth(.14,.43,u)*(1-smooth(.83,1,u));
+  pip.rotation.y=(1-t)*b.yaw;
+  if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
+  for(const l of limbs)if(l.arm){
+    l.g.rotation.set(0,0,-l.s*(.18+2.35*raise));
+    l.bend?.(-.17,-.28,-.16);
+  }
+  if(!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
+}
+
+function landingMarkers(plan,job,X,Y){
+  const target=job?.actor&&plan[job.actor];
+  const mark=([x,z],icon)=>'<text x="'+X(x)+'" y="'+(Y(z)+5)+'" text-anchor="middle" font-size="15">'+icon+'</text>';
+  return (target?'<circle cx="'+X(target[0])+'" cy="'+Y(target[1])+'" r="13" fill="#ffda59" stroke="white" stroke-width="2"/>':'')+
+    mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
+    plan.homes.map(h=>mark(h.pos,'⛺')).join('');
+}
