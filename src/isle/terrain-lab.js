@@ -1791,6 +1791,7 @@ function terrainLab(asset) {
       cam.lookAt(x,y+1.5,z-1);
       cam.position.lerp(old,1-mix);cam.quaternion.slerp(orientation,1-mix);
     }
+    if(!wide&&!vista&&!placing)yard?.conversationView?.(dt,aspect);
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,placing || wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);

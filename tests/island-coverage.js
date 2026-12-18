@@ -42,7 +42,10 @@ function element() {
     getContext() {
       return this;
     },
-    querySelectorAll: () => [],
+    querySelectorAll(selector){
+      if(selector!=='i'||this.className!=='dialogue')return [];
+      return this.letters=Array.from(this.innerHTML.matchAll(/<i>(.)<\/i>/gu),m=>({textContent:m[1],style:{}}));
+    },
     getBoundingClientRect: () => ({ width: 512, height: 512, left: 0, top: 0 }),
     measureText: () => ({ width: 40 }),
     getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -175,7 +178,7 @@ function chat(){
  tap();assert(y.morning.talking&&!y.building);
  for(let j=0;j<10;j++)lab.tick(.05);
  assert(y.morning.talking);
- tap();assert(!y.morning.talking);
+ tap();assert(y.morning.talking);tap();assert(!y.morning.talking);
 }
 function workAt(pos,d=.68){
  go(pos[0],pos[1]+d);
@@ -283,7 +286,9 @@ if(plan.landing){
    const card=y.morning.bubble;
    assert.equal(card.className,'dialogue');
    assert(card.innerHTML.includes('<b>1</b>')&&card.innerHTML.includes('<svg'));
-   assert(card.innerHTML.includes(k==='blade'?'machete':'tält'));
+   assert(card.letters.map(l=>l.textContent).join('').includes(k==='blade'?'machete':'tält'));
+   wait(14);assert(card.letters[3].style.visibility&&!card.letters.at(-1).style.visibility);
+   y.shortcut('e');assert(y.morning.talking&&card.letters.at(-1).style.visibility);
    y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
    wait(24);assert.equal(y.morning.active,k);

@@ -351,3 +351,5 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
   .brookUI.morning button.dialogue{bottom:max(9px,env(safe-area-inset-bottom));font-size:16px;padding-block:14px 9px}
   .brookUI.morning .task{margin-top:4px}
 }
+.brookUI.morning .dialogue i{visibility:hidden;font-style:normal}
+.brookUI.morning .dialogue.writing .next{visibility:hidden}

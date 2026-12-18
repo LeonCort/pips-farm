@@ -424,6 +424,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(preview){confirmPlacement();return;}
     if(pockets){closePack();return;}
     if(talk){
+      if(talk.writer?.finish())return;
       const {job,n}=talk;
       bubble.dataset.card='';
       talk=null;
@@ -725,7 +726,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
     }
     packDraw(job);
-    action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen;
+    action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen||busy?.id==='receive';
     const icon=n?pack.icons[n.kind]||icons[n.kind]:'';
     if(action.dataset.icon!==icon){
       action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
@@ -769,7 +770,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(talk){
       if(bubble.dataset.card!=='talk'){
         bubble.dataset.card='talk';
-        morningCard(bubble,morningDialogue(talk.job,landing,bag),
+        talk.writer=morningCard(bubble,morningDialogue(talk.job,landing,bag),
           item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item]);
       }
       return;
@@ -791,6 +792,7 @@ function morningGame(scene,m,blocks,control,bar){
     bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
   }
   function frame(dt,wide,t,moving){
+    talk?.writer?.paint(dt);
     if(preview)positionTent();
 
     if(approaching){
@@ -815,7 +817,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(!chartOpen)return false;
     chart.onclick();return true;
   }
-  return {frame,project:draw,hold,shortcut,dismissMap,tap(){
+  const camera=morningCamera(p);
+  return {frame,conversationView:(dt,aspect)=>camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}

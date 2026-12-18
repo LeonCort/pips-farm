@@ -5,22 +5,22 @@ function morningDialogue(job,landing,bag){
   const friends={west:'Kaninen',east:'Ankan'};
   if(job.id==='hello')return {
     speaker:landing?mayor:'Stickaren',item:'tent',count:1,
-    lines:landing?['Välkommen till ön, Pip!','Sätt upp ditt tält.','Kom sedan tillbaka.']:
+    lines:landing?['Vi är framme, Pip! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
       ['Här är ditt tält!','Följ stigen till lägret.']
   };
   if(job.id==='help')return {
     speaker:friends[job.actor],item:'tent',count:1,
-    lines:job.actor==='west'?['Var ska jag bo?','Kan du sätta upp mitt tält?']:
-      ['Jag behöver också en plats.','Vill du sätta upp mitt tält?'],
-    hint:'Gå sedan till borgmästaren.'
+    lines:job.actor==='west'?['Jag gillar skuggan under träden.','Kan du hitta en mysig plats och sätta upp mitt tält?']:
+      ['Jag älskar ljudet av vågorna.','Vill du välja en plats åt mig och sätta upp mitt tält?'],
+    hint:job.actor==='west'?'Gå sedan till borgmästaren.':'Välj en plats du gillar.'
   };
   if(job.id==='report')return job.reward?{
     speaker:mayor,item:job.reward,count:1,
-    lines:['Här får du en machete!','Skär ner det höga gräset.'],
+    lines:['Här får du en machete, Pip!','Skär ner det höga gräset så hittar du grenar och stenar.'],
     hint:'Prata med kaninen i väster.',friend:'🐰'
   }:{
     speaker:mayor,item:'tent',count:1,
-    lines:['Tack för hjälpen!','Ankan behöver också ett tält.'],
+    lines:['Kaninen är så glad för sitt tält!','Nu är det bara ankan som behöver hjälp att hitta en plats.'],
     hint:'Prata med ankan i öster.',friend:'🦆'
   };
   const [item,count]=Object.entries(job.cost)[0];
@@ -38,9 +38,59 @@ function morningCard(button,card,art){
   button.style.left=button.style.top='';
   button.setAttribute('lang','sv');
   button.setAttribute('aria-label',[speaker,...lines,hint,'Fortsätt'].filter(Boolean).join(' '));
+  // Reserve the final line breaks from the start. Only reveal ink as time
+  // passes, so the speaker tag and task stay still even on narrow screens.
+  const text=line=>Array.from(line,c=>'<i>'+c+'</i>').join('');
   button.innerHTML='<span class="speaker">'+speaker+'</span>'+
-    lines.map(line=>'<span class="line">'+line+'</span>').join('')+
+    lines.map(line=>'<span class="line">'+text(line)+'</span>').join('')+
     '<span class="task"><span class="item">'+art(item)+'<b>'+amount+'</b></span>'+
     (reward?' → '+art(reward):'')+(friend?'<span aria-hidden="true">'+friend+'</span>':'')+
-    (hint?'<strong>'+hint+'</strong>':'')+'</span><span class="next" aria-hidden="true">▾</span>';
+    (hint?'<strong>'+text(hint)+'</strong>':'')+'</span><span class="next" aria-hidden="true">▾</span>';
+
+  const letters=button.querySelectorAll('i');
+  let elapsed=0,index=0;
+  function paint(dt){
+    elapsed+=dt;
+    while(index<letters.length&&elapsed>=0){
+      const letter=letters[index++];
+      letter.style.visibility='visible';
+      elapsed-=/[.!?]/.test(letter.textContent)?.19:letter.textContent===','?.09:.032;
+    }
+    button.classList.toggle('writing',index<letters.length);
+  }
+  paint(reduced?Infinity:0);
+  return {paint,finish(){
+    if(index===letters.length)return false;
+    paint(Infinity);return true;
+  }};
+}
+
+// Orbit toward a side view of the pair, taking the shorter turn from the
+// walking camera. Return to the live walking pose as the exchange closes.
+function morningCamera(p){
+  let blend=0,shot=null;
+  const eye=new T.Vector3(),target=new T.Vector3();
+  return function frame(cam,talk,dt,aspect){
+    const pos=talk?.job.actor&&talk.n.pos;
+    if(pos&&shot?.talk!==talk){
+      const dx=pos[0]-p.x,dz=pos[1]-p.z;
+      const yaw=Math.atan2(dx,dz);
+      const side=yaw>0?-1:1;
+      const angle=yaw+side*Math.PI/2;
+      shot={talk,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle,-1.23,1.23),span:Math.hypot(dx,dz)};
+    }
+    blend=reduced?+!!pos:clamp(blend+(pos?dt/.58:-dt/.38),0,1);
+    if(!blend){shot=null;return;}
+    const t=smooth(0,1,blend),{x,z,angle,span}=shot;
+    const half=Math.tan(cam.fov*Math.PI/360);
+    const distance=Math.max(2.15,(span+1.18)/aspect)/(2*half);
+    const radius=Math.hypot(cam.position.x-x,cam.position.z-z);
+    const yaw=Math.atan2(cam.position.x-x,cam.position.z-z);
+    const r=radius+(distance-radius)*t,a=yaw+(angle-yaw)*t;
+    target.set(0,0,-radius).applyQuaternion(cam.quaternion).add(cam.position);
+    eye.set(x,p.y+.57+.14*smooth(.8,1.3,aspect),z);
+    target.lerp(eye,t);
+    cam.position.set(x+r*Math.sin(a),cam.position.y+(p.y+1.28+distance*.085-cam.position.y)*t,z+r*Math.cos(a));
+    cam.lookAt(target);
+  };
 }
