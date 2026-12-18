@@ -183,7 +183,7 @@ function harbourTerrain(world){
       }
       const g=models.get(id).clone(),size=.91+.21*hash(seed,81);
       g.name=pine?'High pine':'Cove linden';
-      g.userData.crownMargin=.24;
+      g.userData.crownMargin=.24;g.userData.campTree=true;
       g.rotation.y=hash(seed,62)*6.283;
       g.scale.setScalar(size*(pine?1.36:1));
       place(g,x,z,size*(pine?.39:.46));

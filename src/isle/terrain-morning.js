@@ -171,7 +171,11 @@ function morningGame(scene,m,blocks,control,bar){
   const ready=job=>Object.entries(job.cost||{}).every(([k,count])=>bag[k]>=count);
   // Fit the whole campsite while walking. Both suggested clearings and
   // arbitrary positions use the same test. No world edits until confirmation.
-  let preview=false,pockets=false,candidate=null;
+  let preview=false,pockets=false,candidate=null,pending=null,reviewing=false;
+  const campTrees=m.trees.filter(tree=>tree.g.userData.campTree);
+  function fadeTrees(on){
+    for(const tree of candidate?.trees||[])tree.tentPreview=on;
+  }
   const ghost=new T.Group();scene.add(ghost);ghost.name="Tent placement";
   ghost.visible=false;
   const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:T.DoubleSide});
@@ -195,13 +199,16 @@ function morningGame(scene,m,blocks,control,bar){
     o.castShadow=o.receiveShadow=false;o.renderOrder=5;
     pieces.push(o);
   });
-  function fits(x,z,w,h){
+  function intersects(x,z,w,h,u,v,r){
+    return Math.max(0,Math.abs(u-x)-w)**2+Math.max(0,Math.abs(v-z)-h)**2<r*r;
+  }
+  function fits(x,z,w,h,trees){
     const y=at(x,z);
     for(const u of [x-w,x,x+w])for(const v of [z-h,z,z+h]){
       if(m.wall(u,v)||Math.abs(at(u,v)-y)>.085||m.world.brook.inside(u,v,.16))return false;
     }
-    const overlaps=(u,v,r)=>Math.max(0,Math.abs(u-x)-w)**2+Math.max(0,Math.abs(v-z)-h)**2<r*r;
-    if(blocks.some(([u,v,r])=>overlaps(u,v,r+.24)))return false;
+    const overlaps=(u,v,r)=>intersects(x,z,w,h,u,v,r);
+    if(blocks.some(b=>overlaps(b[0],b[1],b[2]+.24)&&!trees.some(t=>t.block===b)))return false;
     if(drops.some(d=>d.g.visible&&overlaps(...d.pos,.62)))return false;
     if(plan.signs.some(([u,v])=>overlaps(u,v,.47)))return false;
     if(plan.landings.some(pos=>overlaps(...pos,1.64))||overlaps(...plan.gate,2.1))return false;
@@ -215,11 +222,15 @@ function morningGame(scene,m,blocks,control,bar){
     const x=Math.round(p.x*4)/4,z=Math.round((p.z-1.6)*4)/4;
     if(candidate&&candidate.pos[0]===x&&candidate.pos[1]===z)return;
     const pos=[x,z],y=at(x,z);
+    // Only the tent can displace a trunk. The hearth still needs open ground.
+    const trees=campTrees.filter(t=>intersects(x,z,1.14,1,...t.block));
     const preferred=x<6?1:-1;
     const spots=[preferred,-preferred].map(s=>[x+s*1.65,z+1.35]);
-    const firePos=spots.find(([u,v])=>fits(u,v,.56,.56)&&Math.abs(at(u,v)-y)<.12);
-    const valid=!!firePos&&fits(x,z,1.14,1)&&fits(x-1.12,z+.84,.16,.16);
-    candidate={pos,colour,fire:firePos||spots[0],valid};
+    const firePos=spots.find(([u,v])=>fits(u,v,.56,.56,trees)&&Math.abs(at(u,v)-y)<.12);
+    const valid=!!firePos&&fits(x,z,1.14,1,trees)&&fits(x-1.12,z+.84,.16,.16,trees);
+    fadeTrees(false);
+    candidate={pos,colour,fire:firePos||spots[0],valid,trees:valid?trees:[]};
+    fadeTrees(true);
     ghost.position.set(x,Math.max(m.sea+.12,y)+.025,z);
     hearth.position.set(candidate.fire[0]-x,valid?at(...candidate.fire)-y:0,1.35);
     for(const mesh of pieces)mesh.material=valid?(mesh.geometry.attributes.color?wash:tint):invalid;
@@ -227,28 +238,49 @@ function morningGame(scene,m,blocks,control,bar){
     confirmTent.disabled=!valid;
   }
   function beginPlacement(){
-    if(stage()?.id!=='pitch'||busy||talk||chartOpen)return;
+    if(reviewing||stage()?.id!=='pitch'||busy||talk||chartOpen)return;
     pockets=false;approaching=null;candidate=null;
     preview=ghost.visible=true;
     shade.forEach((g,i)=>g.visible=i===colour);
     positionTent();brookSound('fabric');
   }
   function cancelPlacement(){
-    preview=ghost.visible=false;candidate=null;
+    fadeTrees(false);preview=ghost.visible=false;candidate=null;
   }
   function confirmPlacement(){
     if(!preview)return;
     positionTent();
     if(!candidate.valid)return;
-    camp=candidate;cancelPlacement();
+    pending=candidate;cancelPlacement();
+    const [x,z]=pending.pos;
+    // Keep collision and ground cover intact until Pip approves the site.
+    for(const tree of pending.trees)tree.g.visible=false;
+    camps[colour].name='Pitched tent';place(camps[colour],pending.pos);camps[colour].visible=false;
+    pip.rotation.y=Math.atan2(x-p.x,z-p.z);
+    busy={id:'pitch',n:{pos:pending.pos,kind:'tent'},time:0,duration:5.4,distance:distance(pending.pos),
+      gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
+  }
+  function reviewTent(keep){
+    if(!reviewing)return;
+    reviewing=false;
+    const g=camps[colour];
+    if(!keep){
+      scene.remove(g);
+      for(const tree of pending.trees)tree.g.visible=true;
+      pending=null;brookSound('fabric');
+      return;
+    }
+    for(const tree of pending.trees){
+      scene.remove(tree.g);
+      blocks.splice(blocks.indexOf(tree.block),1);
+      m.trees.splice(m.trees.indexOf(tree),1);
+    }
+    camp={pos:pending.pos,fire:pending.fire,colour};pending=null;
     const [x,z]=camp.pos;
     const inCamp=(u,v)=>Math.abs(u-x)<1.17&&Math.abs(v-z)<1.04||Math.hypot(u-camp.fire[0],v-camp.fire[1])<.64;
     m.clearTurf?.(inCamp);
     plan.clearPlants(inCamp);
-    camps[colour].name='Pitched tent';place(camps[colour],camp.pos);camps[colour].visible=false;
-    pip.rotation.y=Math.atan2(x-p.x,z-p.z);
-    busy={id:'pitch',n:{pos:camp.pos,kind:'tent'},time:0,duration:5.4,distance:distance(camp.pos),
-      gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
+    finish({n:{pos:camp.pos}});
   }
   function targets(){
     const job=stage();
@@ -303,7 +335,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function hold(down){
     held=down;
-    if(!down||busy)return;
+    if(!down||busy||reviewing)return;
     if(state.sound&&window.navigator?.userActivation?.isActive)Snd.init();
     approaching=null;
     if(chartOpen){chart.onclick();return;}
@@ -384,7 +416,9 @@ function morningGame(scene,m,blocks,control,bar){
       if(id==='fell'&&hits===2){
         pole.visible=false;brookSound('morning');
       }
-      finish(b);busy=null;TOOL.axe.visible=false;
+      if(id==='pitch')reviewing=true;
+      else finish(b);
+      busy=null;TOOL.axe.visible=false;
       if(held&&id==='fell'&&hits<3)hold(true);
     }
   }
@@ -440,8 +474,11 @@ function morningGame(scene,m,blocks,control,bar){
   }));
   const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
   const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
+  const packTent=hudButton('Packa ihop tältet','👎','pitchChoice cancel',()=>reviewTent(false));
+  const keepTent=hudButton('Behåll tältet här','👍','pitchChoice accept',()=>reviewTent(true));
   function packDraw(job){
-    const hidden=!!talk||!!busy||chartOpen||index===0;
+    packTent.hidden=keepTent.hidden=!reviewing;
+    const hidden=reviewing||!!talk||!!busy||chartOpen||index===0;
     backpack.hidden=hidden||preview;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -454,6 +491,10 @@ function morningGame(scene,m,blocks,control,bar){
     cancelTent.hidden=confirmTent.hidden=!preview||chartOpen;
   }
   function shortcut(k){
+    if(reviewing){
+      if(k==='escape'||k==='enter')reviewTent(k==='enter');
+      return;
+    }
     if(k==='escape'){
       if(chartOpen)chart.onclick();
       else if(preview)cancelPlacement();
@@ -469,9 +510,9 @@ function morningGame(scene,m,blocks,control,bar){
   const point=new T.Vector3();
   function draw(){
     const job=stage(),n=localAction(targets());
-    chart.hidden=!!talk||!!busy||index===0;
+    chart.hidden=reviewing||!!talk||!!busy||index===0;
     packDraw(job);
-    action.hidden=preview||pockets||!n||!!talk||chartOpen;
+    action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen;
     const icon=n?icons[n.kind]:'';
     if(action.dataset.icon!==icon){
       action.dataset.icon=icon;action.innerHTML=n?.kind==='wood'?branch:n?.kind==='vault'?poleIcon:icon;action.setAttribute('aria-label',n?names[n.kind]:'Klar');
@@ -480,7 +521,7 @@ function morningGame(scene,m,blocks,control,bar){
     const cost=j=>Object.entries(j.cost).map(([k,count])=>(k==='wood'?branch:icons[k])+' '+bag[k]+'/'+count).join(' ');
     const request=job?.id==='light'?job:accepted?trade:null;
     const crossing=distance(plan.landings[0])<2.1&&!busy&&hits<3;
-    memory.hidden=preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
+    memory.hidden=reviewing||preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
     if(!memory.hidden){
       const label=crossing?icons.axe+' → '+poleIcon:cost(request);
       if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
@@ -490,7 +531,7 @@ function morningGame(scene,m,blocks,control,bar){
     // opens the full exchange. Never point to a particular collectible.
     const actor=job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
-    bubble.hidden=preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6));
+    bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6));
     if(bubble.hidden)return;
     const [x,z]=pos,c=CURVE.u,dx=x-p.x,dz=z-p.z;
     point.set(x,at(x,z)+1.85-c.strength.value*(c.side.value*dx*dx+dz*dz),z).project(cam);
@@ -534,9 +575,9 @@ function morningGame(scene,m,blocks,control,bar){
   }
   return {frame,project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
-    if(dismissMap())return true;
+    if(reviewing||dismissMap())return true;
     if(pockets){pockets=false;return true;}
     return !!talk;
-  },get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return !!busy||!!talk||chartOpen;},
-    get morning(){return {plan,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,options};}};
+  },get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return reviewing||!!busy||!!talk||chartOpen;},
+    get morning(){return {plan,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,options};}};
 }

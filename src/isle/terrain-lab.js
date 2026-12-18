@@ -63,6 +63,7 @@ function terrainTreeView(trees,p,eye,overview,dt){
       if(y>tree.g.position.y-.42 && y<tree.top+.24)
         target=smooth(tree.radius*.6,tree.radius+.21,d-(tree.g.userData.crownMargin||0));
     }
+    if(tree.tentPreview)target=0;
     if(target===1 && tree.alpha===1) continue;
     if(!tree.parts){
       tree.parts=[];
@@ -435,7 +436,7 @@ function terrainScene(meadow) {
     if(meadow.terraces) g.traverse(o=>{if(o.isMesh && o.userData.y0===undefined) shadeTargets.add(o);});
     if(meadow.world && r){
       const box=new T.Box3().setFromObject(g);
-      trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
+      trees.push({g,x,z,block:obstacles[obstacles.length-1],top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
     }
     return g;
   }
