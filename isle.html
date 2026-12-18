@@ -1051,7 +1051,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218225808">
+<meta name="app-ver" content="20261218231244">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -25943,6 +25943,104 @@ function brookResourceKit(){
   }
   return {craft,wood,stones,stump,sapling,v,cut};
 }
+// Adjacent swatches are a pair. Swapping fabric keeps the owner's silhouette.
+const campFabrics=['#e69b39','#428a85','#cf5364','#9664b9','#3867ab','#2898b1'];
+
+function tentBundle(craft,colour){
+  const cloth=campFabrics[colour],trim='#ffdf98',strap='#67412c';
+  const roll=craft((add,oval,limb)=>{
+    // The origin is the centre of the leather handle, on Pip's palm.
+    function band(x,r,w,c,kind){
+      add(cyl(r,r,w,24).rotateZ(Math.PI/2).translate(x,-.248,0),c,kind);
+    }
+    band(0,.15,.65,cloth,'cloth');
+    for(const s of [-1,1]){
+      band(.306*s,.154,.024,trim,'cloth');
+      band(.197*s,.161,.064,strap,'leather');
+      band(.327*s,.128,.012,trim,'cloth');
+      band(.335*s,.101,.012,cloth,'cloth');
+      band(.342*s,.063,.01,trim,'cloth');
+      band(.348*s,.042,.009,cloth,'cloth');
+      add(box(.085,.074,.028).translate(.197*s,-.22,.16),'#f8bc4e','brass');
+      add(box(.045,.037,.031).translate(.197*s,-.22,.162),strap,'leather');
+      limb(new T.Vector3(s*.197,-.107,0),new T.Vector3(s*.112,0,0),.021,.02,strap,'leather');
+    }
+    add(cyl(.024,.024,.244,10).rotateZ(Math.PI/2),strap,'leather');
+    add(box(.32,.021,.048).translate(0,-.294,.134),cloth,'cloth');
+  });
+  roll.name='Rolled tent';
+  roll.userData.colour=colour;
+  return roll;
+}
+
+function neighbourTent(craft,colour){
+  const round=colour<4,cloth=campFabrics[colour],cream='#ffedc6',wood='#925634';
+  const g=new T.Group();
+  g.scale.setScalar(1.5);
+  const v=(x,y,z)=>new T.Vector3(x,y,z);
+  // Canvas rings share their seams. Four corners give the sailor a high
+  // pavilion, while the rabbit's curved roof rolls down into a valance.
+  const sides=round?12:4,angle=2*Math.PI/sides;
+  function panel(add,y,h,r,top,i,tint){
+    const scale=round?1:Math.SQRT2;
+    const q=new T.CylinderGeometry(top*scale,r*scale,h,round?4:1,1,true,(i-.5)*angle,angle);
+    add(q.scale(1,1,round?.91:.86).translate(0,y+h/2,0),tint,'cloth');
+  }
+  g.add(craft((add,oval,limb)=>{
+    for(let i=0;i<sides;i++){
+      panel(add,0,.81,.94,.86,i,round?cream:cloth);
+      panel(add,.035,.092,.948,.94,i,round?cloth:cream);
+      const a=(i-.5)*angle,r=round?.945:1.34;
+      limb(v(r*Math.sin(a),0,r*Math.cos(a)*(round?.91:.86)),v(r*.92*Math.sin(a),.84,r*.92*Math.cos(a)*(round?.91:.86)),.021,.016,round?cloth:wood,round?'cloth':'wood');
+    }
+  }));
+  g.add(craft((add,oval)=>{
+    for(let i=0;i<sides;i++){
+      if(round){
+        const c=i%2?cloth:'#f9a78e';
+        panel(add,.79,.292,.999,.87,i,c);
+        panel(add,1.082,.238,.87,.566,i,c);
+        panel(add,1.32,.132,.566,.023,i,c);
+        const a=i*angle;
+        oval(.966*Math.sin(a),.79,.88*Math.cos(a),.259,.107,.04,c,'cloth',a);
+      }else{
+        panel(add,.776,.098,1,1,i,cream);
+        panel(add,.874,.58,1,.28,i,cloth);
+        panel(add,1.454,.088,.28,.002,i,cream);
+      }
+    }
+    if(round){
+      oval(0,1.47,0,.088,.087,.088,'#ffc347','brass');
+    }else{
+      add(cyl(.016,.022,.31,8).translate(0,1.638,0),wood,'wood');
+      const flag=new T.Shape();
+      flag.moveTo(0,0);flag.lineTo(.38,.095);flag.lineTo(0,.19);flag.closePath();
+      add(new T.ExtrudeGeometry(flag,{depth:.014,bevelEnabled:false}).translate(0,1.58,0),'#ef5744','cloth');
+    }
+  }));
+  g.children[1].userData.eaves=.78;
+  g.add(craft((add,oval)=>{
+    const z=round?.87:.818;
+    // Arched doorway with contrasting rolled canvas and a small doorstep.
+    for(const [w,depth,c] of [[.364,0,round?cloth:cream],[.303,.016,'#482b2c']]){
+      const door=new T.Shape();
+      door.moveTo(-w,0);door.lineTo(-w,.344);door.absarc(0,.344,w,Math.PI,0,true);door.lineTo(w,0);door.closePath();
+      add(new T.ExtrudeGeometry(door,{depth:.028,bevelEnabled:false,curveSegments:10}).translate(0,0,z+depth),c,'cloth');
+    }
+    add(box(.74,.026,.29).translate(0,.023,z+.101),round?cloth:'#d8513b','cloth');
+    for(const s of [-1,1]){
+      if(round){
+        for(let i=0;i<6;i++)oval(.52*s+.064*Math.sin(i*Math.PI/3),.47+.064*Math.cos(i*Math.PI/3),.698,.049,.048,.045,cloth,'cloth');
+        oval(.52*s,.47,.735,.047,.047,.034,'#ecad39','brass');
+      }else{
+        add(cyl(.124,.124,.025,20).rotateX(Math.PI/2).translate(.586*s,.471,.793),'#234156','glass');
+        add(new T.TorusGeometry(.124,.023,6,24).translate(.586*s,.471,.811),cream,'cloth');
+      }
+    }
+  }));
+  furnishTent(g,craft,false);
+  return g;
+}
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
 function landingIsland(lineup=false){
@@ -26027,6 +26125,23 @@ function landingGrass(plan){
       edge.value=-2;
       plan.mow(x,z,radius);
       return true;
+    };
+  };
+  // Hide both growth layers during setup. Keep the exact pre-build values
+  // (including earlier machete strokes) until the player accepts the site.
+  plan.clearSite=(x,z,contains)=>{
+    const saved=[];
+    for(let i=-8;i<=8;i++)for(let j=-7;j<=7;j++){
+      const u=x+(i+.5)/4,v=z+(j+.5)/4;
+      if(!contains(u,v))continue;
+      const k=pixel(u,v);
+      saved.push([k,data[k],data[k+1]]);
+      data[k]=0;data[k+1]=255;
+    }
+    tex.needsUpdate=true;
+    return ()=>{
+      for(const [k,h,mask] of saved){data[k]=h;data[k+1]=mask;}
+      tex.needsUpdate=true;
     };
   };
   plan.mow=(x,z,r)=>{
@@ -26135,6 +26250,7 @@ function landingPose(b,u){
     l.bend?.(-.17,-.28,-.16);
   }
   if(!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
+  return raise;
 }
 
 function landingMarkers(plan,job,X,Y){
@@ -26354,16 +26470,23 @@ function harbourTerrain(world){
     }
     const pose=new T.Object3D(),beds=[];
     plan.clearPlants=contains=>{
+      const saved=[];
       for(const plants of beds){
         const matrix=new T.Matrix4();
         for(let i=0;i<plants.count;i++){
           plants.getMatrixAt(i,matrix);
           if(contains(matrix.elements[12],matrix.elements[14])){
+            saved.push([plants,i,matrix.clone()]);
             matrix.elements[13]=-2;plants.setMatrixAt(i,matrix);
           }
         }
         plants.instanceMatrix.needsUpdate=true;
       }
+      return ()=>{
+        for(const [plants,i,matrix] of saved){
+          plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;
+        }
+      };
     };
     // Loose drifts, with room for single flowers along the outside edge.
     // Reuse the shoreline blooms and clear them with the same camp footprint.
@@ -27383,7 +27506,10 @@ function morningGame(scene,m,blocks,control,bar){
     if(landing)g.scale.setScalar(1.5);
     return g;
   }
-  const camps=['#e69b39','#428a85'].map(tent);
+  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>i<2?tent(c):neighbourTent(craft,i));
+  const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
+  for(const roll of rolls){roll.visible=false;pip.add(roll);}
+
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
     g.rotation.y=i*1.74;g.scale.setScalar(kind==='wood'?1.48:1.25);
@@ -27456,11 +27582,35 @@ function morningGame(scene,m,blocks,control,bar){
   if(landing){
     gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
   }
+  const palm=new T.Vector3();
+  function showRoll(raise,bob){
+    const roll=rolls[colour];
+    roll.visible=true;
+    // Follow the real hand through the stride, then arc up in front of the
+    // beanie for the reward pose. Keep the bundle level as the wrist turns.
+    const hand=arm.chain?.[2];
+    (hand||arm.g).updateWorldMatrix(true,false);
+    if(hand)hand.localToWorld(palm.set(-.054,-.056,.003));
+    else arm.g.localToWorld(palm.set(-.054,-.28,.19));
+    pip.worldToLocal(palm);
+    roll.position.copy(palm);
+    roll.position.x*=1-raise;
+    roll.position.z+=(.24-palm.z)*raise+.31*Math.sin(Math.PI*raise);
+    roll.position.y+=(2.21-palm.y)*raise;
+    roll.rotation.set(bob*.46,-1.14*(1-raise)-.43*raise,-bob*.32);
+  }
   function carry(t,moving){
+    for(const roll of rolls)roll.visible=false;
     for(const k in gear)gear[k].visible=false;
-    const tool=gear[active];
-    if(!tool||!arm||!PIP2.refs?.active||busy||reviewing||preview||talk)return;
+    const tool=gear[active],bundle=landing&&active==='tent';
+    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||reviewing||talk)return;
     const bob=moving&&!reduced?.11*Math.sin(t*11):0;
+    if(bundle){
+      arm.g.rotation.set(0,0,-.52);
+      arm.bend(-.12+bob,-.65+bob,-.54+bob);
+      showRoll(0,bob);return;
+    }
+    if(preview)return;
     const upper=-.23+bob,lower=-1+bob;
     arm.g.rotation.z=-.31;
     arm.bend(upper,lower,lower+.12);
@@ -27561,7 +27711,10 @@ function morningGame(scene,m,blocks,control,bar){
     if(!candidate.valid)return;
     pending=candidate;cancelPlacement();
     const [x,z]=pending.pos;
-    // Keep collision and ground cover intact until Pip approves the site.
+    if(landing){
+      const footprint=pending.footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
+      pending.restore=[plan.clearSite(x,z,footprint),m.clearTurf?.(footprint),plan.clearPlants(footprint)];
+    }
     for(const tree of pending.trees)tree.g.visible=false;
     // Keep the templates free of the camera cutaway shader installed on
     // confirmation. Each neighbour needs an independent instance.
@@ -27578,6 +27731,7 @@ function morningGame(scene,m,blocks,control,bar){
     const g=pending.model;
     if(!keep){
       scene.remove(g);
+      for(const restore of pending.restore||[])restore?.();
       for(const tree of pending.trees)tree.g.visible=true;
       pending=null;brookSound('fabric');
       return;
@@ -27587,6 +27741,7 @@ function morningGame(scene,m,blocks,control,bar){
       blocks.splice(blocks.indexOf(tree.block),1);
       m.trees.splice(m.trees.indexOf(tree),1);
     }
+    const footprint=pending.footprint;
     camp={pos:pending.pos,fire:pending.fire,colour};pending=null;
     const [x,z]=camp.pos;
     if(landing){
@@ -27594,8 +27749,6 @@ function morningGame(scene,m,blocks,control,bar){
       plan.homes.push({owner,pos:camp.pos,colour});
       m.buildings.add(g);
       for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
-      const footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
-      m.clearTurf?.(footprint);plan.clearPlants(footprint);
       plan.mow(x,z,2.4);
       for(const d of drops)if(!d.taken&&plan.height(...d.pos)<.2){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
@@ -27734,6 +27887,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=stage(),id=n.g?'pickup':job.id,axe=id==='fell';
     if(people[n.kind]||(!n.g&&job.cost&&!ready(job))){
+      if(landing&&job.reward==='tent')colour=job.actor==='west'?2:job.actor==='east'?4:0;
       talk={job:n.kind==='smith'?trade:job,n};
       brookSound('chirp');return;
     }
@@ -27746,7 +27900,14 @@ function morningGame(scene,m,blocks,control,bar){
     const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
     if(id==='vault'){vault(b,u);return;}
     if(id==='receive'){
-      landingPose(b,u);
+      const raise=landingPose(b,u);
+      if(b.item==='tent'&&arm){
+        if(!reduced){
+          arm.g.rotation.z-=.34*(1-raise);
+          arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
+        }
+        showRoll(raise,0);
+      }
       if(u===1){
         owned.add(b.item);active=b.item;
         index++;quiet=.35;busy=null;
@@ -27780,6 +27941,8 @@ function morningGame(scene,m,blocks,control,bar){
         const start=i/g.children.length;
         const t=smooth(start,start+1/g.children.length,u);
         part.visible=t>0;part.scale.y=Math.max(.001,t);
+        // Unfold the roof from the eaves once the wall is standing.
+        if(part.userData.eaves)part.position.y=part.userData.eaves*(1-part.scale.y);
       });
     }
     if(b.gift){
@@ -27857,6 +28020,17 @@ function morningGame(scene,m,blocks,control,bar){
     if(pockets)closePack();else openPack();
   });
   function tentIcon(i){
+    if(landing)return `<svg width="40" height="36" viewBox="0 0 48 40" aria-hidden="true">
+      <g transform="rotate(-13 24 20)" stroke="#623f2a" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M17 12V7Q24 3 31 7V12" fill="none"/>
+        <rect x="4" y="10" width="40" height="24" rx="9" fill="${campFabrics[i]}"/>
+        <path d="M14 13H36" stroke="#fff1bc" stroke-linecap="round"/>
+        <ellipse cx="12" cy="22" rx="8" ry="12" fill="#ffdf98"/>
+        <path d="M12 28Q5 23 11 17Q17 15 15 23L12 24" fill="none" stroke="${campFabrics[i]}"/>
+        <path d="M19 10Q27 21 19 34H24Q32 21 24 10ZM32 10Q40 21 32 34H37Q45 21 37 10Z" fill="#90512c" stroke-width="1.2"/>
+        <path d="M23 20H28V25H23ZM36 20H41V25H36Z" fill="#ffd04a" stroke-width="1.2"/>
+      </g></svg>`;
+
     return `<svg width="40" height="36" viewBox="0 0 42 36" aria-hidden="true">
       <path d="M4 30L15 6H26L40 30Z" fill="${i?'#408b82':'#efa034'}" stroke="#764926" stroke-width="2.3" stroke-linejoin="round"/>
       <path d="M3 30L15 6 27 30Z" fill="#ffe5aa" stroke="#764926" stroke-width="2.3"/>
@@ -27881,7 +28055,9 @@ function morningGame(scene,m,blocks,control,bar){
     else brookSound('basket');
   }
   const swap=hudButton('Byt tältfärg','','fabric',()=>{
-    colour=1-colour;
+    if(!preview)return;
+    colour^=1;
+    if(candidate)candidate.colour=colour;
     shade.forEach((g,i)=>g.visible=i===colour);
     brookSound('fabric');
   });
@@ -27949,7 +28125,7 @@ function morningGame(scene,m,blocks,control,bar){
     equipped.hidden=hidden||preview||pockets||!active||active==='tent'||!tentSlot.hidden;
     if(tentSlot.dataset.colour!==String(colour)){
       tentSlot.dataset.colour=String(colour);
-      tentSlot.innerHTML=tentIcon(colour);swap.innerHTML=tentIcon(1-colour);
+      tentSlot.innerHTML=tentIcon(colour);swap.innerHTML=tentIcon(colour^1);
     }
     if(!equipped.hidden&&equipped.dataset.key!==active){
       equipped.dataset.key=active;equipped.innerHTML=pack.icons[active];
@@ -27989,13 +28165,13 @@ function morningGame(scene,m,blocks,control,bar){
     if(plan.lineup){hud.hidden=bar.hidden=true;return;}
     const job=stage(),n=localAction(targets());
     chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
-    prize.hidden=busy?.id!=='receive';
+    prize.hidden=busy?.id!=='receive'||busy.item==='tent';
     if(!prize.hidden){
       point.set(p.x,p.y+2.42,p.z).project(cam);
       prize.style.left=(1+point.x)*innerWidth/2+'px';
       prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
       if(prize.dataset.item!==busy.item){
-        prize.dataset.item=busy.item;prize.innerHTML=busy.item==='tent'?tentIcon(colour):pack.icons.blade;
+        prize.dataset.item=busy.item;prize.innerHTML=pack.icons.blade;
       }
     }
     packDraw(job);
@@ -33457,8 +33633,15 @@ function terrainGrass(scene,meadow,layer,col) {
     return true;
   });
   if(meadow.world?.harbour)meadow.clearTurf=contains=>{
-    for(let i=0;i<mask.length;i++)if(mask[i]&&contains(f.x0+i%stride*f.step,f.z0+Math.floor(i/stride)*f.step))mask[i]=0;
+    const saved=[];
+    for(let i=0;i<mask.length;i++)if(mask[i]&&contains(f.x0+i%stride*f.step,f.z0+Math.floor(i/stride)*f.step)){
+      saved.push(i);mask[i]=0;
+    }
     tile?.fill(0);update.invalidate();
+    return ()=>{
+      for(const i of saved)mask[i]=1;
+      tile?.fill(0);update.invalidate();
+    };
   };
   const sizes=Object.keys(GR_SIZES).map(Number);
   let size=grSize;
@@ -33828,12 +34011,18 @@ function terrainScene(meadow) {
     const blades=new T.BufferGeometry();
     if(meadow.world?.harbour)meadow.clearTurf=contains=>{
       const pos=blades.attributes.position;
-      const stride=lush?15:9;
+      const stride=lush?15:9,saved=[];
       for(let i=0;i<pos.count;i+=stride){
         if(!contains(pos.getX(i),pos.getZ(i)))continue;
-        for(let j=0;j<stride;j++)pos.setY(i+j,-2);
+        for(let j=0;j<stride;j++){
+          saved.push([i+j,pos.getY(i+j)]);pos.setY(i+j,-2);
+        }
       }
       pos.needsUpdate=true;
+      return ()=>{
+        for(const [i,y] of saved)pos.setY(i,y);
+        pos.needsUpdate=true;
+      };
     };
     // Index only the clumps inside this swing once. Keep their rest tips
     // so the lean is absolute and repeated swings cannot drag the roots.

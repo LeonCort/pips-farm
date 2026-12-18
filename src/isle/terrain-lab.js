@@ -232,8 +232,15 @@ function terrainGrass(scene,meadow,layer,col) {
     return true;
   });
   if(meadow.world?.harbour)meadow.clearTurf=contains=>{
-    for(let i=0;i<mask.length;i++)if(mask[i]&&contains(f.x0+i%stride*f.step,f.z0+Math.floor(i/stride)*f.step))mask[i]=0;
+    const saved=[];
+    for(let i=0;i<mask.length;i++)if(mask[i]&&contains(f.x0+i%stride*f.step,f.z0+Math.floor(i/stride)*f.step)){
+      saved.push(i);mask[i]=0;
+    }
     tile?.fill(0);update.invalidate();
+    return ()=>{
+      for(const i of saved)mask[i]=1;
+      tile?.fill(0);update.invalidate();
+    };
   };
   const sizes=Object.keys(GR_SIZES).map(Number);
   let size=grSize;
@@ -603,12 +610,18 @@ function terrainScene(meadow) {
     const blades=new T.BufferGeometry();
     if(meadow.world?.harbour)meadow.clearTurf=contains=>{
       const pos=blades.attributes.position;
-      const stride=lush?15:9;
+      const stride=lush?15:9,saved=[];
       for(let i=0;i<pos.count;i+=stride){
         if(!contains(pos.getX(i),pos.getZ(i)))continue;
-        for(let j=0;j<stride;j++)pos.setY(i+j,-2);
+        for(let j=0;j<stride;j++){
+          saved.push([i+j,pos.getY(i+j)]);pos.setY(i+j,-2);
+        }
       }
       pos.needsUpdate=true;
+      return ()=>{
+        for(const [i,y] of saved)pos.setY(i,y);
+        pos.needsUpdate=true;
+      };
     };
     // Index only the clumps inside this swing once. Keep their rest tips
     // so the lean is absolute and repeated swings cannot drag the roots.

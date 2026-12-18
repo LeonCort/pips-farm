@@ -115,7 +115,10 @@ function morningGame(scene,m,blocks,control,bar){
     if(landing)g.scale.setScalar(1.5);
     return g;
   }
-  const camps=['#e69b39','#428a85'].map(tent);
+  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>i<2?tent(c):neighbourTent(craft,i));
+  const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
+  for(const roll of rolls){roll.visible=false;pip.add(roll);}
+
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
     g.rotation.y=i*1.74;g.scale.setScalar(kind==='wood'?1.48:1.25);
@@ -188,11 +191,35 @@ function morningGame(scene,m,blocks,control,bar){
   if(landing){
     gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
   }
+  const palm=new T.Vector3();
+  function showRoll(raise,bob){
+    const roll=rolls[colour];
+    roll.visible=true;
+    // Follow the real hand through the stride, then arc up in front of the
+    // beanie for the reward pose. Keep the bundle level as the wrist turns.
+    const hand=arm.chain?.[2];
+    (hand||arm.g).updateWorldMatrix(true,false);
+    if(hand)hand.localToWorld(palm.set(-.054,-.056,.003));
+    else arm.g.localToWorld(palm.set(-.054,-.28,.19));
+    pip.worldToLocal(palm);
+    roll.position.copy(palm);
+    roll.position.x*=1-raise;
+    roll.position.z+=(.24-palm.z)*raise+.31*Math.sin(Math.PI*raise);
+    roll.position.y+=(2.21-palm.y)*raise;
+    roll.rotation.set(bob*.46,-1.14*(1-raise)-.43*raise,-bob*.32);
+  }
   function carry(t,moving){
+    for(const roll of rolls)roll.visible=false;
     for(const k in gear)gear[k].visible=false;
-    const tool=gear[active];
-    if(!tool||!arm||!PIP2.refs?.active||busy||reviewing||preview||talk)return;
+    const tool=gear[active],bundle=landing&&active==='tent';
+    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||reviewing||talk)return;
     const bob=moving&&!reduced?.11*Math.sin(t*11):0;
+    if(bundle){
+      arm.g.rotation.set(0,0,-.52);
+      arm.bend(-.12+bob,-.65+bob,-.54+bob);
+      showRoll(0,bob);return;
+    }
+    if(preview)return;
     const upper=-.23+bob,lower=-1+bob;
     arm.g.rotation.z=-.31;
     arm.bend(upper,lower,lower+.12);
@@ -293,7 +320,10 @@ function morningGame(scene,m,blocks,control,bar){
     if(!candidate.valid)return;
     pending=candidate;cancelPlacement();
     const [x,z]=pending.pos;
-    // Keep collision and ground cover intact until Pip approves the site.
+    if(landing){
+      const footprint=pending.footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
+      pending.restore=[plan.clearSite(x,z,footprint),m.clearTurf?.(footprint),plan.clearPlants(footprint)];
+    }
     for(const tree of pending.trees)tree.g.visible=false;
     // Keep the templates free of the camera cutaway shader installed on
     // confirmation. Each neighbour needs an independent instance.
@@ -310,6 +340,7 @@ function morningGame(scene,m,blocks,control,bar){
     const g=pending.model;
     if(!keep){
       scene.remove(g);
+      for(const restore of pending.restore||[])restore?.();
       for(const tree of pending.trees)tree.g.visible=true;
       pending=null;brookSound('fabric');
       return;
@@ -319,6 +350,7 @@ function morningGame(scene,m,blocks,control,bar){
       blocks.splice(blocks.indexOf(tree.block),1);
       m.trees.splice(m.trees.indexOf(tree),1);
     }
+    const footprint=pending.footprint;
     camp={pos:pending.pos,fire:pending.fire,colour};pending=null;
     const [x,z]=camp.pos;
     if(landing){
@@ -326,8 +358,6 @@ function morningGame(scene,m,blocks,control,bar){
       plan.homes.push({owner,pos:camp.pos,colour});
       m.buildings.add(g);
       for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
-      const footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
-      m.clearTurf?.(footprint);plan.clearPlants(footprint);
       plan.mow(x,z,2.4);
       for(const d of drops)if(!d.taken&&plan.height(...d.pos)<.2){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
@@ -466,6 +496,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=stage(),id=n.g?'pickup':job.id,axe=id==='fell';
     if(people[n.kind]||(!n.g&&job.cost&&!ready(job))){
+      if(landing&&job.reward==='tent')colour=job.actor==='west'?2:job.actor==='east'?4:0;
       talk={job:n.kind==='smith'?trade:job,n};
       brookSound('chirp');return;
     }
@@ -478,7 +509,14 @@ function morningGame(scene,m,blocks,control,bar){
     const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
     if(id==='vault'){vault(b,u);return;}
     if(id==='receive'){
-      landingPose(b,u);
+      const raise=landingPose(b,u);
+      if(b.item==='tent'&&arm){
+        if(!reduced){
+          arm.g.rotation.z-=.34*(1-raise);
+          arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
+        }
+        showRoll(raise,0);
+      }
       if(u===1){
         owned.add(b.item);active=b.item;
         index++;quiet=.35;busy=null;
@@ -512,6 +550,8 @@ function morningGame(scene,m,blocks,control,bar){
         const start=i/g.children.length;
         const t=smooth(start,start+1/g.children.length,u);
         part.visible=t>0;part.scale.y=Math.max(.001,t);
+        // Unfold the roof from the eaves once the wall is standing.
+        if(part.userData.eaves)part.position.y=part.userData.eaves*(1-part.scale.y);
       });
     }
     if(b.gift){
@@ -589,6 +629,17 @@ function morningGame(scene,m,blocks,control,bar){
     if(pockets)closePack();else openPack();
   });
   function tentIcon(i){
+    if(landing)return `<svg width="40" height="36" viewBox="0 0 48 40" aria-hidden="true">
+      <g transform="rotate(-13 24 20)" stroke="#623f2a" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M17 12V7Q24 3 31 7V12" fill="none"/>
+        <rect x="4" y="10" width="40" height="24" rx="9" fill="${campFabrics[i]}"/>
+        <path d="M14 13H36" stroke="#fff1bc" stroke-linecap="round"/>
+        <ellipse cx="12" cy="22" rx="8" ry="12" fill="#ffdf98"/>
+        <path d="M12 28Q5 23 11 17Q17 15 15 23L12 24" fill="none" stroke="${campFabrics[i]}"/>
+        <path d="M19 10Q27 21 19 34H24Q32 21 24 10ZM32 10Q40 21 32 34H37Q45 21 37 10Z" fill="#90512c" stroke-width="1.2"/>
+        <path d="M23 20H28V25H23ZM36 20H41V25H36Z" fill="#ffd04a" stroke-width="1.2"/>
+      </g></svg>`;
+
     return `<svg width="40" height="36" viewBox="0 0 42 36" aria-hidden="true">
       <path d="M4 30L15 6H26L40 30Z" fill="${i?'#408b82':'#efa034'}" stroke="#764926" stroke-width="2.3" stroke-linejoin="round"/>
       <path d="M3 30L15 6 27 30Z" fill="#ffe5aa" stroke="#764926" stroke-width="2.3"/>
@@ -613,7 +664,9 @@ function morningGame(scene,m,blocks,control,bar){
     else brookSound('basket');
   }
   const swap=hudButton('Byt tältfärg','','fabric',()=>{
-    colour=1-colour;
+    if(!preview)return;
+    colour^=1;
+    if(candidate)candidate.colour=colour;
     shade.forEach((g,i)=>g.visible=i===colour);
     brookSound('fabric');
   });
@@ -681,7 +734,7 @@ function morningGame(scene,m,blocks,control,bar){
     equipped.hidden=hidden||preview||pockets||!active||active==='tent'||!tentSlot.hidden;
     if(tentSlot.dataset.colour!==String(colour)){
       tentSlot.dataset.colour=String(colour);
-      tentSlot.innerHTML=tentIcon(colour);swap.innerHTML=tentIcon(1-colour);
+      tentSlot.innerHTML=tentIcon(colour);swap.innerHTML=tentIcon(colour^1);
     }
     if(!equipped.hidden&&equipped.dataset.key!==active){
       equipped.dataset.key=active;equipped.innerHTML=pack.icons[active];
@@ -721,13 +774,13 @@ function morningGame(scene,m,blocks,control,bar){
     if(plan.lineup){hud.hidden=bar.hidden=true;return;}
     const job=stage(),n=localAction(targets());
     chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
-    prize.hidden=busy?.id!=='receive';
+    prize.hidden=busy?.id!=='receive'||busy.item==='tent';
     if(!prize.hidden){
       point.set(p.x,p.y+2.42,p.z).project(cam);
       prize.style.left=(1+point.x)*innerWidth/2+'px';
       prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
       if(prize.dataset.item!==busy.item){
-        prize.dataset.item=busy.item;prize.innerHTML=busy.item==='tent'?tentIcon(colour):pack.icons.blade;
+        prize.dataset.item=busy.item;prize.innerHTML=pack.icons.blade;
       }
     }
     packDraw(job);

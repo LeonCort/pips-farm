@@ -208,16 +208,23 @@ function harbourTerrain(world){
     }
     const pose=new T.Object3D(),beds=[];
     plan.clearPlants=contains=>{
+      const saved=[];
       for(const plants of beds){
         const matrix=new T.Matrix4();
         for(let i=0;i<plants.count;i++){
           plants.getMatrixAt(i,matrix);
           if(contains(matrix.elements[12],matrix.elements[14])){
+            saved.push([plants,i,matrix.clone()]);
             matrix.elements[13]=-2;plants.setMatrixAt(i,matrix);
           }
         }
         plants.instanceMatrix.needsUpdate=true;
       }
+      return ()=>{
+        for(const [plants,i,matrix] of saved){
+          plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;
+        }
+      };
     };
     // Loose drifts, with room for single flowers along the outside edge.
     // Reuse the shoreline blooms and clear them with the same camp footprint.

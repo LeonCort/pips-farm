@@ -84,6 +84,23 @@ function landingGrass(plan){
       return true;
     };
   };
+  // Hide both growth layers during setup. Keep the exact pre-build values
+  // (including earlier machete strokes) until the player accepts the site.
+  plan.clearSite=(x,z,contains)=>{
+    const saved=[];
+    for(let i=-8;i<=8;i++)for(let j=-7;j<=7;j++){
+      const u=x+(i+.5)/4,v=z+(j+.5)/4;
+      if(!contains(u,v))continue;
+      const k=pixel(u,v);
+      saved.push([k,data[k],data[k+1]]);
+      data[k]=0;data[k+1]=255;
+    }
+    tex.needsUpdate=true;
+    return ()=>{
+      for(const [k,h,mask] of saved){data[k]=h;data[k+1]=mask;}
+      tex.needsUpdate=true;
+    };
+  };
   plan.mow=(x,z,r)=>{
     for(let i=Math.floor((x-r)*4);i<=(x+r)*4;i++)for(let j=Math.floor((z-r)*4);j<=(z+r)*4;j++){
       const u=(i+.5)/4,v=(j+.5)/4;
@@ -190,6 +207,7 @@ function landingPose(b,u){
     l.bend?.(-.17,-.28,-.16);
   }
   if(!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
+  return raise;
 }
 
 function landingMarkers(plan,job,X,Y){

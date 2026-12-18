@@ -395,6 +395,7 @@ if(plan.landing){
  wait(12);
  assert(heads.every((h,i)=>h.rotation.z!==idlePose[i]));
  assert.notEqual(pb.userData.head.rotation.x,pipPose);
+ const bundles=()=>pip.children.filter(c=>c.name==='Rolled tent'&&c.visible);
  function receive(k){
    tap();assert(y.morning.talking&&y.choosing);
    const card=y.morning.bubble;
@@ -417,22 +418,49 @@ if(plan.landing){
    assert(mouths.every(o=>Math.abs(jaw(o))<.001));
    y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
+   if(k==='tent'){
+     assert.equal(bundles().length,1);
+     assert(bundles()[0].position.y>2 && bundles()[0].position.x===0);
+     assert.equal(bundles()[0].userData.colour,2*plan.homes.length);
+   }else assert(!bundles().length);
    wait(24);assert.equal(y.morning.active,k);
+   if(k==='tent'){
+     const hand=pb.getObjectByName('Hand.L');
+     pb.updateWorldMatrix(true,true);
+     const grip=hand.localToWorld(new T.Vector3(-.054,-.056,.003));
+     assert(grip.distanceTo(bundles()[0].getWorldPosition(new T.Vector3()))<.001,'roll handle missed palm');
+   }
  }
  function pitch(i){
    const [x,z]=plan.sites[i];
    y.shortcut('q');y.shortcut('e');
    viewAt(x,z+2.36);
    assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
-   tap();wait(119);assert(y.morning.reviewing);
+   const mask=m.world.yard.wild.image.data,prior=mask.slice();
+   const centre=4*((z+48)*4*384+(x+48)*4);
+   assert.equal(bundles()[0].userData.colour,i*2);
+   y.morning.swap.onclick();wait(1);
+   assert.equal(bundles()[0].userData.colour,i*2+1);
+   y.morning.swap.onclick();wait(1);
+   assert.deepEqual(mask,prior,'preview must not clear grass');
+   tap();
+   assert(!bundles().length);
+   assert.equal(mask[centre+1],255,'even short turf clears on the first frame of setup');
+   assert.equal(plan.height(x,z),0);
+   wait(119);assert(y.morning.reviewing);
    if(i===1){
      y.shortcut('arrowleft');wait(5);assert(pb.userData.head.rotation.y<-.6);
      y.shortcut('d');wait(5);assert(pb.userData.head.rotation.y>.6);
      y.shortcut('w');y.shortcut('e');wait(8);assert.equal(plan.homes.length,1);
+     assert.deepEqual(mask,prior,'reject restores the original grass');
+     assert.equal(bundles()[0].userData.colour,2);
      y.shortcut('t');tap();wait(119);
    }
    y.shortcut('a');y.shortcut('arrowright');y.shortcut('e');wait(9);
    assert.equal(plan.homes.length,i+1);
+   assert.equal(plan.homes[i].colour,i*2);
+   assert.equal(mask[centre+1],255);
+   assert(!bundles().length);
    const models=lab.scene.children.filter(g=>g.name==='Pitched tent');
    assert.equal(models.length,i+1);assert(models.every(g=>g.scale.x===1.5));
    for(const [j,g] of models.entries()){
