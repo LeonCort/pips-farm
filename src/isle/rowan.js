@@ -246,7 +246,9 @@ async function rowanPreview(model){
     const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
       villagePlan(query)?.study);
     const landing=bakery && query.get('opening')==='landing';
-    const [data,relief,shop,resources,mayor,outfit]=await Promise.all([
+    const scout=species=>landing && query.get('neighbours')!=='classic'
+      ?binary(species.toLowerCase()+'.glb').then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
+    const [data,relief,shop,resources,mayor,outfit,rabbit,duck]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
@@ -257,10 +259,11 @@ async function rowanPreview(model){
       landing && query.get('mayor')!=='classic'
         ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('outfit')!=='classic'
-        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null
+        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
+      scout('Rabbit'),scout('Duck')
     ]);
     const loaded=performance.now();
-    asset={outfit,mayor,resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
+    asset={neighbours:{west:rabbit,east:duck},outfit,mayor,resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');

@@ -194,7 +194,8 @@ def export(name):
                 ray=n*sqrt(1-u)+(a*cos(t)+b*sin(t))*sqrt(u)
                 d=scene.ray_cast(pos+n*.002,ray,.155)[3]
                 if d is not None:shadow+=(1-d/.155)**2
-            strength=.76
+            # Leave some sky fill on the duck under the wide straw brim.
+            strength=.34 if name=='Duck' and o.name in ('DuckFace','Neck','Bib') else .76
             if name=='Mayor' and o.name=='Jacket' and pos.y<-.12 and pos.z>.709:
                 strength=.18
             p.color=tuple(c*(1-strength*shadow/samples) for c in p.color[:3])+(1,)

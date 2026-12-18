@@ -828,13 +828,15 @@ function morningGame(scene,m,blocks,control,bar){
     chart.onclick();return true;
   }
   // A fixed comparison shot for validating the cast on the same ground plane.
+  const profile=plan.lineup&&new URLSearchParams(location.search).get('view')==='side';
   function lineup(aspect){
-    pip.rotation.y=0;dog.g.visible=false;
+    cam.position.set(0,p.y+1.06,p.z+Math.max(1.63,2.02/aspect)/Math.tan(cam.fov*Math.PI/360));
+    const facing=x=>profile?Math.PI/2-Math.atan2(x,cam.position.z-p.z):0;
+    pip.rotation.y=facing(p.x);dog.g.visible=false;
     for(const [key,g] of cast){
       g.position.set(key==='host'?.48:key==='west'?-1.44:1.44,p.y,p.z);
-      g.rotation.set(0,0,0);
+      g.rotation.set(0,facing(g.position.x),0);
     }
-    cam.position.set(0,p.y+1.06,p.z+Math.max(1.63,2.02/aspect)/Math.tan(cam.fov*Math.PI/360));
     cam.lookAt(0,p.y+.73,p.z);
   }
   const camera=morningCamera(p);

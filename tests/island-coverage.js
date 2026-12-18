@@ -125,6 +125,10 @@ const C = {
 };
 C.window = C;
 if(['district','brook'].includes(process.argv[3])){
+ for(const species of ['rabbit','duck']){
+   const file=fs.readFileSync(__dirname+'/../assets/isle/'+species+'.glb');
+   C[species+'Bytes']=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
+ }
  const outfit=fs.readFileSync(__dirname+'/../assets/isle/pip.glb');
  C.outfitBytes=outfit.buffer.slice(outfit.byteOffset,outfit.byteOffset+outfit.byteLength);
  const mayor=fs.readFileSync(__dirname+'/../assets/isle/mayor.glb');
@@ -343,7 +347,17 @@ if(plan.landing){
  }
  const painted=portrait.getObjectByName('Head');
  assert(painted.material.map && painted.geometry.attributes.uv);
- assert(heads.filter(h=>h!==portrait).every(h=>h.scale.x>=1.15&&h.scale.x<=1.25));
+ const bunny=plan.neighbours.west,duck=plan.neighbours.east;
+ const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Jaw');
+ assert(snout.material.map && duck.getObjectByName('DuckFace').material.map);
+ for(const scout of [bunny,duck]){
+   const garment=scout.getObjectByName('Jacket');
+   assert(garment.isSkinnedMesh && garment.skeleton.bones.length===3);
+   scout.step(1);
+   assert(scout.getObjectByName('Foot.L').rotation.x*scout.getObjectByName('Foot.R').rotation.x<0);
+   scout.step(null);
+   assert(scout.getObjectByName('Foot.L').rotation.x===0);
+ }
  assert(pb.userData.head.scale.x>=PIP2.refs.look.head*1.15);
  const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
  wait(12);
@@ -356,8 +370,8 @@ if(plan.landing){
    assert(card.innerHTML.includes('<b>1</b>')&&card.innerHTML.includes('<svg'));
    assert(card.letters.map(l=>l.textContent).join('').includes(k==='blade'?'machete':'tält'));
    wait(14);assert(card.letters[3].style.visibility&&!card.letters.at(-1).style.visibility);
-   const mouths=heads.map(h=>h===portrait?painted:h.getObjectByName('Speaking mouth'));
-   const jaw=o=>o===painted?o.material.map.offset.y:o.scale.y+o.rotation.x;
+   const mouths=[painted,snout,bill];
+   const jaw=o=>o===bill?o.rotation.x:o.material.map.offset.y;
    const rest=mouths.map(jaw);
    const changed=new Set();
    for(let j=0;j<5;j++){
@@ -365,10 +379,10 @@ if(plan.landing){
      mouths.forEach((o,i)=>{if(Math.abs(jaw(o)-rest[i])>.001)changed.add(o);});
    }
    assert.equal(changed.size,1);
-   assert.equal(changed.has(painted),plan.homes.length===0||k==='blade');
+   assert(changed.has(k==='blade'?painted:mouths[plan.homes.length]));
    y.shortcut('e');assert(y.morning.talking&&card.letters.at(-1).style.visibility);
    wait(15);
-   assert(mouths.every(o=>o===painted?jaw(o)===0:Math.min(Math.abs(o.scale.y-.43),Math.abs(jaw(o)-1))<.001));
+   assert(mouths.every(o=>Math.abs(jaw(o))<.001));
    y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
    wait(24);assert.equal(y.morning.active,k);
@@ -2933,7 +2947,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  (fit?src.replace("rowanPreview('hazel');","terrainLab({outfit:location.search.includes('opening=landing')?pipOutfit(outfitBytes):null,mayor:location.search.includes('opening=landing')?mayorGLB(mayorBytes).actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({neighbours:location.search.includes('opening=landing')?{west:neighbourGLB(rabbitBytes,'Rabbit').actor,east:neighbourGLB(duckBytes,'Duck').actor}:null,outfit:location.search.includes('opening=landing')?pipOutfit(outfitBytes):null,mayor:location.search.includes('opening=landing')?mayorGLB(mayorBytes).actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

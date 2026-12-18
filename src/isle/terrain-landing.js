@@ -127,7 +127,7 @@ function landingBlade(craft){
 function landingPeople(plan,place,blocks){
   const people={host:place(plan.mayor||morningActor('diver'),plan.host,.45)};
   const walkers=['west','east'].map((key,i)=>{
-    const g=people[key]=place(morningActor(i?'fisher':'knitter'),plan[key],.34);
+    const g=people[key]=place(plan.neighbours?.[key]||morningActor(i?'fisher':'knitter'),plan[key],.34);
     return {key,g,block:blocks[blocks.length-1],phase:i*3};
   });
   plan.walk=(dt,p,paused)=>{

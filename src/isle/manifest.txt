@@ -150,6 +150,7 @@ terrain-pocket.js
 terrain-actors.js
 terrain-model.js
 terrain-mayor.js
+terrain-neighbours.js
 terrain-pip.js
 terrain-dialogue.js
 terrain-morning.js

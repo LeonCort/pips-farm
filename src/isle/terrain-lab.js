@@ -786,6 +786,7 @@ function terrainLab(asset) {
   const world=terrainMode==='northwest'?(harbourIsland(params,scale)||northwestMap(scale)):null;
   if(world?.yard?.study?.landing){
     world.yard.study.mayor=asset?.mayor;
+    world.yard.study.neighbours=asset?.neighbours;
     world.yard.study.outfit=asset?.outfit;
   }
   const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
