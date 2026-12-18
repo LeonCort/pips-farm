@@ -199,6 +199,38 @@ for(const t of grove){
  crowns.add(crown.geometry);
 }
 assert(crowns.size<=8);
+for(const geometry of crowns){
+ const {position,leafFold,leafPivot,leafAxis}=geometry.attributes;
+ assert.equal(leafPivot.count,position.count);
+ assert.equal(leafAxis.count,position.count);
+ assert(leafAxis.normalized);
+ const phases=new Set();
+ let fixed=0;
+ for(let i=0;i<position.count;){
+   const timing=leafFold.getY(i);
+   if(!timing){fixed++;i++;continue;}
+   const n=gfxLow?12:18;
+   phases.add(timing);
+   const pivot=new T.Vector3().fromBufferAttribute(leafPivot,i);
+   const axis=new T.Vector3().fromArray(leafAxis.array,3*i);
+   assert(Math.abs(axis.length()-127)<1);
+   let anchored=false;
+   for(let j=i;j<i+n;j++){
+     assert.equal(leafFold.getY(j),timing);
+     assert(pivot.equals(new T.Vector3().fromBufferAttribute(leafPivot,j)));
+     if(pivot.equals(new T.Vector3().fromBufferAttribute(position,j)))anchored=true;
+   }
+   assert(anchored,'leaf missing its stem');
+   i+=n;
+ }
+ assert(fixed>0&&phases.size>100);
+}
+for(const t of [grove[0],pines[0]]){
+ const sh={...T.ShaderLib.standard,uniforms:{}};
+ t.g.children.find(o=>o.userData.y0!==undefined).material.onBeforeCompile(sh);
+ assert.equal(sh.uniforms.uBreeze,meadowWind);
+ assert(sh.vertexShader.includes('leafTurn(objectNormal,spin)'));
+}
 const blooms=lab.scene.getObjectByName('Wildflowers');
 assert(blooms.isInstancedMesh&&blooms.count>50&&blooms.visible);
 const flowerPose=new T.Matrix4();

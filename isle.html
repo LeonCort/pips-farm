@@ -926,7 +926,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261218124017">
+<meta name="app-ver" content="20261218125011">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -17897,7 +17897,9 @@ function layeredCrown(list,x,y,z,r,seed,squash,folds=null) {
   const broad=!!folds;
   const core=islandCrown(r*(broad?.84:.94),seed,true);
   core.scale(1,squash*1.36,1).translate(x,y,z); list.push(core);
-  if(broad)for(let i=0;i<core.index.count;i++)folds.push(.66,0);
+  if(broad)for(let i=0;i<core.index.count;i++){
+    folds.light.push(.66,0);folds.pivots.push(0,0,0);folds.axes.push(0,0,0);
+  }
   const coords=[];
   const phase=hash(seed,113)*6.283;
   for(const [row,count,start,end,top,drop,width] of broad?[
@@ -17918,20 +17920,30 @@ function layeredCrown(list,x,y,z,r,seed,squash,folds=null) {
       }
       const root=at(0,0,-.07), l=at(.56,-width,0), m=at(.59,0,.115);
       const b=at(.54,width,.015), tip=at(1,0,-.045);
-      if(broad){
-        // Baked light at the fold, darker where the next row overlaps.
-        // Second channel anchors the stem while the free end flutters.
-        const lift=.86+.23*hash(seed,n+442);
-        const root=.48,edge=.82,ridge=1.1,tip=1.26;
-        const values=gfxLow?[root,edge,ridge,ridge,edge,tip,root,ridge,edge,edge,ridge,tip]:
-          [root,edge,ridge,ridge,edge,1, ridge,1,tip,root,ridge,edge,edge,ridge,1,1,ridge,tip];
-        for(const v of values)folds.push(v*lift,v===root?0:v===tip?1:.48);
+      if(!broad){
+        coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+        continue;
       }
-      if(broad&&!gfxLow){
-        const left=at(.86,-width*.79,-.077),right=at(.86,width*.79,-.067);
-        coords.push(...root,...b,...m,...m,...b,...right,...m,...right,...tip,
-          ...root,...m,...l,...l,...m,...left,...left,...m,...tip);
-      }else coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+      // Duplicate corners of one folded leaf share its stem and timing.
+      // Zero is reserved for the stationary inner crown.
+      const light=.86+.23*hash(seed,n+442),timing=.01+.99*hash(seed,n+516);
+      const left=at(.86,-width*.79,-.077),right=at(.86,width*.79,-.067);
+      const axis=new T.Vector3().fromArray(tip).sub(new T.Vector3().fromArray(root)).normalize().multiplyScalar(127).round();
+      function vertex(point,shade){
+        coords.push(...point);folds.light.push(shade*light,timing);folds.pivots.push(...root);
+        folds.axes.push(axis.x,axis.y,axis.z);
+      }
+      for(const side of [1,-1]){
+        const edge=side>0?b:l,corner=side>0?right:left;
+        function triangle(start,end,shadeStart,shadeEnd){
+          vertex(m,1.1);
+          if(side>0){vertex(start,shadeStart);vertex(end,shadeEnd);}
+          else {vertex(end,shadeEnd);vertex(start,shadeStart);}
+        }
+        triangle(root,edge,.48,.82);
+        if(!gfxLow)triangle(edge,corner,.82,1);
+        triangle(gfxLow?edge:corner,tip,gfxLow?.82:1,1.26);
+      }
     }
   }
   const geo=new T.BufferGeometry();
@@ -25769,31 +25781,65 @@ function brookResourceKit(){
   }
   return {craft,wood,stones,stump,sapling,v,cut};
 }
-// One wind clock and one material per species. Offset the wave by
-// world position so it crosses the lane, with a shorter ripple at the tips.
+// The grass clock supplies direction, elapsed time and weather strength.
+// Work in tree space so a randomly rotated tree still catches the same gust.
 function harbourFoliage(source,pine){
   const mat=source.clone();
   mat.customProgramCacheKey=()=>pine?'harbour-pine':'harbour-linden';
   mat.onBeforeCompile=sh=>{
     source.onBeforeCompile(sh);
     sh.uniforms.uBreeze=meadowWind;
+    const header=`
+      uniform vec4 uBreeze;
+      ${pine?'':'attribute vec2 leafFold; attribute vec3 leafPivot; attribute vec3 leafAxis;'}
+      // Apply the same small rotation to the surface normal and the blade.
+      vec3 leafTurn(vec3 v,vec3 a){
+        vec3 delta=cross(a,v);
+        return v+delta+.5*cross(a,delta);
+      }
+    `;
+    sh.vertexShader=header+islandPatch(sh.vertexShader,'#include <beginnormal_vertex>',`
+      #include <beginnormal_vertex>
+      vec3 spin=vec3(0.);
+      float clockT=uBreeze.z;
+      ${pine?'':'if(leafFold.y>0.)'}{
+        vec3 air=normalize(vec3(uBreeze.x,0.,uBreeze.y)*mat3(modelMatrix)+vec3(.00001,0.,0.));
+        vec3 anchor=${pine?'vec3(0.,floor(position.y*3.)/3.,0.)':'leafPivot'};
+        vec3 site=(modelMatrix*vec4(anchor,1.)).xyz;
+        // Gusts travel downwind. Vary their duration and soften the tail.
+        float t=clockT-dot(site.xz,uBreeze.xy)*.34+site.y*.19;
+        ${pine?'':'t-=.36*leafFold.y;'}
+        float burst=fract(t*.24+.062*sin(1.63*t));
+        float gust=smoothstep(.0,.08,burst)*(1.-smoothstep(.08,.38,burst));
+        float force=clockT==0.?0.:.55+.72*uBreeze.w;
+        ${pine?`
+          spin=cross(vec3(0.,1.,0.),air)*(.006+.016*gust)*force*smoothstep(.35,2.4,position.y);
+        `:`
+          float seed=leafFold.y;
+          // Turn each blade towards the air flow. Edge-on leaves yield
+          // less, while a little twist about the midrib catches the light.
+          vec3 hinge=cross(leafAxis,air);
+          float rustle=sin(t*(7.+seed*5.)+seed*37.+1.2*sin(2.7*t+seed*19.));
+          float flutter=sin(t*(10.+seed*4.)+seed*51.);
+          float load=(.042+.135*gust)*(.48+.65*seed);
+          float flex=load+(.029+.063*gust)*rustle;
+          spin=force*(hinge*flex+leafAxis*(.052+.076*gust)*flutter);
+        `}
+        objectNormal=leafTurn(objectNormal,spin);
+      }
+    `);
     if(!pine){
-      sh.vertexShader='attribute vec2 leafFold;\n'+sh.vertexShader.replace('#include <color_vertex>',`
+      sh.vertexShader=islandPatch(sh.vertexShader,'#include <color_vertex>',`
         #include <color_vertex>
         vColor.rgb*=leafFold.x;
       `);
     }
-    sh.vertexShader='uniform vec4 uBreeze;\n'+sh.vertexShader.replace('vBud=position;',`
+    sh.vertexShader=islandPatch(sh.vertexShader,'vBud=position;',`
       vBud=position;
-      ${pine?'':'vBud.y=.64+(position.y-1.42)*.74;'}
-      float phase=dot(modelMatrix[3].xz,vec2(.51,.32));
-      float bend=smoothstep(${pine?'.3,2.4':'1.32,3.54'},position.y);
-      float sway=sin(1.48*uBreeze.z-phase)+.37*sin(2.41*uBreeze.z+phase);
-      float ripple=sin(3.43*uBreeze.z+phase+dot(position,vec3(3.8,2.6,2.1)));
-      float power=(uBreeze.z==0.?0.:.45+.55*uBreeze.w)*(.36+.64*bend);
-      ${pine?'':'ripple*=.3+1.6*leafFold.y;'}
-      transformed.xz+=uBreeze.xy*(.108*sway+.032*ripple)*power;
-      transformed.y+=.025*ripple*power;
+      ${pine?'transformed=leafTurn(position,spin);':`
+        vBud.y=.64+(position.y-1.42)*.74;
+        transformed=leafPivot+leafTurn(position-leafPivot,spin);
+      `}
     `);
   };
   return mat;
@@ -25802,7 +25848,7 @@ function harbourFoliage(source,pine){
 // Round, tapering bole and five buttress roots. Each fork carries a skirt
 // of foliage, with two offset tiers above it. Still two draws per tree.
 function harbourLinden(seed){
-  const g=new T.Group(),wood=[],leaves=[],folds=[],phase=hash(seed,4)*6.283;
+  const g=new T.Group(),wood=[],leaves=[],folds={light:[],pivots:[],axes:[]},phase=hash(seed,4)*6.283;
   const spread=.56+.18*hash(seed,32),rise=.92+.18*hash(seed,33);
   const trunk=new T.CylinderGeometry(1,1,1,20,9,true),p=trunk.attributes.position;
   for(let i=0;i<p.count;i++){
@@ -25827,7 +25873,9 @@ function harbourLinden(seed){
   part(islandUV(prJoin(wood)),g).material=islandMaterial('wood');
   const base=['#81b64a','#70ac50','#8ebc50','#67a955'][seed%4],y0=1.36,y1=3.56;
   const crown=part(fac(mergeGeos(leaves),(x,y,z,k)=>leafY(base,y,y0,y1,k)),g);
-  crown.geometry.setAttribute('leafFold',new T.Float32BufferAttribute(folds,2));
+  crown.geometry.setAttribute('leafFold',new T.Float32BufferAttribute(folds.light,2));
+  crown.geometry.setAttribute('leafPivot',new T.Float32BufferAttribute(folds.pivots,3));
+  crown.geometry.setAttribute('leafAxis',new T.Int8BufferAttribute(folds.axes,3,true));
   crown.userData={base,y0,y1};leafs.push(crown);
   return g;
 }

@@ -274,7 +274,9 @@ function layeredCrown(list,x,y,z,r,seed,squash,folds=null) {
   const broad=!!folds;
   const core=islandCrown(r*(broad?.84:.94),seed,true);
   core.scale(1,squash*1.36,1).translate(x,y,z); list.push(core);
-  if(broad)for(let i=0;i<core.index.count;i++)folds.push(.66,0);
+  if(broad)for(let i=0;i<core.index.count;i++){
+    folds.light.push(.66,0);folds.pivots.push(0,0,0);folds.axes.push(0,0,0);
+  }
   const coords=[];
   const phase=hash(seed,113)*6.283;
   for(const [row,count,start,end,top,drop,width] of broad?[
@@ -295,20 +297,30 @@ function layeredCrown(list,x,y,z,r,seed,squash,folds=null) {
       }
       const root=at(0,0,-.07), l=at(.56,-width,0), m=at(.59,0,.115);
       const b=at(.54,width,.015), tip=at(1,0,-.045);
-      if(broad){
-        // Baked light at the fold, darker where the next row overlaps.
-        // Second channel anchors the stem while the free end flutters.
-        const lift=.86+.23*hash(seed,n+442);
-        const root=.48,edge=.82,ridge=1.1,tip=1.26;
-        const values=gfxLow?[root,edge,ridge,ridge,edge,tip,root,ridge,edge,edge,ridge,tip]:
-          [root,edge,ridge,ridge,edge,1, ridge,1,tip,root,ridge,edge,edge,ridge,1,1,ridge,tip];
-        for(const v of values)folds.push(v*lift,v===root?0:v===tip?1:.48);
+      if(!broad){
+        coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+        continue;
       }
-      if(broad&&!gfxLow){
-        const left=at(.86,-width*.79,-.077),right=at(.86,width*.79,-.067);
-        coords.push(...root,...b,...m,...m,...b,...right,...m,...right,...tip,
-          ...root,...m,...l,...l,...m,...left,...left,...m,...tip);
-      }else coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+      // Duplicate corners of one folded leaf share its stem and timing.
+      // Zero is reserved for the stationary inner crown.
+      const light=.86+.23*hash(seed,n+442),timing=.01+.99*hash(seed,n+516);
+      const left=at(.86,-width*.79,-.077),right=at(.86,width*.79,-.067);
+      const axis=new T.Vector3().fromArray(tip).sub(new T.Vector3().fromArray(root)).normalize().multiplyScalar(127).round();
+      function vertex(point,shade){
+        coords.push(...point);folds.light.push(shade*light,timing);folds.pivots.push(...root);
+        folds.axes.push(axis.x,axis.y,axis.z);
+      }
+      for(const side of [1,-1]){
+        const edge=side>0?b:l,corner=side>0?right:left;
+        function triangle(start,end,shadeStart,shadeEnd){
+          vertex(m,1.1);
+          if(side>0){vertex(start,shadeStart);vertex(end,shadeEnd);}
+          else {vertex(end,shadeEnd);vertex(start,shadeStart);}
+        }
+        triangle(root,edge,.48,.82);
+        if(!gfxLow)triangle(edge,corner,.82,1);
+        triangle(gfxLow?edge:corner,tip,gfxLow?.82:1,1.26);
+      }
     }
   }
   const geo=new T.BufferGeometry();
