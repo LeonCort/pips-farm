@@ -315,8 +315,22 @@ if(plan.landing){
      assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);
    }
  });
+ const knit=mayorChest.getObjectByName('Jacket');
+ assert(knit.isSkinnedMesh && knit.skeleton.bones.length===3);
+ const {skinIndex,skinWeight,position:knitPos}=knit.geometry.attributes;
  for(const side of ['L','R']){
    const paw=mayorChest.getObjectByName('Paw.'+side);
+   const bone=knit.skeleton.bones.indexOf(paw.parent);
+   assert(bone>0);
+   let blended=0,cuff=0;
+   for(let i=0;i<knitPos.count;i++){
+     if(skinIndex.getY(i)!==bone)continue;
+     const w=skinWeight.getY(i);
+     assert(Math.abs(skinWeight.getX(i)+w-1)<.0001);
+     if(w>.05&&w<.95)blended++;
+     if(w>.999&&knitPos.getY(i)<.1)cuff++;
+   }
+   assert(blended>20 && cuff>20,'soft shoulder and attached cuff');
    paw.geometry.computeBoundingBox();
    const center=paw.geometry.boundingBox.getCenter(new T.Vector3()).add(paw.parent.position);
    assert(Math.abs(center.x)<.41 && center.z>.12,'relaxed paws bend forward');

@@ -127,9 +127,9 @@ def cardigan(sleeve=False):
         for r,col in [(.05,'62351f'),(.046,'ffc24c'),(.038,'cc7b1c')]:
             c.oval(bx,by,r,r,col)
         c.over(fade((.026+.004*np.cos(8*np.arctan2(by,bx))-np.hypot(bx,by))/.002),'ffe794')
-    return png('Mayor-Sleeves' if sleeve else 'Mayor-Cardigan',c.a)
-coatfile=cardigan()
-armfile=cardigan(True)
+    return c.a
+# One atlas and one draw call for the whole knitted garment.
+coatfile=png('Mayor-Cardigan',np.vstack((cardigan(),np.tile(cardigan(True),(1,2,1)))))
 
 def material(name,path=None):
     m=bpy.data.materials.new(name)
@@ -158,7 +158,7 @@ def material(name,path=None):
     m.node_tree.links.new(color,surface.inputs['Base Color'])
     return m
 
-mats={k:material(k,p) for k,p in [('Portrait',facefile),('Knit',coatfile),('Sleeves',armfile),('Felt',None),('Twill',None)]}
+mats={k:material(k,p) for k,p in [('Portrait',facefile),('Knit',coatfile),('Felt',None),('Twill',None)]}
 objects=[]
 def point(x,y,z):
     return Vector((x,-z,y))
@@ -183,6 +183,9 @@ def loft(name,profile,origin,mat,sculpt=None,uv=None,n=32,level=1):
     faces.extend([tuple(reversed(range(n))),tuple(range(len(verts)-n,len(verts)))])
     for j in (0,len(profile)-1):
         coords.append([(uv(.5,j) if uv else (.5,.5))]*n)
+    return surface_mesh(name,origin,mat,verts,faces,coords,colors,level)
+
+def surface_mesh(name,origin,mat,verts,faces,coords,colors,level):
     data=bpy.data.meshes.new(name)
     data.from_pydata(verts,[],faces)
     data.update()
@@ -206,8 +209,8 @@ def loft(name,profile,origin,mat,sculpt=None,uv=None,n=32,level=1):
 white='ffffff'
 fur='bd7545'
 crown=(0,.885,0)
-face=[(.849,.05,.058),(.874,.181,.17),(.918,.276,.24),(.978,.343,.278),(1.046,.37,.294),
-      (1.104,.372,.296),(1.167,.351,.298),(1.243,.335,.288),(1.328,.301,.261),
+face=[(.849,.05,.058),(.874,.181,.17),(.904,.254,.234),(.963,.344,.276),(1.032,.387,.296),
+      (1.09,.388,.3),(1.149,.361,.298),(1.207,.336,.292),(1.26,.322,.283),(1.328,.301,.261),
       (1.392,.223,.201),(1.437,.133,.123),(1.454,.054,.052),(1.455,.01,.01)]
 def muzzle(x,y,z,t,j):
     # Displace the skin itself. The cheek, nose bridge and lower jaw are
@@ -216,7 +219,9 @@ def muzzle(x,y,z,t,j):
     pad=exp(-((x/.152)**2+((y-1.071)/.121)**2)**1.4)
     bridge=exp(-(x/.072)**2-((y-1.148)/.058)**2)
     socket=exp(-((abs(x)-.137)/.066)**2-((y-1.207)/.059)**2)
-    z+=front*(.108*pad+.039*bridge-.016*socket)
+    cheek=exp(-((abs(x)-.212)/.108)**2-((y-1.042)/.079)**2)
+    z+=.018*min(0,cos(t))*exp(-((y-1.225)/.127)**2)
+    z+=front*(.105*pad+.04*bridge-.016*socket+.033*cheek)
     return x,y,z
 loft('Head',[(h,w,d,0,0,white) for h,w,d in face],crown,'Portrait',muzzle,
      lambda u,j:(u*.5,.5+(.04+face[j][0]-.885)/1.34),n=48,level=2)
@@ -232,10 +237,70 @@ for s,side in [(-1,'L'),(1,'R')]:
         return x+.69*(y-1.43),y,z
     loft('Lock.'+side,[(1.408,.047,.049,s*.035,.024,fur),(1.448,.047,.036,s*.035,.035,'c27a44'),
         (1.481-s*.011,.024,.021,s*.035,.029,'cd8852'),(1.495-s*.011,.004,.004,s*.035,.02,'dd995b')],crown,'Felt',tuft,n=12)
-coat=[(.317,.223,.171),(.324,.307,.234),(.346,.332,.253),(.393,.334,.255),(.406,.321,.248),
-      (.423,.338,.26),(.51,.341,.268),(.68,.313,.248),(.796,.278,.219),(.865,.211,.174),(.922,.121,.133),(.948,.09,.094)]
-loft('Jacket',[(y,w,d,0,.009,white) for y,w,d in coat],(0,.35,0),'Knit',
-     uv=lambda u,j:(u,.012+.976*(coat[j][0]-.317)/.631),n=36)
+def cardigan_mesh():
+    # Open a six-by-four quad window in either side. Each cuff grows
+    # directly from its twenty boundary vertices, with no hidden caps.
+    body=[(.317,.218,.173),(.321,.285,.221),(.336,.313,.245),(.376,.326,.258),
+          (.384,.321,.255),(.399,.343,.279),(.455,.361,.299),(.512,.359,.302),
+          (.565,.343,.288),(.625,.318,.266),(.702,.283,.236),(.777,.259,.211),
+          (.85,.192,.165),(.907,.126,.126),(.946,.081,.093)]
+    verts=[];faces=[];coords=[];weights=[]
+    n=36
+    origin=(0,.35,0)
+    def add(x,y,z,weight):
+        verts.append(point(x,y,z)-point(*origin))
+        weights.append(weight)
+        return len(verts)-1
+    grid={}
+    for j,(y,w,d) in enumerate(body):
+        for i in range(n):
+            if 8<j<12 and min(abs(i-9),abs(i-27))<3:continue
+            t=tau*(i/n-.5)
+            grid[i,j]=add(w*sin(t),y,d*cos(t)+.008+.015*exp(-((y-.5)/.14)**2),0)
+            if j and not(8<j<=12 and (6<=i<12 or 24<=i<30)):
+                faces.append(tuple((k%n,h) for k,h in [(i,j-1),(i+1,j-1),(i+1,j),(i,j)]))
+                coords.append([(k/n,.506+.488*(body[h][0]-.317)/.631) for k,h in [(i,j-1),(i+1,j-1),(i+1,j),(i,j)]])
+    faces=[tuple(grid[k] for k in f) for f in faces]
+    for j,order in [(0,reversed(range(n))),(len(body)-1,range(n))]:
+        faces.append(tuple(grid[i,j] for i in order))
+        coords.append([(.5,.52 if not j else .98)]*n)
+    for side,center in [(-1,9),(1,27)]:
+        path=[(i,8) for i in range(3)]+[(3,j) for j in range(8,12)]+[(i,12) for i in range(3,-3,-1)]+[(-3,j) for j in range(12,8,-1)]+[(i,8) for i in range(-3,0)]
+        last=[grid[center-side*i,j] for i,j in path]
+        # Roll down the deltoid, bow around the elbow and turn the cuff
+        # forward. The cross sections tilt with the changing arm direction.
+        lastV=.49
+        for x,y,z,w,d,rise,tilt,v,blend in [
+            (.312,.67,.012,.072,.135,.117,.011,.425,.29),
+            (.362,.617,.031,.098,.126,.069,.021,.34,.68),
+            (.395,.554,.061,.099,.115,.033,.038,.24,.94),
+            (.4,.495,.102,.097,.109,.01,.05,.139,1),
+            (.397,.462,.129,.089,.092,.002,.048,.095,1),
+            (.397,.455,.135,.103,.101,0,.052,.074,1),
+            (.393,.418,.157,.102,.096,-.003,.05,.024,1),
+            (.39,.408,.163,.093,.088,-.005,.046,.013,1),
+            (.39,.412,.161,.064,.061,-.003,.031,.01,1)]:
+            ring=[]
+            for i in range(20):
+                a=tau*i/20
+                ring.append(add(side*(x-w*cos(a)),y-rise*cos(a)+tilt*sin(a),z+d*sin(a),blend))
+            for i in range(20):
+                k=(i+1)%20
+                f=(ring[i],ring[k],last[k],last[i])
+                uv=[(.5*u/20,h) for u,h in [(i,v),(i+1,v),(i+1,lastV),(i,lastV)]]
+                faces.append(f if side>0 else f[::-1])
+                coords.append(uv if side>0 else uv[::-1])
+            last,lastV=ring,v
+        faces.append(tuple(last[::-1] if side>0 else last))
+        coords.append([(.25,.01)]*20)
+    # A closed orientable cage, including the two underarms.
+    edges=[(a,b) for f in faces for a,b in zip(f,f[1:]+f[:1])]
+    unique=set(edges)
+    assert len(unique)==len(edges) and all((b,a) in unique for a,b in edges)
+    jacket=surface_mesh('Jacket',origin,'Knit',verts,faces,coords,[(1,1,1,1)]*len(verts),1)
+    flex=jacket.data.attributes.new('_sleeve','FLOAT','POINT')
+    for item,value in zip(flex.data,weights):item.value=value
+cardigan_mesh()
 collar=[(.775,.187,.171,'185641'),(.782,.246,.213,'247358'),(.816,.26,.227,'338961'),
         (.871,.238,.214,'45976a'),(.904,.18,.165,'2f815a'),(.9,.123,.123,'1a6248')]
 def fold(x,y,z,t,j):
@@ -247,32 +312,29 @@ loft('Breeches',[(.182,.09,.099,0,-.013,'1e2643'),(.211,.241,.179,0,-.02,'2a3957
 loft('Tail',[(.281,.026,.035,0,-.274,fur),(.311,.077,.081,0,-.258,fur),
     (.375,.075,.069,0,-.254,fur),(.408,.013,.024,0,-.269,'d48e53')],(0,0,0),'Felt',n=16)
 for s,side in [(-1,'L'),(1,'R')]:
-    leg=[(.002,.066,.122,.043,'864826'),(.008,.102,.136,.045,'9a562f'),(.05,.109,.154,.059,fur),
-         (.086,.1,.132,.032,fur),(.143,.104,.104,0,'995630'),(.164,.113,.124,0,'743f22'),
-         (.164,.133,.141,0,'415476'),(.188,.134,.141,0,'485e82'),(.195,.126,.136,0,'2d3d5e'),
-         (.28,.139,.161,0,'394a68'),(.368,.145,.151,0,'2e3d5a')]
-    loft('Leg.'+side,[(h,w,d,s*(.155-.055*h),z,c) for h,w,d,z,c in leg],(0,0,0),'Twill',n=24)
+    # Flatten the sole, round the instep and scallop the leading edge.
+    leg=[(.001,.079,.13,.065,'864826'),(.002,.106,.157,.067,'9a562f'),
+         (.019,.119,.162,.067,fur),(.04,.12,.162,.065,fur),(.056,.118,.155,.061,fur),(.071,.113,.144,.053,fur),
+         (.081,.102,.107,.026,fur),(.096,.096,.095,.006,fur),(.132,.098,.099,-.005,'aa6235'),
+         (.164,.112,.117,0,'743f22'),(.164,.133,.141,0,'415476'),(.188,.134,.141,0,'485e82'),
+         (.195,.126,.136,0,'2d3d5e'),(.28,.139,.161,0,'394a68'),(.368,.145,.151,0,'2e3d5a')]
+    def foot(x,y,z,t,j):
+        toes=exp(-((y-.037)/.026)**2)*max(0,cos(t))**2
+        ridge=cos(t*10)
+        return x+s*.14*max(0,z),y+.006*ridge*toes if j>1 else y,z+.011*ridge*toes
+    loft('Leg.'+side,[(h,w,d,s*(.16-.07*h),z,c) for h,w,d,z,c in leg],(0,0,0),'Twill',foot,n=40)
     origin=(s*.31,.751,0)
-    sleeve=[(.436,.088,.097,.428,.035),(.444,.103,.11,.428,.034),(.49,.106,.114,.409,.026),
-            (.508,.1,.107,.401,.022),(.52,.111,.114,.39,.021),(.627,.113,.113,.349,.013),
-            (.74,.103,.114,.282,.003),(.793,.079,.086,.243,0),(.815,.034,.044,.226,0)]
-    # Bake the relaxed stance into the editable mesh and its contact shadows.
-    def relaxed(x,y,z):
-        dx=x-origin[0]+s*(.035+.018*min(1,max(0,(.59-y)/.17)))
-        dy=y-origin[1]
-        angle=-s*.33
-        return origin[0]+dx*cos(angle)-dy*sin(angle),origin[1]+dy*cos(angle)+dx*sin(angle),z
-    def sleeveShape(x,y,z,t,j):
-        # Bring the shoulder out over the rib cage and curve the forearm forward.
-        elbow=max(0,.61-y)
-        return relaxed(x+s*.014*min(1,(y-.436)/.24),y+s*(x-s*sleeve[j][3])*.4,z+.48*elbow)
-    loft('Sleeve.'+side,[(h,w,d,s*x,z,white) for h,w,d,x,z in sleeve],origin,'Sleeves',sleeveShape,
-        lambda u,j:(u,.015+.97*(sleeve[j][0]-.436)/.379),n=24)
-    paw=[(.301,.023,.032,.462),(.322,.061,.06,.465),(.367,.085,.079,.454),(.411,.082,.08,.439),(.479,.077,.075,.418),(.494,.041,.045,.411)]
+    paw=[(.259,.019,.022,.365,.238),(.266,.052,.049,.368,.231),
+         (.296,.079,.067,.379,.217),(.333,.082,.074,.386,.2),
+         (.362,.077,.068,.39,.188),(.398,.067,.063,.391,.17),
+         (.437,.065,.062,.395,.15),(.463,.048,.041,.395,.139)]
     def thumb(x,y,z,t,j):
-        pad=exp(-((t+s*.89)/.51)**2-((y-.375)/.048)**2)
-        return relaxed(x-s*.045*pad,y-.015*pad,z+.041*pad+.48*(.61-y))
-    loft('Paw.'+side,[(h,w,d,s*x,.047,fur) for h,w,d,x in paw],origin,'Felt',thumb,n=24)
+        # Opposing pad and shallow crease are part of the mitten surface.
+        a=t+s*.78
+        pad=exp(-(a/.45)**2-((y-.344)/.043)**2)
+        crease=exp(-((a-s*.48)/.17)**2-((y-.318)/.036)**2)
+        return x-s*.047*pad,y-.028*pad+.36*(z-paw[j][4]),z+.057*pad-.019*crease
+    loft('Paw.'+side,[(h,w,d,s*x,z,fur) for h,w,d,x,z in paw],origin,'Felt',thumb,n=32)
 
 # One pair of curved wire frames. Clear openings keep the painted eyes legible.
 def spectacles():
@@ -359,4 +421,4 @@ for m in mats.values():
     for node in tree.nodes:
         if node.type=='TEX_IMAGE':tree.links.new(node.outputs['Color'],base)
 bpy.ops.export_scene.gltf(filepath=str(root/'assets/isle/mayor.glb'),export_format='GLB',
-    export_apply=True,export_yup=True,export_vertex_color='ACTIVE',export_materials='EXPORT')
+    export_attributes=True,export_apply=True,export_yup=True,export_vertex_color='ACTIVE',export_materials='EXPORT')

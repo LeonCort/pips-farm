@@ -51,7 +51,24 @@ function mayorGLB(buffer){
     for(const [key,data,size] of [['position',pos,3],['normal',norm,3],['color',colors,3],['uv',uv,2]])
       g.setAttribute(key,new T.BufferAttribute(data,size));
     g.setIndex(new T.BufferAttribute(ids,1));
-    const o=new T.Mesh(g,materials[p.material]);
+    const material=materials[p.material];
+    let o;
+    if(node.name==='Jacket'){
+      // The knit is continuous across the shoulders. Blend the cuff motion
+      // back to the chest using the weight field subdivided with the mesh.
+      const flex=read(a._SLEEVE,'SCALAR',5126,1);
+      check(flex.length===n && flex.every(w=>w>=-.001 && w<=1.001));
+      const joints=new Uint16Array(4*n),weights=new Float32Array(4*n);
+      for(let i=0;i<n;i++){
+        joints[4*i+1]=pos[i*3]<0?1:2;
+        weights[4*i+1]=clamp(flex[i],0,1);
+        weights[4*i]=1-weights[4*i+1];
+      }
+      g.setAttribute('skinIndex',new T.BufferAttribute(joints,4));
+      g.setAttribute('skinWeight',new T.BufferAttribute(weights,4));
+      material.skinning=true;
+      o=new T.SkinnedMesh(g,material);
+    }else o=new T.Mesh(g,material);
     o.castShadow=o.receiveShadow=true;
     o.name=node.name;
     if(node.translation)o.position.fromArray(node.translation);
@@ -70,14 +87,22 @@ function mayorGLB(buffer){
     return group;
   }
   const chest=joint('Jacket','Shawl'),head=joint('Head','Spectacles','Lock.L','Lock.R','Ear.L','Ear.R');
-  const left=joint('Sleeve.L','Paw.L'),right=joint('Sleeve.R','Paw.R');
-  for(const o of [head,left,right]){
-    o.position.sub(chest.position);
-    chest.add(o);
-  }
+  head.position.sub(chest.position);
+  chest.add(head);
+  const jacket=parts.get('Jacket'),spine=new T.Bone();
+  jacket.add(spine);
+  const [left,right]=['L','R'].map(side=>{
+    const arm=new T.Bone(),paw=parts.get('Paw.'+side);
+    arm.position.copy(paw.position).sub(chest.position);
+    spine.add(arm);
+    paw.position.set(0,0,0);
+    arm.add(paw);
+    return arm;
+  });
+  jacket.bind(new T.Skeleton([spine,left,right]));
   head.name='Camp speaker';
   const face=parts.get('Head').material.map;
-  check(face && images.length===3);
+  check(face && images.length===2);
   actor.scale.setScalar(1.055);
   actor.eyeHeight=1.201*actor.scale.y;
   let attention=0,speech=0;
