@@ -143,9 +143,9 @@ function landingPeople(plan,place,blocks){
         g.rotation.y=Math.atan2(1.13*Math.cos(walker.phase),1.26*Math.cos(2*walker.phase));
       }
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
-      g.position.y=.57+(stroll&&!reduced?.055*Math.abs(Math.sin(walker.phase*8)):0);
+      g.position.y=.57;
       g.step?.(stroll?walker.phase*8:null);
-      g.rotation.z=stroll&&!reduced?.046*Math.sin(walker.phase*8):0;
+
     }
   };
   return people;

@@ -1,106 +1,133 @@
-// One set of proportions for the new arrivals. Measurements are in world
-// metres like Pip's dressed silhouette. Ears and hats sit above the crown.
-function morningOutfit(body,id){
-  const [height,coat,trim,fur,boots]={
-    diver:[1.21,'#277c72','#ffc556',PAL.trunk,'#653a2b'],
-    knitter:[1.01,'#cc5264','#ffcb92',PAL.paper,'#824536'],
-    fisher:[.96,'#367ab4','#a8e8d1',PAL.ochre,'#ae512e'],
-    mason:[1.03,'#576689','#e99d5c',PAL.trunk,'#593f35']
-  }[id];
-  const cream='#fff1ce',navy='#344158';
-  const bulb=(x,y,z,w,h,d)=>p2Ball(1,w,h,d,14,10).translate(x,y,z);
-  function paint(geo,color,kind='cloth'){
-    geo.computeBoundingBox();
-    geo.userData.coat=kind;
-    return p2Paint(geo,p2G(color,geo.boundingBox.min.y,geo.boundingBox.max.y,.72,1.08));
-  }
-  const rings=(profile,z=.87)=>p2Lathe(profile,20,0).scale(1,1,z);
-  const shirt=[
-    paint(bulb(0,.448,0,.165,.112,.133),navy),
-    paint(rings([[0,.436],[.167,.436],[.184,.454],[.184,.49],[.168,.645],[.161,.748],[.137,.793],[.082,.822],[0,.824]]),coat),
-    paint(rings([[.183,.467],[.186,.47],[.186,.489],[.183,.49]]),trim),
-    paint(rings([[.09,.77],[.148,.795],[.143,.824],[.104,.844],[0,.85]],1),cream),
-    paint(bulb(0,.782,.148,.042,.041,.028),trim),
-    paint(new T.TorusGeometry(.144,.022,7,24).rotateX(Math.PI/2).translate(0,.795,0),cream),
-  ];
-  if(id==='knitter'){
-    for(const s of [-1,1])shirt.push(paint(bulb(.061*s,.775,.128,.064,.043,.027),trim));
-  }else{
-    for(let i=0;i<3;i++)shirt.push(paint(bulb(0,.69-.067*i,.147+.006*i,.013,.013,.009),cream));
-  }
-  if(id==='diver'){
-    // A little sun badge ties the mayor to the flag at the landing.
-    shirt.push(paint(bulb(-.086,.704,.124,.044,.044,.012),trim));
-    shirt.push(paint(bulb(-.086,.704,.136,.022,.022,.007),cream));
-  }
-  p2Mesh(body,shirt,0,null,null,'cloth');
-  const arms=[],legs=[];
-  for(const s of [-1,1]){
-    const arm=p2Mesh(body,[
-      paint(rings([[0,-.224],[.058,-.221],[.068,-.193],[.074,-.028],[.06,.021],[.033,.04],[0,.044]],1),coat),
-      paint(rings([[.058,-.224],[.068,-.218],[.07,-.19],[.068,-.186]],1),trim),
-      paint(bulb(0,-.256,.012,.06,.073,.065),fur,'fur')
-    ],0,null,null,'cloth');
-    arm.position.set(s*.161,.737,0);
-    arms.push(arm);
-    const leg=p2Mesh(body,[
-      paint(rings([[0,-.32],[.062,-.306],[.07,-.158],[.077,-.055],[.067,.01],[0,.027]],1),navy),
-      paint(bulb(0,-.325,.027,.083,.094,.129),boots),
-      paint(rings([[.067,-.299],[.076,-.286],[.076,-.237],[.066,-.226]],1),trim),
-      paint(bulb(0,-.393,.034,.083,.028,.13),cream)
-    ],0,null,null,'cloth');
-    leg.position.set(s*.087,.421,0);
-    legs.push(leg);
-  }
-  const width=id==='diver'?1.065:1;
-  body.scale.set(width,height,width);
-  return {arms,legs};
-}
-
+// The camp cast shares shoulder, hip and neck pivots. Each silhouette is
+// authored around those pivots so speech, steps and glances stay reusable.
 function morningActor(id){
-  const parts={neck:[],face:[],eyes:[],mouth:[]};
-  const head=new T.Group();
-  head.position.y=.81;
-  const duck=id==='fisher',rabbit=id==='knitter';
-  let eyes,mouth,arms,legs;
-  const actor=guestModel2(LOOP_FOLK[id].kind,{
-    part(geo,y,o){
-      if(o.eye)parts.eyes.push(geo);
-      else if(o.mouth||o.bill)parts.mouth.push(geo);
-      else if(y>.6)parts[o.x?'face':'neck'].push(geo);
-    },
-    attach(body,line){
-      ({arms,legs}=morningOutfit(body,id));
-      body.add(head);
-      head.scale.set(1.11,1.1/body.scale.y,1.07);
-      if(rabbit)for(const geo of [...parts.neck,...parts.face]){
-        geo.computeBoundingBox();
-        if(geo.boundingBox.min.y>.86)geo.translate(0,-.91,0).scale(1,.72,1).translate(0,.91,0);
+  const duck=id==='fisher',rabbit=id==='knitter',fox=id==='mason',bear=id==='diver';
+  const [height,coat,trim,fur,light]={
+    diver:[1.18,'#247970','#ffbd49','#965b39','#f1bc82'],
+    knitter:[.96,'#ce5266','#ffce8b','#fff5dc','#f3ab99'],
+    fisher:[.97,'#276899','#9be6d6','#f4bd46','#fff1b7'],
+    mason:[1.04,'#536289','#e99d5c','#d76032','#fff1dc']
+  }[id];
+  const actor=new T.Group(),head=new T.Group(),arms=[],legs=[],ears=[];
+  const navy='#344158',ink='#352331',cream='#fff1ce',orange='#ea7425';
+  const neck=duck?.79:rabbit?.805:.815;
+  actor.add(head);actor.scale.y=height;
+  head.position.y=neck;head.scale.y=1/height;
+  function paint(g,color,kind='fur'){
+    g.computeBoundingBox();
+    g.userData.coat=kind;
+    return p2Paint(g,p2G(color,g.boundingBox.min.y,g.boundingBox.max.y,.74,1.08));
+  }
+  const oval=(x,y,z,w,h,d,c,turn=0)=>paint(p2Ball(1,w,h,d,16,12).rotateZ(turn).translate(x,y,z),c);
+  const form=(profile,depth,c,kind='cloth')=>paint(p2Lathe(profile,24,24).scale(1,1,depth),c,kind);
+  const rim=(radius,tube,y,c,depth=1)=>paint(new T.TorusGeometry(radius,tube,8,24).rotateX(Math.PI/2).scale(1,1,depth).translate(0,y,0),c,'cloth');
+  const mesh=(parent,parts)=>p2Mesh(parent,parts,0,null,null,'fur');
+  const sides=[-1,1];
+  // Barrel jacket, flared tunic and short sailor top over a feathered rump.
+  const torso=[];
+  if(duck){
+    torso.push(oval(0,.388,-.045,.233,.209,.266,light),
+      oval(0,.43,-.241,.123,.092,.17,fur).rotateX(-.22).translate(0,.059,.093),
+      form([[0,.431],[.215,.442],[.24,.519],[.213,.643],[.154,.738],[.103,.8],[0,.82]],1.07,coat),
+      rim(.234,.013,.484,trim,1.085),rim(.227,.008,.568,cream,1.09),
+      form([[0,.704],[.157,.736],[.172,.76],[.113,.803],[0,.822]],1.08,cream),
+      oval(0,.713,.181,.036,.053,.027,'#e5593d'));
+  }else if(rabbit||fox){
+    torso.push(oval(0,.394,0,.149,.112,.129,fur),
+      form([[0,.339],[.182,.337],[.198,.37],[.174,.481],[.144,.636],[.146,.741],[.096,.797],[0,.82]],.89,coat),
+      rim(.192,.011,.363,trim,.89),rim(.179,.006,.452,cream,.89),
+      rim(.134,.037,.783,trim,.94),oval(0,.774,.158,.036,.04,.027,trim),
+      fox?oval(0,.42,-.273,.106,.106,.224,fur):oval(0,.406,-.19,.112,.109,.112,cream));
+    if(fox)torso.push(oval(0,.427,-.448,.071,.071,.104,cream));
+    for(const s of sides)torso.push(oval(s*.065,.777,.144,.059,.043,.029,trim,s*.34));
+  }else{
+    torso.push(oval(0,.349,0,.212,.133,.178,navy),
+      form([[0,.33],[.207,.342],[.238,.413],[.244,.584],[.229,.688],[.201,.765],[.105,.815],[0,.826]],.92,coat),
+      rim(.232,.012,.402,trim,.93),rim(.155,.036,.79,cream),
+      oval(0,.757,.182,.04,.042,.022,trim),
+      oval(-.118,.665,.19,.043,.043,.014,trim),
+      oval(-.118,.665,.204,.022,.022,.009,cream));
+    for(const y of [.48,.566,.652])torso.push(oval(0,y,.222,.015,.015,.012,cream));
+  }
+  mesh(actor,torso);
+  for(const s of sides){
+    const arm=[],leg=[];
+    if(duck){
+      // A folded wing narrows toward the primary feathers behind the hip.
+      arm.push(oval(0,-.114,-.049,.079,.155,.137,fur));
+      for(let j=0;j<3;j++)arm.push(oval(s*.028,-.183+j*.044,-.111-j*.045,.052,.097,.097, j===0?light:fur));
+      leg.push(oval(0,-.17,0,.041,.219,.045,orange),
+        oval(0,-.365,.04,.083,.05,.11,orange));
+      for(const toe of [-1,0,1]){
+        leg.push(oval(0,-.391,.13,.052,.03,.107,orange).rotateY(toe*.37));
       }
-      const joint=(shapes,x,y,z,outline=0,detail=[])=>{
-        const mesh=p2Mesh(head,shapes,outline,null,detail,'fur');
-        mesh.geometry.translate(-x,-y,-z);
-        for(const child of mesh.children)child.geometry.translate(-x,-y,-z);
-        mesh.position.set(x,y-.6,z);
-        return mesh;
-      };
-      joint(parts.neck,0,.6,0,line,parts.face);
-      eyes=joint(parts.eyes,0,.845,.203);
-      mouth=joint(parts.mouth,0,duck?.755:.704,duck?.2:.255);
-      if(duck){
-        const cap=p2Lathe([[0,.938],[.257,.938],[.267,.951],[.257,.969],[.156,.967],[.144,1.056],[.108,1.078],[0,1.08]],22,0);
-        const band=cyl(.153,.16,.036,22).translate(0,.994,0);
-        p2Paint(cap,p2G('#e8b65b',.94,1.08,.82,1.06));
-        p2Paint(band,p2G('#d4513a',.97,1.02,.76,1));
-        p2Mesh(head,[cap,band],0,null,null,'cloth').position.y=-.6;
-      }
+    }else if(rabbit||fox){
+      arm.push(form([[0,-.193],[.065,-.191],[.068,-.152],[.059,-.014],[.044,.027],[0,.04]],1,coat),
+        rim(.061,.012,-.18,trim),oval(0,-.235,.018,.051,.097,.057,fur),
+        oval(-s*.041,-.26,.051,.027,.039,.028,fur));
+      leg.push(oval(0,-.139,-.023,.085,.179,.104,fur),
+        oval(0,-.27,-.052,.059,.123,.067,fur),
+        oval(0,-.352,.058,.081,.069,.17,fur));
+      for(const toe of [-1,0,1])leg.push(oval(.041*toe,-.366,.169,.036,.044,.065,fur));
+    }else{
+      arm.push(form([[0,-.172],[.09,-.182],[.099,-.145],[.095,-.046],[.078,.017],[0,.052]],.98,coat),
+        rim(.088,.012,-.172,trim),oval(0,-.238,.016,.083,.112,.091,fur),
+        oval(-s*.057,-.252,.077,.044,.058,.047,fur));
+      leg.push(oval(0,-.13,0,.101,.18,.114,navy),oval(0,-.274,0,.088,.127,.09,fur),
+        oval(0,-.338,.037,.106,.083,.147,fur));
+      for(const toe of [-1,0,1])leg.push(oval(.056*toe,-.356,.142,.043,.046,.048,light));
     }
-  });
+    const a=mesh(actor,arm),l=mesh(actor,leg);
+    a.position.set(s*(bear?.22:duck?.212:.149),duck?.68:.732,0);
+    l.position.set(s*(bear?.112:duck?.102:.091),.421,0);
+    l.rotation.y=s*(duck?.18:.085);
+    arms.push(a);legs.push(l);
+  }
+
+  // Model cheeks and brow in profile so the face still reads from the side.
+  const face=[],eyeParts=[],jaw=[];
+  if(bear){
+    face.push(form([[0,-.026],[.146,-.015],[.254,.064],[.289,.198],[.269,.346],[.191,.434],[0,.473]],.88,fur,'fur'),
+      oval(0,.115,.221,.143,.106,.112,light),oval(0,.149,.321,.072,.045,.039,ink));
+    for(const s of sides)face.push(oval(.221*s,.39,0,.102,.107,.071,fur),oval(.221*s,.39,.052,.061,.064,.03,'#593735'),
+      oval(.123*s,.309,.209,.048,.014,.014,light,-s*.2));
+    jaw.push(oval(0,0,0,.049,.016,.009,ink));
+  }else if(duck){
+    face.push(form([[0,-.055],[.123,-.024],[.221,.067],[.24,.17],[.208,.304],[.143,.39],[0,.413]],.99,fur,'fur'),
+      oval(0,.116,.281,.146,.044,.151,orange),oval(0,.092,.299,.135,.019,.124,'#893c25'));
+    for(const s of sides)face.push(oval(s*.055,.152,.298,.012,.007,.022,'#a75223'));
+    jaw.push(oval(0,0,.094,.133,.026,.13,'#ff912a'));
+    face.push(form([[0,.328],[.298,.317],[.303,.342],[.173,.365],[.145,.453],[0,.471]],.97,'#e8b65b'),
+      rim(.164,.019,.393,'#d4513a',.97));
+  }else{
+    face.push(form([[0,-.026],[.143,-.011],[.24,.072],[.251,.146],[.213,.262],[.173,.359],[0,.424]],.9,fur,'fur'));
+    for(const s of sides){
+      face.push(oval(.049*s,.097,.203,.074,.061,.055,cream),oval(.166*s,.126,.163,.043,.023,.013,'#ef9989'));
+      if(fox){
+        face.push(form([[.081,0],[.069,.085],[.014,.204],[0,.216]],.64,fur,'fur').rotateZ(-s*.23).translate(.131*s,.3,0));
+        continue;
+      }
+      const ear=mesh(head,[
+        oval(0,.141,0,.063,.193,.049,fur),oval(0,.151,.039,.035,.149,.018,light)
+      ]);
+      ear.position.set(.085*s,.352,0);ear.rotation.z=-s*.21;
+      ears.push(ear);
+    }
+    if(fox)face.push(oval(0,.118,.218,.088,.071,.106,cream),oval(0,.144,.316,.04,.027,.023,ink));
+    else face.push(oval(0,.135,.251,.034,.022,.019,'#b85350'));
+    jaw.push(oval(0,0,0,.032,.015,.009,ink));
+  }
+  mesh(head,face);
+  const ex=bear?.122:duck?.115:.105,ez=bear?.228:duck?.199:.188;
+  for(const s of sides)eyeParts.push(oval(s*ex,0,ez,.029,.039,.026,ink),oval(s*ex+.006,.014,ez+.022,.009,.011,.007,'#fffdf3'));
+  const eyes=mesh(head,eyeParts),mouth=mesh(head,jaw);
+  eyes.position.y=bear?.243:duck?.21:.217;
+  mouth.position.set(0,bear?.078:duck?.076:.058,bear?.32:duck?.193:fox?.283:.239);
   head.name='Camp speaker';
   mouth.name='Speaking mouth';
   const [left,right]=arms;
-  const height=actor.scale.y;
-  left.rotation.z=-.165;right.rotation.z=.165;
+  const rest=duck?.065:bear?.13:.18;
+  left.rotation.z=-rest;right.rotation.z=rest;
   if(reduced)return actor;
   const phase=rabbit?2.1:duck?4.7:id==='mason'?3.2:.3;
   const tempo=rabbit?1.18:duck?1.05:.86;
@@ -115,21 +142,35 @@ function morningActor(id){
     const tilt=Math.pow(Math.max(0,Math.sin(.86*u)),5);
     // Raise the chest and shoulders while the soles stay at ground level.
     actor.scale.y=height*(1+.009*breath);
-    head.position.y=.81+.006*breath+.005*speech*beat;
-    head.rotation.set(-.065+.033*breath+.076*speech*beat-.06*attention,
+    head.position.y=neck+.006*breath+.005*speech*beat;
+    head.rotation.set(-.065+.033*breath+.076*speech*beat-.025*attention,
       .16*shift*(1-.83*attention),(.05+.09*tilt)*shift+.052*gesture);
     eyes.scale.y=morningBlink(u);
     const syllable=speech*(.5+.5*Math.sin(t*23+1.4*beat));
-    mouth.scale.y=duck?1+.54*syllable:.43+1.5*syllable;
-    mouth.rotation.x=duck?.16*syllable:0;
-    left.rotation.set(-.08+.11*shift-.73*gesture,0,-.165-.045*breath-.44*gesture);
+    mouth.scale.y=duck?1:.43+1.5*syllable;
+    for(let i=0;i<ears.length;i++){
+      const twitch=Math.pow(Math.max(0,Math.sin(2.2*u+i*1.6)),9);
+      ears[i].rotation.z=(i?-1:1)*(.21+.08*tilt+.17*twitch);
+      ears[i].rotation.x=-.11+.056*breath-.18*twitch-.06*speech*beat;
+    }
+    mouth.rotation.x=duck?.215*syllable:0;
+    left.rotation.set(-.08+.11*shift-.73*gesture,0,-rest-.042*breath-(duck?.92:.44)*gesture);
     const answer=speech-gesture;
-    right.rotation.set(-.08-.09*shift-.64*answer,0,.165+.05*breath+.31*answer);
+    right.rotation.set(-.08-.09*shift-.64*answer,0,rest+.04*breath+(duck?.74:.31)*answer);
   };
   actor.step=phase=>{
-    const swing=phase==null?0:.45*Math.sin(phase);
+    const moving=phase!=null;
+    const stride=moving?Math.sin(phase):0;
+    const hop=rabbit?Math.max(0,stride):0;
+    actor.position.y+=rabbit?.115*hop*(2-hop):.015*Math.abs(stride);
+    actor.rotation.z=duck?.103*stride:.023*stride;
+    head.rotation.z-=actor.rotation.z*.48;
+    if(rabbit)for(const ear of ears)ear.rotation.x-=.21*hop;
     for(let i=0;i<2;i++){
-      const angle=i?swing:-swing;
+      const side=i?1:-1;
+      const angle=rabbit?.26*stride+side*.12*stride:side*.31*stride;
+      legs[i].position.y=.421+(duck&&moving?.052*Math.max(0,side*Math.cos(phase)):0);
+      arms[i].rotation.z+=side*.16*hop;
       legs[i].rotation.x=angle;
       arms[i].rotation.x-=angle*.72;
     }

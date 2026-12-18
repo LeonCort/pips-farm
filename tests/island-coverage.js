@@ -312,12 +312,13 @@ if(plan.landing){
    assert(card.letters.map(l=>l.textContent).join('').includes(k==='blade'?'machete':'tält'));
    wait(14);assert(card.letters[3].style.visibility&&!card.letters.at(-1).style.visibility);
    const mouths=heads.map(h=>h.getObjectByName('Speaking mouth'));
-   const rest=mouths.map(o=>o.scale.y);
+   const jaw=o=>o.scale.y+o.rotation.x;
+   const rest=mouths.map(jaw);
    wait(5);
-   assert.equal(mouths.filter((o,i)=>Math.abs(o.scale.y-rest[i])>.001).length,1);
+   assert.equal(mouths.filter((o,i)=>Math.abs(jaw(o)-rest[i])>.001).length,1);
    y.shortcut('e');assert(y.morning.talking&&card.letters.at(-1).style.visibility);
    wait(15);
-   assert(mouths.every(o=>Math.min(Math.abs(o.scale.y-.43),Math.abs(o.scale.y-1))<.001));
+   assert(mouths.every(o=>Math.min(Math.abs(o.scale.y-.43),Math.abs(jaw(o)-1))<.001));
    y.shortcut('e');wait(18);
    assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
    wait(24);assert.equal(y.morning.active,k);
