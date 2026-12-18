@@ -805,15 +805,20 @@ function morningGame(scene,m,blocks,control,bar){
     }
     quiet=Math.max(0,quiet-dt);
     steps(dt,moving,()=>'grassStep',PIP2.refs?.contact);
+    let sightline=0;
     for(const [key,actor] of cast){
       const a=actor.position;
       actor.rotation.y=Math.atan2(p.x-a.x,p.z-a.z);
       const addressed=talk?.job.actor===key;
-      actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0);
+      if(addressed){
+        const pipEyes=p.y+(1.3+.091*1.115)*pb.scale.y;
+        sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
+      }
+      actor.perform?.(dt,t,addressed,addressed&&talk.writer?.speaking?1:0,sightline);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
-    listen(dt,t,talk,!moving&&!busy&&!reviewing&&!preview);
+    listen(dt,t,talk,!moving&&!busy&&!reviewing&&!preview,sightline);
     carry(t,moving);
     if(reviewing)ponder(dt);
     if(busy)animate(dt);

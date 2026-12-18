@@ -281,11 +281,15 @@ if(plan.landing){
  assert(!reach([-31,0])&&!reach([0,-21])&&!reach([0,34]));
  go(0,29);assert(p.y<m.sea,'walk into the shallows');go(0,21);go(0,8.2);
  function wait(n){for(let j=0;j<n;j++)lab.tick(.05);}
- const heads=[];
- lab.scene.traverse(o=>{if(o.name==='Camp speaker')heads.push(o);});
+ const heads=[],residents=[];
+ lab.scene.traverse(o=>{
+   if(o.name==='Camp speaker')heads.push(o);
+   if(o.name==='Camp resident')residents.push(o);
+ });
  assert.equal(heads.length,3);
- const castHeights=heads.map(h=>{
-   const actor=h.parent,box=new T.Box3().setFromObject(actor);
+ const castHeights=residents.map(actor=>{
+   assert(Number.isFinite(actor.eyeHeight));
+   const box=new T.Box3().setFromObject(actor);
    return box.max.y-box.min.y;
  });
  // Stowed tools and spare clothing are still attached to Pip's skeleton.
