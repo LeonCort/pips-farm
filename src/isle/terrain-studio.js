@@ -74,6 +74,7 @@ async function morningStudio(query){
   function pose(id,u,tool){
     for(const obj of tools)obj.visible=false;
     roll.visible=false;meal.visible=id==='dinner';
+    r.expression(!reduced&&u>.92&&u<.96&&clips[index][2]>1.8?1:0);
     r.speed=id==='run'?1:0;r.cycle=u;
     strideRun(r,0,id==='run',0,0,false);
     if(id==='receive'){

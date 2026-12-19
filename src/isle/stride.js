@@ -636,15 +636,16 @@ function strideBody(r,hip,lean,twist,roll,shift,nod,look){
   // The camp rig has detached head and arm roots. Rotate their bind offsets
   // about the very same hip pivot as the jacket, even on a deep cross-body swing.
   if(r.campStride&&!morningPrevious){
-    c.position.set(0,-.66,0).applyQuaternion(c.quaternion);
+    c.position.set(0,-.66,0).multiply(pb.scale).applyQuaternion(c.quaternion).divide(pb.scale);
     c.position.y+=.66;
-    h.position.set(0,1.3,0).applyQuaternion(c.quaternion).add(c.position);
+    c.updateMatrix();
+    h.position.set(0,1.3,0).applyMatrix4(c.matrix);
   }
   for(const l of limbs){
     l.g.rotation.x=l.g.rotation.y=0;
     if(!l.arm)continue;
     const side=-l.s;
-    if(r.campStride&&!morningPrevious)l.g.position.set(side*.211,1.042,0).applyQuaternion(c.quaternion).add(c.position);
+    if(r.campStride&&!morningPrevious)l.g.position.set(side*.211,1.042,0).applyMatrix4(c.matrix);
     else l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
       .382*Math.sin(lean)-side*.21*Math.sin(twist));
   }

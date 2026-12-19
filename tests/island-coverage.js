@@ -356,6 +356,17 @@ if(plan.days){
        const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();
      }
      wait(6);assert(y.morning.talking,'no conversation '+stage.id);
+     if(stage.joke==='wobble'){
+       assert(plan.film&&y.dogTarget(),'the companion joins the first greeting');
+       // viewAt teleports Pip alone. Allow the pup to cross from the last test location.
+       const [tx,tz]=y.dogTarget(),q=dog.g.position;
+       assert(Math.hypot(tx-p.x,tz-p.z)<1);
+       for(let i=0;i<180&&Math.hypot(tx-q.x,tz-q.z)>.12;i++)wait(1);
+       assert(Math.hypot(tx-q.x,tz-q.z)<=.12,'dog reaches the greeting mark');
+       assert.deepEqual(islandFinishAudit(plan.booth).gaps,[]);
+       assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+       assert(cam.position.toArray().every(Number.isFinite));
+     }
      for(let i=0;i<8&&y.morning.talking;i++)tap();
      wait(43);
    }else if(stage.id==='pitch'){
@@ -552,12 +563,22 @@ if(plan.days){
  // and the jacket must take both shoulder sockets with it.
  const leadArm=limbs.find(l=>l.arm&&l.g.position.x<0),prop=new T.Group();
  leadArm.g.add(prop);
+ // Rotating inside a nonuniform scale used to shear the skull and stretch the
+ // jacket. The full Gram matrix detects both changes, including diagonal shear.
+ const rigidParts=[pb.getObjectByName('Face'),runner.torso];
+ function shape(part){
+   const axes=[0,1,2].map(i=>new T.Vector3().setFromMatrixColumn(part.matrixWorld,i));
+   return axes.flatMap(a=>axes.map(b=>a.dot(b)));
+ }
+ pb.updateWorldMatrix(true,true);
+ const restShape=rigidParts.map(shape);
  for(const [kind,keys] of Object.entries(morningKeys)){
    assert.equal(keys[0][0],0);assert.equal(keys[keys.length-1][0],1);
    keys.forEach((key,i)=>assert(key.length===10&&(!i||key[0]>keys[i-1][0])));
    for(let frame=0;frame<=60;frame++){
      morningAct(runner,leadArm,prop,keys,frame/60);
      pb.updateWorldMatrix(true,true);
+     rigidParts.forEach((part,i)=>assert(shape(part).every((v,j)=>Math.abs(v-restShape[i][j])<.00001),kind+' distorted '+part.name));
      for(const l of limbs)if(l.arm){
        const socket=runner.torso.localToWorld(new T.Vector3(-l.s*.211,1.042,0));
        assert(socket.distanceTo(l.g.getWorldPosition(new T.Vector3()))<.001,kind+' shoulder');

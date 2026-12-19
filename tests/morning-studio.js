@@ -13,7 +13,10 @@ const root=path.resolve(__dirname,'..');
       if(!['test.html','three.min.js','assets/isle/pip.glb','bondgard.html','version.json'].includes(file))return r.abort();
       return r.fulfill({path:path.join(root,file==='test.html'?'build/test-isle.html':file)});
     });
-    await page.addInitScript(()=>localStorage.setItem('pips-first-morning-v1','untouched'));
+    await page.addInitScript(()=>{
+      window.__farmTest=1;
+      localStorage.setItem('pips-first-morning-v1','untouched');
+    });
     await page.goto('http://localhost/test.html?terrain=northwest&opening=landing&animations=all&quality=ultra&nolog=1');
     const deck=page.locator('.pipDeck');
     await deck.waitFor({timeout:90000});
@@ -25,6 +28,18 @@ const root=path.resolve(__dirname,'..');
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       assert.equal(await button.getAttribute('aria-pressed'),'true');
       assert.equal(await deck.locator('[data-play]').textContent(),'Spela');
+    }
+    // Seek backwards as well. A previous expression must never stick after a cut.
+    for(const [clip,blink] of [['dig',430],['bug',550]]){
+      await deck.locator('[data-clip='+clip+']').tap();
+      for(const [phase,x,y] of [[720,.5,.5],[blink,.5,0],[240,0,.5],[0,0,0]]){
+        const face=await deck.locator('input').evaluate(async(el,value)=>{
+          el.value=value;el.dispatchEvent(new Event('input'));
+          await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+          return window.__farmTest.isle().run('PIP2.refs.portrait.offset.toArray()');
+        },phase);
+        assert.deepEqual(face,[x,y],clip+' expression at '+phase);
+      }
     }
     await page.setViewportSize({width:390,height:844});
     await deck.locator('[data-clip=fish]').tap();

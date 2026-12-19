@@ -43,6 +43,21 @@ function dressCampPip({parts,bones,motion,skeleton}){
   head.position.set(0,0,0);
   head.scale.set(1/pb.scale.x,1/pb.scale.y,1/pb.scale.z).divideScalar(r.hg.scale.x);
   r.portrait=parts.get('Face').material.map;
+  // The bind pose is compressed vertically. Rotating inside that scale shears
+  // the skull and lengthens the spine on a bow. Rotate in metres instead.
+  if(!morningPrevious){
+    const inverse=new T.Matrix4().makeScale(1/pb.scale.x,1/pb.scale.y,1/pb.scale.z);
+    function rigidMatrix(){
+      this.matrix.makeRotationFromQuaternion(this.quaternion).scale(pb.scale)
+        .premultiply(inverse).scale(this.scale).setPosition(this.position);
+      this.matrixWorldNeedsUpdate=true;
+    }
+    r.hg.updateMatrix=r.torso.updateMatrix=r.pack.group.updateMatrix=rigidMatrix;
+  }
+  // Old comparison outfits have just the smile and blink in one row.
+  const expressive=r.portrait.image?.height===1024;
+  r.expression=frame=>r.portrait.offset.set((frame===1||frame===3&&expressive)?.5:0,
+    expressive&&frame>=2?.5:0);
   r.scarf=(turn,lift)=>bones.Scarf.rotation.set(-.2*lift,0,.19*turn);
   for(const l of limbs){
     const side=l.arm?-l.s:l.s,key=side<0?'.L':'.R';
@@ -92,10 +107,13 @@ const morningKeys={
     [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
   dig:[
     [0,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18],
-    [.22,.04,-.14,-.39,.17,-1.15,-1.94,-1.46,-.38,.67],
-    [.43,.22,.71,.29,.54,-.54,-.72,-.55,.18,.98],
-    [.56,.24,.8,.36,.49,-.48,-.62,-.69,.2,1.04],
-    [.76,.02,-.16,-.54,-.22,-1.32,-1.87,-1.67,-.87,1.21],
+    [.16,.025,.08,-.14,.29,-.95,-1.58,-1.23,.17,.43],
+    [.29,.015,.05,-.16,.33,-1.18,-1.62,-.91,.24,.63],
+    [.43,.112,.44,.11,.4,-.79,-1.01,-.81,.22,.85],
+    [.52,.12,.48,.12,.4,-.77,-1,-.8,.22,.84],
+    [.64,.095,.33,-.01,.26,-.98,-1.33,-1.12,.14,.7],
+    [.79,.015,-.09,.21,-.12,-1.25,-1.85,-1.77,.57,.89],
+    [.88,.015,-.05,.17,-.06,-1.12,-1.68,-1.69,.53,.7],
     [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
   pitch:[
     [0,0,.02,0,-.14,.21,-.21,0,0,.18],
@@ -133,10 +151,12 @@ const morningKeys={
     [1,0,.02,0,-.14,-.23,-1,0,-.26,.18]],
   bug:[
     [0,0,.02,0,-.14,-.23,-1,.62,-.26,.18],
-    [.26,.12,-.14,-.83,-.35,-1.38,-2.2,.49,-1.54,.81],
-    [.53,.17,.53,.26,.26,-1.13,-1.29,1.48,.05,1.26],
-    [.72,.13,.39,.88,.19,-.85,-1.33,1.57,1.14,1.02],
-    [.89,.02,-.11,.32,-.39,-1.09,-1.88,.65,.36,.78],
+    [.18,.035,-.04,-.29,-.31,-.88,-1.8,.92,-1.18,.52],
+    [.32,.065,-.08,-.49,-.25,-1.09,-1.94,1.04,-1.52,.83],
+    [.61,.095,.32,.46,.12,-1.32,-1.52,1.46,.63,1.02],
+    [.69,.091,.31,.52,.14,-1.28,-1.47,1.49,.74,.96],
+    [.84,.025,.06,.22,-.27,-1.08,-1.72,.95,.42,.55],
+    [.88,.015,.02,.15,-.31,-.91,-1.57,.84,.34,.43],
     [1,0,.02,0,-.14,-.23,-1,.62,-.26,.18]],
   // Two bites, a happy lean back and a big arms-up finish.
   dinner:[
@@ -169,12 +189,22 @@ function morningAct(r,lead,tool,keys,u){
   const [,dip,lean,turn,nod,upper,lower,pitch,yaw,spread]=pose;
   const hip=.624-dip,both=keys===morningKeys.shake||keys===morningKeys.dinner||keys===morningKeys.pitch;
   const heavy=keys===morningKeys.rock||keys===morningKeys.tree||keys===morningKeys.dig;
-  const press=keys===morningKeys.dig?p2S(.08,.26,u)*(1-p2S(.26,.43,u)):0;
+  const dig=keys===morningKeys.dig,net=keys===morningKeys.bug;
+  const press=dig?p2S(.08,.27,u)*(1-p2S(.27,.43,u)):0;
+  // Eyes find the target before the implement moves. Blink on effort,
+  // then look up at the catch or the lifted soil before settling.
+  if(!reduced&&!morningPrevious&&r.expression){
+    const squeeze=dig&&u>=.395&&u<.468||net&&u>=.53&&u<.61;
+    const reveal=dig&&u>=.71&&u<.84||net&&u>=.69&&u<.885;
+    if(squeeze||reveal)r.expression(squeeze?1:3);
+    else if(u>.065&&u<(dig?.67:net?.66:.52)&&keys!==morningKeys.dinner)r.expression(2);
+  }
   strideBody(r,hip,lean,turn,-turn*.14,.014+.062*turn,nod,turn*.38);
+  if(net)r.hg.rotation.y=.36*p2S(.04,.31,u)*(1-p2S(.7,1,u));
   r.pack.group.position.copy(r.torso.position);
   r.pack.group.rotation.copy(r.torso.rotation);
   for(const l of limbs){
-    if(!l.arm){strideLeg(l,hip,l.s*.042+(l.s<0?.21*press:0),l.s<0?.16*press:0,0);continue;}
+    if(!l.arm){strideLeg(l,hip,l.s*.042+(l.s<0?.17*press:0),l.s<0?.105*press:0,0);continue;}
     if(l===lead||both){
       const flare=heavy?.14*Math.max(0,-yaw):keys===morningKeys.fish?.29*Math.max(0,-pitch+.6):0;
       l.g.rotation.z=-l.s*(both?spread:.31+.24*Math.abs(yaw)+flare);
