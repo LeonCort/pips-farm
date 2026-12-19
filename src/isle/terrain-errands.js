@@ -15,6 +15,15 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     oval(0,.06,0,.12,.036,.12,'#fff5ce','cloth');
   });
   const fish=make((add,oval)=>{
+    if(plan.ridge){
+      oval(-.04,.105,0,.105,.069,.029,'#ef7437','petal');
+      for(const s of [-1,1]){
+        oval(.018,-.028,s*.091,.078,.043,.026,'#ff9948','petal',s*.43);
+        oval(.131,.029,s*.08,.042,.043,.018,'#ffefcc','shell');
+        oval(.139,.035,s*.102,.011,.011,.008,'#fffefa','shell');
+        for(let i=0;i<3;i++)oval(-.121+i*.058,.045,s*(.076+i*.007),.013,.018,.012,'#ffe49e','shell');
+      }
+    }
     oval(0,0,0,.24,.135,.098,'#56bbbe','glaze');
     oval(0,-.056,0,.198,.087,.09,'#ffecbb','glaze');
     for(const side of [-1,1]){
@@ -22,6 +31,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       oval(.127,.026,side*.081,.027,.03,.021,'#343342','stone');
     }
   });
+  if(plan.ridge)fish.scale.setScalar(1.32);
   const ring=make(add=>add(new T.TorusGeometry(.36,.024,6,36).rotateX(-Math.PI/2),'#a2f9ef','glaze'));
   const string=new T.Line(new T.BufferGeometry().setFromPoints([v(0,0,0),v(0,0,0)]),new T.LineBasicMaterial({color:0xfff9d7}));
   string.frustumCulled=false;
@@ -81,6 +91,12 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     add(new T.TorusGeometry(.396,.062,7,28).rotateX(1.57).translate(0,.042,0),'#a76b3d','soil');
   });
   const shoal=make((add,oval)=>{
+    if(plan.ridge){
+      for(const s of [-1,1]){
+        oval(.04,0,s*.14,.12,.02,.055,'#204259','stone',s*.46);
+        oval(.19,.012,s*.065,.036,.009,.023,'#76becc','glaze');
+      }
+    }
     oval(0,0,0,.38,.015,.154,'#24435a','stone');
     for(const s of [-1,1])oval(-.374,0,s*.06,.126,.014,.059,'#24435a','stone');
   });
@@ -112,7 +128,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const x=Math.round((p.x+Math.sin(yaw)*.94)*4)/4,z=Math.round((p.z+Math.cos(yaw)*.94)*4)/4;
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
     if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
-    if(plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
+    if((!plan.ridge||Math.abs(at(x,z)-p.y)<.2&&m.field.walkable(x,z)&&!plan.ridge.deckClear(x,z))&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
       !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
@@ -122,7 +138,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const clear=(u,w)=>Math.hypot(u-x,w-z)<.48;
     pits.push({pos,model:place(hollow.clone(),pos),restore:[plan.clearSite(x,z,clear),m.clearTurf?.(clear),plan.clearPlants(clear)]});
   }
-  const tools=morningToolKit(make,v);
+  const tools=morningToolKit(make,v,!!plan.ridge);
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
   // Friends demonstrate the current activity but never change Pip's stock.
@@ -468,7 +484,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         if(!b.caught){b.caught=true;brookSound('water');}
         float.position.lerp(pip.position,lift);
         float.position.y+=1.17*lift+1.6*Math.sin(Math.PI*lift);
-        fish.visible=true;fish.position.copy(float.position);fish.position.y-=.17;
+        fish.visible=true;fish.position.copy(float.position);fish.position.y-=plan.ridge?.32:.17;
         fish.rotation.z=.35*Math.sin(16*lift);
       }
       line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
@@ -728,9 +744,15 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
 }
 
 // The rehearsal room uses exactly the same grips and geometry as the island.
-function morningToolKit(make,v){
+function morningToolKit(make,v,detail=false){
+  function grip(add,y){
+    if(!detail)return;
+    add(cyl(.052,.055,.26,9).translate(0,y,0),'#206866','leather');
+    for(const dy of [-.13,.13])add(cyl(.058,.058,.032,10).translate(0,y+dy,0),'#ffbd50','brass');
+  }
   return {
     net:make((add,oval,limb)=>{
+      grip(add,-.34);
       limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
       add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
       for(let j=-2;j<=2;j++){
@@ -741,12 +763,22 @@ function morningToolKit(make,v){
     }),
     axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
     can:make((add,oval,limb)=>{
+      if(detail){
+        add(cyl(.156,.156,.036,16).translate(0,-.124,0),'#ffb644','brass');
+        for(const s of [-1,1])oval(s*.15,-.22,0,.012,.05,.05,'#fff3c7','glaze');
+      }
       add(cyl(.145,.16,.245,14).translate(0,-.224,0),'#37aa9a','metal');
       add(new T.TorusGeometry(.117,.022,6,14).rotateY(1.57).translate(0,-.111,0),'#367878','metal');
       limb(v(0,-.27,.09),v(0,-.12,.39),.057,.029,'#59bcb3','metal');
       limb(v(0,-.12,.39),v(0,-.10,.44),.034,.062,'#ffc056','brass');
     }),
     rod:make((add,oval,limb)=>{
+      grip(add,-.37);
+      if(detail){
+        for(let i=0;i<3;i++)add(cyl(.038-i*.006,.038-i*.006,.044,9).translate(0,.29+i*.39,0),'#bf4027','cloth');
+        add(new T.TorusGeometry(.081,.019,6,14).translate(0,-.15,.048),'#225a60','metal');
+        oval(.077,-.146,.092,.03,.028,.041,'#ea5737','glaze');
+      }
       limb(v(0,-.52,0),v(0,1.14,0),.034,.012,'#d7a051','wood');
       limb(v(0,-.52,0),v(0,-.19,0),.049,.049,'#824623','leather');
       oval(0,-.15,0,.08,.08,.068,'#deb645','brass');

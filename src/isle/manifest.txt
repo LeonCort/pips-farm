@@ -148,6 +148,7 @@ terrain-tide.js
 terrain-clearing.js
 terrain-tents.js
 terrain-landing.js
+terrain-headwaters.js
 terrain-harbour.js
 terrain-pocket.js
 terrain-actors.js

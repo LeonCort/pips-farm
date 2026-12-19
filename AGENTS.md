@@ -160,6 +160,12 @@ the peaks switch relief. Add `&capture=1` for a frame download button. Changes b
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
 
+For First Morning, use `&heights=previous` on the landing route with `days=1` to compare
+the original coast, flat north bank, river and pickups. Add `&practice=1&moves=1` to start
+at the western fishing spot without touching a save. Walk east to the timber bridge,
+cross and follow the two ladders. The landing days coverage test checks the return
+trip and closes each crossing in turn to detect shortcuts.
+
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 
 Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the

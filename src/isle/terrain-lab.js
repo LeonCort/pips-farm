@@ -153,7 +153,7 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
-    if(meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
+    if(meadow.world?.yard?.study?.ridge?.deckClear(x,z)||meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -360,9 +360,9 @@ function terrainOcean(mesh,meadow){
   const uniforms={uShore:{value:map},uSeaT:{value:0},uSeaAmp:{value:1},uSeaChop:{value:0},
     uSeaLag:{value:0},uSeaHole:{value:new T.Vector4()},uSeaFoam:{value:1},uSeaSpec:{value:1}};
   const m=mesh.material;
-  const clear=meadow.world?.tide?.clear;
+  const clear=meadow.world?.tide?.clear,coast=!!meadow.world?.yard?.study?.ridge;
   if(clear) m.transparent=true;
-  m.customProgramCacheKey=()=> clear?'terrainGlassShelf':'terrainReef';
+  m.customProgramCacheKey=()=> coast?'morningShelf':clear?'terrainGlassShelf':'terrainReef';
   m.onBeforeCompile=(sh,r)=>{
     water.material.onBeforeCompile(sh,r);
     if(!sh.uniforms.uShore || !sh.uniforms.uSeaT) throw Error('Campaign waves unavailable');
@@ -383,6 +383,13 @@ function terrainOcean(mesh,meadow){
       /* ripples:`);
     if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97',
       'diffuseColor.a=mix(diffuseColor.a,1.,foam); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97');
+    if(clear&&coast)sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
+      float wash=1.-smoothstep(.05,.17,abs(d-.23-.12*w1-.08*w2));
+      float shoal=1.-smoothstep(2.6,4.15,d);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.88,.84)+.11*lace,.61*shoal);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,1.,.98),wash*.85);
+      diffuseColor.a=max(diffuseColor.a,.67*shoal+.32*wash);
+      /* ripples:`);
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
       float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);
@@ -641,7 +648,7 @@ function terrainScene(meadow) {
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
-      if(meadow.world?.yard?.study?.bare(x,z))continue;
+      if(fieldPlan?.ridge?.deckClear(x,z)||fieldPlan?.bare(x,z))continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
       if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
@@ -1992,6 +1999,7 @@ function terrainLab(asset) {
     if(yard){
       const visiting=!!yard.visit;
       yard.frame(dt,wide || vista,elapsed,moving);
+      if(!yard.finishing&&!yard.visit)world?.yard?.study?.ridge?.pose(p);
       if(yard.visit?.out&&!asleep){goal.copy(yard.visit.out);return;}
       if(visiting)goal.copy(p);
       if(yard.vaulting){goal.copy(p);count=tail=0;}

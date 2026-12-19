@@ -268,7 +268,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
   if(islandCoats){
     for(let i=0;i<layer.length;i++){
       const p=islandProfiles[names[layer[i]]];
-      film.set([p.rough,p.gloss,p.absorb,layer[i]===3?1:0],4*i);
+      film.set([p.rough,p.gloss,p.absorb,layer[i]===3||meadow?.world?.yard?.study?.ridge&&layer[i]===1&&geo.attributes.position.getY(i)>.6?1:0],4*i);
     }
     geo.setAttribute('bankFilm',new T.BufferAttribute(film,4));
   }
@@ -308,6 +308,13 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           float panel=fract(vHill.x*1.36+.19*sin(3.*vHill.x)+.14*grain.b+.035*vHill.y);
           float shade=1.09+.22*chips+.32*(grain.r-.5)+.105*bed
             -.16*(1.-smoothstep(.0,.09,bed))-.115*(1.-smoothstep(.0,.075,panel));
+          ${meadow?.world?.yard?.study?.ridge&&!gfxLow?`
+          // The turf casts a narrow shadow on the cut. Reuse the bank grain
+          // so the ledge follows the two level tops without another sampler.
+          float belowLip=mod(2.07-vHill.y+.07*(grain.g-.5)+.024*chips,1.5);
+          float cut=smoothstep(.6,.74,vHill.y)*(1.-smoothstep(3.47,3.55,vHill.y));
+          shade*=1.-cut*(.31*(1.-smoothstep(.06,.24,belowLip))+.09*(1.-smoothstep(.0,.11,panel)));
+          `:''}
           diffuseColor.rgb*=mix(vec3(1.),vec3(shade,shade*.97,shade*.91),vBank.w);
         `);
       if(!meadow) return;
@@ -328,10 +335,11 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           vec2 sandTilt=vec2(0.);
           {
             vec2 vGw=vHill.xz;
-            float vSandY=vHill.y-(${meadow.sea})-.45;
+            float vSandY=vHill.y-(${meadow.sea})-${meadow.world?.yard?.study?.ridge?'.21':'.45'};
             float sw=vBeach.y,lagS=sw,poolS=0.;
             vec4 sm=vec4(.25+.25*vBeach.x,sw,0.,1.);
             ${sandSurface()}
+            ${meadow.world?.yard?.study?.ridge?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.81,.49),sw*(.19+.23*smoothstep(-.05,.14,vSandY)));':''}
           }`);
       sh.fragmentShader=islandPatch(sh.fragmentShader,nm,
         'normal=normalize(normal+mat3(viewMatrix)*vec3(sandTilt.x,0.,sandTilt.y));\n'+nm);
