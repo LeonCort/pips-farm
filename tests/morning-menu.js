@@ -1,0 +1,52 @@
+// Follow the real picker link and exercise the shared pause sign on a touch screen.
+const {chromium}=require('playwright'),path=require('path'),assert=require('node:assert/strict');
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.PIPS_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  try{
+    const page=await browser.newPage({hasTouch:true,viewport:{width:390,height:844}});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.route('**/*',route=>{
+      const url=new URL(route.request().url()),file=decodeURIComponent(url.pathname.slice(1))||'index.html';
+      if(url.origin!=='http://localhost'||file.includes('..'))return route.abort();
+      return route.fulfill({path:path.resolve(__dirname,'..',file==='isle.html'?'build/test-isle.html':file)});
+    });
+    const tap=s=>page.locator(s).tap({timeout:30000});
+    await page.goto('http://localhost/');
+    await tap('[data-go=morning]');
+    await page.waitForURL('**/isle.html?*');
+    await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
+    await tap('#menuBtn');
+    await tap('.m2snd');
+    await tap('.m2ctl');
+    await tap('.m2cog');
+    await tap('.m2r:visible:has-text("Kamera")');
+    const prefs=await page.evaluate(()=>JSON.parse(localStorage.getItem('pips-morning-settings')));
+    assert.deepEqual(prefs,{sound:true,ctrl:'tap',closeCamera:true});
+    await tap('.m2hd button');
+    await tap('.m2home');
+    await tap('.m2no');
+    await tap('.m2play');
+    await page.setViewportSize({width:1024,height:768});
+    await tap('.trailMap');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await tap('.m2big[aria-label="Kläder och hår"]');
+    await tap('#wardDone');
+    await tap('#menuBtn');
+    await page.keyboard.press('b');
+    assert.equal(await page.locator('.pocketShade:visible').count(),0);
+    await tap('.m2home');
+    await tap('.m2yes');
+    await page.waitForURL('http://localhost/');
+    await page.locator('[data-go=morning]').waitFor();
+    await tap('[data-go=morning]');
+    await page.waitForURL('**/isle.html?*');
+    await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
+    await tap('#menuBtn');
+    assert.equal(await page.locator('.m2snd').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.m2ctl.tap').count(),1);
+    assert.deepEqual(errors,[]);
+    console.log('First Morning settings, resume and return to picker passed');
+  }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
