@@ -51,7 +51,10 @@ function campModel(buffer,label){
   actor.updateMatrixWorld(true);
   const skeleton=new T.Skeleton([...nodes.values()]);
   const motion=campActions(doc,read,check,bones);
-  const rigid=new Map();
+  const rigid=new Map(),finishes=new Map(),query=new URLSearchParams(location.search);
+  // The models decode before terrainLab reads its quality override.
+  const level=GFX_NAMES.indexOf(query.get('quality'));
+  const detailed=islandCoats&&level!==0&&query.get('cast')!=='previous'&&query.get('pile')!=='off';
   for(const node of doc.nodes){
     if(node.mesh===undefined)continue;
     check(node.skin===0&&!parts.has(node.name)&&!node.rotation&&!node.scale&&!node.matrix);
@@ -89,6 +92,20 @@ function campModel(buffer,label){
       actor.add(o);
       o.bind(skeleton,new T.Matrix4());
       o.frustumCulled=false;
+    }
+    const slot=doc.materials[p.material].name;
+    const kind=detailed&&campFibreKind(label,node.name,slot);
+    if(kind){
+      // Three r128 drops shader hooks on clone. Install after rigid/skinned separation.
+      const key=o.material.id+'-'+kind;
+      if(!finishes.has(key)){
+        const finish=o.material.clone();
+        campFibres(finish,kind,slot==='Portrait'?label:'',label,slot);
+        finishes.set(key,finish);
+      }
+      o.material=finishes.get(key);
+      if(kind==='plush'&&level!==1&&!o.isSkinnedMesh&&(slot==='Portrait'||node.name.startsWith('Ear.')))
+        campTufts(g,slot==='Portrait');
     }
     o.castShadow=o.receiveShadow=true;
     o.name=node.name;

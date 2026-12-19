@@ -5,7 +5,7 @@ Pip's landing outfit. Coordinates are metres at the camp's resting scale.
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from character_mesh import Canvas, fade, png, material, mats, loft, garment, export, tau, sin, cos, exp, np, rng
+from character_mesh import iris, Canvas, fade, png, material, mats, loft, garment, export, tau, sin, cos, exp, np, rng
 
 white='ffffff'
 skin='ffbf92'
@@ -26,14 +26,9 @@ def portrait(blink):
     if blink:
         c.thread(dx-np.clip(dx,-.044,.044),dy-.009+.018*(np.clip(dx/.044,-1,1)**2),.006,'542d21')
     else:
-        c.oval(dx,dy-.005,.06,.062,'5a3023')
-        c.oval(dx,dy+.002,.057,.058,'fffaf0')
-        c.oval(dx+.007,dy,.041,.049,'78442d')
-        c.oval(dx+.007,dy-.006,.04,.043,'48271d')
-        c.oval(dx+.009,dy,.022,.031,'2a1917')
-        c.oval(dx+.022,dy-.024,.009,.009,'fffaf1')
-        c.oval(dx-.009,dy+.023,.005,.005,'cd9568')
-    c.over(.95*np.exp(-((x/.032)**2+((y-1.011)/.019)**2)),'fa825d')
+        iris(c,dx,dy,.059,.059,human=True)
+    c.oval(x,y-1.011,.03,.017,'e97853',.42)
+    c.oval(x+.005,y-1.016,.016,.006,'ffac75',.85)
     c.shade(-23*np.exp(-(x/.03)**2-((y-.991)/.009)**2))
     lip=y-.957-.014*(x/.075)**2
     mask=fade((1-(x/.075)**2-(lip/.063)**2)*17)*fade((.003-lip)*360)
@@ -46,7 +41,12 @@ def yarn(name,col,count):
     u=c.u*count
     ridge=np.cos(tau*u)
     stitches=np.cos(tau*(c.v*24+np.abs(u*3-np.round(u*3))*.97))
-    c.shade(9*ridge+6*stitches-14*fade((-ridge-.5)*2)+rng.normal(0,2,c.u.shape))
+    # Deep rib channels on the turned brim, V stitches above the fold.
+    wale=np.abs(u-np.round(u))
+    loop=np.cos(tau*(c.v*15+1.32*wale))
+    rib=13*ridge-23*fade((wale-.29)*5)
+    c.shade((np.where(c.v>.593,rib,11*ridge+12*loop-13*fade((wale-.36)*8)) if name=='Beanie' else 6*ridge+9*loop)
+            +5*stitches+rng.normal(0,2,c.u.shape))
     return material(name,png('Pip-'+name,c.a))
 
 def coat():
@@ -81,16 +81,16 @@ def trousers():
     c.shade(19*np.exp(-((a-.15)/.002)**2)*fade(4*np.sin(y*480)))
     c.over(fade((.181-y)*560),'8ca8c6')
     c.shade(28*np.exp(-((y-.176)/.004)**2)-25*np.exp(-((y-.139)/.006)**2))
-    c.over(fade((.132-y)*640),'514033')
+    c.over(fade((.132-y)*640),'383637')
     c.shade(-18*np.exp(-((y-.029)/.004)**2)+10*np.exp(-((y-.061)/.016)**2))
-    c.over(fade((.023-y)*650),'957053')
+    c.over(fade((.023-y)*650),'70594a')
     for h in [.078,.098,.117]:
         c.thread(x-np.clip(x,-.034,.034),y-h+.11*x,.006,'30251d')
         c.thread(x-np.clip(x,-.034,.034),y-h+.11*x-.002,.0035,'c5a27c')
     return material('Boots',png('Pip-Denim',c.a))
 
 mats.update(Boots=trousers(),Portrait=material('Portrait',png('Pip-Smile',np.hstack([portrait(False),portrait(True)]))),
-    Knit=coat(),Beanie=yarn('Beanie','efaf38',38),Scarf=yarn('Scarf','238c8e',45),
+    Knit=coat(),Beanie=yarn('Beanie','cc902f',28),Scarf=yarn('Scarf','207a7e',34),
     Skin=material('Skin'),Hair=material('Hair'),Denim=material('Denim'))
 
 face=[(.829,.042,.049),(.842,.133,.137),(.873,.203,.19),(.927,.253,.225),
@@ -105,7 +105,7 @@ loft('Face',[(y,w,d,0,.006,white) for y,w,d in face],neck,'Portrait',sculpt,
      lambda u,j:(u*.5,(face[j][0]-.79)/.62),n=64)
 for s,key in [(-1,'L'),(1,'R')]:
     def ear(x,y,z,t,j):
-        return s*.261+x+s*.34*y,1.003-z,.016+y-s*.33*x
+        return s*.261+x+s*.34*y,1.028-z,.016+y-s*.33*x
     rings=[(-.044,.019,skin),(-.029,.056,skin),(.007,.071,skin),(.036,.054,skin),(.041,.043,'ffcb9c'),(.018,.031,'ea9169'),(.021,.009,'ffac83')]
     loft('Ear.'+key,[(d,r,r,0,0,c) for d,r,c in rings],neck,'Skin',ear,n=16)
 
@@ -120,30 +120,31 @@ for i,(x,tip,base,w) in enumerate([(-.24,.993,-.234,.032),(-.208,1.117,-.14,.046
     locks=[]
     for f,r in [(0,.05),(.22,.62),(.53,1),(.83,.94),(1,.42)]:
         cx=x+(base-x)*f
-        locks.append((tip+(1.286-tip)*f,w*r,.033*r,cx,(.275**2-cx**2)**.5-.058*f,'5a301f' if f==0 else '75402a'))
+        locks.append((tip+(1.285-tip)*f,w*r,.041*r,cx,(.275**2-cx**2)**.5-.058*f,'5a301f' if f==0 else '75402a'))
     loft('Fringe'+str(i),locks,neck,'Hair',n=12)
 
 hat=[(1.154,.282,.289),(1.154,.311,.304),(1.186,.323,.318),(1.262,.315,.312),
      (1.276,.311,.303),(1.279,.28,.278),(1.299,.288,.284),(1.361,.237,.231),
      (1.416,.161,.159),(1.441,.086,.092),(1.452,.022,.027)]
 def slope(x,y,z,t,j):
-    return x,y+.26*z,z
+    rib=.006*cos(28*t)*min(1,j/2)*max(0,1-(j-4)*.5)
+    return x+rib*sin(t),y+.23*z+.009*sin(t),z+rib*cos(t)
 loft('Beanie',[(y,w,d,0,-.025,white) for y,w,d in hat],neck,'Beanie',slope,
-     lambda u,j:(u,.012+.975*(hat[j][0]-1.158)/.294),n=48)
+     lambda u,j:(u,.012+.975*(hat[j][0]-1.158)/.294),n=96)
 def fluff(x,y,z,t,j):
-    noise=.009*sin(11*t+j*2)+.007*cos(17*t-j)
-    return x+noise*sin(t),y+.004*cos(9*t+j),z+noise*cos(t)
+    noise=.017*sin(11*t+j*2)+.015*cos(17*t-j)
+    return x+noise*sin(t),y+.012*cos(9*t+j),z+noise*cos(t)
 loft('Pompom',[(1.485-.087*cos(i*tau/20),.085*sin(i*tau/20),.086*sin(i*tau/20),-.008,-.069,'efb039' if i%2 else 'ffd364') for i in range(1,10)],neck,'Hair',fluff,n=40)
 
 # Quilted channels follow the taper of the down jacket. Both armholes
 # continue into the sleeve mesh and the knitted cuffs close over the hands.
 body=[(.412,.171,.124),(.417,.219,.163),(.459,.226,.173),(.466,.218,.167),
-      (.476,.252,.197),(.534,.249,.194),(.559,.221,.173),(.569,.241,.189),
-      (.631,.242,.19),(.65,.209,.161),(.667,.221,.173),(.748,.21,.156),
+      (.476,.252,.197),(.534,.249,.194),(.559,.206,.158),(.569,.241,.189),
+      (.631,.242,.19),(.65,.197,.15),(.667,.221,.173),(.748,.21,.156),
       (.825,.146,.119),(.868,.118,.098),(.88,.054,.06)]
 sleeves=[
-    (.218,.718,0,.05,.101,.091,0,.45,.47),
-    (.25,.694,0,.067,.095,.044,0,.382,.84),
+    (.226,.718,0,.05,.101,.091,0,.45,.47),
+    (.26,.694,0,.067,.095,.044,0,.382,.84),
     (.252,.67,0,.057,.073,.019,0,.342,1),
     (.254,.657,0,.077,.089,.014,0,.316,1),
     (.259,.611,0,.078,.084,.013,0,.232,1),
@@ -154,7 +155,13 @@ sleeves=[
     (.265,.519,0,.069,.068,.003,0,.068,1),
     (.265,.489,0,.067,.065,0,0,.015,1),
     (.265,.487,0,.049,.048,0,0,.011,1)]
-garment(body,sleeves,zero,lambda y:.006,lambda y:(y-.412)/.468)
+# Flare sleeves from shoulder to wrist. Move the wrist pivot with the new palm for carried items.
+sleeves=[(x+.057*fade((.73-y)/.235),y,z,w,d,rise+.016,tilt,v,blend)
+         for x,y,z,w,d,rise,tilt,v,blend in sleeves]
+def quilt(x,y,z,t):
+    crease=exp(-(t/.095)**2)
+    return x,y+.008*sin(3*t)*sin(26*y),z-.019*crease
+garment(body,sleeves,zero,lambda y:.006,lambda y:(y-.412)/.468,quilt)
 
 scarf=[(.763,.143,.136),(.775,.22,.186),(.811,.224,.198),(.827,.194,.173),
        (.839,.216,.184),(.888,.207,.177),(.901,.161,.136),(.9,.105,.093)]
@@ -164,29 +171,29 @@ loft('Wrap',[(y,w,d,0,.008,white) for y,w,d in scarf],zero,'Scarf',drape,n=36)
 def tab(x,y,z,t,j):
     return x+.15*(.75-y),y+.12*(x-.094),z-.37*(x-.094)
 loft('ScarfEnd',[(y,w,d,.094,z,white) for y,w,d,z in [
-    (.552,.055,.013,.193),(.562,.071,.02,.194),(.674,.068,.022,.18),
+    (.552,.055,.013,.21),(.562,.071,.02,.211),(.674,.068,.022,.18),
     (.779,.063,.021,.167),(.801,.041,.013,.144)]],(.094,.783,.161),'Scarf',tab,n=20)
 for i in range(6):
     x=.072+.021*i
-    loft('Tassel'+str(i),[(y+.12*(x-.12),w,w,x,.196-.37*(x-.12),'218887') for y,w in [
+    loft('Tassel'+str(i),[(y+.12*(x-.12),w,w,x,.21-.37*(x-.12),'218887') for y,w in [
         (.505,.006),(.513,.01),(.568,.01)]],(.094,.783,.161),'Hair',n=8)
 
 loft('Jeans',[(h,w,d,0,-.008,c) for h,w,d,c in [
-    (.345,.081,.066,'20334f'),(.366,.177,.121,'2a4262'),(.426,.213,.141,'3d5e81'),(.49,.188,.128,'294161')]],zero,'Denim')
+    (.373,.081,.066,'20334f'),(.384,.177,.121,'2a4262'),(.426,.213,.141,'3d5e81'),(.49,.188,.128,'294161')]],zero,'Denim')
 for s,key in [(-1,'L'),(1,'R')]:
     def fingers(x,y,z,t,j):
         a=t+s*.94
         pad=exp(-(a/.49)**2-((y-.466)/.03)**2)
-        return x-s*.026*pad,y-.023*pad+.004*cos(9*t)*max(0,1-j/3),z+.019*pad
+        return x+s*.057-s*.063*pad,y-.052*pad+.004*cos(9*t)*max(0,1-j/3),z+.042*pad-.014*exp(-((a-s*.47)/.21)**2-((y-.425)/.029)**2)
     loft('Hand.'+key,[(y,w,d,s*x,.003,skin) for y,w,d,x in [
-        (.407,.017,.024,.274),(.413,.037,.044,.275),(.439,.049,.057,.27),
+        (.377,.017,.024,.287),(.387,.043,.044,.286),(.429,.055,.057,.279),
         (.464,.048,.054,.266),(.488,.037,.043,.265),(.513,.041,.045,.265)]],
-        (s*.211,.692*.74,0),'Skin',fingers,n=28)
+        (s*.268,.692*.74,0),'Skin',fingers,n=28)
     # Continuous boot sole, instep, folded denim cuff and taper into the hip.
-    leg=[(.001,.076,.125,.043),(.004,.098,.147,.044),
-        (.021,.101,.147,.045),(.025,.098,.144,.045),
-        (.04,.098,.144,.046),(.074,.094,.132,.039),
-        (.09,.087,.107,.016),(.122,.081,.087,.003),
+    leg=[(.001,.076,.125,.043),(.004,.103,.155,.05),
+        (.021,.104,.158,.05),(.025,.092,.146,.05),
+        (.04,.099,.151,.049),(.074,.096,.142,.043),
+        (.09,.082,.097,.012),(.122,.074,.08,.003),
         (.131,.079,.084,0),(.131,.091,.098,0),
         (.142,.096,.1,0),(.177,.096,.1,0),
         (.182,.092,.098,0),(.183,.084,.089,0),

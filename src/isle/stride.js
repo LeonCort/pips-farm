@@ -772,7 +772,10 @@ function strideWork(r,b,u,mallet,lead,pick){
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
 function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
-  const palm=strideGripPoint.set(-l.s*.054,
+  // The new puffer flares out at the wrist. The outward bind offset is
+  // unchanged by the X-axis bends, and zero on the earlier straight sleeve.
+  const cuff=l.chain?l.chain[1].position.x+l.chain[2].position.x:0;
+  const palm=strideGripPoint.set(cuff-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
   tool.rotation.set(pitch,yaw,0,'YXZ');
