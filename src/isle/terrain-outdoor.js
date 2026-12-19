@@ -116,7 +116,19 @@ function storyCard(button,card,art){
     button.className='dialogue story'+(last&&lines.length>1?' ask':'');
     button.setAttribute('aria-label',card.speaker+'. '+outdoorPlain(text)+(last&&pay?' '+pay+' mynt.':'')+(last&&claim?' '+claim+'.':' Fortsätt.'));
     // Split keeps the token names at the odd places.
-    const html=text.split(/\[([a-z]+)\]/).map((part,i)=>i%2?'<i class="token">'+(art(part)||'')+'</i>':ink(part)).join('');
+    // Keep the spoken Swedish intact while pairing place names with the
+    // same pictures that open them in the workshop.
+    const places={bänken:'bench',arbetsbänken:'bench',verktygsbänken:'bench',öboden:'kiosk','dina fynd':'lens','allt du hittar':'lens'};
+    const previous=new URLSearchParams(location.search).get('room')==='previous';
+    function illustrated(copy){
+      if(previous)return ink(copy);
+      return copy.split(/(\b(?:bänken|arbetsbänken|verktygsbänken)\b|Öboden|Dina fynd|allt du hittar)/gi).map((part,i)=>{
+        if(!(i%2))return ink(part);
+        const first=part.split(' ')[0],picture=art(places[part.toLowerCase()]);
+        return '<span style="white-space:nowrap"><i class="token">'+picture+'</i> '+ink(first)+'</span>'+ink(part.slice(first.length));
+      }).join('');
+    }
+    const html=text.split(/\[([a-z]+)\]/).map((part,i)=>i%2?'<i class="token">'+(art(part)||'')+'</i>':illustrated(part)).join('');
     button.innerHTML='<span class="speaker">'+card.speaker+'</span><span class="storyRow"><span class="face'+(joke&&!page?' joke-'+joke:'')+'">'+(art(actor)||'')+'</span>'+
       '<span class="line">'+html+'</span></span><span class="storyEnd"><span class="storyPictures">'+(last?outdoorScene([...scene,...extra],art):'')+'</span>'+
       '<span class="tick'+(last&&claim?' deal':'')+'">'+(last&&claim?claim:'')+(last?outdoorTick:outdoorGo)+'</span></span>';

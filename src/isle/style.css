@@ -628,7 +628,7 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
   .brookUI.morning.seaside button.dialogue.story{padding-block:15px 8px}
   .brookUI.morning.seaside .answers{padding:5px 15px}
 }
-.tentRoom.seaside .islandNotice .tentStrip{background:#fff7d9;justify-self:center;padding:8px 22px;border-radius:38px}
+.tentRoom.seaside .islandNotice .tentStrip{color:#153953;background:#fff7d9;justify-self:center;padding:8px 22px;border-radius:38px}
 .tentRoom.seaside .islandNotice .tentStrip svg{width:clamp(38px,7vh,65px)}
 .seaside .dialogue.story .line strong{font:inherit;color:#087766}
 @media(max-width:440px){
@@ -637,3 +637,19 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
   .brookUI.morning.seaside .dayStrip i{width:4px}
   .brookUI.morning.seaside .dayStrip .earned{padding:2px 3px}
 }
+
+/* Only the illustrated discs catch taps. A drag across them stays on the floor. */
+.tentRoom.pinnedRoom>div.pins:last-child{inset:0;display:block;padding:0;pointer-events:none}
+.tentRoom.pinnedRoom>div.pins:last-child[hidden]{display:none}
+.tentRoom.pinnedRoom>div.pins:last-child button{position:absolute;left:0;top:0;width:clamp(46px,7.8vh,64px);height:clamp(46px,7.8vh,64px);min-width:0;margin:0;padding:0;border-radius:50%;animation:none}
+.tentRoom.pinnedRoom>div.pins:last-child button svg{width:68%;height:68%;pointer-events:none}
+.tentRoom.pinnedRoom>div.pins:last-child button[aria-keyshortcuts]{left:auto;top:auto;bottom:max(14px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right))}
+.tentRoom.pinnedRoom .pins [aria-keyshortcuts]:before{display:none}
+.tentRoom.pinnedRoom>div.pins:last-child button[data-mail]{left:14px;top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
+.tentRoom.pinnedRoom .tentHint{top:auto;bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100vw - 184px);pointer-events:none}
+.tentRoom .pinWord{white-space:nowrap}
+.tentRoom .pinWord svg{vertical-align:-.34em;padding:.1em;background:#ffe69d;border-radius:50%;width:1.25em;height:1.25em}
+.tentRoom .pins button:is([data-edge=left],[data-edge=right]):after{content:'';position:absolute;top:50%;width:0;height:0;border:12px solid transparent;transform:translateY(-50%);filter:drop-shadow(0 1px 1px #fff);pointer-events:none}
+.tentRoom .pins button[data-edge=left]:after{right:100%;border-right:14px solid #157c73}
+.tentRoom .pins button[data-edge=right]:after{left:100%;border-left:14px solid #157c73}
+.tentRoom .pins button[data-edge=here]:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:9px solid transparent;border-top:11px solid #fffdf0;filter:drop-shadow(0 2px 1px #58331f55);pointer-events:none}
