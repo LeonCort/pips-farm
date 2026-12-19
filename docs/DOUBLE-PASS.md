@@ -63,5 +63,6 @@ Never silently substitute another model or self-approve.
 Run the applicable final suite in [AGENTS.md](../AGENTS.md) once on the approved build.
 Fix failures and rerun affected checks. If a fix or main update changes the visuals,
 recapture and renew approval before shipping. Follow the normal stamp and commit steps.
-Only then push and open one PR. Include the verdict, changes, comparisons, checks and
+Only then push and open one PR. Follow the Vercel Preview handoff in AGENTS.md.
+Include the verdict, changes, comparisons, checks and
 untested states. Keep private reference images local. Only Leon merges.

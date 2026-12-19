@@ -167,6 +167,10 @@ No push, deployment or PR until that review and the applicable final checks pass
 3. Run `python3 tools/check.py`, then `python3 stamp.py`, then commit **sources and built pages together**.
 4. Open **one PR per ready change after review and checks**, so Leon can play it. He reviews by playing, on the **ULTRA**
    graphics level, often on an iPad or iPhone. Never ask him to merge something that has no PR.
+   When presenting any PR, include a clickable Vercel Preview test link alongside the GitHub PR
+   in chat and at the top of the PR description. Use the PR's verified preview URL and deep-link
+   to the changed scene with the relevant flags. If unavailable, report the status and add the link
+   once ready. Keep private access tokens out of links.
 5. Merging to `main` is going live (GitHub Pages). Only Leon merges.
 
 Old saves may be migrated or reset when a design change needs it (bump `MAP_V` in `src/isle/rules.js` to reset the
