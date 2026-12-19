@@ -80,6 +80,10 @@ any material API changes.
 ```bash
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
+node tests/first-hour-path.js              # Tage navigates around the workshop and homes
+node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
+node tests/first-hour-capture.js round1     # Playwright after build, PIPS_BROWSER=chrome for installed Chrome
+node tests/island-coverage.js ultra brook full mill opening landing days # First Morning chapters and favours
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
 node tests/island-coverage.js ultra river ford wide # ford/bridge/deep, normal/wide, low/full/ultra
 node tests/island-coverage.js ultra falls   # both levels, dry shelf, channel and bank (also low and full)
@@ -232,8 +236,10 @@ loading until PR #89 fixed it.
 
 ## Design rules (Leon's, standing)
 
-- **The players cannot read.** Every action, price and choice is a picture with numbers. No text in the game UI
-  (Swedish `aria-label`s are fine). Farm players are 4–5, island players 8+.
+- **First Morning uses visible Swedish and pictures together.** Write friendly conversations for a child in
+  second grade. Tell them what to do, where to go, what tool they need and who to return to. Keep the pictures,
+  quantities and Swedish accessible labels alongside the text. In other modes retain picture and number controls
+  without visible prose. Farm players are 4–5, island players 8+.
 - **No combat, no fail states, no punishing timers.** Obstacles are passed with gear, never fought.
 - No complex queues, factories, menus or inventory management. Things to buy stand in the world (a sign, a rope ring,
   a person, a bubble over a spot).

@@ -1,9 +1,10 @@
-// Work sites are chosen after the tents are pitched. The map, hints and
-// interaction radius all use these same positions.
-function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet}){
+// Things to do outdoors. Fish, shells, apples and butterflies are always out
+// there, with or without a request. Story and favour sites join them when
+// needed. The map, hints and interaction radius use these same positions.
+function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}){
   const at=m.field.at,centre=[-2.25,8.05],sites=[],holes=[],growing=[];
-  let dinner=false;
-  const garden=[];
+  const given=tale.state.hearth;
+  let dinner=false,ready=false,round=0;
   const make=build=>craft(build);
   const apple=make((add,oval,limb)=>{
     oval(0,.14,0,.15,.15,.143,'#ed4b31','petal');
@@ -55,7 +56,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     oval(0,.19,0,.24,.21,.17,'#945637','stone');
     for(let j=0;j<16;j++)oval(.01*j*Math.cos(j*.55),.19+.01*j*Math.sin(j*.55),.147,.038,.038,.036,'#ffe7b0','stone');
   });
-  const pits=[],bugs=[],hall=campHall(craft);
+  const pits=[],bugs=[];
   const hollow=make(add=>{
     add(cyl(.397,.36,.025,24).translate(0,.027,0),'#513322','soil');
     add(new T.TorusGeometry(.396,.062,7,28).rotateX(1.57).translate(0,.042,0),'#a76b3d','soil');
@@ -83,7 +84,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
       const kind=active==='shovel'?'fill':active==='seed'&&!pit.planted?'sow':active==='can'&&pit.planted&&!pit.wet?'grow':null;
       if(kind)return {kind,pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
     }else if(active==='shovel'&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
-      !pits.some(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<1.02)&&!plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
+      !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
   }
@@ -118,6 +119,54 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
   };
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
+  // Friends demonstrate the current activity but never change Pip's stock.
+  // Clone the prop only, leaving the player's live tool and grip untouched.
+  const helpers={west:{},east:{}};
+  const timber=make((add,oval,limb)=>{
+    for(let i=0;i<3;i++)limb(v(-.28,.08*i,0),v(.28,.08*i,.03*i),.048,.052);
+  });
+  const demo={fire:timber,wood:timber,stone:stones(),apple,dinner:apple,shell,fish:tools.rod,
+    fossil:tools.shovel,sow:tools.seed,grow:tools.can,bug:tools.net,tree:tools.axe,rock:tools.pick,seed:sprout};
+  function showWork(key,kind){
+    const helper=helpers[key],actor=people[key];
+    if(helper.kind===kind)return;
+    if(helper.prop)actor.remove(helper.prop);
+    if(helper.line){scene.remove(helper.line,helper.float);helper.line.geometry.dispose();helper.line=null;}
+    actor.workProp=null;
+    helper.kind=kind;helper.prop=null;
+    if(!demo[kind])return;
+    const prop=helper.prop=demo[kind].clone();
+    prop.visible=true;prop.rotation.set(0,0,0);prop.scale.setScalar(kind==='fish'?1.1:.8);
+    if(kind==='fish'){
+      helper.line=string.clone();helper.line.geometry=string.geometry.clone();
+      helper.float=float.clone();helper.tip=v(0,0,0);
+      scene.add(helper.line,helper.float);
+    }
+    actor.workProp=prop;
+    actor.add(prop);
+  }
+  function workPose(key,t){
+    const {prop,kind}=helpers[key];
+    if(!prop)return;
+    const actor=people[key],goal=plan.help?.[key],pos=plan[key];
+    prop.visible=actor.parent===scene&&!plan.walking(key)&&(!goal||Math.hypot(pos[0]-goal[0],pos[1]-goal[1])<1.4);
+    const helper=helpers[key],look=plan.look?.[key];
+    if(plan.speaking===key)prop.visible=false;
+    if(helper.line)helper.float.visible=helper.line.visible=prop.visible;
+    if(!prop.visible)return;
+    if(look)actor.rotation.y=Math.atan2(look[0]-pos[0],look[1]-pos[1]);
+    const cycle=reduced?.5:.5+.5*Math.sin(t*(kind==='rock'||kind==='tree'?2.4:3.1)+(key==='west'?0:2));
+    const swing=kind==='tree'||kind==='rock'||kind==='fossil';
+    const tilt=swing?.48+1.59*cycle:kind==='fish'?1.07+.13*cycle:kind==='bug'?1.35*cycle:kind==='grow'?.95*cycle:0;
+    actor.demonstrate?.(prop,cycle,tilt,swing);
+    if(helper.line){
+      const tip=prop.localToWorld(helper.tip.set(0,1.14,0)),end=helper.float.position;
+      end.set(look[0],m.sea+.08+.04*cycle,look[1]);
+      const points=helper.line.geometry.attributes.position;
+      points.setXYZ(0,tip.x,tip.y,tip.z);points.setXYZ(1,end.x,end.y,end.z);
+      points.needsUpdate=true;
+    }
+  }
   const light=new T.PointLight(0xff943f,0,6);
   light.position.set(centre[0],1.53,centre[1]);scene.add(light);
   const logs=[];
@@ -125,107 +174,185 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     const log=make(add=>add(cyl(.09,.115,1.04,9).rotateZ(.97).translate(.15,.43,0),'#894928','wood'));
     place(log,centre);log.rotation.y=1.257*i;log.visible=false;logs.push(log);
   }
+  // Each delivered branch and stone shows at once, even a single one.
   function hearth(lit){
-    place(fire,centre);fire.scale.setScalar(1.63);flame.visible=lit;
-    for(const log of logs)log.visible=lit;
-    light.intensity=lit?1.8:0;
+    if(lit){given.wood=5;given.stone=2;}
+    if(given.wood||given.stone){if(!fire.parent)place(fire,centre);}
+    else scene.remove(fire);
+    fire.scale.setScalar(Math.max(.01,[0,1.1,1.63][Math.min(2,given.stone)]));
+    logs.forEach((g,i)=>{g.visible=i<given.wood;g.scale.setScalar(1);});
+    flame.visible=lit;light.intensity=lit?1.8:0;
+  }
+  function canStoke(){
+    return ['wood','stone'].some(k=>bag[k]>0&&given[k]<(k==='wood'?5:2));
   }
   function add(kind,pos,model,tool){
     const n={kind,pos,model,tool,size:model.scale.x,errand:true};
     sites.push(n);return n;
   }
-  function clear(){
-    plan.help=null;
-    for(const s of sites)if(s.shadow)scene.remove(s.shadow);
-    for(const s of sites)if(s.prop)scene.remove(s.prop);
-    sites.length=0;plan.dayMarks=[];
+  function drop(n){
+    if(n.prop)scene.remove(n.prop);
+    if(n.shadow)scene.remove(n.shadow);
+    sites.splice(sites.indexOf(n),1);
   }
   function free(x,z){
     return !m.wall(x,z)&&blocks.every(([u,w,r])=>Math.hypot(u-x,w-z)>r+.87)&&
-      sites.every(s=>Math.hypot(x-s.pos[0],z-s.pos[1])>1.8);
+      sites.every(s=>s.kind==='bug'||s.done||Math.hypot(x-s.pos[0],z-s.pos[1])>1.8)&&
+      growing.every(t=>Math.hypot(x-t.x,z-t.z)>1.8)&&pits.every(o=>Math.hypot(x-o.pos[0],z-o.pos[1])>1.02);
   }
   function spot(x,z){
-    for(let i=0;i<180;i++){
+    for(let i=0;i<260;i++){
       const u=x+.46*Math.sqrt(i)*Math.cos(i*2.4),w=z+.46*Math.sqrt(i)*Math.sin(i*2.4);
       if(free(u,w)&&plan.bank(u,w)>1&&plan.edge(u,w)<-5)return [u,w];
     }
     return [x,z];
   }
+  const alive=t=>m.trees.includes(t)&&!t.cut;
+  function hang(n){
+    // Fruit always returns to the same branch it fell from.
+    const {x,z}=n.tree;
+    n.kind='shake';n.model=n.tree.g;n.pos=[x,z];n.size=n.model.scale.x;n.done=false;
+    n.prop.position.set(x,at(x,z)+1.63,z+1.28);
+  }
+  function setup(){
+    ready=true;
+    sites.push(...bugs);
+    for(const x of [1,-11,11]){
+      // Find the southern bank by walking north from the meadow.
+      let z=3;
+      while(z> -14&&plan.bank(x,z)>.05)z-=.1;
+      const waterZ=z-1.72;
+      z+=1.18;
+      while(z<4&&!free(x,z))z+=.1;
+      const pos=[x,z],model=place(ring.clone(),pos),n=add('fish',pos,model,'rod');
+      n.prop=model;model.position.set(x,m.sea+.086,waterZ);n.water=model.position;
+      n.shadow=place(shoal.clone(),pos);n.shadow.position.copy(n.water);n.shadow.position.y+=.027;
+      model.scale.setScalar(1.48);
+      plan.mow(...pos,1.95);
+    }
+    for(const x of [-13,-6,4,12]){
+      let z=29;
+      while(z>18&&(plan.edge(x,z)>-2.48||!free(x,z)))z-=.1;
+      const pos=[x,z],model=place(shell.clone(),pos);
+      add('shell',pos,model).prop=model;
+    }
+    const trees=near();
+    for(const tree of trees.filter((t,i)=>i%2===0).slice(0,8)){
+      const n=add('shake',[tree.x,tree.z],tree.g);
+      n.tree=tree;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);
+      hang(n);
+    }
+    hearth(false);
+    if(wallet.lesson===1&&given.wood>=5&&given.stone>=2)hearth(true);
+  }
+  function near(){
+    return m.trees.filter(t=>t.g.userData.campTree&&t.z>0&&Math.abs(t.x)<24&&alive(t))
+      .sort((a,b)=>Math.hypot(a.x,a.z-9)-Math.hypot(b.x,b.z-9));
+  }
+  function one(kind,wanted,make){
+    const n=sites.find(s=>s.kind===kind);
+    if(n&&!n.done&&!wanted)drop(n);
+    if(!n&&wanted)make();
+  }
+  function ground(kind,points,model,tool,size=1){
+    const pos=spot(...points[(wallet.day+round)%points.length]);
+    const n=add(kind,pos,place(model,pos),tool);
+    n.prop=n.model;n.model.scale.setScalar(size);n.size=size;
+    plan.mow(...pos,1.15);
+  }
+  // Bring the world in step with the story. Safe to repeat after a load.
   function start(job){
-    clear();
-    if(job.id==='rest')return;
-    if(job.id!=='work')return;
-    const k=job.kind;
-    if(k==='canvas')add(k,[0,6.35],hall);
-    if(k==='bug')sites.push(...bugs.filter(b=>!b.done));
-    if(k==='grow')bag.grow=0;
-    if(k==='fire'||k==='dinner'){
-      add(k,centre,fire);
-      if(k==='dinner')dinner=true;
+    if(!ready)setup();
+    const asked=kind=>job.kind===kind||tale.state.offers.some(o=>o&&!o.done&&o.kind===kind&&o.progress<o.count);
+    one('fire',job.kind==='fire',()=>{const n=add('fire',centre,fire);n.prop=place(ring.clone(),centre);n.prop.scale.setScalar(2.1);});
+    one('dinner',job.kind==='dinner',()=>add('dinner',centre,fire));
+    one('fossil',owned.has('shovel')||job.reward==='shovel',()=>ground('fossil',[[-7,10],[9,9],[-12,13],[6,15]],earth.clone(),'shovel'));
+    one('rock',asked('rock')||job.reward==='pick',()=>ground('rock',wallet.lesson<4?[[5.6,4.4]]:[[-9,12],[12,14],[-6,15]],stones(),'pick',3.2));
+    for(const pos of holes)if(!sites.some(n=>n.kind==='seed'&&n.pos===pos)){
+      const n=add('seed',pos,place(earth.clone(),pos),'seed');n.prop=n.model;
     }
-    if(k==='fish'||k==='shell'){
-      const beach=k==='shell';
-      for(const x of beach?[-13,-6,4,12]:[-11,1,11]){
-        // Find the southern bank by walking north from the meadow.
-        let z=beach?29:3;
-        if(beach){
-          while(z>18&&(plan.edge(x,z)>-2.48||!free(x,z)))z-=.1;
-        }else{
-          while(z> -14&&plan.bank(x,z)>.05)z-=.1;
-          const waterZ=z-1.72;
-          z+=1.18;
-          while(z<4&&!free(x,z))z+=.1;
-          const pos=[x,z],model=place(ring.clone(),pos);
-          const n=add(k,pos,model,job.tool);
-          n.prop=model;model.position.set(x,m.sea+.086,waterZ);n.water=model.position;
-          n.shadow=place(shoal.clone(),pos);n.shadow.position.copy(n.water);n.shadow.position.y+=.027;
-          model.scale.setScalar(1.48);
-          plan.mow(...pos,1.95);
-          continue;
+    one('tree',job.kind==='tree'||job.reward==='axe'||!holes.length&&asked('seed')&&!sites.some(n=>n.kind==='tree'&&n.done),()=>{
+      const tree=near().find(t=>!sites.some(n=>n.tree===t))||near().at(-1);
+      if(!tree)return;
+      const n=add('tree',[tree.x,tree.z],tree.g,'axe');
+      n.tree=tree;n.prop=place(band.clone(),n.pos);
+      plan.mow(...n.pos,1.57);
+    });
+    if(job.kind==='fire')state.clock=.5*DAY;
+    dinner=job.kind==='dinner'||!!job.feast;
+    const seat=s=>[centre[0]+1.56*s,centre[1]-.48];
+    const beside=(n,dx=2.1,dz=.9)=>n&&spot(n.pos[0]+dx,n.pos[1]+dz,n);
+    const help=plan.help={},look=plan.look={};
+    const find=k=>sites.find(n=>n.kind===k);
+    const lesson=wallet.lesson;
+    if(dinner){help.west=seat(-1);help.east=seat(1);look.west=look.east=centre;}
+    if(lesson===2&&job.actor==='east')help.east=[3.1,9.5];
+    if(lesson===2&&(job.actor==='west'||['fossil','sow','grow'].includes(job.kind))){
+      const n=find('fossil');
+      if(n){help.west=n.friend??=beside(n);look.west=n.pos;}
+    }
+    if(lesson===3&&(job.actor==='west'||['tree','seed'].includes(job.kind))){
+      const n=find('tree')||find('seed');
+      if(n){help.west=n.friend??=beside(n);look.west=n.pos;}
+    }
+    if(lesson===3&&(job.actor==='east'||job.kind==='rock')){
+      const n=find('rock');
+      if(n){help.east=n.friend??=beside(n);look.east=n.pos;}
+    }
+    // A real site anchors each demonstration. Keep a second working spot
+    // beside Pip's, and leave the objective untouched until Pip performs it.
+    const task=job.kind;
+    for(const key of ['west','east']){
+      const rut=key==='west';
+      let kind=task;
+      if(lesson===4)kind=tale.offerFor(key)?.kind;
+      if(dinner)kind='dinner';
+      if(kind==='wood'||kind==='stone'){
+        // Keep the guided find free. A friend gathers beside another patch.
+        const patch=drops.filter(d=>d.kind===kind&&!d.taken).at(-1);
+        if(patch){help[key]=beside(patch,rut?-1.9:1.9);look[key]=patch.pos;}
+      }
+      if(kind==='fire'){help[key]=seat(rut?-1:1);look[key]=centre;kind=rut?'wood':'stone';}
+      if(kind==='apple'||kind==='shell'||kind==='bug'){
+        const source=sites.filter(n=>!n.done&&n.kind===(kind==='apple'?'shake':kind));
+        const site=source[rut?0:1]||source[0];
+        if(site){help[key]=beside(site,rut?-1.9:1.9,.94);look[key]=site.pos.slice();}
+      }
+      if(kind==='fish'){
+        const bank=sites.filter(n=>n.water)[rut?1:0];
+        help[key]=spot(bank.pos[0]+(rut?-1.95:1.95),bank.pos[1]+.35);
+        look[key]=[bank.water.x+(rut?-.85:.85),bank.water.z];
+      }
+      if(['fossil','sow','grow','tree','seed','rock'].includes(kind)){
+        const target=kind==='grow'||kind==='sow'?pits.at(-1):find(kind==='seed'&&!holes.length?'tree':kind);
+        if(target){
+          help[key]=beside(target,rut?-2:2,1.12);look[key]=target.pos;
         }
-        const pos=[x,z],model=place(shell.clone(),pos);
-        const n=add(k,pos,model,job.tool);
-        n.prop=model;
       }
+      showWork(key,kind);
     }
-    if(k==='apple'||k==='tree'){
-      const trees=m.trees.filter(t=>t.g.userData.campTree&&t.z>0&&Math.abs(t.x)<24&&!t.cut)
-        .sort((a,b)=>Math.hypot(a.x,a.z-9)-Math.hypot(b.x,b.z-9));
-      for(const tree of trees.slice(0,k==='apple'?5:2)){
-        const pos=[tree.x,tree.z],n=add(k==='apple'?'shake':'tree',pos,tree.g,job.tool);
-        n.tree=tree;n.prop=place((k==='apple'?apple:band).clone(),pos);
-        if(k==='apple'){n.prop.position.y+=1.63;n.prop.position.z+=1.28;n.prop.scale.setScalar(1.25);}
-        plan.mow(...pos,1.57);
-      }
+  }
+  // Open places for the current kind, nearest handled by the caller.
+  function find(kind){
+    if(kind==='apple')return sites.filter(n=>!n.done&&['apple','shake'].includes(n.kind)&&n.prop.visible);
+    if(kind==='seed'&&!holes.length)return sites.filter(n=>!n.done&&n.kind==='tree');
+    if(kind==='sow'||kind==='grow'){
+      const wet=kind==='grow'?pits.filter(o=>o.planted&&!o.wet):[];
+      if(wet.length)return wet.map(pit=>({kind:'grow',pos:pit.pos,tool:'can',pit,errand:true,model:pit.model}));
+      return pits.filter(o=>!o.planted).map(pit=>({kind:'sow',pos:pit.pos,tool:'seed',pit,errand:true,model:pit.model}));
     }
-    const coords={flower:[[3.3,6],[4.5,7.8],[3.1,9]],rock:[[-9,12],[12,14]],fossil:[[-7,10],[9,9]],seed:holes};
-    if(k==='flower')for(const bloom of garden.splice(0))scene.remove(bloom);
-    if(coords[k])for(const point of coords[k]){
-      const pos=k==='seed'?point:spot(...point);
-      const model=place(k==='rock'?stones():k==='flower'?flower.clone():earth.clone(),pos);
-      model.scale.setScalar(k==='rock'?3.2:k==='flower'?.59:1);
-      const n=add(k,pos,model,job.tool);n.prop=model;
-      plan.mow(...pos,1.15);
-    }
-    if(['fish','flower','shell','fossil','apple','rock','tree','bug'].includes(k)){
-      plan.help={};
-      for(const [i,key] of ['west','east'].entries()){
-        if(!sites[i])continue;
-        const [x,z]=sites[i].pos;
-        plan.help[key]=k==='shell'?[x+1.6,z-1.6]:k==='fish'?[x+1.58,z+.64]:spot(x+2.35,z+1);
-      }
-    }
-    plan.dayMarks=sites.map(n=>n.pos);
+    return sites.filter(n=>!n.done&&n.kind===kind);
+  }
+  function stoke(){
+    const wood=Math.min(bag.wood,5-given.wood),stone=Math.min(bag.stone,2-given.stone);
+    return {wood,stone,count:wood+stone};
   }
   function begin(n){
-    const durations={fire:4.7,dinner:5.6,shake:1.55,tree:2.35,flower:1.65,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,canvas:4.7,dig:1.35,fill:1.2,sow:1,grow:1.42,bug:.78};
-    const b={id:'errand',time:0,n,duration:durations[n.kind]||.55,contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
+    const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:1.35,fill:1.2,sow:1,grow:1.42,bug:.78};
+    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||.55,contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       b.from=n.shadow.position.clone();n.casting=true;
-    }
-    if(n.kind==='canvas'){
-      scene.remove(plan.booth);place(hall,[0,4.15]);hall.scale.set(.01,.01,.01);
     }
     if(n.kind==='fossil'){b.find=place(fossil.clone(),n.pos);b.find.visible=false;}
     if(n.kind==='dinner'){
@@ -244,7 +371,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
       }else if(k==='tree'||k==='rock'){
         b.gather=n.tool;
         strideGather(PIP2.refs,b,Math.min(1,u*2.45-(u>=.4082?1:0)),arm,gear[n.tool]);
-      }else if(k==='fish'||k==='flower'||k==='grow'){
+      }else if(k==='fish'||k==='grow'){
         const tool=gear[n.tool],pour=k!=='fish'?smooth(.06,.32,u)*(1-smooth(.68,.94,u)):0;
         arm.bend(-.7,-1.23,-1.11);
         strideGrip(arm,tool,-.7,-1.23,-1.11,k==='fish'?(.26+.79*smooth(0,.19,u)-.8*smooth(.73,.92,u)):.8*pour,0,0,k==='fish'?.36:0);
@@ -273,24 +400,17 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
       }
       line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
     }
-    if(k==='canvas'){
-      hall.scale.set(.1+.9*smooth(0,.37,u),.035+.965*smooth(.26,.94,u),.1+.9*smooth(0,.37,u));
-      if(u===1){
-        m.buildings.add(hall);people.host.visible=false;
-        const block=blocks.find(b=>b[0]===0&&b[1]===7);
-        if(block)blocks.splice(blocks.indexOf(block),1);
-        plan.office=true;plan.host=[0,6.21];place(campPost(craft),[-1.85,6.04]);
-      }
-    }
     if(k==='fire'){
-      if(!fire.parent)hearth(false);
-      fire.scale.setScalar(1.63*smooth(0,.26,u));
-      logs.forEach((g,i)=>{g.visible=u>.24+.119*i;g.scale.setScalar(smooth(.23+.119*i,.35+.119*i,u));});
-      flame.visible=u>.87;light.intensity=1.8*smooth(.87,1,u);
+      const step=b.put.count*Math.min(1,u*1.18),full=b.was.wood+b.put.wood>=5&&b.was.stone+b.put.stone>=2;
+      const rocks=Math.min(b.put.stone,Math.floor(step+.01)),sticks=Math.max(0,Math.floor(step+.01)-b.put.stone);
+      if(rocks+sticks>(b.placed||0)){b.placed=rocks+sticks;brookSound('lift');}
+      given.stone=b.was.stone+rocks;given.wood=b.was.wood+Math.min(b.put.wood,sticks);
+      hearth(false);
+      flame.visible=full&&u>.87;light.intensity=full?1.8*smooth(.87,1,u):0;
     }
-    if(k==='flower'||k==='grow'){
+    if(k==='grow'){
       splash.position.copy(model.position);splash.position.y+=.21+.18*(1-b.time*4%1);
-      splash.visible=u>.22&&u<.79;if(k==='flower')model.scale.setScalar(.59+.65*smooth(.29,.92,u));
+      splash.visible=u>.22&&u<.79;
     }
     if(k==='tree'||k==='rock'){
       if(!reduced)model.rotation.z=.068*Math.sin(29*u)*(1-smooth(.65,.85,u));
@@ -312,16 +432,26 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
       b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
     }
     if(u<1||(k==='fish'&&!b.caught))return false;
-    if(k==='fish'){fish.visible=float.visible=string.visible=false;model.visible=false;}
-    if(k==='dinner'){scene.remove(b.meal);bag.apple-=3;dinner=false;}
+    if(k==='fire'){
+      given.wood=b.was.wood+b.put.wood;given.stone=b.was.stone+b.put.stone;
+      bag.wood-=b.put.wood;bag.stone-=b.put.stone;
+      const full=given.wood>=5&&given.stone>=2;
+      hearth(full);brookSound(full?'morning':'basket');
+      if(full)finish(n);
+      return true;
+    }
+    if(k==='fish'){
+      fish.visible=float.visible=string.visible=false;
+      // The fish hides for a moment, then the same shadow comes back.
+      model.visible=n.shadow.visible=n.casting=false;n.rest=14;
+    }
+    if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-3);}
     if(k==='shake'){
       n.pos=[n.prop.position.x,n.prop.position.z];n.model=n.prop;n.kind='apple';
       plan.mow(...n.pos,.87);brookSound('lift');return true;
     }
     if(k==='tree'){
-      model.parent?.remove(model);model.visible=false;model.rotation.z=0;model.scale.setScalar(n.size);n.tree.cut=true;
-      const i=blocks.indexOf(n.tree.block);if(i>=0)blocks.splice(i,1);
-      holes.push(n.pos);growing.push(n.tree);
+      fell(n.tree,n.pos);model.rotation.z=0;model.scale.setScalar(n.size);
     }
     if(k==='fossil')scene.remove(b.find);
     if(k==='dig'||k==='fossil')dig(n.pos);
@@ -334,30 +464,134 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     if(k==='grow'){
       n.pit.wet=true;scene.remove(n.pit.planted);n.pit.planted=place(flower.clone(),n.pos);
     }
-    if(k==='bug')model.visible=false;
-    if(k==='fish')scene.remove(n.shadow);
+    if(k==='seed')plant(growing.find(t=>t.x===n.pos[0]&&t.z===n.pos[1]));
     if(['fish','fossil','bug','shell'].includes(k)){
       wallet.found??={};wallet.found[k]=(wallet.found[k]||0)+1;
     }
-    if(k==='seed'){
-      const tree=growing.find(t=>t.x===n.pos[0]&&t.z===n.pos[1]);
-      tree.shoot=place(sprout.clone(),n.pos);
-    }
-    if(k==='flower'){garden.push(model);n.prop=null;n.model.visible=true;}
-    if(n.prop)scene.remove(n.prop);
-    bag[k]=(bag[k]||0)+1;n.done=true;
-    plan.dayMarks=sites.filter(s=>!s.done).map(s=>s.pos);
+    if(['apple','fish','fossil','bug','shell'].includes(k))bag[k]=(bag[k]||0)+1;
+    finish(n);
     brookSound('basket');return true;
   }
+  function finish(n){
+    // Renewable things wait hidden for the next dawn. The rest leave.
+    n.done=true;
+    if(n.kind==='bug')n.model.visible=false;
+    else if(n.kind==='shell'||n.kind==='apple')n.prop.visible=false;
+    else if(n.kind==='seed')drop(n);
+    else if(n.prop&&n.kind!=='fish')scene.remove(n.prop);
+    if(n.kind==='fire'||n.kind==='dinner')drop(n);
+    tale.event(n.kind);
+    if(['tree','seed'].includes(n.kind))start(tale.stage());
+  }
+  function fell(tree,pos){
+    tree.g.parent?.remove(tree.g);tree.g.visible=false;tree.cut=true;
+    const i=blocks.indexOf(tree.block);if(i>=0)blocks.splice(i,1);
+    holes.push(pos);growing.push(tree);
+  }
+  function plant(tree){
+    const i=holes.findIndex(([x,z])=>x===tree.x&&z===tree.z);
+    if(i>=0)holes.splice(i,1);
+    tree.shoot=place(sprout.clone(),[tree.x,tree.z]);
+  }
   function morning(){
-    for(const b of bugs){b.done=false;b.model.visible=true;}
-    for(const t of growing){
-      scene.remove(t.shoot);scene.add(t.g);t.g.visible=true;t.cut=false;blocks.push(t.block);
+    round++;
+    for(const n of sites.slice()){
+      if(n.kind==='bug'){n.done=false;n.model.visible=true;}
+      else if(n.kind==='fish')n.rest=0;
+      else if(n.kind==='shell'){n.done=false;n.prop.visible=true;}
+      else if(n.tree&&n.kind==='apple'&&n.done)hang(n);
+      else if(n.done)drop(n);
     }
-    holes.length=growing.length=0;
+    // A planted shoot is a full tree by morning. An empty hole in the story
+    // stays, because the lesson it belongs to also carries over.
+    const stage=tale.stage(),keep=wallet.lesson<4&&stage.kind==='seed';
+    for(const t of growing.slice()){
+      if(keep&&!t.shoot)continue;
+      if(t.shoot)scene.remove(t.shoot);
+      t.shoot=null;scene.add(t.g);t.g.visible=true;t.cut=false;blocks.push(t.block);
+      growing.splice(growing.indexOf(t),1);
+      const i=holes.findIndex(([x,z])=>x===t.x&&z===t.z);
+      if(i>=0){
+        const n=sites.find(n=>n.kind==='seed'&&n.pos===holes[i]);
+        if(n)drop(n);
+        holes.splice(i,1);
+      }
+    }
     state.clock=.26*DAY;light.intensity=0;flame.visible=false;
   }
+  // Everything the player changed outdoors. Call start(stage) first, then
+  // restoreState. Positions identify trees because their order can change.
+  function exportState(){
+    const list=k=>sites.filter(n=>n.kind===k);
+    return {round,shells:list('shell').map(n=>!!n.done),bugs:bugs.map(n=>!!n.done),
+      apples:sites.filter(n=>n.tree&&n.kind!=='tree').map(n=>({tree:[n.tree.x,n.tree.z],pos:n.pos.slice(),down:n.kind==='apple',done:!!n.done})),
+      fossils:list('fossil').map(n=>({pos:n.pos.slice(),done:!!n.done})),
+      rocks:list('rock').map(n=>({pos:n.pos.slice(),done:!!n.done})),
+      marked:list('tree').filter(n=>!n.done).map(n=>n.pos.slice()),
+      pits:pits.map(o=>({pos:o.pos.slice(),planted:!!o.planted,wet:!!o.wet})),
+      trees:growing.map(t=>({pos:[t.x,t.z],shoot:!!t.shoot}))};
+  }
+  function restoreState(data){
+    if(!data)return;
+    if(!ready)setup();
+    const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
+    const treeAt=pos=>m.trees.find(t=>same([t.x,t.z],pos));
+    round=data.round||0;
+    sites.filter(n=>n.kind==='shell').forEach((n,i)=>{n.done=!!data.shells?.[i];n.prop.visible=!n.done;});
+    bugs.forEach((n,i)=>{n.done=!!data.bugs?.[i];n.model.visible=!n.done;});
+    for(const n of sites.slice())if(['fossil','rock','tree','seed'].includes(n.kind)||n.tree)drop(n);
+    for(const {pos,planted,wet} of data.pits||[]){
+      dig(pos);
+      const pit=pits.at(-1);
+      pit.wet=!!wet;
+      if(planted)pit.planted=place((wet?flower:sprout).clone(),pos);
+    }
+    for(const {pos,shoot} of data.trees||[]){
+      const tree=treeAt(pos);
+      if(!tree||tree.cut)continue;
+      fell(tree,[tree.x,tree.z]);
+      if(shoot)plant(tree);
+    }
+    for(const {tree,pos,down,done} of data.apples||[]){
+      const t=treeAt(tree);
+      if(!t)continue;
+      const n=add('shake',[t.x,t.z],t.g);
+      n.tree=t;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);hang(n);
+      if(!down)continue;
+      n.kind='apple';n.model=n.prop;n.pos=pos.slice();n.done=done;n.prop.visible=!done;
+      n.prop.position.set(pos[0],at(...pos)+.03,pos[1]);
+    }
+    const lay=(kind,list,model,tool,size)=>{
+      for(const {pos,done} of list||[]){
+        const n=add(kind,pos.slice(),model(),tool);
+        n.done=done;n.prop=n.model;n.size=size;
+        if(!done){place(n.model,pos);n.model.scale.setScalar(size);}
+      }
+    };
+    lay('fossil',data.fossils,()=>earth.clone(),'shovel',1);
+    lay('rock',data.rocks,()=>stones(),'pick',3.2);
+    for(const pos of data.marked||[]){
+      const tree=treeAt(pos);
+      if(!tree||tree.cut)continue;
+      const n=add('tree',[tree.x,tree.z],tree.g,'axe');
+      n.tree=tree;n.prop=place(band.clone(),n.pos);
+    }
+    start(tale.stage());
+  }
+  // A new tent can land on fallen fruit, or take an apple tree away.
+  function settle(contains,[x,z]){
+    for(const n of sites.slice()){
+      if(!n.tree||n.kind==='tree')continue;
+      if(n.kind==='shake'&&!alive(n.tree))drop(n);
+      else if(n.kind==='apple'&&!n.done&&contains(...n.pos)){
+        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
+        n.prop.position.set(n.pos[0],at(...n.pos)+.03,n.pos[1]);
+      }
+    }
+  }
   function tick(dt,t){
+    if(!ready)start(tale.stage());
+    workPose('west',t);workPose('east',t);
     if(fire.parent&&flame.visible)light.intensity=1.9+.16*Math.sin(7*t);
     for(const n of sites)if(n.shadow&&!n.casting){
       n.shadow.position.x=n.water.x+.69*Math.sin(t*1.56+n.pos[0]);
@@ -370,12 +604,30 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
       n.model.position.set(n.pos[0],at(...n.pos)+1.2+.22*Math.sin(t*3+x),n.pos[1]);
       n.model.children.forEach((g,i)=>g.rotation.z=(i?1:-1)*(.64+.62*Math.sin(19*t+x)));
     }
-    if(!dinner)return;
-    for(const [key,dx] of [['west',-1.56],['east',1.56]]){
-      const actor=people[key],a=actor.position;
-      a.set(centre[0]+dx,.57,centre[1]-.48);
-      actor.rotation.y=-dx*.63;
+    for(const n of sites){
+      if(n.water&&n.done&&(n.rest-=dt)<=0){
+        n.done=false;n.model.visible=n.shadow.visible=true;
+      }
+      // Fruit hides with its tree while a tent preview covers the trunk.
+      if(n.kind==='shake')n.prop.visible=!n.done&&n.tree.g.visible&&!n.tree.cut;
     }
   }
-  return {start,begin,bugs,pits,gardenAction,pose,tick,morning,sites,hearth,get dinner(){return dinner;}};
+  return {openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
+    exportState,restoreState,get dinner(){return dinner;}};
+}
+
+// The mayor finishes the workshop overnight on the stall’s existing footprint.
+// Rebuilding a save and the first dawn must use exactly the same collision map.
+function morningOffice(plan,scene,m,blocks,people,place,craft){
+  if(plan.office)return;
+  const [x,z]=plan.host;
+  const centre=[plan.booth.position.x,plan.booth.position.z];
+  scene.remove(plan.booth);
+  m.buildings.add(place(campHall(craft),centre));
+  people.host.visible=false;
+  const i=blocks.findIndex(b=>b[0]===x&&b[1]===z&&b[2]===.45);
+  if(i>=0)blocks.splice(i,1);
+  plan.office=true;
+  plan.host=[centre[0],centre[1]+2.06];
+  place(campPost(craft),[centre[0]-1.85,centre[1]+1.89]);
 }

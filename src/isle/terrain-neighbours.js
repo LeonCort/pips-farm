@@ -9,7 +9,7 @@ function neighbourGLB(buffer,species){
   const {actor,parts,bones,motion}=model;
   const duck=species==='Duck',mayor=species==='Mayor';
   const face=parts.get(mayor?'Head':species+'Face').material.map;
-  const head=bones.Skull,smile=parts.get('Smile');
+  const head=bones.Skull,smile=parts.get('Smile'),daisy=parts.get('Daisy');
   if(!face||(!mayor&&!motion.Walk)||(duck&&(!bones.Beak||!smile)))throw Error('Missing resident rig');
   actor.name='Camp resident';
   actor.scale.setScalar(mayor?1.055:1);
@@ -22,6 +22,8 @@ function neighbourGLB(buffer,species){
     motion.Talk.apply(speechTime/motion.Talk.duration%1,voice);
   }
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
+    if(actor.workProp)actor.workProp.visible=false;
+    if(daisy)daisy.visible=true;
     speechTime=speaking||voice>.01?speechTime+dt:0;
     clock=t+(mayor?.65:duck?2.7:.83);
     attention+=(+addressed-attention)*(1-Math.exp(-dt*8));
@@ -37,6 +39,17 @@ function neighbourGLB(buffer,species){
       smile.rotation.x=-.46*open;
       smile.scale.y=1+open*2.3;
     }
+  };
+  // Follow the animated wrist in actor space. The regular pose above
+  // resets the shoulder and elbow before each new demonstration.
+  if(!mayor)actor.demonstrate=(prop,cycle,tilt,swing)=>{
+    if(daisy)daisy.visible=false;
+    const shoulder=bones['Arm.R'],elbow=bones['Forearm.R'],hand=bones['Wrist.R'];
+    shoulder.rotation.x-=swing?1.32-.8*cycle:.54+.15*cycle;
+    elbow.rotation.x-=.52;
+    hand.getWorldPosition(prop.position);
+    actor.worldToLocal(prop.position);
+    prop.rotation.x=tilt;
   };
   if(!mayor)actor.step=(distance,dt)=>{
     const moving=distance!==null;
