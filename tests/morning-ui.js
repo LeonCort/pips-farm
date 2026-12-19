@@ -50,7 +50,28 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await closed();
     await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(510,410,{steps:4});await page.mouse.up();
     await closed();
-    await hammer.tap();await page.locator('.tentStore').waitFor();await key('Escape');
+    await hammer.tap();
+    const shelf=()=>page.locator('.recipeGrid button').evaluateAll(bs=>bs.map(b=>b.dataset.recipe));
+    await tap('[data-recipe=bench]');assert.deepEqual(await shelf(),['reset']);
+    await tap('[data-recipe=reset]');assert.deepEqual(await shelf(),['rod','net']);
+    // A longer catalogue must scroll below the filters, never squeeze cards into one viewport.
+    await page.setViewportSize({width:375,height:667});
+    assert(await page.locator('.recipeGrid').evaluate(grid=>{
+      const first=grid.firstElementChild,tab=document.querySelector('.recipeTabs');
+      for(let i=0;i<22;i++)grid.appendChild(first.cloneNode(true));
+      const height=first.offsetHeight,top=tab.getBoundingClientRect().top;
+      grid.scrollTop=grid.scrollHeight;
+      return grid.scrollTop>0&&first.scrollHeight<=height+1&&height>=180&&tab.getBoundingClientRect().top===top;
+    }));
+    await tap('[data-recipe=pack]');
+    await page.setViewportSize({width:1024,height:768});
+    await tap('[data-recipe=rod]');
+    assert.equal(await page.locator('[data-recipe=make]').getAttribute('aria-label'),'Fråga borgmästaren');
+    await key('Escape');
+    assert.equal(await page.locator('[data-recipe=pack]').getAttribute('aria-pressed'),'true');
+    await tap('[data-recipe=net]');
+    assert(await page.locator('[data-recipe=make]').isDisabled());
+    await tap('[data-recipe=back]');await key('Escape');await closed();
     for(const label of ['Fynd på ön','Läs brev','Prata med borgmästaren']){
       await page.getByLabel(label,{exact:true}).tap();
       await page.locator('.tentRoom [role=dialog]').waitFor();
@@ -85,8 +106,8 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await page.locator('.checkout').waitFor();
     await tap('.checkout button:last-child');assert.equal(await money(),6);
     await key('Enter');await key('q');
-    assert.equal(await page.locator('.tentStore section button:disabled').count(),2);
-    await key('Enter');await tap('.sill [aria-label="Gå ut"]');
+    assert.equal(await page.locator('.recipeGrid button').count(),2);
+    await key('Escape');await tap('.sill [aria-label="Gå ut"]');
     for(const owner of ['west','east']){
       await page.evaluate(owner=>__farmTest.terrain.yard.morning.market.enter({owner,pos:[0,0]}),owner);
       await page.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.entry);

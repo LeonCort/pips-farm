@@ -699,3 +699,118 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 .tentRoom.seaside .dailyOffer section button{padding-inline:10px;font-size:19px;gap:4px}
 .tentRoom.seaside .dailyOffer section button small{font-size:17px}
 @media(max-width:360px){.tentRoom .marketExtras button{padding-inline:5px;gap:2px}}
+
+/* A full tabletop, with a scrollable shelf below the fixed recipe filters. */
+.tentRoom.seaside>div.recipeBook:first-child:not(:empty){
+  position:fixed;inset:0;transform:none;width:auto;height:auto;max-height:none;overflow:hidden;
+  padding:max(14px,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+  box-sizing:border-box;border:0;border-radius:0;color:#583821;font:500 clamp(16px,2.1vw,22px)/1.2 Fredoka,system-ui;
+  background:linear-gradient(90deg,#af542720,transparent 25%,transparent 75%,#af542720),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='720' height='300'%3E%3Cg fill='none' stroke='%23ae5724' stroke-opacity='.12' stroke-width='3'%3E%3Cpath d='M-10 45Q120 44 175 32T380 31T730 45M-10 53Q110 56 180 41T380 40T730 53M-10 107Q193 89 407 105T730 107M-10 214Q180 194 316 217T520 217T730 214M-10 225Q180 203 316 227T520 227T730 225M-10 268Q240 254 388 267T730 268'/%3E%3Cellipse cx='267' cy='58' rx='51' ry='9'/%3E%3Cellipse cx='267' cy='58' rx='29' ry='4'/%3E%3Cellipse cx='445' cy='199' rx='43' ry='8'/%3E%3C/g%3E%3C/svg%3E"),repeating-linear-gradient(#ffda98 0,#f6bd79 144px,#db9254 147px,#c68345 149px,#ffe0a6 150px);
+  grid-template-rows:auto auto minmax(0,1fr);gap:clamp(12px,2.6vh,28px);pointer-events:auto;
+}
+.tentRoom .recipeBook *{box-sizing:border-box}
+.tentRoom .recipeBook svg{width:1.55em;height:auto;flex:none}
+.tentRoom .recipeBook button[data-recipe]{margin:0;display:flex;align-items:center;justify-content:center;gap:.35em;border:0;padding:8px 16px;min-height:48px;color:inherit;font:600 1em/1.1 Fredoka,system-ui;background:#fff9e6;box-shadow:0 4px #ab683b66;touch-action:manipulation}
+.tentRoom .recipeBook button.campSelected{outline:3px solid #096b65;outline-offset:3px}
+.recipeHead,.recipeHead strong,.recipeTabs,.recipePrice,.recipePrice span,.recipeTitle,.recipeTitle span,.recipeList>div,.recipeSum,.recipeEmpty{display:flex;align-items:center;gap:.38em}
+.recipeHead{justify-content:space-between}
+.recipeHead strong{font:600 clamp(26px,4vw,42px)/1 Fredoka,system-ui;letter-spacing:-.02em;text-shadow:0 2px #ffe0ad}
+.tentRoom .recipeHead button[data-recipe]{border-radius:50%;padding:0;width:50px;height:50px}
+.recipeTabs{justify-self:center;gap:8px;background:#a66031a1;padding:6px;border-radius:38px;max-width:100%}
+.tentRoom .recipeTabs button[data-recipe]{font-size:.9em;padding:8px 15px;box-shadow:none}
+.tentRoom .recipeTabs b{font-size:.84em;background:#6c44191c;min-width:1.65em;line-height:1.65;border-radius:50%}
+.tentRoom .recipeTabs button[aria-pressed=true],.tentRoom .recipeEmpty button[data-recipe]{color:white;background:#08776c}
+.recipeTabs button[aria-pressed=true] b{background:#ffffff38}
+.recipeGrid{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(23%,220px),1fr));align-content:start;gap:clamp(16px,2.4vw,32px);padding:12px 9px 24px}
+.tentRoom .recipeGrid>button[data-recipe]{flex-direction:column;justify-content:space-between;border:6px solid #fff9e9;border-radius:22px;padding:12px 6px 9px;background:radial-gradient(#ecd59377 1.6px,transparent 2px) 0 0/19px 19px,#fff0c8;box-shadow:0 5px #dca35f,0 10px 13px #82421c38;touch-action:pan-y;gap:9px;min-width:0}
+.tentRoom .recipeGrid button.campSelected{outline-width:4px}
+.recipeGrid strong{font-weight:600;font-size:1.2em}
+.tentRoom .recipeGrid>button>svg{width:90%;max-height:clamp(112px,24vh,240px);filter:drop-shadow(0 5px 2px #6b3b1d38)}
+.recipePrice{gap:.65em}
+.recipePrice span{gap:2px}
+.recipePrice .short,.recipeList .short b{color:#aa3624}
+.recipeGrid .stamp{font-size:.82em;display:flex;align-items:center;justify-content:center;gap:.28em;background:#ffe0bd;color:#943726;min-height:2.55em;width:100%;border-radius:24px;padding:4px}
+.recipeGrid .stamp[data-state=bench],.tentRoom .recipeBook button:is([data-recipe=make],[data-recipe=yes]):enabled{color:white;background:repeating-linear-gradient(-45deg,#087c70 0 12px,#098578 12px 24px);text-shadow:0 1px #075950}
+.recipeGrid .stamp[data-state=ok]{background:#c9edc9;color:#18684f}
+.recipeEmpty{grid-column:1/-1;flex-direction:column;justify-self:center;background:#fff5da;border-radius:32px;padding:24px;gap:16px}
+.tentRoom .recipeEmpty>svg{width:70px}
+.tentRoom.seaside>div.recipePage:first-child:not(:empty){grid-template-rows:1fr;place-items:center}
+.recipeSheet{width:min(100%,1080px);max-height:100%;overflow:auto;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto;gap:clamp(16px,3vw,36px);padding:clamp(20px,4vw,48px);background:#fff8df;border-radius:44px;box-shadow:0 7px #d69a58,0 14px 28px #622e203d}
+.recipeTitle{grid-column:1/-1;justify-content:space-between;border-bottom:3px dashed #d9bf92;padding-bottom:14px}
+.recipeTitle strong{font:600 clamp(30px,5vw,52px)/1.1 Fredoka,system-ui;color:#10766c}
+.recipeTitle span{background:#f8e6bb;border-radius:24px;padding:6px 14px}
+.recipeArt{background:radial-gradient(#fffbca99 1.5px,transparent 2px) 0 0/21px 21px,radial-gradient(#90d0b4,#62afa3);border-radius:28px;display:grid;justify-items:center;align-content:center;gap:8px;padding:14px;min-height:0}
+.tentRoom .recipeArt>svg{width:100%;height:clamp(150px,40vh,380px);filter:drop-shadow(0 8px 5px #153e4566)}
+.recipeArt span{display:flex;align-items:center;gap:.4em;font-size:.92em;background:#fff9e6;border-radius:24px;padding:5px 14px}
+.recipeList>div{padding:.75em .55em;font-size:1.1em;background:#faebc6;border-radius:18px;margin-bottom:8px}
+.recipeList>div:first-child{background:none;justify-content:space-between;font-size:1em;padding:.5em 0}
+.recipeList span{font-size:.85em}
+.recipeList b{margin-left:auto;background:#fff9e6;border-radius:12px;color:#09685b;min-width:2em;padding:6px}
+.tentRoom .recipeBook [data-recipe=back]{justify-self:start;background:#f2dfb6}
+.tentRoom .recipeBook [data-recipe=make]{font-size:1.2em;min-height:58px}
+.tentRoom .recipeBook [data-recipe=make]:disabled{opacity:1;background:#e8ddc4;color:#78513a}
+.recipeShade{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#fffee540 1px,transparent 2px) 0 0/12px 12px,#35221188}
+.recipeAsk{display:grid;grid-template-columns:2fr 3fr;gap:18px;padding:clamp(18px,4vw,38px);background:#fffbee;border-radius:42px;width:min(92%,550px);box-shadow:0 6px #dca873,0 12px 22px #44250f55}
+.recipeAsk strong,.recipeSum{grid-column:span 2;font-size:1.45em}
+.recipeSum{justify-content:center;font-size:1.2em}
+.tentRoom .recipeSum svg{width:min(10vw,56px)}
+.tentRoom .recipeSum svg:last-child{width:min(18vw,102px)}
+.tentRoom .recipeAsk [data-recipe=cancel]{background:#ffe3cb}
+.tentRoom .recipeAsk [data-recipe=yes] svg path{stroke:white}
+@media(max-width:760px){
+  .recipeGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .recipeTabs{gap:4px;padding:4px}
+  .tentRoom .recipeTabs button[data-recipe]{padding:6px 9px}
+}
+@media(max-width:600px){
+  .recipeGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:8px}
+  .recipeTabs{width:100%;border-radius:22px}
+  .tentRoom .recipeTabs button[data-recipe]{flex:1;position:relative;flex-direction:column;padding:6px 0;gap:3px;font-size:clamp(11px,3.35vw,15px);border-radius:18px}
+  .tentRoom .recipeTabs button svg{width:25px}
+  .recipeTabs b{position:absolute;top:3px;right:3px}
+  .tentRoom .recipeGrid>button[data-recipe]{border-width:4px;padding:9px 3px 6px}
+  .recipeGrid .stamp{font-size:clamp(11px,3.25vw,15px)}
+  .recipeSheet{grid-template-columns:2fr 3fr;grid-template-rows:auto auto auto auto;gap:12px;padding:16px;border-radius:28px}
+  .recipeArt,.recipeList{grid-column:span 2}
+  .tentRoom .recipeArt>svg{height:clamp(105px,26vh,250px)}
+  .recipeArt{padding:9px}
+  .recipeList>div{padding:5px 8px;margin-bottom:5px}
+  .tentRoom .recipeBook button:is([data-recipe=make],[data-recipe=back],[data-recipe=cancel],[data-recipe=yes]){padding:6px;font-size:1em;min-height:48px}
+}
+@media(max-height:500px) and (min-width:601px){
+  .tentRoom.seaside>div.recipeBook:first-child:not(:empty){gap:6px;padding-block:8px}
+  .recipeHead strong{font-size:24px}
+  .recipeSheet{gap:10px;padding:14px 22px;border-radius:24px}
+  .recipeTitle{padding-bottom:5px}
+  .recipeTitle strong{font-size:26px}
+  .tentRoom .recipeArt>svg{height:32vh}
+  .recipeArt{padding:6px;gap:2px}
+  .recipeList>div{padding:4px}
+  .tentRoom .recipeBook [data-recipe=make]{min-height:46px}
+}
+.recipeGrid{grid-auto-rows:max-content}
+@media(max-height:500px) and (min-width:601px){
+  .tentRoom.seaside>div.recipeShelf:first-child:not(:empty){grid-template-rows:auto minmax(0,1fr);padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))}
+  .recipeShelf .recipeHead,.recipeShelf .recipeTabs{grid-area:1/1}
+  .recipeShelf .recipeHead strong{font-size:0}
+  .recipeShelf .recipeHead strong svg{width:42px}
+  .recipeShelf .recipeTabs{font-size:16px;gap:4px}
+  .tentRoom .recipeShelf .recipeTabs button{padding-inline:7px}
+  .recipeShelf .recipeGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;padding:8px;grid-area:2/1}
+  .tentRoom .recipeShelf .recipeGrid>button[data-recipe]{gap:4px;padding:5px 3px;border-width:4px;font-size:15px}
+  .tentRoom .recipeShelf .recipeGrid>button>svg{height:clamp(72px,29vh,135px)}
+}
+.recipeTabs button[aria-pressed=true][data-recipe=ok] path{stroke:white}
+.recipeList .recipeTip{margin:1.2em 0 0;background:#f6e8b8;border:2px dashed #d7ae5e;font-size:.95em;text-align:left}
+.recipeList .recipeTip.ready{background:#e2f1d2;border-color:#96c389;color:#265f47}
+.recipeTip span{flex:1}
+.recipeList .recipeTip b{margin:0 0 0 -.3em;min-width:0;background:none;color:inherit;padding:0}
+@media(max-width:600px),(max-height:500px){
+  .recipeList .recipeTip{margin:0;font-size:15px;gap:4px;padding:4px 6px}
+  .recipeList .recipeTip span{font-size:14px}
+  .recipeList .recipeTip b{margin:0}
+}
+@media(max-height:610px) and (max-width:600px){
+  .tentRoom .recipeArt>svg{height:18vh}
+  .recipeArt{gap:4px;padding:5px}
+}

@@ -1404,8 +1404,8 @@ function morningGame(scene,m,blocks,control,bar){
         Object.assign(bag,{scrap:3,apple:4,shell:2,wood:5});
         owned.add('blade');errands.start(stage());
         market.enter({owner:interior,pos:[p.x,p.z]});
-      }else if(interior==='host'&&['rod','net'].includes(demo)){
-        bag.wood=4;bag.stone=3;wallet.lesson=3;
+      }else if(interior==='host'&&['rod','net','book'].includes(demo)){
+        bag.wood=demo==='book'?2:4;bag.stone=demo==='book'?0:3;wallet.lesson=3;
         market.enter({owner:interior,pos:[p.x,p.z]});
         market.visit.demo=demo;
       }else if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});

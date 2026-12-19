@@ -347,7 +347,115 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     dialog.ok=()=>buttons[i].click();dialog.back=back.onclick;
     buttons.forEach((b,j)=>b.onfocus=()=>{i=j;});buttons[0].focus();
   }
+  // Leon's full-screen workshop. Keep the shelf and scroll position when a child returns.
+  const recipeBook=seaside&&new URLSearchParams(location.search).get('recipes')!=='previous';
+  const shelves={all:'Alla',bench:'Kan byggas',pack:'Saknas',ok:'Klara'};
+  const shelfArt={all:svg([12,32].map(x=>[12,32].map(y=>'<rect x="'+x+'" y="'+y+'" width="14" height="14" rx="4" fill="currentColor" stroke="none"/>').join('')).join('')),bench:icon('bench'),pack:icon('pack'),ok:icon('ok')};
+  // Illustrated field guides. A full-size drawing stays crisp without another renderer.
+  function drawing(k){
+    if(k!=='rod'&&k!=='net')return icon(k);
+    const id='pattern'+k;
+    return '<svg viewBox="0 0 240 220" aria-hidden="true" fill="none" stroke="#613b28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+
+      '<defs><pattern id="'+id+'" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 0L13 13M13 0L0 13" stroke="#aa8050" stroke-width="3"/><path d="M0 0L13 13M13 0L0 13" stroke="#fff4cc" stroke-width="2"/></pattern></defs>'+
+      (k==='rod'?
+        '<path d="M70 154Q119 58 194 24L186 144" stroke="#744428" stroke-width="2"/>'+
+        '<path d="M58 156Q106 56 193 21Q199 20 196 26Q121 63 71 163Z" fill="#e69c45"/>'+
+        '<path d="M68 147Q116 57 191 25" stroke="#ffda83" stroke-width="3"/>'+
+        '<path d="M87 108l10 7m22-44 7 8m25-33 5 7m31-29 3 6" stroke="#136f70" stroke-width="7"/>'+
+        '<g transform="rotate(32 58 156)"><rect x="47" y="126" width="22" height="83" rx="10" fill="#9c5232"/><path d="M53 142v52" stroke="#d68952" stroke-width="5"/><path d="M48 154l20-8m-20 21 20-8m-20 21 20-8m-20 21 20-8" stroke="#76402b"/><rect x="46" y="126" width="24" height="11" rx="4" fill="#ffca59"/><rect x="46" y="198" width="24" height="10" rx="4" fill="#247d79"/></g>'+
+        '<circle cx="87" cy="158" r="20" fill="#b46b30"/><circle cx="89" cy="155" r="18" fill="#ffca54"/><circle cx="89" cy="155" r="11" fill="#378e87"/><path d="M89 155l14 11" stroke-width="5"/><circle cx="105" cy="168" r="6" fill="#78452f"/>'+
+        '<path d="M187 120v45" stroke-width="6"/><path d="M169 140Q169 123 187 123Q205 123 205 140Z" fill="#fa6649"/><path d="M169 140Q171 159 187 159Q203 159 205 140Z" fill="#fffae5"/><path d="M166 140h42" stroke-width="6"/><path d="M176 134l5-4" stroke="#fff4cf" stroke-width="4"/>':
+        '<g transform="rotate(42 120 110)"><rect x="113" y="80" width="14" height="155" rx="6" fill="#d88b49"/><path d="M117 102v118" stroke="#ffcc72"/><rect x="110" y="176" width="20" height="61" rx="8" fill="#248f84"/><path d="M112 185h16m-16 9h16m-16 9h16m-16 9h16m-16 9h16" stroke="#85d2b1"/>'+
+        '<path d="M66 54Q46 164 129 116Q176 93 176 50Z" fill="#edd7a8"/><path d="M66 54Q46 164 129 116Q176 93 176 50Z" fill="url(#'+id+')"/><ellipse cx="120" cy="51" rx="57" ry="48" fill="#bde1d6"/><ellipse cx="120" cy="51" rx="57" ry="48" fill="url(#'+id+')"/><ellipse cx="120" cy="51" rx="57" ry="48" stroke-width="15"/><ellipse cx="120" cy="51" rx="57" ry="48" stroke="#ef6544" stroke-width="10"/><path d="M67 36Q82 0 128 1" stroke="#ffa478" stroke-width="4"/><rect x="108" y="95" width="24" height="18" rx="5" fill="#ffcb58"/><path d="M110 104h20"/></g>')+'</svg>';
+  }
+  function workshop(key,confirm=false,preferred,filter='all',scroll=0){
+    const cards=Object.keys(recipes),buttons=[];
+    const state=k=>owned.has(k)?'ok':k==='rod'&&lesson()<2?'talk':
+      Object.entries(recipes[k]).every(([item,n])=>bag[item]>=n)?'bench':'pack';
+    const onShelf=(k,f)=>f==='all'||state(k)===f||f==='pack'&&state(k)==='talk';
+    const counts=k=>Object.entries(recipes[k]).map(([item,n])=>
+      (bag[item]||0)+' av '+n+' '+counted(item,n)).join(', ');
+    const status={ok:'Klar',talk:'Fråga borgmästaren',bench:'Kan byggas',pack:'Saknar material'};
+    const under=confirm?Array.from(rack.children):[];
+    menu(key?names(key)+', '+counts(key)+', '+status[state(key)]:'Verkstaden');
+    rack.className='recipeBook '+(key?'recipePage':'recipeShelf');
+    function block(cls,html='',parent=rack){
+      const el=document.createElement('div');el.className=cls;el.innerHTML=html;parent.appendChild(el);return el;
+    }
+    function action(parent,id,html,label,fn,disabled=false){
+      const b=button(parent,html,fn,label);
+      b.dataset.recipe=id;b.disabled=disabled;
+      if(!disabled)buttons.push(b);
+      return b;
+    }
+    const back=()=>confirm?workshop(key,false,null,filter,scroll):key?workshop(null,false,key,filter,scroll):close();
+    if(!key){
+      const head=block('recipeHead','<strong>'+icon('bench')+'Verkstaden</strong>');
+      action(head,'close',icon('no'),'Stäng',back);
+      const tabs=block('recipeTabs');
+      for(const f of Object.keys(shelves)){
+        const n=cards.filter(k=>onShelf(k,f)).length;
+        const b=action(tabs,f,shelfArt[f]+'<span>'+shelves[f]+'</span><b>'+n+'</b>',shelves[f]+', '+n,()=>workshop(null,false,f,f));
+        b.setAttribute('aria-pressed',String(filter===f));
+      }
+      const grid=block('recipeGrid'),visible=cards.filter(k=>onShelf(k,filter));
+      for(const k of visible){
+        const s=state(k),cost=Object.entries(recipes[k]);
+        const price=cost.map(([item,n])=>'<span class="'+((bag[item]||0)<n?'short':'')+'">'+icon(item)+n+'</span>').join('');
+        action(grid,k,'<strong>'+names(k)+'</strong>'+drawing(k)+'<div class="recipePrice">'+price+'</div><span class="stamp" data-state="'+s+'">'+icon(s==='pack'?'no':s==='talk'?'lock':s)+status[s]+'</span>',names(k)+', '+status[s]+', '+counts(k),()=>workshop(k,false,null,filter,grid.scrollTop));
+      }
+      if(!visible.length){
+        const empty=block('recipeEmpty',icon('book')+(filter==='ok'?'Du har inte byggt något än.':filter==='bench'?'Inget att bygga just nu.':'Inget saknas.'),grid);
+        action(empty,'reset','Visa alla','Visa alla',()=>workshop());
+      }
+      grid.scrollTop=scroll;
+      preferred=preferred||visible.find(k=>stage()?.tool===k&&state(k)==='bench')||visible.find(k=>state(k)==='bench')||visible[0]||'reset';
+    }else{
+      const s=state(key),cost=Object.entries(recipes[key]);
+      if(confirm){
+        for(const el of under){el.inert=true;el.setAttribute('aria-hidden','true');rack.appendChild(el);}
+        const veil=block('recipeShade');
+        const bubble=block('recipeAsk','<strong>Bygg '+names(key).toLowerCase()+'?</strong><div class="recipeSum">'+cost.map(([item,n])=>icon(item)+'<b>'+n+'</b>').join('')+icon('right')+icon(key)+'</div>',veil);
+        action(bubble,'cancel',icon('no')+'Ångra','Ångra',back);
+        action(bubble,'yes',icon('ok')+'Ja, bygg!','Tillverka '+names(key),()=>craftTool(key));
+        preferred='yes';
+      }else{
+        const sheet=block('recipeSheet');
+        const model=gear[key].clone(true);
+        model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.setScalar(1);
+        const length=Math.round(new T.Box3().setFromObject(model).getSize(new T.Vector3()).y*100);
+        const ruler=svg('<g transform="rotate(-35 28 28)"><rect x="4" y="18" width="48" height="20" rx="4" fill="#ffcc67"/><path d="M12 18v10m8-10v6m8-6v10m8-10v6m8-6v10"/></g>');
+        block('recipeTitle','<strong>'+names(key)+'</strong><span>'+ruler+length+' cm</span>',sheet);
+        block('recipeArt',drawing(key)+'<span>'+icon(key==='rod'?'fish':'bug')+benchWords[key]+'</span>',sheet);
+        const list=block('recipeList','<div><strong>Material</strong><span>Har / behöver</span></div>',sheet);
+        for(const [item,n] of cost){
+          const have=bag[item]||0;
+          block(have>=n?'met':'short',icon(item)+counted(item,n)+'<b>'+have+'</b> / '+n+icon(have>=n?'ok':'no'),list);
+        }
+        // The camp teaches both finds in tall grass. Show just the shortfall.
+        const missing=cost.filter(([item,n])=>(bag[item]||0)<n);
+        const grass=svg('<path d="M12 49Q14 32 4 17Q18 20 23 33Q26 11 36 5L33 32Q41 21 52 21Q43 30 42 49Z" fill="#86c35a"/><path d="M20 49Q20 38 14 33Q24 35 28 43Q34 34 41 33Q36 39 35 49Z" fill="#c6de66"/>');
+        if(s==='pack')block('recipeTip',grass+'<span>Klipp högt gräs.</span>'+missing.map(([item,n])=>icon(item)+'<b>+'+(n-(bag[item]||0))+'</b>').join(''),list);
+        else if(s==='bench')block('recipeTip ready',icon('ok')+'Du har allt du behöver!',list);
+        else if(s==='talk')block('recipeTip',face('host')+'Prata med borgmästaren först.',list);
+        action(sheet,'back',icon('left')+'Tillbaka','Tillbaka',back);
+        action(sheet,'make',icon(s==='bench'?'bench':s==='ok'?'ok':'lock')+(s==='bench'?'Bygg':status[s]),s==='bench'?'Tillverka':status[s],()=>workshop(key,true,null,filter,scroll),s!=='bench');
+        preferred=s==='bench'?'make':'back';
+      }
+    }
+    let index=Math.max(0,buttons.findIndex(b=>b.dataset.recipe===preferred));
+    const mark=()=>buttons.forEach((b,i)=>b.classList.toggle('campSelected',i===index));
+    buttons.forEach((b,i)=>{b.onfocus=()=>{index=i;mark();};});
+    dialog.move=d=>{
+      const b=buttons[index],cols=b.parentNode?.className==='recipeGrid'?getComputedStyle(b.parentNode).gridTemplateColumns.split(' ').length:1;
+      const next=index+Math.sign(d)*(Math.abs(d)===2?cols:1);
+      index=next<0?buttons.length-1:next>=buttons.length?0:next;
+      mark();buttons[index].scrollIntoView?.({block:'nearest'});
+    };
+    dialog.ok=()=>buttons[index].click();dialog.back=back;mark();
+  }
   function store(mode){
+    if(mode==='craft'&&recipeBook)return workshop();
     const build=mode==='craft',home=mode==='home';
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
     rack.className='tentStore';
@@ -897,7 +1005,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
       if(u>.68){
         visit.entry=false;
-        if(visit.demo&&!dialog)craftTool(visit.demo);
+        if(visit.demo&&!dialog){if(visit.demo==='book')store('craft');else craftTool(visit.demo);}
       }
     }else if(!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
