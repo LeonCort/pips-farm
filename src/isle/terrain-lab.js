@@ -1431,8 +1431,23 @@ function terrainLab(asset) {
   }
   const liveWeather=yard?.ui && !params.has('rain');
   if(liveWeather)state.wx.t=wxLen(state.wx.k);
-  if(yard?.ui){
-    const prefs=yard.rules.s;
+  const morningMenu=!!world?.yard?.study?.days && !world.yard.study.lineup;
+  const hasMenu=morningMenu||!!yard?.ui;
+  if(hasMenu){
+    // Practice rounds have no journal. Keep preferences separate from both games' progress.
+    const prefs=yard.ui?yard.rules.s:{};
+    function saveSettings(){
+      if(yard.ui)return yard.saveSettings();
+      try{localStorage.setItem('pips-morning-settings',JSON.stringify({
+        sound:state.sound,ctrl:state.ctrl,closeCamera:close
+      }));}catch(_){}
+    }
+    if(morningMenu){
+      document.body.classList.add('morningMode');
+      try{Object.assign(prefs,JSON.parse(localStorage.getItem('pips-morning-settings')));}catch(_){}
+      state.sound=prefs.sound===true;Snd.set(state.sound);
+      state.ctrl=prefs.ctrl==='tap'?'tap':'drag';
+    }
     const runSample=params.has('practice') && params.get('spot')==='run' && params.get('phase')==='3';
     if(runSample && !reduced){
       // A disposable lap for comparing silhouettes. Use real steering and
@@ -1443,23 +1458,23 @@ function terrainLab(asset) {
     close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
-      name:'West Bay',
+      name:morningMenu?'Första morgonen':'West Bay',
       omit:['draw','grass','pay','rfog','rcam','again'],
       pause(){
         held.clear();pointer=null;stopTour();goal.copy(p);
-        yard.hold(false);yard.ui.menu(false);
+        yard.hold(false);yard.ui?.menu(false);
       },
-      save:yard.saveSettings,
+      save:saveSettings,
       camera:()=>close?2:1,
       changeCamera(){
-        nearBtn.onclick();prefs.closeCamera=close;yard.saveSettings();
+        nearBtn.onclick();prefs.closeCamera=close;saveSettings();
       },
       graphics(i){
         // Terrain meshes and shadow buffers are built once at startup.
         // Save before recreating them and keep every mode and slot parameter.
         if(params.get('quality')===GFX_NAMES[i])return;
         if(params.has('practice')){weather();return;}
-        yard.saveSettings();
+        saveSettings();
         const url=new URL(location.href);
         url.searchParams.set('quality',GFX_NAMES[i]);location.replace(url.href);
       }
@@ -1696,9 +1711,9 @@ function terrainLab(asset) {
   function stopTour(completed=false){ if(district&&!completed) district.reset();tapSteps.length=0; if(tour>=0) {tour=-1;pressed(play,false);} }
   function touch(e) {
     e.stopImmediatePropagation();
-    if(yard?.visit)return;
+    if(yard?.visit || hasMenu && (gamePaused()||dressing))return;
     if(e.type==='pointerdown'&&yard?.dismissMap?.())return;
-    if(yard?.ui && (gamePaused()||dressing||yard.ui.dialog.open===true))return;
+    if(yard?.ui?.dialog.open===true)return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
       if(e.type==='pointerdown' || (e.type==='pointermove' && e.buttons)){
@@ -1711,7 +1726,7 @@ function terrainLab(asset) {
       return;
     }
     if(e.type==='pointerdown' && !pointer) {
-      if(yard?.ui && state.sound)Snd.init();
+      if(hasMenu && state.sound)Snd.init();
       stopTour(); pointer={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dz:0};
       wrap.setPointerCapture(e.pointerId); goal.copy(p);
     }
@@ -1720,7 +1735,7 @@ function terrainLab(asset) {
       pointer.dx=e.clientX-pointer.x; pointer.dz=e.clientY-pointer.y;
     }
     if(e.type==='pointerup'||e.type==='pointercancel'||e.type==='lostpointercapture') {
-      if(e.type==='pointerup' && (Math.hypot(pointer.dx,pointer.dz)<9 || (yard?.ui && !dragMode()))){
+      if(e.type==='pointerup' && (Math.hypot(pointer.dx,pointer.dz)<9 || (hasMenu && !dragMode()))){
         const r=canvas.getBoundingClientRect();
         ndc.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
         ray.setFromCamera(ndc,cam);
@@ -1773,6 +1788,7 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    if(hasMenu && (gamePaused()||dressing))return;
     const menuOpen=yard?.inventoryOpen||yard?.choosing;
     const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
     if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||(k==='m'&&yard.morning?.plan.days)||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
@@ -1791,7 +1807,7 @@ function terrainLab(asset) {
     if(yard?.ui && !gamePaused() && !dressing && !yard.ui.dialog.open && k==='escape' && e.type==='keydown' && !yard.planning){
       e.stopImmediatePropagation();m2Open();return;
     }
-    if(yard?.ui && (gamePaused()||dressing))return;
+
     if(yard?.ui && k==='b' && e.type==='keydown' && !e.repeat){yard.ui.toggle();e.preventDefault();return;}
     if(yard?.ui?.dialog.open===true)return;
     if(yard?.planning){
@@ -1805,7 +1821,7 @@ function terrainLab(asset) {
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    if(e.type==='keydown') {yard?.dismissMap?.();if(yard?.ui && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
+    if(e.type==='keydown') {yard?.dismissMap?.();if(hasMenu && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
   }
   window.addEventListener('keydown',key,true); window.addEventListener('keyup',key,true);
   window.addEventListener('blur',()=>{pointer=null;held.clear();goal.copy(p);stopTour();});
@@ -1832,7 +1848,7 @@ function terrainLab(asset) {
     }
     const down=(a,b)=>Number(held.has(a)||held.has(b));
     let dx=down('d','arrowright')-down('a','arrowleft'), dz=down('s','arrowdown')-down('w','arrowup');
-    if(pointer && (!yard?.ui || dragMode()) && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
+    if(pointer && (!hasMenu || dragMode()) && Math.hypot(pointer.dx,pointer.dz)>8) {dx=pointer.dx;dz=pointer.dz;}
     if(dx||dz) {
       tapSteps.length=0;
       if(river){const a=dx;dx=a*sz()+dz*sx();dz=dz*sz()-a*sx();}
@@ -1895,12 +1911,12 @@ function terrainLab(asset) {
   // from outside while the clock runs from evening to morning.
   const sleepEye=new T.Vector3(),sleepAim=new T.Vector3();
   function tick(dt) {
-    if(yard?.ui && ED.on){
+    if(hasMenu && ED.on){
       // The room is a separate scene at the origin, outside the curved island.
       CURVE.u.strength.value=0;
       edRender(dt);return;
     }
-    if(yard?.ui && gamePaused())return;
+    if(hasMenu && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
     yard?.checkpoint?.(dt);
     if(yard?.visit){

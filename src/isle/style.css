@@ -699,3 +699,12 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 .tentRoom.seaside .dailyOffer section button{padding-inline:10px;font-size:19px;gap:4px}
 .tentRoom.seaside .dailyOffer section button small{font-size:17px}
 @media(max-width:360px){.tentRoom .marketExtras button{padding-inline:5px;gap:2px}}
+
+/* Keep the shared pause cog below First Morning's map and backpack row. */
+body.morningMode #menuBtn{
+  top:calc(86px + env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));
+  width:56px;height:56px;padding:8px
+}
+@media(max-width:600px),(max-height:490px){
+  body.morningMode #menuBtn{top:calc(74px + env(safe-area-inset-top));width:46px;height:46px;padding:6px}
+}
