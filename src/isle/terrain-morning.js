@@ -1200,7 +1200,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(k==='escape'){
       if(chartOpen)chart.onclick();
       else if(preview)cancelPlacement();
-      else closePack();
+      else if(pockets)closePack();
+      else if(M2.mode)m2Open();
     }else if(!talk&&!busy&&!chartOpen&&!fresh()){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
