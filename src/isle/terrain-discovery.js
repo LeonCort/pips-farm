@@ -1,6 +1,7 @@
 // Discovery Island, 14 Dec 2026. Combine the two-floor cave, beach and
 // river prototypes in one walk without introducing campaign state.
 function terrainDiscovery(world=null){
+  if(world?.harbour)return terrainPicking(harbourTerrain(world),world);
   const m=terrainTerraces(true,world),bridge=terrainBridge(2.025),mid=2.79,half=2.31;
   const {dress,travel,tick,field}=m,brook=world && world.brook;
   // Share crossing approaches with the walking tour. Both directions must
@@ -99,6 +100,9 @@ function terrainDiscovery(world=null){
       piece(stoneForm(.14+.24*hash(i,7),821+i,true).scale(1,.73,1).translate(x,field.at(x,z),z),'#a28567','stone');
     }
   };
+  return terrainPicking(m,world);
+}
+function terrainPicking(m,world){
   // Sample the surface actually being followed, including the two separate
   // floors at the cave and the rendered curvature of the island.
   m.pick=(ray,p)=>{

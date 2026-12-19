@@ -164,22 +164,7 @@ function terrainBrook(scale,expanded=false){
       tree.scale.setScalar(1.05+.6*hash(x,z));place(tree,x,z,.49);
     }
   }
-  // With the north-facing camera a cottage downhill can fill the whole
-  // portrait view. Ease up before its eaves cross the walking line.
-  const roofs=mill?[...lots,mill]:[];
-  function roofLift(p){
-    let lift=0;
-    for(const roof of roofs){
-      const dz=roof.z-p.z,dx=Math.abs(roof.x-p.x);
-      if(dz<0 || dz>11 || dx>5) continue;
-      const width=roof===mill?1.65:roof===lots[0]?3.45:2.7;
-      const side=1-smooth(width-.25,width+1.55,dx);
-      const near=smooth(.2,1.8,dz)*(1-smooth(3.2,roof===mill?11:9,dz));
-      lift=Math.max(lift,near*side);
-    }
-    return lift;
-  }
-  return {roofLift,mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
+  return {mill,starts,lots,scale,inside,cx,cz,half,deck,height,bank,grade,path,dress,main,lane,links,tour};
 }
 
 // Use the actual door, eaves and counter as rulers against Pip.
@@ -193,13 +178,14 @@ function brookHomes(b,scene,m,blocks,asset,sight){
     model.root.scale.setScalar(scale);model.root.position.set(x,y,z);model.root.rotation.y=h.turn;
     scene.add(model.root);
     if(sight) model.root.traverse(sight.include);
+    m.buildings.add(model.root,model.distant);
     const walls=villageWalls(h,model,scale,m,shop,false).walls;
     blocks.push(...walls);
     if(!shop)b.neighbours.push({h,model,walls});
     return model;
   });
   const amber=new T.Color('#ff9f3c');
-  const sails=b.mill && brookMill(b.mill,scene,at,blocks,sight);
+  const sails=b.mill && brookMill(b.mill,scene,at,blocks,sight,m.buildings);
   return function(night,p,wide,dt){
     if(sails) sails.rotation.z-=dt*.34;
     for(const h of models){
@@ -220,7 +206,7 @@ function brookHomes(b,scene,m,blocks,asset,sight){
 
 // Ridge mill for the two-bank study. Only the cloth sails and their spars
 // rotate. Keep the hub high enough for Pip to pass under the sweep.
-function brookMill({x,z},scene,at,blocks,sight){
+function brookMill({x,z},scene,at,blocks,sight,buildings){
   const root=new T.Group(),sails=new T.Group(),wall=[],arms=[];
   root.position.set(x,at(x,z),z);root.rotation.y=.16;scene.add(root);
   blocks.push([x,z,1.56]);
@@ -260,7 +246,8 @@ function brookMill({x,z},scene,at,blocks,sight){
     slat(.35,2.95,.64,.19,.004,tile,'cloth');
   }
   add(arms,new T.CylinderGeometry(.22,.26,.38,12).rotateX(Math.PI/2),'#db923f','brass');
-  islandMix(wall,'wood',root);islandMix(arms,'wood',sails);
+  const tower=islandMix(wall,'wood',root);islandMix(arms,'wood',sails);
   if(sight) root.traverse(sight.include);
+  buildings.add(root,tower);
   return sails;
 }

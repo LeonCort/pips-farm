@@ -69,6 +69,7 @@ function brookYardRules(saved){
 }
 
 function brookYard(scene,m,blocks,control,bar,home){
+  if(m.world.yard.study?.opening)return morningGame(scene,m,blocks,control,bar);
   if(m.world.yard.study?.preview)return walkHomeStudy(scene,m,blocks,home);
   if(!m.world.yard.previous) return brookCamp(scene,m,blocks,control,bar,home);
   const plan=m.world.yard,p=pip.position,at=m.field.at;
@@ -89,6 +90,7 @@ function brookYard(scene,m,blocks,control,bar,home){
     return place(t,...plan.tent);
   }
   const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire,.52);
+  for(const t of tents)m.buildings.add(t);
   blocks.push([...plan.tent,1.04]);propFire(fire);
   const flames=[];
   for(let i=0;i<3;i++){

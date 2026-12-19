@@ -5,6 +5,7 @@ const fs = require('fs'),
   T = require('../three.min.js');
 function element() {
   const E = {
+    click(){if(!this.disabled)this.onclick?.();},
     captured: {},
     addEventListener(type,fn,capture){ if(capture===true) this.captured[type]=fn; },
     toDataURL: () => '',
@@ -42,7 +43,10 @@ function element() {
     getContext() {
       return this;
     },
-    querySelectorAll: () => [],
+    querySelectorAll(selector){
+      if(selector!=='i'||this.className!=='dialogue')return [];
+      return this.letters=Array.from(this.innerHTML.matchAll(/<i>(.)<\/i>/gu),m=>({textContent:m[1],style:{}}));
+    },
     getBoundingClientRect: () => ({ width: 512, height: 512, left: 0, top: 0 }),
     measureText: () => ({ width: 40 }),
     getImageData: (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }),
@@ -77,11 +81,13 @@ const C = {
           shadowMap: {}, offscreen:false,
           info: { reset(){},render:{calls:0,triangles:0} },
           getDrawingBufferSize: v=>v.set(1024,768),
+          getClearAlpha(){return 1;},setClearAlpha(){},
+          getRenderTarget(){ return this.target||null; },
           setRenderTarget(target){ this.target=target; if(target) this.offscreen=true; },
           capabilities: { isWebGL2:true, getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
-          render: (scene,camera) => camera.updateMatrixWorld(),
+          render: (scene,camera) => { camera.updateMatrixWorld(); scene.userData.testCamera=camera; },
         });
       }
     },
@@ -110,7 +116,7 @@ const C = {
   clearTimeout() {},
   setInterval() {},
   requestAnimationFrame() {},
-  getComputedStyle: () => element(),
+  getComputedStyle: () => Object.assign(element(),{getPropertyValue:k=>k==='--cols'?'6':''}),
   Image: class {
     constructor() {
       return element();
@@ -120,6 +126,14 @@ const C = {
 };
 C.window = C;
 if(['district','brook'].includes(process.argv[3])){
+ for(const species of ['rabbit','duck']){
+   const file=fs.readFileSync(__dirname+'/../assets/isle/'+species+'.glb');
+   C[species+'Bytes']=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
+ }
+ const outfit=fs.readFileSync(__dirname+'/../assets/isle/pip.glb');
+ C.outfitBytes=outfit.buffer.slice(outfit.byteOffset,outfit.byteOffset+outfit.byteLength);
+ const mayor=fs.readFileSync(__dirname+'/../assets/isle/mayor.glb');
+ C.mayorBytes=mayor.buffer.slice(mayor.byteOffset,mayor.byteOffset+mayor.byteLength);
  const hazel=fs.readFileSync(__dirname+'/../assets/isle/hazel.glb');
  const shop=fs.readFileSync(__dirname+'/../assets/isle/bakehouse.glb');
  const groveFile=fs.readFileSync(__dirname+'/../assets/isle/grove.glb');
@@ -136,9 +150,11 @@ if(fit && process.argv[6]==='layout')C.location.search+='&start=home&practice=1&
 if(fit && process.argv[6]==='yard') C.location.search+='&start=home&projection=stable';
 if(fit && process.argv[6]==='retreat') C.location.search+='&start=retreat&spot=corner&level=3&projection=stable&time=dusk&rain=1';
 if(fit && process.argv[6]==='tool')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot='+process.argv[7];
+if(fit && process.argv[6]==='opening')C.location.search+='&start=home&practice=1&projection=stable&opening='+process.argv[7];
 if(fit && process.argv[6]==='run')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot=run';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
+if(process.argv[8]==='days')C.location.search+='&days=1';
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -151,7 +167,614 @@ const src = fs
   .split('</script>')[0];
 // Exercise the shipping bundle inside its existing closure. Only this test
 // unlocks hidden areas directly and injects deliberately broken meshes.
-const test = fit && process.argv[6]==='tool' ? `
+const test = fit && process.argv[6]==='opening' ? `
+const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
+lab.tick(.02);
+const plan=y.morning.plan,other='${level}'==='full';
+const choice=Number((plan.opening==='green')!==other);
+let travelTime=0;
+function go(x,z){
+ lab.meadow.walkToCampMark(x,z);
+ for(let j=0;j<125;j++){
+   lab.tick(.05);travelTime+=.05;
+   if(Math.hypot(p.x-x,p.z-z)<.11)return;
+ }
+ assert.fail('stuck '+y.morning.job+' '+p.toArray()+' to '+[x,z]);
+}
+function tap(){
+ y.hold(true);y.hold(false);lab.tick(.05);
+}
+function chat(){
+ tap();assert(y.morning.talking&&!y.building);
+ for(let j=0;j<10;j++)lab.tick(.05);
+ assert(y.morning.talking);
+ tap();assert(y.morning.talking);tap();assert(!y.morning.talking);
+}
+function workAt(pos,d=.68){
+ go(pos[0],pos[1]+d);
+ y.hold(true);
+ assert(y.building,'no action '+pos);
+ for(let j=0;j<125&&y.building;j++)lab.tick(.05);
+ y.hold(false);assert(!y.building);
+}
+// Look for a walking bypass at either mouth or the beach. Flood at the
+// resolution of the terrain, including diagonal steps and real collisions.
+const m=lab.meadow;
+const grove=m.trees.filter(t=>t.g.name==='Cove linden'),pines=m.trees.filter(t=>t.g.name==='High pine');
+assert(grove.length>=plan.trees.length&&plan.trees.length>18);
+assert(pines.length&&pines.every(t=>t.x< -14||t.z< -23));
+const crowns=new Set();
+for(const t of grove){
+ const crown=t.g.children.find(o=>o.userData.y0!==undefined);
+ assert(t.top-t.g.position.y>3,'short crown');
+ assert(m.distance(t.x,t.z)>1.3&&m.bank(t.x,t.z)>.85&&m.edge(t.x,t.z)<-4.9,'tree on the trail or shore');
+ assert.equal(crown.geometry.attributes.leafFold.count,crown.geometry.attributes.position.count);
+ crowns.add(crown.geometry);
+}
+assert(crowns.size<=8);
+for(const geometry of crowns){
+ const {position,leafFold,leafPivot,leafAxis}=geometry.attributes;
+ assert.equal(leafPivot.count,position.count);
+ assert.equal(leafAxis.count,position.count);
+ assert(leafAxis.normalized);
+ const phases=new Set();
+ let fixed=0;
+ for(let i=0;i<position.count;){
+   const timing=leafFold.getY(i);
+   if(!timing){fixed++;i++;continue;}
+   const n=gfxLow?12:18;
+   phases.add(timing);
+   const pivot=new T.Vector3().fromBufferAttribute(leafPivot,i);
+   const axis=new T.Vector3().fromArray(leafAxis.array,3*i);
+   assert(Math.abs(axis.length()-127)<1);
+   let anchored=false;
+   for(let j=i;j<i+n;j++){
+     assert.equal(leafFold.getY(j),timing);
+     assert(pivot.equals(new T.Vector3().fromBufferAttribute(leafPivot,j)));
+     if(pivot.equals(new T.Vector3().fromBufferAttribute(position,j)))anchored=true;
+   }
+   assert(anchored,'leaf missing its stem');
+   i+=n;
+ }
+ assert(fixed>0&&phases.size>100);
+}
+for(const t of [grove[0],pines[0]]){
+ const sh={...T.ShaderLib.standard,uniforms:{}};
+ t.g.children.find(o=>o.userData.y0!==undefined).material.onBeforeCompile(sh);
+ assert.equal(sh.uniforms.uBreeze,meadowWind);
+ assert(sh.vertexShader.includes('leafTurn(objectNormal,spin)'));
+}
+const blooms=lab.scene.getObjectByName('Wildflowers');
+assert(blooms.isInstancedMesh&&blooms.count>50&&blooms.visible);
+const flowerPose=new T.Matrix4();
+for(let i=0;i<blooms.count;i++){
+ blooms.getMatrixAt(i,flowerPose);
+ const x=flowerPose.elements[12],z=flowerPose.elements[14];
+ assert(m.distance(x,z)>1&&!plan.bare(x,z)&&m.bank(x,z)>.85);
+}
+plan.plantSeason('winter');assert(!blooms.visible);
+plan.plantSeason('summer');assert(blooms.visible);
+console.log('Grove',grove.length,pines.length,blooms.count);
+function viewAt(x,z){
+ p.set(x,m.field.at(x,z),z);lab.focus.copy(p);lab.goal.copy(p);
+ for(let i=0;i<24;i++)lab.tick(.05);
+ return Math.atan2(cam.position.y-p.y,cam.position.z-p.z);
+}
+const normal=viewAt(2,25);
+for(const {x,z} of m.world.brook.lots){
+ const side=viewAt(x+4.4,z),front=viewAt(x,z+3.8),rear=viewAt(x,z-3.1);
+ if(x===10)assert(m.buildings.reveal.mix.value>.9,'reveal Pip beneath overhanging eaves');
+ assert(Math.abs(side-normal)<.01&&Math.abs(front-normal)<.01,'keep the view level beside and in front');
+ assert(rear>normal+.25,'lift behind the roof');
+ assert(Math.abs(viewAt(x-4.4,z)-normal)<.01,'release after clearing a corner');
+ assert.equal(m.buildings.reveal.mix.value,0);
+}
+lab.home();
+function flood(origin){
+ const f=m.field,w=f.nx+1,seen=new Uint8Array(f.values.length);
+ const cell=([x,z])=>Math.round((z-f.z0)/f.step)*w+Math.round((x-f.x0)/f.step);
+ const queue=[cell(origin)];seen[queue[0]]=1;
+ for(let i=0;i<queue.length;i++){
+   for(const d of [1,-1,w,-w,w+1,w-1,-w+1,-w-1]){
+     const k=queue[i]+d;
+     if(seen[k])continue;
+     const x=f.x0+k%w*f.step,z=f.z0+Math.floor(k/w)*f.step;
+     if(!m.wall(x,z)&&!m.support.blocked(p,x,z)){seen[k]=1;queue.push(k);}
+   }
+ }
+ return pos=>!!seen[cell(pos)];
+}
+if(plan.days){
+ const reach=flood(plan.spawn);
+ for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
+ assert(!reach([0,-12])&&!reach([-31,0]));
+ const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
+ // Measure a standing Pip at the same point in the entrance animation.
+ const pipHeight=()=>{
+   const camera=pip.parent.userData.testCamera;
+   const at=h=>pip.position.clone().add(new T.Vector3(0,h,0)).project(camera).y;
+   return (at(1.54)-at(0))/2;
+ };
+ let homeHeight,turns=0;
+ while(y.morning.wallet.day<12){
+   const {stage,targets,wallet,market}=y.morning;
+   if(stage.id==='work'){
+     for(const site of targets){
+       const [x,z]=site.pos;
+       assert([0,.84,-.84].some(dx=>[0,.84,-.84].some(dz=>reach([x+dx,z+dz]))),'blocked '+site.kind+' '+site.pos);
+       if(site.water)assert(site.model.visible&&plan.bank(site.water.x,site.water.z)<0&&plan.bank(x,z)>0);
+     }
+   }
+   assert(++turns<200,'loop');
+   const office=()=>{
+     viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
+     assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
+     assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
+   };
+   const exitRoom=()=>{
+     const start=pip.position.z;
+     y.roomKey('s',true);wait(9);
+     assert(y.visit&&pip.position.z>start+1.3,'walk onto the porch before exiting');
+     wait(10);y.roomKey('s',false);assert(!y.visit);
+   };
+   if(stage.actor==='host'&&plan.office){
+     office();market.speak();wait(4);market.dialog.ok();market.dialog.ok();
+     if(market.dialog)market.dialog.ok();
+     if(wallet.day===2&&!wallet.goldRod){
+       market.buy('plant');market.dialog.ok();market.buy('goldRod');market.dialog.ok();
+       assert(wallet.goldRod);
+     }
+     exitRoom();
+   }else if(stage.actor){
+     const [x,z]=plan[stage.actor];viewAt(x,z+1);
+     chat();wait(41);
+     if(stage.lines.join('').includes('[5 wood]'))assert(y.morning.bubble.innerHTML.includes('token'));
+   }else if(stage.id==='pitch'){
+     const [x,z]=plan.sites[plan.homes.length];
+     y.shortcut('t');viewAt(x,z+2.36);
+     assert(y.morning.candidate.valid,'bad site '+x);
+     tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
+   }else if(stage.id==='rest'){
+     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
+     if(wallet.day===1){
+       assert.equal(wallet.coins,36);market.sleep();assert.equal(y.visit.phase,'inside');
+       homeHeight=pipHeight();assert(homeHeight>.25&&homeHeight<.35);
+       market.decorate('bed');market.confirm();
+       assert.equal(market.furniture.get('bed').turn,0);
+       market.decorate('bed');market.adjust(0,0,1);market.confirm();
+       assert.equal(market.furniture.get('bed').turn,1);
+       assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+       assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
+       exitRoom();viewAt(x,z);tap();wait(30);
+     }else if(wallet.day===2){
+       market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
+     }
+     market.sleep();wait(55);assert(!y.visit);
+   }else if(stage.kind==='grow'){
+     viewAt(4,17);pip.rotation.y=Math.PI;
+     for(const key of ['4','4','4','8','5']){
+       if(y.morning.active!==y.morning.pack.tools[key-1])y.shortcut(key);
+       tap();assert(y.morning.busy,'soil '+key);wait(34);
+     }
+     assert(y.morning.errands.pits.some(q=>q.wet));
+   }else if(targets[0]?.door){
+     office();y.roomKey('q',true);assert(market.dialog?.move);
+     y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
+     market.dialog.ok();exitRoom();
+   }else{
+     assert(targets.length,'missing sites');
+     const n=targets[0],[x,z]=n.pos;
+     viewAt(x,z+.88);pip.rotation.y=Math.PI;
+     const tool=n.g?'blade':stage.tool;
+     if(tool&&y.morning.active!==tool)y.shortcut(String(y.morning.pack.tools.indexOf(tool)+1));
+     if(n.g&&plan.height(...n.pos)>.2){tap();wait(21);assert(plan.height(...n.pos)<.2,'drop '+n.pos);}
+     if(n.kind==='bug'){p.x=n.pos[0];p.z=n.pos[1]+.5;}
+     tap();
+     if(n.kind==='fish'){
+       assert(n.shadow.visible);
+       assert(Math.abs(pip.rotation.y-Math.atan2(n.water.x-p.x,n.water.z-p.z))<.01);
+     }
+     for(let j=0;j<125&&y.morning.busy;j++)lab.tick(.05);
+     assert(n.taken||n.done||n.kind==='apple','action '+n.kind);
+   }
+ }
+ assert.equal(y.morning.wallet.coins,217);
+ console.log('Days complete');
+}else if(plan.landing){
+
+ const reach=flood(plan.spawn);
+ assert(!plan.paths.length&&!m.world.brook.lots.length);
+ for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[0,29],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
+ assert(!reach([-31,0])&&!reach([0,-21])&&!reach([0,34]));
+ go(0,29);assert(p.y<m.sea,'walk into the shallows');go(0,21);go(0,8.2);
+ function wait(n){for(let j=0;j<n;j++)lab.tick(.05);}
+ const heads=[],residents=[];
+ lab.scene.traverse(o=>{
+   if(o.name==='Camp speaker')heads.push(o);
+   if(o.name==='Camp resident')residents.push(o);
+ });
+ assert.equal(heads.length,3);
+ const castHeights=residents.map(actor=>{
+   assert(Number.isFinite(actor.eyeHeight));
+   const box=new T.Box3().setFromObject(actor);
+   return box.max.y-box.min.y;
+ });
+ // Stowed tools and spare clothing are still attached to Pip's skeleton.
+ const puffer=pb.getObjectByName('Jacket');
+ assert(puffer?.isSkinnedMesh && puffer.skeleton.bones.length===16);
+ assert.equal(pb.getObjectByName('Face').material.map,PIP2.refs.portrait);
+ assert(pb.getObjectByName('Beanie') && pb.getObjectByName('ScarfEnd'));
+ const pipBox=new T.Box3();
+ pb.updateWorldMatrix(true,true);
+ pb.traverseVisible(o=>{
+   if(!o.isMesh)return;
+   o.geometry.computeBoundingBox();
+   pipBox.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));
+ });
+ const pipHeight=pipBox.max.y-pipBox.min.y;
+ console.log('Camp heights',castHeights,'Pip',pipHeight);
+ assert(castHeights.every(h=>h>pipHeight*.78&&h<pipHeight*1.16));
+ assert(Math.max(...castHeights)-Math.min(...castHeights)>.17);
+ const portrait=heads.find(h=>h.getObjectByName('Head'));
+ assert(portrait && portrait.getObjectByName('Ear.L'));
+ assert.equal(portrait.getObjectByName('Spectacles').parent,portrait);
+ const mayorChest=portrait.parent;
+ mayorChest.parent.traverse(o=>{
+   if(o.material?.isMeshStandardMaterial){
+     assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);
+   }
+ });
+ const knit=plan.mayor.getObjectByName('Jacket');
+ function checkSkin(mesh){
+   assert(mesh.isSkinnedMesh);
+   const {skinWeight}=mesh.geometry.attributes;
+   let blended=0;
+   for(let i=0;i<skinWeight.count;i++){
+     const w=new T.Vector4().fromBufferAttribute(skinWeight,i);
+     assert(Math.abs(w.x+w.y+w.z+w.w-1)<.0001);
+     if(w.y>.05)blended++;
+   }
+   assert(blended>20,mesh.name+' needs soft joints');
+   for(const side of ['L','R']){
+     for(const key of ['Wrist','Forearm','Arm','Thigh','Shin','Ankle']){
+       const bone=mesh.skeleton.getBoneByName(key+'.'+side);
+       assert(bone?.isBone);
+     }
+   }
+ }
+ checkSkin(knit);checkSkin(puffer);
+ for(const side of ['L','R']){
+   const leg=pb.getObjectByName('Leg.'+side);
+   checkSkin(leg);
+   assert.equal(leg.skeleton,puffer.skeleton);
+   assert.equal(pb.getObjectByName('Hand.'+side).parent.name,'Wrist.'+side);
+ }
+ // The mayor's cuffs blend into the forearms on each side.
+ for(const side of ['L','R']){
+   const {skinIndex,skinWeight}=knit.geometry.attributes;
+   const joint=knit.skeleton.getBoneByName('Forearm.'+side);
+   const id=knit.skeleton.bones.indexOf(joint);
+   assert(knit.parent.getObjectByName('Paw.'+side).skeleton===knit.skeleton);
+   assert(skinIndex.array.some((j,i)=>j===id&&skinWeight.array[i]>.7));
+ }
+ // Play actual exported poses. Both arms should trail during the sprint,
+ // and a full loop must return to the same contact with no mesh rewrites.
+ const runner=PIP2.refs;
+ const shin=puffer.skeleton.getBoneByName('Shin.R');
+ const legPos=pb.getObjectByName('Leg.R').geometry.attributes.position;
+ const revision=legPos.version;
+ runner.campStride(0,1,1);
+ const contact=shin.quaternion.clone();
+ for(const side of ['L','R'])assert(puffer.skeleton.getBoneByName('Arm.'+side).rotation.x>.75);
+ runner.campStride(.625,1,1);
+ assert(shin.rotation.x>1.3);
+ runner.campStride(1,1,1);
+ assert(Math.abs(contact.dot(shin.quaternion))>.99999);
+ assert.equal(legPos.version,revision);
+ runner.campStride(0,0,0);
+ const painted=portrait.getObjectByName('Head');
+ assert(painted.material.map && painted.geometry.attributes.uv);
+ const bunny=plan.neighbours.west,duck=plan.neighbours.east;
+ const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Beak');
+ assert(snout.material.map && duck.getObjectByName('DuckFace').material.map);
+ for(const scout of [bunny,duck]){
+   const garment=scout.getObjectByName('Jacket');
+   checkSkin(garment);
+   const left=scout.getObjectByName('Thigh.L'),right=scout.getObjectByName('Thigh.R');
+   scout.step(.012,.5);
+   scout.perform(.05,1,false,0,0);
+   assert(left.rotation.x*right.rotation.x<0);
+   assert(scout.getObjectByName('Shin.L').rotation.x>0);
+   scout.step(null,.5);
+   scout.perform(.05,1,false,0,0);
+   assert(Math.abs(left.rotation.x)<.001);
+ }
+ assert(pb.userData.head.scale.x>=PIP2.refs.look.head*1.15);
+ const idlePose=heads.map(h=>h.rotation.z),pipPose=pb.userData.head.rotation.x;
+ wait(12);
+ assert(heads.every((h,i)=>h.rotation.z!==idlePose[i]));
+ assert.notEqual(pb.userData.head.rotation.x,pipPose);
+ const bundles=()=>pip.children.filter(c=>c.name==='Rolled tent'&&c.visible);
+ function receive(k){
+   tap();assert(y.morning.talking&&y.choosing);
+   const card=y.morning.bubble;
+   assert.equal(card.className,'dialogue');
+   assert(card.innerHTML.includes('<b>1</b>')&&card.innerHTML.includes('<svg'));
+   assert(card.letters.map(l=>l.textContent).join('').includes(k==='blade'?'machete':'tält'));
+   wait(14);assert(card.letters[3].style.visibility&&!card.letters.at(-1).style.visibility);
+   const mouths=[painted,snout,bill];
+   const jaw=o=>o===bill?o.rotation.x:o.material.map.offset.y;
+   const rest=mouths.map(jaw);
+   const changed=new Set();
+   for(let j=0;j<5;j++){
+     wait(1);
+     mouths.forEach((o,i)=>{if(Math.abs(jaw(o)-rest[i])>.001)changed.add(o);});
+   }
+   assert.equal(changed.size,1);
+   assert(changed.has(k==='blade'?painted:mouths[plan.homes.length]));
+   y.shortcut('e');assert(y.morning.talking&&card.letters.at(-1).style.visibility);
+   wait(15);
+   assert(mouths.every(o=>Math.abs(jaw(o))<.001));
+   y.shortcut('e');wait(18);
+   assert(y.finishing&&Math.abs(pip.rotation.y)<.01&&limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
+   if(k==='tent'){
+     assert.equal(bundles().length,1);
+     assert(bundles()[0].position.y>2 && bundles()[0].position.x===0);
+     assert.equal(bundles()[0].userData.colour,2*plan.homes.length);
+   }else assert(!bundles().length);
+   wait(24);assert.equal(y.morning.active,k);
+   if(k==='tent'){
+     const hand=pb.getObjectByName('Hand.L');
+     pb.updateWorldMatrix(true,true);
+     const grip=hand.localToWorld(new T.Vector3(-.054,-.056,.003));
+     assert(grip.distanceTo(bundles()[0].getWorldPosition(new T.Vector3()))<.001,'roll handle missed palm');
+   }
+ }
+ function pitch(i){
+   const [x,z]=plan.sites[i];
+   y.shortcut('q');y.shortcut('e');
+   viewAt(x,z+2.36);
+   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
+   const mask=m.world.yard.wild.image.data,prior=mask.slice();
+   const centre=4*((z+48)*4*384+(x+48)*4);
+   assert.equal(bundles()[0].userData.colour,i*2);
+   y.morning.swap.onclick();wait(1);
+   assert.equal(bundles()[0].userData.colour,i*2+1);
+   y.morning.swap.onclick();wait(1);
+   assert.deepEqual(mask,prior,'preview must not clear grass');
+   tap();
+   assert(!bundles().length);
+   assert.equal(mask[centre+1],255,'even short turf clears on the first frame of setup');
+   assert.equal(plan.height(x,z),0);
+   wait(119);assert(y.morning.reviewing);
+   if(i===1){
+     y.shortcut('arrowleft');wait(5);assert(pb.userData.head.rotation.y<-.6);
+     y.shortcut('d');wait(5);assert(pb.userData.head.rotation.y>.6);
+     y.shortcut('w');y.shortcut('e');wait(8);assert.equal(plan.homes.length,1);
+     assert.deepEqual(mask,prior,'reject restores the original grass');
+     assert.equal(bundles()[0].userData.colour,2);
+     y.shortcut('t');tap();wait(119);
+   }
+   y.shortcut('a');y.shortcut('arrowright');y.shortcut('e');wait(9);
+   assert.equal(plan.homes.length,i+1);
+   assert.equal(plan.homes[i].colour,i*2);
+   assert.equal(mask[centre+1],255);
+   assert(!bundles().length);
+   const models=lab.scene.children.filter(g=>g.name==='Pitched tent');
+   assert.equal(models.length,i+1);assert(models.every(g=>g.scale.x===1.5));
+   for(const [j,g] of models.entries()){
+     assert.deepEqual([g.position.x,g.position.z],plan.homes[j].pos);
+     let surfaces=0;
+     g.traverseVisible(mesh=>{
+       if(!mesh.isMesh)return;
+       const shader={...T.ShaderLib[mesh.material.isMeshLambertMaterial?'lambert':'standard'],uniforms:{}};
+       mesh.material.onBeforeCompile(shader,renderer);
+       for(const source of [shader.vertexShader,shader.fragmentShader])
+         assert.equal(source.split('uniform vec4 uSight;').length-1,1,'camera cutaway applied more than once to tent '+(j+1));
+       surfaces++;
+     });
+     assert(surfaces>1,'tent must have visible canvas and frame');
+   }
+ }
+ y.morning.chart.onclick();assert(y.morning.chart.innerHTML.includes('328 240'));y.dismissMap();
+ receive('tent');assert(y.morning.drops.every(d=>!d.g.visible));
+ pitch(0);assert.equal(y.morning.job,'report');
+ viewAt(0,8.2);receive('blade');
+ for(const kind of ['wood','stone']){
+   const d=y.morning.drops.find(d=>d.kind===kind);
+   assert(!d.g.visible);
+   viewAt(d.pos[0],d.pos[1]+.89);pip.rotation.y=Math.PI;
+   tap();
+   const blade=pb.getObjectByName('Camp machete'),hand=pb.getObjectByName('Hand.L');
+   let samples=0;
+   for(let j=0;j<19;j++){
+     wait(1);
+     if(j===8){
+       // Facing north means local -X is world east. The leading tufts
+       // should already be short while the far side still hides its loot.
+       const [x,z]=d.pos;
+       assert(plan.height(x+.68,z)<.2 && plan.height(x-.68,z)>.8,'cut must travel with the stroke');
+       assert(!d.g.visible,'centre pickup revealed before the edge arrived');
+     }
+     if(j===11)assert(d.g.visible,'pickup should appear before the backswing ends');
+     if(!blade.visible)continue;
+     pb.updateWorldMatrix(true,true);
+     const handle=blade.localToWorld(new T.Vector3(0,-.36,0));
+     const palm=hand.localToWorld(new T.Vector3(-.054,-.056,.003));
+     assert(handle.distanceTo(palm)<.001,'Pip grip slipped');
+     samples++;
+   }
+   assert(samples>=6 && d.g.visible&&plan.height(...d.pos)===0);
+   tap();wait(10);assert.equal(y.morning.bag[kind],1);assert(!y.building);
+ }
+ for(const [key,i] of [['west',1],['east',2]]){
+   assert.equal(y.morning.targets[0].kind,key);
+   const [x,z]=plan[key];viewAt(x,z+1.12);receive('tent');pitch(i);
+   if(i===1){viewAt(0,8.2);chat();}
+ }
+ assert.equal(y.morning.job,undefined);
+ assert.deepEqual(plan.homes.map(h=>h.owner),['pip','west','east']);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ for(const yaw of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+   const patch={edge:()=>-10,bank:()=>5,bare:()=>false,wood:[[0,0],[2,0]],stone:[]};
+   const mask=landingGrass(patch),version=mask.version;
+   const stroke=patch.beginSweep(0,0,yaw),x=.63*Math.cos(yaw),z=-.63*Math.sin(yaw);
+   stroke(.38,.54);
+   assert(patch.height(-x,-z)>.9);
+   stroke(.54,.54);
+   assert(patch.height(-x,-z)<.2 && patch.height(x,z)>.9);
+   stroke(.58,.54);
+   assert(patch.height(0,0)>.2 && patch.height(0,0)<.85);
+   assert.equal(mask.version,version);
+   assert(stroke(1,.54));
+   assert.equal(mask.version,version+1);
+   assert.equal(patch.height(x,z),0);
+   assert(patch.height(2,0)>.9);
+ }
+ console.log('Three tents and directional machete passed');
+}else{
+const near=flood(plan.spawn),far=flood(plan.landings[1]);
+for(const pos of [...plan.wood,...plan.stone,...plan.sites,...plan.fires,plan.landings[0],[6,30]])
+ assert(near(pos),'unreachable '+pos);
+assert(!near(plan.landings[1])&&!far(plan.spawn));
+assert(far([plan.chest[0],plan.chest[1]+1]));
+assert(!near([-14,0])&&far([-14,0]),'western shore belongs to the second region');
+assert.equal(y.morning.job,'hello');
+go(2,25.1);chat();
+assert.equal(y.morning.job,'pitch');
+assert(!y.morning.tentSlot.hidden);
+y.shortcut('q');assert(y.inventoryOpen);
+y.shortcut('q');assert(!y.inventoryOpen);
+y.shortcut('q');y.shortcut('e');lab.tick(.05);
+assert(y.morning.preview&&y.morning.confirmTent.disabled);
+y.morning.confirmTent.onclick();assert(!y.building&&!y.morning.camp);
+y.morning.cancelTent.onclick();lab.tick(.05);
+assert(!y.morning.preview&&!y.morning.camp);
+travelTime=0;
+go(7,24);go(7,18);go(10,16.1);
+if(!other){chat();assert(y.morning.accepted);}
+function north(){go(5,12);go(5,7);go(8,3);go(6,-2);}
+north();
+if(other){
+ y.morning.backpack.onclick();lab.tick(.05);
+ assert(y.morning.pockets&&!y.morning.pack.slots[0].hidden&&y.morning.pack.slots[1].hidden);
+ y.morning.pack.slots[0].onclick();y.morning.swap.onclick();
+}else y.morning.tentSlot.onclick();
+lab.tick(.05);
+const initial=y.morning.candidate.pos;
+let [tx,tz]=other&&choice===1?[9,-6]:plan.sites[choice];
+go(tx,tz+1.6);
+assert(y.morning.preview&&y.morning.candidate.pos!==initial);
+const ghost=lab.scene.getObjectByName('Tent placement');
+const canopy=ghost.children.find(g=>g.visible&&g.name==='Tent canopy');
+const origin=canopy.getWorldPosition(new T.Vector3());
+assert(Math.hypot(origin.x-tx,origin.z-tz)<.01,'preview must match placement');
+canopy.traverse(o=>{if(o.isMesh)assert(o.material.transparent&&o.material.opacity<1);});
+assert(y.morning.candidate.valid,'bad site '+JSON.stringify(y.morning.candidate));
+y.morning.chart.onclick();lab.tick(.05);
+assert(y.morning.confirmTent.hidden);
+assert(y.dismissMap());lab.tick(.05);
+assert(y.morning.preview&&!y.morning.confirmTent.hidden);
+console.log('Run to camp',plan.opening,choice,travelTime);
+assert(travelTime>=10&&travelTime<=16);
+// Try the actual linden by the fork, reject it, then pitch again.
+const tentTree=grove.find(t=>t.x===8&&t.z===-9);
+viewAt(8.5,-7.4);
+assert(y.morning.candidate.valid&&tentTree.tentPreview,'tent may replace a tree');
+y.morning.confirmTent.onclick();
+assert(!tentTree.g.visible&&y.building);
+for(let j=0;j<120;j++)lab.tick(.05);
+assert(y.morning.reviewing&&y.finishing&&!y.building&&!y.morning.camp);
+assert(!y.morning.keepTent.hidden&&!y.morning.packTent.hidden);
+tap();assert(y.morning.reviewing&&y.morning.job==='pitch');
+y.morning.keepTent.onpointerenter();
+for(let j=0;j<6;j++)lab.tick(.05);
+assert(pb.userData.head.rotation.y>.6);
+y.morning.packTent.onclick();
+for(let j=0;j<4;j++)lab.tick(.05);
+assert(y.morning.reviewing&&pb.userData.head.rotation.y<-.6);
+for(let j=0;j<4;j++)lab.tick(.05);
+assert(tentTree.g.visible&&m.trees.includes(tentTree)&&!tentTree.tentPreview);
+assert(!y.morning.camp&&!y.morning.tentSlot.hidden&&!lab.scene.getObjectByName('Pitched tent'));
+y.morning.tentSlot.onclick();
+if(other){tx=8.5;tz=-9;}
+viewAt(tx,tz+1.6);
+assert.equal(tentTree.tentPreview,other);
+y.morning.confirmTent.onclick();
+assert(y.building&&!y.morning.preview);
+for(let j=0;j<120;j++)lab.tick(.05);
+assert(y.morning.reviewing&&y.morning.job==='pitch');
+y.morning.keepTent.onclick();for(let j=0;j<8;j++)lab.tick(.05);
+assert.equal(m.trees.includes(tentTree),!other);
+assert.equal(tentTree.g.visible,!other);
+assert(!y.morning.reviewing&&y.morning.keepTent.hidden);
+assert.equal(y.morning.job,'light');
+assert.equal(y.morning.camp.colour,Number(other));
+const tent=lab.scene.getObjectByName('Pitched tent');
+assert(tent);
+const afterBuild=p.clone();
+assert(viewAt(tx,tz-1.3)>normal+.15,'lift behind the pitched tent');
+tent.position.x+=3;
+assert(Math.abs(viewAt(tx,tz-1.3)-normal)<.01,'old tent position must clear');
+assert(viewAt(tx+3,tz-1.3)>normal+.15,'camera follows the moved model');
+tent.visible=false;
+assert(Math.abs(viewAt(tx+3,tz-1.3)-normal)<.01,'hidden tent must not lift camera');
+tent.visible=true;tent.position.x=tx;
+viewAt(afterBuild.x,afterBuild.z);
+workAt(plan.stone[2]);workAt(plan.stone[1]);
+workAt(y.morning.camp.fire,1.13);
+assert.equal(y.morning.job,'trade');
+go(8,-10);go(8,-13);go(...plan.landings[0]);tap();
+assert(!y.vaulting&&p.z>-14,'crossing must stay locked without the pole');
+go(8,-13);go(7,-8);
+for(const i of [3,4,2])workAt(plan.wood[i]);
+assert.equal(y.morning.bag.wood,3);
+go(10,16.1);chat();
+assert(y.morning.accepted&&y.morning.job==='trade');
+workAt(plan.wood[1]);go(7,24);workAt(plan.wood[0]);
+assert.equal(y.morning.bag.wood,5);
+go(7,24);go(7,18);go(10,16.1);chat();
+for(let j=0;j<55;j++)lab.tick(.05);
+assert.equal(y.morning.job,'fell');
+north();workAt(plan.gate,1.13);
+function vaultTo(i){
+ go(...plan.landings[1-i]);tap();assert(y.vaulting);
+ for(let j=0;j<30;j++)lab.tick(.05);
+ assert(Math.hypot(p.x-plan.landings[i][0],p.z-plan.landings[i][1])<.1,'vault '+p.toArray());
+}
+vaultTo(1);workAt(plan.chest,1.13);
+assert(y.morning.pockets&&y.morning.pack.slots[0].hidden);
+for(const i of [1,2,3,4,5])assert(!y.morning.pack.slots[i].hidden);
+const packStart=p.clone();
+for(const [key,slot] of [['arrowright',3],['s',9],['arrowleft',8],['w',2],['a',1],['arrowdown',7],['arrowup',1],['d',2],['d',3]]){
+ y.shortcut(key);lab.tick(.05);assert.equal(y.morning.pack.cursor,slot);
+}
+assert(p.distanceTo(packStart)<.001);
+y.shortcut('e');assert(!y.inventoryOpen&&!y.building);
+const plot=y.morning.bed.pos;
+assert(m.distance(...plot)>.9&&!m.wall(...plot),'keep the patch off the trail');
+assert.equal(y.morning.active,'pick');
+y.shortcut('4');assert.equal(y.morning.active,null);
+y.shortcut('4');assert.equal(y.morning.active,'pick');
+workAt(plot,1.12);
+assert.equal(y.morning.bed.tool,'shovel');
+tap();assert(y.morning.pockets&&!y.building);
+y.shortcut('5');workAt(plot,1.12);
+assert.equal(y.morning.bed.tool,'can');
+y.shortcut('6');workAt(plot,1.12);
+assert(!y.morning.bed.tool&&y.morning.job==='home');
+go(...plan.landings[1]);tap();assert(y.morning.pockets&&!y.vaulting);
+y.morning.pack.slots[2].onclick();
+vaultTo(0);go(...plan.gate);workAt(y.morning.camp.pos,1.13);
+assert.equal(y.morning.job,undefined);
+assert.deepEqual(y.morning.camp.pos,[tx,tz]);
+assert.equal(y.morning.hits,3);
+assert.equal(y.morning.bag.wood+y.morning.bag.stone,0);
+assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+console.log('First morning passed');
+}
+` : fit && process.argv[6]==='tool' ? `
 const lab=window.__farmTest.terrain,y=lab.yard;
 lab.tick(.02);
 const n=y.current,kind=n.kind==='grass'?'sickle':n.tool;
@@ -2521,7 +3144,7 @@ new Function(
   ...Object.keys(C),
   'assert',
   'requestedLevel',
-  (fit?src.replace("rowanPreview('hazel');","terrainLab({resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
+  (fit?src.replace("rowanPreview('hazel');","terrainLab({neighbours:location.search.includes('opening=landing')?{west:neighbourGLB(rabbitBytes,'Rabbit').actor,east:neighbourGLB(duckBytes,'Duck').actor}:null,outfit:location.search.includes('opening=landing')?pipOutfit(outfitBytes):null,mayor:location.search.includes('opening=landing')?neighbourGLB(mayorBytes,'Mayor').actor:null,resources:location.search.includes('grove=1')?rowanGeometry(groveBytes,false,null,true):null,parts:rowanGeometry(hazelBytes,true,gfxLow?null:hazelTile),bakery:rowanGeometry(shopBytes,true,gfxLow?null:hazelTile)});"):src).replace(end, () => test + '})();'),
 )(...Object.values(C), assert, level);
 
 // Optional offline Blender fixture from the real, level first village plot.

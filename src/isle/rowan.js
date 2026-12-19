@@ -1,22 +1,26 @@
 // Only the opt-in lab fetches this file. This reads the house meshes, garden and resource study
 // from tools/rowan.py, not arbitrary glTF scenes or third-party assets.
-function rowanGeometry(buffer,forest=false,relief=null,grove=false){
+function islandBinaryMesh(buffer,label){
   const view=new DataView(buffer);
   const u32=i=>view.getUint32(i,true);
-  const check=ok=>{if(!ok) throw Error('Invalid Rowan GLB');};
+  const check=ok=>{if(!ok) throw Error('Invalid '+label+' GLB');};
   check(u32(0)===0x46546c67 && u32(4)===2 && u32(8)===buffer.byteLength && u32(16)===0x4e4f534a);
   const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,u32(12))));
   const start=28+u32(12);
   check(u32(start-4)===0x004e4942 && start+u32(start-8)===buffer.byteLength);
   function read(id,type,component,width){
     const a=doc.accessors[id],v=doc.bufferViews[a.bufferView];
-    const ArrayType=component===5123?Uint16Array:Float32Array;
+    const ArrayType=component===5121?Uint8Array:component===5123?Uint16Array:Float32Array;
     check(a.type===type && a.componentType===component && !a.sparse && !v.byteStride && v.buffer===0);
     const offset=a.byteOffset||0;
     check(offset+width*a.count*ArrayType.BYTES_PER_ELEMENT<=v.byteLength);
     // Copy to independent buffers so the downloaded file can be released.
     return new ArrayType(buffer,start+(v.byteOffset||0)+offset,a.count*width).slice();
   }
+  return {doc,start,check,read};
+}
+function rowanGeometry(buffer,forest=false,relief=null,grove=false){
+  const {doc,check,read}=islandBinaryMesh(buffer,'Rowan');
   const parts={forest,relief,shutters:{}},names=grove?['','B','C'].flatMap(s=>['oak','fir','outcrop','bramble'].map(k=>k+s)):['fixed','distant','panes','cap','leaf'];
   for(const node of doc.nodes){
     const garden=forest && ['garden','blooms','bedSnow'].includes(node.name);
@@ -241,17 +245,25 @@ async function rowanPreview(model){
     const query=new URLSearchParams(location.search);
     const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
       villagePlan(query)?.study);
-    const [data,relief,shop,resources]=await Promise.all([
+    const landing=bakery && query.get('opening')==='landing';
+    const scout=species=>landing && query.get('neighbours')!=='classic'
+      ?binary(species.toLowerCase()+'.glb').then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
+    const [data,relief,shop,resources,mayor,outfit,rabbit,duck]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
         return new Uint8Array(buffer);
       }).catch(error=>{console.warn(error);return null;}):null,
       bakery?binary('bakehouse.glb'):null,
-      bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null
+      bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null,
+      landing && query.get('mayor')!=='classic'
+        ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
+      landing && query.get('outfit')!=='classic'
+        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
+      scout('Rabbit'),scout('Duck')
     ]);
     const loaded=performance.now();
-    asset={resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
+    asset={neighbours:{west:rabbit,east:duck},outfit,mayor,resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');

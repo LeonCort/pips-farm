@@ -23,7 +23,7 @@ function terrainSight(scene,field){
       `);
       sh.fragmentShader=header+sh.fragmentShader.replace('#include <clipping_planes_fragment>',`
         #include <clipping_planes_fragment>
-        float cutDist=min(vBlock.x-.56-.48*abs(vBlock.z),vBlock.y-.29-.23*vBlock.x);
+        float cutDist=${field?'min(vBlock.x-.56-.48*abs(vBlock.z),vBlock.y-.29-.23*vBlock.x)':'min(vBlock.x+.12,vBlock.y-.08)'};
         if(uSight.w>0. && cutDist>0.) discard;
       `).replace('#include <dithering_fragment>',`
         #include <dithering_fragment>
@@ -43,7 +43,7 @@ function terrainSight(scene,field){
     if(!o.isMesh) return;
     o.material=Array.isArray(o.material)?o.material.map(attach):attach(o.material);
   }
-  scene.traverse(include);
+  if(field)scene.traverse(include);
 
   const crop=new T.PerspectiveCamera(),centre=new T.Vector3(),size=new T.Vector2();
   const windowNdc=new T.Vector4(),mix={value:0};
@@ -108,12 +108,12 @@ function terrainSight(scene,field){
     if(blocked(p,eye,.85)) return 1;
     return blocked(p,eye,.21) ? .55 : 0;
   }
-  function update(p,dx,dz,enabled,dt){
+  function update(p,dx,dz,enabled,dt,blockedView){
     origin.value.set(p.x,p.y,p.z,0);
     axis.value.set(dx,dz);
     if(!enabled){mix.value=0;return;}
     // Only reveal what the raised camera still cannot see.
-    const amount=obstruction(p,cam.position) ? .96 : 0;
+    const amount=(blockedView ?? obstruction(p,cam.position)) ? .96 : 0;
     mix.value+=(amount-mix.value)*(reduced?1:1-Math.exp(-dt*(amount>mix.value?24:11)));
     if(mix.value<.003 && amount===0) mix.value=0;
   }
@@ -122,7 +122,8 @@ function terrainSight(scene,field){
     if(!mix.value) return;
     const o=origin.value;
     centre.set(o.x,o.y+.66,o.z).project(cam);
-    const w=1.18/cam.aspect,h=.84;
+    // A ridge hides a trail. A roof only needs a small opening around Pip.
+    const width=field?1.18:.25,w=width/cam.aspect,h=field?.84:.29;
     windowNdc.set(centre.x,centre.y,w,h);
     // Crop projection only. Never change the walking camera or its lens.
     crop.position.copy(cam.position);crop.quaternion.copy(cam.quaternion);
@@ -132,9 +133,10 @@ function terrainSight(scene,field){
     if(!target){
       renderer.getDrawingBufferSize(size);
       const n=Math.min(gfxLow?384:gfxLv===2?1024:768,Math.max(256,size.y||512));
-      target=new T.WebGLRenderTarget(Math.ceil(n*1.18),Math.ceil(n*h));
+      target=new T.WebGLRenderTarget(Math.ceil(n*width),Math.ceil(n*h));
       texture.value=target.texture;
     }
+    const destination=renderer.getRenderTarget();
     const bg=scene.background,alpha=renderer.getClearAlpha(),auto=renderer.autoClear;
     const shadows=renderer.shadowMap.autoUpdate;
     try{
@@ -142,22 +144,91 @@ function terrainSight(scene,field){
       scene.background=null;renderer.setClearAlpha(0);
       renderer.setRenderTarget(target);o.w=1;
       renderer.render(scene,crop);
-      renderer.setRenderTarget(null);renderer.autoClear=false;
+      renderer.setRenderTarget(destination);renderer.autoClear=false;
       renderer.render(overlay,screen);
     }finally{
       o.w=0;scene.background=bg;renderer.setClearAlpha(alpha);
       renderer.autoClear=auto;renderer.shadowMap.autoUpdate=shadows;
-      renderer.setRenderTarget(null);
+      renderer.setRenderTarget(destination);
     }
   }
   // Match the composited view when selecting ground through a ridge.
   function obscures(v){
     const o=origin.value,a=axis.value,d=(v.x-o.x)*a.x+(v.z-o.z)*a.y;
     const side=Math.abs((v.z-o.z)*a.x-(v.x-o.x)*a.y);
-    if(!mix.value || d<=.56+.48*side || v.y-o.y<=.29+.23*d) return false;
+    if(!mix.value || (field ? d<=.56+.48*side || v.y-o.y<=.29+.23*d : d<=-.12 || v.y-o.y<=.08)) return false;
     centre.copy(v).project(cam);
     const x=(centre.x-windowNdc.x)/windowNdc.z,y=(centre.y-windowNdc.y)/windowNdc.w;
     return mix.value*(1-smooth(.12,.98,.65*(x*x+y*y)+.35*(x**4+y**4)))>.5;
   }
   return {include,cliff,obstruction,update,obscures,weather,draw,mix};
+}
+// North-facing walking camera. Bake the roof surface once, independently of
+// lighting, collision circles and LOD changes. Translation stays live.
+function buildingView(scene){
+  const reveal=terrainSight(scene,null),buildings=[],step=.125;
+  function profile(root,shape){
+    root.updateWorldMatrix(true,true);
+    const origin=root.position,columns=new Map(),a=new T.Vector3(),b=new T.Vector3();
+    function edge(i,j,pos,matrix){
+      a.fromBufferAttribute(pos,i).applyMatrix4(matrix).sub(origin);
+      b.fromBufferAttribute(pos,j).applyMatrix4(matrix).sub(origin);
+      const n=Math.max(1,Math.ceil(Math.max(Math.abs(a.x-b.x),Math.abs(a.z-b.z))/step));
+      for(let k=0;k<=n;k++){
+        const t=k/n,x=Math.round((a.x+(b.x-a.x)*t)/step),z=Math.round((a.z+(b.z-a.z)*t)/step);
+        const y=a.y+(b.y-a.y)*t;
+        if(!columns.has(x))columns.set(x,new Map());
+        const row=columns.get(x);
+        if(!row.has(z)||row.get(z)<y)row.set(z,y);
+      }
+    }
+    // A triangle's steepest sightline at a given X lies on an edge.
+    shape.traverse(o=>{
+      if(!o.isMesh)return;
+      const {index,attributes}=o.geometry,pos=attributes.position;
+      for(let i=0;i<(index||pos).count;i+=3){
+        const u=index?index.getX(i):i,v=index?index.getX(i+1):i+1,w=index?index.getX(i+2):i+2;
+        edge(u,v,pos,o.matrixWorld);edge(v,w,pos,o.matrixWorld);edge(w,u,pos,o.matrixWorld);
+      }
+    });
+    return columns;
+  }
+  function add(root,shape=root){
+    root.traverse(reveal.include);
+    buildings.push({root,shape,columns:profile(root,shape),rotation:root.quaternion.clone(),scale:root.scale.clone()});
+  }
+  // Sample a narrow band around Pip. The extra shoulder margin eases the
+  // camera in at corners, without lifting anywhere along a clear side wall.
+  function lift(p,eye,pitch,margin=.32){
+    const far=eye.z-p.z;
+    if(far<=0)return 0;
+    const drift=(eye.x-p.x)/far,base=p.y+.32,slope=(eye.y-base)/far;
+    let need=0;
+    for(const entry of buildings){
+      const {root,shape,rotation,scale}=entry;
+      if(!root.visible||root.parent!==scene)continue;
+      if(!rotation.equals(root.quaternion)||!scale.equals(root.scale)){
+        entry.columns=profile(root,shape);rotation.copy(root.quaternion);scale.copy(root.scale);
+      }
+      const dx=p.x-root.position.x,dz=root.position.z-p.z;
+      const end=eye.x-root.position.x;
+      for(let i=Math.ceil((Math.min(dx,end)-margin)/step);i*step<=Math.max(dx,end)+margin;i++){
+        const row=entry.columns.get(i);
+        if(!row)continue;
+        for(const [z,y] of row){
+          const d=dz+z*step;
+          if(d<=.03||d>=far)continue;
+          const h=root.position.y+y-base;
+          if(h<=slope*d)continue;
+          const side=Math.abs(i*step-dx-drift*d);
+          if(side>=margin)continue;
+          // Stop at 72 degrees. Use the cutaway for overhanging eaves.
+          const angle=Math.min(1.26,Math.atan2(h+.32,d));
+          need=Math.max(need,(angle-pitch)*(1-smooth(.16,margin,side)));
+        }
+      }
+    }
+    return need;
+  }
+  return {add,lift,reveal};
 }

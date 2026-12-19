@@ -34,7 +34,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -193,4 +193,209 @@ body.atHome .brookBedtime{display:block;pointer-events:auto;touch-action:none}
 @media(prefers-reduced-motion:no-preference){
   .brookCourier.packed{animation:packNudge .55s ease-in-out 2}
   @keyframes packNudge{50%{transform:translateY(-5px)}}
+}
+
+/* Only the nearby action and the current speaker occupy the morning HUD. */
+body.yardMode #terrainControls.morningBar button:not(.yardAction),
+body.yardMode #terrainControls.morningBar button[hidden]{display:none!important}
+body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;background:radial-gradient(circle,#fff1bc 58%,transparent 60%),conic-gradient(#47977d var(--done),#ffc954 0)}
+.brookUI.morning button{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;border:2px solid #fff9db;border-radius:22px;background:#fff2cf;padding:7px 12px;box-shadow:var(--edge);font-size:19px}
+.brookUI.morning button:after{content:'';position:absolute;left:calc(50% - 6px);bottom:-7px;width:12px;height:12px;background:#fff2cf;transform:rotate(45deg)}
+.brookUI.morning .request{position:absolute;left:16px;top:calc(16px + env(safe-area-inset-top));padding:8px 14px;border-radius:22px;background:#fff2cfed;box-shadow:var(--edge);font-size:18px}
+.brookUI.morning svg{vertical-align:middle;max-width:70vw}
+.brookUI.morning button.trailMap{top:calc(16px + env(safe-area-inset-top));right:16px;transform:none;padding:9px;font-size:23px}
+.brookUI.morning button.trailMap:after{display:none}
+.brookUI.morning button.trailMap.expanded{top:50%;right:50%;transform:translate(50%,-50%);z-index:2}
+
+/* A single ready item beside the map. The rest of the bag opens on demand. */
+.brookUI.morning button:not(.speech):after{display:none}
+.brookUI.morning :is(button.pack,button.tentSlot,button.fabric,button.readyTool){
+  top:calc(16px + env(safe-area-inset-top));right:74px;transform:none;
+  padding:0;width:48px;height:48px;font-size:23px;border-radius:20px
+}
+.brookUI.morning button.tentSlot{right:132px;background:#ffe69d}
+.brookUI.morning button.fabric{right:74px;background:#fff2cf}
+.brookUI.morning button.readyTool{right:132px;background:#a5e5ce}
+.brookUI.morning button.readyTool svg,.morningBar .yardAction svg{width:37px;height:37px}
+.brookUI.morning .pocketShade{
+  pointer-events:auto;position:absolute;inset:0;z-index:5;background:linear-gradient(#1b383b48,#1b383b0d);
+  display:flex;align-items:flex-start;justify-content:center;padding-top:max(env(safe-area-inset-top),8vh)
+}
+.brookUI.morning .pocketPanel{
+  --cell:min(12.5vw,81px,max(48px,14vh));position:relative;padding:calc(.54 * var(--cell)) calc(.64 * var(--cell));
+  filter:drop-shadow(0 5px 0 #e7c592) drop-shadow(0 10px 12px #452d2338)
+}
+.brookUI.morning .pocketPaper{position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+.brookUI.morning .pocketGrid{--cols:6;display:grid;grid-template-columns:repeat(var(--cols),var(--cell));position:relative;outline:none}
+.brookUI.morning .pocketCell{height:var(--cell);position:relative;display:grid;place-items:center}
+.brookUI.morning .pocketCell.pocketCursor:after{
+  content:'';position:absolute;inset:0;pointer-events:none;border:3px solid #197a70;border-radius:50%
+}
+.brookUI.morning .pocketCell:before{content:'';width:38%;aspect-ratio:1;border-radius:50%;background:#e8dfc7;box-shadow:inset 0 2px 2px #91684d13}
+.brookUI.morning .pocketCell:is(:nth-child(6n+1),:nth-child(6n)){transform:translateY(9%)}
+.brookUI.morning .pocketCell:is(:nth-child(6n+3),:nth-child(6n+4)){transform:translateY(-5%)}
+.brookUI.morning button.pocketItem{
+  display:grid;place-items:center;transform:none;width:91%;height:91%;background:#fff0c8;
+  box-shadow:none;border:0;border-radius:50%;padding:0;opacity:1
+}
+.brookUI.morning .pocketItem svg{width:77%;height:77%;filter:drop-shadow(0 2px 0 #7346282b)}
+.brookUI.morning .pocketItem:disabled{background:transparent;cursor:default}
+.brookUI.morning .pocketItem b{
+  position:absolute;bottom:1%;right:0;background:#755037;color:white;padding:2px 6px;border-radius:16px;
+  font:800 16px/1.1 system-ui
+}
+.brookUI.morning .pocketItem[aria-pressed=true]{background:#55c7b5;box-shadow:0 3px #259282}
+.brookUI.morning .pocketItem.pocketHint{background:#ffdf7b;outline:3px dashed #b87625}
+.brookUI.morning .pocketItem:is(:focus-visible,:hover):enabled{outline:3px solid #197a70;background:#97ebce}
+.brookUI.morning button.pocketClose{
+  top:12%;right:1%;transform:translateY(-50%);background:#267f77;color:#fff9dd;
+  display:grid;place-items:center;width:44px;height:44px;padding:0;border:3px solid #fff9dd;box-shadow:none
+}
+@media(max-width:540px) and (orientation:portrait){
+  .brookUI.morning .pocketPanel{--cell:min(17.5vw,10.6vh)}
+  .brookUI.morning .pocketGrid{--cols:4}
+  .brookUI.morning .pocketGrid .pocketCell:nth-child(n){transform:none}
+  .brookUI.morning .pocketGrid .pocketCell:is(:nth-child(4n+1),:nth-child(4n)){transform:translateY(7%)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .brookUI.morning .pocketPanel{animation:pipThink .19s ease-out}
+  .brookUI.morning .pocketItem:enabled:hover svg{transform:rotate(-6deg) scale(1.09)}
+}
+.brookUI.morning button.pitchChoice{
+  top:auto;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  width:74px;height:74px;border-radius:50%;border:4px solid #fff9db;
+  font:900 38px/1 system-ui;color:#fff;box-shadow:0 4px #624229,0 7px 14px #35211642
+}
+.brookUI.morning button.cancel{left:calc(50% - 56px);background:#d54b3e}
+.brookUI.morning button.accept{left:calc(50% + 56px);background:#26895c}
+.brookUI.morning button.accept:disabled{background:#948c7e;color:#e3ddcf;cursor:default}
+
+/* Projected thought clouds. Keep the hit area still when the cloud lifts. */
+.brookUI.morning button.thought{
+  display:grid;place-items:center;isolation:isolate;padding:0;border:0;background:none;box-shadow:none;
+  width:102px;height:76px;transform:translate(-50%,-50%);font-size:35px;line-height:1;
+  -webkit-tap-highlight-color:transparent;overflow:visible
+}
+.brookUI.morning .puff{
+  position:absolute;inset:0;width:100%;height:100%;fill:#fffdf3;stroke:#fff8df;stroke-width:2;
+  filter:drop-shadow(0 3px 0 #e7d6ac) drop-shadow(0 4px 5px #4e391c42)
+}
+.brookUI.morning .thought span{position:relative;display:flex;gap:4px;padding-top:2px}
+.brookUI.morning button.thought:before,
+.brookUI.morning button.thought:after{
+  content:'';display:block;position:absolute;pointer-events:none;border-radius:50%;
+  background:#fffdf3;box-shadow:0 2px #e7d6ac,0 3px 4px #4e391c30;
+  width:16px;height:14px;left:calc(50% + var(--dx)*.45);top:calc(50% + var(--dy)*.44);transform:translate(-50%,-50%)
+}
+.brookUI.morning button.thought:after{
+  width:9px;height:9px;left:calc(50% + var(--dx)*.62);top:calc(50% + var(--dy)*.64)
+}
+.brookUI.morning .thought.watch :is(.puff,span){transform:translateY(-4px) scale(1.09)}
+@media(prefers-reduced-motion:no-preference){
+  .brookUI.morning .thought :is(.puff,span){transition:transform .16s ease-out,stroke .14s}
+  .brookUI.morning .thought{animation:pipThink .24s ease-out}
+  @keyframes pipThink{from{opacity:0;scale:.87}to{opacity:1;scale:1}}
+}
+.brookUI.morning .landingPrize{
+  position:absolute;transform:translate(-50%,-50%);width:80px;height:80px;display:grid;place-items:center;
+  border-radius:50%;background:radial-gradient(#fffde6 30%,#ffec92 68%,#ffde5800 71%);
+  box-shadow:0 0 25px #ffda458c;pointer-events:none
+}
+.brookUI.morning .landingPrize svg{width:62px;height:62px;filter:drop-shadow(0 3px 1px #76472740)}
+@media(prefers-reduced-motion:no-preference){
+  .landingPrize{animation:pipThink .26s ease-out}
+}
+.brookUI.morning button.landingGuide{
+  width:42px;height:42px;transform:translate(-50%,-50%);padding:0;background:#fff9db;
+}
+.brookUI.morning button.landingGuide:before{
+  content:'';position:absolute;left:calc(50% - 5px);top:calc(50% - 8px);
+  border-left:10px solid #ffbc4c;border-block:8px solid transparent;
+  transform:rotate(var(--direction)) translateX(26px);filter:drop-shadow(0 1px 1px #70432285);
+}
+.brookUI.morning button.speech.greet{padding:9px 18px;font-size:18px}
+.brookUI.morning button.dialogue{
+  left:50%;bottom:max(4vh,env(safe-area-inset-bottom));transform:translateX(-50%);
+  box-sizing:border-box;width:min(92vw,660px);white-space:normal;text-align:left;
+  background:#fff9df;border:0;border-radius:12% 10% 12% 9% / 30% 34% 26% 32%;
+  padding:1.15em 7% .8em;padding-inline:min(6vw,48px);
+  color:#533f30;font-size:clamp(18px,min(5vw,3.8vh),27px);line-height:1.32;
+  box-shadow:0 4px #dfcfa4,0 12px 24px #35211642
+}
+.brookUI.morning .speaker{
+  position:absolute;left:6%;top:-1.12em;transform:rotate(-4deg);padding:.26em 1.15em;
+  font-size:.86em;color:white;background:#16786c;border-radius:44px;box-shadow:0 2px #115748
+}
+.brookUI.morning .line{display:block;text-wrap:pretty}
+.brookUI.morning .task{
+  display:flex;align-items:center;gap:.6em;margin-top:.46em;padding-right:1em;
+  font-size:.88em;color:#136b5c;line-height:1.2
+}
+.brookUI.morning .task .item{
+  position:relative;display:grid;place-items:center;flex:none;
+  width:2.55em;height:2.55em;background:#ffe5a1;border-radius:50%;margin-right:.45em
+}
+.brookUI.morning .task svg,.brookUI.morning .request svg{width:2em;height:2em;vertical-align:middle}
+.brookUI.morning .task b{
+  position:absolute;right:-.55em;bottom:-.1em;background:#197a70;border-radius:1em;
+  padding:.07em .38em;color:white;font-size:.86em
+}
+.brookUI.morning .next{position:absolute;bottom:.42em;right:6%;color:#197a70;font-size:1.45em}
+.brookUI.morning .thought span{align-items:center;font-size:26px}
+.brookUI.morning .thought b{font-size:17px}
+.brookUI.morning .thought.watch .puff{
+  stroke:#197a70;stroke-width:3.5;fill:#55c7b5;filter:drop-shadow(0 3px #259282)
+}
+.brookUI.morning .thought.watch b{color:#143f36}
+@media(max-height:460px){
+  .brookUI.morning button.dialogue{bottom:max(9px,env(safe-area-inset-bottom));font-size:16px;padding-block:14px 9px}
+  .brookUI.morning .task{margin-top:4px}
+}
+.brookUI.morning .dialogue i{visibility:hidden;font-style:normal}
+.brookUI.morning .dialogue.writing .next{visibility:hidden}
+
+.brookUI.morning .dialogue .token{display:inline-flex;align-items:center;vertical-align:middle;white-space:nowrap;gap:.12em;padding:0 .22em;border-radius:1em;background:#ffe9a7;color:#226858}
+.brookUI.morning .dialogue .token svg{width:1.55em;height:1.55em}
+.brookUI.morning .request.daily{font-size:clamp(14px,2.1vw,17px);max-width:min(270px,100vw - 210px);padding:7px 10px;line-height:1.2}
+.brookUI.morning .daily small{display:block;margin:4px 0}
+.brookUI.morning .daily svg,.tentRoom svg{width:1.55em;height:1.55em;vertical-align:middle}
+.brookUI.morning .dayPack{--cell:min(12vw,76px,15vh)}
+@media(max-width:600px){.brookUI.morning .dayPack{--cell:min(17vw,64px,12vh)}}
+.tentRoom{position:fixed;inset:0;touch-action:none;z-index:90;text-align:center;color:#563c2b;font:bold 17px ui-rounded,system-ui,sans-serif}
+.tentRoom>div:last-child{position:absolute;bottom:max(6vh,env(safe-area-inset-bottom));width:100%}
+.tentRoom>div:first-child:not(:empty){position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#fff5da;padding:18px;border-radius:32px;display:grid;gap:8px;width:min(78vw,320px);max-height:70vh;overflow:auto;z-index:2;touch-action:pan-y}
+.tentRoom button{font:inherit;border:0;border-radius:26px;background:#ffe3a2;color:inherit;box-shadow:0 3px #a06239;padding:11px 16px;margin:4px;cursor:pointer}
+.tentRoom button:disabled{opacity:.52}
+.tentRoom button:enabled:is(:hover,:focus-visible){background:#89dec1}
+.brookUI.morning .daily b{color:#197a70;background:#ffdd79;border-radius:20px;padding:2px 6px}
+body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;color:#154e43;outline:4px solid #fff9dd}
+.tentRoom{font-family:Fredoka,system-ui,sans-serif}
+.tentRoom>div:last-child{bottom:max(12px,env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:4px;pointer-events:none}
+.tentRoom button{pointer-events:auto;font:600 clamp(15px,2.4vw,19px) Fredoka,system-ui}
+.tentRoom>div:first-child:not(:empty){width:min(84vw,508px);padding:22px;border-radius:32px;background:#fff8df;box-shadow:0 6px #dfba86,0 16px 42px #24172050;overflow-y:auto;gap:14px}
+.tentRoom strong{font:600 1.28em Fredoka,sans-serif}
+.tentRoom section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tentRoom section button{display:grid;place-items:center;gap:6px;margin:0;padding:14px 3px;border-radius:20px;background:#f3e5c4;box-shadow:0 3px #d4ae7c}
+.tentRoom section button>svg{width:clamp(46px,8vh,78px);height:auto;filter:drop-shadow(0 3px #68391228)}
+.tentRoom section small{border-radius:16px;background:#fff9de;padding:4px 11px;font-size:16px}
+.tentRoom .dialogue{background:transparent!important;box-shadow:none;padding:0;text-align:left;font-size:clamp(19px,3vw,25px);line-height:1.42}
+.tentRoom .dialogue .speaker{display:inline-block;background:#157c73;border-radius:30px;padding:4px 16px;color:white;font-size:.84em;margin-bottom:12px}
+.tentRoom .dialogue .line{display:block}
+.tentRoom .dialogue i{visibility:hidden;font-style:normal}
+.tentRoom .dialogue .token{display:inline-flex;align-items:center;gap:4px;background:#ffe69d;border-radius:24px;padding:0 6px;vertical-align:middle}
+.tentRoom .next{float:right;color:#16786c}
+.tentRoom .writing .next{visibility:hidden}
+@media(max-width:540px){.tentRoom button{margin:2px;padding:10px 11px}.tentRoom>div:first-child:not(:empty){padding:15px}}
+
+.tentRoom .campSelected{outline:3px solid #228d81;outline-offset:-3px}
+
+/* Keep the projecting walkway clear, including when workshop actions wrap. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom>div.sill:last-child{bottom:auto;top:max(8px,env(safe-area-inset-top));gap:0}
+  .tentRoom .sill button{padding-inline:10px}
+}
+@media(min-width:760px) and (orientation:landscape){
+  .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:2vw;box-sizing:border-box}
+  .tentRoom .sill button:last-child,.tentRoom .sill button:nth-child(4){margin-left:auto}
+  .tentRoom .sill button:nth-child(4)+button{margin-left:4px}
 }
