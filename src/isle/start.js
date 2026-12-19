@@ -21,7 +21,8 @@ function start(data) {
   let cap=60, level=2;
   try {
     const saved=+localStorage.getItem('pips-fps'), quality=GFX_NAMES.indexOf(localStorage.getItem('pips-gfx'));
-    if(FPS_OPTS.includes(saved)) cap=saved;
+    if(saved===120) cap=60;
+    else if(FPS_OPTS.includes(saved)) cap=saved;
     if(quality>=0) level=quality;
   } catch(e) {}
   const params=new URLSearchParams(location.search);

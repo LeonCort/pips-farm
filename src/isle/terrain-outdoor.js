@@ -152,10 +152,16 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
     return {row,card,change};
   });
   const balloon=el('div','outdoorShout',hud);balloon.hidden=true;
-  let shout=null,last='';
+  let shout=null,last='',bottom=null,width=0,height=0;
+  // Measure only on content or viewport changes. The observer also catches
+  // wrapping after late font loads and safe-area changes.
+  if(window.ResizeObserver)new ResizeObserver(()=>{bottom=null;}).observe(top);
+  function show(node,hidden){
+    if(node.hidden!==hidden){node.hidden=hidden;bottom=null;}
+  }
   function set(node,key,html,label){
     if(node.dataset.key===key)return;
-    node.dataset.key=key;node.innerHTML=html;
+    bottom=null;node.dataset.key=key;node.innerHTML=html;
     if(label)node.setAttribute('aria-label',label);
   }
   function say(text){
@@ -164,14 +170,14 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
     voice.textContent=voice.textContent===text?text+' ':text;
   }
   function status(hidden,scene,tip,bag){
-    top.hidden=hidden;
+    show(top,!!hidden);
     if(hidden)return;
     const earned=wallet.flash>0?wallet.paid:0;
     set(strip,[wallet.day,wallet.coins,earned].join(),
       pack.icons.sun+wallet.day+'<i></i>'+pack.icons.coin+wallet.coins+(earned?'<span class="earned">+'+earned+'</span>':''),
       'Dag '+wallet.day+'. '+wallet.coins+' mynt.'+(earned?' Du fick '+earned+' mynt.':''));
     const key=scene.join();
-    lead.hidden=!tip;
+    show(lead,!tip);
     if(tip){
       set(lead,key+tip,outdoorScene(scene,art)+'<span class="leadText">'+tip+'</span>',tip);
       if(last!==tip){say(tip);last=tip;}
@@ -179,7 +185,7 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
     rows.forEach(({row,card,change},slot)=>{
       const o=wallet.lesson>=4?tale.state.offers[slot]:null;
       // A thank-you needs the room on a narrow screen.
-      row.hidden=!o||!!shout&&innerWidth<600;
+      show(row,!o||!!shout&&innerWidth<600);
       if(!o)return;
       const have=o.done?o.count:Math.min(o.count,o.slot?o.progress:bag[o.kind]||0),ready=tale.offerReady(o),pinned=tale.state.pin===slot&&!o.done;
       set(card,[o.kind,o.actor,have,ready,o.done,pinned].join(),
@@ -189,7 +195,7 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
       card.className=ready?'favour ready':'favour';
       card.disabled=o.done;
       card.setAttribute('aria-pressed',String(pinned));
-      change.hidden=!pinned||ready;
+      show(change,!pinned||ready);
     });
   }
   return {status,say,art,shout(actor,line,scene){
@@ -201,8 +207,13 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
     balloon.hidden=hidden||!shout;
     if(balloon.hidden)return;
     // Keep a cheer from a distant friend at the edge of the view.
-    const [x,y]=head(shout.actor),w=balloon.offsetWidth/2+10;
+    const [x,y]=head(shout.actor),w=balloon.offsetWidth/2+10,h=balloon.offsetHeight;
     balloon.style.left=clamp(x,w,Math.max(w,innerWidth-w))+'px';
-    balloon.style.top=clamp(y,balloon.offsetHeight+84,innerHeight-120)+'px';
-  },get bottom(){return top.offsetTop+top.offsetHeight;},get shouting(){return shout?.actor;}};
+    balloon.style.top=clamp(y,h+84,innerHeight-120)+'px';
+  },get bottom(){
+    if(bottom===null||width!==innerWidth||height!==innerHeight){
+      width=innerWidth;height=innerHeight;bottom=top.offsetTop+top.offsetHeight;
+    }
+    return bottom;
+  },get shouting(){return shout?.actor;}};
 }

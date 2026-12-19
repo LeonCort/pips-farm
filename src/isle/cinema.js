@@ -42,6 +42,7 @@ function islandTiles(source, fixed=false, yOffset=0) {
   const tiles=Array.from(bins.values());
   for(const b of tiles){
     b.bottom=b.box.min.y+yOffset; b.top=b.box.max.y+yOffset;
+    b.offsets=new Int32Array(groups.length).fill(-1);
     b.parts=b.parts.map(part=>new Index(part));
   }
   return (frustum,shadow)=>{
@@ -58,17 +59,26 @@ function islandTiles(source, fixed=false, yOffset=0) {
       if(seen!==b.seen){b.seen=seen;changed=true;}
     }
     if(changed){
-      let n=0;
+      // Retain unchanged spans. Include pending edits if a culled mesh has
+      // not yet reached WebGLAttributes since the last change.
+      let n=0,lo=count,hi=0;
+      if(index.updateRange.count>0){lo=index.updateRange.offset;hi=lo+index.updateRange.count;}
       for(let j=0;j<groups.length;j++){
         const start=n;
         for(const b of tiles){
           const part=b.parts[j];
-          if(b.seen && part){index.array.set(part,n);n+=part.length;}
+          if(!part)continue;
+          if(!b.seen){b.offsets[j]=-1;continue;}
+          if(b.offsets[j]!==n){
+            b.offsets[j]=n;index.array.set(part,n);
+            lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+          }
+          n+=part.length;
         }
         if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
       }
       geo.setDrawRange(0,n);
-      if(n){index.updateRange.count=n;index.needsUpdate=true;}
+      if(hi>lo){index.updateRange.offset=lo;index.updateRange.count=hi-lo;index.needsUpdate=true;}
     }
     return geo;
   };

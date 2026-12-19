@@ -607,7 +607,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219175523">
+<meta name="app-ver" content="20261219181417">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1240,7 +1240,7 @@ setDev(devOn);
 
 let renderer; try { renderer = new T.WebGLRenderer({ canvas, antialias: true }); } catch (e) { $('nogl').hidden = false; return; }
 /* battery: a lower pixel ratio and a frame cap the player picks in settings (20, 30 or 60 per second) */
-const FPS_OPTS = [30, 60, 20]; let fpsCap = 30; try { const v = +localStorage.getItem('pips-fps'); if (FPS_OPTS.includes(v)) fpsCap = v; } catch (e) {}
+const FPS_OPTS = [30, 60, 20]; let fpsCap = 30; try { const v = +localStorage.getItem('pips-fps'); if (v === 120) fpsCap = 60; else if (FPS_OPTS.includes(v)) fpsCap = v; } catch (e) {}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, fpsCap === 20 ? 1 : 1.5)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
 const sc = new T.Scene(); sc.background = new T.Color(PAL.haze); sc.fog = new T.Fog(PAL.haze, 28, 70);
 const cam = new T.PerspectiveCamera(36, 1, 0.5, 300);
@@ -1333,7 +1333,8 @@ function onIsle(v) { if (inHouse) { v.x = clamp(v.x, IN_B.x0, IN_B.x1); v.z = cl
   const d = isleD(v.x, v.z), lim = 0.965; if (d > lim) { v.x *= lim / d; v.z *= lim / d; } return v; }
 /* the ground's size: 58 by 40 round the middle, unless the game asks for more (the island game's world of islands: ISLAND.gw, gh, gx, gz) */
 const GRW = ISL.gw || 58, GRH = ISL.gh || 40, GRX = ISL.gx || 0, GRZ = ISL.gz || 0, GRX0 = GRX - GRW / 2, GRZ0 = GRZ - GRH / 2;
-const tg = new T.PlaneGeometry(GRW, GRH, Math.round(GRW / 58 * 112), Math.round(GRH / 40 * 78)); tg.rotateX(-Math.PI / 2); tg.translate(GRX, 0, GRZ);
+// Retain the shared material hooks without generating the unused campaign mesh or road canvases.
+const tg = ISL.ownTerrain ? new T.PlaneGeometry(1,1) : new T.PlaneGeometry(GRW, GRH, Math.round(GRW / 58 * 112), Math.round(GRH / 40 * 78)); tg.rotateX(-Math.PI / 2); tg.translate(GRX, 0, GRZ);
 { const p = tg.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) + (hash(i, 1) - 0.5) * 0.3, z = p.getZ(i) + (hash(i, 2) - 0.5) * 0.3; p.setXYZ(i, x, hAt(x, z) + (hAt(x, z) === 0 ? hash(i, 5) * 0.04 * (ISL.pavedRadius && x*x + z*z < ISL.pavedRadius * ISL.pavedRadius ? 0 : 1) : 0), z); } }
 /* cozy ground (farm): soft grass gradients in the vertex colours, and the roads, pebbles, cobbles and painted grass strokes
    in two textures made once at start, so the paths get round, overgrown edges instead of triangle steps */
@@ -1364,7 +1365,7 @@ let ground, GMASK = null; /* GMASK: road kind per mask pixel */
   };
   ground = new T.Mesh(fac(tg, (cx, cy, cz, i) => groundCol(cx, cy, cz, i)), gm); ground.receiveShadow = true; sc.add(ground);
   repaintV(ground, (x, y, z, k) => groundCol(x, y, z, k));
-  paintGroundTex();
+  if (!ISL.ownTerrain) paintGroundTex();
 }
 /* world (x, z) to texture pixels: the farm ground is 58 x 40 */
 const GX = (x, W) => (x - GRX0) / GRW * W, GZ = (z, H) => (z - GRZ0) / GRH * H;
@@ -4518,10 +4519,10 @@ const fxBaseShadow = sun.shadow.mapSize.x;
 /* steady frame rate: when the device cannot keep up, draw a few less pixels (down to three quarters of the sharpness);
    when it has room again, go back up. Each step up waits longer if the last one did not hold. */
 const DYN = { k: 1, t: 0, n: 0, sum: 0, hold: 0, upWait: 6, lastUp: false };
-function dynStep(dt) {
+function dynStep(dt, target=fpsCap) {
   if (FX.bench || document.hidden || !(dt > 0)) return;
   DYN.hold -= dt; DYN.n++; DYN.sum += dt; DYN.t += dt; if (DYN.t < 2) return;
-  const avg = DYN.sum / DYN.n, want = 1 / fpsCap; DYN.t = DYN.n = DYN.sum = 0; if (DYN.hold > 0) return;
+  const avg = DYN.sum / DYN.n, want = 1 / target; DYN.t = DYN.n = DYN.sum = 0; if (DYN.hold > 0) return;
   if (avg > want * 1.12 && DYN.k > 0.75) { DYN.k -= 0.125; DYN.hold = 3; if (DYN.lastUp) DYN.upWait = Math.min(60, DYN.upWait * 2); DYN.lastUp = false; }
   else if (avg < want * 1.03 && DYN.k < 1) { DYN.k += 0.125; DYN.hold = DYN.upWait; DYN.lastUp = true; }
 }
