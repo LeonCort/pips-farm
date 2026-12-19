@@ -23,6 +23,7 @@
 function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
+  const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
   const seaside=new URLSearchParams(location.search).get('ui')!=='previous';
   if(seaside)panel.classList.add('seaside');
   const rack=document.createElement('div'),flash=document.createElement('p'),nav=document.createElement('div');
@@ -60,9 +61,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     west:'<path d="M17 26Q6 0 16 3Q26 6 25 24M31 24Q30 6 40 3Q50 0 39 26" fill="#fff0dc"/><path d="M17 20Q13 9 17 8M39 20Q43 9 39 8" stroke="#f49a9a" stroke-width="4"/><ellipse cx="28" cy="36" rx="19" ry="16" fill="#fff0dc"/><circle cx="20" cy="33" r="2" fill="#61432f"/><circle cx="36" cy="33" r="2" fill="#61432f"/><path d="M25 39H31L28 42Z" fill="#f49a9a"/>',
     east:'<circle cx="26" cy="27" r="20" fill="#ffd95e"/><path d="M26 7Q28 1 34 3" stroke-width="4"/><path d="M34 30Q54 26 53 35Q48 43 34 39Z" fill="#f58a35"/><circle cx="22" cy="23" r="2.4" fill="#61432f"/>',
     talk:'<path d="M6 10H50V38H27L15 50V38H6Z" fill="#fff6d2"/><circle cx="18" cy="24" r="3" fill="#61432f"/><circle cx="28" cy="24" r="3" fill="#61432f"/><circle cx="38" cy="24" r="3" fill="#61432f"/>',
-    bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
     stall:'<path d="M6 22L11 6H45L50 22Z" fill="#e8674a"/><path d="M19 6L17 22M28 6V22M37 6L39 22" stroke="#fff6d2" stroke-width="4"/><path d="M10 22V50H46V22" fill="#fff0c9"/><circle cx="28" cy="36" r="9" fill="#ffdc61"/><path d="M23 39Q22 31 33 31Q32 41 23 39Z" fill="#f4a323"/>',
-    lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
     furnish:'<path d="M17 21H39V37H17Z" fill="#60c5aa"/><path d="M28 4V14M23 9L28 4L33 9M28 52V42M23 47L28 52L33 47M4 29H12M8 24L4 29L8 34M52 29H44M48 24L52 29L48 34" stroke-width="4"/>',
     put:'<path d="M28 5V34M17 24L28 35L39 24" stroke-width="7"/><path d="M8 48H48" stroke-width="7" stroke="#2c877b"/>',
     left:'<g transform="rotate(180 28 28)">'+arrow+'</g>',up:'<g transform="rotate(-90 28 28)">'+arrow+'</g>',
@@ -494,12 +493,35 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     hint.textContent=tip;hint.hidden=false;
     nav.className=edit?'tentEdit':'sill';
     nav.setAttribute('aria-label',edit?'Placera '+names(edit.key):'Val');
+    const pins=!edit&&!visit.tour&&owner!=='pip'&&roomPins;
+    if(pins)nav.className='sill pins';
+    panel.classList.toggle('pinnedRoom',pins);
+    if(pins)hint.innerHTML=tip.replace(/Prata|Bygg|Öboden/g,name=>'<span class="pinWord">'+icon({Prata:'talk',Bygg:'bench',Öboden:'kiosk'}[name])+' '+name+'</span>');
     for(const c of choices){
-      const b=button(nav,c.html+(c.text?word(c.text):''),c.fn,c.label);
-      if(seaside&&!edit&&!visit.tour)b.dataset.number=choices.indexOf(c)+1;
+      const b=button(nav,c.html+(!pins&&c.text?word(c.text):''),c.fn,c.label);
+      if(pins){
+        // Cancel a gesture that began on a disc once it becomes a walk.
+        let start;
+        b.onpointerdown=e=>{
+          start={x:e.clientX,y:e.clientY,id:e.pointerId};
+          b.setPointerCapture(e.pointerId);
+        };
+        b.onpointermove=e=>{
+          if(start?.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)<10)return;
+          start=null;panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
+        };
+        b.onclick=e=>{if(!e.detail||start)c.fn();};
+        b.onpointercancel=()=>{start=null;};
+        b.anchor=owner==='host'?room.obstacles.find(o=>o.action===choices.indexOf(c)):
+          c.id==='talk'?{x:room.resident[0],z:room.resident[1],height:1.55}:null;
+        if(c.id==='talk')b.anchor={...b.anchor,height:owner==='host'?1.72:1.55};
+        if(c.id==='finds')b.anchor={...b.anchor,height:1.55};
+        if(!b.anchor)b.dataset.mail='1';
+      }
+      if(seaside&&!pins&&!edit&&!visit.tour)b.dataset.number=choices.indexOf(c)+1;
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
-    if(seaside&&!edit&&!visit.tour)button(nav,icon('door')+word('Ut'),leave,'Gå ut').setAttribute('aria-keyshortcuts','Esc');
+    if((pins||seaside)&&!edit&&!visit.tour)button(nav,icon('door')+(pins?'':word('Ut')),leave,'Gå ut').setAttribute('aria-keyshortcuts','Esc');
   }
   // Optional practice tour. Borrow live actors, without advancing the story,
   // granting furniture or changing anyone's outdoor position.
@@ -582,17 +604,42 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     keys.add(k);
   }
   const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
+  // Project a single button per action. Keep distant stations reachable at
+  // the screen edge on phones. Only the button itself accepts a tap.
+  const projected=new T.Vector3();
+  function pinActions(){
+    if(nav.className!=='sill pins'||nav.hidden)return;
+    const w=innerWidth,h=innerHeight,r=Math.min(32,Math.max(23,h*.039));
+    for(const b of nav.children){
+      const o=b.anchor;
+      if(!o)continue;
+      projected.set(o.x,o.height,o.z).project(room.camera);
+      const px=(1+projected.x)*w/2,edge=px<0?'left':px>w?'right':'here';
+      if(b.dataset.edge!==edge)b.dataset.edge=edge;
+      const x=Math.round(clamp(px,r+19,w-r-19));
+      let y=Math.round(clamp((1-projected.y)*h/2-r-10,r+10,h-r-12));
+      // When two destinations scroll off the same edge, stack their pins.
+      for(let prev=b.previousElementSibling;prev;prev=prev.previousElementSibling){
+        if(Math.abs(x-prev.pinX)<2*r+7&&Math.abs(y-prev.pinY)<2*r+7)
+          y=Math.ceil(prev.pinY+2*r+7);
+      }
+      if(x!==b.pinX||y!==b.pinY){
+        b.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+        b.pinX=x;b.pinY=y;
+      }
+    }
+  }
   const hitBox=new T.Box3();
   function point(e){
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},room.camera);
     const t=ray.ray.intersectPlane(floor,new T.Vector3());
     if(!t)return;
-    if(!visit.tour&&e.type==='pointerdown'&&['west','east'].includes(visit.owner)){
+    if(!roomPins&&!visit.tour&&e.type==='pointerdown'&&['west','east'].includes(visit.owner)){
       // A tap on the neighbour starts a chat.
       const body=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.6),new T.Vector3());
       if(body&&Math.hypot(body.x-room.resident[0],body.z-room.resident[1])<.5){converse(visit.owner);return;}
     }
-    if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
+    if(!roomPins&&!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
       // Include the fronts of the stations and the mayor's coat. A single
       // horizontal plane misses taps below the worktop or the mayor's face.
       for(const o of room.obstacles){
@@ -604,6 +651,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
         }
       }
     }
+
     if(edit){
       edit.x=Math.round(t.x*4)/4;edit.z=Math.round(t.z*4)/4;adjust();
     }else{
@@ -614,11 +662,11 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
   }
   panel.onpointerdown=e=>{
-    if(dialog||e.target!==panel||visit?.phase!=='inside')return;
+    if(pointer!=null||dialog||e.target!==panel||visit?.phase!=='inside')return;
     panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
   };
   panel.onpointermove=e=>{if(pointer===e.pointerId&&visit?.phase==='inside')point(e);};
-  panel.onpointerup=panel.onpointercancel=()=>{pointer=null;};
+  panel.onpointerup=panel.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null;};
   function frame(dt){
     clock+=dt;visit.time+=dt;dialog?.writer?.paint(dt);
     if(flashTime>0&&(flashTime-=dt)<=0)flash.hidden=true;
@@ -665,7 +713,8 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
-    strideStep(dt,moving,false,false);options();room.draw(dt,edit);
+    strideStep(dt,moving,false,false);options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
+    pinActions();
     return true;
   }
   // Plain JSON for the landing save: what Pip bought, where it stands and

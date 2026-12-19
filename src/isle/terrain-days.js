@@ -354,6 +354,8 @@ function islandDayArt(art,names){
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
   Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'});
   Object.assign(art,{
+    bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
+    lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
     kiosk:'<path d="M9 49V16L17 5H42L48 17V49Z" fill="#489584"/><rect x="14" y="12" width="29" height="19" rx="4" fill="#324c54"/><path d="M18 16L38 27" stroke="#739ea8" stroke-width="3"/><path d="M14 37H43" stroke="#eee6c2" stroke-width="5"/><path d="M20 44H36"/>',
     chest:'<rect x="5" y="14" width="46" height="33" rx="6" fill="#689987"/><rect x="5" y="10" width="46" height="13" rx="5" fill="#ffbe54"/><path d="M15 10V47M41 10V47" stroke-width="5"/><rect x="24" y="20" width="8" height="10" rx="2" fill="#ffe18b"/>',
     toolRing:'<circle cx="28" cy="28" r="20" stroke="#358c80" stroke-width="6"/><g fill="#ffca59"><circle cx="28" cy="8" r="6"/><circle cx="28" cy="48" r="6"/><circle cx="8" cy="28" r="6"/><circle cx="48" cy="28" r="6"/></g><path d="M22 28L27 33L35 23" stroke-width="4"/>',
