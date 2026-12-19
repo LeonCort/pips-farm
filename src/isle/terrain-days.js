@@ -63,6 +63,7 @@ function islandChapters(hints){
     2:[
       say('host',['God morgon, Pip! Titta, verkstaden är klar! Jag byggde hela natten. Taket sitter nästan rakt.',
         'Vid bänken bygger du verktyg. I Öboden köper du saker till ditt tält. Här kan du också se allt du hittar.',
+        ...(new URLSearchParams(typeof location==='undefined'?'':location.search).get('basket')==='previous'?[]:['Ser du ogräs eller skräp? Plocka upp det! I Öboden får du ett mynt för varje sak.']),
         'Tage letar efter sin sked. Han står utanför på torget. Gå ut och fråga om han vill ha hjälp!'],
         ['east','>','spoon'],{tip:'God morgon! Borgmästaren väntar inne i verkstaden på torget.'}),
       {...say('east',null,null,{joke:'spoon',tip:'Tage väntar utanför på torget. Prata med honom!'}),

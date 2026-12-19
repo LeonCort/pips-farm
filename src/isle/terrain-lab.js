@@ -1747,7 +1747,7 @@ function terrainLab(asset) {
       held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
       // Indoor phases draw the room. The night outside returns false and
       // carries on below with the island, its sky and this camera.
-      if((['inside','settle','wake','craft'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
+      if((['inside','settle','wake','craft','sale'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
     }
     const asleep=yard?.sleepView;
     elapsed+=dt;

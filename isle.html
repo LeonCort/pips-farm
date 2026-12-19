@@ -262,7 +262,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.morningToken,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -895,6 +895,38 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 .tentRoom .pins button[data-edge=left]:after{right:100%;border-right:14px solid #157c73}
 .tentRoom .pins button[data-edge=right]:after{left:100%;border-left:14px solid #157c73}
 .tentRoom .pins button[data-edge=here]:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:9px solid transparent;border-top:11px solid #fffdf0;filter:drop-shadow(0 2px 1px #58331f55);pointer-events:none}
+/* First Morning trading. The backpack belongs to Pip in both modes. */
+.morningToken{position:fixed;top:0;left:0;width:42px;height:42px;z-index:10000;pointer-events:none;filter:drop-shadow(0 3px 2px #77380955)}
+.morningToken svg{width:100%;height:100%}
+.tentRoom .marketExtras,.selling .saleRow{display:flex;justify-content:center;gap:12px}
+.tentRoom .marketExtras button,.brookUI.morning.selling .saleRow button{position:relative;transform:none;display:flex;align-items:center;justify-content:center;gap:5px;color:#66432a;background:#ffe395;border-radius:26px;padding:5px 16px;min-height:44px;font:600 19px Fredoka,system-ui}
+.tentRoom .marketExtras button:last-child,.brookUI.morning.selling .saleRow button:last-child{background:#187666;color:white}
+.tentRoom .marketExtras button svg,.selling .saleRow button svg{width:30px;height:30px}
+.tentRoom .marketExtras button small{font-size:18px}
+.tentRoom>div.saleRack:first-child:not(:empty){position:absolute;inset:0;transform:none;width:auto;height:auto;max-width:none;max-height:none;background:transparent;box-shadow:none;border:0;padding:0}
+.tentRoom .selling.brookUI.morning{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:auto;background:#2438294a;gap:9px}
+.selling .saleTitle{order:-1;background:#fff9dd;border-radius:24px;padding:8px 18px;font:600 18px Fredoka,system-ui;color:#66432a;text-align:center;max-width:90%}
+.selling .pocketItem:disabled,.selling .saleRow button:disabled{opacity:.52}
+.selling .saleRow button:focus-visible{outline:4px solid #fff}
+@media(max-height:520px){.tentRoom .selling .dayPack{--cell:min(11vw,14vh)}.tentRoom .selling.brookUI.morning{gap:2px}.selling .saleTitle{margin:0;padding:4px 10px}}
+.tentRoom .handoffPurse{position:absolute;top:max(22px,env(safe-area-inset-top));right:5%;display:flex;align-items:center;gap:8px;padding:7px 14px;border:3px solid white;border-radius:32px;background:#fff2cf;color:#64442e;font:600 24px Fredoka,system-ui;box-shadow:0 4px #a9633180}
+.handoffPurse svg{width:36px}
+.handoffPurse span{color:#137564;background:#ffdd79;border-radius:24px;padding:3px 8px}
+.tentRoom .marketExtras{min-width:0;gap:6px}
+.tentRoom .marketExtras button{padding-inline:10px;margin-inline:0;gap:3px}
+@media(max-width:420px){
+  .tentRoom .marketExtras button{padding-inline:7px}
+  .tentRoom .marketExtras button svg{width:24px;height:24px}
+  .tentRoom .marketExtras button small{font-size:16px}
+}
+/* Keep the price and the two pieces in separate groups, even at 320px. */
+.tentRoom .dailyOffer .tentStrip{flex-wrap:nowrap;gap:4px}
+.tentRoom .bundlePair,.tentRoom .dailyPair{display:inline-flex;align-items:center}
+.tentRoom .dailyOffer .bundlePair svg{width:clamp(38px,12vw,66px)}
+.tentRoom .dailyPair svg+svg{margin-left:-12px;transform:translateY(3px)}
+.tentRoom.seaside .dailyOffer section button{padding-inline:10px;font-size:19px;gap:4px}
+.tentRoom.seaside .dailyOffer section button small{font-size:17px}
+@media(max-width:360px){.tentRoom .marketExtras button{padding-inline:5px;gap:2px}}
 </style>
 </head>
 <body>
@@ -27233,7 +27265,7 @@ function harbourTerrain(world){
 // pitching the tent. Empty slots are room to grow, never locked buttons.
 function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
   const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed','net']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
-  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug']:[])];
+  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug','scrap']:[])];
   const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
@@ -27246,7 +27278,11 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
     stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
   };
-  if(days)islandDayArt(art,names);
+  if(days){
+    islandDayArt(art,names);
+    names.scrap='Ogräs och skräp';
+    art.scrap='<path fill="#8fc957" d="M27 29Q5 29 6 6Q25 6 27 29M27 29Q26 6 46 8Q46 25 27 29"/><path fill="#f78452" d="M31 12L49 17L43 36L25 31Z"/><path fill="#ffe5ae" d="M5 25H51L45 48H11Z"/><path stroke="#b87738" stroke-width="4" d="M17 33L19 42M28 33V42M39 33L37 42"/>';
+  }
   const fresh=days&&new URLSearchParams(location.search).get('ui')!=='previous';
   if(fresh)art.blade='<path d="M6 48Q9 32 4 22Q14 26 17 37Q18 19 29 13L24 45Z" fill="#99cc57"/><path d="M22 33Q50 28 45 4Q64 29 29 41Z" fill="#98cbd4"/><path d="M23 32L9 45Q6 51 14 53L30 40Z" fill="#e99a46"/><path d="M21 32L31 41" stroke="#ffd14f" stroke-width="4"/>';
   const icons={};
@@ -27330,7 +27366,26 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     point(start>=0&&owned.has(keys[start])?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
     if(fresh)(slots[cursor]?.hidden?exit:slots[cursor]).focus?.({preventScroll:true});
   }
-  return {tools,icons,names,slots,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  // Reuse the backpack layout and artwork without moving keyboard focus
+  // into the hidden outdoor HUD or changing the equipped tool.
+  function saleGrid(owned,bag){
+    const copy=panel.cloneNode(true);
+    copy.querySelector('.pocketClose').remove();
+    const items={};
+    copy.querySelectorAll('.pocketCell').forEach((cell,i)=>{
+      const k=keys[i],b=cell.querySelector('button');
+      cell.hidden=false;cell.classList.remove('pocketCursor');
+      if(!b)return;
+      b.hidden=!owned.has(k)&&!bag[k];
+      cell.style.order=b.hidden?2:1;
+      b.removeAttribute('aria-pressed');b.removeAttribute('data-number');
+      b.className='pocketItem';b.disabled=true;
+      b.innerHTML=(icons[k]||'')+(bag[k]?'<b>'+bag[k]+'</b>':'');
+      b.setAttribute('aria-label',names[k]);items[k]=b;
+    });
+    return {copy,items};
+  }
+  return {tools,icons,names,slots,saleGrid,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.
@@ -28105,6 +28160,18 @@ function neighbourGLB(buffer,species){
     lower.z+=(-side*.13-lower.z)*lift;
     head.rotation.z+=side*.105*lift;
   };
+  // The mayor reaches with both paws, then brings the basket to his coat.
+  if(mayor)actor.acceptBasket=(reach,nod)=>{
+    for(const side of ['L','R']){
+      const upper=bones['Arm.'+side].rotation,lower=bones['Forearm.'+side].rotation;
+      upper.x+=(-.83-upper.x)*reach;
+      upper.y*=1-reach;upper.z*=1-reach;
+      lower.x+=(-.58-lower.x)*reach;
+      lower.y*=1-reach;lower.z*=1-reach;
+    }
+    head.rotation.x+=.18*nod;
+  };
+  if(mayor)actor.basketHands=[bones['Wrist.L'],bones['Wrist.R']];
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
     if(actor.workProp)actor.workProp.visible=false;
     if(daisy)daisy.visible=true;
@@ -28944,6 +29011,7 @@ function islandChapters(hints){
     2:[
       say('host',['God morgon, Pip! Titta, verkstaden är klar! Jag byggde hela natten. Taket sitter nästan rakt.',
         'Vid bänken bygger du verktyg. I Öboden köper du saker till ditt tält. Här kan du också se allt du hittar.',
+        ...(new URLSearchParams(typeof location==='undefined'?'':location.search).get('basket')==='previous'?[]:['Ser du ogräs eller skräp? Plocka upp det! I Öboden får du ett mynt för varje sak.']),
         'Tage letar efter sin sked. Han står utanför på torget. Gå ut och fråga om han vill ha hjälp!'],
         ['east','>','spoon'],{tip:'God morgon! Borgmästaren väntar inne i verkstaden på torget.'}),
       {...say('east',null,null,{joke:'spoon',tip:'Tage väntar utanför på torget. Prata med honom!'}),
@@ -29442,7 +29510,7 @@ function storyCard(button,card,art){
 
 // Coins, the single guided step and the two favours. Only touch the DOM when
 // something visible changes.
-function outdoorHud({hud,pack,tale,wallet,art,choose}){
+function outdoorHud({hud,pack,tale,wallet,balance,art,choose}){
   outdoorStyle();
   const el=(tag,name,parent)=>{const e=document.createElement(tag);e.className=name;parent.appendChild(e);return e;};
   const voice=el('div','outdoorVoice',hud);
@@ -29479,9 +29547,9 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
   function status(hidden,scene,tip,bag){
     show(top,!!hidden);
     if(hidden)return;
-    const earned=wallet.flash>0?wallet.paid:0;
-    set(strip,[wallet.day,wallet.coins,earned].join(),
-      pack.icons.sun+wallet.day+'<i></i>'+pack.icons.coin+wallet.coins+(earned?'<span class="earned">+'+earned+'</span>':''),
+    const total=balance(),earned=wallet.flash>0?wallet.paid:0;
+    set(strip,[wallet.day,total,earned].join(),
+      pack.icons.sun+wallet.day+'<i></i>'+pack.icons.coin+'<b class="coinTotal">'+total+'</b>'+(earned?'<span class="earned">+'+earned+'</span>':''),
       'Dag '+wallet.day+'. '+wallet.coins+' mynt.'+(earned?' Du fick '+earned+' mynt.':''));
     const key=scene.join();
     show(lead,!tip);
@@ -29578,6 +29646,29 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     oval(0,.19,0,.24,.21,.17,'#945637','stone');
     for(let j=0;j<16;j++)oval(.01*j*Math.cos(j*.55),.19+.01*j*Math.sin(j*.55),.147,.038,.038,.036,'#ffe7b0','stone');
   });
+  // Day 2 onwards: two pulled weed bundles by the village route and one
+  // discarded tin toward the shore. Optional tidying, so no story progress.
+  const weeds=make((add,oval,limb)=>{
+    oval(0,.05,0,.2,.07,.16,'#6a4528','soil');
+    for(let j=0;j<7;j++){
+      const a=j*.9,h=.12+.05*(j%3);
+      limb(v(0,.07,0),v(.27*Math.cos(a),h,.22*Math.sin(a)),.026,.012,j%2?'#9ad24a':'#c3e45a','leaf');
+      oval(.3*Math.cos(a),h+.02,.25*Math.sin(a),.1,.032,.05,j%2?'#7cbe42':'#a6d84f','leaf');
+    }
+    for(const [x,z] of [[.1,.08],[-.13,-.05]]){
+      limb(v(x,.07,z),v(x,.3,z),.012,.01,'#6f9f3a','leaf');
+      oval(x,.33,z,.06,.045,.06,'#ffd343','petal');
+    }
+  });
+  const tin=make((add,oval)=>{
+    add(cyl(.105,.105,.24,14).rotateZ(Math.PI/2).translate(0,.11,0),'#35b8c9','metal');
+    add(cyl(.114,.114,.07,14).rotateZ(Math.PI/2).translate(-.04,.11,0),'#ff6f61','cloth');
+    add(cyl(.114,.114,.04,14).rotateZ(Math.PI/2).translate(.05,.11,0),'#ffd647','cloth');
+    for(const x of [-.125,.125])add(new T.TorusGeometry(.105,.016,6,14).rotateY(Math.PI/2).translate(x,.11,0),'#d9dfe2','metal');
+  });
+  const scraps=[{name:'weeds',at:[-1.9,12.6]},{name:'weeds',at:[2.2,21.2]},{name:'tin',at:[8.2,22.8]}];
+  const scrapOn=typeof location!=='undefined'&&new URLSearchParams(location.search).get('basket')!=='previous';
+  let savedScraps=null;
   const pits=[],bugs=[];
   const hollow=make(add=>{
     add(cyl(.397,.36,.025,24).translate(0,.027,0),'#513322','soil');
@@ -29716,6 +29807,29 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     return [x,z];
   }
+  // Same search as spot(), but also clear of branches, stones, tent lots and the hearth.
+  function tidy(x,z){
+    const clear=(u,w)=>free(u,w)&&plan.bank(u,w)>1&&plan.edge(u,w)<-5&&Math.hypot(u-centre[0],w-centre[1])>3&&
+      drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.6)&&(plan.sites||[]).every(([a,b])=>Math.hypot(u-a,w-b)>2.6);
+    for(let i=0;i<260;i++){
+      const u=x+.46*Math.sqrt(i)*Math.cos(i*2.4),w=z+.46*Math.sqrt(i)*Math.sin(i*2.4);
+      if(clear(u,w))return [u,w];
+    }
+    return [x,z];
+  }
+  // Day 2 onwards. Safe to repeat: slots already out are left alone.
+  function litter(){
+    if(!scrapOn||wallet.day<2)return;
+    scraps.forEach((s,i)=>{
+      if(sites.some(n=>n.kind==='scrap'&&n.slot===i))return;
+      const was=savedScraps?.[i],pos=was?.pos?was.pos.slice():tidy(...s.at);
+      const n=add('scrap',pos,(s.name==='tin'?tin:weeds).clone());
+      n.slot=i;n.variant=s.name;n.size=1.25;n.done=!!was?.done;
+      if(n.done)return;
+      n.prop=place(n.model,pos);n.model.scale.setScalar(1.25);
+      plan.mow(...pos,.95);
+    });
+  }
   const alive=t=>m.trees.includes(t)&&!t.cut;
   function hang(n){
     // Fruit always returns to the same branch it fell from.
@@ -29787,6 +29901,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       n.tree=tree;n.prop=place(band.clone(),n.pos);
       plan.mow(...n.pos,1.57);
     });
+    litter();
     if(job.kind==='fire')state.clock=.5*DAY;
     dinner=job.kind==='dinner'||!!job.feast;
     const seat=s=>[centre[0]+1.56*s,centre[1]-.48];
@@ -29858,7 +29973,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   }
   function begin(n){
     const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:morningPrevious?1.35:1.55,fill:1.2,sow:1,grow:1.42,bug:morningPrevious?.78:1.19};
-    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
+    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell','scrap'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       b.from=n.shadow.position.clone();n.casting=true;
@@ -29915,7 +30030,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         morningEat(PIP2.refs,arm,b.meal,u);
       }else if(morningKeys[k]){
         morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],u);
-      }else if(k==='apple'||k==='shell'){
+      }else if(k==='apple'||k==='shell'||k==='scrap'){
         b.gather='hand';b.contact=.6;
         strideGather(PIP2.refs,b,morningPickupPhase(u),arm,null);
       }else{
@@ -29991,7 +30106,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         if(morningPrevious)b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
       }
     }
-    const collected=!morningPrevious&&(k==='apple'||k==='shell')&&u>=.45;
+    const collected=!morningPrevious&&(k==='apple'||k==='shell'||k==='scrap')&&u>=.45;
     if(!collected&&(u<1||(k==='fish'&&!b.caught)))return false;
     if(k==='fire'){
       given.wood=b.was.wood+b.put.wood;given.stone=b.was.stone+b.put.stone;
@@ -30029,7 +30144,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(['fish','fossil','bug','shell'].includes(k)){
       wallet.found??={};wallet.found[k]=(wallet.found[k]||0)+1;
     }
-    if(['apple','fish','fossil','bug','shell'].includes(k))bag[k]=(bag[k]||0)+1;
+    if(['apple','fish','fossil','bug','shell','scrap'].includes(k))bag[k]=(bag[k]||0)+1;
     finish(n);
     brookSound('basket');return true;
   }
@@ -30041,7 +30156,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     else if(n.kind==='seed')drop(n);
     else if(n.prop&&n.kind!=='fish')scene.remove(n.prop);
     if(n.kind==='fire'||n.kind==='dinner')drop(n);
-    tale.event(n.kind);
+    if(n.kind!=='scrap')tale.event(n.kind);
     if(['tree','seed'].includes(n.kind))start(tale.stage());
   }
   function fell(tree,pos){
@@ -30060,6 +30175,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       if(n.kind==='bug'){n.done=false;n.model.visible=true;}
       else if(n.kind==='fish')n.rest=0;
       else if(n.kind==='shell'){n.done=false;n.prop.visible=true;}
+      else if(n.kind==='scrap')drop(n);
       else if(n.tree&&n.kind==='apple'&&n.done)hang(n);
       else if(n.done)drop(n);
     }
@@ -30078,6 +30194,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         holes.splice(i,1);
       }
     }
+    litter();
     state.clock=.26*DAY;light.intensity=0;flame.visible=false;
   }
   // Everything the player changed outdoors. Call start(stage) first, then
@@ -30089,6 +30206,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       fossils:list('fossil').map(n=>({pos:n.pos.slice(),done:!!n.done})),
       rocks:list('rock').map(n=>({pos:n.pos.slice(),done:!!n.done})),
       marked:list('tree').filter(n=>!n.done).map(n=>n.pos.slice()),
+      scraps:scraps.map((s,i)=>{const n=sites.find(o=>o.kind==='scrap'&&o.slot===i);return n&&{pos:n.pos.slice(),done:!!n.done};}),
       pits:pits.map(o=>({pos:o.pos.slice(),planted:!!o.planted,wet:!!o.wet})),
       trees:growing.map(t=>({pos:[t.x,t.z],shoot:!!t.shoot}))};
   }
@@ -30100,7 +30218,8 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     round=data.round||0;
     sites.filter(n=>n.kind==='shell').forEach((n,i)=>{n.done=!!data.shells?.[i];n.prop.visible=!n.done;});
     bugs.forEach((n,i)=>{n.done=!!data.bugs?.[i];n.model.visible=!n.done;});
-    for(const n of sites.slice())if(['fossil','rock','tree','seed'].includes(n.kind)||n.tree)drop(n);
+    for(const n of sites.slice())if(['fossil','rock','tree','seed','scrap'].includes(n.kind)||n.tree)drop(n);
+    savedScraps=data.scraps||null;
     for(const {pos,planted,wet} of data.pits||[]){
       dig(pos);
       const pit=pits.at(-1);
@@ -30138,10 +30257,16 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       n.tree=tree;n.prop=place(band.clone(),n.pos);
     }
     start(tale.stage());
+    savedScraps=null;
   }
   // A new tent can land on fallen fruit, or take an apple tree away.
   function settle(contains,[x,z]){
     for(const n of sites.slice()){
+      if(n.kind==='scrap'&&!n.done&&contains(...n.pos)){
+        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
+        n.prop.position.set(n.pos[0],at(...n.pos),n.pos[1]);
+        continue;
+      }
       if(!n.tree||n.kind==='tree')continue;
       if(n.kind==='shake'&&!alive(n.tree))drop(n);
       else if(n.kind==='apple'&&!n.done&&contains(...n.pos)){
@@ -30176,7 +30301,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       if(n.kind==='shake')n.prop.visible=!n.done&&n.tree.g.visible&&!n.tree.cut;
     }
   }
-  return {openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
+  return {wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
     exportState,restoreState,get dinner(){return dinner;}};
 }
 
@@ -30682,7 +30807,7 @@ function campCanvas(craft,key){
   const travel=d-campHome.d;
   let pan=0,depth=travel,orbit=0;
   const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
-  function draw(dt,edit,talking,guest,benchTime=-1){
+  function draw(dt,edit,talking,guest,benchTime=-1,handoff=null){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
     const a=innerWidth/innerHeight;
@@ -30701,15 +30826,17 @@ function campCanvas(craft,key){
     const t=smooth(0,1,orbit);
     if(!gfxLow)sun.position.set(1+t,7-3*t,3+t);
     if(orbit&&guest){
-      const angle=office?-.54:-.19,span=office?.88:.76;
+      const angle=office?-.54:-.19,span=handoff?.609:office?.88:.76;
       const dx=span*Math.cos(angle),dz=-span*Math.sin(angle);
       const cx=office?0:.24,cz=office?-.45:.42;
       const pose=smooth(0,.84,orbit);
       pip.position.set(x+(cx+dx-x)*pose,pip.position.y,z+(cz+dz-z)*pose);
       guest.position.x=resident[0]+(cx-dx-resident[0])*pose;
       guest.position.z=resident[1]+(cz-dz-resident[1])*pose;
-      pip.rotation.y=turnTo(yaw,angle-1.10,pose);
-      guest.rotation.y=turnTo(gYaw,angle+1.10,pose);
+      // Face across the basket so the near paws reach the same rim as the far ones.
+      const turnIn=handoff?1.49:1.10;
+      pip.rotation.y=turnTo(yaw,angle-turnIn,pose);
+      guest.rotation.y=turnTo(gYaw,angle+turnIn,pose);
       const from=Math.atan2(pan-cx,r*back+depth-cz);
       const turn=from+(angle-from)*t,dist=Math.max(2.83,(2*span+1.48)/a)/(2*f);
       const radius=Math.hypot(pan-cx,r*back+depth-cz)*(1-t)+dist*t;
@@ -30728,6 +30855,7 @@ function campCanvas(craft,key){
       camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
       camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
     }
+    if(handoff)handoff();
     camera.updateProjectionMatrix();
     lightRoom(orbit?guest:null);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
@@ -30896,7 +31024,7 @@ function campDisplay(craft,key){
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -31101,6 +31229,128 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     dialog.ok=()=>selected.click();
     dialog.back=back.onclick;
   }
+  // The permanent displays never rotate out. A cheap daily bundle helps
+  // Pip finish a recipe, and cannot be sold back to the mayor.
+  const dailyPair=()=>wallet.day%3===2?['wood','wood']:wallet.day%3===0?['wood','stone']:['stone','stone'];
+  function bundle(){
+    const pair=dailyPair();
+    menu('Dagens byggpaket');rack.className='checkout dailyOffer';
+    words('Dagens byggpaket','tentTitle');
+    strip('<span class="tentCount">'+coins(3)+'</span>'+then+'<span class="bundlePair">'+pair.map(icon).join('')+'</span>');
+    const row=document.createElement('section');rack.appendChild(row);
+    const back=button(row,'✕ '+word('Ångra'),()=>store('shop'));
+    const buyNow=button(row,'✓ '+word('Köp'),()=>{
+      if(!buyNow.isConnected||wallet.bundleDay===wallet.day||wallet.coins<3)return;
+      wallet.coins-=3;wallet.bundleDay=wallet.day;
+      for(const k of pair)bag[k]=(bag[k]||0)+1;
+      brookSound('basket');note(pair.map(icon).join('')+then+icon('satchel'),'Nu kan du bygga vid bänken!','I ryggsäcken');
+    });
+    buyNow.disabled=wallet.coins<3;
+    if(buyNow.disabled)words('Du saknar '+(3-wallet.coins)+' mynt.');
+    let focus=buyNow.disabled?back:buyNow;
+    dialog.move=()=>{focus=focus===back&&!buyNow.disabled?buyNow:back;focus.focus();};
+    dialog.ok=()=>focus.click();dialog.back=back.onclick;focus.focus();
+  }
+  let parcel;
+  const handPoint=new T.Vector3(),endPoint=new T.Vector3();
+  // Called after the two-shot has posed the characters, before render.
+  function handoff(){
+    const t=visit.time,p=parcel.position;
+    p.set(0,0,0);
+    for(const l of limbs)if(l.arm){
+      const wrist=l.chain?.[2]||l.g;
+      p.add(wrist.localToWorld(handPoint.set(0,-.045,.012)));
+    }
+    p.multiplyScalar(.5);p.y+=.036;
+    const paws=visitor.g.basketHands;
+    if(paws){
+      paws[0].getWorldPosition(endPoint);
+      endPoint.add(paws[1].getWorldPosition(handPoint)).multiplyScalar(.5);
+      endPoint.y+=.018;
+    }else endPoint.copy(visitor.g.position).add(handPoint.set(.45,.72,.36));
+    // Both grips meet at chest height. Linger until the mayor has closed his paws.
+    p.lerp(endPoint,.45*smooth(1.04,1.20,t)+.55*smooth(1.35,1.58,t));
+  }
+  function saleBasket(){
+    if(!parcel){
+      parcel=new T.Group();parcel.add(craft(add=>{
+        // Low willow tray. The bound rim and bands share a draw call.
+        add(cyl(.32,.255,.19,20).translate(0,-.02,0),'#d9954e','wood');
+        for(let i=0;i<4;i++){
+          const r=.27+i*.019;
+          add(cyl(r+.011,r,.024,20).translate(0,i*.05-.09,0),i===3?'#995126':'#ffc779','wood');
+        }
+      }));
+      for(const [k,model] of Object.entries(wares)){
+        const sample=k==='scrap'?craft(add=>{
+          // A loose weed tuft beside the same striped can found on the shore.
+          for(let i=-1;i<=1;i++)add(new T.IcosahedronGeometry(1,1).scale(.05,.14,.037)
+            .rotateZ(.69*i).translate(-.11-.064*i,.092,0),i?'#86b932':'#b2d845','leaf');
+          const band=(r,h,y,c)=>add(cyl(r,r,h,14).translate(0,y,0).rotateZ(-.45).translate(.121,.087,0),c,'metal');
+          band(.083,.194,0,'#31b8cf');band(.086,.048,.014,'#ff6948');
+          band(.09,.021,.098,'#e1ebea');band(.048,.008,.111,'#355864');
+        }):model.clone();
+        sample.name=k;sample.scale.setScalar(k==='shell'?.86:1);
+        sample.position.y=.076;parcel.add(sample);
+      }
+      parcel.visible=false;room.scene.add(parcel);
+    }
+    return parcel;
+  }
+  function sale(){
+    menu('Sälj från ryggsäcken');rack.className='saleRack';
+    const wrap=document.createElement('div');wrap.className='brookUI morning seaside selling';rack.appendChild(wrap);
+    const {copy,items}=pack.saleGrid(owned,bag);
+    wrap.appendChild(copy);
+    const selected=new Set(),buttons=[];
+    const available=k=>k==='scrap'?bag[k]||0:Math.min(1,Math.max(0,(bag[k]||0)-reserve(k)));
+    const value=()=>Array.from(selected).reduce((n,k)=>n+available(k),0);
+    const caption=words('','saleTitle',wrap);
+    const row=document.createElement('div');row.className='saleRow';wrap.appendChild(row);
+    const back=button(row,icon('no'),()=>store('shop'),'Tillbaka');
+    const sell=button(row,'',()=>{
+      if(!sell.isConnected||!value()||visit?.phase!=='inside')return;
+      const amount=value();
+      for(const k of selected)bag[k]-=available(k);
+      close();nav.hidden=hint.hidden=true;
+      visit.phase='sale';visit.time=0;visit.amount=amount;visit.from=pos.clone();
+      saleBasket();
+      parcel.rotation.y=-.54;
+      let slot=0;
+      for(const sample of parcel.children)if(wares[sample.name]){
+        sample.visible=selected.has(sample.name);
+        if(sample.visible){
+          sample.position.x=.176*(slot++-(selected.size-1)/2);
+          sample.scale.setScalar((sample.name==='shell'?.86:1)*(selected.size>1?.66:1));
+        }
+      }
+      brookSound('basket');
+    });
+    function update(){
+      caption.textContent=!buttons.length?'Plocka ogräs, skräp, äpplen eller snäckor.':selected.size?
+        [...selected].map(k=>names(k)+' × '+available(k)).join(' · '):'Vad vill du sälja?';
+      sell.disabled=!value();sell.innerHTML='Sälj '+coins(value());
+      sell.setAttribute('aria-label','Sälj för '+value()+' mynt');
+    }
+    for(const k of ['scrap','apple','shell']){
+      if(!available(k))continue;
+      const b=items[k];b.disabled=false;buttons.push(b);
+      b.setAttribute('aria-pressed','false');
+      b.setAttribute('aria-label',names(k)+', sälj '+available(k));
+      b.onclick=()=>{
+        if(selected.has(k))selected.delete(k);else selected.add(k);
+        b.setAttribute('aria-pressed',String(selected.has(k)));update();
+      };
+    }
+    update();buttons.push(back,sell);
+    let i=0;
+    dialog.move=step=>{
+      do{i=(i+buttons.length+Math.sign(step))%buttons.length;}while(buttons[i].disabled);
+      buttons[i].focus();
+    };
+    dialog.ok=()=>buttons[i].click();dialog.back=back.onclick;
+    buttons.forEach((b,j)=>b.onfocus=()=>{i=j;});buttons[0].focus();
+  }
   function store(mode){
     const build=mode==='craft',home=mode==='home';
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
@@ -31154,6 +31404,13 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
       if(!row||row.length===2)rows.push(row=[]);
       row.push(buttons.length);
       buttons.push(tile);
+    }
+    if(!build&&!home&&basketMode&&wallet.day>=2){
+      const line=document.createElement('div');line.className='marketExtras';rack.appendChild(line);
+      const daily=button(line,icon('sun')+word('Idag')+'<span class="dailyPair">'+dailyPair().map(icon).join('')+'</span>'+(wallet.bundleDay===wallet.day?icon('ok'):coins(3)),bundle,'Dagens byggpaket');
+      daily.disabled=wallet.bundleDay===wallet.day;
+      const sell=button(line,icon('scrap')+word('Sälj'),sale,'Sälj');
+      rows.push([buttons.length,buttons.length+1]);buttons.push(daily,sell);
     }
     rows.push([buttons.length]);
     buttons.push(button(rack,icon('no')+word('Stäng'),close,'Stäng'));
@@ -31295,6 +31552,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
   // Drop a night in progress, for a restore. No dawn is owed.
   function rouse(){
     if(!visit||visit.phase==='inside')return;
+    if(visit.phase==='sale'){parcel.visible=false;visit.purse?.remove();visit.phase='inside';return;}
     if(visit.phase==='craft'){bench.rig.visible=false;awards.hide();}
     if(outdoors())stepInside();
     pos.copy(visit.from);pip.rotation.set(0,Math.PI,0);
@@ -31559,6 +31817,37 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
   panel.onpointerup=panel.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null;};
   function frame(dt){
     clock+=dt;visit.time+=dt;dialog?.writer?.paint(dt);
+    if(visit.phase==='sale'){
+      // Reuse the conversation camera. Pip lifts the basket, reaches out,
+      // and lets go as the mayor nods. Return control at the original spot.
+      const t=reduced?3.5:visit.time;
+      const lift=smooth(.52,.92,t),pass=smooth(.92,1.17,t),hold=lift*(1-smooth(1.36,1.72,t));
+      strideStep(dt,false,false,false);
+      for(const l of limbs)if(l.arm&&l.chain){
+        l.g.rotation.z=-l.s*(.16-.37*hold);
+        l.bend(-hold*(.62+.69*pass),-1.58*hold,-1.47*hold);
+      }
+      const host=visitor.g;
+      host.perform?.(dt,clock,true,0,.08*hold);
+      host.acceptBasket?.(smooth(.85,1.16,t)*(1-smooth(1.78,2.25,t)),Math.sin(Math.PI*smooth(1.5,2.13,t)));
+      parcel.visible=t<1.99;
+      parcel.scale.setScalar(.81*lift*(1-smooth(1.71,1.99,t)));
+      room.draw(dt,null,true,host,-1,handoff);
+      if(t>=1.8&&!visit.purse){
+        const purse=visit.purse=document.createElement('aside');
+        purse.className='handoffPurse';purse.innerHTML=coins(wallet.coins)+'<span>+'+visit.amount+'</span>';
+        panel.insertBefore(purse,nav);
+        handPoint.copy(parcel.position).project(room.camera);
+        earn(visit.amount,{x:innerWidth*(1+handPoint.x)/2,y:innerHeight*(1-handPoint.y)/2,target:purse.querySelector('b')});
+        wallet.flash=0;
+      }
+      if(t>=3.13){
+        room.resetView();
+        visit.purse.remove();visit.purse=null;visit.phase='inside';visit.time=0;
+        store('shop');
+      }
+      return true;
+    }
     if(visit.phase==='craft'){
       const t=visit.time-.24,end=morningCraftTime+morningPrizeTime;
       veil.style.opacity=1-smooth(0,.16,Math.min(Math.abs(t),Math.abs(t-end)));
@@ -31696,7 +31985,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
   }
-  return {tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }
@@ -32386,9 +32675,58 @@ function morningGame(scene,m,blocks,control,bar){
     return job.tool?[job.tool,'>',job.kind]:[];
   }
   function equip(k){owned.add(k);active=k;}
-  function earn(coins){
+  // The ledger changes once, before any animation. Only the displayed total
+  // waits for the coins, so interrupting a flight can never lose a payment.
+  const basketMode=new URLSearchParams(location.search).get('basket')!=='previous';
+  let payout=null;
+  function balance(){return payout?.shown??wallet.coins;}
+  function sendIcon(k,x,y,target,delay,land){
+    const box=target.getBoundingClientRect();
+    if(!box.width||reduced||!target.animate){land?.();return;}
+    const endX=box.left+box.width/2,endY=box.top+box.height/2;
+    const token=document.createElement('div');token.className='morningToken';
+    token.innerHTML=pack.icons[k];document.body.appendChild(token);
+    const at=(a,b,s)=>'translate3d('+(a-21)+'px,'+(b-21)+'px,0) scale('+s+')';
+    const flight=token.animate([{transform:at(x,y,.54),opacity:0},
+      {transform:at(x,y-24,1.18),opacity:1,offset:.21},
+      {transform:at(x+(endX-x)*.43,Math.max(28,(y+endY)/2-68),1),offset:.61},
+      {transform:at(endX,endY,.54)}],{delay,duration:540,easing:'ease-in',fill:'both'});
+    flight.onfinish=flight.oncancel=()=>{token.remove();land?.();};
+  }
+  function pickupFlight(k){
+    if(!days||!basketMode||reduced)return;
+    requestAnimationFrame(()=>{
+      if(backpack.hidden)return;
+      point.set(p.x,p.y+1,p.z).project(cam);
+      sendIcon(k,(1+point.x)*innerWidth/2,(1-point.y)*innerHeight/2,backpack,0,
+        ()=>backpack.animate?.([{scale:1},{scale:1.16},{scale:1}],220));
+    });
+  }
+  function earn(coins,source){
     wallet.coins+=coins;wallet.paid=coins;wallet.flash=2.2;
     brookSound('basket');
+    if(!basketMode||reduced){if(source)source.target.textContent=wallet.coins;return;}
+    const ticket=payout={shown:wallet.coins-coins},total=wallet.coins;
+    const launch=()=>{
+      if(ticket!==payout)return;
+      const target=source?source.target:hud.querySelector('.coinTotal');
+      if(!target||!target.getBoundingClientRect().width){payout=null;return;}
+      point.set(p.x,p.y+2.1,p.z).project(cam);
+      const x=source?.x??(1+point.x)*innerWidth/2,y=source?.y??Math.max(125,(1-point.y)*innerHeight/2);
+      const count=Math.min(6,coins);
+      for(let i=1;i<=count;i++)sendIcon('coin',x+18*(i-(count+1)/2),y,target,(i-1)*95,()=>{
+        if(ticket!==payout)return;
+        ticket.shown=total-coins+Math.round(coins*i/count);
+        if(source&&target.isConnected)target.textContent=ticket.shown;
+        if(i===count){
+          payout=null;brookSound('coins');
+          target.parentElement?.animate?.([{scale:1},{scale:1.13},{scale:1}],240);
+        }
+      });
+    };
+    if(source)launch();
+    // Wait for the dialogue camera to return and Pip to raise the coin.
+    else ticket.launch=launch;
   }
   function claim(offer){
     const coins=tale.claim(offer,bag);
@@ -32533,7 +32871,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=b.gift?trade:stage(),n=b.n;
     if(n.g){
-      n.g.visible=false;n.taken=true;bag[n.kind]++;brookSound('basket');return;
+      n.g.visible=false;n.taken=true;bag[n.kind]++;pickupFlight(n.kind);brookSound('basket');return;
     }
     if(job.cost){
       for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
@@ -32682,6 +33020,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     if(id==='errand'){
       if(errands.pose(b,u)){
+        if(['apple','shell','fish','bug','fossil','scrap'].includes(b.n.kind))pickupFlight(b.n.kind);
         if(b.gather==='hand'&&u<1)recovery=b;
         busy=null;
       }
@@ -32851,7 +33190,7 @@ function morningGame(scene,m,blocks,control,bar){
     tentSlot.setAttribute('aria-keyshortcuts','T');
   }
   const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
-  const market=days?islandMarket({awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
+  const market=days?islandMarket({wares:errands.wares,basketMode,earn,reserve:k=>Math.max(stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){
@@ -32864,7 +33203,7 @@ function morningGame(scene,m,blocks,control,bar){
     errands.morning();brief();brookSound('morning');
   }}):null;
   if(tale)tale.hints.shopped=()=>market.goods.length>1;
-  const view=days?outdoorHud({hud,pack,tale,wallet,art:k=>k==='tent'?tentIcon(colour):pack.icons[k],choose(act,slot){
+  const view=days?outdoorHud({balance,hud,pack,tale,wallet,art:k=>k==='tent'?tentIcon(colour):pack.icons[k],choose(act,slot){
     if(talk||busy||reviewing||preview)return;
     if(act==='pin')tale.pin(slot);
     else if(tale.swap(slot))brookSound('fabric');
@@ -33027,6 +33366,10 @@ function morningGame(scene,m,blocks,control,bar){
       plan.dayMarks=targets().map(n=>n.pos);
       const quietHud=reviewing||preview||pockets||!!talk||chartOpen;
       view.status(quietHud,stage().id==='favour'?favourScene():leadScene(),busy?'':guidance(),bag);
+      if(payout?.launch&&(!busy||busy.time>=.68)){
+        const launch=payout.launch;payout.launch=null;
+        if(hud.querySelector)launch();else payout=null;
+      }
       const reply=seaside&&talk?.writer?.reply;
       if(seaside){
         if(reply&&answers.hidden){
@@ -33239,7 +33582,12 @@ function morningGame(scene,m,blocks,control,bar){
   function frame(dt,wide,t,moving){
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');
-      if(interior==='host'&&['rod','net'].includes(demo)){
+      if(interior==='host'&&query.get('basket')==='demo'){
+        Object.assign(wallet,{day:2,coins:12,lesson:2});
+        Object.assign(bag,{scrap:3,apple:4,shell:2,wood:5});
+        owned.add('blade');errands.start(stage());
+        market.enter({owner:interior,pos:[p.x,p.z]});
+      }else if(interior==='host'&&['rod','net'].includes(demo)){
         bag.wood=4;bag.stone=3;wallet.lesson=3;
         market.enter({owner:interior,pos:[p.x,p.z]});
         market.visit.demo=demo;
@@ -40226,7 +40574,7 @@ function terrainLab(asset) {
       held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
       // Indoor phases draw the room. The night outside returns false and
       // carries on below with the island, its sky and this camera.
-      if((['inside','settle','wake','craft'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
+      if((['inside','settle','wake','craft','sale'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
     }
     const asleep=yard?.sleepView;
     elapsed+=dt;
