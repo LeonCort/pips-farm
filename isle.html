@@ -1156,6 +1156,7 @@ const modes={
   farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],
   sandbox:['Sandlåda','Lek på en färdig gård','b6a2de','ffe0c0','864e86'],
   open:['Hela ön','Alla öar öppna','b6a2df','ffefb0','674993'],
+  wake:['Väck ön','Bygg den första bron','f6b38c','ffe6b0','2f6f8a'],
   zoo:['Pips zoo','Hälsa på djuren','8bc0df','fff2cb','31537d']
 };
 function modeArt(id){
@@ -1184,8 +1185,9 @@ function modeArt(id){
     circle(191,19,5,'ed6141')+circle(205,13,3,'ed6141')+path('M116 9l8 14 17 2-12 12 3 16-16-8-15 8 3-16-12-12 17-2Z','ffcb3e');
   if(id==='farm')scene=hill+path('M39 99V49L76 23L112 47V99Z','cc4934')+path('M27 55L47 24L76 12L103 24L124 55L111 56L94 33L76 25L56 34L41 56Z','603c39')+path('M56 99V58H94V99Z','fff1ca')+path('M60 99V62H90V99Z','8f3828')+path('M60 63L90 91V97L60 69ZM60 91L90 63V69L60 97Z','ffeac3')+group(170,69,1.16,animal(true));
   if(id==='sandbox')scene=['ed6150','ffb640','ffdf65','56b687','638aca'].map((c,i)=>'<circle cx="120" cy="99" r="'+(86-i*10)+'" stroke="#'+c+'" stroke-width="11" fill="none"/>').join('')+hill+group(82,73,.88,animal(true))+group(147,70,1.17,animal(false));
+  if(id==='wake')scene=circle(120,72,30,'f6b94a')+sea+group(78,86,.95,isle)+group(168,84,.8,isle)+path('M118 79Q123 70 128 79','8a5a34')+path('M116 80H130V83H116Z','c98d52')+group(70,80,.55,pip);
   if(id==='zoo')scene=sea+circle(120,60,44,'26394a')+circle(120,74,32,'fffcef')+path('M100 54H140L120 70Z','ffb33a')+circle(106,40,4,'ffffff')+circle(134,40,4,'ffffff');
-  return '<svg aria-hidden="true" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky'+id+'" x2="0" y2="1"><stop stop-color="#'+sky+'"/><stop offset=".74" stop-color="#'+horizon+'"/></linearGradient></defs><rect width="240" height="120" fill="url(#sky'+id+')"/>'+(id==='open'||id==='farm'?'':circle(184,33,19,'fff6ce'))+path('M6 38Q7 30 20 31Q31 10 46 28Q61 25 65 38Z','fff9e6')+scene+'</svg>';
+  return '<svg aria-hidden="true" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky'+id+'" x2="0" y2="1"><stop stop-color="#'+sky+'"/><stop offset=".74" stop-color="#'+horizon+'"/></linearGradient></defs><rect width="240" height="120" fill="url(#sky'+id+')"/>'+(id==='open'||id==='farm'||id==='wake'?'':circle(184,33,19,'fff6ce'))+path('M6 38Q7 30 20 31Q31 10 46 28Q61 25 65 38Z','fff9e6')+scene+'</svg>';
 }
 /* Mode postcard loader. Frame readiness controls dismissal, even on a slow tablet. */
   var el = document.getElementById('boot');
@@ -1194,7 +1196,7 @@ function modeArt(id){
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var q=new URLSearchParams(location.search),page=location.pathname;
   var id=page.endsWith('zoo.html')?'zoo':page.endsWith('bondgard.html')?(q.get('sandbox')==='1'?'sandbox':'farm'):
-    q.get('opening')==='landing'?'morning':q.get('mode')==='westbay'?'bay':q.get('open')==='1'?'open':'island';
+    (q.has('wake')||window.PIPS_WAKE)?'wake':q.get('opening')==='landing'?'morning':q.get('mode')==='westbay'?'bay':q.get('open')==='1'?'open':'island';
   var mode=modes[id];
   el.innerHTML='<div class="ticket" style="--ink:#'+mode[4]+'"><div class="view">'+modeArt(id)+'</div><strong>'+mode[0]+'</strong><span role="status">Laddar<i></i><i></i><i></i></span></div>';
   var help = document.createElement('div');
@@ -1276,7 +1278,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219193753">
+<meta name="app-ver" content="dev">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -1625,7 +1627,16 @@ const SHOW_YARD = { m0: 1, m1: 1 };
 const SHOW_T = { tier: 0 }; /* the asset yard asks for a tree or rock of a given tier */
 /* the whole island from the start (Leon, 2026-11-28: "option to unlock the full island from the get go"): isle.html?open=1,
    picked on the start page. Its own save, so the real island is never touched (fill below, after AREAS). */
-const ISLE_OPEN = !SHOW && /[?&]open=1\b/.test(location.search);
+/* the big island test (Leon 2026-12-14: "one large island, the home one, unlocked from the start", to find the right size
+   and how full each part must be before the biome islands are planned). isle.html?big=7 (areas per side: 5, 7 or 9) and
+   ?big=7x3 (how full: 1 as today, 2 fuller, 3 lush). A published test page sets window.PIPS_BIG = 1 and picks in big.js.
+   Only the home island is kept; every other island is moved off the map (below, after AREAS). Its own save. */
+const BIG = (() => {
+  if (SHOW) return null; let n = 0, d = 2; const q = /[?&]big=(\d+)(?:x(\d))?/.exec(location.search);
+  if (q) { n = +q[1]; d = +(q[2] || 2); } else if (window.PIPS_BIG) { n = 8; try { const s = JSON.parse(localStorage.getItem('pip-isle-big-as2') || '{}'); n = s.n || 8; d = s.d || 2; } catch (e) {} }
+  if (!n) return null; return { n: n >= 5 && n <= 9 ? n : 7, d: Math.min(3, Math.max(1, d)) };
+})();
+const ISLE_OPEN = !SHOW && (!!BIG || /[?&]open=1\b/.test(location.search));
 /* a test link that starts Pip at a spot (Leon 2026-12-13: "a link that takes me directly to the position"): isle.html?open=1&at=1.2,24 */
 /* ?grotto=1 with ?open=1: the Whale Grotto (l8) rises at once, for test links of its art (only on the open island's own save) */
 const ISLE_GROTTO = /[?&]grotto=1/.test(location.search) && /[?&]open=1/.test(location.search);
@@ -1636,13 +1647,15 @@ const ISLE_AT = (() => { const m = /[?&]at=(-?[\d.]+),(-?[\d.]+)/.exec(location.
 const ISLE_TRY = (() => { if (SHOW || ISLE_OPEN) return null; const m = /[?&]try=([a-z0-9]+)/.exec(location.search); let t = m ? m[1] : null;
   try { if (t) localStorage.setItem('pip-isle-try-as', t); else if (window.PIPS_TRY === 1) t = localStorage.getItem('pip-isle-try-as') || 'mason'; } catch (e) {} return t; })();
 const terrainMode = new URLSearchParams(location.search).get('terrain');
+/* the wake-up island mode (wake.js): its own world, its own save 'pip-wake-1'; the original game is untouched */
+const WAKE = new URLSearchParams(location.search).has('wake') || !!window.PIPS_WAKE;
 const terrainPreview = terrainMode==='cottage' || terrainMode==='1' || terrainMode==='flat' || terrainMode==='canyon' || terrainMode==='bridge' || terrainMode==='falls' || terrainMode==='river' || terrainMode==='valley' || terrainMode==='compare' || terrainMode==='terraces' || terrainMode==='reach' || terrainMode==='discovery' || terrainMode==='northwest';
-const cottageStreet=ISLE_OPEN && !terrainPreview && /[?&]house=(original|new)(&|$)/.test(location.search);
-const SAVE_KEY = cottageStreet ? 'pip-house-review' : terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
+const cottageStreet=ISLE_OPEN && !BIG && !terrainPreview && /[?&]house=(original|new)(&|$)/.test(location.search);
+const SAVE_KEY = cottageStreet ? 'pip-house-review' : terrainPreview ? 'pip-terrain-lab' : SHOW ? 'pip-isle-show' : BIG ? 'pip-isle-big' : ISLE_OPEN ? 'pip-isle-open' : ISLE_TRY ? 'pip-isle-try' : 'pip-isle-v2'; /* the island's own save; pips-avatar (how Pip looks) is shared with the farm */
 const HERE = 'isle';
-const MAP_V = 'areas-4'; /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
+const MAP_V = BIG ? 'big4-' + BIG.n + '-' + BIG.d : 'areas-4'; /* the big island test: another size or fill is another map, so it starts over */ /* the map's version: a save made for another map starts over (areas-2 and areas-3 saves are moved over, below) */
 const GS = 4; /* one square, in world units; an area is 3 by 3 squares (12 by 12) */
-const GI0 = -21, GWN = 55; /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
+const GI0 = -21, GWN = BIG ? 67 : 55; /* the big island test reaches further east (Frost Peaks) */ /* squares from -18 (2026-12-13: was -15, the islands moved out) to 15 along x (i) and along z (j) (2026-11-27: was -9 to 9, the islands grew; 2026-11-30: j runs to 33, the mine moved south, cave.js) */
 const gIdx = (i, j) => (i - GI0) * GWN + (j - GI0);
 const gIn = (i, j) => i >= GI0 && i < GI0 + GWN && j >= GI0 && j < GI0 + GWN;
 const gCell = (x) => Math.round(x / GS);
@@ -1762,13 +1775,63 @@ const AREAS = [
   { id: 'hf2', i: -4, j: -7, biome: 'field', cost: { log: 18, stone: 10, berry: 10 } }, /* the farm's north field */
   { id: 'hf3', i: -7, j: -7, biome: 'field', cost: { log: 24, stone: 14, berry: 12 } } /* the farm's far corner field: the stone island's shortcut lands here */
 ];
+/* the big island test (BIG above): every island but home is moved far off the map (so the files that dress them find their
+   area and do nothing that shows), and rings of new areas grow round the 3 x 3 home until it is BIG.n areas across. Each
+   ring part has a biome by where it lies: a forest to the north-west, orchards and meadows north-east, berries and rocks
+   south-east, a sandy beach all along the south, a rocky coast east, mangroves west. Some hold a pond, tall grass, a hive
+   or a chest, so there is something to find in every part. */
+if (BIG) {
+  AREAS.forEach((a) => { if ((a.id[0] === 'h' && Math.abs(Math.round((a.i + 1) / 3)) <= 1 && Math.abs(Math.round((a.j + 1) / 3)) <= 1) || a.cave) return; /* home's own 3 x 3 stays (2026-12-14: main's 4 x 4 home lost its outer row and column here) */ a.i += 400; a.secret = 1; a.gone = 1;
+    if (a.bridge) { a.bridge.x0 += 400 * GS; a.bridge.x1 += 400 * GS; } }); /* bridges go with them */
+  /* an even size (8: four 4 x 4 quarters, Leon 2026-12-14) cannot centre the 3 x 3 home: it sits one area west and north of the middle */
+  const lo = -Math.floor((BIG.n - 1) / 2), hi = lo + BIG.n - 1, c = (lo + hi) / 2, h = (BIG.n - 1) / 2, H = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); };
+  BIG.lo = lo; BIG.hi = hi;
+  const biome = (bx, bz) => {
+    const edge = bx === lo || bx === hi || bz === lo || bz === hi, t = Math.floor(H(bx, bz) * 4);
+    if (bz === hi) return 'lagoon'; /* the south shore: a long beach */
+    if (edge && BIG.n >= 7) return bx === hi ? 'rocks' : bx === lo ? 'mangrove' : 'meadow';
+    if (bx <= 0 && bz <= 0) return ['wood', 'wood', 'home', 'wood'][t];
+    if (bx > 0 && bz <= 0) return ['orchard', 'meadow', 'meadow', 'wood'][t];
+    if (bx > 0) return ['berry', 'rocks', 'clay', 'berry'][t];
+    return ['wood', 'home', 'berry', 'wood'][t];
+  };
+  for (let bz = lo; bz <= hi; bz++) for (let bx = lo; bx <= hi; bx++) {
+    if (Math.abs(bx) <= 1 && Math.abs(bz) <= 1) continue;
+    if (Math.abs(bx - c) + Math.abs(bz - c) > 2 * h - 1) continue; /* the corners stay sea, so the island is not a square */
+    const A = { id: 'b' + (bx - lo) + '_' + (bz - lo), i: -1 + 3 * bx, j: -1 + 3 * bz, biome: biome(bx, bz) }, u = H(bx + 0.5, bz), v = H(bx, bz + 0.5);
+    AREAS.push(A);
+  }
+  /* the neighbour island (grey-box, Leon 2026-12-14): Frost Peaks, a 4 x 4 snow island one square of sea east of the big
+     island, over a plank bridge from its east shore. Laid out as the template's four quarters: the Landing (south-west,
+     the camp's chest and a hot spring), the Pine Slope (north-west, a lookout rock), the Frozen Lake (south-east, the ice
+     field) and the Peak (north-east, three rock tables stacked, the top one holding the island's prize). Two corners stay
+     sea so it reads as an island, not a block. It is a layout test: none of it has its own art yet. */
+  const I0 = 3 * hi + 3, J0 = -13, from = 'b' + (hi - lo) + '_' + (0 - lo), F = {}; /* 8 x 8 areas (Leon 2026-12-14: 4 x 4 felt cramped once split in quarters): four 4 x 4 quarters */
+  const x0 = (3 * hi + 1.5) * GS - 0.6;
+  for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) {
+    if (Math.abs(k - 3.5) + Math.abs(r - 3.5) > 6) continue; /* the corners stay sea */
+    const u = H(k + 41.5, r), v = H(k, r + 41.5), peak = k >= 4 && r <= 3, A = { id: 'f' + k + '_' + r, i: I0 + 3 * k, j: J0 + 3 * r, biome: 'snow' };
+    A.finds = [['frostflower', (u - 0.5) * 8, (v - 0.5) * 8]]; if (v > 0.6) A.finds.push(['frostflower', (v - 0.5) * -7, (u - 0.5) * 7]);
+    if (H(r + 7, k) > 0.78 && !(k === 0 && r === 4)) A.chest = { coin: 6 + Math.round(u * 10), crystal: 1 + Math.round(v * 2) };
+    F[k + '_' + r] = A; AREAS.push(A);
+  }
+  const at = (k, r, o) => Object.assign(F[k + '_' + r], o);
+  at(0, 4, { chest: { coin: 6, berry: 4 }, chestAt: [2.4, 3.0], bridge: { from, x0, z0: 0, x1: x0 + GS + 1.2, z1: 0 } }); /* the camp: where the bridge comes in */
+  at(2, 6, { ponds: [[0.4, -0.6, 2.2]] }); /* the hot spring */
+  at(1, 1, { mesas: [{ id: 'flook', dx: 0.6, dz: -0.4, w: 3.6, d: 3.2, h: 2.2, finds: [['frostflower', 0, -0.4]] }] }); /* the lookout on the pine slope */
+  at(6, 1, { mesas: [{ id: 'fpk1', dx: 0.2, dz: 0.4, w: 9.4, d: 8.6, h: 1.4, finds: [['frostflower', 3.4, 2.8]] },
+    { id: 'fpk2', par: 'fpk1', dx: -0.2, dz: -0.6, w: 5.8, d: 5.0, h: 1.3 },
+    { id: 'fpk3', par: 'fpk2', dx: -0.4, dz: -1.2, w: 3.0, d: 2.4, h: 1.2, chest: [{ coin: 30, crystal: 6 }, 0, -0.2] }] }); /* the peak */
+  at(5, 5, { ice: { dx: 0.5, dz: -0.4, nx: 7, nz: 6, stop: [[0, 2], [6, 2], [3, 0], [3, 5], [0, 3], [1, 4], [4, 3]], gem: [[3, 2]] } }); /* the frozen lake */
+  at(6, 6, { ponds: [[-0.8, 0.6, 2.6]] }); at(4, 6, { ponds: [[1.0, -1.0, 1.8]] }); /* more of the lake shore */
+}
 const FARM_AREAS = ['h4', 'hf1', 'hf2', 'hf3']; /* the farm quarter of home (steps to come: hoe, seeds, water, grow, ship) */
 /* shortcuts (Leon, 2026-11-27): the first way to a far place may be long, but once Pip has reached it a short way back
    opens by itself. Each is a plank bridge between two areas that builds itself, free, when both are owned (isle.js).
    The stone island: the mine and its lift are the first way there; after that a bridge runs to the west meadow. */
 /* the Bee Queen's walled garden in the far corner of the meadow (garden.js): the wall's box, the gate's place along the east wall, the hive and the chest inside */
 const GARDEN = { A: 'm4', x0: -16.9, x1: -11.3, z0: -56.9, z1: -53.5, gate: -55.2, hive: [-15.6, -55.2], chest: [-12.6, -56.2], door: -14.4 }; /* door: the round hedge door in the north wall, to the Garden of Giant Flowers (giant.js) */
-const SHORTS = [{ id: 'sm', need: ['s2', 'hf3'], bridge: { x0: -46.6, z0: -26.2, x1: -29.4, z1: -26.2 } }]; /* 2026-12-13 (areas-4): the home grew to 4 x 4, so the stone's shortcut lands in the farm's far corner field (hf3) */
+const SHORTS = BIG ? [] : [{ id: 'sm', need: ['s2', 'hf3'], bridge: { x0: -46.6, z0: -26.2, x1: -29.4, z1: -26.2 } }]; /* 2026-12-13 (areas-4): the home grew to 4 x 4, so the stone's shortcut lands in the farm's far corner field (hf3) */
 /* the special finds (finds.js): what each find node gives, how many, and the tool level it needs */
 const FINDS = ['honey', 'copper', 'iron', 'glow', 'reed', 'pearl', 'ember', 'frost', 'shell'];
 const FIND_NODE = { hive: { t: 'honey', n: 1, tier: 1 }, copper: { t: 'copper', n: 2, tier: 1 }, iron: { t: 'iron', n: 2, tier: 2 }, glow: { t: 'glow', n: 1, tier: 3 }, reeds: { t: 'reed', n: 2, tier: 1, hand: 1 }, clam: { t: 'pearl', n: 1, tier: 1, hand: 1 }, cinder: { t: 'ember', n: 1, tier: 3 } };
@@ -1796,8 +1859,8 @@ const RAFT = { e: [-38.95, 7.6], w: [-41.05, 16.4], x: -38.95, z: 7.6, on: true 
 const chestAt = (a) => (a.chestAt ? [a.cx + a.chestAt[0], a.cz + a.chestAt[1]] : [a.cx, a.cz - 0.4]);
 const AREA_BY = {}; AREAS.forEach((a) => { AREA_BY[a.id] = a; a.cx = (a.i + 1) * GS; a.cz = (a.j + 1) * GS; });
 /* what each biome looks like: a tint over the grass */
-const BIOME_BEACH = { mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
-const BIOME_TINT = { mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], field: ['#c8d873', 0.3], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
+const BIOME_BEACH = { wood: '#8a7a55', mangrove: '#8f7f5a', lagoon: '#f8e8bf', pools: '#bdb4a2', ember: '#4a403a', ash: '#4a403a', coral: '#f6e7bd', marsh: '#8f8259', snow: '#c9dcf2', stone: '#a9a79c', clay: '#b9906e', cave: '#5d5249' }; /* the rim and the cliff under each island */
+const BIOME_TINT = { wood: ['#3f7d3c', 0.2], mangrove: ['#4f8a4a', 0.5], lagoon: ['#f4e2b0', 0.9], pools: ['#cfc6b0', 0.6], home: null, rocks: ['#c9c58f', 0.18], berry: ['#7fbf5a', 0.15], meadow: ['#b4e05e', 0.24], field: ['#c8d873', 0.3], orchard: ['#d7e07a', 0.2], stone: ['#9fa592', 0.5], clay: ['#c9a27a', 0.38], cave: ['#5d5249', 0.82], snow: ['#cfe0f6', 1], marsh: ['#5f8f4c', 0.5], coral: ['#f1dfae', 0.92], ember: ['#403936', 0.93], ash: ['#4d4440', 0.9] };
 /* the land: WALK = squares Pip may walk on (areas owned), LAND = squares drawn as land (owned, plus each island's first area
    so it can be seen across the sea). Both are read from the save right away, because the ground is drawn before the game starts. */
 const WALK = new Uint8Array(GWN * GWN), LAND = new Uint8Array(GWN * GWN), AREA_AT = new Int16Array(GWN * GWN).fill(-1);
@@ -1954,7 +2017,7 @@ function wClamp(v, m, sw) {
 }
 // The two mobile modes supply their own terrain and use the browser's native cadence.
 const mobileIsland=terrainMode==='northwest' && /[?&](?:mode=westbay|opening=landing)(&|$)/.test(location.search);
-const ISLAND = { ownTerrain:mobileIsland, a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2816, maskH: 2432, detW: 3072, detH: 3072, detN: 5, sea: 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
+const ISLAND = { ownTerrain:mobileIsland, a: 20, b: 18, wob: [], cape: null, plaza: 1.95, pavedRadius: 2.95, walk: 1.5, maskW: 2816, maskH: 2432, detW: 3072, detH: 3072, detN: 5, sea: BIG ? 420 : 232, maskSoft: 1, ring: { rx: 3, rz: 3, w: 0 }, /* no ring road: w 0 (pets still wander round it) */ roads: [[0, -1.9, 0, -5.9, 0.5, 1], [-1.9, 0, -3.1, -1.5, 0.38, 1], [1.4, -1.4, 2.7, -1.7, 0.36, 1],
     /* the settlement fills the whole first island (Leon, 2026-11-25): an east street to the smithy (h1), a south street to the bakery (h2), two cross streets that meet at the village green (h3) */
     [1.9, 0, 6, 0, 0.5, 1], [6, 0, 8.4, 2.2, 0.5, 1], [8.4, 2.2, 16.2, 2.2, 0.5, 1], [0, 1.9, 0, 6, 0.5, 1], [0, 6, 1.2, 8, 0.5, 1], [1.2, 8, 1.2, 16.2, 0.5, 1],
     [7.5, 1.5, 7.5, 11, 0.45, 1], [1.0, 7.5, 16.2, 7.5, 0.45, 1], [7.5, 7.5, 7.51, 7.5, 1.7, 2], [15.3, 2.2, 15.3, -0.7, 0.36, 1], [1.2, 15.1, -1.2, 15.1, 0.36, 1]],
@@ -1963,7 +2026,7 @@ const ISLAND = { ownTerrain:mobileIsland, a: 20, b: 18, wob: [], cape: null, pla
   roadShow: (x, z) => { const A = areaAt(x, z); return A && !A.cave && A.id[0] !== 'h' ? landSdf(x, z) < -0.06 : isleD(x, z) < 0.99 && !!WALK[gIdx(gCell(x), gCell(z))]; }, /* a road shows only on land that is owned */ trees: [],
   box: { x0: -5.4, x1: 5.4, z0: -5.4, z1: 5.4 }, /* pets keep inside this (the area Pip is in) */
   d: (x, z) => 1 + drawSdf(x, z) / 6, clamp: (v) => wClamp(v, 0, 1),
-  gw: 172, gh: 164, gx: -24, gz: -4, /* (2026-12-13 areas-4: 24 m more west and north) */ /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
+  gw: BIG ? 252 : 172, gh: 164, gx: BIG ? 36 : -24, gz: -4, /* (2026-12-13 areas-4: 24 m more west and north) */ /* (2026-12-13: 24 m wider to the west, the stone and marsh moved out) */ /* (2026-11-30: 16 m taller and 8 m further south, for Sun Lagoon's southern islets) */ /* the ground covers the whole world, the cave hill too */
   puddles: [[-2.2, 3.0, 0.9, 0.4], [2.8, -3.2, 0.8, 1.2], [2.9, 3.4, 0.7, 0.2], [-3.3, -0.9, 0.8, 1.5], [0.4, -3.6, 0.6, 0.9]], /* rain puddles in the start area (the farm's lie on its roads) */
   beachAt: (x, z) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.5, -1.5, 0, 0][k], z + [0, 0, 1.5, -1.5][k]); return a ? BIOME_BEACH[a.biome] : null; },
   tint: (x, z, c) => { let a = areaAt(x, z); for (let k = 0; !a && k < 4; k++) a = areaAt(x + [1.2, -1.2, 0, 0][k], z + [0, 0, 1.2, -1.2][k]); /* a cape reaches past its square */ const t = a && BIOME_TINT[a.biome]; if (t) c.lerp(new T.Color(t[0]), t[1]); } };
@@ -2056,6 +2119,9 @@ const DOCKS = { camp: { x: -30, z: -4.4, out: [-1, 0], go: [0, -1], lane: [[-32.
    the Marsh, across the bay, and nose in at the end of the quay on the camp's west shore, between the camp's dock and the
    farm boat. pile: where the crates stack on the quay planks. lane: from the berth out to sea. */
 const CARGO = { on: 0, z: -1.0, x0: -29.7, x1: -32.5, berth: [-33.45, -1.0], pile: { x: -30.55, z: -1.0 }, lane: [[-35.4, -1.0], [-38.5, 0.3], [-44, 3.9], [-53, 4.0]] }; /* z 3.9: the middle of the channel past the Stone isle's south cape (tests/lanes.js) */
+/* the big island test: the farm boat, the camp's dock and the cargo quay move out to the new west shore */
+if (BIG) { const o = 12 * (-BIG.lo - 2), L = (a) => a.forEach((q) => { q[0] -= o; });
+  FERRY.x -= o; DOCKS.camp.x -= o; L(DOCKS.camp.lane); CARGO.x0 -= o; CARGO.x1 -= o; CARGO.berth[0] -= o; CARGO.pile.x -= o; L(CARGO.lane); }
 const TRAVEL_HOME = { x: 2.7, z: 2.6 }, CAVE_FRIEND = { x: 8.8, z: 101.2 };
 const SPOT_AT = { tent: [-4.5, -1.5], fire: [-1.75, 0.75], dog: [-1.95, -9.4], gear: [14.0, 1.0], crate: [3.0, -1.25], stump: [2.1, 2.5] }; /* 2026-12-13: the dog's ring by the kennel in the north wood, the gear bench by the smithy (h1) */ /* gear has its bench in the start square: rain comes before the smithy does (Leon 2026-11-25, playtest) */ /* the upgrade rings in the camp (spots.js) */
 Object.keys(HAMLET_AT).forEach((id) => { const c = HAMLET_AT[id].crate; SPOT_AT['ham_' + id] = [c[0], c[1] + 1.3]; });
@@ -4145,6 +4211,7 @@ function makeNode(kind, x, z, seed) {
 /* ---- what grows in each area: things are placed on a loose grid, and a wavy pattern picks what grows where, so a biome
    gets patches (an orchard, a grass field, a boulder field) instead of an even mix. ---- */
 const LAYOUT = {
+  wood: (x, z, h, n) => (n > -0.3 ? (h > 0.22 ? 'tree' : h > 0.12 ? 'bush' : null) : n < -1.1 ? null : h > 0.82 ? 'rock' : h > 0.62 ? 'bush' : h > 0.5 ? 'tree' : null), /* the big island's forest: thick groves with clearings between (BIG, rules.js) */
   home: (x, z, h, n) => (n > 0.4 ? (h > 0.3 ? 'tree' : null) : n < -0.9 ? (h > 0.35 ? 'bush' : null) : h > 0.86 ? 'rock' : h > 0.55 ? 'tree' : null),
   rocks: (x, z, h, n) => (n > 0.5 ? (h > 0.35 ? 'rock' : null) : n < -0.8 ? (h > 0.4 ? 'bush' : null) : h > 0.55 ? 'tree' : h > 0.4 ? 'rock' : null),
   berry: (x, z, h, n) => (n > 0.3 ? (h > 0.3 ? 'bush' : null) : h > 0.75 ? 'rock' : h > 0.45 ? 'tree' : null),
@@ -4200,7 +4267,7 @@ function* areaFillJob(A, fresh) {
   if (SHOW && SHOW_YARD[A.id]) return; /* the asset yard keeps these two areas as an empty lawn */
   if (A.secret) { if (SECRET_FILL[A.id]) SECRET_FILL[A.id](A, fresh); return; } /* a hidden world is laid by hand, piece by piece (secret.js) */
   if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); yield* areaDecorJob(A); return; }
-  const SP = 2.05, base = AREAS.indexOf(A) * 997; let c = 0, made = 0;
+  const SP = BIG ? [2.05, 1.75, 1.5][BIG.d - 1] : 2.05, base = AREAS.indexOf(A) * 997; /* the big island test can grow fuller */ let c = 0, made = 0;
   for (let gx = A.cx - 5.2; gx <= A.cx + 5.3; gx += SP) for (let gz = A.cz - 5.2; gz <= A.cz + 5.3; gz += SP) {
     const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
     if (Math.abs(x - A.cx) > 5.0 || Math.abs(z - A.cz) > 5.0 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
@@ -4224,17 +4291,17 @@ function areaDecor(A) { jobRun(areaDecorJob(A)); }
 function* areaDecorJob(A) {
   const L = [], b = A.biome, base = AREAS.indexOf(A) * 131;
   const spot = (k, n, w) => { const x = A.cx + (hash(k, n + base) - 0.5) * w, z = A.cz + (hash(k, n + 1 + base) - 0.5) * w; if (walkSdfArea(A, x, z)) return null; if (landSdf(x, z) > -0.5) return null; if (nodes.some((q) => Math.abs(q.x - x) < 0.55 && Math.abs(q.z - z) < 0.55)) return null; if (roadKind(x, z) || campNear(x, z, 1.5)) return null; return [x, z]; };
-  const green = b === 'home' || b === 'meadow' || b === 'orchard' || b === 'berry';
+  const green = b === 'home' || b === 'meadow' || b === 'orchard' || b === 'berry' || b === 'wood';
   if (green) {
     /* flowers with petals, in little groups */
-    const COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0', '#ff8a5c'], nF = { home: 26, berry: 40, meadow: 90, orchard: 70 }[b];
+    const COLS = ['#ffffff', '#f6d24a', '#f29ab8', '#b89cf0', '#ff8a5c'], nF = { home: 26, berry: 40, meadow: 90, orchard: 70, wood: 18 }[b];
     for (let k = 0; k < nF; k++) { if (k % 12 === 11) yield; const p = spot(k, 61, 11); if (!p) continue; const col = COLS[Math.floor(hash(k, 66 + base) * 5)];
       for (let j = 0; j < 1 + Math.floor(hash(k, 67) * 3); j++) { const x = p[0] + (hash(k, j + 3) - 0.5) * 0.45, z = p[1] + (hash(k, j + 9) - 0.5) * 0.45, h = 0.11 + hash(k, j) * 0.09;
         const st = new T.CylinderGeometry(0.011, 0.014, h, 3); st.translate(x, h / 2, z); L.push(fac(st, '#5d8a3a', 1950));
         const pe = ico(0.075, 1, 1900 + k); pe.scale(1, 0.32, 1); pe.rotateX(0.35); pe.translate(x, h, z); L.push(fac(pe, col, 1900 + k));
         const ce = ico(0.03, 0, 1901 + k); ce.translate(x, h + 0.025, z + 0.012); L.push(fac(ce, col === '#f6d24a' ? '#e58a2c' : '#f6d24a', 1902)); } }
     /* tufts of longer grass */
-    const nT = { home: 46, berry: 60, meadow: 80, orchard: 60 }[b], gcol = b === 'meadow' ? '#9bcf52' : b === 'orchard' ? '#a9c85a' : '#6fae4c';
+    const nT = { home: 46, berry: 60, meadow: 80, orchard: 60, wood: 50 }[b], gcol = b === 'meadow' ? '#9bcf52' : b === 'orchard' ? '#a9c85a' : '#6fae4c';
     for (let k = 0; k < nT; k++) { if (k % 12 === 11) yield; const p = spot(k, 71, 11.3); if (!p) continue;
       for (let j = 0; j < 4; j++) { const h = 0.16 + hash(k, j + 20) * 0.14, q = new T.ConeGeometry(0.035, h, 3); q.translate(0, h / 2, 0); q.rotateZ((hash(k, j + 30) - 0.5) * 0.9); q.rotateY(j * 1.6); q.translate(p[0] + (j - 1.5) * 0.04, 0, p[1] + (hash(k, j + 40) - 0.5) * 0.08); L.push(fac(q, (cx, cy, cz, i) => shadeY(gcol, cy, 0, 0.3, i, 0.3), 2100 + k)); } }
     /* a few clover-dark patches of low leaves */
@@ -4658,6 +4725,7 @@ function isleGoal() {
   const ru = by(ruins, (o) => !o.open && HAS[o.A.id] && Math.hypot(pp.x - o.x, pp.z - o.z) < 8); if (ru && !enLow()) return [ru.dx, ru.dz];
   if (enSleep) return null;
   const cg = campGoal(); if (cg) return cg; /* a new island: the sleeping dog, then the next camp piece Pip can build (camp.js) */
+  if (typeof frostGoal === 'function') { const fg = frostGoal(); if (fg) return fg; } /* Frost Peaks in the big island test: its next step (frost.js) */
   if (flutter && !flutter.caught && !inCave) return [flutter.g.position.x, flutter.g.position.z]; /* the golden butterfly */
   if (enLow()) return [TENT_RING.x, TENT_RING.z]; /* too tired to work: off to the tent */
   if (rising || hpBar.sp.visible) return null; /* no arrow over the thing Pip is busy with */
@@ -5098,7 +5166,7 @@ function enSleepStart() {
    (the smith makes them: people.js). A weaker tool bounces off, and a bubble shows the tool it needs. A better tool hits
    harder, pulls the drops in from further away, and the crystal tools hit the thing next to it too.
    Things grow back after Pip has slept in the tent, not on a timer. */
-const BIOME_TIER = { mangrove: 1, lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, field: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
+const BIOME_TIER = { wood: 1, mangrove: 1, lagoon: 1, pools: 1, home: 1, rocks: 1, berry: 1, meadow: 1, field: 1, orchard: 2, stone: 2, clay: 2, cave: 2, marsh: 2, coral: 3, ember: 4, ash: 4, snow: 3 };
 const TIER_MUL = [1, 1, 1.5, 2, 2.5]; /* how big the pile is (Leon 2026-11-28: was 1, 2.5, 5, 10, and each island went faster than the last) */
 const HIT_MUL = [1, 1, 1.25, 1.5, 1.75]; /* how many more hits it takes, with the right tool */
 const HAND = { bush: 1, planks: 1, shroom: 1 }; /* always open: picked by hand, or a door's old boards */
@@ -6182,7 +6250,7 @@ function springCoin(S, k) {
    On the island the seasons do not follow the calendar: each island has its own. Home is spring (mild), the meadow
    island is summer (hot sun, a warm shimmer), the stone island is autumn (rain), and the far island over the orchard
    bridge is winter (snow). Walking onto an island turns the season and its weather; the season dial shows where Pip is. */
-const ZONE_SEASON = { mangrove: 'summer', lagoon: 'summer', pools: 'summer', home: 'spring', rocks: 'spring', berry: 'spring', cave: 'spring', marsh: 'spring', coral: 'summer', ember: 'summer', ash: 'summer', meadow: 'summer', orchard: 'summer', stone: 'autumn', clay: 'autumn', snow: 'winter' };
+const ZONE_SEASON = { wood: 'spring', mangrove: 'summer', lagoon: 'summer', pools: 'summer', home: 'spring', rocks: 'spring', berry: 'spring', cave: 'spring', marsh: 'spring', coral: 'summer', ember: 'summer', ash: 'summer', meadow: 'summer', orchard: 'summer', stone: 'autumn', clay: 'autumn', snow: 'winter' };
 const ZONE_WX = { spring: ['clear', 120], summer: ['clear', 150], autumn: ['rain', 100], winter: ['snow', 100] };
 let zoneSeason = 'spring';
 ISLAND.seasonAt = () => zoneSeason;
@@ -11841,7 +11909,7 @@ function woodlandScatter(w,px,pz) {
   for(const n of nodes) {
     if(!near(n.x,n.z) || !n.g.visible || !n.g.parent || Math.abs(n.g.position.y)>.05) continue;
     if(!['tree','boulder','rock','bush'].includes(n.kind)) continue;
-    if(!['home','meadow','orchard','berry','rocks','stone','marsh','clay'].includes(areaAt(n.x,n.z)?.biome)) continue;
+    if(!['home','wood','meadow','orchard','berry','rocks','stone','marsh','clay'].includes(areaAt(n.x,n.z)?.biome)) continue;
     const tree=n.kind==='tree';
     if(tree && n.st==='ready') groves.push(n);
     for(let j=0;j<(tree?4:2);j++) {
@@ -16304,7 +16372,7 @@ const GL_COL = ['#ffa51f', '#ff5f95', '#22cfa2', '#9a66ff'], GL_W = new T.Color(
 const glTurn = (a, b) => GL_M.makeRotationFromQuaternion(GL_Q.setFromUnitVectors(a, b)); /* the turn that takes direction a to direction b */
 /* black sand: the forest's own ground, darker than the ash fields; it fades in at the river and at the field to the north */
 const GL_SAND = new T.Color('#100f17');
-{ const t0 = ISLAND.tint; ISLAND.tint = (x, z, c) => { t0(x, z, c); if (x > 46 && z > 34 && x < 59.5 && z < 47.5) c.lerp(GL_SAND, (0.88 + hash(Math.round(x * 3), Math.round(z * 3)) * 0.09) * clamp((x - 46) / 0.9, 0, 1) * clamp((z - 34) / 0.9, 0, 1)); }; }
+{ const t0 = ISLAND.tint; ISLAND.tint = (x, z, c) => { t0(x, z, c); if (!BIG && x > 46 && z > 34 && x < 59.5 && z < 47.5) c.lerp(GL_SAND, (0.88 + hash(Math.round(x * 3), Math.round(z * 3)) * 0.09) * clamp((x - 46) / 0.9, 0, 1) * clamp((z - 34) / 0.9, 0, 1)); }; }
 /* glass: one see-through material for all of it; every face also glows a little in its own colour (GL.u: more at night) */
 function glGlow(m, u) { m.onBeforeCompile = (sh) => { sh.uniforms.uGlGlow = u; sh.fragmentShader = 'uniform float uGlGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * uGlGlow;'); }; m.userData.noSnow = 1; return m; }
 const glassMat = glGlow(islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.8 }),'glass'), GL.u);
@@ -18680,8 +18748,9 @@ function propKennel(g) {
    - a red marker that pulses where Pip stands.
    Tap anywhere to close. The map is a canvas drawn when it opens: it costs nothing while it is shut. */
 const MP = { hint: null, hints: [], tags: [], focus: null, trv: null, trvEls: [], btn: null, el: null, cv: null, pip: null, S: 12, x0: -85, z0: -77, w: 146, h: 126 }; /* 2026-12-13: bigger, the islands moved out west and north (twice: areas-3, then areas-4) */
-const MAP_COL = { mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
-const MAP_RES = { mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
+if (BIG) Object.assign(MP, { x0: -50, z0: -60, w: 214, h: 118 }); /* the big island test: the big island and Frost Peaks east of it */
+const MAP_COL = { wood: '#6fb556', mangrove: '#7fb36a', lagoon: '#f3dfa6', pools: '#c9c0a8', home: '#9fd36a', rocks: '#b7c888', berry: '#86cc68', meadow: '#c4e56e', orchard: '#d9df78', stone: '#b9b7ab', clay: '#cfa880', snow: '#f4f8fd', cave: '#8a8074', marsh: '#8fbf6c', coral: '#f3e3b0', ember: '#7a675c', ash: '#85726a' };
+const MAP_RES = { wood: 'log', mangrove: 'log', lagoon: 'log', pools: 'stone', home: 'log', rocks: 'stone', berry: 'berry', meadow: 'berry', orchard: 'log', stone: 'stone', clay: 'stone', snow: 'crystal', cave: 'crystal', marsh: 'log', coral: 'crystal', ember: 'crystal', ash: 'stone' };
 /* where the mine shows on the map: by its stairs in h3 (the mine itself lies far south, off the map) */
 const mapMineAt = () => (typeof stairsDown !== 'undefined' && stairsDown ? [stairsDown.x, stairsDown.z] : [AREA_BY.h3.cx - 0.8, AREA_BY.h3.cz + 2.2]);
 function mapXY(x, z) { return [(x - MP.x0) * MP.S, (z - MP.z0) * MP.S]; }
@@ -21050,7 +21119,7 @@ if(islandCinema) {
    never the engine), and only on the cinema render path: ?render=classic keeps the old look for comparison, and so does
    ?art=previous. The farm and the zoo do not load this file. */
 /* per biome: [sand, stony shore, all over (1) or only near the coast (0)] */
-const SAND_KIND = { lagoon: [1, 0, 1], coral: [1, 0, 1], pools: [0, 1, 1], home: [1, 0, 0], rocks: [1, 0, 0], berry: [1, 0, 0], meadow: [1, 0, 0], orchard: [1, 0, 0],
+const SAND_KIND = { wood: [1, 0, 0], lagoon: [1, 0, 1], coral: [1, 0, 1], pools: [0, 1, 1], home: [1, 0, 0], rocks: [1, 0, 0], berry: [1, 0, 0], meadow: [1, 0, 0], orchard: [1, 0, 0],
   ember: [1, 0, 0], ash: [1, 0, 0], marsh: [0, 1, 0], mangrove: [0, 1, 0], stone: [0, 1, 0], clay: [0, 1, 0] };
 const SAND = { box: [GRX0, GRZ0, GRW, GRH], ppm: 4, tex: null, key: '', job: null, u: { uSandDet: { value: null }, uSand: { value: null }, uSandBox: { value: new T.Vector4() }, uSandLv: { value: 2 } } };
 /* the ground's sand takes its numbers from the island finishes: [roughness, gloss when wet, darkening when rained on] */
@@ -40428,10 +40497,1086 @@ function terrainLab(asset) {
   if(window.__farmTest) window.__farmTest.terrain={yard,clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); let nextFrame=last+1000/fpsCap; requestAnimationFrame(frameLab);
 }
+/* ---------- the big island test: size and fill picker (Leon 2026-12-14) ----------
+   Only with BIG (rules.js: isle.html?big=7x2, or a published test page with window.PIPS_BIG = 1). A small panel at the
+   bottom left switches the island between 5, 7 and 9 areas across (60, 84, 108 m) and between three fills, and shows how
+   long Pip takes to run across. A switch is a new map, so the island starts over. */
+(function () {
+  if (!BIG) return;
+  const el = document.createElement('div'); el.id = 'bigPick';
+  el.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:60;background:rgba(255,252,244,.94);border-radius:14px;padding:8px 10px;font:600 13px system-ui,sans-serif;color:#2b2b2b;box-shadow:0 2px 10px rgba(0,0,0,.2);display:flex;flex-direction:column;gap:6px';
+  const row = (label, opts, cur, pick) => { const r = document.createElement('div'); r.style.cssText = 'display:flex;gap:5px;align-items:center';
+    const l = document.createElement('span'); l.textContent = label; l.style.cssText = 'width:42px;color:#555'; r.appendChild(l);
+    opts.forEach(([v, t]) => { const b = document.createElement('button'); b.textContent = t;
+      b.style.cssText = 'border:0;border-radius:9px;padding:6px 9px;font:600 13px system-ui;cursor:pointer;min-height:32px;' + (v === cur ? 'background:#2f7d5b;color:#fff' : 'background:#e9e4d6;color:#333');
+      b.onclick = (e) => { e.stopPropagation(); pick(v); }; r.appendChild(b); }); el.appendChild(r); };
+  const go = (n, d) => { try { localStorage.setItem('pip-isle-big-as2', JSON.stringify({ n, d })); } catch (e) {}
+    if (/[?&]big=/.test(location.search)) location.search = location.search.replace(/big=[\dx]+/, 'big=' + n + 'x' + d); else location.reload(); };
+  row('Size', [[5, '5×5'], [7, '7×7'], [8, '8×8'], [9, '9×9']], BIG.n, (n) => go(n, BIG.d));
+  row('Fill', [[1, 'today'], [2, 'fuller'], [3, 'lush']], BIG.d, (d) => go(BIG.n, d));
+  const tp = (x, z) => { pip.position.set(x, 0, z); target.set(x, 0, z); camFocus.set(x, 0, z); }; /* the frost test: hop between the big island's camp and Frost Peaks' camp */
+  row('Go', [['home', 'home camp'], ['frost', 'Frost Peaks']], '', (v) => { if (v === 'home') tp(0.5, 2.5); else tp(63.5, 3.0); });
+  const info = document.createElement('div'); info.style.cssText = 'font-weight:500;color:#444;font-size:12px'; el.appendChild(info);
+  const show = () => { const m = BIG.n * 3 * GS, s = typeof speed === 'function' && typeof state !== 'undefined' && state ? speed() : 3.2; info.textContent = m + ' m across · run across ≈ ' + Math.round(m / s) + ' s'; };
+  ['pointerdown', 'touchstart', 'mousedown'].forEach((k) => el.addEventListener(k, (e) => e.stopPropagation()));
+  document.body.appendChild(el); show(); setInterval(show, 3000);
+})();
+/* ---------- Frost Peaks, the first restore loop (grey-box, Leon 2026-12-14) ----------
+   Only in the big island test (rules.js BIG). The neighbour island east of the big island is "the island that froze when
+   the great hearth went out", and its four quarters are closed off from each other by ridges of snow and rock (plain
+   grey boxes for now). Pip lands by a camp spot overgrown with brush (wildland): clearing it gives sticks, and a
+   campfire and then a tent are built there from what Pip gathered; only then can the drift be dug. The camp quarter (south-west, where the bridge comes in) is open. The way north is choked by a
+   snowdrift: wildland, cleared once, never grows back, and it drops frost crystals. Behind it stands the herder's ruined
+   barn with the herder beside it. A sign there asks, in pictures, for what rebuilding the barn takes; paying it puts the
+   barn back up, and the herder gives Pip the ice pick ("found it"). The ice pick opens the ice wall east, to the frozen
+   lake. The slope and lake quarters are as far as this test goes: the peak stays walled off.
+   Saved in state.isle.frost: drift (mounds cleared, by index), barn, pick, ice (blocks cleared, by index). */
+const FR = { built: 0, walls: [], gaps: {}, drift: [], ice: [], barn: null, herder: null, t: 0 };
+const FR_Q = { x: 106, z: -6, x0: 56, x1: 156, z0: -56, z1: 44 }; /* the quarter lines (west | east at x 106, north | south at z -6) and the island's box */
+const FR_DRIFT = { x0: 74.6, x1: 79.4, at: [[75.6, -4.7], [77.0, -4.4], [78.4, -4.7]] }; /* the pass north out of camp */
+const FR_ICE = { z0: 14.6, z1: 19.4, at: [[104.7, 15.6], [104.4, 17.0], [104.7, 18.4]] }; /* the pass east to the frozen lake */
+const FR_BARN = { x: 77.0, z: -15.5, sign: [79.9, -12.6], herder: [74.7, -12.6], cost: { log: 16, stone: 10, frost: 4 } };
+const FR_CAMP = { x: 70.5, z: 7.0, brush: [[69.0, 5.6], [72.0, 5.4], [72.6, 7.8], [70.4, 9.0], [68.4, 7.9]], fire: { log: 4, stone: 3 }, tent: { log: 8, stone: 2 } }; /* the first base camp: a spot by the landing, overgrown */
+const frS = () => state.isle.frost || (state.isle.frost = { drift: {}, ice: {} });
+const frCampClear = () => FR_CAMP.brush.every((p, k) => (frS().brush || {})[k]);
+const frDriftOpen = () => FR_DRIFT.at.every((p, k) => frS().drift[k]);
+const frIceOpen = () => FR_ICE.at.every((p, k) => frS().ice[k]);
+/* the ridges: boxes along the quarter lines, with a gap at each pass (the gap is a wall of its own until it is cleared) */
+function frWallBoxes() {
+  const B = [], th = 1.6, x = FR_Q.x, z = FR_Q.z, seg = (a, b, horiz, k) => B.push(horiz ? { x: (a + b) / 2, z, w: b - a, d: th, k } : { x, z: (a + b) / 2, w: th, d: b - a, k });
+  seg(FR_Q.x0, FR_DRIFT.x0, 1, 'ridge'); seg(FR_DRIFT.x1, x - th / 2, 1, 'ridge'); /* camp | pine slope, the drift pass between */
+  seg(x + th / 2, FR_Q.x1, 1, 'rock'); /* frozen lake | peak: a rockfall (closed in this test) */
+  seg(FR_Q.z0, z - th / 2, 0, 'rock'); /* pine slope | peak */
+  seg(z + th / 2, FR_ICE.z0, 0, 'ridge'); seg(FR_ICE.z1, FR_Q.z1, 0, 'ridge'); /* camp | frozen lake, the ice pass between */
+  return B;
+}
+ISLE_KEEPS.push((a, x, z) => !!BIG && a.id[0] === 'f' && (Math.abs(z - FR_Q.z) < 2.6 && x > FR_Q.x0 || Math.abs(x - FR_Q.x) < 2.6 && z < FR_Q.z1
+  || Math.hypot(x - FR_CAMP.x, z - FR_CAMP.z) < 4.8 || Math.hypot(x - (FR_DRIFT.x0 + FR_DRIFT.x1) / 2, z - FR_Q.z) < 5.5 || Math.hypot(x - FR_Q.x, z - (FR_ICE.z0 + FR_ICE.z1) / 2) < 5.5 /* the passes stay clear on both sides */
+  || Math.abs(x - FR_BARN.x) < 4.6 && Math.abs(z - FR_BARN.z) < 4.2 || Math.hypot(x - FR_BARN.sign[0], z - FR_BARN.sign[1]) < 1.6));
+const FR_MAT = {};
+function frMats() {
+  if (FR_MAT.snow) return; FR_MAT.snow = new T.MeshStandardMaterial({ color: '#eef3f8', roughness: 0.95 });
+  FR_MAT.ridge = new T.MeshStandardMaterial({ color: '#c9d3de', roughness: 0.9 }); FR_MAT.rock = new T.MeshStandardMaterial({ color: '#8d8f94', roughness: 0.95 });
+  FR_MAT.ice = new T.MeshStandardMaterial({ color: '#9fd4f2', roughness: 0.15, transparent: true, opacity: 0.78 });
+  FR_MAT.wood = new T.MeshStandardMaterial({ color: '#9a6b45', roughness: 0.9 }); FR_MAT.old = new T.MeshStandardMaterial({ color: '#6d6258', roughness: 1 });
+  FR_MAT.roof = new T.MeshStandardMaterial({ color: '#b5533c', roughness: 0.8 }); FR_MAT.goat = new T.MeshStandardMaterial({ color: '#f4efe6', roughness: 1 });
+  FR_MAT.brush = new T.MeshStandardMaterial({ color: '#7d8a6a', roughness: 1 }); FR_MAT.tent = new T.MeshStandardMaterial({ color: '#d98a3d', roughness: 0.9, side: T.DoubleSide });
+  FR_MAT.flame = new T.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff8a1f', emissiveIntensity: 1.2 });
+}
+function frBox(w, h, d, mat, x, y, z, ry) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; sc.add(m); return m; }
+function frBuild() {
+  FR.built = 1; frMats(); const S = frS();
+  FR.walls = frWallBoxes(); FR.walls.forEach((b) => { const h = b.k === 'rock' ? 2.6 : 2.0; b.m = frBox(b.w, h, b.d, b.k === 'rock' ? FR_MAT.rock : FR_MAT.ridge, b.x, h / 2 - 0.05, b.z); });
+  /* the two passes: solid until cleared */
+  FR.gaps.drift = { x: (FR_DRIFT.x0 + FR_DRIFT.x1) / 2, z: FR_Q.z, w: FR_DRIFT.x1 - FR_DRIFT.x0, d: 1.6 };
+  FR.gaps.ice = { x: FR_Q.x, z: (FR_ICE.z0 + FR_ICE.z1) / 2, w: 1.6, d: FR_ICE.z1 - FR_ICE.z0 };
+  if (!frDriftOpen()) FR.gaps.drift.m = frBox(FR.gaps.drift.w, 1.3, 1.6, FR_MAT.snow, FR.gaps.drift.x, 0.6, FR_Q.z);
+  if (!frIceOpen()) FR.gaps.ice.m = frBox(1.6, 2.0, FR.gaps.ice.d, FR_MAT.ice, FR_Q.x, 1.0, FR.gaps.ice.z);
+  S.brush = S.brush || {}; FR_CAMP.brush.forEach(([x, z], k) => { if (!S.brush[k]) frBrushNode(k, x, z); }); frCampModel();
+  if (S.tent) frDriftNodes();
+  if (S.pick) frIceNodes();
+  else { FR.iceTag = isleSprite(isleBubble('icepick'), 0.95); FR.iceTag.position.set(FR_Q.x - 0.6, 2.9, FR.gaps.ice.z); sc.add(FR.iceTag); }
+  frBarnModel(!!S.barn);
+  const h = FR.herder = guestModel2('bunny'); h.scale.setScalar(1.3); h.position.set(FR_BARN.herder[0], 0, FR_BARN.herder[1]); h.rotation.y = 0.6; sc.add(h);
+  FR.goats = [[73.7, -16.8], [72.9, -15.2]].map(([x, z], k) => { const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = k * 1.7; sc.add(g);
+    const b = new T.Mesh(new T.BoxGeometry(0.7, 0.4, 0.38), FR_MAT.goat); b.position.y = 0.45; g.add(b); const hd = new T.Mesh(new T.BoxGeometry(0.26, 0.28, 0.26), FR_MAT.goat); hd.position.set(0.42, 0.68, 0); g.add(hd);
+    [[-0.25, -0.12], [-0.25, 0.12], [0.25, -0.12], [0.25, 0.12]].forEach(([lx, lz]) => { const l = new T.Mesh(new T.BoxGeometry(0.08, 0.3, 0.08), FR_MAT.old); l.position.set(lx, 0.15, lz); g.add(l); }); g.visible = !!S.barn; return g; });
+}
+function frDriftNodes() { const S = frS(); FR_DRIFT.at.forEach(([x, z], k) => { if (!S.drift[k] && !FR.drift.some((n) => n.fk === k)) frDriftNode(k, x, z); }); }
+/* brush over the camp spot: wildland, cleared once, gives sticks (logs) */
+function frBrushNode(k, x, z) {
+  const n = makeNode('tree', x, z, 7300 + k); n.gate = 'frost_brush'; n.fk = k; n.g.remove(n.main);
+  n.main = new T.Mesh(new T.IcosahedronGeometry(0.75, 0), FR_MAT.brush); n.main.scale.set(1.2, 0.7, 1.1); n.main.position.y = 0.35; n.full = 1; n.main.castShadow = true; n.g.add(n.main);
+  const cap = new T.Mesh(new T.SphereGeometry(0.62, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), FR_MAT.snow); cap.position.y = 0.48; n.main.add(cap); n.hp = 4; n.hpMax = 4;
+}
+/* the camp: a ring of stones once cleared, then the fire, then the tent */
+function frCampModel() {
+  const S = frS(); if (FR.camp) sc.remove(FR.camp); const g = FR.camp = new T.Group(); g.position.set(FR_CAMP.x, 0, FR_CAMP.z); sc.add(g); if (!frCampClear()) return;
+  const fx = -0.6, fz = 0.6;
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, m = new T.Mesh(new T.IcosahedronGeometry(0.16, 0), FR_MAT.rock); m.position.set(fx + Math.cos(a) * 0.55, 0.08, fz + Math.sin(a) * 0.55); g.add(m); }
+  if (S.fire) { [0, 1.57].forEach((r) => { const l = new T.Mesh(new T.CylinderGeometry(0.08, 0.08, 0.8, 6), FR_MAT.wood); l.rotation.z = 1.4; l.rotation.y = r; l.position.set(fx, 0.12, fz); g.add(l); });
+    FR.flame = new T.Mesh(new T.ConeGeometry(0.26, 0.7, 7), FR_MAT.flame); FR.flame.position.set(fx, 0.45, fz); g.add(FR.flame);
+    if (!FR.light) { FR.light = new T.PointLight('#ffae5c', 1.2, 7, 1.6); sc.add(FR.light); } FR.light.position.set(FR_CAMP.x + fx, 1.1, FR_CAMP.z + fz); }
+  if (S.tent) { const tg = new T.Group(); tg.position.set(1.0, 0, -0.9); g.add(tg); const sh = new T.Shape(); sh.moveTo(-1.1, 0); sh.lineTo(1.1, 0); sh.lineTo(0, 1.4); sh.lineTo(-1.1, 0); /* a ridge tent: a triangle drawn out into a prism */
+    const q = new T.ExtrudeGeometry(sh, { depth: 2.2, bevelEnabled: false }); q.translate(0, 0, -1.1); const tent = new T.Mesh(q, FR_MAT.tent); tent.castShadow = true; tg.add(tent);
+    const door = new T.Mesh(new T.PlaneGeometry(0.7, 0.9), FR_MAT.old); door.position.set(0, 0.45, 1.11); tg.add(door); }
+}
+function frDriftNode(k, x, z) {
+  const n = makeNode('boulder', x, z, 7100 + k); n.gate = 'frost_drift'; n.fk = k; n.tier = 1;
+  n.g.remove(n.main); n.main = new T.Mesh(new T.SphereGeometry(0.95, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), FR_MAT.snow); n.main.scale.set(1.25, 1.1, 1.0); n.full = 1; n.main.castShadow = true; n.main.receiveShadow = true; n.g.add(n.main);
+  n.hp = 8; n.hpMax = 8; FR.drift.push(n);
+}
+function frIceNodes() {
+  const S = frS(); if (FR.iceTag) { sc.remove(FR.iceTag); FR.iceTag = null; }
+  FR_ICE.at.forEach(([x, z], k) => { if (S.ice[k]) return; const n = makeNode('boulder', x, z, 7200 + k); n.gate = 'frost_ice'; n.fk = k; n.tier = 1;
+    n.g.remove(n.main); n.main = new T.Mesh(new T.BoxGeometry(1.1, 1.5, 1.2), FR_MAT.ice); n.main.position.y = 0.75; n.full = 1; n.g.add(n.main); n.hp = 10; n.hpMax = 10; FR.ice.push(n); });
+}
+/* the barn: a ruin (low broken walls, a fallen beam) or rebuilt (walls, a red roof, a door, goats) */
+function frBarnModel(built) {
+  if (FR.barn) sc.remove(FR.barn); const g = FR.barn = new T.Group(); g.position.set(FR_BARN.x, 0, FR_BARN.z); sc.add(g);
+  const add = (w, h, d, mat, x, y, z, ry) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  if (!built) {
+    add(4.4, 0.7, 0.3, FR_MAT.old, 0, 0.35, -1.6); add(0.3, 1.1, 3.2, FR_MAT.old, -2.1, 0.55, 0); add(0.3, 0.45, 1.4, FR_MAT.old, 2.1, 0.22, -0.9); add(1.6, 0.5, 0.3, FR_MAT.old, -1.2, 0.25, 1.6);
+    add(3.6, 0.22, 0.26, FR_MAT.wood, 0.4, 0.14, 0.4, 0.5); add(2.2, 0.18, 0.22, FR_MAT.wood, 0.9, 0.1, -0.5, -0.9); add(0.8, 0.5, 0.8, FR_MAT.snow, 1.4, 0.2, 0.9);
+  } else {
+    add(4.4, 2.0, 3.2, FR_MAT.wood, 0, 1.0, 0); const r = new T.Mesh(new T.CylinderGeometry(0.01, 2.9, 1.5, 4, 1), FR_MAT.roof); r.rotation.y = Math.PI / 4; r.scale.set(1.15, 1, 0.85); r.position.y = 2.75; r.castShadow = true; g.add(r);
+    add(1.1, 1.4, 0.06, FR_MAT.roof, 0, 0.7, 1.62); add(0.5, 0.5, 0.06, new T.MeshStandardMaterial({ color: '#ffd77a', emissive: '#ffb84a', emissiveIntensity: 0.6 }), -1.4, 1.3, 1.62);
+  }
+}
+const frSolid = (b) => !!b && !b.open;
+function frStep(dt) {
+  if (!BIG) return; if (!FR.built) { if (!state || !state.isle) return; frBuild(); }
+  if (inCave) return; const pp = pip.position; FR.t += dt;
+  if (pp.x < FR_Q.x0 - 2 || pp.x > FR_Q.x1 + 2) return; /* only on Frost Peaks */
+  const B = FR.walls.concat(FR.gaps.drift.m ? [FR.gaps.drift] : [], FR.gaps.ice.m ? [FR.gaps.ice] : []), inB = (x, z) => B.some((b) => Math.abs(x - b.x) < b.w / 2 + 0.3 && Math.abs(z - b.z) < b.d / 2 + 0.3);
+  /* a long frame (a hitch while something new is drawn) can carry Pip right through a thin wall: walk the step in small bits and stop at the last free one */
+  const L = FR.last; if (L && Math.hypot(pp.x - L[0], pp.z - L[1]) < 12) { const n = Math.ceil(Math.hypot(pp.x - L[0], pp.z - L[1]) / 0.25); let fx = L[0], fz = L[1];
+    for (let k = 1; k <= n; k++) { const x = L[0] + (pp.x - L[0]) * k / n, z = L[1] + (pp.z - L[1]) * k / n; if (inB(x, z)) { if (!inB(fx, fz)) { pp.x = fx; pp.z = fz; target.set(fx, 0, fz); } break; } fx = x; fz = z; } }
+  B.forEach((b) => mesaOut(b, pp, 0.3)); FR.last = [pp.x, pp.z];
+  if (FR.flame) FR.flame.scale.set(1, 0.85 + Math.sin(FR.t * 13) * 0.12 + Math.sin(FR.t * 7.3) * 0.08, 1);
+  if (FR.herder) FR.herder.position.y = frS().barn ? Math.abs(Math.sin(FR.t * 3)) * 0.08 : 0; /* a happy hop once the barn is back */
+}
+ISLE_STEPS.push(frStep);
+function frDrop(t, x, z, c) { /* a find goes to the store with a floating "+c" picture (finds.js findGot): finds have no counter on the HUD to fly to */
+  state.isle.store[t] = (state.isle.store[t] || 0) + c; const sp = new T.Sprite(new T.SpriteMaterial({ map: hamGiftTex(t, c), transparent: true, depthWrite: false })); sp.scale.set(1.5, 0.75, 1); sp.position.set(x, 1.5, z); sc.add(sp); FD.floats.push({ sp, t: 0, y: 0 });
+  const F1 = state.isle.first || (state.isle.first = {}); if (!F1[t]) { F1[t] = 1; foundIt(t); } invDirty = true; Snd.play('sparkle', { gain: 0.45 }); burst(x, 1.0, z, 6); bldBadge(); }
+const frGone = (n) => { n.x = n.z = -9999; }; /* a cleared mound leaves nothing to bump into (a gone node still has a small stump) */
+ISLE_GATE.frost_brush = (n) => {
+  const S = frS(); (S.brush = S.brush || {})[n.fk] = 1; n.dead = 1; n.st = 'gone'; n.main.visible = false; n.stump.visible = false; if (work && work.n === n) work = null; Snd.play('swish', { gain: 0.5 }); frGone(n);
+  if (frCampClear()) { frCampModel(); Snd.play('secret', { gain: 0.5 }); } save();
+};
+ISLE_GATE.frost_drift = (n) => {
+  frS().drift[n.fk] = 1; n.dead = 1; n.st = 'gone'; n.main.visible = false; if (work && work.n === n) work = null; frDrop('frost', n.x, n.z, 2); Snd.play('swish', { gain: 0.5 }); frGone(n);
+  if (frDriftOpen() && FR.gaps.drift.m) { sc.remove(FR.gaps.drift.m); FR.gaps.drift.m = null; Snd.play('secret', { gain: 0.55 }); } save();
+};
+ISLE_GATE.frost_ice = (n) => {
+  frS().ice[n.fk] = 1; n.dead = 1; n.st = 'gone'; n.main.visible = false; if (work && work.n === n) work = null; frDrop('frost', n.x, n.z, 1); Snd.play('impact', { gain: 0.5 }); frGone(n);
+  if (frIceOpen() && FR.gaps.ice.m) { sc.remove(FR.gaps.ice.m); FR.gaps.ice.m = null; Snd.play('secret', { gain: 0.55 }); } save();
+};
+/* rebuild the barn: a sign by the ruin once the drift is cleared; paying it puts the barn back and the herder gives the ice pick */
+ISLE_KEYS.push({ id: 'frost_barn', ok: () => !!BIG && FR.built && frDriftOpen() && !frS().barn, x: FR_BARN.sign[0], z: FR_BARN.sign[1], cost: FR_BARN.cost,
+  open: () => { const S = frS(); S.barn = 1; frBarnModel(true); (FR.goats || []).forEach((g) => { g.visible = true; }); Snd.play('secret', { gain: 0.6 });
+    S.pick = 1; foundIt('icepick'); frIceNodes(); save(); } });
+/* the first base camp: once the spot is cleared, a campfire, then a tent; the tent is where Pip settles, and the drift north can then be dug */
+ISLE_KEYS.push({ id: 'frost_fire', ok: () => !!BIG && FR.built && frCampClear() && !frS().fire, x: FR_CAMP.x - 0.6, z: FR_CAMP.z + 2.0, cost: FR_CAMP.fire,
+  open: () => { frS().fire = 1; frCampModel(); Snd.play('secret', { gain: 0.5 }); save(); } });
+ISLE_KEYS.push({ id: 'frost_tent', ok: () => !!BIG && FR.built && !!frS().fire && !frS().tent, x: FR_CAMP.x + 1.0, z: FR_CAMP.z + 1.0, cost: FR_CAMP.tent,
+  open: () => { frS().tent = 1; frCampModel(); foundIt('leanto'); frDriftNodes(); save(); } });
+/* finding the way (Leon 2026-12-14: "I'm having trouble finding the campsites"): on Frost Peaks the guide arrow points at the
+   next step, a tall flag stands over the overgrown camp spot, and the dog runs ahead to it the first time Pip arrives */
+function frostGoal() {
+  if (!BIG || !FR.built || inCave) return null; const pp = pip.position, S = frS(); if (pp.x < FR_Q.x0 - 6 || pp.x > FR_Q.x1 + 2) return null;
+  const near = (L) => { let b = null, bd = 1e9; L.forEach((n) => { if (n.st !== 'ready') return; const d = Math.hypot(pp.x - n.x, pp.z - n.z); if (d < bd) { bd = d; b = n; } }); return b; };
+  if (!frCampClear()) { const n = near(nodes.filter((q) => q.gate === 'frost_brush')); return n ? [n.x, n.z + 0.9] : null; }
+  if (!S.fire) return [FR_CAMP.x - 0.6, FR_CAMP.z + 2.0]; if (!S.tent) return [FR_CAMP.x + 1.0, FR_CAMP.z + 1.0];
+  if (!frDriftOpen()) { const n = near(FR.drift); return n ? [n.x, n.z + 1.0] : null; }
+  if (!S.barn) return FR_BARN.sign;
+  if (!frIceOpen()) { const n = near(FR.ice); return n ? [n.x - 1.0, n.z] : null; }
+  return null;
+}
+function frFlag() { /* a tall pole with an orange flag, seen from the landing and over the trees */
+  const g = FR.flag = new T.Group(); g.position.set(FR_CAMP.x + 1.6, 0, FR_CAMP.z - 1.4); sc.add(g);
+  const pole = new T.Mesh(new T.CylinderGeometry(0.06, 0.07, 4.2, 6), FR_MAT.wood); pole.position.y = 2.1; g.add(pole);
+  const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(1.3, -0.35); sh.lineTo(0, -0.75); const f = FR.flagCloth = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: '#ff7a2e', side: T.DoubleSide })); f.position.set(0.04, 4.15, 0); g.add(f);
+}
+ISLE_STEPS.push((dt) => {
+  if (!BIG || !FR.built || inCave) return; const pp = pip.position, S = frS();
+  if (!FR.flag && !S.tent) frFlag(); if (FR.flag) { FR.flag.visible = !S.tent; if (FR.flagCloth) FR.flagCloth.rotation.y = Math.sin(FR.t * 2.2) * 0.35; }
+  if (!S.led && pp.x > FR_Q.x0 && !frCampClear() && typeof DG !== 'undefined' && !DG.mode && typeof leadBy === 'function') {
+    S.led = 1; const L = leadBy(FR_CAMP.x, FR_CAMP.z + 2.6, 0.5, 'leanto'); L.t = 'log'; L.T = 0; L.w = 0; DG.lead = L; DG.mode = 'lead'; if (typeof bark === 'function') bark(0.55); save(); }
+});
+/* the build bubbles (Leon 2026-12-14: "I can see the outline of the campfire but not where to go to build it"): the same
+   floating glass drop as the home camp's rings (spots.js spotTex), over the spot where the next thing will stand, with the
+   green hammer badge and a bounce once the counters hold enough. Its sign stands just in front. The signs are also put up
+   the moment a step opens: isleSigns() only ran on other events, so the fire and tent signs never appeared on their own. */
+ISLE_ICON.barn = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.moveTo(-19, 18); x.lineTo(-19, -4); x.lineTo(0, -20); x.lineTo(19, -4); x.lineTo(19, 18); x.closePath(); f('#c0533a');
+  x.beginPath(); x.rect(-7, 2, 14, 16); f('#f3e2c0'); x.beginPath(); x.moveTo(-7, 2); x.lineTo(7, 18); x.moveTo(7, 2); x.lineTo(-7, 18); x.stroke();
+};
+const FR_BUB = [{ id: 'frost_fire', pic: 'fire', x: FR_CAMP.x - 0.6, z: FR_CAMP.z + 0.6 }, { id: 'frost_tent', pic: 'leanto', x: FR_CAMP.x + 1.0, z: FR_CAMP.z - 0.9 },
+  { id: 'frost_barn', pic: 'barn', x: FR_BARN.x, z: FR_BARN.z }];
+ISLE_STEPS.push((dt) => {
+  if (!BIG || !FR.built) return;
+  const on = ISLE_KEYS.filter((K) => /^frost_/.test(K.id) && K.ok()).map((K) => K.id).join(); if (on !== FR.keysOn) { FR.keysOn = on; isleSigns(); }
+  const pp = pip.position;
+  FR_BUB.forEach((B, i) => { const K = ISLE_KEYS.find((q) => q.id === B.id), show = !inCave && K.ok();
+    if (!B.sp) { if (!show) return; B.sp = isleSprite(null, 1.2); B.sp.position.set(B.x, 2.2, B.z); sc.add(B.sp); }
+    B.sp.visible = show; if (!show) return;
+    const s = signs.find((q) => q.key === 'q:' + B.id), can = Object.keys(K.cost).every((t) => haveN(t) + (s ? paidN(s, t) : 0) >= K.cost[t]);
+    const tex = spotTex(B.pic, can); if (B.sp.material.map !== tex) { B.sp.material.map = tex; B.sp.material.needsUpdate = true; }
+    const focus = 1 - smoothstep(1.5, 7, Math.hypot(pp.x - B.x, pp.z - B.z)), hop = reduced ? 0 : can ? Math.abs(Math.sin(FR.t * 3.2 + i)) * 0.25 : Math.sin(FR.t * 2 + i) * 0.06;
+    B.sp.position.y = 2.2 + hop; B.sp.scale.setScalar((can ? 1.35 : 1.15) * (0.85 + 0.15 * focus)); });
+});
+/* Wake-up island, first prototype of the new mode (Leon, 2026-12-14).
+   Our own map, not Codex's northwest test map (that one is for engine work).
+   Scale: 8x8 areas of 12 m = 96 m, four 48 m quarters (4x4 areas each). North is -z.
+     SW Landing   tutorial, wrapped by the two river arms and the sea
+     NW Orchard   rolling hills, the farmer's fallen house
+     NE Falls     a high plateau, the river drops off it in a waterfall
+     SE Harbour   low shore, old pier, the bell hill in its far corner
+   The river comes off the falls, runs to the middle and splits: one arm west, one
+   arm south. Progress is a crossing that joins whole regions (docs/ISLAND-TERRAIN.md),
+   never a tile mask. The first crossing is bridge A, north from the Landing. */
+function wakeMap() {
+  const R = 44, STEP = 0.5, N = 224, X0 = -56;
+  // The coast: a soft square with a wobble. Negative inside.
+  function edge(x, z) {
+    return Math.pow(Math.pow(Math.abs(x), 4) + Math.pow(Math.abs(z), 4), 0.25) - R
+      + 1.4 * Math.sin(x * 0.19 + z * 0.07) + 1.1 * Math.sin(z * 0.23 - x * 0.11 + 1.7);
+  }
+  const mound = (x, z, cx, cz, r) => Math.exp(-((x - cx) * (x - cx) + (z - cz) * (z - cz)) / (r * r));
+  // The river, as three smooth centre lines that share the fork in the middle.
+  const curve = (pts) => new T.CatmullRomCurve3(pts.map(([x, z]) => new T.Vector3(x, 0, z))).getPoints(pts.length * 9);
+  const FORK = [3, 1];
+  const lines = [
+    curve([[31, -35], [26, -28], [19, -20], [13, -13], [8, -6], FORK]),
+    curve([FORK, [-6, 3.5], [-15, 1], [-24, 1.8], [-33, 4], [-42, 2.5], [-54, 3]]),
+    curve([FORK, [5.5, 10], [2.5, 19], [5, 28], [3, 38], [4.5, 56]])
+  ];
+  const segs = [];
+  for (const L of lines) for (let i = 1; i < L.length; i++) segs.push([L[i - 1].x, L[i - 1].z, L[i].x, L[i].z]);
+  const half = (x, z) => 2.55 + 0.45 * Math.sin(x * 0.27 + z * 0.19) + 0.25 * Math.cos(z * 0.41);
+  // Distance to the nearest centre line, and the point on it.
+  function near(x, z) {
+    let best = 1e9, cx = 0, cz = 0;
+    for (const [ax, az, bx, bz] of segs) {
+      if (Math.min(ax, bx) - best > x || Math.max(ax, bx) + best < x || Math.min(az, bz) - best > z || Math.max(az, bz) + best < z) continue;
+      const dx = bx - ax, dz = bz - az, t = clamp(((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), 0, 1);
+      const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
+      if (d < best) { best = d; cx = px; cz = pz; }
+    }
+    return { d: best, cx, cz };
+  }
+  // The falls plateau: a cliff band along x 10 / z -12, a ramp up from the Orchard at z -38.
+  function plateau(x, z) {
+    const d = Math.min(x - 10, -z - 12), cliff = 3 * smooth(0, 2.6, d);
+    const lane = 1 - smooth(2.2, 3.6, Math.abs(z + 37.5));
+    const ramp = 3 * smooth(-12, 1.5, x - 10) * lane * smooth(-2, 0, -z - 30);
+    return Math.max(cliff, ramp);
+  }
+  // Land before the river cuts it. Gentle rolls on the Landing, hills in the Orchard,
+  // the bell hill in the Harbour corner, sand down to the sea.
+  function base(x, z) {
+    let y = 0.95 + 0.32 * Math.sin(x * 0.21 + 1) * Math.cos(z * 0.17) + 0.22 * Math.sin(x * 0.43 + z * 0.31) + 0.12 * Math.cos(x * 0.9 - z * 0.7);
+    y += 1.25 * mound(x, z, -25, -24, 9) + 0.9 * mound(x, z, -36, -8, 6) + 0.8 * mound(x, z, -10, -30, 7);
+    y += 2.1 * mound(x, z, 31, 31, 7.5);
+    y -= 0.35 * mound(x, z, -26, 24, 6); // the camp clearing sits in a soft dip
+    y += plateau(x, z);
+    const s = smooth(-6.5, 0.5, edge(x, z));
+    return y * (1 - s) - 0.9 * s;
+  }
+  // Water steps at the cliff instead of sliding down it: that step is the waterfall.
+  const still = (cx, cz) => { const h = plateau(cx, cz); return Math.max(-0.22, base(cx, cz) - h + (h > 1.5 ? 3 : 0) - 0.58); };
+  const level = (x, z) => { const n = near(x, z); return still(n.cx, n.cz); };
+  function height(x, z) {
+    const y = base(x, z), n = near(x, z), w = half(n.cx, n.cz);
+    if (n.d > w + 2.4) return y;
+    const wl = still(n.cx, n.cz), bed = wl - 0.95;
+    const t = smooth(w - 0.9, w + 2.2, n.d);
+    return Math.min(y, bed + (Math.max(y, wl + 0.35) - bed) * t);
+  }
+  const field = terrainField(X0, X0, N, N, STEP, height);
+  // Paths join landmarks; wider for the more important ones (Leon, 2026-12-14).
+  const CAMP = [-26, 24], START = [-33.5, 34.5];
+  const paths = [
+    { w: 1.25, pts: [START, [-30, 29], CAMP, [-24.5, 17], [-22.5, 10]] },
+    { w: 1.0, pts: [[-22, -4.5], [-22, -12], [-25, -19]] },
+    { w: 0.8, pts: [[-22, -12], [-12, -22], [-2, -34], [8, -37.5], [18, -37.5]] }
+  ];
+  function path(x, z) {
+    let d = 9;
+    for (const p of paths) for (let i = 1; i < p.pts.length; i++) {
+      const a = p.pts[i - 1], b = p.pts[i];
+      d = Math.min(d, segD(x, z, a[0], a[1], b[0], b[1]) - p.w);
+    }
+    return d;
+  }
+  // Bridge A spans the west arm at x -22; find its banks from the water itself.
+  const BX = -22;
+  let z0 = 99, z1 = -99;
+  for (let z = -9; z <= 11; z += 0.1) { const n = near(BX, z); if (n.d < half(n.cx, n.cz) + 1.2) { z0 = Math.min(z0, z); z1 = Math.max(z1, z); } }
+  z0 -= 0.6; z1 += 0.6;
+  const bridge = { x: BX, z0, z1, w: 1.05, y0: field.at(BX, z0), y1: field.at(BX, z1) };
+  bridge.y = (z) => { const t = clamp((z - z0) / (z1 - z0), 0, 1); return bridge.y0 + (bridge.y1 - bridge.y0) * t + 0.55 * Math.sin(Math.PI * t) + 0.08; };
+  bridge.on = (x, z) => Math.abs(x - BX) <= bridge.w && z >= z0 && z <= z1;
+  // The foot of the falls: the first point on the upper river below the cliff.
+  let foot = null;
+  for (const pt of lines[0]) if (!foot && plateau(pt.x, pt.z) < 1.5) foot = [pt.x, pt.z];
+  const quarter = (x, z) => (x < FORK[0] ? (z < 2 ? 'orchard' : 'landing') : (z < 2 ? 'falls' : 'harbour'));
+  return { R, X0, N, STEP, edge, near, half, base, level, height, field, path, paths, plateau, bridge, foot, CAMP, START, FORK, quarter, lines };
+}
+/* Wake-up island mode, first prototype (Leon, 2026-12-14). isle.html?wake=1, own save 'pip-wake-1'.
+   Its own world on the new terrain pieces (terrainField, finishes, props), not the flat area grid, and it
+   leaves the original game and Codex's terrain lab untouched.
+   The Landing is the tutorial: pick up twigs and pebbles by walking over them, bump trees to shake twigs
+   down, build a fire, a lean-to, a stick axe and a hammer stone, then chop logs and crack stone for the
+   first bridge. The bridge joins the Landing to the rest of the island and the hand materials retire. */
+const WAKE_KEY = 'pip-wake-1';
+const WAKE_RES = ['twig', 'pebble', 'log', 'stone'];
+const WAKE_SITES = [
+  { id: 'fire', pic: 'fire', at: [-25.2, 24.8], cost: { twig: 4, pebble: 3 } },
+  { id: 'leanto', pic: 'leanto', at: [-28.6, 21.9], cost: { twig: 6 } },
+  { id: 'axe', pic: 'axe', at: [-23.4, 22.4], cost: { twig: 3, pebble: 2 } },
+  { id: 'hammer', pic: 'hammer', at: [-27.6, 26.9], cost: { pebble: 3 } },
+  { id: 'bridge', pic: 'bridge', at: null, cost: { log: 10, stone: 6 } }
+];
+if (!ISLE_ICON.twig) ISLE_ICON.twig = (x) => {
+  x.lineWidth = 6; x.strokeStyle = '#3a2414'; x.beginPath(); x.moveTo(-18, 14); x.lineTo(16, -12); x.moveTo(0, 1); x.lineTo(4, -16); x.moveTo(-9, 7); x.lineTo(-17, -2); x.stroke();
+  x.lineWidth = 3; x.strokeStyle = '#b07a46'; x.stroke(); x.beginPath(); x.moveTo(-18, 14); x.lineTo(16, -12); x.stroke();
+  x.beginPath(); x.ellipse(6, -17, 5, 3, -0.6, 0, 7); x.fillStyle = '#7cc04f'; x.fill(); x.lineWidth = 2; x.strokeStyle = '#3a2414'; x.stroke();
+};
+if (!ISLE_ICON.pebble) ISLE_ICON.pebble = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.ellipse(-6, 5, 13, 9, -0.2, 0, 7); f('#a9b0b3');
+  x.beginPath(); x.ellipse(10, -6, 8, 6, 0.4, 0, 7); f('#cfd3cf');
+  x.beginPath(); x.ellipse(-9, 2, 4, 2, -0.3, 0, 7); x.fillStyle = '#e8ece6'; x.fill();
+};
+if (!ISLE_ICON.hand) ISLE_ICON.hand = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.moveTo(-14, 20); x.lineTo(-16, 0); x.quadraticCurveTo(-17, -8, -11, -8); x.lineTo(-10, -18); x.quadraticCurveTo(-9, -23, -5, -22); x.lineTo(-3, -12); x.lineTo(-2, -24); x.quadraticCurveTo(2, -28, 5, -23); x.lineTo(5, -12); x.lineTo(8, -21); x.quadraticCurveTo(12, -24, 13, -18); x.lineTo(12, -8); x.lineTo(19, -12); x.quadraticCurveTo(24, -11, 21, -5); x.lineTo(12, 8); x.lineTo(10, 20); x.closePath(); f('#ffd2a8');
+};
+if (!ISLE_ICON.shake) ISLE_ICON.shake = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.rect(-3, 4, 6, 18); f('#9b6a3f');
+  x.beginPath(); x.arc(0, -6, 15, 0, 7); f('#6fbf55');
+  x.lineWidth = 3; x.beginPath(); x.moveTo(-24, -14); x.lineTo(-20, -4); x.moveTo(24, -14); x.lineTo(20, -4); x.moveTo(-25, 4); x.lineTo(-21, 12); x.moveTo(25, 4); x.lineTo(21, 12); x.stroke();
+  x.save(); x.translate(10, 18); x.rotate(0.5); x.beginPath(); x.moveTo(-7, 0); x.lineTo(7, 0); x.lineWidth = 4; x.strokeStyle = '#b07a46'; x.stroke(); x.restore();
+};
+if (!ISLE_ICON.bridge) ISLE_ICON.bridge = (x) => {
+  const f = (c) => { x.fillStyle = c; x.fill(); x.stroke(); };
+  x.beginPath(); x.moveTo(-24, 20); x.quadraticCurveTo(-12, 12, -10, 20); x.moveTo(24, 20); x.quadraticCurveTo(12, 12, 10, 20); x.strokeStyle = '#3f8fb0'; x.lineWidth = 4; x.stroke();
+  x.lineWidth = 3; x.strokeStyle = '#3a2414';
+  x.beginPath(); x.moveTo(-24, 6); x.quadraticCurveTo(0, -12, 24, 6); x.lineTo(24, 12); x.quadraticCurveTo(0, -6, -24, 12); x.closePath(); f('#c98d52');
+  [-18, -6, 6, 18].forEach((a) => { x.beginPath(); x.moveTo(a, -3 + Math.abs(a) * 0.5); x.lineTo(a, -16 + Math.abs(a) * 0.5); x.stroke(); });
+  x.beginPath(); x.moveTo(-20, -11); x.quadraticCurveTo(0, -27, 20, -11); x.stroke();
+};
+
+function wakeMode() {
+  const M = wakeMap(), f = M.field, at = f.at, params = new URLSearchParams(location.search);
+  const lv = GFX_NAMES.indexOf(params.get('quality'));
+  gfxLv = lv >= 0 ? lv : 2; gfxLow = gfxLv === 0; fpsCap = 60; p2LineMat.visible = !gfxLow;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, gfxLow ? 1 : 1.5));
+  renderer.shadowMap.enabled = !gfxLow; resize();
+  islandSharedFinishes();
+  /* ---------- save ---------- */
+  let S = null;
+  try { S = JSON.parse(localStorage.getItem(WAKE_KEY)); } catch (e) {}
+  if (params.has('fresh') || !S || S.v !== 1) S = { v: 1, inv: {}, seen: {}, paid: {}, built: {}, taken: {}, pos: null, t: 0 };
+  const inv = S.inv, built = S.built, paid = S.paid, taken = S.taken;
+  WAKE_RES.forEach((k) => { inv[k] = inv[k] || 0; });
+  let dirty = 0;
+  const save = () => { S.pos = [+p.x.toFixed(2), +p.z.toFixed(2)]; try { localStorage.setItem(WAKE_KEY, JSON.stringify(S)); } catch (e) {} dirty = 0; };
+  /* ---------- scene ---------- */
+  const scene = new T.Scene();
+  scene.background = new T.Color('#bfe9ef'); scene.fog = new T.Fog('#d4efeb', 26, 62);
+  const light = new T.DirectionalLight('#fff0d6', 1.22); light.castShadow = !gfxLow;
+  light.shadow.mapSize.setScalar(gfxLv === 2 ? 2048 : 1024);
+  Object.assign(light.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 0.5, far: 70 });
+  light.shadow.camera.updateProjectionMatrix(); light.shadow.normalBias = 0.025; light.shadow.bias = -0.00035;
+  const fill = new T.HemisphereLight('#fffaff', '#c5b790', 0.87);
+  scene.add(light, light.target, fill);
+  // Ground: one height mesh, painted by finish (grass, soil, sand, stone) like the terrain lab.
+  {
+    const geo = new T.PlaneGeometry(1, 1, f.nx, f.nz), pos = geo.attributes.position, col = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
+    const layer = new Uint8Array(pos.count), bins = [[], [], [], []], c = new T.Color();
+    const dirt = new T.Color('#dfad68'), sand = new T.Color('#fae3aa'), green = new T.Color('#72b957'), lime = new T.Color('#bedc64'), moss = new T.Color('#4f9a4a'), wet = new T.Color('#52796b'), rock = new T.Color('#b08a68');
+    for (let i = 0; i < pos.count; i++) {
+      const x = f.x0 + (i % (f.nx + 1)) * f.step, z = f.z0 + Math.floor(i / (f.nx + 1)) * f.step, y = f.values[i];
+      pos.setXYZ(i, x, y, z);
+      const e = M.edge(x, z), n = hash(i, 57), q = M.quarter(x, z);
+      const pathT = 1 - smooth(0.0, 0.55, M.path(x, z) + 0.25 * n), shore = smooth(-5.2, -3.2, e);
+      c.copy(green).lerp(lime, 0.45 + 0.25 * Math.sin(x * 0.31 + z * 0.24) + 0.18 * Math.cos(z * 0.5 - x * 0.23));
+      if (q === 'falls' && y > 2.4) c.lerp(moss, 0.35);
+      c.lerp(dirt, pathT).lerp(sand, shore).multiplyScalar(0.91 + 0.12 * n);
+      const r = M.near(x, z), wl = M.level(x, z), river = r.d < M.half(r.cx, r.cz) + 1.3;
+      if (river) { c.lerp(sand, 0.7); if (y < wl + 0.05) c.copy(wet).multiplyScalar(0.66 + 0.48 * n); }
+      const steep = !f.walkable(x, z, 0.9);
+      if (steep && !river) c.copy(rock).multiplyScalar(0.86 + 0.13 * Math.sin(y * 5) + 0.12 * n);
+      col.setXYZ(i, c.r, c.g, c.b);
+      layer[i] = steep && !river ? 3 : river || shore > 0.5 ? 2 : pathT > 0.5 ? 1 : 0;
+    }
+    geo.setAttribute('color', col); geo.computeVertexNormals();
+    const ix = geo.index.array;
+    for (let i = 0; i < ix.length; i += 3) bins[layer[ix[i]]].push(ix[i], ix[i + 1], ix[i + 2]);
+    let start = 0;
+    bins.forEach((b, i) => { geo.addGroup(start, b.length, i); ix.set(b, start); start += b.length; });
+    const ground = new T.Mesh(geo, ['grass', 'soil', 'sand', 'stone'].map((k) => k === 'grass' ? terrainMeadowFinish(false) : islandScatterFinish(k)));
+    ground.receiveShadow = true; ground.name = 'WakeGround'; scene.add(ground);
+    M.ground = ground;
+  }
+  const sea = new T.Mesh(new T.PlaneGeometry(320, 320, 160, 160).rotateX(-Math.PI / 2), islandTint('water', { color: '#45bfd1' }));
+  sea.position.y = -0.3; scene.add(sea);
+  // River water: one surface that follows the level along the centre line, so the falls chute tilts.
+  {
+    const n = 192, s = 0.5, o = -48, g = new T.PlaneGeometry(1, 1, n, n), pp = g.attributes.position, colors = [], ix = [];
+    const deep = new T.Color('#115a78'), shallow = new T.Color('#8ddcd0'), cc = new T.Color();
+    for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
+      const x = o + i * s, z = o + j * s, k = j * (n + 1) + i, r = M.near(x, z), w = M.half(r.cx, r.cz);
+      pp.setXYZ(k, x, M.level(x, z), z);
+      cc.copy(deep).lerp(shallow, 0.1 + 0.4 * smooth(-1.6, 0.2, r.d - w)); colors.push(cc.r, cc.g, cc.b);
+      if (i < n && j < n && r.d < w + 1.6 && M.edge(x + s / 2, z + s / 2) < -0.6) ix.push(k, k + n + 1, k + 1, k + n + 1, k + n + 2, k + 1);
+    }
+    g.setIndex(ix); g.setAttribute('color', new T.Float32BufferAttribute(colors, 3)); g.computeVertexNormals();
+    const water = new T.Mesh(g, islandTint('water', { vertexColors: true, transparent: true, opacity: 0.74, side: T.DoubleSide }));
+    water.renderOrder = 1; water.receiveShadow = !gfxLow; scene.add(water);
+  }
+  const parts = [];
+  function piece(q, color, coat) { const i = parts.length; parts.push(fac(q, color, 75 + i)); islandTag(parts, i, coat); }
+  const obstacles = [], trees = [];
+  function place(g, x, z, r) { g.position.set(x, at(x, z), z); scene.add(g); if (r) obstacles.push([x, z, r]); return g; }
+  const free = (x, z, gap) => obstacles.every(([a, b, r]) => Math.hypot(a - x, b - z) > r + gap);
+  const dry = (x, z, m) => { const r = M.near(x, z); return r.d > M.half(r.cx, r.cz) + m; };
+  const nearSite = (x, z, m) => WAKE_SITES.some((s) => s.at && Math.hypot(s.at[0] - x, s.at[1] - z) < m) || Math.hypot(x - M.CAMP[0], z - M.CAMP[1]) < m + 1.2;
+  // Trees: thick groves on every quarter, the Landing ones can be shaken and later chopped.
+  function addTree(kind, x, z, s, seed, live) {
+    const g = propTree(kind, seed, 1); g.scale.setScalar(s); g.rotation.y = hash(seed, 9) * 6.28; place(g, x, z, 0.5 * s);
+    const box = new T.Box3().setFromObject(g);
+    const t = { g, x, z, s, top: box.max.y, radius: Math.min(1.5, (box.max.x - box.min.x) * 0.42), alpha: 1, parts: null, live, shake: 0, cool: 0, cut: 0, hp: 3, ob: obstacles[obstacles.length - 1] };
+    trees.push(t); return t;
+  }
+  const groves = [[-38, 18, 9], [-14, 30, 8], [-30, 10, 7], [-8, 16, 7], [-18, 40, 6], [-40, 30, 5],
+    [-34, -20, 9], [-12, -12, 8], [-36, -36, 7], [-20, -38, 6], [-6, -24, 6],
+    [22, -28, 9], [34, -20, 8], [16, -40, 6], [38, -38, 5],
+    [18, 16, 8], [36, 12, 7], [14, 34, 6], [26, 42, 5]];
+  let seed = 600;
+  for (let i = 0; i < 2600 && trees.length < (gfxLow ? 140 : 230); i++) {
+    const g = groves[i % groves.length], a = hash(i, 31) * 6.28, d = g[2] * Math.sqrt(hash(i, 47));
+    const x = g[0] + Math.cos(a) * d, z = g[1] + Math.sin(a) * d;
+    if (M.edge(x, z) > -3.2 || !dry(x, z, 1.4) || M.path(x, z) < 0.9 || nearSite(x, z, 4.2) || !f.walkable(x, z, 0.8) || !free(x, z, 1.25)) continue;
+    if (M.bridge.on(x, z) || Math.abs(x - M.bridge.x) < 3 && z > M.bridge.z0 - 4 && z < M.bridge.z1 + 4) continue;
+    const q = M.quarter(x, z), y = at(x, z);
+    const kind = M.edge(x, z) > -6.5 ? 'palm' : q === 'falls' || (q === 'orchard' && z < -30) || hash(i, 3) < 0.22 ? 'pine' : 'tree';
+    addTree(kind, x, z, 0.85 + 0.5 * hash(i, 24), seed++, q === 'landing' && y > 0.2);
+  }
+  // Rocks: boulders that can be cracked on the Landing, loose stone everywhere else.
+  const boulders = [];
+  for (let i = 0; i < 900 && boulders.length < 26; i++) {
+    const x = -44 + 46 * hash(i, 81), z = 4 + 42 * hash(i, 82);
+    if (M.quarter(x, z) !== 'landing' || M.edge(x, z) > -3.5 || !dry(x, z, 1.6) || M.path(x, z) < 0.8 || nearSite(x, z, 3.4) || !free(x, z, 1.1)) continue;
+    const r = 0.38 + 0.3 * hash(i, 83), g = new T.Group(), L = [];
+    L.push(fac(stoneForm(r, 700 + i, false).scale(1.15, 0.78, 1), i % 2 ? '#978e7a' : '#ab9e86', 700 + i)); islandTag(L, 0, 'stone');
+    islandMix(L, 'stone', g); place(g, x, z, r + 0.22);
+    boulders.push({ g, x, z, r, hp: 3, cool: 0, cut: 0, ob: obstacles[obstacles.length - 1] });
+  }
+  for (let i = 0; i < 260; i++) {
+    const x = -46 + 92 * hash(i, 42), z = -46 + 92 * hash(i, 19);
+    if (M.edge(x, z) > -1 || !dry(x, z, 0.4) || M.path(x, z) < 0.4 || nearSite(x, z, 2.5) || M.quarter(x, z) === 'landing' && hash(i, 7) < 0.6) continue;
+    const r = 0.12 + hash(i, 22) * 0.4;
+    piece(stoneForm(r, 333 + i, true).scale(1, 0.8, 1).translate(x, at(x, z), z), '#978572', 'stone');
+    if (r > 0.34) obstacles.push([x, z, r + 0.1]);
+  }
+  // Falls lip rocks and the cliff band, so the plateau reads as a wall from below.
+  for (let i = 0; i < 70; i++) {
+    const t = i / 70, x = t < 0.5 ? 10 + 1.3 + hash(i, 5) * 0.8 : 10 + (t - 0.5) * 2 * 36, z = t < 0.5 ? -12 - t * 2 * 34 : -12 - 1.3 - hash(i, 6) * 0.8;
+    if (!dry(x, z, 0.6) || Math.abs(z + 37.5) < 3.4) continue;
+    const r = 0.3 + 0.35 * hash(i, 8);
+    piece(stoneForm(r, 900 + i, false).scale(1.1, 1.3, 1.1).translate(x, at(x, z) - 0.2, z), i % 3 ? '#ae8863' : '#d2ad81', 'stone');
+  }
+  // Landmarks across the water: they say "there is more" before the bridge exists.
+  // Orchard: the farmer's fallen house.
+  {
+    const hx = -26, hz = -24, y = at(hx, hz);
+    for (const [dx, dz, w, d, h] of [[-2.2, 0, 0.35, 4.2, 1.1], [2.2, 0.4, 0.35, 3.0, 0.7], [0, -2.1, 4.6, 0.35, 1.3], [-0.9, 2.1, 2.2, 0.35, 0.6]])
+      piece(new T.BoxGeometry(w, h, d).translate(hx + dx, y + h / 2 - 0.05, hz + dz), '#c9b79a', 'stone');
+    for (let k = 0; k < 3; k++) piece(new T.BoxGeometry(0.18, 0.18, 3.4).rotateX(0.35 + k * 0.1).rotateY(0.4 + k * 0.3).translate(hx + k * 0.6 - 0.4, y + 0.5, hz + 0.3), '#7a5230', 'wood');
+    obstacles.push([hx, hz, 2.6]);
+  }
+  // Harbour: the bell tower on its hill, a broken pier.
+  {
+    const bx = 31, bz = 31, y = at(bx, bz);
+    piece(new T.CylinderGeometry(1.0, 1.25, 3.2, 8).translate(bx, y + 1.6, bz), '#d8c7a8', 'stone');
+    piece(new T.ConeGeometry(1.4, 1.3, 8).translate(bx, y + 3.85, bz), '#a65a3e', 'wood');
+    piece(new T.SphereGeometry(0.34, 10, 8, 0, 6.3, 0, 1.6).rotateX(Math.PI).translate(bx, y + 2.9, bz + 1.02), '#e0b04a', 'metal');
+    obstacles.push([bx, bz, 1.5]);
+    for (let k = 0; k < 6; k++) { const x = 26 + k * 1.3, z = 40.5; piece(new T.CylinderGeometry(0.12, 0.14, 1.8, 7).translate(x, -0.2, z), '#6e4b2e', 'wood'); }
+  }
+  // Falls: a dark cave mouth beside the waterfall foot (the smith's forge, later).
+  {
+    const cx = 9.2, cz = -17.5, y = at(cx, cz);
+    piece(new T.CylinderGeometry(1.25, 1.25, 0.6, 14, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateY(Math.PI / 2).scale(1, 1.5, 1).translate(cx + 0.6, y + 0.2, cz), '#262230', 'stone');
+  }
+  // Foam at the foot of the falls.
+  const foam = [];
+  if (M.foot) for (let k = 0; k < 14; k++) {
+    const a = k * 2.4, r = 0.4 + 1.6 * hash(k, 5), x = M.foot[0] + Math.cos(a) * r, z = M.foot[1] + Math.sin(a) * r;
+    const m = new T.Mesh(new T.SphereGeometry(0.35 + 0.3 * hash(k, 6), 8, 5), new T.MeshBasicMaterial({ color: '#f4fdff', transparent: true, opacity: 0.55, depthWrite: false }));
+    m.scale.y = 0.35; m.position.set(x, M.level(x, z) + 0.05, z); m.userData.k = k; scene.add(m); foam.push(m);
+  }
+  // Camp ring: stones round the fire spot and a stump to sit on.
+  for (let k = 0; k < 9; k++) {
+    const a = k / 9 * 6.28, x = M.CAMP[0] + Math.cos(a) * 3.4, z = M.CAMP[1] + Math.sin(a) * 3.4;
+    if (k === 2 || k === 7) continue;
+    piece(stoneForm(0.2 + 0.08 * hash(k, 3), 50 + k, true).scale(1, 0.7, 1).translate(x, at(x, z), z), '#b4a58c', 'stone');
+  }
+  islandMix(parts, 'stone', scene);
+  // Grass blades and woodland plants.
+  {
+    const verts = [], colors = [], indices = [];
+    const count = gfxLow ? 3000 : gfxLv === 2 ? 26000 : 14000;
+    for (let i = 0; i < count; i++) {
+      const land = i % 5 < 3, x = land ? -46 + 49 * hash(i, 11) : -48 + 96 * hash(i, 11), z = land ? 3 + 44 * hash(i, 13) : -48 + 96 * hash(i, 13);
+      if (M.edge(x, z) > -4.5 || !dry(x, z, 0.4) || M.path(x, z) < 0.15 || !f.walkable(x, z, 0.85)) continue;
+      if (Math.sin(x * 0.7 + z * 0.33) + 0.6 * Math.cos(z * 0.9 - x * 0.4) < -0.7) continue;
+      const y = at(x, z), h = 0.09 + 0.19 * hash(i, 121), size = h * (0.84 + 0.32 * Math.sin(x * 1.6 + Math.sin(z * 1.2)) + 0.17 * Math.cos(z * 2.7));
+      for (let k = 0; k < 3; k++) {
+        const a = i + k * 2.1, dx = Math.sin(a) * 0.033, dz = Math.cos(a) * 0.033, u = x + dz, v = z - dx, t = size * (1 - k * 0.13), j = verts.length / 3;
+        verts.push(u - dx, y - 0.025, v - dz, u + dx, y - 0.025, v + dz, u - dx * 0.65 + dz, y + t * 0.58, v - dz * 0.65 - dx, u + dx * 0.65 + dz, y + t * 0.58, v + dz * 0.65 - dx, u + dz * 3, y + t, v - dx * 3);
+        indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3, j + 2, j + 3, j + 4);
+        colors.push(0.15, 0.32, 0.045, 0.15, 0.32, 0.045, 0.31, 0.57, 0.11, 0.31, 0.57, 0.11, 0.67, 0.87, 0.31);
+      }
+    }
+    const blades = new T.BufferGeometry(); blades.setIndex(indices);
+    blades.setAttribute('position', new T.Float32BufferAttribute(verts, 3)); blades.setAttribute('color', new T.Float32BufferAttribute(colors, 3)); blades.computeVertexNormals();
+    const grass = new T.Mesh(blades, terrainMeadowFinish(true)); grass.receiveShadow = true; scene.add(grass);
+    if (!gfxLow) {
+      const pose = new T.Object3D();
+      for (const [name, finish, nM] of [['flower', 'petal', 420], ['fern', 'leaf', 260], ['clover', 'leaf', 260], ['moss', 'moss', 160]]) {
+        const mesh = new T.InstancedMesh(woodlandPlant(name), islandScatterFinish(finish, T.DoubleSide), nM);
+        mesh.count = 0; mesh.receiveShadow = true; mesh.frustumCulled = false;
+        const sd = name.charCodeAt(1) + name.length;
+        for (let i = 0; i < nM * 4 && mesh.count < nM; i++) {
+          const land = i % 2, x = land ? -46 + 49 * hash(i, sd) : -48 + 96 * hash(i, sd), z = land ? 3 + 44 * hash(i, sd + 9) : -48 + 96 * hash(i, sd + 9);
+          if (M.edge(x, z) > -4.5 || !dry(x, z, 0.6) || M.path(x, z) < 0.4 || !free(x, z, 0.1) || !f.walkable(x, z, 0.8)) continue;
+          woodlandPlace(mesh, pose, x, at(x, z), z, hash(i, 54) * 6.28, 0.68 + 0.69 * hash(i, 89));
+        }
+        scene.add(mesh);
+      }
+    }
+  }
+  /* ---------- the twigs and pebbles on the ground ---------- */
+  const loose = [];
+  const twigGeo = (() => { const a = new T.CylinderGeometry(0.03, 0.04, 0.62, 5).rotateZ(Math.PI / 2), b = new T.CylinderGeometry(0.02, 0.025, 0.24, 4).rotateZ(0.9).translate(0.06, 0.06, 0); return [a, b]; })();
+  function looseMesh(kind, sd) {
+    const g = new T.Group(), L = [];
+    if (kind === 'twig') { L.push(fac(twigGeo[0].clone(), '#9b6a3f', sd)); L.push(fac(twigGeo[1].clone(), '#8a5d36', sd + 1)); islandTag(L, 0, 'wood'); islandTag(L, 1, 'wood'); islandMix(L, 'bark', g); g.rotation.y = hash(sd, 4) * 6.28; g.position.y = 0.04; }
+    else if (kind === 'pebble') { L.push(fac(stoneForm(0.11 + 0.04 * hash(sd, 2), sd, true).scale(1.2, 0.7, 1), '#b9bdb8', sd)); islandTag(L, 0, 'stone'); islandMix(L, 'stone', g); }
+    else if (kind === 'log') { L.push(fac(new T.CylinderGeometry(0.13, 0.13, 0.7, 9).rotateZ(Math.PI / 2), '#a8743f', sd)); islandTag(L, 0, 'wood'); islandMix(L, 'bark', g); g.rotation.y = hash(sd, 4) * 6.28; g.position.y = 0.13; }
+    else { L.push(fac(stoneForm(0.18, sd, false).scale(1, 0.8, 1), '#9fa3a0', sd)); islandTag(L, 0, 'stone'); islandMix(L, 'stone', g); g.position.y = 0.08; }
+    const w = new T.Group(); w.add(g); return w;
+  }
+  function drop(kind, x, z, id, fromY) {
+    const g = looseMesh(kind, 40 + loose.length * 7);
+    g.position.set(x, at(x, z), z); scene.add(g);
+    const it = { kind, g, x, z, id, t: 0, fly: -1, hop: fromY ? fromY - at(x, z) : 0 };
+    loose.push(it); return it;
+  }
+  // The authored scatter: a first handful by the beach where Pip wakes, the rest along the Landing.
+  if (!built.bridge) {
+    const lay = [];
+    for (const [x, z, k] of [[-32.2, 33.1, 'twig'], [-31, 31.6, 'pebble'], [-30.2, 30.6, 'twig'], [-29.1, 29.2, 'twig'], [-28.6, 28.1, 'pebble'], [-31.8, 30, 'pebble'], [-27.4, 29.6, 'twig']]) lay.push([x, z, k]);
+    for (let i = 0; lay.length < 64 && i < 3000; i++) {
+      const x = -44 + 46 * hash(i, 91), z = 5 + 41 * hash(i, 92);
+      if (M.quarter(x, z) !== 'landing' || M.edge(x, z) > -3 || !dry(x, z, 1.2) || !free(x, z, 0.35) || !f.walkable(x, z, 0.9) || nearSite(x, z, 1.4)) continue;
+      if (lay.some(([a, b]) => Math.hypot(a - x, b - z) < 2.2)) continue;
+      lay.push([x, z, hash(i, 93) < 0.55 ? 'twig' : 'pebble']);
+    }
+    lay.forEach(([x, z, k], i) => { if (!taken['g' + i]) drop(k, x, z, 'g' + i); });
+  }
+  /* ---------- camp pieces and build sites ---------- */
+  WAKE_SITES[4].at = [M.bridge.x + 1.9, M.bridge.z1 + 1.2];
+  const made = {};
+  function makeBuilt(id, anim) {
+    const s = WAKE_SITES.find((q) => q.id === id), [x, z] = s.at, g = new T.Group();
+    if (id === 'fire') { propFire(g); place(g, x, z, 0.55); }
+    else if (id === 'leanto') { const t = new T.Group(); propTent(t, 1.05, 0.8, 1.6, false); g.add(t); place(g, x, z, 1.15); g.rotation.y = 0.7; }
+    else if (id === 'axe' || id === 'hammer') {
+      // A stump bench by the fire: the crude tool lies on it once made.
+      const L = []; L.push(fac(new T.CylinderGeometry(0.32, 0.38, 0.42, 10).translate(0, 0.21, 0), '#8a5d36', 1)); islandTag(L, 0, 'wood');
+      if (id === 'axe') { L.push(fac(new T.CylinderGeometry(0.025, 0.03, 0.55, 5).rotateZ(Math.PI / 2).translate(0, 0.45, 0), '#b07a46', 2)); L.push(fac(new T.BoxGeometry(0.14, 0.1, 0.05).translate(0.24, 0.47, 0), '#8e959a', 3)); islandTag(L, 1, 'wood'); islandTag(L, 2, 'stone'); }
+      else { L.push(fac(stoneForm(0.14, 77, false).scale(1.2, 0.8, 1).translate(0, 0.5, 0), '#a2a7a5', 4)); islandTag(L, 1, 'stone'); }
+      islandMix(L, 'bark', g); place(g, x, z, 0.45);
+    } else if (id === 'bridge') { g.add(bridgeMesh()); scene.add(g); }
+    made[id] = g;
+    if (anim) { g.scale.setScalar(0.01); g.userData.grow = 0; }
+    return g;
+  }
+  function bridgeMesh() {
+    const B = M.bridge, L = [], g = new T.Group(), n = Math.ceil((B.z1 - B.z0) / 0.36);
+    for (let i = 0; i < n; i++) {
+      const z = B.z0 + (i + 0.5) * (B.z1 - B.z0) / n, y = B.y(z), y2 = B.y(z + 0.05), tilt = Math.atan2(y2 - y, 0.05);
+      L.push(fac(new T.BoxGeometry(B.w * 2 + 0.25, 0.1, 0.32).rotateX(-tilt).translate(B.x, y - 0.05, z), i % 2 ? '#c99a62' : '#b8854f', i)); islandTag(L, L.length - 1, 'wood');
+    }
+    for (const side of [-1, 1]) {
+      for (let i = 0; i <= 6; i++) { const z = B.z0 + (B.z1 - B.z0) * i / 6, y = B.y(z); L.push(fac(new T.CylinderGeometry(0.06, 0.07, 0.75, 6).translate(B.x + side * (B.w + 0.08), y + 0.3, z), '#7a5230', 20 + i)); islandTag(L, L.length - 1, 'wood'); }
+      for (let i = 0; i < 12; i++) { const za = B.z0 + (B.z1 - B.z0) * i / 12, zb = B.z0 + (B.z1 - B.z0) * (i + 1) / 12, ya = B.y(za) + 0.66, yb = B.y(zb) + 0.66, len = Math.hypot(zb - za, yb - ya);
+        L.push(fac(new T.CylinderGeometry(0.035, 0.035, len, 5).rotateX(Math.PI / 2 - Math.atan2(yb - ya, zb - za)).translate(B.x + side * (B.w + 0.08), (ya + yb) / 2, (za + zb) / 2), '#9b6a3f', 40 + i)); islandTag(L, L.length - 1, 'wood'); }
+    }
+    islandMix(L, 'bark', g); return g;
+  }
+  // Before the bridge: two red-topped posts on each bank say "a crossing goes here".
+  const markers = new T.Group();
+  {
+    const B = M.bridge, L = [];
+    for (const z of [B.z0 + 0.2, B.z1 - 0.2]) for (const side of [-1, 1]) {
+      const x = B.x + side * (B.w + 0.08), y = at(x, z);
+      L.push(fac(new T.CylinderGeometry(0.085, 0.12, 1.1, 8).translate(x, y + 0.5, z), '#885434', 1)); islandTag(L, L.length - 1, 'wood');
+      L.push(fac(new T.CylinderGeometry(0.13, 0.13, 0.16, 8).translate(x, y + 1.1, z), '#dc432b', 2)); islandTag(L, L.length - 1, 'cloth');
+    }
+    islandMix(L, 'bark', markers); scene.add(markers);
+  }
+  WAKE_SITES.forEach((s) => { if (built[s.id]) makeBuilt(s.id, false); });
+  markers.visible = !built.bridge;
+  // Build bubbles: the picture and what is still needed, one row of icons and numbers.
+  const bub = {};
+  function bubbleTex(s) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 300; const x = c.getContext('2d');
+    const need = WAKE_RES.filter((k) => s.cost[k]).map((k) => [k, s.cost[k] - (paid[s.id] && paid[s.id][k] || 0)]).filter(([, v]) => v > 0);
+    const can = need.every(([k, v]) => inv[k] >= v);
+    x.beginPath(); x.moveTo(104, 250); x.bezierCurveTo(-14, 222, 6, 10, 128, 10); x.bezierCurveTo(250, 10, 270, 222, 152, 250); x.bezierCurveTo(140, 254, 134, 286, 128, 286); x.bezierCurveTo(122, 286, 116, 254, 104, 250); x.closePath();
+    const glass = x.createRadialGradient(128, 120, 0, 128, 120, 118);
+    glass.addColorStop(0, can ? '#d7f5c4dd' : '#fff4dcdd'); glass.addColorStop(0.85, can ? '#b8eba0ee' : '#ffe1afee'); glass.addColorStop(1, '#fff6e3');
+    x.fillStyle = glass; x.shadowColor = '#421c0b9c'; x.shadowBlur = 8; x.shadowOffsetY = 3; x.fill(); x.shadowColor = 'transparent';
+    x.strokeStyle = '#fff2d6'; x.lineWidth = 5; x.stroke();
+    if (s.pic === 'fire') { x.save(); x.translate(64, 22); spotFireIcon(x); x.restore(); } else isleIcon(x, s.pic, 128, 88, 2.1);
+    const w = 70, y = 182, x0 = 128 - need.length * w / 2;
+    need.forEach(([k, v], i) => {
+      const cx = x0 + i * w + w / 2;
+      x.beginPath(); x.roundRect(cx - 32, y - 26, 64, 52, 18); x.fillStyle = inv[k] >= v ? '#e6f7d6' : '#fff'; x.fill(); x.lineWidth = 3; x.strokeStyle = '#3a2414'; x.stroke();
+      isleIcon(x, k, cx - 12, y, 0.62);
+      x.font = 'bold 28px Fredoka, system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 5; x.strokeStyle = '#fff'; x.strokeText(v, cx + 14, y + 2); x.fillStyle = '#3a2414'; x.fillText(v, cx + 14, y + 2);
+    });
+    const tex = new T.CanvasTexture(c); tex.encoding = T.sRGBEncoding; return { tex, can, sig: need.map((q) => q.join(':')).join(',') + (can ? '!' : '') + need.map(([k]) => inv[k]).join(',') };
+  }
+  function nextSite() { return WAKE_SITES.find((s) => !built[s.id]); }
+  function refreshBubble(s) {
+    let b = bub[s.id];
+    if (!b) {
+      const sp = new T.Sprite(new T.SpriteMaterial({ transparent: true, depthWrite: false, depthTest: false, fog: false })); sp.renderOrder = 5; scene.add(sp);
+      const ring = new T.Mesh(new T.TorusGeometry(1.25, 0.07, 6, 36).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.85 }));
+      scene.add(ring); b = bub[s.id] = { sp, ring, sig: '' };
+    }
+    const t = bubbleTex(s);
+    if (t.sig !== b.sig) { if (b.sp.material.map) b.sp.material.map.dispose(); b.sp.material.map = t.tex; b.sp.material.needsUpdate = true; b.sig = t.sig; b.can = t.can; } else t.tex.dispose();
+    const [x, z] = s.at; b.sp.position.set(x, at(x, z) + 2.4, z); b.ring.position.set(x, at(x, z) + 0.06, z);
+  }
+  /* ---------- HUD ---------- */
+  document.body.classList.add('wakeMode');
+  const css = document.createElement('style');
+  css.textContent = 'body.wakeMode > :not(#scene):not(#boot):not(.wk) {display:none!important}'
+    + '.wk {position:fixed;z-index:20;pointer-events:none;font-family:Fredoka,system-ui,sans-serif}'
+    + '#wakeHud {left:calc(12px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:8px;max-width:70vw}'
+    + '#wakeHud .pill {display:flex;align-items:center;gap:4px;padding:4px 12px 4px 4px;border-radius:24px;background:#fffaf0e8;border:3px solid #fff3d6;box-shadow:0 3px 0 #0002;font-size:24px;font-weight:700;color:#3a2414;transition:transform .15s}'
+    + '#wakeHud .pill.bump {transform:scale(1.18)} #wakeHud .pill.tool {padding:4px;background:#e6f7d6}'
+    + '#wakeHud canvas {width:40px;height:40px}'
+    + '#wakeArrow {left:0;top:0;width:58px;height:58px;margin:-29px 0 0 -29px;display:none}'
+    + '#wakeTools {left:calc(14px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;gap:10px}'
+    + '#wakeTools .tool, #wakeAct {pointer-events:auto;border-radius:50%;border:4px solid #fff3d6;background:#fffaf0;box-shadow:0 4px 0 #0003;padding:0;touch-action:none;cursor:pointer}'
+    + '#wakeTools .tool {position:relative;width:64px;height:64px} #wakeTools .tool canvas {width:52px;height:52px;display:block;margin:auto}'
+    + '#wakeTools .tool.on {background:#ffd66b;border-color:#fff;transform:translateY(-6px) scale(1.08)}'
+    + '.wk .cap {position:absolute;right:-4px;bottom:-6px;font:700 13px Fredoka,system-ui,sans-serif;color:#5a3b22;background:#fff3d6;border-radius:8px;padding:1px 6px;box-shadow:0 2px 0 #0002}'
+    + '#wakeAct {position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:104px;height:104px;transition:transform .12s,opacity .2s}'
+    + '#wakeAct canvas {width:84px;height:84px;display:block;margin:auto} #wakeAct:active {transform:scale(.92)}'
+    + '#wakeAct.idle {opacity:.45} #wakeAct.swap {background:#ffe9b0} #wakeAct.build {background:#d7f5c4}'
+    + '@media (hover:none) {.wk .cap {display:none}}'
+    + '#wakeCard {left:50%;top:38%;transform:translate(-50%,-50%) scale(.6);opacity:0;transition:all .35s;background:#fffaf0f2;border:5px solid #fff3d6;border-radius:36px;padding:18px;box-shadow:0 6px 0 #0003}'
+    + '#wakeCard.on {opacity:1;transform:translate(-50%,-50%) scale(1)} #wakeCard canvas {width:150px;height:150px;display:block}';
+  document.head.appendChild(css);
+  const hud = document.createElement('div'); hud.id = 'wakeHud'; hud.className = 'wk'; document.body.appendChild(hud);
+  function iconCanvas(k, px) { const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d'); if (k === 'fire') { x.save(); x.scale(px / 128, px / 128); spotFireIcon(x); x.restore(); } else isleIcon(x, k, px / 2, px / 2, px / 56); return c; }
+  const pills = {};
+  function hudDraw() {
+    const show = WAKE_RES.filter((k) => S.seen[k] && !((k === 'twig' || k === 'pebble') && built.bridge));
+    const tools = [];
+    const sig = show.map((k) => k + inv[k]).join() + '|' + tools.join();
+    if (hud.dataset.sig === sig) return; hud.dataset.sig = sig;
+    for (const k of show) {
+      let p = pills[k];
+      if (!p) { p = pills[k] = document.createElement('div'); p.className = 'pill'; p.appendChild(iconCanvas(k, 80)); p.appendChild(document.createElement('span')); }
+      if (p.parentNode !== hud) hud.appendChild(p);
+      const sp = p.lastChild; if (sp.textContent !== String(inv[k])) { sp.textContent = inv[k]; p.classList.add('bump'); setTimeout(() => p.classList.remove('bump'), 160); }
+    }
+    for (const k of Object.keys(pills)) if (!show.includes(k) && pills[k].parentNode) pills[k].remove();
+    for (const k of tools) { const id = 'tool_' + k; if (!pills[id]) { const p = pills[id] = document.createElement('div'); p.className = 'pill tool'; p.appendChild(iconCanvas(k, 80)); } hud.appendChild(pills[id]); }
+  }
+  const arrow = document.createElement('div'); arrow.id = 'wakeArrow'; arrow.className = 'wk';
+  arrow.innerHTML = '<svg viewBox="0 0 58 58" width="58" height="58"><circle cx="29" cy="29" r="26" fill="#fffaf0" stroke="#3a2414" stroke-width="3"/><path d="M17 29H39M30 19L40 29L30 39" fill="none" stroke="#e8743b" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  document.body.appendChild(arrow);
+  const card = document.createElement('div'); card.id = 'wakeCard'; card.className = 'wk'; document.body.appendChild(card);
+  let cardT = 0;
+  function showCard(pic) { card.innerHTML = ''; card.appendChild(iconCanvas(pic, 300)); card.classList.add('on'); cardT = 2.2; }
+  /* ---------- actors ---------- */
+  const p = pip.position, q = dog.g.position;
+  scene.add(pip, dog.g); pip.visible = dog.g.visible = true;
+  const shadows = [pip, dog.g].map((o, i) => { const m = new T.Mesh(blobGeo, blobMat); m.scale.setScalar(i ? 0.73 : 0.97); scene.add(m); return m; });
+  const st = S.pos || M.START.slice();
+  while (!S.pos && at(st[0], st[1]) < 0.12 && st[0] < -10) { st[0] += 0.4; st[1] -= 0.4; }
+  p.set(st[0], at(st[0], st[1]), st[1]); pip.rotation.y = 2.5;
+  q.set(p.x + 0.8, at(p.x + 0.8, p.z - 0.6), p.z - 0.6);
+  const goal = p.clone(), focus = p.clone();
+  /* ---------- ground rules: sea, river, cliffs, the bridge ---------- */
+  function wet(x, z) { const r = M.near(x, z); return r.d < M.half(r.cx, r.cz) + 1.6 && at(x, z) < M.level(x, z) - 0.08; }
+  function support(from, x, z) {
+    if (M.edge(x, z) > -0.8) return NaN;
+    if (built.bridge && M.bridge.on(x, z)) { const was = M.bridge.on(from.x, from.z); if (was || Math.abs(from.x - M.bridge.x) <= M.bridge.w) return M.bridge.y(z); }
+    if (built.bridge && M.bridge.on(from.x, from.z) && !M.bridge.on(x, z)) { if (Math.abs(x - M.bridge.x) > M.bridge.w) return NaN; }
+    if (wet(x, z)) return NaN;
+    const y = at(x, z);
+    if (!f.walkable(x, z, 1.05) && y > from.y + 0.02) return NaN;
+    return y;
+  }
+  /* ---------- input ---------- */
+  const held = new Set(); let pointer = null;
+  function onKey(e) {
+    const k = e.key.toLowerCase();
+    if (!['a', 'd', 'w', 's', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(k)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (e.type === 'keydown') { held.add(k); goal.copy(p); } else held.delete(k);
+  }
+  window.addEventListener('keydown', onKey, true); window.addEventListener('keyup', onKey, true);
+  window.addEventListener('blur', () => { pointer = null; held.clear(); goal.copy(p); });
+  function touch(e) {
+    e.stopImmediatePropagation();
+    if (e.type === 'pointerdown' && !pointer) { pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dz: 0 }; try { wrap.setPointerCapture(e.pointerId); } catch (er) {} goal.copy(p); }
+    if (!pointer || e.pointerId !== pointer.id) return;
+    if (e.type === 'pointermove') { pointer.dx = e.clientX - pointer.x; pointer.dz = e.clientY - pointer.y; }
+    if (e.type === 'pointerup' || e.type === 'pointercancel' || e.type === 'lostpointercapture') {
+      if (e.type === 'pointerup' && Math.hypot(pointer.dx, pointer.dz) < 9) {
+        const r = canvas.getBoundingClientRect();
+        ndc.set(2 * (e.clientX - r.left) / r.width - 1, 1 - 2 * (e.clientY - r.top) / r.height); ray.setFromCamera(ndc, cam);
+        tapAt(ray);
+      }
+      pointer = null;
+    }
+  }
+  for (const n of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) wrap.addEventListener(n, touch, true);
+  /* ---------- movement ---------- */
+  let bumped = null;
+  function move(dt) {
+    bumped = null;
+    const down = (a, b) => Number(held.has(a) || held.has(b));
+    let dx = down('d', 'arrowright') - down('a', 'arrowleft'), dz = down('s', 'arrowdown') - down('w', 'arrowup');
+    if (pointer && Math.hypot(pointer.dx, pointer.dz) > 8) { dx = pointer.dx; dz = pointer.dz; }
+    if (dx || dz) goal.copy(p); else { dx = goal.x - p.x; dz = goal.z - p.z; }
+    const l = Math.hypot(dx, dz); if (l < 0.02) return false;
+    const dist = Math.min(dt * 3.4, l);
+    let u = p.x + dx / l * dist, v = p.z + dz / l * dist;
+    for (const o of obstacles) {
+      const [ox, oz, r] = o, d = Math.hypot(u - ox, v - oz);
+      if (d < r && d > 0) { u = ox + (u - ox) * r / d; v = oz + (v - oz) * r / d; bumped = o; }
+    }
+    let y = support(p, u, v);
+    if (!Number.isFinite(y)) {
+      y = support(p, u, p.z);
+      if (Number.isFinite(y) && Math.abs(u - p.x) > 1e-4) v = p.z;
+      else { u = p.x; y = support(p, u, v); }
+      if (!Number.isFinite(y)) { goal.copy(p); return false; }
+    }
+    if (Math.hypot(u - p.x, v - p.z) < 1e-4) { if (!(pointer || held.size)) goal.copy(p); return false; }
+    pip.rotation.y = Math.atan2(u - p.x, v - p.z);
+    p.set(u, y, v);
+    if (pointer || held.size) goal.copy(p);
+    return true;
+  }
+  /* ---------- gathering ---------- */
+  function gain(kind, n) { inv[kind] += n; S.seen[kind] = 1; dirty = 1; }
+  /* ---------- tools and one action button (Leon, 2026-12-14 20:22) ----------
+     Nothing is automatic any more. Hands pick up what lies on the ground and shake trees (or pry a
+     pebble off a boulder); the stick axe chops, the hammer stone cracks. One press = one grab or one
+     knock. Space and the round button are the same contextual action; at a build site holding it pays.
+     A tree needs HITS knocks, so a later upgrade can mean fewer inputs rather than a faster swing. */
+  const HITS = { tree: 3, rock: 3 };
+  let tool = S.tool && (S.tool === 'hand' || built[S.tool]) ? S.tool : 'hand';
+  let swingT = -1, swingAt = null, swingKind = '', actHeld = false, ctx = null;
+  const owned = () => ['hand', 'axe', 'hammer'].filter((k) => k === 'hand' || built[k]);
+  function setTool(k) { if (!owned().includes(k) || tool === k) return; tool = k; S.tool = k; dirty = 1; holdDraw(); }
+  const nearTree = () => trees.find((r) => r.live && !r.cut && Math.hypot(r.x - p.x, r.z - p.z) < r.ob[2] + 0.9);
+  const nearRock = () => boulders.find((r) => !r.cut && Math.hypot(r.x - p.x, r.z - p.z) < r.r + 1.0);
+  function findFor(k) {
+    if (k === 'hand') {
+      let best = null, bd = 1.35;
+      for (const it of loose) { if (it.fly >= 0 || it.t < 0.5 || it.hop > 0) continue; const d = Math.hypot(it.x - p.x, it.z - p.z); if (d < bd) { bd = d; best = it; } }
+      if (best) return { act: 'grab', it: best };
+      if (built.bridge) return null;
+      const t = nearTree(); if (t) return { act: 'shake', it: t, wait: t.cool > 0 };
+      const b = !built.hammer && nearRock(); if (b) return { act: 'pry', it: b, wait: b.cool > 0 };
+      return null;
+    }
+    if (k === 'axe') { const t = nearTree(); return t ? { act: 'chop', it: t } : null; }
+    const b = nearRock(); return b ? { act: 'crack', it: b } : null;
+  }
+  function context() {
+    const s = nextSite();
+    if (s && Math.hypot(p.x - s.at[0], p.z - s.at[1]) < 1.8 && WAKE_RES.some((r) => s.cost[r] && ((paid[s.id] || {})[r] || 0) < s.cost[r] && inv[r] > 0)) return { act: 'build', site: s };
+    const c = findFor(tool); if (c && !c.wait) return c;
+    for (const k of owned()) if (k !== tool) { const o = findFor(k); if (o && !o.wait) return { act: 'swap', want: k }; }
+    return c;
+  }
+  function face(o) { pip.rotation.y = Math.atan2(o.x - p.x, o.z - p.z); }
+  function act() {
+    const c = ctx; if (!c || swingT >= 0) return;
+    if (c.act === 'swap') { setTool(c.want); return; }
+    if (c.act === 'build') return;
+    if (c.wait) { c.it.shake = 0.25; return; }
+    face(c.it); swingT = 0; swingAt = c; swingKind = c.act;
+  }
+  function hit(c) {
+    const o = c.it;
+    if (c.act === 'grab') { o.fly = 0; if (o.id) taken[o.id] = 1; return; }
+    if (c.act === 'shake') { o.shake = 0.7; o.cool = 12; for (let k = 0; k < 2; k++) { const a = hash(o.x, k + S.t) * 6.28; drop('twig', o.x + Math.cos(a) * (o.ob[2] + 0.7), o.z + Math.sin(a) * (o.ob[2] + 0.7), null, at(o.x, o.z) + 2); } S.t++; return; }
+    if (c.act === 'pry') { o.shake = 0.3; o.cool = 14; const a = Math.atan2(p.z - o.z, p.x - o.x) + 0.6; drop('pebble', o.x + Math.cos(a) * (o.r + 0.6), o.z + Math.sin(a) * (o.r + 0.6), null, at(o.x, o.z) + 0.6); return; }
+    o.shake = 0.35; o.hits = (o.hits || 0) + 1;
+    const isTree = c.act === 'chop';
+    if (o.hits < (isTree ? HITS.tree : HITS.rock)) return;
+    o.cut = 1; o.hits = 0; o.ob[2] = 0.001; o.fall = 0; o.regrow = isTree ? 75 : 90;
+    // What the work gives goes straight into the bag: the knocking was the effort.
+    for (let k = 0; k < 2; k++) { const it = drop(isTree ? 'log' : 'stone', o.x + (k - 0.5) * 0.6, o.z, null, 0); it.fly = 0; it.t = 1; }
+  }
+  const arm = limbs.find((l) => l.arm && l.s === 1) || limbs.find((l) => l.arm);
+  const inHand = new T.Group(); if (arm) arm.g.add(inHand);
+  inHand.position.set(0, -0.46, 0.06);
+  function holdDraw() {
+    while (inHand.children.length) inHand.remove(inHand.children[0]);
+    const L = [];
+    if (tool === 'axe') { L.push(fac(new T.CylinderGeometry(0.022, 0.026, 0.5, 5).rotateX(Math.PI / 2).translate(0, 0, 0.18), '#b07a46', 1)); L.push(fac(new T.BoxGeometry(0.05, 0.14, 0.1).translate(0, 0.06, 0.4), '#8e959a', 2)); islandTag(L, 0, 'wood'); islandTag(L, 1, 'stone'); }
+    else if (tool === 'hammer') { L.push(fac(stoneForm(0.09, 77, false).scale(1.2, 0.9, 1).translate(0, 0, 0.06), '#a2a7a5', 3)); islandTag(L, 0, 'stone'); }
+    if (L.length) islandMix(L, "bark", inHand);
+    toolsDraw();
+  }
+  function tickWork(dt) {
+    ctx = context();
+    tickTap();
+    if (actHeld && ctx && ctx.act === 'grab' && swingT < 0) act(); // holding keeps picking up, one thing at a time
+    if (swingT >= 0) {
+      const dur = swingKind === 'grab' ? 0.32 : 0.42, k = Math.min(1, swingT / dur);
+      swingT += dt;
+      if (arm) arm.g.rotation.x = swingKind === 'grab' ? -0.9 * Math.sin(k * Math.PI) : -2.4 * Math.sin(k * Math.PI);
+      pb.rotation.x = swingKind === 'grab' ? 0.35 * Math.sin(k * Math.PI) : 0.12 * Math.sin(k * Math.PI);
+      if (swingAt && swingT >= dur * 0.6) { hit(swingAt); swingAt = null; }
+      if (swingT >= dur) { swingT = -1; pb.rotation.x = 0; }
+    } else pb.rotation.x *= 0.8;
+    actDraw();
+  }
+  function tickGather(dt) {
+    for (let i = loose.length - 1; i >= 0; i--) {
+      const it = loose[i];
+      if (it.fly >= 0) {
+        it.fly += dt / 0.28; const t = Math.min(1, it.fly);
+        it.g.position.set(it.x + (p.x - it.x) * t, at(it.x, it.z) + (p.y + 0.9 - at(it.x, it.z)) * t + Math.sin(t * Math.PI) * 0.8, it.z + (p.z - it.z) * t);
+        it.g.scale.setScalar(1 - 0.6 * t);
+        if (t >= 1) { scene.remove(it.g); loose.splice(i, 1); gain(it.kind, 1); }
+        continue;
+      }
+      if (it.hop > 0 || it.t < 0.5) { it.t += dt; const k = Math.min(1, it.t / 0.5); it.g.position.y = at(it.x, it.z) + (it.hop || 0) * (1 - k) + Math.sin(k * Math.PI) * 0.35; if (k >= 1) it.hop = 0; continue; }
+      // The thing the hands would pick up next bobs a little.
+      it.g.children[0].position.y = (ctx && ctx.it === it ? 0.07 + 0.06 * Math.abs(Math.sin(performance.now() / 200)) : 0) + (it.kind === 'log' ? 0.13 : it.kind === 'stone' ? 0.08 : it.kind === 'twig' ? 0.04 : 0);
+    }
+    for (const t of trees) {
+      if (t.cool > 0) t.cool -= dt;
+      if (t.shake > 0) { t.shake -= dt; t.g.rotation.z = Math.sin(t.shake * 40) * 0.05 * t.shake; if (t.shake <= 0) t.g.rotation.z = 0; }
+      if (t.cut) {
+        if (t.fall < 1) { t.fall = Math.min(1, t.fall + dt * 2.5); t.g.scale.setScalar(t.s * (1 - t.fall)); if (t.fall >= 1) t.g.visible = false; }
+        else if ((t.regrow -= dt) <= 0 && Math.hypot(t.x - p.x, t.z - p.z) > 2.5) { t.cut = 0; t.g.visible = true; t.g.scale.setScalar(t.s); t.ob[2] = 0.5 * t.s; }
+      }
+    }
+    for (const b of boulders) {
+      if (b.cool > 0) b.cool -= dt;
+      if (b.shake > 0) { b.shake -= dt; b.g.position.x = b.x + Math.sin(b.shake * 60) * 0.03; }
+      if (b.cut) {
+        if (b.fall < 1) { b.fall = Math.min(1, b.fall + dt * 3); b.g.scale.setScalar(1 - b.fall); if (b.fall >= 1) b.g.visible = false; }
+        else if ((b.regrow -= dt) <= 0 && Math.hypot(b.x - p.x, b.z - p.z) > 2.5) { b.cut = 0; b.g.visible = true; b.g.scale.setScalar(1); b.ob[2] = b.r + 0.22; }
+      }
+    }
+  }
+  /* ---------- touch a thing to use it (Leon, 2026-12-14 20:35) ----------
+     A tap on a tree, boulder, loose twig/pebble or the next build spot walks Pip next to it and does
+     the action there, picking the tool that fits (axe for a tree once Pip has one, else hands). One tap
+     = one action, like one press of the button. A tap on bare ground just walks. */
+  let pending = null, tapPay = false;
+  function tapPick(r) {
+    const objs = [], who = new Map();
+    const add = (g, v) => { objs.push(g); who.set(g, v); };
+    for (const t of trees) if (t.live && !t.cut && t.g.visible) add(t.g, { kind: 'tree', o: t });
+    for (const b of boulders) if (!b.cut) add(b.g, { kind: 'rock', o: b });
+    for (const it of loose) if (it.fly < 0) add(it.g, { kind: 'loose', o: it });
+    const s = nextSite(); if (s && bub[s.id]) { add(bub[s.id].ring, { kind: 'site', o: s }); add(bub[s.id].sp, { kind: 'site', o: s }); }
+    const hits = r.intersectObjects(objs, true);
+    for (const h of hits) { let g = h.object; while (g && !who.has(g)) g = g.parent; if (g) return who.get(g); }
+    // Small things are hard to hit exactly: take the closest one near where the finger landed.
+    const gh = r.intersectObject(M.ground)[0]; if (!gh) return null;
+    const x = gh.point.x, z = gh.point.z; let best = null, bd = 0.9;
+    for (const it of loose) if (it.fly < 0) { const d = Math.hypot(it.x - x, it.z - z); if (d < bd) { bd = d; best = { kind: 'loose', o: it }; } }
+    if (!best && s && Math.hypot(s.at[0] - x, s.at[1] - z) < 1.6) best = { kind: 'site', o: s };
+    return best || { kind: 'ground', x, z };
+  }
+  function reachOf(t) { return t.kind === 'tree' ? t.o.ob[2] + 0.55 : t.kind === 'rock' ? t.o.r + 0.6 : t.kind === 'site' ? 0.9 : 0.6; }
+  function tapAt(r) {
+    const t = tapPick(r); pending = null; tapPay = false;
+    if (!t) return;
+    if (t.kind === 'ground') { goal.set(t.x, 0, t.z); return; }
+    const o = t.o, ox = t.kind === 'site' ? o.at[0] : o.x, oz = t.kind === 'site' ? o.at[1] : o.z, d = Math.hypot(p.x - ox, p.z - oz) || 1, rr = reachOf(t);
+    pending = { t, ox, oz };
+    if (d > rr) goal.set(ox + (p.x - ox) / d * rr, 0, oz + (p.z - oz) / d * rr); else goal.copy(p);
+  }
+  function tickTap() {
+    if (!pending) return;
+    if (held.size || (pointer && Math.hypot(pointer.dx, pointer.dz) > 8)) { pending = null; tapPay = false; return; }
+    const { t, ox, oz } = pending, d = Math.hypot(p.x - ox, p.z - oz);
+    if (d > reachOf(t) + 0.45) { if (Math.hypot(goal.x - p.x, goal.z - p.z) < 0.05) pending = null; return; }
+    if (swingT >= 0) return;
+    pending = null; goal.copy(p);
+    const o = t.o;
+    if (t.kind === 'site') { tapPay = true; return; }
+    if (t.kind === 'loose') { if (o.fly >= 0) return; setTool('hand'); ctx = { act: 'grab', it: o }; }
+    else if (t.kind === 'tree') { if (o.cut) return; if (built.axe) { setTool('axe'); ctx = { act: 'chop', it: o }; } else if (!built.bridge) { setTool('hand'); ctx = { act: 'shake', it: o, wait: o.cool > 0 }; } else return; }
+    else if (t.kind === 'rock') { if (o.cut) return; if (built.hammer) { setTool('hammer'); ctx = { act: 'crack', it: o }; } else if (!built.bridge) { setTool('hand'); ctx = { act: 'pry', it: o, wait: o.cool > 0 }; } else return; }
+    act();
+  }
+  /* the tool bar (bottom left) and the action button (bottom right, also Space) */
+  const tbar = document.createElement('div'); tbar.id = 'wakeTools'; tbar.className = 'wk'; document.body.appendChild(tbar);
+  const actB = document.createElement('button'); actB.id = 'wakeAct'; actB.className = 'wk'; actB.type = 'button'; actB.setAttribute('aria-label', 'Gör');
+  const actC = document.createElement('canvas'); actC.width = actC.height = 160; actB.appendChild(actC);
+  const keycap = document.createElement('span'); keycap.className = 'cap'; keycap.textContent = 'space'; actB.appendChild(keycap);
+  document.body.appendChild(actB);
+  function toolsDraw() {
+    const sig = owned().join() + '|' + tool;
+    if (tbar.dataset.sig === sig) return; tbar.dataset.sig = sig; tbar.innerHTML = '';
+    owned().forEach((k, i) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tool' + (k === tool ? ' on' : ''); b.setAttribute('aria-label', k);
+      b.appendChild(iconCanvas(k, 96)); const n = document.createElement('span'); n.className = 'cap'; n.textContent = i + 1; b.appendChild(n);
+      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); setTool(k); });
+      tbar.appendChild(b);
+    });
+  }
+  let actSig = '';
+  function actDraw() {
+    const c = ctx, pic = !c ? '' : c.act === 'swap' ? c.want : c.act === 'build' ? c.site.pic : c.act === 'grab' || c.act === 'pry' ? 'hand' : c.act === 'shake' ? 'shake' : c.act === 'chop' ? 'axe' : 'hammer';
+    const sig = pic + (c && c.wait ? 'w' : '') + (c && c.act === 'swap' ? 's' : '') + (c && c.act === 'build' ? 'b' : '');
+    actB.classList.toggle('idle', !c || !!c.wait);
+    actB.classList.toggle('swap', !!c && c.act === 'swap');
+    actB.classList.toggle('build', !!c && c.act === 'build');
+    if (sig === actSig) return; actSig = sig;
+    const x = actC.getContext('2d'); x.clearRect(0, 0, 160, 160);
+    if (!pic) return;
+    if (pic === 'fire') { x.save(); x.translate(16, 12); spotFireIcon(x); x.restore(); } else isleIcon(x, pic, 80, 80, 2.4);
+    if (c.act === 'build') { x.save(); x.translate(124, 124); x.scale(0.9, 0.9); isleIcon(x, 'hammer', 0, 0, 0.9); x.restore(); }
+  }
+  const down = (e) => { e.stopPropagation(); e.preventDefault(); actHeld = true; act(); };
+  const up = (e) => { e.stopPropagation(); actHeld = false; };
+  actB.addEventListener('pointerdown', down); actB.addEventListener('pointerup', up); actB.addEventListener('pointerleave', up); actB.addEventListener('pointercancel', up);
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') { e.preventDefault(); e.stopImmediatePropagation(); actHeld = true; if (!e.repeat) act(); return; }
+    const n = { Digit1: 0, Digit2: 1, Digit3: 2 }[e.code];
+    if (n !== undefined && owned()[n]) { setTool(owned()[n]); e.stopImmediatePropagation(); }
+    if (e.code === 'KeyQ' || e.code === 'Tab') { e.preventDefault(); const o = owned(); setTool(o[(o.indexOf(tool) + 1) % o.length]); e.stopImmediatePropagation(); }
+  }, true);
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') { actHeld = false; e.stopImmediatePropagation(); } }, true);
+  window.addEventListener('blur', () => { actHeld = false; });
+  holdDraw();
+  /* ---------- building ---------- */
+  let payT = 0;
+  const flying = [];
+  function tickBuild(dt) {
+    const s = nextSite();
+    for (const t of WAKE_SITES) {
+      const b = bub[t.id], show = t === s;
+      if (show && !b) refreshBubble(t);
+      if (bub[t.id]) { bub[t.id].sp.visible = bub[t.id].ring.visible = show; }
+    }
+    for (const id in made) { const g = made[id]; if (g.userData.grow !== undefined) { g.userData.grow = Math.min(1, g.userData.grow + dt * 1.6); const k = g.userData.grow; g.scale.setScalar(Math.max(0.01, k < 1 ? 1 + 0.18 * Math.sin(k * Math.PI) * (1 - k) + (k - 1) * 0 : 1) * (id === 'bridge' ? 1 : smooth(0, 0.7, k) || 0.01)); if (k >= 1) delete g.userData.grow; } }
+    for (let i = flying.length - 1; i >= 0; i--) {
+      const fl = flying[i]; fl.t += dt / 0.3; const t = Math.min(1, fl.t);
+      fl.g.position.set(fl.a.x + (fl.b.x - fl.a.x) * t, fl.a.y + (fl.b.y - fl.a.y) * t + Math.sin(t * Math.PI) * 0.9, fl.a.z + (fl.b.z - fl.a.z) * t);
+      if (t >= 1) { scene.remove(fl.g); flying.splice(i, 1); }
+    }
+    if (!s) return;
+    refreshBubble(s);
+    const b = bub[s.id], [x, z] = s.at, d = Math.hypot(p.x - x, p.z - z);
+    b.sp.scale.setScalar(1.55 + (b.can ? 0.12 * Math.abs(Math.sin(performance.now() / 260)) : 0));
+    b.ring.material.color.set(b.can ? '#9ff07a' : '#fff3c4');
+    if (d > 1.6) tapPay = false;
+    if (d > 1.6 || !(actHeld || api.hold || tapPay)) { payT = 0; return; }
+    payT -= dt; if (payT > 0) return;
+    const pd = paid[s.id] = paid[s.id] || {};
+    const k = WAKE_RES.find((r) => s.cost[r] && (pd[r] || 0) < s.cost[r] && inv[r] > 0);
+    if (!k) tapPay = false;
+    if (k) {
+      inv[k]--; pd[k] = (pd[k] || 0) + 1; dirty = 1; payT = 0.12;
+      const g = looseMesh(k, 9 + flying.length); scene.add(g);
+      flying.push({ g, t: 0, a: new T.Vector3(p.x, p.y + 1, p.z), b: new T.Vector3(x, at(x, z) + 0.4, z) });
+    }
+    if (WAKE_RES.every((r) => !s.cost[r] || (pd[r] || 0) >= s.cost[r])) {
+      built[s.id] = 1; dirty = 1; makeBuilt(s.id, true); showCard(s.pic);
+      if (s.id === 'bridge') { markers.visible = false; for (let i = loose.length - 1; i >= 0; i--) if (loose[i].kind === 'twig' || loose[i].kind === 'pebble') { scene.remove(loose[i].g); loose.splice(i, 1); } }
+      save();
+    }
+  }
+  /* ---------- guide arrow to the next site ---------- */
+  const v3 = new T.Vector3();
+  function tickArrow() {
+    const s = nextSite();
+    if (!s) { arrow.style.display = 'none'; return; }
+    v3.set(s.at[0], at(s.at[0], s.at[1]) + 1.2, s.at[1]).project(cam);
+    const W = innerWidth, H = innerHeight, on = v3.z < 1 && Math.abs(v3.x) < 0.86 && Math.abs(v3.y) < 0.8;
+    if (on) { arrow.style.display = 'none'; return; }
+    let ax = v3.x, ay = v3.y; if (v3.z > 1) { ax = -ax; ay = -ay; }
+    const m = Math.max(Math.abs(ax) / 0.86, Math.abs(ay) / 0.8), sx = ax / m, sy = ay / m;
+    arrow.style.display = 'block';
+    arrow.style.transform = 'translate(' + ((sx + 1) / 2 * W) + 'px,' + ((1 - sy) / 2 * H) + 'px) rotate(' + Math.atan2(-sy * H, sx * W) + 'rad)';
+  }
+  /* ---------- camera, dog, frame ---------- */
+  let elapsed = 0, last = 0, lift = 0, saveT = 0, cullT = 0;
+  function tick(dt) {
+    elapsed += dt;
+    meadowWind.value.set(0.82, 0.57, elapsed, reduced || gfxLow ? 0 : 0.66);
+    for (const m of foam) { const k = m.userData.k, t = (elapsed * 0.6 + k * 0.13) % 1; m.scale.set(0.7 + t, 0.35, 0.7 + t); m.material.opacity = 0.6 * (1 - t); }
+    const moving = move(dt);
+    tickGather(dt);
+    tickWork(dt);
+    tickBuild(dt);
+    pipWalk = moving ? pipWalk + dt : 0;
+    const swing = reduced ? 0 : Math.sin(pipWalk * 11);
+    for (const l of limbs) if (!(l === arm && swingT >= 0)) l.g.rotation.x = swing * (l.arm ? 0.45 : 0.6) * l.s;
+    pb.position.y = 0.045 * Math.abs(swing); strideStep(dt, moving);
+    const gap = Math.hypot(p.x - q.x, p.z - q.z);
+    if (gap > 1.3) { const ox = q.x, oz = q.z; walkTo(dog.g, p.x, p.z, dt, Math.min(5.2, (gap - 1) * 6)); if (!(built.bridge && M.bridge.on(q.x, q.z)) && (wet(q.x, q.z) || M.edge(q.x, q.z) > -0.8)) { q.x = ox; q.z = oz; } }
+    if (gap > 9) q.set(p.x - Math.sin(pip.rotation.y) * 1.2, 0, p.z - Math.cos(pip.rotation.y) * 1.2);
+    q.y = built.bridge && M.bridge.on(q.x, q.z) ? M.bridge.y(q.z) : at(q.x, q.z);
+    dog.legs.forEach((leg, i) => leg.rotation.x = gap > 1.3 && !reduced ? Math.sin(elapsed * 15 + i % 2 * Math.PI) * 0.45 : 0);
+    for (let i = 0; i < 2; i++) { const o = i ? q : p, m = shadows[i]; m.position.set(o.x, o.y + 0.022, o.z); }
+    // Camera: the game's follow camera, lifted a little when a rise behind Pip would block the view.
+    focus.lerp(p, 1 - Math.exp(-dt * 8));
+    const alt = CURVE_ALT, rad = alt.pitch * Math.PI / 180, d = alt.dist * (aspect < 1 ? 1.2 : 1) * (params.has('wide') ? 3.2 : 1);
+    let slope = 0;
+    for (let dz = 0.5; dz <= d * Math.cos(rad); dz += 0.5) slope = Math.max(slope, (at(focus.x, focus.z + dz) - focus.y) / dz);
+    const need = Math.max(0, Math.atan(slope + 0.1) - rad);
+    lift = Math.max(need, lift + (need - lift) * (1 - Math.exp(-dt * 3)));
+    const a = rad + lift;
+    cam.position.set(focus.x, focus.y + d * Math.sin(a), focus.z + d * Math.cos(a));
+    cam.lookAt(focus.x, focus.y + 0.6, focus.z - alt.ahead);
+    if (cam.fov !== 44) { cam.fov = 44; cam.updateProjectionMatrix(); }
+    CURVE.u.origin.value.set(p.x, 0, p.z); CURVE.u.strength.value = params.has('wide') ? 0 : CURVE_ALT.strength; CURVE.u.side.value = CURVE_ALT.side;
+    light.position.set(p.x - 14, p.y + 22, p.z + 7); light.target.position.set(p.x, p.y, p.z);
+    if (api.top) { cam.position.set(0, 105, 52); cam.lookAt(0, 0, 4); scene.fog.near = 300; scene.fog.far = 500; CURVE.u.strength.value = 0; light.position.set(-30, 60, 15); light.target.position.set(0, 0, 0); for (const t of trees) t.g.visible = !t.cut; }
+    else { scene.fog.near = 26; scene.fog.far = 62; }
+    terrainTreeView(trees, p, cam.position, !!api.top, dt);
+    if (!api.top && (cullT -= dt) <= 0) { cullT = 0.4; for (const t of trees) if (!t.cut) t.g.visible = Math.hypot(t.x - p.x, t.z - p.z) < 58; }
+    tickArrow();
+    hudDraw();
+    if (cardT > 0 && (cardT -= dt) <= 0) card.classList.remove('on');
+    if (dirty && (saveT -= dt) <= 0) { saveT = 2; save(); }
+    if (!api.norender) renderer.render(scene, cam);
+    api.frames++;
+  }
+  const api = { norender: false, frames: 0, info: () => [renderer.info.render.calls, renderer.info.render.triangles] };
+  islandWeather(0, !gfxLow);
+  islandStudio.uKeyDir.value.copy(new T.Vector3(-14, 22, 7)).normalize(); islandStudio.uKeyTint.value.copy(light.color);
+  islandStudio.uZenith.value.copy(fill.color); islandStudio.uHorizon.value.copy(scene.fog.color);
+  cinema.light.value.set(1, 0, 0, +!gfxLow);
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  function frameWake(now) {
+    if (now - last >= 1000 / fpsCap - 0.6) { tick(Math.min(0.05, (now - last) / 1000)); last = now; if (window.PipsBoot) window.PipsBoot.frame(); }
+    requestAnimationFrame(frameWake);
+  }
+  if (window.__farmTest) window.__farmTest.wake = Object.assign(api, { M, S, inv, built, paid, trees, boulders, loose, obstacles, tick, goal, scene, save, get p() { return p; }, sites: WAKE_SITES, act: () => act(), cx: () => ctx, tapWorld: (x, y, z) => { cam.updateMatrixWorld(); v3.set(x, y, z).project(cam); ndc.set(v3.x, v3.y); ray.setFromCamera(ndc, cam); tapAt(ray); }, pend: () => pending, setTool: (k) => setTool(k), tl: () => tool, give: (k, n) => gain(k, n), tp: (x, z) => { p.set(x, at(x, z), z); goal.copy(p); focus.copy(p); } });
+  last = performance.now(); requestAnimationFrame(frameWake);
+}
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };
 let started = false;
 function start(data) {
   if (started) return; started = true;
+  if(WAKE) { state=fresh(); state.sound=false; wakeMode(); return; }
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
     if(review.has('animations')&&campPortrait){

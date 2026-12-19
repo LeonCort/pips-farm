@@ -84,7 +84,7 @@ function woodlandScatter(w,px,pz) {
   for(const n of nodes) {
     if(!near(n.x,n.z) || !n.g.visible || !n.g.parent || Math.abs(n.g.position.y)>.05) continue;
     if(!['tree','boulder','rock','bush'].includes(n.kind)) continue;
-    if(!['home','meadow','orchard','berry','rocks','stone','marsh','clay'].includes(areaAt(n.x,n.z)?.biome)) continue;
+    if(!['home','wood','meadow','orchard','berry','rocks','stone','marsh','clay'].includes(areaAt(n.x,n.z)?.biome)) continue;
     const tree=n.kind==='tree';
     if(tree && n.st==='ready') groves.push(n);
     for(let j=0;j<(tree?4:2);j++) {

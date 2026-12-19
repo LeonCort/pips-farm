@@ -30,7 +30,7 @@ const GL_COL = ['#ffa51f', '#ff5f95', '#22cfa2', '#9a66ff'], GL_W = new T.Color(
 const glTurn = (a, b) => GL_M.makeRotationFromQuaternion(GL_Q.setFromUnitVectors(a, b)); /* the turn that takes direction a to direction b */
 /* black sand: the forest's own ground, darker than the ash fields; it fades in at the river and at the field to the north */
 const GL_SAND = new T.Color('#100f17');
-{ const t0 = ISLAND.tint; ISLAND.tint = (x, z, c) => { t0(x, z, c); if (x > 46 && z > 34 && x < 59.5 && z < 47.5) c.lerp(GL_SAND, (0.88 + hash(Math.round(x * 3), Math.round(z * 3)) * 0.09) * clamp((x - 46) / 0.9, 0, 1) * clamp((z - 34) / 0.9, 0, 1)); }; }
+{ const t0 = ISLAND.tint; ISLAND.tint = (x, z, c) => { t0(x, z, c); if (!BIG && x > 46 && z > 34 && x < 59.5 && z < 47.5) c.lerp(GL_SAND, (0.88 + hash(Math.round(x * 3), Math.round(z * 3)) * 0.09) * clamp((x - 46) / 0.9, 0, 1) * clamp((z - 34) / 0.9, 0, 1)); }; }
 /* glass: one see-through material for all of it; every face also glows a little in its own colour (GL.u: more at night) */
 function glGlow(m, u) { m.onBeforeCompile = (sh) => { sh.uniforms.uGlGlow = u; sh.fragmentShader = 'uniform float uGlGlow;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * uGlGlow;'); }; m.userData.noSnow = 1; return m; }
 const glassMat = glGlow(islandSpecial(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.16, metalness: 0.08, transparent: true, opacity: 0.8 }),'glass'), GL.u);

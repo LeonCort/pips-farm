@@ -17,7 +17,7 @@
    never the engine), and only on the cinema render path: ?render=classic keeps the old look for comparison, and so does
    ?art=previous. The farm and the zoo do not load this file. */
 /* per biome: [sand, stony shore, all over (1) or only near the coast (0)] */
-const SAND_KIND = { lagoon: [1, 0, 1], coral: [1, 0, 1], pools: [0, 1, 1], home: [1, 0, 0], rocks: [1, 0, 0], berry: [1, 0, 0], meadow: [1, 0, 0], orchard: [1, 0, 0],
+const SAND_KIND = { wood: [1, 0, 0], lagoon: [1, 0, 1], coral: [1, 0, 1], pools: [0, 1, 1], home: [1, 0, 0], rocks: [1, 0, 0], berry: [1, 0, 0], meadow: [1, 0, 0], orchard: [1, 0, 0],
   ember: [1, 0, 0], ash: [1, 0, 0], marsh: [0, 1, 0], mangrove: [0, 1, 0], stone: [0, 1, 0], clay: [0, 1, 0] };
 const SAND = { box: [GRX0, GRZ0, GRW, GRH], ppm: 4, tex: null, key: '', job: null, u: { uSandDet: { value: null }, uSand: { value: null }, uSandBox: { value: new T.Vector4() }, uSandLv: { value: 2 } } };
 /* the ground's sand takes its numbers from the island finishes: [roughness, gloss when wet, darkening when rained on] */

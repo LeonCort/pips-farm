@@ -2,6 +2,7 @@ if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), 
 let started = false;
 function start(data) {
   if (started) return; started = true;
+  if(WAKE) { state=fresh(); state.sound=false; wakeMode(); return; }
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
     if(review.has('animations')&&campPortrait){
