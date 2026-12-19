@@ -1,0 +1,20 @@
+/* the settings page: the same cream page as in the game (isle/menu2.js) */
+#boot .m2pg { position: absolute; inset: 0; z-index: 5; background: rgba(34,48,60,.42); display: flex; align-items: center; justify-content: center; color: #22303c; }
+#boot .m2pg[hidden] { display: none; }
+#boot .m2pgIn { position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: #fbefd9; padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 10px; animation: bootIn .2s ease-out; }
+@keyframes bootIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (min-width: 701px) and (min-height: 521px) { #boot .m2pgIn { width: 440px; height: auto; max-height: calc(100% - 48px); border: 5px solid #8a5a36; border-radius: 30px; box-shadow: 0 8px 0 rgba(34,48,60,.35); padding: 18px 22px 20px; } }
+#boot .m2pg button { font: inherit; color: inherit; cursor: pointer; }
+#boot .m2pg svg { width: auto; height: auto; }
+#boot .m2hd { display: flex; align-items: center; gap: 12px; min-height: 56px; } #boot .m2hd h2 { margin: 0; font-size: 26px; font-weight: 700; }
+#boot .m2rnd { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid #22303c; background: #fff6e4; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 rgba(34,48,60,.25); } #boot .m2rnd svg { width: 30px; height: 30px; } #boot .m2rnd:active { transform: translateY(2px); }
+#boot .m2h { margin: 8px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a36; }
+#boot .m2seg { display: flex; border: 3px solid #22303c; border-radius: 16px; overflow: hidden; background: #fff6e4; flex: none; } #boot .m2seg button { flex: 1; border: 0; background: none; padding: 12px 0; font-size: 18px; font-weight: 600; } #boot .m2seg button + button { border-left: 3px solid #22303c; } #boot .m2seg button.on { background: #8fbf6a; }
+#boot .m2r { display: flex; align-items: center; gap: 12px; width: 100%; padding: 3px 0; border: 0; background: none; text-align: left; flex: none; } #boot .m2r[hidden] { display: none; }
+#boot .m2r > svg { flex: none; width: 48px; height: 48px; box-sizing: border-box; padding: 7px; border-radius: 50%; border: 3px solid #22303c; background: #fff6e4; } #boot .m2r:active > svg { transform: translateY(2px); }
+#boot .m2r > span { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; } #boot .m2r > em { flex: none; font-style: normal; }
+#boot .m2chip { display: inline-block; min-width: 24px; text-align: center; font-style: normal; font-size: 16px; font-weight: 700; padding: 3px 10px; border: 2px solid #22303c; border-radius: 12px; background: #fff6e4; }
+#boot .m2tog { display: inline-block; position: relative; width: 50px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 3px solid #22303c; background: #d9cdb8; vertical-align: middle; } #boot .m2tog > i { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid #22303c; background: #fff6e4; transition: left .15s; } #boot .m2tog.on { background: #8fbf6a; } #boot .m2tog.on > i { left: 22px; }
+#boot .m2fill { flex: 1; min-height: 8px; }
+#boot .m2ver { flex: none; align-self: center; padding: 10px 24px; font-size: 13px; color: #8a7a68; }
+@media (max-height: 520px) { #boot .m2pgIn { gap: 6px; } #boot .m2hd { min-height: 46px; } #boot .m2r > svg { width: 40px; height: 40px; padding: 5px; } #boot .m2seg button { padding: 8px 0; } }
