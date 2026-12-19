@@ -1097,7 +1097,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219120021">
+<meta name="app-ver" content="20261219121132">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -6843,7 +6843,10 @@ function strideWork(r,b,u,mallet,lead,pick){
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
 function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
-  const palm=strideGripPoint.set(-l.s*.054,
+  // The new puffer flares out at the wrist. The outward bind offset is
+  // unchanged by the X-axis bends, and zero on the earlier straight sleeve.
+  const cuff=l.chain?l.chain[1].position.x+l.chain[2].position.x:0;
+  const palm=strideGripPoint.set(cuff-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
   tool.rotation.set(pitch,yaw,0,'YXZ');
@@ -27353,6 +27356,70 @@ function dressCampPip({parts,bones,motion,skeleton}){
   };
   return true;
 }
+// Leon's First Morning character review. Drag to turn the four rigs, tap to isolate one.
+function campModelPath(query,name){
+  return (query.get('cast')==='previous'?'previous/':'')+name.toLowerCase()+'.glb';
+}
+async function campLineup(query){
+  document.body.classList.add('terrainLab');
+  const studio=new T.Scene(),lens=new T.OrthographicCamera(-2,2,1,-1,.1,30);
+  studio.background=new T.Color('#accbc1');
+  const sun=new T.DirectionalLight(0xfff3e4,.68),rim=new T.DirectionalLight(0xffe6bf,.57);
+  sun.position.set(-3,4,4);rim.position.set(1,2,-3);
+  studio.add(sun,rim,new T.HemisphereLight(0xfff9ef,0xffdbcd,.72));
+  const names=['Rabbit','Pip','Mayor','Duck'];
+  const cast=await Promise.all(names.map(async name=>{
+    const response=await fetch('assets/isle/'+campModelPath(query,name));
+    if(!response.ok)throw Error('Missing '+name);
+    const bytes=await response.arrayBuffer();
+    return loadCampModel(name==='Pip'?pipOutfit(bytes):neighbourGLB(bytes,name));
+  }));
+  const places=[-1.42,-.57,.41,1.46];
+  const spot=campTextiles().spot;
+  for(const {actor} of cast){
+    studio.add(actor);
+    const shadow=new T.Mesh(new T.PlaneGeometry(1.34,.83).rotateX(-Math.PI/2),
+      new T.MeshBasicMaterial({map:spot,color:0x344c46,transparent:true,opacity:.67,depthWrite:false}));
+    actor.add(shadow);
+  }
+  let angle=0,down=null,focus=names.indexOf(query.get('lineup')),start=0;
+  const el=renderer.domElement;
+  el.style.touchAction='none';
+  el.onpointerdown=e=>{e.stopPropagation();down=e.clientX;start=angle;el.setPointerCapture(e.pointerId);};
+  el.onpointermove=e=>{if(down!==null)angle=start+(e.clientX-down)*6/innerWidth;};
+  el.onpointercancel=()=>{down=null;};
+  el.onpointerup=e=>{
+    if(down!==null&&Math.abs(e.clientX-down)<6){
+      const x=(e.clientX/innerWidth-.5)*2*lens.right;
+      focus=focus>=0?-1:places.reduce((i,p,j)=>Math.abs(p-x)<Math.abs(places[i]-x)?j:i,0);
+    }
+    down=null;
+  };
+  lens.position.set(0,1.56,8);lens.lookAt(0,.79,0);
+  CURVE.u.strength.value=0;
+  let previous=0;
+  function show(now){
+    const t=now*.001,dt=Math.min(.05,t-previous);previous=t;
+    const a=innerWidth/innerHeight,h=Math.max(.94,(focus<0?2.05:.61)/a);
+    if(lens.top!==h||lens.right!==h*a){
+      lens.top=h;lens.bottom=-h;lens.right=h*a;lens.left=-h*a;lens.updateProjectionMatrix();
+    }
+    for(let i=0;i<cast.length;i++){
+      const {actor,motion,parts}=cast[i];
+      actor.visible=focus<0||focus===i;
+      if(!actor.visible)continue;
+      actor.position.x=focus<0?places[i]:0;actor.rotation.y=angle;
+      if(actor.perform)actor.perform(dt,t,false,0,0);
+      else{
+        motion.Idle.apply(t/motion.Idle.duration%1,1);
+        parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
+      }
+    }
+    renderer.info.reset();renderer.render(studio,lens);
+    requestAnimationFrame(show);
+  }
+  resize();show(0);$('boot')?.remove();
+}
 // The script describes handoffs. A work step stays live until every part
 // of its request is met. Only the next speaker can collect those items.
 function islandDay(day){
@@ -34643,7 +34710,7 @@ async function rowanPreview(model){
       villagePlan(query)?.study);
     const landing=bakery && query.get('opening')==='landing';
     const scout=species=>landing && query.get('neighbours')!=='classic'
-      ?binary(species.toLowerCase()+'.glb').then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
+      ?binary(campModelPath(query,species)).then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
     const [data,relief,shop,resources,mayor,outfit,rabbit,duck]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
@@ -34653,9 +34720,9 @@ async function rowanPreview(model){
       bakery?binary('bakehouse.glb'):null,
       bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('mayor')!=='classic'
-        ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
+        ?binary(campModelPath(query,'Mayor')).then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('outfit')!=='classic'
-        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
+        ?binary(campModelPath(query,'Pip')).then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
       scout('Rabbit'),scout('Duck')
     ]);
     const loaded=performance.now();
@@ -36875,6 +36942,14 @@ function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
+    if(review.has('lineup')){
+      campLineup(review).catch(error=>{
+        console.error(error);
+        $('boot')?.remove();
+        terrainLab();
+      });
+      return;
+    }
     if(terrainMode==='northwest' && review.get('brook')==='1' && brookScale(review)) rowanPreview('hazel');
     else if(['rowan','hazel'].includes(review.get('model')) && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview(review.get('model'));
     else terrainLab();

@@ -428,6 +428,9 @@ if(plan.days){
  assert(portrait && portrait.getObjectByName('Ear.L'));
  assert.equal(portrait.getObjectByName('Spectacles').parent,portrait);
  const mayorChest=portrait.parent;
+ assert.equal(mayorChest.getObjectByName('Rosette').parent,mayorChest);
+ assert(mayorChest.getObjectByName('Shawl').material.map);
+ for(const actor of [...residents,pb])assert.deepEqual(islandFinishAudit(actor).gaps,[]);
  mayorChest.parent.traverse(o=>{
    if(o.material?.isMeshStandardMaterial){
      assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);

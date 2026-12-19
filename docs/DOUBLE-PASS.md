@@ -40,6 +40,23 @@ Repeat with `host`, `west` and `east`. For phone captures pass `pip-portrait`, `
 Check a tablet landscape view and a narrow portrait view. Include motion or a sequence
 for entry, camera tracking and exit when relevant. Compare daylight and rain outdoors.
 
+### First Morning character review
+
+Open `isle.html?terrain=northwest&lineup=all&quality=ultra&nolog=1`. Drag to turn
+the rigs. Tap a character to isolate it and tap again to restore the group. Use
+`lineup=Rabbit`, `Pip`, `Mayor` or `Duck` for direct entry. Append `&cast=previous`
+to compare the earlier exports in the lineup or in the landing game.
+
+Run `node tests/double-pass.js cast lineup-old lineup host west east` after the local
+build. Inspect front, turned and solo frames plus normal gameplay. Test the grip during
+a swing with `node tests/island-coverage.js ultra brook full mill opening landing`
+after building the root pages.
+
+The four Blender entry points are documented at the top of `tools/pip.py`, `tools/mayor.py`
+and `tools/neighbours.py` (Rabbit and Duck). Run each in a fresh Blender background
+process. Commit the generators and current GLBs together. Keep the comparison exports
+under `assets/isle/previous/` unchanged while reviewing.
+
 ## 2. Review and refine
 
 In T3 Code, delegate a read-only review to Antigravity `gemini-4-neon` in the shared

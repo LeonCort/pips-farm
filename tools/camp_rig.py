@@ -67,7 +67,7 @@ def rig(name,objects):
         key=o.name
         target='Skull'
         if key in ['Jeans','Breeches','Tail']:target='Hips'
-        if key in ['Wrap','Shawl','Collar','Lace','Bib','Neck','Belly','Knot'] or key.startswith('Tie.'):target='Spine'
+        if key in ['Wrap','Shawl','Rosette','Collar','Lace','Bib','Neck','Belly','Knot'] or key.startswith('Tie.'):target='Spine'
         if key.startswith(('Scarf','Tassel')):target='Scarf'
         if rabbit and key.startswith('Ear.'):target='Lop'+key[-2:]
         if key in ['Jaw','Smile']:target='Beak'

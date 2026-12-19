@@ -43,6 +43,21 @@ class Canvas:
     def thread(self,x,y,r,col):
         self.over(fade((r-np.hypot(x,y))/.002+.5),col)
 
+def iris(c,x,y,w,h,ink='49251f'):
+    # Painted lid, shaded sclera, iris with amber bounce and paired catchlights.
+    # All expressions use the same local coordinates on the curved face atlas.
+    c.oval(x,y-.004,w+.005,h+.005,ink,.095)
+    c.oval(x,y,w,h,'fff9ec',.085)
+    c.shade(-28*fade((y/h-.44)*2)*fade((1-(x/w)**2-(y/h)**2)*12))
+    u=(x+.1*w)/w
+    v=y/h
+    r=(u/.764)**2+(v/.923)**2
+    c.over(fade((1-r)*12),'42231f')
+    c.over(fade((.84-r)*10)*fade((.4-v)*.87),'b56a42')
+    c.oval(u,v-.07,.54,.69,'301e1a',.16)
+    c.oval(u+.27,v-.39,.148,.137,'fffcef',.22)
+    c.oval(u-.23,v+.42,.071,.064,'e7b480',.32)
+
 def material(name,path=None):
     m=bpy.data.materials.new(name)
     m.use_nodes=True
@@ -118,7 +133,7 @@ def surface_mesh(name,origin,mat,verts,faces,coords,colors,level):
     objects.append(o)
     return o
 
-def garment(body,sleeves,origin,depth,uv_height):
+def garment(body,sleeves,origin,depth,uv_height,tailor=None):
     # Open a six-by-four quad window in either side. Each cuff grows
     # directly from its twenty boundary vertices, with no hidden caps.
     verts=[];faces=[];coords=[];weights=[]
@@ -132,7 +147,8 @@ def garment(body,sleeves,origin,depth,uv_height):
         for i in range(n):
             if 8<j<12 and min(abs(i-9),abs(i-27))<3:continue
             t=tau*(i/n-.5)
-            grid[i,j]=add(w*sin(t),y,d*cos(t)+depth(y),0)
+            p=(w*sin(t),y,d*cos(t)+depth(y))
+            grid[i,j]=add(*(tailor(*p,t) if tailor else p),0)
             if j and not(8<j<=12 and (6<=i<12 or 24<=i<30)):
                 faces.append(tuple((k%n,h) for k,h in [(i,j-1),(i+1,j-1),(i+1,j),(i,j)]))
                 coords.append([(k/n,.506+.488*uv_height(body[h][0])) for k,h in [(i,j-1),(i+1,j-1),(i+1,j),(i,j)]])
