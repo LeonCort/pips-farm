@@ -1,0 +1,27 @@
+#boot main{position:relative;z-index:1;max-width:1080px;min-height:100%;margin:auto;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;padding:max(14px,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-left),env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom))}
+#boot h1{font-size:clamp(34px,min(8vw,10vh),88px);line-height:1.12;text-align:center;margin:0 0 .44em;letter-spacing:-.04em;color:#fffbdf;text-shadow:0 .065em #28505a,0 .105em .16em #19464e55;-webkit-text-stroke:.08em #28505a;paint-order:stroke fill}
+#boot .gear{position:absolute;right:max(4vw,env(safe-area-inset-right));top:max(14px,env(safe-area-inset-top));width:48px;height:48px;padding:7px;border-radius:50%;background:#286679;border:3px solid #fff8df;box-shadow:0 3px #205360;cursor:pointer}
+#boot nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(14px,3vh,28px) min(2vw,24px)}
+#boot .pick{position:relative;text-decoration:none;padding-bottom:.58em;font-size:clamp(16px,min(2.6vw,4vh),30px);transition:transform .18s;touch-action:manipulation}
+#boot .pick .view{height:clamp(78px,min(14vw,21vh),160px)}
+#boot .pick strong,#boot .pick small{display:block;margin-top:.25em;line-height:1.12}
+#boot .pick small{font-size:clamp(12px,.61em,18px);color:#435653;font-weight:600}
+#boot .pick b{position:absolute;left:6px;top:6px;padding:.3em .65em;border-radius:20px;background:#225649;color:white;font-size:14px}
+#boot :focus-visible{outline:4px solid #253755;outline-offset:3px}
+@media(hover:hover){#boot .pick:hover{transform:translateY(-4px)}}
+#boot .pick:active{transform:translateY(4px)}
+#boot .hold{display:flex;align-items:center;gap:12px;font-weight:bold;color:#983727;text-decoration:none;touch-action:none}
+#boot .hold .ring{width:36px;height:36px;background:#f3dec2;border-radius:50%}
+@media(max-aspect-ratio:1/1){
+ #boot nav{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:3vw}
+ #boot .pick{font-size:clamp(15px,4.25vw,28px)}
+ #boot .pick .view{height:min(22vw,15vh)}
+ #boot h1{margin-bottom:.75em}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #boot main{padding-block:8px 14px}
+ #boot .pick .view{height:20dvh}
+ #boot .pick{padding-bottom:.3em;border-width:3px}
+ #boot h1{margin-bottom:.3em}
+ #boot .gear{top:5px;width:42px;height:42px}
+}

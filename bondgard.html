@@ -454,163 +454,86 @@ button:focus-visible { outline: 3px solid var(--sea); outline-offset: 3px; }
 })();
 </script>
 <style>
-/* Pips boot: the wooden signs. Shared by the start page (dusk) and the loading screen (night).
-   Only transform and opacity animate, so it keeps moving while the big game script is busy.
-   Sizes are in em: 1em is 100 px of the drawing (1180 x 820 lying down, 390 x 844 upright), so one layout fits every screen.
-   The backdrop is a soft colour field that fades from dusk to night (Leon, 2026-12-02: no picture). */
-#boot { position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: #1a2045; font-family: Fredoka, 'Trebuchet MS', system-ui, sans-serif; color: #fffaf0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: opacity 0.6s ease; }
-#boot.out { opacity: 0; pointer-events: none; }
-body.dressing > #boot { display: block !important; }
-#boot svg { display: block; width: 100%; height: 100%; }
-#boot .bBg { position: absolute; inset: 0; transition: opacity 0.9s ease; }
-#boot .bBg.bNight { background: radial-gradient(120% 70% at 30% 100%, rgba(38,72,60,0.95), rgba(38,72,60,0) 70%), radial-gradient(90% 60% at 85% 95%, rgba(58,74,58,0.9), rgba(58,74,58,0) 70%), linear-gradient(#333b78 0%, #2a3168 45%, #1d2547 78%, #18213a 100%); }
-#boot .bBg.bDusk { background: radial-gradient(120% 60% at 25% 100%, rgba(74,62,30,0.95), rgba(74,62,30,0) 70%), radial-gradient(90% 55% at 85% 100%, rgba(120,62,36,0.9), rgba(120,62,36,0) 70%), linear-gradient(#cfa3a4 0%, #e2ad98 34%, #b99a7c 52%, #5d5a3c 72%, #3d3a26 100%); }
-#boot.toNight .bBg.bDusk { opacity: 0; }
-
-#boot .stage { position: absolute; left: 50%; top: 0; bottom: 0; width: 11.8em; margin-left: -5.9em; font-size: min(100vw / 11.8, 100vh / 8.2); }
-#boot .bWood { box-sizing: border-box; border: 0.06em solid #22303c; background: #a8815e repeating-linear-gradient(0deg, rgba(34,48,60,0) 0 0.24em, rgba(34,48,60,0.13) 0.24em 0.27em); box-shadow: 0 0.09em 0 #22303c; }
-#boot .rope { position: absolute; bottom: 100%; width: 0.08em; height: 100vh; margin-bottom: -0.06em; box-sizing: border-box; background: #e8d3a2; border: 0.03em solid #22303c; border-top: 0; }
-
-/* the title hangs on a carved board and sways a little */
-#boot .titleB { position: absolute; left: 50%; top: 0.4em; width: 5.6em; margin-left: -2.8em; transition: transform 0.7s cubic-bezier(0.5, 0, 0.8, 0.4); }
-#boot .titleB .sw { transform-origin: 50% -0.4em; animation: bootSwing 6s ease-in-out infinite; }
-#boot .titleB .rope.l { left: 0.9em; } #boot .titleB .rope.r { right: 0.9em; }
-#boot .titleB .board { height: 1.68em; border-radius: 0.22em; box-shadow: 0 0.1em 0 #22303c, inset 0 0.06em 0 rgba(255,236,200,0.25); display: grid; place-items: center; }
-#boot .titleB .board svg { width: 4.5em; height: auto; margin-top: -0.12em; }
-@keyframes bootSwing { 0%, 100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
-
-/* settings: a small wooden token on its own rope */
-#boot .cog { position: absolute; right: 0.4em; top: 0.52em; width: 0.84em; height: 0.84em; padding: 0; font: inherit; color: inherit; cursor: pointer; border-radius: 50%; border-width: 0.05em; box-shadow: 0 0.07em 0 #22303c; display: grid; place-items: center; transition: transform 0.7s cubic-bezier(0.5, 0, 0.8, 0.4); }
-#boot .cog svg { width: 0.5em; height: 0.5em; }
-#boot .cog .rope { left: 50%; margin-left: -0.04em; }
-#boot .cog:active { transform: translateY(0.04em); box-shadow: 0 0.03em 0 #22303c; }
-
-/* the signpost with one plank per pick */
-#boot .postW { position: absolute; left: 0; right: 0; top: 2.62em; bottom: 0; transition: transform 0.75s cubic-bezier(0.5, 0, 0.8, 0.4); }
-#boot .post { position: absolute; left: 50%; top: 0; bottom: -4em; width: 0.38em; margin-left: -0.19em; box-sizing: border-box; background: #7d5e4e; border: 0.06em solid #22303c; border-radius: 0.12em 0.12em 0 0; }
-#boot .plank { position: absolute; display: flex; align-items: center; gap: 0.18em; height: 0.92em; width: 3.5em; padding: 0 0.24em 0 0.1em; border-radius: 0.18em; border-width: 0.05em; box-shadow: 0 0.08em 0 #22303c; color: #fffaf0; text-decoration: none; font-weight: 700; cursor: pointer; touch-action: manipulation; transform: rotate(var(--r, 0deg)); transition: transform 0.12s ease, box-shadow 0.12s ease; }
-#boot .plank .t { font-size: 0.32em; white-space: nowrap; text-shadow: 0 0.09em 0 #22303c, 0.07em 0 0 #22303c, -0.07em 0 0 #22303c, 0 -0.07em 0 #22303c, 0.05em 0.05em 0 #22303c, -0.05em 0.05em 0 #22303c; }
-#boot .plank .disc { position: relative; flex: none; width: 0.68em; height: 0.68em; box-sizing: border-box; border-radius: 50%; background: #fffaf0; border: 0.04em solid #22303c; display: grid; place-items: center; }
-#boot .plank .disc > svg:first-child { width: 82%; height: 82%; }
-#boot .plank .ring { position: absolute; inset: -0.09em; width: auto; height: auto; pointer-events: none; }
-#boot .plank .ring { width: calc(100% + 0.18em); height: calc(100% + 0.18em); }
-#boot .plank.press { transform: rotate(var(--r, 0deg)) translateY(0.05em); box-shadow: 0 0.03em 0 #22303c; }
-#boot .plank.main { left: 50%; top: 0.24em; width: 6em; height: 1.56em; margin-left: -3em; padding: 0 0.2em 0 0.16em; justify-content: space-between; border-radius: 0.26em; border-width: 0.06em; background-color: #c79a6c; box-shadow: 0 0.12em 0 #22303c, inset 0 0.06em 0 rgba(255,236,200,0.3); --r: -1.5deg; }
-#boot .plank.main .disc { width: 1.16em; height: 1.16em; border-width: 0.05em; }
-#boot .plank.main .t { font-size: 0.58em; }
-#boot .plank.main .go { flex: none; width: 1.16em; height: 1.16em; box-sizing: border-box; border-radius: 50%; background: #74a857; border: 0.06em solid #22303c; display: grid; place-items: center; animation: bootBeat 1.8s ease-in-out infinite; }
-#boot .plank.main .go svg { width: 0.62em; height: 0.62em; }
-@keyframes bootBeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
-#boot .plank.p1 { left: 2.5em; top: 2.24em; --r: 2deg; }
-#boot .plank.p2 { left: 5.8em; top: 3.28em; background-color: #b98d62; --r: -2deg; }
-#boot .plank.p3 { left: 2.5em; top: 4.32em; --r: 1.5deg; }
-
-/* a pick was pressed: the signpost sinks, the title is pulled up, and it turns to night */
-#boot.leave .postW { transform: translateY(105vh); }
-#boot.leave .titleB, #boot.leave .cog { transform: translateY(-4em); }
-#boot.leave .cog { transition-delay: 0.06s; }
-
-/* the settings page: the same cream page as in the game (isle/menu2.js) */
-#boot .m2pg { position: absolute; inset: 0; z-index: 5; background: rgba(34,48,60,.42); display: flex; align-items: center; justify-content: center; color: #22303c; }
-#boot .m2pg[hidden] { display: none; }
-#boot .m2pgIn { position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: pan-y; background: #fbefd9; padding: max(16px, env(safe-area-inset-top, 0px)) max(20px, env(safe-area-inset-right, 0px)) max(20px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 10px; animation: bootIn .2s ease-out; }
-@keyframes bootIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
-@media (min-width: 701px) and (min-height: 521px) { #boot .m2pgIn { width: 440px; height: auto; max-height: calc(100% - 48px); border: 5px solid #8a5a36; border-radius: 30px; box-shadow: 0 8px 0 rgba(34,48,60,.35); padding: 18px 22px 20px; } }
-#boot .m2pg button { font: inherit; color: inherit; cursor: pointer; }
-#boot .m2pg svg { width: auto; height: auto; }
-#boot .m2hd { display: flex; align-items: center; gap: 12px; min-height: 56px; } #boot .m2hd h2 { margin: 0; font-size: 26px; font-weight: 700; }
-#boot .m2rnd { flex: none; width: 48px; height: 48px; padding: 0; border-radius: 50%; border: 3px solid #22303c; background: #fff6e4; display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 0 rgba(34,48,60,.25); } #boot .m2rnd svg { width: 30px; height: 30px; } #boot .m2rnd:active { transform: translateY(2px); }
-#boot .m2h { margin: 8px 0 0; font-size: 14px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a36; }
-#boot .m2seg { display: flex; border: 3px solid #22303c; border-radius: 16px; overflow: hidden; background: #fff6e4; flex: none; } #boot .m2seg button { flex: 1; border: 0; background: none; padding: 12px 0; font-size: 18px; font-weight: 600; } #boot .m2seg button + button { border-left: 3px solid #22303c; } #boot .m2seg button.on { background: #8fbf6a; }
-#boot .m2r { display: flex; align-items: center; gap: 12px; width: 100%; padding: 3px 0; border: 0; background: none; text-align: left; flex: none; } #boot .m2r[hidden] { display: none; }
-#boot .m2r > svg { flex: none; width: 48px; height: 48px; box-sizing: border-box; padding: 7px; border-radius: 50%; border: 3px solid #22303c; background: #fff6e4; } #boot .m2r:active > svg { transform: translateY(2px); }
-#boot .m2r > span { flex: 1; min-width: 0; font-size: 18px; font-weight: 600; } #boot .m2r > em { flex: none; font-style: normal; }
-#boot .m2chip { display: inline-block; min-width: 24px; text-align: center; font-style: normal; font-size: 16px; font-weight: 700; padding: 3px 10px; border: 2px solid #22303c; border-radius: 12px; background: #fff6e4; }
-#boot .m2tog { display: inline-block; position: relative; width: 50px; height: 30px; box-sizing: border-box; border-radius: 15px; border: 3px solid #22303c; background: #d9cdb8; vertical-align: middle; } #boot .m2tog > i { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid #22303c; background: #fff6e4; transition: left .15s; } #boot .m2tog.on { background: #8fbf6a; } #boot .m2tog.on > i { left: 22px; }
-#boot .m2fill { flex: 1; min-height: 8px; }
-#boot .m2ver { flex: none; align-self: center; padding: 10px 24px; font-size: 13px; color: #8a7a68; }
-@media (max-height: 520px) { #boot .m2pgIn { gap: 6px; } #boot .m2hd { min-height: 46px; } #boot .m2r > svg { width: 40px; height: 40px; padding: 5px; } #boot .m2seg button { padding: 8px 0; } }
-
-/* ---------- loading: a sign pops out of the ground for each step ---------- */
-#boot .bSigns { position: absolute; inset: 0; font-size: min(100vw / 11.8, 100vh / 8.2); }
-#boot .bSg { position: absolute; bottom: 0; left: var(--x); width: 1.64em; margin-left: -0.82em; height: var(--h); }
-#boot .bSg .bUp { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; transform: translateY(calc(100% + 0.4em)); transform-origin: 50% 100%; animation: bootRise 0.75s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d) both, bootSway 3.4s ease-in-out calc(var(--d) + 0.75s) infinite; }
-#boot .bSg .bFace { flex: none; width: 1.64em; height: 1.28em; border-radius: 0.2em; background-color: var(--c, #b98d62); box-shadow: 0 0.08em 0 #22303c, 0 0 0.7em 0.1em rgba(255,210,120,0.4); display: grid; place-items: center; }
-#boot .bSg .bFace svg { width: 0.88em; height: 0.88em; }
-#boot .bSg .bStick { flex: 1; width: 0.24em; margin-top: 0.08em; margin-bottom: -3em; box-sizing: border-box; background: #5e4838; border: 0.05em solid #22303c; border-bottom: 0; }
-#boot .bSg .bPuff { position: absolute; bottom: 0.06em; left: 50%; width: 0.6em; height: 0.6em; margin-left: -0.75em; border-radius: 50%; background: #e8d3a2; opacity: 0; animation: bootPuff 0.8s ease-out var(--d) both; }
-#boot .bSg .bPuff + .bPuff { margin-left: 0.2em; width: 0.5em; height: 0.5em; animation-delay: calc(var(--d) + 0.12s); }
-#boot .bSg.bWait .bUp, #boot .bSg.bWait .bPuff { animation: none; }
-#boot .bSg.bNow .bUp { animation: bootRise2 0.6s cubic-bezier(0.3, 0.9, 0.4, 1) var(--d2, 0s) both; }
-#boot .bSg.bNow .bPuff { animation: bootPuff2 0.7s ease-out var(--d2, 0s) both; }
-#boot .bSg.bSun .bFace { transition: box-shadow 0.4s ease, background-color 0.4s ease; }
-#boot .bSg.bSun.bLit .bFace { background-color: #d9a86e; box-shadow: 0 0.08em 0 #22303c, 0 0 1.2em 0.4em rgba(255,226,140,0.85); }
-@keyframes bootRise { 0% { transform: translateY(calc(100% + 0.4em)) rotate(-6deg); } 60% { transform: translateY(-0.14em) rotate(3deg); } 80% { transform: translateY(0.03em) rotate(-1deg); } 100% { transform: translateY(0) rotate(0deg); } }
-@keyframes bootRise2 { 0% { transform: translateY(calc(100% + 0.4em)) rotate(-6deg); } 60% { transform: translateY(-0.14em) rotate(3deg); } 80% { transform: translateY(0.03em) rotate(-1deg); } 100% { transform: translateY(0) rotate(0deg); } }
-@keyframes bootSway { 0%, 100% { transform: rotate(0deg); } 30% { transform: rotate(1.4deg); } 70% { transform: rotate(-1.4deg); } }
-@keyframes bootPuff { 0% { transform: scale(0.4); opacity: 0; } 8% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(1.7) translateY(-0.25em); opacity: 0; } }
-@keyframes bootPuff2 { 0% { transform: scale(0.4); opacity: 0; } 8% { transform: scale(0.5); opacity: 0.9; } 100% { transform: scale(1.7) translateY(-0.25em); opacity: 0; } }
-
-/* held upright (a phone): the same pieces, stacked for a narrow screen */
-@media (orientation: portrait) {
-  #boot .stage { width: 3.9em; margin-left: -1.95em; font-size: min(100vw / 3.9, 100vh / 7.4); }
-  #boot .titleB { top: 0.36em; width: 3em; margin-left: -1.83em; }
-  #boot .titleB .rope.l { left: 0.55em; } #boot .titleB .rope.r { right: 0.55em; }
-  #boot .titleB .board { height: 1.2em; border-radius: 0.18em; }
-  #boot .titleB .board svg { width: 2.65em; }
-  #boot .cog { right: 0.12em; top: 0.7em; width: 0.6em; height: 0.6em; }
-  #boot .cog svg { width: 0.36em; height: 0.36em; }
-  #boot .postW { top: 2.1em; }
-  #boot .post { width: 0.3em; margin-left: -0.15em; }
-  #boot .plank { width: 2.56em; height: 0.8em; gap: 0.12em; padding: 0 0.12em 0 0.08em; }
-  #boot .plank .t { font-size: 0.27em; }
-  #boot .plank .disc { width: 0.6em; height: 0.6em; }
-  #boot .plank.main { width: 3.6em; height: 1.2em; margin-left: -1.8em; padding: 0 0.12em 0 0.1em; }
-  #boot .plank.main .disc, #boot .plank.main .go { width: 0.92em; height: 0.92em; }
-  #boot .plank.main .go svg { width: 0.5em; height: 0.5em; }
-  #boot .plank.main .t { font-size: 0.34em; }
-  #boot .plank.p1 { left: 0.14em; top: 1.86em; }
-  #boot .plank.p2 { left: 1.2em; top: 2.86em; }
-  #boot .plank.p3 { left: 0.14em; top: 3.86em; }
-  #boot .bSigns { font-size: min(100vw / 3.9, 100vh / 7.4); }
-  #boot .bSg { width: 0.7em; margin-left: -0.35em; height: calc(var(--h) * 0.85); }
-  #boot .bSg .bFace { width: 0.7em; height: 0.62em; border-radius: 0.12em; border-width: 0.04em; box-shadow: 0 0.05em 0 #22303c, 0 0 0.4em 0.06em rgba(255,210,120,0.4); }
-  #boot .bSg .bFace svg { width: 0.44em; height: 0.44em; }
-  #boot .bSg .bStick { width: 0.14em; border-width: 0.035em; }
-  #boot .bSg .bPuff { width: 0.3em; height: 0.3em; margin-left: -0.4em; } #boot .bSg .bPuff + .bPuff { width: 0.26em; height: 0.26em; margin-left: 0.1em; }
-}
-@media (prefers-reduced-motion: reduce) {
-  #boot .titleB .sw, #boot .plank.main .go { animation: none; }
-}
-#boot:not(.isStart){transition-duration:.35s}
-#boot .bHelp{position:absolute;top:8%;width:100%;text-align:center;font-size:18px}
-#boot .bHelp button,#boot .bHelp a{display:inline-block;border:2px solid #553c2c;padding:12px 16px;border-radius:22px;background:#fff3d4;color:#523921;text-decoration:none;font:inherit;cursor:pointer}
-@media(prefers-reduced-motion:reduce){
- #boot,#boot *{transition:none!important;animation:none!important}
- #boot .bSg .bUp{transform:none}
-}
+/* One sky and paper finish across the picker and its destination cards. */
+#boot{position:fixed;inset:0;z-index:9000;overflow:auto;box-sizing:border-box;font-family:Fredoka,'Trebuchet MS',system-ui,sans-serif;color:#203e44;background:radial-gradient(ellipse at 50% 95%,#ffe8ae,transparent 55%),linear-gradient(#6abdd0,#f9ebbf 77%);-webkit-tap-highlight-color:transparent;user-select:none;transition:opacity .25s}
+#boot::before,#boot::after{content:'';position:fixed;pointer-events:none;inset:0}
+#boot::before{background:radial-gradient(ellipse 42% 23% at 2% 100%,#559e77 99%,transparent),radial-gradient(ellipse 52% 25% at 93% 102%,#478f76 99%,transparent),radial-gradient(ellipse 55% 28% at 20% 96%,#92bf79 99%,transparent),radial-gradient(ellipse 62% 39% at 112% 94%,#81b778 99%,transparent)}
+#boot::after{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 70'%3E%3Cpath fill='%23fff9dd' d='M0 65Q2 40 48 42C51 6 94-13 123 31Q163 12 178 46Q211 43 220 65Z'/%3E%3C/svg%3E") -3% 12%/24% auto no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 70'%3E%3Cpath fill='%23fff9dd' d='M0 65Q2 40 48 42C51 6 94-13 123 31Q163 12 178 46Q211 43 220 65Z'/%3E%3C/svg%3E") 105% 25%/20% auto no-repeat;opacity:.72}
+#boot.out,#boot.leave{opacity:0;pointer-events:none}
+body.dressing > #boot{display:block!important}
+#boot .ticket,#boot .pick{background:#fff8df;border:5px solid #fff9e9;border-radius:24px;box-shadow:0 5px 0 #c29056,0 9px 16px #2c493945;text-align:center;color:var(--ink);box-sizing:border-box}
+#boot .view{display:block;overflow:hidden;border-radius:19px 19px 9px 9px}
+#boot .view svg{width:100%;height:100%;display:block}
+#boot .ticket{width:min(78vw,64vh,400px);font-size:clamp(20px,4.7vh,34px);position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);padding-bottom:.55em}
+#boot .ticket strong{display:block;margin:.35em 0 .14em}
+#boot .ticket span{font-size:.56em;font-weight:600}
+#boot .ticket i{display:inline-block;background:currentColor;border-radius:50%;width:.38em;height:.38em;margin-left:.23em;animation:pipDot 1s ease-in-out infinite alternate}
+#boot .ticket i:nth-child(2){animation-delay:.2s}
+#boot .ticket i:nth-child(3){animation-delay:.4s}
+@keyframes pipDot{50%{transform:translateY(-.35em);opacity:.5}}
+#boot .bHelp{position:absolute;inset:0;background:#fff8df;font-size:18px;text-align:center;z-index:2;padding:12vh 8px;overflow:auto}
+#boot .bHelp button,#boot .bHelp a{display:inline-block;font:inherit;color:inherit;padding:12px;border:2px solid;border-radius:16px;margin:6px}
+@media(prefers-reduced-motion:reduce){#boot,#boot *{transition:none!important;animation:none!important}}
 </style>
-<div id="boot" role="img" aria-label="Loading"><div class="bBg bNight"></div><div class="bSigns">
-<div class="bSg" style="--x:10%;--h:4.2em;--d:0.15s"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M32 6 A19 19 0 1 0 42 32 A15 15 0 0 1 32 6 Z" fill="#fff1b8"/></svg></span><i class="bStick"></i></div></div>
-<div class="bSg" style="--x:30%;--h:5em;--d:1.4s;--c:#a8815e"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M21 44 V30 H27 V44 Z" fill="#7d5e4e"/><circle cx="24" cy="19" r="14" fill="#8fc46a"/></svg></span><i class="bStick"></i></div></div>
-<div class="bSg" style="--x:50%;--h:3.9em;--d:3s"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><path d="M4 42 L24 8 L44 42 Z" fill="#e9684a"/><path d="M17 42 L24 26 L31 42 Z" fill="#7a3a2a"/></svg></span><i class="bStick"></i></div></div>
-<div class="bSg" style="--x:70%;--h:4.5em;--d:5.2s;--c:#a8815e"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round"><ellipse cx="24" cy="31" rx="11" ry="9" fill="#fffaf0"/><circle cx="10" cy="20" r="5" fill="#fffaf0"/><circle cx="19" cy="11" r="5" fill="#fffaf0"/><circle cx="29" cy="11" r="5" fill="#fffaf0"/><circle cx="38" cy="20" r="5" fill="#fffaf0"/></svg></span><i class="bStick"></i></div></div>
-<div class="bSg bSun bWait" style="--x:90%;--h:5.2em"><i class="bPuff"></i><i class="bPuff"></i><div class="bUp"><span class="bFace bWood"><svg viewBox="0 0 48 48" stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M24 3v7M24 38v7M3 24h7M38 24h7M9 9l5 5M34 34l5 5M9 39l5-5M34 14l5-5" fill="none" stroke-width="4"/><circle cx="24" cy="24" r="10" fill="#f2c14a"/></svg></span><i class="bStick"></i></div></div>
-</div></div>
+<div id="boot"></div>
 <script>
-/* Wooden sign loader. Frame readiness controls dismissal, even on a slow tablet. */
-(function () {
+(function(){
+// Leon's prototype picker. Inline the same little landscapes before Three.js
+// on direct visits, so the picture survives a slow or offline game startup.
+const modes={
+  morning:['Första morgonen','Res tält · Ny start','f9b37a','ffedb0','526645'],
+  bay:['West Bay','Bygg en gård vid havet','6abdd7','fff3bf','156583'],
+  island:['Pips ö','Lås upp öar','95c6ec','ffedbc','276f5a'],
+  farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],
+  sandbox:['Sandlåda','Lek på en färdig gård','b6a2de','ffe0c0','864e86'],
+  open:['Hela ön','Alla öar öppna','b6a2df','ffefb0','674993'],
+  zoo:['Pips zoo','Hälsa på djuren','8bc0df','fff2cb','31537d']
+};
+function modeArt(id){
+  const [, ,sky,horizon]=modes[id];
+  const path=(d,c)=>'<path d="'+d+'" fill="#'+c+'"/>';
+  const circle=(x,y,r,c)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#'+c+'"/>';
+  const group=(x,y,s,body)=>'<g transform="translate('+x+' '+y+') scale('+s+')">'+body+'</g>';
+  const pine=path('M-3 0v-22h6V0','714533')+path('M0-65l-19 34h7l-14 23q26 8 52 0L12-31h7Z','236255')+path('M0-65l-19 34 8-2-9 16L0-25Z','50945d');
+  const flag=path('M0 0v-38h3V0','744832')+path('M3-38l23 7-23 8Z','e54d35');
+  const hill=path('M0 75Q42 29 120 67T240 47V120H0Z','70a454')+path('M0 87Q126 48 240 86V120H0Z','bed55d')+path('M0 100Q129 69 240 93V120H0Z','92b84c');
+  const sea=path('M0 63H240V120H0Z','398faf')+path('M0 82Q40 67 114 82T240 79V120H0Z','53bcca')+path('M0 95q34-7 80 0M150 80q40-7 90 0M171 104q27-6 55 0M24 73h45l-25 3Z','d2f3df');
+  const isle=path('M-45 0q1 23 45 21T45 0Z','a96535')+path('M-47 1Q-47-17 0-17T47 1Q40 12 0 12T-47 1','f7cd73')+path('M-43-4Q-38-22 0-20T43-4Q40 5 0 5T-43-4','88be48')+group(-9,-7,.83,pine)+group(10,-6,.62,pine);
+  const animal=(cow)=>'<g stroke="#a95c46" stroke-width="1.25" stroke-linejoin="round">'+path('M-21-19L-39-29Q-42-9-24-7M21-19L39-29Q42-9 24-7',cow?'795443':'f49792')+circle(0,0,31,cow?'fff9df':'ffae9f')+(cow?path('M-25-18Q-13-37 0-29Q8-9-13-3Q-29-2-25-18','684637'):'')+'<ellipse cy="12" rx="19" ry="12" fill="#fa9089"/></g>'+[-1,1].map(s=>circle(13*s,-4,4,'322634')+circle(13*s-1,-5,1.3,'ffffff')+circle(7*s,12,2.4,'973f46')).join('');
+  const cottage=path('M-25 0v-32h50V0','ffcf77')+path('M-34-29L0-56L34-29Z','ae422c')+path('M-6 0v-21H7V0','754731')+path('M12-45V-57h7v19Z','88452c');
+  const pip=path('M-20 1Q-22-35 0-35T20 1Z','eb642b')+circle(0,-46,24,'773e26')+circle(0,-43,21,'ffc193')+
+    path('M-25-49Q-25-76 0-76T25-49Q0-60-25-49','f0a325')+circle(0,-77,8,'ffca40')+
+    path('M-27-48v-9q25-9 54 0v9q-26-8-54 0','ffce48')+circle(-8,-44,3,'57342c')+circle(8,-44,3,'57342c')+
+    path('M-6-36Q0-23 6-36Z','a64d3e')+path('M-18-26Q0-18 18-26V-16Q0-9-18-16Z','168381');
+  let scene='';
+  if(id==='morning')scene=hill+group(33,89,1.12,pine)+group(201,86,.88,pine)+path('M50 99L99 30L155 43L190 98Z','e77236')+path('M50 99L99 30L145 100Z','ffcf60')+path('M77 99L99 47L124 99Z','803b2d')+path('M99 48L90 99H76Z','fff3c9')+path('M99 30L155 43L158 49L96 36Z','fff0b0')+group(159,105,1.05,pip);
+  if(id==='bay')scene=sea+path('M0 65Q22 26 72 65M165 65Q214 5 240 44V65','427c70')+group(30,60,.55,cottage)+path('M54 80H185L167 100H79Z','a1432e')+group(30,60,.55,cottage)+path('M54 80H185L178 88H61Z','ffe7ae')+group(119,80,1.76,flag)+path('M114 16L63 74H114Z','fff8dc')+path('M129 29L170 74H129Z','ffb739')+path('M35 100Q85 92 126 100T214 97Q158 116 35 100','c3f4e9');
+  if(id==='island')scene=sea+group(120,84,1.23,isle)+group(144,83,1,cottage);
+  if(id==='open')scene=sea+group(112,97,.89,isle)+
+    path('M1 78L40 18L83 79Z','8394bd')+path('M17 53L40 18L63 52L46 45L37 56L30 47Z','fffcef')+
+    path('M156 78L187 31H204L238 78Z','714558')+path('M173 52L187 31H204L223 58L203 45L199 61L189 43Z','fd6940')+
+    circle(191,19,5,'ed6141')+circle(205,13,3,'ed6141')+path('M116 9l8 14 17 2-12 12 3 16-16-8-15 8 3-16-12-12 17-2Z','ffcb3e');
+  if(id==='farm')scene=hill+path('M39 99V49L76 23L112 47V99Z','cc4934')+path('M27 55L47 24L76 12L103 24L124 55L111 56L94 33L76 25L56 34L41 56Z','603c39')+path('M56 99V58H94V99Z','fff1ca')+path('M60 99V62H90V99Z','8f3828')+path('M60 63L90 91V97L60 69ZM60 91L90 63V69L60 97Z','ffeac3')+group(170,69,1.16,animal(true));
+  if(id==='sandbox')scene=['ed6150','ffb640','ffdf65','56b687','638aca'].map((c,i)=>'<circle cx="120" cy="99" r="'+(86-i*10)+'" stroke="#'+c+'" stroke-width="11" fill="none"/>').join('')+hill+group(82,73,.88,animal(true))+group(147,70,1.17,animal(false));
+  if(id==='zoo')scene=sea+circle(120,60,44,'26394a')+circle(120,74,32,'fffcef')+path('M100 54H140L120 70Z','ffb33a')+circle(106,40,4,'ffffff')+circle(134,40,4,'ffffff');
+  return '<svg aria-hidden="true" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky'+id+'" x2="0" y2="1"><stop stop-color="#'+sky+'"/><stop offset=".74" stop-color="#'+horizon+'"/></linearGradient></defs><rect width="240" height="120" fill="url(#sky'+id+')"/>'+(id==='open'||id==='farm'?'':circle(184,33,19,'fff6ce'))+path('M6 38Q7 30 20 31Q31 10 46 28Q61 25 65 38Z','fff9e6')+scene+'</svg>';
+}
+/* Mode postcard loader. Frame readiness controls dismissal, even on a slow tablet. */
   var el = document.getElementById('boot');
   if (!el) return;
   var frames = 0, ending = false, started = performance.now();
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var signs = [].slice.call(el.querySelectorAll('.bSg'));
+  var q=new URLSearchParams(location.search),page=location.pathname;
+  var id=page.endsWith('zoo.html')?'zoo':page.endsWith('bondgard.html')?(q.get('sandbox')==='1'?'sandbox':'farm'):
+    q.get('opening')==='landing'?'morning':q.get('mode')==='westbay'?'bay':q.get('open')==='1'?'open':'island';
+  var mode=modes[id];
+  el.innerHTML='<div class="ticket" style="--ink:#'+mode[4]+'"><div class="view">'+modeArt(id)+'</div><strong>'+mode[0]+'</strong><span role="status">Laddar<i></i><i></i><i></i></span></div>';
   var help = document.createElement('div');
   help.className = 'bHelp';
   help.hidden = true;
   help.innerHTML = '<p>Det tar lite längre tid att ladda.</p><button type="button">Försök igen</button> <a href="index.html">Till startmenyn</a>';
   el.setAttribute('role','region');
-  el.setAttribute('aria-label','Laddar spelet');
+  el.setAttribute('aria-label','Laddar '+mode[0]);
   el.appendChild(help);
   help.querySelector('button').onclick = function(){ location.reload(); };
   function finish() {
@@ -622,29 +545,17 @@ body.dressing > #boot { display: block !important; }
     ending = true;
     clearInterval(check);
     help.hidden = true;
-    if (reduced) return finish();
-    var elapsed = (performance.now() - started) / 1000, delay = 0;
-    signs.forEach(function(sign) {
-      if (!sign.classList.contains('bWait') && parseFloat(sign.style.getPropertyValue('--d')) <= elapsed) return;
-      sign.style.setProperty('--d2',delay+'ms');
-      sign.classList.remove('bWait');
-      sign.classList.add('bNow');
-      delay += 85;
-    });
-    setTimeout(function(){
-      var sun = el.querySelector('.bSun');
-      if (sun) sun.classList.add('bLit');
-      setTimeout(finish,220);
-    },delay + 400);
+    finish();
   }
   window.PipsBoot = {frame:function(){ if (!ending && ++frames >= 3) done(); },done:done};
   var check = setInterval(function(){
+    if (!el.isConnected) return clearInterval(check);
     var nogl = document.getElementById('nogl');
     if (nogl && !nogl.hidden) return done();
     if (performance.now()-started > 30000) help.hidden=false;
   },1000);
-})();
 
+})();
 </script>
 <div class="scene" id="scene" role="application" aria-label="The farm. Touch and hold where Pip should walk to fetch food and feed the animals. Arrow keys also work.">
   <canvas id="gl"></canvas>
@@ -705,7 +616,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219154229">
+<meta name="app-ver" content="20261219160203">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;

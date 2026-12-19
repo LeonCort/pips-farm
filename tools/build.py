@@ -70,7 +70,7 @@ def script(manifest):
 def loading_screen():
     """goes first in <body> so it paints before the big scripts"""
     css, html, load = (r(p) for p in BOOT)
-    return '<style>\n' + css + '</style>\n' + html + '<script>\n' + load + '\n</script>\n'
+    return '<style>\n' + css + '</style>\n' + html + '<script>\n(function(){\n' + r('start/modes.js') + load + '\n})();' + '\n</script>\n'
 
 
 def body(g, three):
