@@ -303,6 +303,7 @@ if(plan.days){
    const office=()=>{
      viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
    };
    const exitRoom=()=>{
      y.roomKey('s',true);wait(19);y.roomKey('s',false);assert(!y.visit);
@@ -331,6 +332,7 @@ if(plan.days){
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+       assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
        exitRoom();viewAt(x,z);tap();wait(30);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));

@@ -114,6 +114,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     const old=furniture.get(edit.key);
     if(cancel&&old){old.mesh.visible=true;room.obstacles.push(old);}
     if(!cancel){
+      if(edit.key==='light'){
+        const i=room.obstacles.findIndex(o=>o.portable);
+        if(i>=0)room.obstacles.splice(i,1);
+      }
       if(old)room.scene.remove(old.mesh);
       const entry={...edit,mesh:campFurnishing(craft,edit.key)};
       resize(entry);room.scene.add(entry.mesh);room.obstacles.push(entry);furniture.set(edit.key,entry);
@@ -149,6 +153,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     const label=choices.map(c=>c[0]).join();
     if(label===last)return;
     last=label;nav.innerHTML='';
+    nav.className=edit?'':'sill';
     for(const [title,fn] of choices)button(nav,title,fn);
   }
   // Optional practice tour. Borrow live actors, without advancing the story,
@@ -167,7 +172,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(owner!=='pip'){
       const g=people[owner];
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
-      room.scene.add(g);g.visible=true;g.position.set(0,.03,-1.43);g.rotation.y=0;
+      room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
         room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.85,z:-1.34,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
@@ -220,10 +225,11 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(!t)return;
     if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
       // Project taps onto the worktops, above the floor.
-      const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.95),new T.Vector3());
-      for(const [x,z,i] of [[2.49,-2.36,1],[-2.51,-2.36,3],[-2.94,.33,2],[0,-1.43,0]]){
-        if(top&&Math.abs(top.x-x)<(i?1.09:.52)&&Math.abs(top.z-z)<.63){
-          nav.children[i]?.click();return;
+      for(const o of room.obstacles){
+        if(o.action===undefined)continue;
+        const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-o.height),new T.Vector3());
+        if(top&&overlap(top.x,top.z,.14,.17,o)){
+          nav.children[o.action]?.click();return;
         }
       }
     }
@@ -265,10 +271,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       }
     }
     if(visitor){
-      visitor.g.rotation.y=Math.atan2(pos.x,pos.z+1.43);
+      visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
-    strideStep(dt,moving,false,false);options();room.draw();
+    strideStep(dt,moving,false,false);options();room.draw(dt,edit);
     if(lying&&u>2.42){leave();dawn();}
     return true;
   }

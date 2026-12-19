@@ -616,6 +616,13 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 @media(max-width:540px){.tentRoom button{margin:2px;padding:10px 11px}.tentRoom>div:first-child:not(:empty){padding:15px}}
 
 .tentRoom .campSelected{outline:3px solid #228d81;outline-offset:-3px}
+
+/* Keep the exit strip clear between the room controls. */
+@media(min-width:700px){
+  .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:2vw;box-sizing:border-box}
+  .tentRoom .sill button:last-child,.tentRoom .sill button:nth-child(4){margin-left:auto}
+  .tentRoom .sill button:nth-child(4)+button{margin-left:4px}
+}
 </style>
 </head>
 <body>
@@ -1086,7 +1093,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219084124">
+<meta name="app-ver" content="20261219090157">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -27949,24 +27956,36 @@ function campTextiles(){
     for(const [t,a] of [[0,1],[.21,.78],[.51,.35],[.8,.07],[1,0]])g.addColorStop(t,'rgba(255,255,255,'+a+')');
     c.fillStyle=g;c.fillRect(0,0,1024,1024);
   });
-  return campTextiles.maps={floor,canvas,rug,spot,chart};
+  const tarp=paint(gfxLow?512:1024,c=>{
+    weave(c);
+    for(const angle of [0,Math.PI/2]){
+      c.save();c.translate(512,512);c.rotate(angle);
+      for(const x of [-258,0,258]){
+        const fold=c.createLinearGradient(x-25,0,x+32,0);
+        for(const [t,col] of [[0,'#44415100'],[.4,'#44415120'],[.5,'#ffffff3b'],[1,'#ffffff00']])fold.addColorStop(t,col);
+        c.fillStyle=fold;c.fillRect(x-25,-512,57,1024);
+      }
+      c.restore();
+    }
+  });
+  return campTextiles.maps={floor,canvas,rug,spot,chart,tarp};
 }
 
-function campInterior(scene,key,w,d,fabric,obstacles,pendants){
+function campInterior(scene,key,w,d,fabric,obstacles,lamp){
   const maps=campTextiles(),office=key==='host';
   const surface=(geo,map,color)=>{
     const mesh=new T.Mesh(geo,islandTint('cloth',{color,map,side:T.DoubleSide}));
     scene.add(mesh);return mesh;
   };
-  surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,office?'#ce9e76':'#a98058');
+  surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,office?'#dcae89':'#956e46');
   const peak=new T.Shape();
   peak.moveTo(-w,0);peak.lineTo(w,0);peak.lineTo(w,2.65);peak.lineTo(0,4.19);peak.lineTo(-w,2.65);
   const wall=new T.ShapeGeometry(peak),uv=wall.attributes.uv;
   for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/(w*2),uv.getY(i)/4.19);
   surface(wall.translate(0,0,-d+.045),maps.canvas,fabric);
   for(const s of [-1,1]){
-    const side=new T.PlaneGeometry(d*2,2.16).rotateY(-s*Math.PI/2).rotateZ(s*.14);
-    surface(side.translate(s*(w-.12),1.02,0),maps.canvas,fabric);
+    const side=new T.PlaneGeometry(d*2,2.16).rotateY(-s*Math.PI/2).rotateZ(s*(office?.07:.32));
+    surface(side.translate(s*(w-(office?.075:.31)),1.02,0),maps.canvas,fabric);
   }
   if(!office){
     // Dye the centre while leaving the woven border in its natural colours.
@@ -27979,52 +27998,164 @@ function campInterior(scene,key,w,d,fabric,obstacles,pendants){
     surface(inner.rotateX(-Math.PI/2).translate(0,.016,.28),maps.floor,
       {pip:'#399289',west:'#9b4357',east:'#355e89'}[key]);
   }else{
-    surface(new T.PlaneGeometry(2.31,1.19).translate(0,1.74,-d+.21),maps.chart,'#ffffff');
-    surface(new T.PlaneGeometry(6.54,4.69).rotateX(-Math.PI/2).translate(0,.022,.02),maps.floor,'#6497bb');
+    surface(new T.PlaneGeometry(1.69,.88).translate(1.26,1.98,-d+.105),maps.chart,'#ffffff');
+    surface(new T.PlaneGeometry(7.43,5.36).rotateX(-Math.PI/2).translate(0,.018,.036),maps.tarp,'#76acd6');
   }
-  // The cutaway camera has a fixed pitch. Batch the warm halos on one
-  // camera-facing plane per bulb, without extra point lights for the string.
-  const glow=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-.693),
-    new T.MeshBasicMaterial({map:maps.spot,color:0xffbd53,depthWrite:false,transparent:true,
-      blending:T.AdditiveBlending,opacity:.67}),15);
-  glow.count=0;glow.frustumCulled=false;scene.add(glow);
-  function halo(x,y,z,r){
-    glow.setMatrixAt(glow.count++,new T.Matrix4().makeScale(r,r,r).setPosition(x,y,z));
-  }
-  for(const {x,y,z,power} of pendants){
-    halo(x,y,z+.23,1.7);
-    const bulb=new T.PointLight(0xffcc89,power,office?5.7:4.85);
-    bulb.position.set(x,y-.07,z);
+  if(!office){
+    const glow=new T.Sprite(new T.SpriteMaterial({map:maps.spot,color:0xffbe61,depthWrite:false,
+      transparent:true,blending:T.AdditiveBlending,opacity:.76}));
+    glow.scale.set(1.68,1.68,1);scene.add(glow);
+    const bulb=new T.PointLight(0xffbf6a,2.38,4.35);
     scene.add(bulb);
+    // A placed floor lamp takes over from the portable lantern.
+    lamp.update=()=>{
+      const placed=obstacles.find(o=>o.key==='light');
+      const {x,z}=placed||lamp;
+      const h=placed?1.14:.53;
+      bulb.position.set(x,h+.12,z+.04);glow.position.set(x,h,z+.25);
+      lamp.mesh.visible=!placed;
+    };
   }
-  for(const s of [-1,1])for(let j=1;j<=6;j++)halo(s*w*j/7,3.14-.63*Math.sin(j*.42),-d+.24,.58);
-  if(office)halo(-2.44,1.21,.52,1.15);
   // One instanced draw for soft contact shadows, including moved furniture.
   const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.62,depthWrite:false}),32);
+    new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),64);
   shade.frustumCulled=false;scene.add(shade);
   const mat=new T.Matrix4();
   function contact(x,z,a,b){
     mat.makeScale(a,1,b).setPosition(x,.042,z);
     shade.setMatrixAt(shade.count++,mat);
   }
-  const reading=new T.PointLight(0xffbf74,0,3.25);
-  if(office){
-    reading.position.set(-2.44,1.24,.34);reading.intensity=.78;reading.distance=2.1;
-  }
-  scene.add(reading);
   return ()=>{
-    shade.count=0;if(!office)reading.intensity=0;
+    shade.count=0;
+    lamp?.update();
     for(const o of obstacles){
-      contact(o.x,o.z,o.a*3.4,o.b*3.4);
-      if(o.key==='light'){
-        reading.position.set(o.x,1.1,o.z);reading.intensity=1.65;
+      contact(o.x,o.z,o.a*3.35,o.b*3.35);
+      contact(o.x,o.z,o.a*2.45,o.b*2.35);
+      if(o.key==='bed')for(const s of [-1,1])for(const t of [-1,1]){
+        contact(o.x+s*(o.turn%2?.76:.5),o.z+t*(o.turn%2?.5:.76),.34,.24);
       }
     }
     if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
-    if(pip.position.y<.3)contact(pip.position.x,pip.position.z,1.25,.84);
+    if(pip.position.y<.3){
+      contact(pip.position.x,pip.position.z,1.31,.91);
+      contact(pip.position.x,pip.position.z,.76,.42);
+    }
     shade.instanceMatrix.needsUpdate=true;
   };
+}
+
+// Project the outer grid onto a rounded box. The centre faces stay flat
+// and retain their original UVs through the normal island finish pass.
+function campSoftBox(w,h,d,r){
+  const g=new T.BoxGeometry(1,1,1,3,3,3),p=g.attributes.position;
+  const q=new T.Vector3(),v=new T.Vector3();
+  r=Math.min(r,w*.47,h*.47,d*.47);
+  const core=new T.Vector3(w/2-r,h/2-r,d/2-r);
+  for(let i=0;i<p.count;i++){
+    q.fromBufferAttribute(p,i);
+    v.set(Math.sign(q.x),Math.sign(q.y),Math.sign(q.z));
+    q.set(Math.abs(q.x)>.4?v.x:0,Math.abs(q.y)>.4?v.y:0,Math.abs(q.z)>.4?v.z:0);
+    v.multiply(core).addScaledVector(q.normalize(),r);
+    p.setXYZ(i,v.x,v.y,v.z);
+  }
+  return g;
+}
+
+function campJoinery(add){
+  return (x,y,z,w,h,d,c,k='boards',r=.058)=>{
+    const g=Math.min(w,h,d)<.055?box(w,h,d):campSoftBox(w,h,d,r);
+    add(g.translate(x,y,z),c,k);
+  };
+}
+
+function campWorkshop(add,oval,limb,obstacle){
+  const b=campJoinery(add),{disk}=houseKit(add,oval);
+  const wood='#b97547',honey='#e8aa66',mint='#287e76',ink='#344556',iron='#839197',paper='#fff1cb';
+  const v=(...args)=>new T.Vector3(...args);
+  function handle(x,y,z){
+    b(x,y,z,.27,.055,.058,ink,'metal');
+    b(x,y+.01,z+.025,.21,.03,.044,'#efc477','brass');
+  }
+  function parcel(x,y,z,w,h,d){
+    b(x,y+h/2,z,w,h,d,'#cb9861','cloth');
+    b(x,y+h+.004,z,.12,.012,d+.008,'#ffdea2','cloth');
+    b(x,y+h*.78,z+d/2,.12,h*.42,.015,'#ffdea2','cloth');
+    b(x-w*.26,y+h*.39,z+d/2,.22,.12,.017,paper,'cloth');
+  }
+  // Shipments, tea and field notebooks share the rear storage corner.
+  parcel(-3.39,.02,-2.61,1.31,.69,1.04);
+  parcel(-3.51,.72,-2.66,.96,.58,.82);
+  parcel(-3.61,.02,-1.69,.75,.49,.67);
+  obstacle(-3.4,-2.27,.68,.94);
+  b(-2.01,.36,-2.67,1.33,.68,.9,mint);
+  b(-2.01,.75,-2.67,1.47,.12,1.03,honey);
+  b(-2.01,.43,-2.2,1.18,.4,.06,'#69ac9b');handle(-2.01,.46,-2.13);
+  obstacle(-2.01,-2.67,.73,.53);
+  oval(-2.21,1,-2.76,.24,.21,.23,'#f8af37','metal');
+  disk(-2.21,1.19,-2.76,.135,.05,ink,'metal');
+  add(new T.TorusGeometry(.205,.023,6,20).translate(-2.21,1.14,-2.76),ink,'metal');
+  limb(v(-2.37,1,-2.76),v(-2.56,1.14,-2.76),.08,.044,'#f8af37','metal');
+  for(const [x,z,c] of [[-1.6,-2.7,paper],[-1.88,-2.41,'#89cde0']]){
+    disk(x,.917,z,.108,.2,c,'clay');disk(x,1.02,z,.087,.009,'#63321e','clay');
+    add(new T.TorusGeometry(.055,.016,5,14).translate(x+.113,.93,z),c,'clay');
+  }
+  // Research desk faces the open floor, with a specimen tray and lens.
+  b(-3.49,.39,-.45,.98,.74,1.5,wood);
+  b(-3.49,.81,-.45,1.15,.13,1.66,honey);
+  for(const z of [-.84,-.12]){
+    b(-3.5,.9,z,.72,.05,.54,paper,'cloth');
+    for(let i=0;i<3;i++)oval(-3.72+i*.2,.977,z,.083,.086,.12,['#659898','#c87450',iron][i],'stone');
+  }
+  limb(v(-3.87,.91,-.64),v(-3.87,1.37,-.64),.034,.033,ink,'metal');
+  add(new T.TorusGeometry(.226,.04,8,28).translate(-3.64,1.37,-.64),'#efb94e','brass');
+  obstacle(-3.49,-.45,.58,.84,3,.94);
+  // A deep worktop on a drawer pedestal, open tool shelf and vise.
+  b(2.07,.96,-2.42,3.83,.18,1.59,honey,'boards',.083);
+  obstacle(2.07,-2.42,1.92,.8,1,1.04);
+  b(2.98,.45,-2.48,1.43,.88,1.24,'#85482a');
+  for(let i=0;i<3;i++){
+    b(2.98,.19+i*.265,-1.81,1.32,.24,.123,wood);
+    handle(2.98,.19+i*.265,-1.72);
+  }
+  for(const z of [-2.94,-1.93])b(.44,.45,z,.18,.89,.18,wood);
+  b(1.38,.16,-2.47,1.8,.14,1.2,wood);
+  parcel(1.56,.23,-2.33,.89,.5,.75);
+  disk(.82,.46,-2.32,.19,.44,iron,'metal');
+  b(.62,.95,-1.58,.44,.28,.2,ink,'metal');
+  limb(v(.26,.86,-1.42),v(.96,.86,-1.42),.026,.026,iron,'metal');
+  b(2.09,1.064,-2.37,2.1,.025,1.13,mint,'cloth');
+  for(let i=0;i<11;i++)b(1.14+i*.19,1.08,-2.37,.009,.006,1.04,'#86c2ac','cloth');
+  for(let i=0;i<6;i++)b(2.09,1.08,-2.84+i*.19,1.98,.006,.009,'#86c2ac','cloth');
+  add(box(1.05,.045,.11).rotateY(-.38).translate(1.81,1.12,-2.44),paper,'wood');
+  b(2.64,1.14,-2.19,.67,.085,.092,wood);
+  b(2.37,1.16,-2.19,.148,.154,.36,ink,'metal');
+  for(let j=0;j<3;j++){
+    const x=.48+j*.21;
+    disk(x,1.24,-2.86,.091,.38,paper,'cloth');
+    disk(x,1.441,-2.86,.062,.025,wood,'cloth');
+  }
+  disk(3.55,1.26,-2.76,.19,.42,'#e48049','clay');
+  for(let j=-1;j<2;j++)limb(v(3.55,1.37,-2.76),v(3.55+j*.16,1.77-j*.07,-2.76),.024,.024,ink,'wood');
+  // Locking trunk and shop kiosk flank the entrance.
+  b(-3.17,.41,1.96,1.56,.78,1.2,'#759d96','metal',.1);
+  b(-3.17,.86,1.96,1.64,.26,1.25,'#f0ad43','metal',.12);
+  for(const x of [-3.65,-2.69])b(x,.72,2.59,.131,.32,.067,ink,'metal');
+  handle(-3.17,.5,2.58);obstacle(-3.17,1.96,.82,.63,4,.86);
+  b(3.25,.84,1.89,1.19,1.64,1.13,'#369586','metal',.13);
+  b(3.25,1.59,1.93,1.21,.34,1.13,'#b3daca','metal',.13);
+  b(3.25,1.23,2.46,1.02,.87,.23,'#d7e3cf','metal',.105);
+  b(3.25,1.29,2.59,.81,.56,.091,ink,'metal');
+  b(3.25,1.29,2.645,.67,.43,.024,'#7cdae1','glass');
+  disk(3.25,.077,1.91,.64,.14,ink,'metal');
+  b(3.25,.811,2.601,1.03,.12,.49,iron,'metal');
+  for(let j=0;j<4;j++)b(2.98+j*.18,.89,2.65,.134,.05,.123,j===3?'#ffc455':ink,'metal');
+  b(3.25,.49,2.47,.58,.084,.08,ink,'metal');
+  for(let i=0;i<3;i++)add(new T.TorusGeometry(.32,.038,6,28).rotateY(1.57).translate(2.55-i*.068,.51,1.89),ink,'rubber');
+  obstacle(3.14,1.97,.78,.85,2,1.27);
+  for(const [x,z,c] of [[-2.21,-1.39,'#c96245'],[-1.79,-.56,'#e6a848'],[3.29,-.68,'#468982']]){
+    b(x,.124,z,.74,.205,.68,c,'cloth',.1);
+    b(x,.23,z,.67,.047,.61,c,'cloth');obstacle(x,z,.37,.34);
+  }
 }
 
 // Portable canvas shelters. Furnishings use floor coordinates, independent
@@ -28033,103 +28164,90 @@ function campCanvas(craft,key){
   const office=key==='host',w=office?4.35:3.26,d=office?3.4:2.86;
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,65);
-  scene.background=new T.Color('#100e17');
-  scene.add(new T.HemisphereLight(0xffeddb,0xd18c78,office?.68:.54));
-  const sun=new T.DirectionalLight(0xffeddf,.29);
-  sun.position.set(3,6,4);scene.add(sun);
-  // Hang each light from a short roof spar. The fixture, glow and bulb
-  // share an anchor so the cutaway stays readable at both room sizes.
-  const pendants=[
-    {x:-w*.68,y:1.88,z:-d+1.03,power:2.04},
-    {x:w*.54,y:2.23,z:-d+1.62,power:office?1.68:1.39}
-  ];
-  function obstacle(x,z,a,b){obstacles.push({x,z,a,b});}
+  scene.background=new T.Color('#080709');
+  scene.add(office?new T.HemisphereLight(0xffffff,0xe2e6ee,.87):new T.HemisphereLight(0xffe6ce,0xed9474,.51));
+  const sun=new T.DirectionalLight(office?0xffffff:0xffe0c3,office?.48:.23);
+  sun.position.set(1,7,3);scene.add(sun);
+  function obstacle(x,z,a,b,action,height){obstacles.push({x,z,a,b,action,height});}
+  const resident=office?[-.71,-1.38]:[0,-1.43];
+  let lamp=null;
+  if(!office){
+    lamp={x:-2.52,z:-.05,mesh:craft((add,oval)=>{
+      const {disk,lantern}=houseKit(add,oval);
+      disk(0,.1,0,.225,.171,'#876036','brass',.276);
+      lantern(0,.52,0,1.96);
+      disk(0,.83,0,.147,.13,'#b67a37','brass',.36);
+      disk(0,.89,0,.112,.12,'#654830','metal');
+    })};
+    lamp.mesh.position.set(lamp.x,0,lamp.z);scene.add(lamp.mesh);
+    obstacles.push({x:lamp.x,z:lamp.z,a:.28,b:.28,portable:true});
+  }
   const shell=craft((add,oval,limb)=>{
-    const {board:b,disk,lantern,bunch}=houseKit(add,oval);
+    const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
     const v=(...args)=>new T.Vector3(...args);
-    const cream='#ffe6b4',edge='#885034',pole='#536862';
-    b(0,-.12,0,w*2+.1,.22,2*d+.08,edge);
-    b(0,2.62,-d+.08,w*2,.068,.07,pole,'metal');
-    for(const s of [-1,1]){
-      limb(v(s*(w-.26),2.09,-d),v(s*(w-.26),2.09,d),.043,.043,edge,'leather');
-      b(s*(w-.1),.16,0,.12,.32,d*2,edge,'leather');
-      limb(v(s*w,2.62,-d),v(0,4.2,-d),.065,.064,pole,'metal');
-      for(const z of [-d+.09,.12,d-.05]){
-        limb(v(s*w,0,z),v(s*(w-.26),2.21,z),.053,.052,pole,'metal');
-        disk(s*(w-.26),2.23,z,.084,.085,cream,'brass');
+    const pole='#809297',joint='#35494a';
+    b(0,-.077,0,w*2+.035,.142,2*d+.02,office?'#906d50':'#573928','leather');
+    if(office){
+      const bar=(a,b)=>limb(v(...a),v(...b),.034,.034,pole,'metal');
+      bar([-w,2.62,-d+.09],[w,2.62,-d+.09]);
+      for(const s of [-1,1]){
+        const x=s*(w-.18);
+        bar([x,2.1,-d],[x,2.1,d]);bar([x,.72,-d],[x,.72,d]);
+        bar([s*w,2.62,-d],[0,4.2,-d]);
+        bar([s*(w-.05),.07,-d],[x,2.62,-d+.095]);
+        for(const z of [-d+.11,-.16,d-.06]){
+          bar([s*(w-.04),0,z],[x,2.1,z]);
+          disk(x,2.1,z,.061,.16,joint,'metal');
+          disk(s*(w-.04),.064,z,.097,.118,joint,'rubber');
+        }
+        for(const z of [-d+.11,d-.06])bar([x,.72,z],[x,2.1,z>0?z-1.6:z+1.6]);
+        for(let i=0;i<5;i++)disk(s*3.63,.028,-2.54+i*1.29,.047,.015,pole,'brass');
       }
-      for(let j=1;j<=6;j++){
-        const x=s*w*j/7,y=3.12-.63*Math.sin(j*.42);
-        oval(x,y,-d+.14,.079,.102,.079,j%2?'#ffcd68':cream,'glass');
-        limb(v(x,y+.08,-d+.14),v(s*w*(j-1)/7,3.2-.63*Math.sin((j-1)*.42),-d+.14),.013,.013,edge);
+      campWorkshop(add,oval,limb,obstacle);
+      obstacle(...resident,.38,.38,0,1);
+    }else{
+      for(const s of [-1,1]){
+        limb(v(s*(w-.635),2.045,-d),v(s*(w-.635),2.045,d),.03,.03,'#a66137','leather');
+        limb(v(s*w,0,d),v(s*(w-.635),2.045,d),.046,.044,'#74462e','leather');
       }
-    }
-    // A woven threshold continues beyond the cutaway.
-    b(0,.006,d-.12,1.52,.027,1.32,'#267d75','cloth');
-    for(const s of [-1,1]){
-      b(.66*s,.025,d-.12,.048,.016,1.29,cream,'cloth');
-      for(const z of [d-.28,d+.06])add(new T.BoxGeometry(.37,.017,.065).rotateY(s*.55).translate(s*.144,.04,z),cream,'cloth');
-    }
-    for(const {x,y,z} of pendants){
-      const top=4.2-1.58*Math.abs(x)/w;
-      limb(v(x,top,-d),v(x,top,z+.065),.035,.035,pole,'metal');
-      disk(x,top,z,.064,.09,'#c78c42','brass');
-      limb(v(x,top,z),v(x,y+.35,z),.014,.014,'#593d2e','rope');
-      lantern(x,y,z,1.46);
-      disk(x,y+.236,z,.131,.086,'#39716c','metal',.319);
-      disk(x,y+.19,z,.322,.023,'#e6ab55','brass');
-      disk(x,y-.238,z,.162,.04,'#38645d','metal');
-    }
-    if(!office){
       if(key!=='pip'){
-        b(1.94,.39,-1.92,1.28,.78,.85,edge);
-        bunch(1.92,.82,-1.92,4,.12);obstacle(1.94,-1.92,.65,.45);
+        b(1.94,.39,-1.92,1.28,.78,.85,'#986342','wood',.11);
+        b(1.94,.78,-1.92,1.33,.102,.91,'#ce884f');
+        bunch(1.92,.86,-1.92,4,.12);obstacle(1.94,-1.92,.65,.45);
       }
-      return;
     }
-    for(const s of [-1,1])b(s*3.18,.029,.02,.056,.014,4.64,cream,'cloth');
-    function bench(x,z,c){
-      for(const a of [-1,1])for(const e of [-1,1])b(x+a*.85,.44,z+e*.39,.115,.88,.12,edge);
-      b(x,.86,z,2.11,.145,1.09,'#db9a52');
-      b(x,.95,z,1.61,.045,.78,c,'cloth');
-      obstacle(x,z,1.06,.56);
+    // A low-contrast sewn strip ends at the canvas sill.
+    b(0,.019,d-.353,1.51,.02,.7,office?'#547f95':'#765237','cloth');
+    for(const s of [-1,1]){
+      b(.697*s,.032,d-.35,.019,.009,.68,'#b09266','cloth');
+      for(const z of [d-.49,d-.26])add(box(.32,.008,.047).rotateY(s*.49).translate(s*.13,.036,z),'#d0b589','cloth');
     }
-    bench(2.49,-2.36,'#319d87');bench(-2.51,-2.36,'#e28d49');
-    for(let i=0;i<5;i++){
-      b(2.18+i*.16,.986,-2.36,.012,.009,.69,cream);
-      b(2.49,.986,-2.68+i*.16,.82,.009,.012,cream);
-      b(-3+i*.217,1.13,-2.58,.19,.31+.045*(i%3),.28,['#cb5b37',cream,'#396883'][i%3],'cloth');
-    }
-    b(2.54,1.014,-2.24,.58,.065,.09,edge);b(2.29,1.055,-2.24,.13,.14,.32,pole,'metal');
-    disk(-2.4,1.04,-2.15,.22,.11,cream);
-    add(new T.TorusGeometry(.23,.044,8,24).translate(-1.99,1.32,-2.28),'#fbca5a','brass');
-    b(-1.99,1.1,-2.28,.067,.25,.07,pole);
-    b(0,1.74,-d+.12,2.47,1.35,.14,edge);
-    bench(-2.94,.33,'#f1bd61');
-    bunch(-3.43,1,.35,3,.12);lantern(-2.44,1.18,.34,1.26);
-    for(let i=0;i<3;i++){
-      const z=-.43+i*1.03;
-      disk(3.47,.47,z,.37,.14,'#dc7946','cloth');
-      disk(3.47,.22,z,.23,.44,edge,'wood');obstacle(3.47,z,.38,.38);
-    }
-    obstacle(0,-1.43,.37,.37);
   });
   scene.add(shell);
-  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,pendants);
-  function draw(){
+  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp);
+  let pan=0;
+  function draw(dt,edit){
     lightRoom();
-    const a=innerWidth/innerHeight,r=Math.max((d*.69+2.28)/.31,(w+.42)/(.31*a)+d*.74);
-    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(0,.88+r*.64,r*.77);camera.lookAt(0,.88,0);
+    // Fit the near sill just inside the lower frustum. Let the ridge crop.
+    // Narrow views track Pip or the object currently being placed.
+    const a=innerWidth/innerHeight,up=office?.74:.67,back=Math.sqrt(1-up*up);
+    const h=office?1.04:1.16,f=Math.tan(camera.fov*Math.PI/360);
+    const near=back*d-up*h;
+    const r=Math.max(near+(back*h+up*d)/(f*.936),near+(w+.1)/(f*Math.max(a,office?1.18:1.04)));
+    const edge=Math.max(0,w+.09-(r-near)*a*f);
+    const aim=clamp((edit?.x??pip.position.x)*1.13,-edge,edge);
+    pan+=(aim-pan)*(1-Math.exp(-dt*9));
+    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back);camera.lookAt(pan,h,0);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;renderer.render(scene,camera);
   }
-  return {scene,camera,draw,w,d,obstacles};
+  return {scene,camera,draw,w,d,obstacles,resident};
 }
 
 function campFurnishing(craft,key){
   return craft((add,oval,limb)=>{
-    const {board:b,bunch,disk}=houseKit(add,oval);
+    const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
     if(key==='bed'){
       for(const s of [-1,1]){
         for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
@@ -28139,7 +28257,7 @@ function campFurnishing(craft,key){
       b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
       b(0,.576,.28,1.09,.11,1.42,'#22827a','cloth');
       for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
-      oval(0,.613,-.694,.438,.116,.216,'#fff5d9','cloth');
+      b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
     }else if(key==='plant'){
       disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
       bunch(0,.4,0,3,.115);
@@ -28303,6 +28421,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     const old=furniture.get(edit.key);
     if(cancel&&old){old.mesh.visible=true;room.obstacles.push(old);}
     if(!cancel){
+      if(edit.key==='light'){
+        const i=room.obstacles.findIndex(o=>o.portable);
+        if(i>=0)room.obstacles.splice(i,1);
+      }
       if(old)room.scene.remove(old.mesh);
       const entry={...edit,mesh:campFurnishing(craft,edit.key)};
       resize(entry);room.scene.add(entry.mesh);room.obstacles.push(entry);furniture.set(edit.key,entry);
@@ -28338,6 +28460,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     const label=choices.map(c=>c[0]).join();
     if(label===last)return;
     last=label;nav.innerHTML='';
+    nav.className=edit?'':'sill';
     for(const [title,fn] of choices)button(nav,title,fn);
   }
   // Optional practice tour. Borrow live actors, without advancing the story,
@@ -28356,7 +28479,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(owner!=='pip'){
       const g=people[owner];
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
-      room.scene.add(g);g.visible=true;g.position.set(0,.03,-1.43);g.rotation.y=0;
+      room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
         room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.85,z:-1.34,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
@@ -28409,10 +28532,11 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(!t)return;
     if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
       // Project taps onto the worktops, above the floor.
-      const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.95),new T.Vector3());
-      for(const [x,z,i] of [[2.49,-2.36,1],[-2.51,-2.36,3],[-2.94,.33,2],[0,-1.43,0]]){
-        if(top&&Math.abs(top.x-x)<(i?1.09:.52)&&Math.abs(top.z-z)<.63){
-          nav.children[i]?.click();return;
+      for(const o of room.obstacles){
+        if(o.action===undefined)continue;
+        const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-o.height),new T.Vector3());
+        if(top&&overlap(top.x,top.z,.14,.17,o)){
+          nav.children[o.action]?.click();return;
         }
       }
     }
@@ -28454,10 +28578,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       }
     }
     if(visitor){
-      visitor.g.rotation.y=Math.atan2(pos.x,pos.z+1.43);
+      visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
-    strideStep(dt,moving,false,false);options();room.draw();
+    strideStep(dt,moving,false,false);options();room.draw(dt,edit);
     if(lying&&u>2.42){leave();dawn();}
     return true;
   }

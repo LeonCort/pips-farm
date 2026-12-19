@@ -388,3 +388,10 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 @media(max-width:540px){.tentRoom button{margin:2px;padding:10px 11px}.tentRoom>div:first-child:not(:empty){padding:15px}}
 
 .tentRoom .campSelected{outline:3px solid #228d81;outline-offset:-3px}
+
+/* Keep the exit strip clear between the room controls. */
+@media(min-width:700px){
+  .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:2vw;box-sizing:border-box}
+  .tentRoom .sill button:last-child,.tentRoom .sill button:nth-child(4){margin-left:auto}
+  .tentRoom .sill button:nth-child(4)+button{margin-left:4px}
+}
