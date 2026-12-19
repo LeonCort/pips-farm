@@ -129,7 +129,12 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(dialog||visit.phase!=='inside')return;
     const owner=visit.owner;
     const choices=[];
-    if(edit){
+    if(visit.tour){
+      const names={pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'};
+      for(const key of Object.keys(names))if(key!==owner){
+        choices.push([names[key],()=>{leave();tour(key);}]);
+      }
+    }else if(edit){
       choices.push(['←',()=>adjust(-.25)],['↑',()=>adjust(0,-.25)],['↓',()=>adjust(0,.25)],['→',()=>adjust(.25)],
         ['↻ 90°',()=>adjust(0,0,1)],[valid(edit)?'✓ Placera':'Flytta lite',()=>confirm()],['✕',()=>confirm(true)]);
     }else if(owner==='host'){
@@ -139,12 +144,21 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       if(stage().id==='rest'&&furniture.has('bed'))choices.push(['Sov',sleep]);
       choices.push(furniture.has('bed')?['Möblera',()=>store('home')]:['Placera fältsäng',()=>decorate('bed')]);
     }
-    if(!edit)choices.push(['Brev',()=>note(mail(owner))]);
+    if(!edit&&!visit.tour)choices.push(['Brev',()=>note(mail(owner))]);
     current=edit?choices[5]:choices.find(c=>c[0].includes('Placera')||c[0]==='Tillverka'&&stage().kind==='fish'&&!owned.has('rod'))||choices[0];
     const label=choices.map(c=>c[0]).join();
     if(label===last)return;
     last=label;nav.innerHTML='';
     for(const [title,fn] of choices)button(nav,title,fn);
+  }
+  // Optional practice tour. Borrow live actors, without advancing the story,
+  // granting furniture or changing anyone's outdoor position.
+  function tour(owner){
+    enter({owner,pos:[pos.x,pos.z],tour:true});
+    if(owner==='pip'){
+      const bed=visit.sample={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.75,z:-1.25,turn:1};
+      resize(bed);room.scene.add(bed.mesh);room.obstacles.push(bed);
+    }
   }
   function enter(n){
     if(visit)return;
@@ -152,14 +166,14 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     room=rooms[owner]??=campCanvas(craft,owner);
     if(owner!=='pip'){
       const g=people[owner];
-      visitor={g,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
+      visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
       room.scene.add(g);g.visible=true;g.position.set(0,.03,-1.43);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
         room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.85,z:-1.34,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
       }
     }
-    visit={owner,phase:'inside',time:0,parent:pip.parent,out:pos.clone(),x:n.pos[0],z:n.pos[1],entry:true};
+    visit={owner,tour:n.tour,phase:'inside',time:0,parent:pip.parent,out:pos.clone(),x:n.pos[0],z:n.pos[1],entry:true};
     for(const tool of Object.values(gear))tool.visible=false;
     room.scene.add(pip);pos.set(0,.04,room.d+.36);pip.rotation.set(0,Math.PI,0);
     panel.hidden=false;hud.hidden=bar.hidden=true;close();options();
@@ -170,7 +184,11 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(edit){confirm(true);return;}
     if(visitor){
       const {g,parent,pos,yaw}=visitor;parent.add(g);g.position.copy(pos);g.rotation.y=yaw;
-      g.visible=visit.owner!=='host';visitor=null;
+      g.visible=visitor.visible;visitor=null;
+    }
+    if(visit.sample){
+      room.scene.remove(visit.sample.mesh);
+      room.obstacles.splice(room.obstacles.indexOf(visit.sample),1);
     }
     visit.parent.add(pip);pos.copy(visit.out);pip.rotation.set(0,0,0);
     visit=null;keys.clear();target=pointer=null;panel.hidden=true;hud.hidden=bar.hidden=false;
@@ -183,7 +201,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       const step={a:-1,d:1,w:-2,s:2,arrowleft:-1,arrowright:1,arrowup:-2,arrowdown:2}[k];
       if(step){dialog.move(step);return;}
     }
-    if(!dialog&&!edit&&k==='q'&&['host','pip'].includes(visit.owner)){
+    if(!visit.tour&&!dialog&&!edit&&k==='q'&&['host','pip'].includes(visit.owner)){
       store(visit.owner==='host'?'craft':'home');return;
     }
     if(k==='e'||k==='enter'){if(dialog)dialog.ok?.();else current?.[1]();return;}
@@ -200,7 +218,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},room.camera);
     const t=ray.ray.intersectPlane(floor,new T.Vector3());
     if(!t)return;
-    if(visit.owner==='host'&&e.type==='pointerdown'){
+    if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
       // Project taps onto the worktops, above the floor.
       const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.95),new T.Vector3());
       for(const [x,z,i] of [[2.49,-2.36,1],[-2.51,-2.36,3],[-2.94,.33,2],[0,-1.43,0]]){
@@ -254,6 +272,6 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(lying&&u>2.42){leave();dawn();}
     return true;
   }
-  return {enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,
+  return {tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;}};
 }

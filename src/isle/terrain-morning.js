@@ -968,7 +968,12 @@ function morningGame(scene,m,blocks,control,bar){
   const rehearsal=plan.lineup&&!reduced&&new URLSearchParams(location.search).get('motion')==='1';
   let beat=0;
   if(rehearsal)PIP2.refs.rehearse=()=>beat<2||beat>=8?0:beat<5?1.39:3.58;
+  const query=new URLSearchParams(location.search);
+  let interior=days&&query.get('practice')==='1'&&query.get('interior');
   function frame(dt,wide,t,moving){
+    if(['pip','west','east','host'].includes(interior)){
+      market.tour(interior);interior=null;return;
+    }
     beat=rehearsal?t%12:0;
     const walking=beat>=2&&beat<8;
     talk?.writer?.paint(dt);
