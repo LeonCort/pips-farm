@@ -39,6 +39,7 @@ async function morningCreator(model,q,draft){
   const look={name:creatorClean(saved?.name),cut:3,skin:1,hair:1,eye:0,freckles:0,lashes:0};
   for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
     if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<n)look[k]=saved[k];
+  look.clothes=closetRead(saved?.clothes);
   const {parts,bones}=model,face=parts.get('Face').material.map;
   const cuts=await (await fetch('assets/isle/hair.json')).json();
   const hair=creatorLocks();
@@ -111,9 +112,11 @@ async function morningCreator(model,q,draft){
     hair.geometry=shapes.get(i);
   }
   function tint(){hair.material.color.set('#'+creatorHair[look.hair]);}
-  paint();tint();style(look.cut);
+  const wardrobe=q.get('wardrobe')!=='previous';
+  const dress=wardrobe?closetFit(model,look,hair):null;
+  paint();tint();style(look.cut);dress?.();
   if(edit){
-    await creatorMirror(model,look,style,tint,paint);
+    await creatorMirror(model,look,style,tint,paint,dress);
     try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
@@ -127,10 +130,11 @@ async function morningCreator(model,q,draft){
     try{
       const changed=await morningCreator(mirror,q,look);
       Object.assign(look,changed);
-      paint();tint();style(look.cut);
+      paint();tint();style(look.cut);dress?.();
     }finally{
       mirror.actor.traverse(o=>{
         if(!o.isMesh)return;
+        if(o.name.startsWith('closet-'))o.material.map?.dispose();
         o.geometry.dispose();o.material.dispose();
       });
       for(const image of mirror.images)image.texture.dispose();
@@ -138,7 +142,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts},look,style,tint,paint){
+function creatorMirror({actor,motion,parts},look,style,tint,paint,dress){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -179,17 +183,31 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint){
       icon('<circle cx="24" cy="24" r="20" fill="#dc895c"/><path d="M24 4a20 20 0 0 0 0 40" fill="#ffdea9" stroke="none"/><path d="M16 19v3m16-3v3M17 29q7 9 14 0"/>'),
       icon('<path fill="#fffbed" d="M3 25Q23-7 45 25Q23 54 3 25Z"/><circle cx="24" cy="24" r="11" fill="#59b9ac"/><circle cx="24" cy="24" r="5" fill="#2c3b42"/><circle cx="21" cy="20" r="3" stroke="none" fill="white"/>')];
     get('footer button').innerHTML=icon('<rect x="6" y="6" width="36" height="36" rx="9" fill="#fff9e7"/><path stroke-width="6" d="M16 16h.1M32 16h.1M24 24h.1M16 32h.1M32 32h.1"/>');
-    const titles=['Frisyr','Hudton','Ögon och fräknar'];
+    const rack={category:null,shelf:0};
+    if(dress&&new URLSearchParams(location.search).get('wardrobe')==='1')tab=3;
+    const dice=get('footer button'),diceIcon=dice.innerHTML;
+    if(dress)icons.push(closetIcon('top'));
+    const titles=['Frisyr','Hudton','Ögon och fräknar','Kläder'];
     const names=['Mössa','Kort','Page','Två knutar','Lockar','Hästsvans'];
     let picked=-1;
     const eyeStyle=lash=>icon('<path d="M5 26Q22 1 43 26Q23 50 5 26Z" fill="#fffbed"/><circle cx="24" cy="25" r="9" fill="#73503e"/><circle cx="21" cy="22" r="3" fill="white" stroke="none"/>'+(lash?'<path d="M33 18q6 0 7-7m-2 11q5 1 7-5"/>':''));
-    function pictures(){return names.map((name,i)=>{
+    function pictures(){
+      const worn=parts.get('Face').parent.children.find(o=>o.name==='closet-hat');
+      if(worn)worn.visible=false;
+      const images=names.map((name,i)=>{
       style(i);draw(144,144,.49,1.14,i===5?1.12:.35);
       const img=new Image();img.src=canvas.toDataURL();img.alt='';return img;
-    });}
+      });
+      if(worn)worn.visible=true;
+      return images;
+    }
     let thumbs=pictures();
-    style(look.cut);
+    style(look.cut);dress?.();
     function options(){
+      dlg.classList.toggle('closet',tab===3);
+      dice.innerHTML=tab===3?icon('<path d="M21 11 8 24 21 37M8 24H40"/>'):diceIcon;
+      dice.setAttribute('aria-label',tab===3?'Tillbaka':'Slumpa');
+      if(dress)get('nav').style.gridTemplateColumns='repeat(4,1fr)';
       panel.replaceChildren();
       [...get('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
       function row(k,list,title,apply){
@@ -198,7 +216,8 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint){
         list.forEach((v,i)=>{
           const b=button(r,k==='cut'?names[i]:title+' '+(i+1),()=>{look[k]=i;apply(i);picked=performance.now();
             if(k==='hair'||k==='cut')paint();
-            if(!tab){thumbs=pictures();style(look.cut);}
+            if(!tab){if(k==='cut')delete look.clothes.hat;thumbs=pictures();style(look.cut);}
+            dress?.();
             options();},look[k]===i);
           if(k==='cut')b.appendChild(v);
           else if(k==='lashes')b.innerHTML=eyeStyle(i);
@@ -206,20 +225,29 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint){
           else b.style.background='#'+v;
         });
       }
-      if(!tab){
+      if(tab===3){
+        closetPanel(panel,look,rack,button,changed=>{
+          if(changed){dress();picked=performance.now();}
+          options();
+        });
+      }else if(!tab){
         row('cut',thumbs,'',style);
         if(look.cut)row('hair',creatorHair,'Hårfärg',tint);
       }else if(tab===1)row('skin',creatorSkin,'Hudton',paint);
       else{row('lashes',[false,true],'Ögonform',paint);row('eye',creatorEye,'Ögonfärg',paint);row('freckles',[false,true],'Fräknar',paint);}
     }
-    icons.forEach((v,i)=>button(get('nav'),titles[i],()=>{tab=i;angle=0;if(!i){thumbs=pictures();style(look.cut);}options();},!i).innerHTML=v);
+    icons.forEach((v,i)=>button(get('nav'),titles[i],()=>{tab=i;rack.category=null;angle=0;if(!i){thumbs=pictures();style(look.cut);dress?.();}options();},!i).innerHTML=v);
     options();
     stand.onpointerdown=e=>{drag=[e.clientX,angle];stand.setPointerCapture(e.pointerId);};
     stand.onpointermove=e=>{if(drag)angle=drag[1]+(e.clientX-drag[0])*6/stand.clientWidth;};
     stand.onlostpointercapture=()=>drag=null;
     get('footer button').onclick=()=>{
+      if(tab===3){
+        if(!rack.category)tab=0;
+        rack.category=null;options();return;
+      }
       for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))look[k]=Math.floor(Math.random()*n);
-      paint();tint();thumbs=pictures();style(look.cut);options();
+      paint();tint();thumbs=pictures();style(look.cut);dress?.();options();
     };
     get('footer button:last-child').onclick=()=>{
       look.name=creatorClean(input.value);
@@ -236,7 +264,8 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint){
       motion.Idle.apply(t/motion.Idle.duration%1,1);
       parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
       const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
-      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(tab?.49:.88,.49*h/w),tab?1.124:.78,angle);
+      const close=tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
+      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(close?.53:.88,.51*h/w),close?1.124:.78,angle);
       frame=requestAnimationFrame(tick);
     }
     tick(0);

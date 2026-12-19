@@ -155,6 +155,7 @@ terrain-fibres.js
 terrain-model.js
 terrain-mayor.js
 terrain-neighbours.js
+closet.js
 creator.js
 terrain-pip.js
 terrain-lineup.js

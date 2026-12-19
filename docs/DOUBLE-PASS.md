@@ -133,3 +133,20 @@ After a local build run `node tests/creator.js baseline previous`, then
 Check the actual name in the mayor's speech bubble, the nape in the outdoor
 view and the eye details in portrait. Use `node tests/morning-menu.js` to
 check editing from pause and returning through the picker.
+
+### First Morning wardrobe
+
+Add `&creator=1&wardrobe=1` to open the clothing categories directly.
+Use `&creator=1&wardrobe=previous` to compare with the creator before clothes.
+The seven categories each have five shelves of three complete designs.
+The player owns all pieces for now. Store only stable item IDs in the look.
+Blouses and tops share a slot. The padded jacket closes over a shirt.
+Selecting another shirt opens that slot again. Removing a hat restores the haircut.
+
+After rebuilding locally, run `node tests/wardrobe.js fitting icons` to generate
+the seven WebP product sheets from the live model and to capture every piece
+on the character. Commit the sheets with any tailoring or fabric change.
+Use `node tests/wardrobe.js side 1.1` for another viewing angle. Rows show
+cuts, columns show fabric variants. Inspect all seven sheets before approval.
+Run `node tests/creator.js fitted lashes closet` and repeat with a separate
+label and `rain` for the mirror, outdoor view and mayor's dialogue.

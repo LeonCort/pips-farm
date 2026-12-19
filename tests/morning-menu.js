@@ -34,6 +34,8 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.keyboard.press('Escape');
     await tap('.m2big[aria-label="Kläder och hår"]');
     await page.locator('#morningMirror input').fill('Åsa');
+    const garment=label=>tap('#morningMirror [aria-label="'+label+'"]');
+    for(const label of ['Kläder','Hattar','Basker 2','Tillbaka','Glasögon','Kattögon 2','Tillbaka','Byxor och kjolar','Klockkjol 2'])await garment(label);
     await tap('#morningMirror footer button:last-child');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).name),'Åsa');
     await tap('#menuBtn');
@@ -46,6 +48,16 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await tap('[data-go=morning]');
     await page.waitForURL('**/isle.html?*');
     await page.locator('#boot').waitFor({state:'hidden',timeout:150000});
+    await tap('#menuBtn');
+    await tap('.m2big[aria-label="Kläder och hår"]');
+    await garment('Kläder');await garment('Hattar');
+    for(const label of ['Basker 2'])
+      assert.equal(await page.locator('#morningMirror [aria-label="'+label+'"]').getAttribute('aria-pressed'),'true');
+    await garment('Ta av');await tap('#morningMirror footer button:last-child');
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).clothes);
+    assert.equal(saved.hat,undefined);
+    assert.equal(saved.legs.id,'legs-2-1');
+    assert.equal(saved.specs.id,'specs-2-1');
     await tap('#menuBtn');
     assert.equal(await page.locator('.m2snd').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('.m2ctl.tap').count(),1);

@@ -30,6 +30,10 @@ function dressCampPip({parts,bones,motion,skeleton}){
     pb.add(mesh);
   }
   pb.add(bones.Hips);
+  for(const joint of [bones.Hips,bones.Spine]){
+    joint.userData.closetScale=pb.scale.y;
+    for(const child of joint.children)if(child.name.startsWith('closet-'))closetStride(child,joint);
+  }
   const hip=bones.Hips.position.y;
   const wrap=parts.get('Wrap');
   wrap.parent.remove(wrap);
