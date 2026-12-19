@@ -46,8 +46,10 @@ Open `isle.html?terrain=northwest&lineup=all&quality=ultra&nolog=1`. Drag to tur
 the rigs. Tap a character to isolate it and tap again to restore the group. Use
 `lineup=Rabbit`, `Pip`, `Mayor` or `Duck` for direct entry. Append `&cast=previous`
 to compare the earlier exports in the lineup or in the landing game.
+Use `&pile=off` to compare the same models with smooth surfaces. Full uses
+the fibre shader, Ultra adds short tips on cheeks and ears, and Low skips both.
 
-Run `node tests/double-pass.js cast lineup-old lineup host west east` after the local
+Run `node tests/double-pass.js cast lineup-old lineup-smooth lineup host west east` after the local
 build. Inspect front, turned and solo frames plus normal gameplay. Test the grip during
 a swing with `node tests/island-coverage.js ultra brook full mill opening landing`
 after building the root pages.

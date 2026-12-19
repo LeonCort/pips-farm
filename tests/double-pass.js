@@ -3,7 +3,7 @@ const {chromium}=require('playwright'),path=require('path'),fs=require('fs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'build/double-pass');
 const [label,...views]=process.argv.slice(2);
 const all=['pip','host','west','east','portrait','outside'];
-const allowed=all.concat(['lineup','lineup-old','pip-portrait','west-portrait','east-portrait']);
+const allowed=all.concat(['lineup','lineup-old','lineup-smooth','pip-portrait','west-portrait','east-portrait']);
 if(!label||!/^[a-z0-9_-]+$/i.test(label)||views.some(v=>!allowed.includes(v)))
   throw Error('Usage: node tests/double-pass.js LABEL ['+allowed.join(' ')+']');
 const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1';
@@ -25,7 +25,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
           !/^(test-isle\.html|version\.json|bondgard\.html|three\.min\.js|(assets|audio)\/.*)$/.test(file))return route.abort();
         return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
       });
-      const route=lineup?'terrain=northwest&quality=ultra&nolog=1&lineup=all'+(id==='lineup-old'?'&cast=previous':''):
+      const route=lineup?'terrain=northwest&quality=ultra&nolog=1&lineup=all'+(id==='lineup-old'?'&cast=previous':id==='lineup-smooth'?'&pile=off':''):
         query+(id==='outside'?'':'&interior='+room);
       await page.goto('http://localhost/test-isle.html?'+route);
       await page.locator('#boot').waitFor({state:'hidden',timeout:90000});

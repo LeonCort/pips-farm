@@ -489,6 +489,24 @@ if(plan.days){
  const bunny=plan.neighbours.west,duck=plan.neighbours.east;
  const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Beak');
  assert(snout.material.map && duck.getObjectByName('DuckFace').material.map);
+ // Use the real imported materials, including rigid and skinned variants.
+ const down=duck.getObjectByName('DuckFace'),beak=duck.getObjectByName('Bill');
+ assert.equal(pb.getObjectByName('Face').material.userData.islandFinish,'skin');
+ assert.equal(beak.material.userData.islandFinish,gfxLow?'fur':'bill');
+ for(const [part,finish] of [[snout,'plush'],[painted,'plush'],[down,'down'],[knit,'castKnit'],[puffer,'castKnit']]){
+   const {material,geometry}=part;
+   for(const attr of Object.values(geometry.attributes))assert.equal(attr.count,geometry.attributes.position.count);
+   const sh={...T.ShaderLib.standard,uniforms:{}};
+   material.onBeforeCompile(sh);
+   if(gfxLow){
+     assert(!sh.uniforms.uCampPile);
+     continue;
+   }
+   assert.equal(material.userData.islandFinish,finish);
+   assert.equal(sh.uniforms.uCampPile.value,campPileTexture());
+   assert.equal(sh.uniforms.uCampWet,islandFilm);
+   assert.equal(sh.fragmentShader.includes('vPileUV'),finish!=='castKnit');
+ }
  for(const scout of [bunny,duck]){
    const garment=scout.getObjectByName('Jacket');
    checkSkin(garment);
