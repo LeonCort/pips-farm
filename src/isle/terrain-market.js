@@ -20,7 +20,7 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -225,62 +225,233 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     dialog.ok=()=>selected.click();
     dialog.back=back.onclick;
   }
-  // Leon's workshop cards. Browsing is always safe, even with an empty bag.
+  // The permanent displays never rotate out. A cheap daily bundle helps
+  // Pip finish a recipe, and cannot be sold back to the mayor.
+  const dailyPair=()=>wallet.day%3===2?['wood','wood']:wallet.day%3===0?['wood','stone']:['stone','stone'];
+  function bundle(){
+    const pair=dailyPair();
+    menu('Dagens byggpaket');rack.className='checkout dailyOffer';
+    words('Dagens byggpaket','tentTitle');
+    strip('<span class="tentCount">'+coins(3)+'</span>'+then+'<span class="bundlePair">'+pair.map(icon).join('')+'</span>');
+    const row=document.createElement('section');rack.appendChild(row);
+    const back=button(row,'✕ '+word('Ångra'),()=>store('shop'));
+    const buyNow=button(row,'✓ '+word('Köp'),()=>{
+      if(!buyNow.isConnected||wallet.bundleDay===wallet.day||wallet.coins<3)return;
+      wallet.coins-=3;wallet.bundleDay=wallet.day;
+      for(const k of pair)bag[k]=(bag[k]||0)+1;
+      brookSound('basket');note(pair.map(icon).join('')+then+icon('satchel'),'Nu kan du bygga vid bänken!','I ryggsäcken');
+    });
+    buyNow.disabled=wallet.coins<3;
+    if(buyNow.disabled)words('Du saknar '+(3-wallet.coins)+' mynt.');
+    let focus=buyNow.disabled?back:buyNow;
+    dialog.move=()=>{focus=focus===back&&!buyNow.disabled?buyNow:back;focus.focus();};
+    dialog.ok=()=>focus.click();dialog.back=back.onclick;focus.focus();
+  }
+  let parcel;
+  const handPoint=new T.Vector3(),endPoint=new T.Vector3();
+  // Called after the two-shot has posed the characters, before render.
+  function handoff(){
+    const t=visit.time,p=parcel.position;
+    p.set(0,0,0);
+    for(const l of limbs)if(l.arm){
+      const wrist=l.chain?.[2]||l.g;
+      p.add(wrist.localToWorld(handPoint.set(0,-.045,.012)));
+    }
+    p.multiplyScalar(.5);p.y+=.036;
+    const paws=visitor.g.basketHands;
+    if(paws){
+      paws[0].getWorldPosition(endPoint);
+      endPoint.add(paws[1].getWorldPosition(handPoint)).multiplyScalar(.5);
+      endPoint.y+=.018;
+    }else endPoint.copy(visitor.g.position).add(handPoint.set(.45,.72,.36));
+    // Both grips meet at chest height. Linger until the mayor has closed his paws.
+    p.lerp(endPoint,.45*smooth(1.04,1.20,t)+.55*smooth(1.35,1.58,t));
+  }
+  function saleBasket(){
+    if(!parcel){
+      parcel=new T.Group();parcel.add(craft(add=>{
+        // Low willow tray. The bound rim and bands share a draw call.
+        add(cyl(.32,.255,.19,20).translate(0,-.02,0),'#d9954e','wood');
+        for(let i=0;i<4;i++){
+          const r=.27+i*.019;
+          add(cyl(r+.011,r,.024,20).translate(0,i*.05-.09,0),i===3?'#995126':'#ffc779','wood');
+        }
+      }));
+      for(const [k,model] of Object.entries(wares)){
+        const sample=k==='scrap'?craft(add=>{
+          // A loose weed tuft beside the same striped can found on the shore.
+          for(let i=-1;i<=1;i++)add(new T.IcosahedronGeometry(1,1).scale(.05,.14,.037)
+            .rotateZ(.69*i).translate(-.11-.064*i,.092,0),i?'#86b932':'#b2d845','leaf');
+          const band=(r,h,y,c)=>add(cyl(r,r,h,14).translate(0,y,0).rotateZ(-.45).translate(.121,.087,0),c,'metal');
+          band(.083,.194,0,'#31b8cf');band(.086,.048,.014,'#ff6948');
+          band(.09,.021,.098,'#e1ebea');band(.048,.008,.111,'#355864');
+        }):model.clone();
+        sample.name=k;sample.scale.setScalar(k==='shell'?.86:1);
+        sample.position.y=.076;parcel.add(sample);
+      }
+      parcel.visible=false;room.scene.add(parcel);
+    }
+    return parcel;
+  }
+  function sale(){
+    menu('Sälj från ryggsäcken');rack.className='saleRack';
+    const wrap=document.createElement('div');wrap.className='brookUI morning seaside selling';rack.appendChild(wrap);
+    const {copy,items}=pack.saleGrid(owned,bag);
+    wrap.appendChild(copy);
+    const selected=new Set(),buttons=[];
+    const available=k=>k==='scrap'?bag[k]||0:Math.min(1,Math.max(0,(bag[k]||0)-reserve(k)));
+    const value=()=>Array.from(selected).reduce((n,k)=>n+available(k),0);
+    const caption=words('','saleTitle',wrap);
+    const row=document.createElement('div');row.className='saleRow';wrap.appendChild(row);
+    const back=button(row,icon('no'),()=>store('shop'),'Tillbaka');
+    const sell=button(row,'',()=>{
+      if(!sell.isConnected||!value()||visit?.phase!=='inside')return;
+      const amount=value();
+      for(const k of selected)bag[k]-=available(k);
+      close();nav.hidden=hint.hidden=true;
+      visit.phase='sale';visit.time=0;visit.amount=amount;visit.from=pos.clone();
+      saleBasket();
+      parcel.rotation.y=-.54;
+      let slot=0;
+      for(const sample of parcel.children)if(wares[sample.name]){
+        sample.visible=selected.has(sample.name);
+        if(sample.visible){
+          sample.position.x=.176*(slot++-(selected.size-1)/2);
+          sample.scale.setScalar((sample.name==='shell'?.86:1)*(selected.size>1?.66:1));
+        }
+      }
+      brookSound('basket');
+    });
+    function update(){
+      caption.textContent=!buttons.length?'Plocka ogräs, skräp, äpplen eller snäckor.':selected.size?
+        [...selected].map(k=>names(k)+' × '+available(k)).join(' · '):'Vad vill du sälja?';
+      sell.disabled=!value();sell.innerHTML='Sälj '+coins(value());
+      sell.setAttribute('aria-label','Sälj för '+value()+' mynt');
+    }
+    for(const k of ['scrap','apple','shell']){
+      if(!available(k))continue;
+      const b=items[k];b.disabled=false;buttons.push(b);
+      b.setAttribute('aria-pressed','false');
+      b.setAttribute('aria-label',names(k)+', sälj '+available(k));
+      b.onclick=()=>{
+        if(selected.has(k))selected.delete(k);else selected.add(k);
+        b.setAttribute('aria-pressed',String(selected.has(k)));update();
+      };
+    }
+    update();buttons.push(back,sell);
+    let i=0;
+    dialog.move=step=>{
+      do{i=(i+buttons.length+Math.sign(step))%buttons.length;}while(buttons[i].disabled);
+      buttons[i].focus();
+    };
+    dialog.ok=()=>buttons[i].click();dialog.back=back.onclick;
+    buttons.forEach((b,j)=>b.onfocus=()=>{i=j;});buttons[0].focus();
+  }
+  // Leon's full-screen workshop. Keep the shelf and scroll position when a child returns.
   const recipeBook=seaside&&new URLSearchParams(location.search).get('recipes')!=='previous';
-  function workshop(key,confirm=false,preferred){
+  const shelves={all:'Alla',bench:'Kan byggas',pack:'Saknas',ok:'Klara'};
+  const shelfArt={all:svg([12,32].map(x=>[12,32].map(y=>'<rect x="'+x+'" y="'+y+'" width="14" height="14" rx="4" fill="currentColor" stroke="none"/>').join('')).join('')),bench:icon('bench'),pack:icon('pack'),ok:icon('ok')};
+  // Illustrated field guides. A full-size drawing stays crisp without another renderer.
+  function drawing(k){
+    if(k!=='rod'&&k!=='net')return icon(k);
+    const id='pattern'+k;
+    return '<svg viewBox="0 0 240 220" aria-hidden="true" fill="none" stroke="#613b28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+
+      '<defs><pattern id="'+id+'" width="13" height="13" patternUnits="userSpaceOnUse"><path d="M0 0L13 13M13 0L0 13" stroke="#aa8050" stroke-width="3"/><path d="M0 0L13 13M13 0L0 13" stroke="#fff4cc" stroke-width="2"/></pattern></defs>'+
+      (k==='rod'?
+        '<path d="M70 154Q119 58 194 24L186 144" stroke="#744428" stroke-width="2"/>'+
+        '<path d="M58 156Q106 56 193 21Q199 20 196 26Q121 63 71 163Z" fill="#e69c45"/>'+
+        '<path d="M68 147Q116 57 191 25" stroke="#ffda83" stroke-width="3"/>'+
+        '<path d="M87 108l10 7m22-44 7 8m25-33 5 7m31-29 3 6" stroke="#136f70" stroke-width="7"/>'+
+        '<g transform="rotate(32 58 156)"><rect x="47" y="126" width="22" height="83" rx="10" fill="#9c5232"/><path d="M53 142v52" stroke="#d68952" stroke-width="5"/><path d="M48 154l20-8m-20 21 20-8m-20 21 20-8m-20 21 20-8" stroke="#76402b"/><rect x="46" y="126" width="24" height="11" rx="4" fill="#ffca59"/><rect x="46" y="198" width="24" height="10" rx="4" fill="#247d79"/></g>'+
+        '<circle cx="87" cy="158" r="20" fill="#b46b30"/><circle cx="89" cy="155" r="18" fill="#ffca54"/><circle cx="89" cy="155" r="11" fill="#378e87"/><path d="M89 155l14 11" stroke-width="5"/><circle cx="105" cy="168" r="6" fill="#78452f"/>'+
+        '<path d="M187 120v45" stroke-width="6"/><path d="M169 140Q169 123 187 123Q205 123 205 140Z" fill="#fa6649"/><path d="M169 140Q171 159 187 159Q203 159 205 140Z" fill="#fffae5"/><path d="M166 140h42" stroke-width="6"/><path d="M176 134l5-4" stroke="#fff4cf" stroke-width="4"/>':
+        '<g transform="rotate(42 120 110)"><rect x="113" y="80" width="14" height="155" rx="6" fill="#d88b49"/><path d="M117 102v118" stroke="#ffcc72"/><rect x="110" y="176" width="20" height="61" rx="8" fill="#248f84"/><path d="M112 185h16m-16 9h16m-16 9h16m-16 9h16m-16 9h16" stroke="#85d2b1"/>'+
+        '<path d="M66 54Q46 164 129 116Q176 93 176 50Z" fill="#edd7a8"/><path d="M66 54Q46 164 129 116Q176 93 176 50Z" fill="url(#'+id+')"/><ellipse cx="120" cy="51" rx="57" ry="48" fill="#bde1d6"/><ellipse cx="120" cy="51" rx="57" ry="48" fill="url(#'+id+')"/><ellipse cx="120" cy="51" rx="57" ry="48" stroke-width="15"/><ellipse cx="120" cy="51" rx="57" ry="48" stroke="#ef6544" stroke-width="10"/><path d="M67 36Q82 0 128 1" stroke="#ffa478" stroke-width="4"/><rect x="108" y="95" width="24" height="18" rx="5" fill="#ffcb58"/><path d="M110 104h20"/></g>')+'</svg>';
+  }
+  function workshop(key,confirm=false,preferred,filter='all',scroll=0){
     const cards=Object.keys(recipes),buttons=[];
     const state=k=>owned.has(k)?'ok':k==='rod'&&lesson()<2?'talk':
       Object.entries(recipes[k]).every(([item,n])=>bag[item]>=n)?'bench':'pack';
+    const onShelf=(k,f)=>f==='all'||state(k)===f||f==='pack'&&state(k)==='talk';
     const counts=k=>Object.entries(recipes[k]).map(([item,n])=>
       (bag[item]||0)+' av '+n+' '+counted(item,n)).join(', ');
-    const status={ok:'Klar',talk:'Fråga borgmästaren',bench:'Tillverka',pack:'Samla mer'};
-    // Keep the recipe in place while the player checks the exact spend.
+    const status={ok:'Klar',talk:'Fråga borgmästaren',bench:'Kan byggas',pack:'Saknar material'};
     const under=confirm?Array.from(rack.children):[];
     menu(key?names(key)+', '+counts(key)+', '+status[state(key)]:'Verkstaden');
-    rack.className='recipeBook '+(key?'recipePage':'tentStore');
+    rack.className='recipeBook '+(key?'recipePage':'recipeShelf');
+    function block(cls,html='',parent=rack){
+      const el=document.createElement('div');el.className=cls;el.innerHTML=html;parent.appendChild(el);return el;
+    }
     function action(parent,id,html,label,fn,disabled=false){
       const b=button(parent,html,fn,label);
       b.dataset.recipe=id;b.disabled=disabled;
       if(!disabled)buttons.push(b);
       return b;
     }
-    const back=()=>confirm?workshop(key):key?workshop(null,false,key):close();
+    const back=()=>confirm?workshop(key,false,null,filter,scroll):key?workshop(null,false,key,filter,scroll):close();
     if(!key){
-      const grid=strip('','recipeGrid');grid.removeAttribute('aria-hidden');
-      for(const k of cards){
-        const s=state(k);
-        const badge=s==='pack'?Object.entries(recipes[k]).filter(([item,n])=>!(bag[item]>=n)).map(([item])=>icon(item)).join('')+icon('no'):
-          s==='talk'?face('host')+icon('talk'):icon(s);
-        action(grid,k,icon(k)+'<span class="stamp '+s+'">'+badge+'</span>',names(k)+', '+status[s]+', '+counts(k),()=>workshop(k));
+      const head=block('recipeHead','<strong>'+icon('bench')+'Verkstaden</strong>');
+      action(head,'close',icon('no'),'Stäng',back);
+      const tabs=block('recipeTabs');
+      for(const f of Object.keys(shelves)){
+        const n=cards.filter(k=>onShelf(k,f)).length;
+        const b=action(tabs,f,shelfArt[f]+'<span>'+shelves[f]+'</span><b>'+n+'</b>',shelves[f]+', '+n,()=>workshop(null,false,f,f));
+        b.setAttribute('aria-pressed',String(filter===f));
       }
-      action(rack,'close',icon('no'),'Stäng',back);
-      preferred=preferred||cards.find(k=>stage()?.tool===k&&state(k)==='bench')||cards.find(k=>state(k)==='bench');
+      const grid=block('recipeGrid'),visible=cards.filter(k=>onShelf(k,filter));
+      for(const k of visible){
+        const s=state(k),cost=Object.entries(recipes[k]);
+        const price=cost.map(([item,n])=>'<span class="'+((bag[item]||0)<n?'short':'')+'">'+icon(item)+n+'</span>').join('');
+        action(grid,k,'<strong>'+names(k)+'</strong>'+drawing(k)+'<div class="recipePrice">'+price+'</div><span class="stamp" data-state="'+s+'">'+icon(s==='pack'?'no':s==='talk'?'lock':s)+status[s]+'</span>',names(k)+', '+status[s]+', '+counts(k),()=>workshop(k,false,null,filter,grid.scrollTop));
+      }
+      if(!visible.length){
+        const empty=block('recipeEmpty',icon('book')+(filter==='ok'?'Du har inte byggt något än.':filter==='bench'?'Inget att bygga just nu.':'Inget saknas.'),grid);
+        action(empty,'reset','Visa alla','Visa alla',()=>workshop());
+      }
+      grid.scrollTop=scroll;
+      preferred=preferred||visible.find(k=>stage()?.tool===k&&state(k)==='bench')||visible.find(k=>state(k)==='bench')||visible[0]||'reset';
     }else{
-      const s=state(key);
-      const cost=Object.entries(recipes[key]);
+      const s=state(key),cost=Object.entries(recipes[key]);
       if(confirm){
         for(const el of under){el.inert=true;el.setAttribute('aria-hidden','true');rack.appendChild(el);}
-        const bubble=strip('<div class="recipeSum">'+cost.map(([item,n])=>icon(item)+'<b>'+n+'</b>').join('')+icon('right')+icon(key)+'</div>','recipeAsk');
-        bubble.removeAttribute('aria-hidden');
-        action(bubble,'cancel',icon('no'),'Ångra',back);
-        action(bubble,'yes',icon('ok'),'Tillverka '+names(key),()=>craftTool(key));
+        const veil=block('recipeShade');
+        const bubble=block('recipeAsk','<strong>Bygg '+names(key).toLowerCase()+'?</strong><div class="recipeSum">'+cost.map(([item,n])=>icon(item)+'<b>'+n+'</b>').join('')+icon('right')+icon(key)+'</div>',veil);
+        action(bubble,'cancel',icon('no')+'Ångra','Ångra',back);
+        action(bubble,'yes',icon('ok')+'Ja, bygg!','Tillverka '+names(key),()=>craftTool(key));
         preferred='yes';
       }else{
-        strip(icon(key)+'<span>'+icon(key==='rod'?'fish':'bug')+'</span>','recipeArt');
-        const list=strip('','recipeList');
+        const sheet=block('recipeSheet');
+        const model=gear[key].clone(true);
+        model.position.set(0,0,0);model.rotation.set(0,0,0);model.scale.setScalar(1);
+        const length=Math.round(new T.Box3().setFromObject(model).getSize(new T.Vector3()).y*100);
+        const ruler=svg('<g transform="rotate(-35 28 28)"><rect x="4" y="18" width="48" height="20" rx="4" fill="#ffcc67"/><path d="M12 18v10m8-10v6m8-6v10m8-10v6m8-6v10"/></g>');
+        block('recipeTitle','<strong>'+names(key)+'</strong><span>'+ruler+length+' cm</span>',sheet);
+        block('recipeArt',drawing(key)+'<span>'+icon(key==='rod'?'fish':'bug')+benchWords[key]+'</span>',sheet);
+        const list=block('recipeList','<div><strong>Material</strong><span>Har / behöver</span></div>',sheet);
         for(const [item,n] of cost){
           const have=bag[item]||0;
-          list.innerHTML+='<div class="'+(have>=n?'met':'short')+'">'+icon(item)+'<b>'+have+'</b> / '+n+icon(have>=n?'ok':'no')+'</div>';
+          block(have>=n?'met':'short',icon(item)+counted(item,n)+'<b>'+have+'</b> / '+n+icon(have>=n?'ok':'no'),list);
         }
-        action(rack,'back',icon('left'),'Tillbaka',back);
-        action(rack,'make',s==='talk'?face('host')+icon('talk'):s==='pack'?icon('bench')+icon('lock'):icon(s),status[s],()=>workshop(key,true),s!=='bench');
-        preferred='make';
+        // The camp teaches both finds in tall grass. Show just the shortfall.
+        const missing=cost.filter(([item,n])=>(bag[item]||0)<n);
+        const grass=svg('<path d="M12 49Q14 32 4 17Q18 20 23 33Q26 11 36 5L33 32Q41 21 52 21Q43 30 42 49Z" fill="#86c35a"/><path d="M20 49Q20 38 14 33Q24 35 28 43Q34 34 41 33Q36 39 35 49Z" fill="#c6de66"/>');
+        if(s==='pack')block('recipeTip',grass+'<span>Klipp högt gräs.</span>'+missing.map(([item,n])=>icon(item)+'<b>+'+(n-(bag[item]||0))+'</b>').join(''),list);
+        else if(s==='bench')block('recipeTip ready',icon('ok')+'Du har allt du behöver!',list);
+        else if(s==='talk')block('recipeTip',face('host')+'Prata med borgmästaren först.',list);
+        action(sheet,'back',icon('left')+'Tillbaka','Tillbaka',back);
+        action(sheet,'make',icon(s==='bench'?'bench':s==='ok'?'ok':'lock')+(s==='bench'?'Bygg':status[s]),s==='bench'?'Tillverka':status[s],()=>workshop(key,true,null,filter,scroll),s!=='bench');
+        preferred=s==='bench'?'make':'back';
       }
     }
     let index=Math.max(0,buttons.findIndex(b=>b.dataset.recipe===preferred));
     const mark=()=>buttons.forEach((b,i)=>b.classList.toggle('campSelected',i===index));
     buttons.forEach((b,i)=>{b.onfocus=()=>{index=i;mark();};});
-    dialog.move=d=>{index=(index+Math.sign(d)+buttons.length)%buttons.length;mark();};
+    dialog.move=d=>{
+      const b=buttons[index],cols=b.parentNode?.className==='recipeGrid'?getComputedStyle(b.parentNode).gridTemplateColumns.split(' ').length:1;
+      const next=index+Math.sign(d)*(Math.abs(d)===2?cols:1);
+      index=next<0?buttons.length-1:next>=buttons.length?0:next;
+      mark();buttons[index].scrollIntoView?.({block:'nearest'});
+    };
     dialog.ok=()=>buttons[index].click();dialog.back=back;mark();
   }
   function store(mode){
@@ -337,6 +508,13 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
       if(!row||row.length===2)rows.push(row=[]);
       row.push(buttons.length);
       buttons.push(tile);
+    }
+    if(!build&&!home&&basketMode&&wallet.day>=2){
+      const line=document.createElement('div');line.className='marketExtras';rack.appendChild(line);
+      const daily=button(line,icon('sun')+word('Idag')+'<span class="dailyPair">'+dailyPair().map(icon).join('')+'</span>'+(wallet.bundleDay===wallet.day?icon('ok'):coins(3)),bundle,'Dagens byggpaket');
+      daily.disabled=wallet.bundleDay===wallet.day;
+      const sell=button(line,icon('scrap')+word('Sälj'),sale,'Sälj');
+      rows.push([buttons.length,buttons.length+1]);buttons.push(daily,sell);
     }
     rows.push([buttons.length]);
     buttons.push(button(rack,icon('no')+word('Stäng'),close,'Stäng'));
@@ -478,6 +656,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
   // Drop a night in progress, for a restore. No dawn is owed.
   function rouse(){
     if(!visit||visit.phase==='inside')return;
+    if(visit.phase==='sale'){parcel.visible=false;visit.purse?.remove();visit.phase='inside';return;}
     if(visit.phase==='craft'){bench.rig.visible=false;awards.hide();}
     if(outdoors())stepInside();
     pos.copy(visit.from);pip.rotation.set(0,Math.PI,0);
@@ -742,6 +921,37 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
   panel.onpointerup=panel.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null;};
   function frame(dt){
     clock+=dt;visit.time+=dt;dialog?.writer?.paint(dt);
+    if(visit.phase==='sale'){
+      // Reuse the conversation camera. Pip lifts the basket, reaches out,
+      // and lets go as the mayor nods. Return control at the original spot.
+      const t=reduced?3.5:visit.time;
+      const lift=smooth(.52,.92,t),pass=smooth(.92,1.17,t),hold=lift*(1-smooth(1.36,1.72,t));
+      strideStep(dt,false,false,false);
+      for(const l of limbs)if(l.arm&&l.chain){
+        l.g.rotation.z=-l.s*(.16-.37*hold);
+        l.bend(-hold*(.62+.69*pass),-1.58*hold,-1.47*hold);
+      }
+      const host=visitor.g;
+      host.perform?.(dt,clock,true,0,.08*hold);
+      host.acceptBasket?.(smooth(.85,1.16,t)*(1-smooth(1.78,2.25,t)),Math.sin(Math.PI*smooth(1.5,2.13,t)));
+      parcel.visible=t<1.99;
+      parcel.scale.setScalar(.81*lift*(1-smooth(1.71,1.99,t)));
+      room.draw(dt,null,true,host,-1,handoff);
+      if(t>=1.8&&!visit.purse){
+        const purse=visit.purse=document.createElement('aside');
+        purse.className='handoffPurse';purse.innerHTML=coins(wallet.coins)+'<span>+'+visit.amount+'</span>';
+        panel.insertBefore(purse,nav);
+        handPoint.copy(parcel.position).project(room.camera);
+        earn(visit.amount,{x:innerWidth*(1+handPoint.x)/2,y:innerHeight*(1-handPoint.y)/2,target:purse.querySelector('b')});
+        wallet.flash=0;
+      }
+      if(t>=3.13){
+        room.resetView();
+        visit.purse.remove();visit.purse=null;visit.phase='inside';visit.time=0;
+        store('shop');
+      }
+      return true;
+    }
     if(visit.phase==='craft'){
       const t=visit.time-.24,end=morningCraftTime+morningPrizeTime;
       veil.style.opacity=1-smooth(0,.16,Math.min(Math.abs(t),Math.abs(t-end)));
@@ -879,7 +1089,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
   }
-  return {tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }
