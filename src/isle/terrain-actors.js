@@ -336,7 +336,7 @@ function morningListener(outfit){
   return (dt,t,talk,rest,sightline)=>{
     if(reduced)return;
     const blink=morningBlink(t+1.63);
-    if(PIP2.refs?.portrait)PIP2.refs.portrait.offset.x=blink<.48?.5:0;
+    if(PIP2.refs?.expression)PIP2.refs.expression(blink<.48?1:0);
     else for(const eye of eyes)eye.scale.y=1.17*blink;
     const r=PIP2.refs;
     if(!r?.active||!rest){weight=nod=0;lastBeat=-1;return;}
