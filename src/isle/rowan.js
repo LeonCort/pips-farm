@@ -247,7 +247,7 @@ async function rowanPreview(model){
       villagePlan(query)?.study);
     const landing=bakery && query.get('opening')==='landing';
     const scout=species=>landing && query.get('neighbours')!=='classic'
-      ?binary(species.toLowerCase()+'.glb').then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
+      ?binary(campModelPath(query,species)).then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
     const [data,relief,shop,resources,mayor,outfit,rabbit,duck]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
@@ -257,9 +257,9 @@ async function rowanPreview(model){
       bakery?binary('bakehouse.glb'):null,
       bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('mayor')!=='classic'
-        ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
+        ?binary(campModelPath(query,'Mayor')).then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('outfit')!=='classic'
-        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
+        ?binary(campModelPath(query,'Pip')).then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
       scout('Rabbit'),scout('Duck')
     ]);
     const loaded=performance.now();

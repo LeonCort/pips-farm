@@ -380,6 +380,14 @@ if(plan.days){
    }
  }
  assert.equal(y.morning.wallet.coins,217);
+ // Audit the two guest rooms while their furniture and residents are attached.
+ for(const owner of ['west','east']){
+   y.morning.market.tour(owner);wait(29);
+   assert.equal(y.visit?.owner,owner);
+   assert(Math.abs(homeHeight-pipHeight())<.01,'guest tent camera scale');
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   y.morning.market.leave();assert(!y.visit);
+ }
  console.log('Days complete');
 }else if(plan.landing){
 
@@ -420,6 +428,9 @@ if(plan.days){
  assert(portrait && portrait.getObjectByName('Ear.L'));
  assert.equal(portrait.getObjectByName('Spectacles').parent,portrait);
  const mayorChest=portrait.parent;
+ assert.equal(mayorChest.getObjectByName('Rosette').parent,mayorChest);
+ assert(mayorChest.getObjectByName('Shawl').material.map);
+ for(const actor of [...residents,pb])assert.deepEqual(islandFinishAudit(actor).gaps,[]);
  mayorChest.parent.traverse(o=>{
    if(o.material?.isMeshStandardMaterial){
      assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);
@@ -478,6 +489,26 @@ if(plan.days){
  const bunny=plan.neighbours.west,duck=plan.neighbours.east;
  const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Beak');
  assert(snout.material.map && duck.getObjectByName('DuckFace').material.map);
+ // Use the real imported materials, including rigid and skinned variants.
+ const down=duck.getObjectByName('DuckFace'),beak=duck.getObjectByName('Bill');
+ assert.equal(pb.getObjectByName('Face').material.userData.islandFinish,'skin');
+ assert.equal(bunny.getObjectByName('Daisy').parent.name,'Wrist.R');
+ assert.equal(puffer.material.userData.islandFinish,gfxLow?'cloth':'puffer');
+ assert.equal(beak.material.userData.islandFinish,gfxLow?'fur':'bill');
+ for(const [part,finish] of [[snout,'plush'],[painted,'plush'],[down,'down'],[knit,'castKnit']]){
+   const {material,geometry}=part;
+   for(const attr of Object.values(geometry.attributes))assert.equal(attr.count,geometry.attributes.position.count);
+   const sh={...T.ShaderLib.standard,uniforms:{}};
+   material.onBeforeCompile(sh);
+   if(gfxLow){
+     assert(!sh.uniforms.uCampPile);
+     continue;
+   }
+   assert.equal(material.userData.islandFinish,finish);
+   assert.equal(sh.uniforms.uCampPile.value,campPileTexture());
+   assert.equal(sh.uniforms.uCampWet,islandFilm);
+   assert.equal(sh.fragmentShader.includes('vPileUV'),finish!=='castKnit');
+ }
  for(const scout of [bunny,duck]){
    const garment=scout.getObjectByName('Jacket');
    checkSkin(garment);
@@ -485,6 +516,13 @@ if(plan.days){
    scout.step(.012,.5);
    scout.perform(.05,1,false,0,0);
    assert(left.rotation.x*right.rotation.x<0);
+   if(scout===bunny){
+     // The legs alternate, but the flower travels between the paws.
+     for(const joint of ['Arm','Forearm']){
+       const l=scout.getObjectByName(joint+'.L'),r=scout.getObjectByName(joint+'.R');
+       assert(l.quaternion.angleTo(r.quaternion)<.001);
+     }
+   }
    assert(scout.getObjectByName('Shin.L').rotation.x>0);
    scout.step(null,.5);
    scout.perform(.05,1,false,0,0);
