@@ -105,6 +105,9 @@ const islandFinishes={
 };
 const islandProfiles={...islandFinishes,paint:islandPaint,
   bark:islandProfile(islandFinishes.wood,{rough:.86,depth:.84,scale:.71,gloss:.19}),
+  satinEnamel:islandProfile(islandFinishes.metal,{rough:.58,metal:.23,contrast:.22,depth:.12}),
+  sandedWood:islandProfile(islandFinishes.wood,{rough:.67,contrast:.44,depth:.2}),
+  kraftPaper:islandProfile(islandFinishes.cloth,{rough:.88,fibre:.1,contrast:.21,depth:.12}),
   boards:islandProfile(islandFinishes.wood,{rough:.52,contrast:1.12,depth:.38}),
   shingle:islandProfile(islandFinishes.wood,{rough:.74,scale:1.54,absorb:.16}),
   rope:islandProfile(islandFinishes.cloth,{depth:.65,scale:1.9}),

@@ -150,16 +150,27 @@ the peaks switch relief. Add `&capture=1` for a frame download button. Changes b
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
 
+## Double Pass
+
+For substantial visual changes or when Leon requests it, follow [Double Pass](docs/DOUBLE-PASS.md).
+Astra builds locally and delegates visual review to Gemini 4 Neon. Iterate with local captures and
+focused checks only. Wait for explicit Neon approval of the current visuals before the final suite.
+No push, deployment or PR until that review and the applicable final checks pass.
+
 ## How a change ships
 
 1. Branch from fresh `main` (Leon merges often; fetch before you push).
-2. Edit `src/`, run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
+2. Edit `src/`, complete Double Pass when applicable, then run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
    your change (`signs.js` whenever land, signs or coasts move). **Any change under `src/engine/` touches all three
    games: run `smoke.js` for `bondgard.html`, `isle.html` and `zoo.html`**, every time (see "Shared engine" below). Run them on `low` too:
    Low skips effects, and a name that exists in only one game (farm-only `BF` butterflies) once blacked out the island on Low.
 3. Run `python3 tools/check.py`, then `python3 stamp.py`, then commit **sources and built pages together**.
-4. Open **one PR per ready change, right away**, so Leon can play it. He reviews by playing, on the **ULTRA**
+4. Open **one PR per ready change after review and checks**, so Leon can play it. He reviews by playing, on the **ULTRA**
    graphics level, often on an iPad or iPhone. Never ask him to merge something that has no PR.
+   When presenting any PR, include a clickable Vercel Preview test link alongside the GitHub PR
+   in chat and at the top of the PR description. Use the PR's verified preview URL and deep-link
+   to the changed scene with the relevant flags. If unavailable, report the status and add the link
+   once ready. Keep private access tokens out of links.
 5. Merging to `main` is going live (GitHub Pages). Only Leon merges.
 
 Old saves may be migrated or reset when a design change needs it (bump `MAP_V` in `src/isle/rules.js` to reset the

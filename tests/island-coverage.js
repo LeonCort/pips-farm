@@ -380,6 +380,14 @@ if(plan.days){
    }
  }
  assert.equal(y.morning.wallet.coins,217);
+ // Audit the two guest rooms while their furniture and residents are attached.
+ for(const owner of ['west','east']){
+   y.morning.market.tour(owner);wait(29);
+   assert.equal(y.visit?.owner,owner);
+   assert(Math.abs(homeHeight-pipHeight())<.01,'guest tent camera scale');
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   y.morning.market.leave();assert(!y.visit);
+ }
  console.log('Days complete');
 }else if(plan.landing){
 
