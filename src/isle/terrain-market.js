@@ -180,7 +180,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
     visit={owner,tour:n.tour,phase:'inside',time:0,parent:pip.parent,out:pos.clone(),x:n.pos[0],z:n.pos[1],entry:true};
     for(const tool of Object.values(gear))tool.visible=false;
-    room.scene.add(pip);pos.set(0,.04,room.d+.36);pip.rotation.set(0,Math.PI,0);
+    room.scene.add(pip);pos.set(0,.04,room.d+room.porch.exit);pip.rotation.set(0,Math.PI,0);
     panel.hidden=false;hud.hidden=bar.hidden=true;close();options();
   }
   function leave(){
@@ -235,7 +235,12 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
     if(edit){
       edit.x=Math.round(t.x*4)/4;edit.z=Math.round(t.z*4)/4;adjust();
-    }else target=t;
+    }else{
+      // A tap anywhere on the boards walks through the centre of the opening.
+      if(t.z>=room.d&&t.z<=room.d+room.porch.length&&Math.abs(t.x)<room.porch.half)
+        t.set(0,0,room.d+room.porch.length);
+      target=t;
+    }
   }
   panel.onpointerdown=e=>{
     if(dialog||e.target!==panel)return;
@@ -253,7 +258,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       pos.y+=.19*Math.sin(Math.PI*f);
       pip.rotation.set(-1.57*lie,a,0,'YXZ');
     }else if(visit.entry){
-      pos.z=room.d+.36-1.52*smooth(0,.68,u);moving=true;
+      pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
       if(u>.68)visit.entry=false;
     }else if(!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -262,12 +267,12 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       if(target){dx=target.x-pos.x;dz=target.z-pos.z;}
       const length=Math.hypot(dx,dz),step=Math.min(3.4*dt,length);
       if(length>.045){
-        const free=(x,z)=>Math.abs(x)<room.w-.42&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<.76)&&!room.obstacles.some(o=>overlap(x,z,.23,.23,o));
+        const free=(x,z)=>Math.abs(x)<room.w-.42&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<room.porch.half-.23)&&!room.obstacles.some(o=>overlap(x,z,.23,.23,o));
         const x=pos.x+dx*step/length,z=pos.z+dz*step/length;
         if(free(x,pos.z))pos.x=x;
         if(free(pos.x,z))pos.z=z;
         pip.rotation.y=Math.atan2(dx,dz);moving=true;
-        if(pos.z>room.d+.02){leave();return true;}
+        if(pos.z>=room.d+room.porch.exit){leave();return true;}
       }
     }
     if(visitor){

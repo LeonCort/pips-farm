@@ -389,8 +389,12 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 
 .tentRoom .campSelected{outline:3px solid #228d81;outline-offset:-3px}
 
-/* Keep the exit strip clear between the room controls. */
-@media(min-width:700px){
+/* Keep the projecting walkway clear, including when workshop actions wrap. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom>div.sill:last-child{bottom:auto;top:max(8px,env(safe-area-inset-top));gap:0}
+  .tentRoom .sill button{padding-inline:10px}
+}
+@media(min-width:760px) and (orientation:landscape){
   .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:2vw;box-sizing:border-box}
   .tentRoom .sill button:last-child,.tentRoom .sill button:nth-child(4){margin-left:auto}
   .tentRoom .sill button:nth-child(4)+button{margin-left:4px}

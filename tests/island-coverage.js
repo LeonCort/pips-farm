@@ -306,7 +306,10 @@ if(plan.days){
      assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
    };
    const exitRoom=()=>{
-     y.roomKey('s',true);wait(19);y.roomKey('s',false);assert(!y.visit);
+     const start=pip.position.z;
+     y.roomKey('s',true);wait(9);
+     assert(y.visit&&pip.position.z>start+1.3,'walk onto the porch before exiting');
+     wait(10);y.roomKey('s',false);assert(!y.visit);
    };
    if(stage.actor==='host'&&plan.office){
      office();market.speak();wait(4);market.dialog.ok();market.dialog.ok();

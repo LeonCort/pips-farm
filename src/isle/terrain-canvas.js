@@ -298,6 +298,7 @@ function campWorkshop(add,oval,limb,obstacle){
 // of the size and position of the pitched shell on the island.
 function campCanvas(craft,key){
   const office=key==='host',w=office?4.35:3.26,d=office?3.4:2.86;
+  const porch={half:1.04,length:1.48,exit:.87};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -352,11 +353,17 @@ function campCanvas(craft,key){
         bunch(1.92,.86,-1.92,4,.12);obstacle(1.94,-1.92,.65,.45);
       }
     }
-    // A low-contrast sewn strip ends at the canvas sill.
-    b(0,.019,d-.353,1.51,.02,.7,office?'#547f95':'#765237','cloth');
+    // A short plank walk projects beyond the open face of the tent.
+    const span=porch.half*2,run=porch.length/5;
+    b(0,-.093,d+porch.length/2,span-.04,.114,porch.length,'#35261f','leather');
+    const boards=office?['#a37a58','#906b4d','#815f46','#684c39','#4e392e']:
+      ['#96613b','#875436','#784932','#653d29','#523123'];
+    boards.forEach((tone,i)=>{
+      b(0,-.036,d+(i+.5)*run,span,.078,run-.009,tone,'boards',.013);
+    });
     for(const s of [-1,1]){
-      b(.697*s,.032,d-.35,.019,.009,.68,'#b09266','cloth');
-      for(const z of [d-.49,d-.26])add(box(.32,.008,.047).rotateY(s*.49).translate(s*.13,.036,z),'#d0b589','cloth');
+      b(s*(porch.half-.045),.013,d+porch.length/2,.083,.061,porch.length,'#5e422e','boards',.02);
+      b(s*.48,.009,d+.28,.068,.009,.038,'#bc996b','brass');
     }
   });
   scene.add(shell);
@@ -364,12 +371,13 @@ function campCanvas(craft,key){
   let pan=0;
   function draw(dt,edit){
     lightRoom();
-    // Fit the near sill just inside the lower frustum. Let the ridge crop.
+    // Low interior view. Reserve the bottom of the frame for the walk-out.
     // Narrow views track Pip or the object currently being placed.
-    const a=innerWidth/innerHeight,up=office?.74:.67,back=Math.sqrt(1-up*up);
-    const h=office?1.04:1.16,f=Math.tan(camera.fov*Math.PI/360);
+    const a=innerWidth/innerHeight,pitch=(office?31:29)*Math.PI/180;
+    const up=Math.sin(pitch),back=Math.cos(pitch);
+    const h=office?.84:1,f=Math.tan(camera.fov*Math.PI/360);
     const near=back*d-up*h;
-    const r=Math.max(near+(back*h+up*d)/(f*.936),near+(w+.1)/(f*Math.max(a,office?1.18:1.04)));
+    const r=Math.max(near+(back*h+up*d)/(f*.71),near+(w+.1)/(f*Math.max(a,office?1.18:1.04)));
     const edge=Math.max(0,w+.09-(r-near)*a*f);
     const aim=clamp((edit?.x??pip.position.x)*1.13,-edge,edge);
     pan+=(aim-pan)*(1-Math.exp(-dt*9));
@@ -378,7 +386,7 @@ function campCanvas(craft,key){
     renderer.info.reset();
     CURVE.u.strength.value=0;renderer.render(scene,camera);
   }
-  return {scene,camera,draw,w,d,obstacles,resident};
+  return {scene,camera,draw,w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key){

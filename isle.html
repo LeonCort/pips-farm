@@ -617,8 +617,12 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 
 .tentRoom .campSelected{outline:3px solid #228d81;outline-offset:-3px}
 
-/* Keep the exit strip clear between the room controls. */
-@media(min-width:700px){
+/* Keep the projecting walkway clear, including when workshop actions wrap. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom>div.sill:last-child{bottom:auto;top:max(8px,env(safe-area-inset-top));gap:0}
+  .tentRoom .sill button{padding-inline:10px}
+}
+@media(min-width:760px) and (orientation:landscape){
   .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:2vw;box-sizing:border-box}
   .tentRoom .sill button:last-child,.tentRoom .sill button:nth-child(4){margin-left:auto}
   .tentRoom .sill button:nth-child(4)+button{margin-left:4px}
@@ -1093,7 +1097,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219090157">
+<meta name="app-ver" content="20261219110836">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -28162,6 +28166,7 @@ function campWorkshop(add,oval,limb,obstacle){
 // of the size and position of the pitched shell on the island.
 function campCanvas(craft,key){
   const office=key==='host',w=office?4.35:3.26,d=office?3.4:2.86;
+  const porch={half:1.04,length:1.48,exit:.87};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -28216,11 +28221,17 @@ function campCanvas(craft,key){
         bunch(1.92,.86,-1.92,4,.12);obstacle(1.94,-1.92,.65,.45);
       }
     }
-    // A low-contrast sewn strip ends at the canvas sill.
-    b(0,.019,d-.353,1.51,.02,.7,office?'#547f95':'#765237','cloth');
+    // A short plank walk projects beyond the open face of the tent.
+    const span=porch.half*2,run=porch.length/5;
+    b(0,-.093,d+porch.length/2,span-.04,.114,porch.length,'#35261f','leather');
+    const boards=office?['#a37a58','#906b4d','#815f46','#684c39','#4e392e']:
+      ['#96613b','#875436','#784932','#653d29','#523123'];
+    boards.forEach((tone,i)=>{
+      b(0,-.036,d+(i+.5)*run,span,.078,run-.009,tone,'boards',.013);
+    });
     for(const s of [-1,1]){
-      b(.697*s,.032,d-.35,.019,.009,.68,'#b09266','cloth');
-      for(const z of [d-.49,d-.26])add(box(.32,.008,.047).rotateY(s*.49).translate(s*.13,.036,z),'#d0b589','cloth');
+      b(s*(porch.half-.045),.013,d+porch.length/2,.083,.061,porch.length,'#5e422e','boards',.02);
+      b(s*.48,.009,d+.28,.068,.009,.038,'#bc996b','brass');
     }
   });
   scene.add(shell);
@@ -28228,12 +28239,13 @@ function campCanvas(craft,key){
   let pan=0;
   function draw(dt,edit){
     lightRoom();
-    // Fit the near sill just inside the lower frustum. Let the ridge crop.
+    // Low interior view. Reserve the bottom of the frame for the walk-out.
     // Narrow views track Pip or the object currently being placed.
-    const a=innerWidth/innerHeight,up=office?.74:.67,back=Math.sqrt(1-up*up);
-    const h=office?1.04:1.16,f=Math.tan(camera.fov*Math.PI/360);
+    const a=innerWidth/innerHeight,pitch=(office?31:29)*Math.PI/180;
+    const up=Math.sin(pitch),back=Math.cos(pitch);
+    const h=office?.84:1,f=Math.tan(camera.fov*Math.PI/360);
     const near=back*d-up*h;
-    const r=Math.max(near+(back*h+up*d)/(f*.936),near+(w+.1)/(f*Math.max(a,office?1.18:1.04)));
+    const r=Math.max(near+(back*h+up*d)/(f*.71),near+(w+.1)/(f*Math.max(a,office?1.18:1.04)));
     const edge=Math.max(0,w+.09-(r-near)*a*f);
     const aim=clamp((edit?.x??pip.position.x)*1.13,-edge,edge);
     pan+=(aim-pan)*(1-Math.exp(-dt*9));
@@ -28242,7 +28254,7 @@ function campCanvas(craft,key){
     renderer.info.reset();
     CURVE.u.strength.value=0;renderer.render(scene,camera);
   }
-  return {scene,camera,draw,w,d,obstacles,resident};
+  return {scene,camera,draw,w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key){
@@ -28487,7 +28499,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
     visit={owner,tour:n.tour,phase:'inside',time:0,parent:pip.parent,out:pos.clone(),x:n.pos[0],z:n.pos[1],entry:true};
     for(const tool of Object.values(gear))tool.visible=false;
-    room.scene.add(pip);pos.set(0,.04,room.d+.36);pip.rotation.set(0,Math.PI,0);
+    room.scene.add(pip);pos.set(0,.04,room.d+room.porch.exit);pip.rotation.set(0,Math.PI,0);
     panel.hidden=false;hud.hidden=bar.hidden=true;close();options();
   }
   function leave(){
@@ -28542,7 +28554,12 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
     if(edit){
       edit.x=Math.round(t.x*4)/4;edit.z=Math.round(t.z*4)/4;adjust();
-    }else target=t;
+    }else{
+      // A tap anywhere on the boards walks through the centre of the opening.
+      if(t.z>=room.d&&t.z<=room.d+room.porch.length&&Math.abs(t.x)<room.porch.half)
+        t.set(0,0,room.d+room.porch.length);
+      target=t;
+    }
   }
   panel.onpointerdown=e=>{
     if(dialog||e.target!==panel)return;
@@ -28560,7 +28577,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       pos.y+=.19*Math.sin(Math.PI*f);
       pip.rotation.set(-1.57*lie,a,0,'YXZ');
     }else if(visit.entry){
-      pos.z=room.d+.36-1.52*smooth(0,.68,u);moving=true;
+      pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
       if(u>.68)visit.entry=false;
     }else if(!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
@@ -28569,12 +28586,12 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       if(target){dx=target.x-pos.x;dz=target.z-pos.z;}
       const length=Math.hypot(dx,dz),step=Math.min(3.4*dt,length);
       if(length>.045){
-        const free=(x,z)=>Math.abs(x)<room.w-.42&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<.76)&&!room.obstacles.some(o=>overlap(x,z,.23,.23,o));
+        const free=(x,z)=>Math.abs(x)<room.w-.42&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<room.porch.half-.23)&&!room.obstacles.some(o=>overlap(x,z,.23,.23,o));
         const x=pos.x+dx*step/length,z=pos.z+dz*step/length;
         if(free(x,pos.z))pos.x=x;
         if(free(pos.x,z))pos.z=z;
         pip.rotation.y=Math.atan2(dx,dz);moving=true;
-        if(pos.z>room.d+.02){leave();return true;}
+        if(pos.z>=room.d+room.porch.exit){leave();return true;}
       }
     }
     if(visitor){
