@@ -1,0 +1,67 @@
+# Pips Double Pass
+
+Use this for substantial visual changes and whenever Leon requests Double Pass.
+Astra builds and owns the edits. Gemini 4 Neon independently reviews the rendered game.
+Leon decides what goes live. Keep the whole review local, including revisions.
+
+## 1. Build a playable candidate
+
+Start from fresh main on your own branch. Record the brief, references, constraints and
+the exact route, viewport, graphics level and game state. Capture the baseline before editing.
+Keep references and numbered captures under ignored `build/double-pass/`.
+
+Run `python3 tools/build.py build` from the repository root. This leaves tracked pages
+alone. Use `build/test-isle.html` with local Three.js. For routes that fetch assets,
+serve locally from the repo root with assets and audio available relative to the test page.
+Check for failed requests, page and shader errors, wait for the loading screen to disappear,
+then inspect the actual frame. Exercise the changed interaction. Run only a focused check
+if useful. Defer the full suite, stamping, pushes, deployments and PRs.
+
+For First Morning, use the Playwright setup in AGENTS.md. The capture script serves files
+directly through Playwright. No server, asset copies or tracked page changes are needed.
+Set `PIPS_BROWSER=chrome` for installed Chrome if Playwright's Chromium is missing.
+
+```sh
+python3 tools/build.py build
+node tests/double-pass.js baseline
+# After editing, rebuild into build/ and limit the next pass to affected views.
+python3 tools/build.py build
+node tests/double-pass.js round1 pip host portrait
+```
+
+The script uses this query on the local test page.
+
+```
+?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1&interior=pip
+```
+
+Repeat with `host`, `west` and `east`. Remove the interior parameter for the landing.
+Check a tablet landscape view and a narrow portrait view. Include motion or a sequence
+for entry, camera tracking and exit when relevant. Compare daylight and rain outdoors.
+
+## 2. Review and refine
+
+In T3 Code, delegate a read-only review to Antigravity `gemini-4-neon` in the shared
+checkout. Give Neon the absolute paths to the captures, original brief, user references
+and constraints. Ask Neon to open the images independently before reading the proposed fix.
+
+> Identify the frames you inspected. Can a child see where to go and what to touch?
+> Judge composition, character scale, lighting, material identity, contact shadows,
+> distinctiveness and fit with Pips. Tie each issue to visible evidence. Separate blockers
+> from optional polish and suggest the smallest useful fixes. Say APPROVE or REVISE
+> and list any states you couldn't judge.
+
+Astra evaluates findings against gameplay and device constraints, records disagreements,
+edits source, rebuilds locally and repeats the same views. Give a fresh Neon reviewer the
+brief, before/after frames, prior findings and objections. Repeat until Neon explicitly
+approves the current candidate and Astra has resolved blockers. Missing images, an unavailable
+reviewer or an inconclusive verdict leave review pending. Tell Leon what blocked review.
+Never silently substitute another model or self-approve.
+
+## After approval
+
+Run the applicable final suite in [AGENTS.md](../AGENTS.md) once on the approved build.
+Fix failures and rerun affected checks. If a fix or main update changes the visuals,
+recapture and renew approval before shipping. Follow the normal stamp and commit steps.
+Only then push and open one PR. Include the verdict, changes, comparisons, checks and
+untested states. Keep private reference images local. Only Leon merges.

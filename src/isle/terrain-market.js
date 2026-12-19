@@ -224,16 +224,19 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     keys.add(k);
   }
   const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
+  const hitBox=new T.Box3();
   function point(e){
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},room.camera);
     const t=ray.ray.intersectPlane(floor,new T.Vector3());
     if(!t)return;
     if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
-      // Project taps onto the worktops, above the floor.
+      // Include the fronts of the stations and the mayor's coat. A single
+      // horizontal plane misses taps below the worktop or the mayor's face.
       for(const o of room.obstacles){
         if(o.action===undefined)continue;
-        const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-o.height),new T.Vector3());
-        if(top&&overlap(top.x,top.z,.14,.17,o)){
+        hitBox.min.set(o.x-o.a-.14,.18,o.z-o.b-.17);
+        hitBox.max.set(o.x+o.a+.14,o.height,o.z+o.b+.17);
+        if(ray.ray.intersectsBox(hitBox)){
           nav.children[o.action]?.click();return;
         }
       }
