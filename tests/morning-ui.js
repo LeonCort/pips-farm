@@ -21,6 +21,13 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await page.addInitScript(()=>window.__farmTest=1);
     await page.goto('http://localhost/test-isle.html?'+query);
     await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
+    // A resident's punctuation should move only the head. No mouth frame
+    // or palm gesture should be required by the indoor listening pose.
+    assert(await page.evaluate(()=>__farmTest.isle().run(`(()=>{
+      const r={campStride:true,hg:{rotation:{x:0},position:{y:0}}};
+      morningConversation(r,{writer:{beat:1}},.27,0);
+      return r.hg.rotation.x>.19&&r.hg.position.y<0;
+    })()`)));
     const tap=selector=>page.locator(selector).tap({timeout:8000});
     const key=k=>page.keyboard.press(k);
     const money=()=>page.evaluate(()=>window.__farmTest.terrain.yard.morning.wallet.coins);
@@ -109,10 +116,35 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       const m=window.__farmTest.terrain.yard.morning;
       m.owned.delete('tent');m.pack.tools.slice(1).forEach(k=>m.owned.add(k));
     });
-    await key('3');await key('q');await key('ArrowRight');
+    // Check the blade direction in Pip's frame, independent of camera yaw.
+    // The old grip followed the palm but always aimed the axe forward.
+    const axe=await page.evaluate(()=>__farmTest.isle().run(`(()=>{
+      const lab=__farmTest.terrain,tool=TOOL.axe;
+      function sample(n){
+        for(let i=0;i<n;i++)lab.tick(.05);
+        const dir=new T.Vector3(0,-1,0).applyQuaternion(tool.quaternion).applyQuaternion(tool.parent.quaternion);
+        return tool.visible?dir.z:null;
+      }
+      lab.yard.shortcut('4');sample(14);
+      lab.yard.shortcut('6');
+      const draw=sample(8),rest=sample(6);
+      lab.yard.shortcut('7');
+      return [draw,rest,sample(4)];
+    })()`));
+    assert(axe[0]<-.5&&axe[1]>.5&&axe[2]<-.5,JSON.stringify(axe));
+    // The menu turn must leave the gardening heading untouched. Check
+    // opposite sides of the actual packed grid and the radial tool list.
+    await page.evaluate(()=>__pip.rotation.y=2.3);
+    const gaze=sign=>page.waitForFunction(sign=>__farmTest.isle().run(
+      'Math.abs(pb.rotation.y+2.3)<.03 && PIP2.refs.hg.rotation.y*('+sign+')>.13'),sign);
+    await key('3');await key('b');await gaze(-1);
+    await key('ArrowRight');await gaze(1);
+    await key('Escape');await key('q');await key('ArrowRight');await gaze(1);
     assert.equal(await page.evaluate(()=>window.__farmTest.terrain.yard.morning.pack.cursor),3);
     await key('Enter');
     assert.equal(await page.evaluate(()=>window.__farmTest.terrain.yard.morning.active),'shovel');
+    await page.waitForFunction(()=>__farmTest.isle().run('pb.rotation.y===0'));
+    assert.equal(await page.evaluate(()=>__pip.rotation.y),2.3);
     await key('q');
     // Measure both boxes after the opening scale animation has settled.
     await page.locator('.wheel .pocketPanel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));

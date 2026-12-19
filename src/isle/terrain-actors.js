@@ -351,7 +351,7 @@ function morningListener(outfit){
     const dip=Math.pow(Math.sin(Math.PI*nod/.54),2)*weight;
     const breath=Math.sin(2.65*t),shift=Math.sin(1.33*t+.4*Math.sin(t));
     const glance=(1-weight)*Math.pow(Math.max(0,Math.sin(.89*t)),4);
-    r.hg.rotation.x+=.054*breath-.07*glance+(.145+.76*sightline)*weight+.125*dip;
+    r.hg.rotation.x+=.054*breath-.07*glance+(.145+.76*sightline)*weight+(morningOldAttention?.125:.22)*dip;
     r.hg.rotation.y=r.hg.rotation.y*(1-weight)+(.19*shift+.21*glance)*(1-.9*weight);
     r.hg.rotation.z+=.046*shift+.048*weight*Math.sin(2.1*t);
     // Keep Pip's jaw nestled in the scarf even at the top of an inhale.

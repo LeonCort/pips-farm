@@ -1308,7 +1308,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219215821">
+<meta name="app-ver" content="20261219221840">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -7077,7 +7077,7 @@ function strideWork(r,b,u,mallet,lead,pick){
 // from the same elbow and wrist lengths as strideRig, then rotate around the
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
-function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
+function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36,gripFrame=null){
   const palm=strideGripPoint;
   // The GLB has its own bind lengths and cuff offsets. Compose the three
   // local joints directly so the tool stays on the mitten during axial turns.
@@ -7090,9 +7090,11 @@ function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
   }else palm.set((l.chain?l.chain[1].position.x+l.chain[2].position.x:0)-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
+  // Normally the tool aims in body space. During a swap its frame travels
+  // with the wrist. Apply either rotation before offsetting the handle.
   tool.rotation.set(pitch,yaw,0,'YXZ');
   tool.rotateY(blade);
-  tool.quaternion.premultiply(strideGripAxis.copy(l.g.quaternion).invert());
+  tool.quaternion.premultiply(gripFrame||strideGripAxis.copy(l.g.quaternion).invert());
   tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion).add(palm);
   tool.visible=true;
 }
@@ -27257,11 +27259,26 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   panel.innerHTML='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
   const grid=document.createElement('div');grid.className='pocketGrid';panel.appendChild(grid);
   const exit=button('Stäng ryggsäcken','✕','pocketClose',close);panel.appendChild(exit);
-  let cursor=0,ring=[];
+  let cursor=0,ring=[],dirty=true,width,height;
+  const aim={x:0,y:0,face:.5};
+  // Measure only on selection or resize, after layout has packed sparse slots.
+  panel.onanimationend=()=>{dirty=true;};
+  function target(key){
+    if(key)point(keys.indexOf(key));
+    if(shade.hidden)return aim;
+    if(!dirty&&width===innerWidth&&height===innerHeight)return aim;
+    dirty=false;width=innerWidth;height=innerHeight;
+    const rect=panel.getBoundingClientRect(),slot=cells[cursor].getBoundingClientRect();
+    aim.face=ring.length?(rect.top+rect.height*.44)/height:Math.min(.78,rect.bottom/height+.145);
+    const dx=slot.left+slot.width/2-width/2,dy=slot.top+slot.height/2-height*aim.face;
+    const span=Math.max(100,Math.hypot(dx,dy));
+    aim.x=ring.length?.69*dx/span:.72*Math.tanh(dx/115);aim.y=.49*dy/span;
+    return aim;
+  }
   const cells=[];
   function point(i){
     cells[cursor].classList.remove('pocketCursor');
-    cursor=i;cells[i].classList.add('pocketCursor');
+    dirty=true;cursor=i;cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
   const slots=Array.from({length:days?18:12},(_,i)=>{
@@ -27348,7 +27365,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     });
     return {copy,items};
   }
-  return {tools,icons,names,slots,saleGrid,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  return {tools,icons,names,slots,saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.
@@ -27755,7 +27772,7 @@ function morningListener(outfit){
     const dip=Math.pow(Math.sin(Math.PI*nod/.54),2)*weight;
     const breath=Math.sin(2.65*t),shift=Math.sin(1.33*t+.4*Math.sin(t));
     const glance=(1-weight)*Math.pow(Math.max(0,Math.sin(.89*t)),4);
-    r.hg.rotation.x+=.054*breath-.07*glance+(.145+.76*sightline)*weight+.125*dip;
+    r.hg.rotation.x+=.054*breath-.07*glance+(.145+.76*sightline)*weight+(morningOldAttention?.125:.22)*dip;
     r.hg.rotation.y=r.hg.rotation.y*(1-weight)+(.19*shift+.21*glance)*(1-.9*weight);
     r.hg.rotation.z+=.046*shift+.048*weight*Math.sin(2.1*t);
     // Keep Pip's jaw nestled in the scarf even at the top of an inhale.
@@ -28477,8 +28494,8 @@ function morningPickupPhase(u){
   return u<.45?u/.75:.6+.4*(u-.45)/.55;
 }
 
-// One response per sentence. The other actor owns the spoken line, so Pip
-// waits for punctuation before opening his mouth and turning a palm up.
+// Keep the spoken reply for the studio and future lines spoken by Pip.
+const morningOldAttention=typeof location!=='undefined'&&new URLSearchParams(location.search).get('attention')==='previous';
 function morningReply(r,u,side,look=0){
   if(!r?.campStride||reduced||morningPrevious)return;
   const beat=Math.sin(Math.PI*u),open=smooth(.08,.32,u)*(1-smooth(.61,.94,u));
@@ -28506,7 +28523,13 @@ function morningConversation(r,card,dt,look){
   }
   if(card.response==null)return;
   card.response=Math.min(1,card.response+dt/.82);
-  morningReply(r,card.response,card.heard%2?1:-1,look);
+  if(morningOldAttention||card.pipSpeaking)morningReply(r,card.response,card.heard%2?1:-1,look);
+  else{
+    // Outdoors morningListener already nods. Indoors the room owns the pose.
+    const dip=Math.sin(Math.PI*Math.min(1,card.response*1.52))**2;
+    r.hg.rotation.x+=.22*dip;
+    r.hg.position.y-=.014*dip;
+  }
   if(card.response===1)card.response=null;
 }
 
@@ -32365,12 +32388,21 @@ function morningGame(scene,m,blocks,control,bar){
     roll.position.y+=(2.21-palm.y)*raise;
     roll.rotation.set(bob*.46,-1.14*(1-raise)-.43*raise,-bob*.32);
   }
-  function carry(t,moving){
+  // The actual selection changes immediately. Only the visible prop waits
+  // until the mitten is behind the jacket, so an action can interrupt freely.
+  const carryFrame=new T.Quaternion(),wristDelta=new T.Quaternion(),carryAngles=new T.Euler(),carryRoll=-.31;
+  let swapTime=0,stowed=null,showTool=false;
+  function carry(t,moving,dt){
+    if(busy||recovery||reviewing||talk||preview||pockets||chartOpen)swapTime=0;
+    if(moving||!swapTime)showTool=false;
+    swapTime=Math.max(0,swapTime-dt);
+    const u=1-swapTime/.68,reach=smooth(0,.39,u)*(1-smooth(.51,1,u));
+    const key=u<.42?stowed:active;
     awards.hide();
     for(const roll of rolls)roll.visible=false;
     for(const k in gear)gear[k].visible=false;
-    const tool=gear[active],bundle=landing&&active==='tent';
-    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||recovery||reviewing||talk)return;
+    const tool=gear[key],bundle=landing&&key==='tent';
+    if((!tool&&!bundle&&!reach)||!arm||!PIP2.refs?.active||busy||recovery||reviewing||talk)return;
     const bob=moving&&!reduced?.11*Math.sin(t*11):0;
     if(bundle){
       arm.g.rotation.set(0,0,-.52);
@@ -32378,11 +32410,33 @@ function morningGame(scene,m,blocks,control,bar){
       showRoll(0,bob);return;
     }
     if(preview)return;
-    const upper=-.23+bob,lower=-1+bob;
-    arm.g.rotation.z=-.31;
+    // Lift the elbow forward and fold the forearm past the ear. Keep the
+    // mitten clear of the hat without swinging the whole arm sideways.
+    const lift=tool?smooth(.49,.74,u)*(1-smooth(.76,1,u)):0;
+    // Let the heavier can swing ahead of the cuff as the elbow comes down.
+    const swing=key==='can'?smooth(.55,.70,u)*(1-smooth(.73,.92,u)):0;
+    const upper=-.23+bob-3.16*reach-.29*lift+.52*swing;
+    const wristTurn=-3.10*reach-.34*lift+1.26*swing;
+    const lower=-1+bob+wristTurn;
+    arm.g.rotation.z=carryRoll+.59*reach-.09*lift;
+    // A small shoulder shrug lets the wrist clear the scarf at the top.
+    arm.g.position.y+=.078*reach;
+    const sway=arm.g.rotation.x;
+    arm.g.rotation.x*=1-reach;
     arm.bend(upper,lower,lower+.12);
-    const stick=active==='pole',can=active==='can';
-    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:(active==='rod'||active==='net')?.62+bob:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
+    if(!tool||reach>.94)return;
+    const stick=key==='pole',can=key==='can';
+    const pitch=can?0:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
+    // Transfer the normal carry angle into the moving wrist's frame.
+    // The watering can hangs freely from its loop and keeps its own swing.
+    const follow=swapTime>0&&!can;
+    if(follow){
+      carryFrame.setFromEuler(carryAngles.set(sway,0,carryRoll,'XYZ')).invert();
+      carryFrame.premultiply(wristDelta.setFromEuler(carryAngles.set(wristTurn,0,0)));
+    }
+    strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,-.26-.34*swing,0,
+      stick?-.87:can?0:.36,follow?carryFrame:null);
+    if(swing)tool.rotateZ(-.78*swing*(1-smooth(.66,.75,u)));
   }
   let active=null;
   const distance=([x,z])=>Math.hypot(x-p.x,z-p.z);
@@ -33197,7 +33251,12 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function selectItem(k){
     if(!owned.has(k)||busy||reviewing||talk||chartOpen||preview)return;
+    // A touch can enter and choose a slot between two rendered frames.
+    if(pockets&&!reduced&&!morningOldAttention)pack.target(k);
+    showTool=pockets||showTool;
     closePack();
+    stowed=active;
+    swapTime=!reduced&&!morningOldAttention&&k!=='tent'&&active!=='tent'?.68:0;
     active=k===active&&k!=='tent'?null:k;
     if(k==='tent')beginPlacement();
     else brookSound('basket');
@@ -33497,6 +33556,12 @@ function morningGame(scene,m,blocks,control,bar){
   });
   // The field rehearsal uses the same actions, camera and inventory as play.
   // Never move the player or grant equipment in a journal-backed world.
+  // Save-free menu rehearsal for testing the full wheel on a touch screen.
+  if(days&&query.get('practice')==='1'&&query.get('tools')==='1'){
+    tale.state.step=2;
+    for(const key of pack.tools)if(key!=='tent')owned.add(key);
+    active='rod';
+  }
   let fieldPup;
   const fieldMoves=days&&query.get('practice')==='1'&&query.get('moves')==='1';
   if(fieldMoves){
@@ -33610,9 +33675,9 @@ function morningGame(scene,m,blocks,control,bar){
     plan.speaking=talk?.job.actor;
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
-    if(talk?.job.actor&&!moving)morningConversation(PIP2.refs,talk,dt,.76*sightline);
+    if(talk?.job.actor&&!moving&&(morningOldAttention||talk.pipSpeaking))morningConversation(PIP2.refs,talk,dt,.76*sightline);
     if(recovery&&(moving||busy||talk||preview||reviewing||pockets||chartOpen))recovery=null;
-    carry(t,moving);
+    carry(t,moving,dt);
     if(recovery){
       const b=recovery,u=Math.min(1,(b.time+=dt)/b.duration);
       if(u===1)recovery=null;
@@ -33661,6 +33726,41 @@ function morningGame(scene,m,blocks,control,bar){
       drops:drops.map(d=>({kind:d.kind,pos:d.pos,taken:!!d.taken}))}));
   }
   const camera=morningCamera(p,seaside&&plan.height,plan.film);
+  let focusTime=0,lookX=0,lookY=0,face=.5;
+  const localFace=new T.Vector3();
+  function menuView(dt,aspect){
+    camera(cam,talk,dt,aspect);
+    if(reduced||morningOldAttention||!PIP2.refs?.active)return;
+    const interrupted=busy||talk||reviewing||chartOpen||preview;
+    const presenting=showTool&&swapTime>.08&&!interrupted;
+    focusTime=clamp(focusTime+(pockets?dt/.42:presenting?0:-dt/(interrupted?.18:.36)),0,1);
+    if(!focusTime)return;
+    const w=smooth(0,1,focusTime),follow=1-Math.exp(-dt*13);
+    if(pockets||presenting&&swapTime>.56){
+      const aim=pack.target();
+      lookX+=(aim.x-lookX)*follow;lookY+=(aim.y-lookY)*follow;
+      face+=(aim.face-face)*follow;
+    }else if(presenting){
+      // Follow the reaching hand, then acknowledge the new tool.
+      const dip=Math.sin(Math.PI*smooth(.08,.25,swapTime));
+      lookX+=(-.58-lookX)*follow;
+      lookY+=(.33+.14*dip-lookY)*follow;
+    }
+    // Rotate the rig only. Digging and walking keep the player's heading.
+    const yaw=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)-pip.rotation.y;
+    if(!interrupted){
+      pb.rotation.y=w*Math.atan2(Math.sin(yaw),Math.cos(yaw));
+      const head=PIP2.refs.hg.rotation;
+      head.y+=(lookX-head.y)*w;
+      head.x+=(-.28+lookY-head.x)*w;
+    }
+    // Reframe in camera space so the hat clears the grid on portrait phones.
+    cam.updateMatrixWorld();
+    localFace.set(p.x,p.y+1,p.z).applyMatrix4(cam.matrixWorldInverse);
+    const depth=-localFace.z*.81;
+    cam.translateZ(.19*localFace.z*w);
+    cam.translateY((localFace.y+(2*face-1)*depth*Math.tan(cam.fov*Math.PI/360))*w);
+  }
   return {resumeHere,checkpoint:journal||undefined,get fishingLift(){
       if(!days||active!=='rod'||talk)return 0;
       let nearest=8;
@@ -33669,7 +33769,7 @@ function morningGame(scene,m,blocks,control,bar){
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
     dogTarget:()=>talk?.pup||fieldPup,
     get pupAction(){return !morningPrevious&&(busy?.watch||busy?.id==='receive')?busy:null;},
-    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
+    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):menuView(dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
