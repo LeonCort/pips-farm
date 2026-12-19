@@ -1,30 +1,21 @@
-"""Builds the start page (repo index.html): wooden signs over a dusk backdrop. A title board, a signpost with one plank per pick, a settings token.
-python3 build.py <out.html>"""
+"""Build the illustrated mode picker with the same artwork as the loader."""
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 r = lambda f: open(os.path.join(here, f)).read()
-shop, farm = r('icons.txt').split('\n')[:2]
-FARMJS = farm.replace("'", "\\'")
 head = r('../engine/head.part')
-page = head + '''<title>Pips gård</title>
+page = head + '''<title>Pips värld</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
 html, body { margin: 0; height: 100%; background: #1a2045; }
 ''' + r('../engine/boot/boot.css') + '''
-#boot .plank.bay{background-color:#318876}
-#boot .plank.p4{left:5.8em;top:5.36em;--r:-2deg}
-#boot .stage{font-size:min(100vw / 11.8,100dvh / 9.35)}
-#boot .baySlots{width:min(380px,86vw);max-height:85dvh;box-sizing:border-box;overflow:auto;text-align:center;padding:18px;border:4px solid #553c2c;border-radius:26px;background:#fff3d4;color:#523921;font:700 18px Fredoka,system-ui;box-shadow:0 6px #57391f}
+''' + r('settings.css') + r('picker.css') + '''
+#boot .baySlots{width:min(380px,86vw);max-height:85dvh;box-sizing:border-box;overflow:auto;text-align:center;padding:18px;border:5px solid #fff9e9;border-radius:26px;background:#fff3d4;color:#245b62;font:700 18px Fredoka,system-ui;box-shadow:0 6px #bc8e52}
 #boot .baySlots::backdrop{background:#121c36a8}
 #boot .baySlots h2,#boot .baySlots p{margin:0 0 8px}
 #boot .baySlots div{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:8px 0 18px}
-#boot .baySlots a,#boot .baySlots button{display:block;color:inherit;font:inherit;text-decoration:none;background:#fffdf1;border:2px solid #835834;border-radius:18px;box-shadow:0 4px #a97040;padding:10px;cursor:pointer;touch-action:manipulation}
+#boot .baySlots a,#boot .baySlots button{display:block;color:inherit;font:inherit;text-decoration:none;background:#fffdf1;border:2px solid #e8c995;border-radius:18px;box-shadow:0 4px #a97040;padding:10px;cursor:pointer;touch-action:manipulation}
 #boot .baySlots button{margin:auto;padding:8px 24px}
-#boot .baySlots span{display:block;font:clamp(28px,7vh,54px) system-ui}
-@media(orientation:portrait){
- #boot .stage{font-size:min(100vw / 3.9,100dvh / 7.98)}
- #boot .plank.p4{left:1.2em;top:4.86em}
-}
+#boot .baySlots svg{display:block;width:clamp(36px,7vh,60px);margin:0 auto 6px}
 @media(max-height:500px) and (orientation:landscape){
  #boot .baySlots{width:90vw;max-height:96dvh;padding:10px}
  #boot .baySlots div{grid-template-columns:repeat(4,1fr)}
@@ -32,62 +23,49 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
 </style>
 </head>
 <body>
-<div id="boot" class="isStart"><div class="bBg bNight"></div><div class="bBg bDusk"></div></div>
+<div id="boot" class="isStart"></div>
 <script>
 (function () {
-  var FARM = \'''' + FARMJS + '''\';
+''' + r('modes.js') + '''
   var el = document.getElementById('boot');
   var v = ''; try { v = localStorage.getItem('pipsVer') || ''; } catch (e) {}
   var q = v ? '?v=' + encodeURIComponent(v) : '';
-  var KEY = 'pip-farm-care-v1', has = false;
-  try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); has = !!(sv && sv.v === 1); } catch (e) {}
-  var PLAY = '<span class="go"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 10 L39 24 L17 38 Z" fill="#fff6e4" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/></svg></span>';
-  var TITLE = '<svg viewBox="0 0 760 240" role="img" aria-label="Pips g\u00e5rd"><defs><linearGradient id="bTi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#ffe9b0"/><stop offset="1" stop-color="#f6c76a"/></linearGradient>'
-    + '<path id="bArc" d="M70 200 Q380 40 690 200"/></defs>'
-    + '<g font-family="Fredoka, \\'Trebuchet MS\\', system-ui, sans-serif" font-weight="700" font-size="124" text-anchor="middle" letter-spacing="2">'
-    + '<text fill="#22303c" stroke="#22303c" stroke-width="22" stroke-linejoin="round" transform="translate(0 10)"><textPath href="#bArc" startOffset="50%">Pips g\u00e5rd</textPath></text>'
-    + '<text fill="url(#bTi)" stroke="#22303c" stroke-width="14" stroke-linejoin="round" paint-order="stroke"><textPath href="#bArc" startOffset="50%">Pips g\u00e5rd</textPath></text></g>'
-    + '<g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M380 92 V62" fill="none"/><path d="M380 72 C364 70 356 56 360 46 C372 48 380 58 380 72 Z" fill="#74a857"/><path d="M380 66 C392 60 404 46 400 36 C388 38 380 50 380 66 Z" fill="#8fc46a"/></g>'
-    + '<path d="M694 70 C676 58 676 44 686 42 C690 41 693 44 694 47 C695 44 698 41 702 42 C712 44 712 58 694 70 Z" fill="#e9684a" stroke="#22303c" stroke-width="4" stroke-linejoin="round"/>'
-    + '<g fill="#fff1b8"><path d="M78 70 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M640 18 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/></g></svg>';
+  var KEY='pip-farm-care-v1';
+  function saved(key,fallback){
+    try{return JSON.parse(localStorage.getItem(key)||(fallback&&localStorage.getItem(fallback))||'null');}
+    catch(e){return null;}
+  }
+  function slotDay(i){
+    var save=saved('pip-brook-homestead-v5'+(i?'-'+(i+1):''),!i&&'pip-brook-homestead-v4');
+    return save&&Number.isInteger(save.day)&&save.day>0?save.day:0;
+  }
+  function progress(id){
+    if(id==='bay')return [0,1,2,3].some(slotDay);
+    if(id==='morning')return false;
+    var state=saved({farm:KEY,island:'pip-isle-v2',open:'pip-isle-open',sandbox:'pip-farm-sandbox-v1'}[id]);
+    return !!(state&&state.v===1&&typeof state.coins==='number');
+  }
   var COG = '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#fffaf0" stroke-width="4.5" stroke-linecap="round"><circle cx="24" cy="24" r="7"/><path d="M24 5v6M24 37v6M5 24h6M37 24h6M10.6 10.6l4.2 4.2M33.2 33.2l4.2 4.2M10.6 37.4l4.2-4.2M33.2 14.8l4.2-4.2"/></svg>';
-  var SPROUT = '<svg viewBox="0 0 120 100" aria-hidden="true"><g stroke="#22303c" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M22 84 C30 66 90 66 98 84 Z" fill="#8a6a4e"/><path d="M60 72 V40" fill="none"/><path d="M60 52 C42 50 32 34 36 22 C50 24 60 36 60 52 Z" fill="#74a857"/><path d="M60 44 C74 38 88 22 84 10 C70 12 60 26 60 44 Z" fill="#8fc46a"/></g><g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M96 34 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/><path d="M24 30 l2.5 5.5 l5.5 2.5 l-5.5 2.5 l-2.5 5.5 l-2.5 -5.5 l-5.5 -2.5 l5.5 -2.5 z"/></g></svg>';
-  /* the sandbox: a rainbow over a pig, a cow and a hen, the whole farm there to play with */
-  var RAINBOW = '<svg viewBox="0 0 120 100" aria-hidden="true"><g fill="none" stroke-linecap="round" stroke-width="7"><path d="M14 66 A46 46 0 0 1 106 66" stroke="#e9684a"/><path d="M21 66 A39 39 0 0 1 99 66" stroke="#f2c14a"/><path d="M28 66 A32 32 0 0 1 92 66" stroke="#74a857"/><path d="M35 66 A25 25 0 0 1 85 66" stroke="#5a9fc4"/></g>'
-    + '<g stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'
-    + '<path d="M44 60 L40 50 L50 55 Z M76 60 L80 50 L70 55 Z" fill="#f6b8c8"/><ellipse cx="60" cy="72" rx="20" ry="17" fill="#f6b8c8"/><ellipse cx="60" cy="78" rx="9" ry="6.5" fill="#f19aae"/>'
-    + '<path d="M14 64 L8 58 M30 64 L36 58" /><ellipse cx="22" cy="76" rx="14" ry="13" fill="#fffaf0"/><path d="M14 70 Q18 64 24 68 Q22 74 16 74 Z" fill="#3a2e2a"/><ellipse cx="22" cy="84" rx="9" ry="5.5" fill="#f3c7a6"/>'
-    + '<path d="M95 61 Q98 54 102 60 Q106 55 106 63" fill="#e9684a"/><circle cx="98" cy="76" r="13" fill="#fffaf0"/><path d="M108 75 L117 78 L108 81 Z" fill="#f2c14a"/></g>'
-    + '<g fill="#22303c"><circle cx="53" cy="68" r="2.4"/><circle cx="67" cy="68" r="2.4"/><circle cx="57" cy="78" r="1.8"/><circle cx="63" cy="78" r="1.8"/><circle cx="18" cy="76" r="2.2"/><circle cx="27" cy="76" r="2.2"/><circle cx="101" cy="73" r="2.2"/></g>'
-    + '<g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M60 6 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z"/></g></svg>';
-  /* the open island: islands of every kind (meadow, stone, snow, beach, volcano) round the camp tent, all lit by a big star */
-  var ISLES = '<svg viewBox="0 0 120 100" aria-hidden="true"><ellipse cx="60" cy="62" rx="56" ry="34" fill="#5a9fc4"/><g stroke="#22303c" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">'
-    + '<path d="M38 62 C36 50 52 44 62 46 C76 46 86 52 82 64 C78 74 46 76 38 62 Z" fill="#8fc46a"/>'
-    + '<path d="M10 52 C10 44 24 42 30 46 C34 52 28 58 18 58 C12 58 10 56 10 52 Z" fill="#cfe0f6"/>'
-    + '<path d="M88 44 C88 36 104 34 110 42 C112 50 100 54 94 52 C90 51 88 48 88 44 Z" fill="#a9a79c"/>'
-    + '<path d="M14 76 C14 70 28 68 34 72 C36 78 28 82 20 82 C16 82 14 80 14 76 Z" fill="#f6e7bd"/>'
-    + '<path d="M86 78 C86 72 98 70 104 74 C108 80 100 86 92 85 C88 84 86 82 86 78 Z" fill="#4a403a"/><path d="M92 76 L96 66 L100 76 Z" fill="#e9684a"/>'
-    + '<path d="M50 62 L58 48 L66 62 Z" fill="#e9684a"/><path d="M56 62 L58 56 L60 62 Z" fill="#7a3a2a"/><path d="M98 44 L102 34 L106 44 Z" fill="#fffaf0"/><path d="M18 50 L22 40 L26 50 Z" fill="#74a857"/></g>'
-    + '<g fill="#f2c14a" stroke="#22303c" stroke-width="2.5" stroke-linejoin="round"><path d="M60 4 l4 9 l9 4 l-9 4 l-4 9 l-4 -9 l-9 -4 l9 -4 z"/><path d="M28 18 l2.5 5 l5 2.5 l-5 2.5 l-2.5 5 l-2.5 -5 l-5 -2.5 l5 -2.5 z"/><path d="M92 16 l2.5 5 l5 2.5 l-5 2.5 l-2.5 5 l-2.5 -5 l-5 -2.5 l5 -2.5 z"/></g></svg>';
   var RING = '<svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#e9684a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 999" transform="rotate(-90 50 50)"/></svg>';
-  /* "Fortsätt" goes back to where the main game was last played: the farm or the island (engine/core.js writes pips-last).
-     Sandlåda and Hela ön keep their own saves and buttons, so the real game is always one tap away. */
-  var last = ''; try { last = localStorage.getItem('pips-last') || ''; } catch (e) {}
-  if (last !== 'isle.html') last = 'bondgard.html';
-  if (last === 'isle.html') has = true;
-  var lastQ = last + q, lastPic = last === 'isle.html' ? ISLES : FARM;
   var sub = v ? '&v=' + encodeURIComponent(v) : '';
-  function plank(cls, go, href, label, pic, text, extra) { return '<a class="plank bWood ' + cls + '" data-go="' + go + '" href="' + href + '" aria-label="' + label + '"><span class="disc">' + pic + (extra || '') + '</span><span class="t">' + text + '</span>' + (cls.indexOf('main') >= 0 ? PLAY : '') + '</a>'; }
-  var list = has
-    ? [plank('main', 'go', lastQ, 'Fortsätt spela', lastPic, 'Fortsätt'), ['hold', 'new', 'bondgard.html' + q, 'Nytt spel: håll inne', SPROUT, 'Nytt spel', RING]]
-    : [plank('main', 'new', 'bondgard.html' + q, 'Nytt spel', SPROUT, 'Nytt spel')];
-  /* the sandbox and the whole island have their own saves, so they never touch the main game above */
-  list.push(['', 'go', 'bondgard.html?sandbox=1' + sub, 'Sandlåda: allt är redan köpt', RAINBOW, 'Sandlåda']);
-  list.push(['', 'go', 'isle.html?open=1' + sub, 'Hela ön: alla öar är redan öppna', ISLES, 'Hela ön']);
-  var BAY = '<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="#22303c" stroke-width="5" stroke-linejoin="round"><path fill="#79cdc9" d="M10 73Q25 64 43 73T90 73Q81 92 50 92T10 73Z"/><path fill="#ecb04c" d="M9 68L46 13L69 68Z"/><path fill="#e17149" d="M46 13L67 18L92 65L69 68Z"/><path fill="#66452d" d="M31 68L46 40L54 68Z"/></g></svg>';
-  list.splice(1,0,['bay','bay','#westbay','West Bay · välj spelare',BAY,'West Bay']);
-  var picks = list[0], n = 0;
-  list.slice(1).forEach(function (p) { n++; picks += plank('p' + n + (p[0] ? ' ' + p[0] : ''), p[1], p[2], p[3], p[4], p[5], p[6]); });
+  function quality(){
+    try { var g=localStorage.getItem('pips-gfx'); if(['low','full','ultra'].includes(g))return g; } catch(e){}
+    return 'ultra';
+  }
+  var picks='';
+  function pick(id,url){
+    var resume=progress(id);
+    var m=modes[id];
+    picks+='<a class="pick" data-go="'+id+'" href="'+url+'" style="--ink:#'+m[4]+'">'+
+      '<span class="view">'+modeArt(id)+'</span><strong>'+m[0]+'</strong><small>'+m[1]+'</small>'+
+      (resume?'<b>▶ Fortsätt</b>':'')+'</a>';
+  }
+  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
+  pick('bay','#westbay');
+  pick('island','isle.html'+q);
+  pick('farm','bondgard.html'+q);
+  pick('sandbox','bondgard.html?sandbox=1'+sub);
+  pick('open','isle.html?open=1'+sub);
 
   /* settings: the same cream page as in the game (isle/menu2.js). Everything here is read by the game when it starts:
      pips-gfx, pips-fps, pips-draw, pips-cam. */
@@ -103,28 +81,32 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     + '<div class="m2h">Grafik</div><div class="m2seg" role="group" aria-label="Grafik"><button type="button" data-gfx="low">Lätt</button><button type="button" data-gfx="full">Full</button><button type="button" data-gfx="ultra">Ultra</button></div>'
     + row('fps', I_FPS, 'Bilder per sekund') + row('draw', I_DRAW, 'Hur långt man ser')
     + '<div class="m2h">Spelet</div>' + row('cam', I_CAM, 'Kamera') + row('full', I_FULL, 'Helskärm') + row('upd', I_UPD, 'Sök uppdatering')
-    + '<div class="m2fill"></div><div class="m2ver">Pips gård' + (v ? ' · version ' + v : '') + '</div></div></div>';
+    + '<div class="m2fill"></div><div class="m2ver">Pips värld' + (v && /^[0-9]+$/.test(v) ? ' · version ' + v : '') + '</div></div></div>';
 
-  el.insertAdjacentHTML('beforeend', '<div class="stage"><div class="titleB"><div class="sw"><i class="rope l"></i><i class="rope r"></i><div class="board bWood">' + TITLE + '</div></div></div>'
-    + '<button type="button" class="cog bWood" aria-label="Inställningar"><i class="rope"></i>' + COG + '</button>'
-    + '<nav class="postW"><i class="post"></i>' + picks + '</nav></div>' + panel);
+  var reset=progress('farm')?'<a class="hold" data-go="new" href="bondgard.html'+q+'">'+RING+'Ny bondgård · håll i 2 s</a>':'';
+  el.innerHTML='<main><h1>Pips värld</h1><button type="button" class="gear" aria-label="Inställningar">'+COG+'</button>'+
+    '<nav aria-label="Välj spel">'+picks+'</nav></main>'+panel;
+  el.querySelector('.m2fill').insertAdjacentHTML('beforebegin',reset);
 
   var slots=document.createElement('dialog');
   slots.className='baySlots';
   slots.setAttribute('aria-label','West Bay · välj spelare');
-  slots.innerHTML='<h2>West Bay</h2><p>Välj din plats</p><div></div><button type="button">Tillbaka</button>';
+  slots.innerHTML='<h2>West Bay</h2><p>Välj din plats</p><div></div><button type="button">← Tillbaka</button>';
   el.appendChild(slots);
   function selectPlayer(){
-    var quality=get('pips-gfx');
-    if(['low','full','ultra'].indexOf(quality)<0)quality='ultra';
-    var url='isle.html?mode=westbay&terrain=northwest&brook=1&mill=1&start=home&projection=stable&nolog=1&quality='+quality+sub;
+    var url='isle.html?mode=westbay&terrain=northwest&brook=1&mill=1&start=home&projection=stable&nolog=1&quality='+quality()+sub;
     var grid=slots.querySelector('div');grid.textContent='';
-    ['🌻','🍎','🐚','🍄'].forEach(function(icon,i){
-      var a=document.createElement('a'),save;
-      try{save=JSON.parse(get('pip-brook-homestead-v5'+(i?'-'+(i+1):''))||(!i&&get('pip-brook-homestead-v4'))||'null');}catch(e){}
+    var icons=[
+      '<path d="M24 24V46Q6 46 5 32Q18 32 22 40" fill="#48945c"/><circle cx="24" cy="18" r="13" fill="#99512b" stroke="#f8b827" stroke-width="9" stroke-dasharray="6 2"/>',
+      '<path d="M25 14Q23 3 38 3Q36 15 25 14" fill="#488952"/><path d="M24 16C-3 1 4 46 18 44Q24 42 30 44C44 46 51 1 24 16" fill="#df5342"/><path d="M25 17L21 6" stroke="#844322" stroke-width="4"/>',
+      '<path d="M18 42Q-10 14 12 10Q24-3 36 10Q58 14 30 42Z" fill="#ee9973"/><path d="M24 39V7M20 39L10 12M28 39L38 12" stroke="#ffdab6" stroke-width="4"/>',
+      '<rect x="15" y="20" width="18" height="25" rx="8" fill="#e1b080"/><path d="M2 28Q5 3 24 3T46 28Z" fill="#d94232"/><g fill="#fff5de"><circle cx="15" cy="19" r="4"/><circle cx="26" cy="10" r="4"/><circle cx="34" cy="22" r="4"/></g>'
+    ];
+    icons.forEach(function(icon,i){
+      var a=document.createElement('a'),day=slotDay(i);
       a.href=url+'&slot='+(i+1);
-      var text=save&&Number.isInteger(save.day)?'Dag '+save.day:'Ny start';
-      a.innerHTML='<span>'+icon+'</span>'+text;
+      var text=day?'▶ Dag '+day:'+ Ny start';
+      a.innerHTML=IC(icon)+text;
       a.setAttribute('aria-label',['Solros','Äpple','Snäcka','Svamp'][i]+' · '+text);
       a.onclick=function(e){e.preventDefault();slots.close();go(a);};
       grid.appendChild(a);
@@ -133,17 +115,20 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   }
   slots.querySelector('button').onclick=function(){slots.close();};
   var going = false;
-  /* a pick was pressed: the signpost sinks into the ground, the title is pulled up and the evening turns to night; then the game opens and its signs pop up */
+
   function go(a) {
     if (going) return;
     if(a.dataset.go==='bay'){selectPlayer();return;}
+    if(a.dataset.go==='morning'){
+      var target=new URL(a.href);target.searchParams.set('quality',quality());a.href=target.href;
+    }
     going = true;
-    if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); localStorage.removeItem('pips-last'); } catch (e) {} }
+    if (a.dataset.go === 'new') { try { localStorage.removeItem(KEY); localStorage.removeItem('pips-delivery'); if(localStorage.getItem('pips-last')==='bondgard.html')localStorage.removeItem('pips-last'); } catch (e) {} }
     a.classList.add('press');
-    setTimeout(function () { el.classList.add('leave', 'toNight'); }, 140);
-    setTimeout(function () { location.href = a.href; }, 580);
+    el.classList.add('leave');
+    setTimeout(function () { location.href = a.href; }, matchMedia("(prefers-reduced-motion: reduce)").matches?0:180);
   }
-  el.querySelectorAll('.plank').forEach(function (a) {
+  el.querySelectorAll('.pick,.hold').forEach(function (a) {
     if (!a.classList.contains('hold')) { a.addEventListener('click', function (e) { e.preventDefault(); go(a); }); return; }
     /* starting over wipes the farm, so it needs a 2 second hold while a ring fills */
     var arc = a.querySelector('.ring circle'), L = 2 * Math.PI * 46, t0 = 0, raf = 0;
@@ -174,8 +159,8 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
     R.cam.v.innerHTML = chip(get('pips-cam') === '1' ? 2 : 1);
     R.full.v.innerHTML = tog(isFull());
   }
-  function setOpen(on) { if (going) return; pg.hidden = !on; if (on) draw(); }
-  el.querySelector('.cog').addEventListener('click', function () { setOpen(true); });
+  function setOpen(on) { if (going) return; pg.hidden = !on; el.querySelector('main').inert=on; if (on) {draw();pg.querySelector('[data-k=back]').focus();} else el.querySelector('.gear').focus(); }
+  el.querySelector('.gear').addEventListener('click', function () { setOpen(true); });
   pg.addEventListener('pointerdown', function (e) { if (e.target === pg) setOpen(false); });
   pg.querySelector('[data-k="back"]').addEventListener('click', function () { setOpen(false); });
   gb.forEach(function (b) { b.addEventListener('click', function () { put('pips-gfx', b.dataset.gfx); put('pips-gfx-by', 'hand'); draw(); }); });
@@ -201,10 +186,10 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
       }).catch(function () { up.b.classList.remove('busy'); up.t.textContent = 'Inget nät?'; });
     });
   }
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pg.hidden) setOpen(false); });
 
   /* coming back with the browser's back button shows the page as it was left */
-  window.addEventListener('pageshow', function (e) { if (e.persisted) { going = false; el.classList.remove('toNight', 'leave'); el.querySelectorAll('.press').forEach(function (a) { a.classList.remove('press'); }); } });
+  window.addEventListener('pageshow', function (e) { if(e.persisted)location.reload(); });
 })();
 </script>
 </body>
