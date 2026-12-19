@@ -87,7 +87,7 @@ const C = {
           capabilities: { isWebGL2:true, getMaxAnisotropy: () => 4 },
           domElement: element(),
           getPixelRatio: () => 1,
-          render: (scene,camera) => camera.updateMatrixWorld(),
+          render: (scene,camera) => { camera.updateMatrixWorld(); scene.userData.testCamera=camera; },
         });
       }
     },
@@ -289,7 +289,13 @@ if(plan.days){
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
  assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
- let turns=0;
+ // Measure a standing Pip at the same point in the entrance animation.
+ const pipHeight=()=>{
+   const camera=pip.parent.userData.testCamera;
+   const at=h=>pip.position.clone().add(new T.Vector3(0,h,0)).project(camera).y;
+   return (at(1.54)-at(0))/2;
+ };
+ let homeHeight,turns=0;
  while(y.morning.wallet.day<12){
    const {stage,targets,wallet,market}=y.morning;
    if(stage.id==='work'){
@@ -302,6 +308,7 @@ if(plan.days){
    assert(++turns<200,'loop');
    const office=()=>{
      viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
+     assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
      assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
    };
@@ -332,6 +339,9 @@ if(plan.days){
      const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
      if(wallet.day===1){
        assert.equal(wallet.coins,36);market.sleep();assert.equal(y.visit.phase,'inside');
+       homeHeight=pipHeight();assert(homeHeight>.25&&homeHeight<.35);
+       market.decorate('bed');market.confirm();
+       assert.equal(market.furniture.get('bed').turn,0);
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);

@@ -119,7 +119,10 @@ function campTextiles(){
   return campTextiles.maps={floor,flap,canvas,rug,spot,chart,tarp};
 }
 
-const campWallHeight=4.6;
+// Shared lens and focus distance. A larger room buys floor space, not a smaller Pip.
+const campLens={fov:22,pitch:29,distance:12.8,height:.46};
+const campHome={w:2.24,d:2.32,eave:1.62,peak:2.31};
+const campOffice={w:4.35,d:3.4,eave:2.62,peak:4.2};
 function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
   const maps=campTextiles(),office=key==='host';
   const surface=(geo,map,color)=>{
@@ -130,12 +133,17 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
   surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,dye);
   surface(new T.PlaneGeometry(2*porch.half,porch.length).rotateX(-Math.PI/2)
     .translate(0,.004,d+porch.length/2),maps.flap,dye);
-  // Carry all three panels past the crop, with a shared vertical seam at each corner.
-  const height=campWallHeight;
-  surface(new T.PlaneGeometry(2*w,height).translate(0,height/2,-d),maps.canvas,fabric);
+  // The straight side panels meet a pitched back sewn from a single piece.
+  const {eave,peak}=office?campOffice:campHome;
+  const outline=new T.Shape();
+  outline.moveTo(-w,0);outline.lineTo(w,0);outline.lineTo(w,eave);
+  outline.lineTo(0,peak);outline.lineTo(-w,eave);
+  const wall=new T.ShapeGeometry(outline),uv=wall.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/(w*2),uv.getY(i)/peak);
+  surface(wall.translate(0,0,-d),maps.canvas,fabric);
   for(const s of [-1,1]){
-    const side=new T.PlaneGeometry(d*2,height).rotateY(-s*Math.PI/2);
-    surface(side.translate(s*w,height/2,0),maps.canvas,fabric);
+    const side=new T.PlaneGeometry(d*2,eave).rotateY(-s*Math.PI/2);
+    surface(side.translate(s*w,eave/2,0),maps.canvas,fabric);
   }
   if(!office){
     // Dye the centre while leaving the woven border in its natural colours.
@@ -180,6 +188,7 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     shade.count=0;
     lamp?.update();
     for(const o of obstacles){
+      if(o.portable){contact(o.x,o.z,.88,.84);continue;}
       contact(o.x,o.z,o.a*3.35,o.b*3.35);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
       if(o.key==='bed')for(const s of [-1,1])for(const t of [-1,1]){
@@ -312,10 +321,10 @@ function campWorkshop(add,oval,limb,obstacle){
 // Portable canvas shelters. Furnishings use floor coordinates, independent
 // of the size and position of the pitched shell on the island.
 function campCanvas(craft,key){
-  const office=key==='host',w=office?4.35:3.26,d=office?3.4:2.86;
+  const office=key==='host',{w,d,eave,peak}=office?campOffice:campHome;
   const porch={half:1.04,length:1.48,exit:.87};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
-  const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(22,1,.1,65);
+  const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
   scene.add(office?new T.HemisphereLight(0xffffff,0xe2e6ee,.87):new T.HemisphereLight(0xffe6ce,0xed9474,.51));
   const sun=new T.DirectionalLight(office?0xffffff:0xffe0c3,office?.48:.23);
@@ -324,13 +333,16 @@ function campCanvas(craft,key){
   const resident=office?[-.71,-1.38]:[0,-1.43];
   let lamp=null;
   if(!office){
-    lamp={x:-2.52,z:-.05,mesh:craft((add,oval)=>{
+    lamp={x:-1.73,z:.52,mesh:craft((add,oval)=>{
       const {disk,lantern}=houseKit(add,oval);
-      disk(0,.1,0,.225,.171,'#876036','brass',.276);
       lantern(0,.52,0,1.96,false);
       disk(0,.83,0,.147,.13,'#b67a37','brass',.36);
       disk(0,.89,0,.112,.12,'#654830','metal');
     })};
+    // Solid matte enamel under the light, clear of the lower metal rim.
+    const foot=new T.Mesh(new T.CylinderGeometry(.225,.276,.198,32),
+      islandTint('ceramic',{color:0x815230}));
+    foot.material.roughness=1;foot.position.y=.099;lamp.mesh.add(foot);
     // A frosted diffuser avoids reflecting its own point light.
     const glass=new T.Mesh(new T.CylinderGeometry(.201,.201,.51,32),
       new T.MeshBasicMaterial({color:0xffe6a3}));
@@ -363,41 +375,42 @@ function campCanvas(craft,key){
       obstacle(...resident,.38,.38,0,1);
     }else{
       for(const s of [-1,1]){
-        for(const z of [-d+.025,d])limb(v(s*(w-.025),0,z),v(s*(w-.025),campWallHeight,z),.034,.034,'#74462e','leather');
+        for(const z of [-d+.025,d])limb(v(s*(w-.025),0,z),v(s*(w-.025),eave,z),.034,.034,'#74462e','leather');
+        limb(v(s*w,eave,-d),v(0,peak,-d),.032,.032,'#74462e','leather');
+        limb(v(s*w,eave,-d),v(s*w,eave,d),.03,.03,'#865739','leather');
       }
       if(key!=='pip'){
-        b(1.94,.39,-1.92,1.28,.78,.85,'#986342','wood',.11);
-        b(1.94,.78,-1.92,1.33,.102,.91,'#ce884f');
-        bunch(1.92,.86,-1.92,4,.12);obstacle(1.94,-1.92,.65,.45);
+        b(1.34,.39,-1.7,1.28,.78,.85,'#986342','wood',.11);
+        b(1.34,.78,-1.7,1.33,.102,.91,'#ce884f');
+        bunch(1.34,.86,-1.7,4,.12);obstacle(1.34,-1.7,.65,.45);
       }
     }
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
   const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch);
-  let pan=0,depth=0;
+  const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
+  const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
+  const travel=d-campHome.d;
+  let pan=0,depth=travel;
   function draw(dt,edit){
     lightRoom();
-    // Low interior view. Reserve the bottom of the frame for the walk-out.
-    // Narrow views track Pip or the object currently being placed.
-    const a=innerWidth/innerHeight,pitch=(office?31:29)*Math.PI/180;
-    const up=Math.sin(pitch),back=Math.cos(pitch);
-    const h=office?.1:.06,f=Math.tan(camera.fov*Math.PI/360);
-    // Follow the rear half of the room so ears stay clear of the upper edge.
-    const focusZ=edit?.z??pip.position.z;
-    const follow=Math.max(0,-focusZ)*.23-.35*smooth(d-.8,d+.6,focusZ);
-    depth+=(follow-depth)*(1-Math.exp(-dt*8));
-    const near=back*d-up*h;
-    const r=Math.max(near+(back*h+up*d)/(f*.77),near+(w+.1)/(f*Math.max(a,office?1.64:1.52)));
-    const edge=Math.max(0,w+.09-(r-near-back*depth)*a*f);
-    const aim=clamp((edit?.x??pip.position.x)*1.13,-edge,edge);
-    pan+=(aim-pan)*(1-Math.exp(-dt*9));
-    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back-depth);camera.lookAt(pan,h,-depth);
+    // Pan only into the floor space beyond the starter room. On narrow
+    // displays allow extra lateral travel to keep the far corners accessible.
+    const a=innerWidth/innerHeight;
+    const halfView=(r-back*campHome.d+up*h)*a*f;
+    const edge=Math.max(.045,w-halfView+.08);
+    const x=edit?.x??pip.position.x,z=edit?.z??pip.position.z;
+    const focusX=clamp(x*edge/Math.max(.5,w-.5),-edge,edge);
+    const focusZ=clamp(z*.56,-travel-.08,travel+.08);
+    pan=clamp(pan+(focusX-pan)*(1-Math.exp(-dt*9)),-edge,edge);
+    depth+=(focusZ-depth)*(1-Math.exp(-dt*8));
+    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;renderer.render(scene,camera);
   }
-  return {scene,camera,draw,w,d,porch,obstacles,resident};
+  return {scene,camera,draw,resetView(){pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key){

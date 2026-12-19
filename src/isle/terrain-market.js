@@ -81,11 +81,15 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     dialog.ok=()=>buttons[index].click();
     highlight();
   }
-  function resize(o){
-    o.mesh.rotation.y=o.turn*Math.PI/2;
-    o.mesh.position.set(o.x,0,o.z);
+  function resize(o,constrain=false){
     const long=o.key==='bed';
     o.a=long?(o.turn%2?1.06:.59):.36;o.b=long?(o.turn%2?.59:1.06):.36;
+    if(constrain){
+      const limitX=room.w-o.a-.22,limitZ=room.d-o.b-.09;
+      o.x=clamp(o.x,-limitX,limitX);o.z=clamp(o.z,-limitZ,limitZ);
+    }
+    o.mesh.rotation.y=o.turn*Math.PI/2;
+    o.mesh.position.set(o.x,0,o.z);
   }
   const overlap=(x,z,a,b,o)=>Math.abs(x-o.x)<a+o.a&&Math.abs(z-o.z)<b+o.b;
   function valid(o){
@@ -98,7 +102,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     close();keys.clear();pointer=target=null;
     const old=furniture.get(k);
     if(old){room.obstacles.splice(room.obstacles.indexOf(old),1);old.mesh.visible=false;}
-    edit={key:k,x:old?.x??-1.75,z:old?.z??-1.25,turn:old?.turn||0,mesh:campFurnishing(craft,k)};
+    edit={key:k,x:old?.x??(k==='bed'?-.875:-1.5),z:old?.z??-1.125,turn:old?.turn||0,mesh:campFurnishing(craft,k)};
     room.scene.add(edit.mesh);
     for(const o of edit.mesh.children)if(o.material){
       o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.72;
@@ -106,8 +110,9 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     adjust();
   }
   function adjust(dx=0,dz=0,spin=0){
-    edit.x=clamp(edit.x+dx,-3,3);edit.z=clamp(edit.z+dz,-2.5,2.5);
-    edit.turn=(edit.turn+spin)%4;resize(edit);last='';
+    edit.turn=(edit.turn+spin)%4;
+    edit.x+=dx;edit.z+=dz;
+    resize(edit,true);last='';
   }
   function confirm(cancel=false){
     if(!edit||!cancel&&!valid(edit))return;
@@ -161,7 +166,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   function tour(owner){
     enter({owner,pos:[pos.x,pos.z],tour:true});
     if(owner==='pip'){
-      const bed=visit.sample={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.75,z:-1.25,turn:1};
+      const bed=visit.sample={key:'bed',mesh:campFurnishing(craft,'bed'),x:-.875,z:-1.125,turn:1};
       resize(bed);room.scene.add(bed.mesh);room.obstacles.push(bed);
     }
   }
@@ -174,13 +179,13 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
       room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
-        room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.85,z:-1.34,turn:0};
+        room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.38,z:-1.125,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
       }
     }
     visit={owner,tour:n.tour,phase:'inside',time:0,parent:pip.parent,out:pos.clone(),x:n.pos[0],z:n.pos[1],entry:true};
     for(const tool of Object.values(gear))tool.visible=false;
-    room.scene.add(pip);pos.set(0,.04,room.d+room.porch.exit);pip.rotation.set(0,Math.PI,0);
+    room.resetView();room.scene.add(pip);pos.set(0,.04,room.d+room.porch.exit);pip.rotation.set(0,Math.PI,0);
     panel.hidden=false;hud.hidden=bar.hidden=true;close();options();
   }
   function leave(){
