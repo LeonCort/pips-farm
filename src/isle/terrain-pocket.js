@@ -27,11 +27,26 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   panel.innerHTML='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
   const grid=document.createElement('div');grid.className='pocketGrid';panel.appendChild(grid);
   const exit=button('Stäng ryggsäcken','✕','pocketClose',close);panel.appendChild(exit);
-  let cursor=0,ring=[];
+  let cursor=0,ring=[],dirty=true,width,height;
+  const aim={x:0,y:0,face:.5};
+  // Measure only on selection or resize, after layout has packed sparse slots.
+  panel.onanimationend=()=>{dirty=true;};
+  function target(key){
+    if(key)point(keys.indexOf(key));
+    if(shade.hidden)return aim;
+    if(!dirty&&width===innerWidth&&height===innerHeight)return aim;
+    dirty=false;width=innerWidth;height=innerHeight;
+    const rect=panel.getBoundingClientRect(),slot=cells[cursor].getBoundingClientRect();
+    aim.face=ring.length?(rect.top+rect.height*.44)/height:Math.min(.78,rect.bottom/height+.145);
+    const dx=slot.left+slot.width/2-width/2,dy=slot.top+slot.height/2-height*aim.face;
+    const span=Math.max(100,Math.hypot(dx,dy));
+    aim.x=ring.length?.69*dx/span:.72*Math.tanh(dx/115);aim.y=.49*dy/span;
+    return aim;
+  }
   const cells=[];
   function point(i){
     cells[cursor].classList.remove('pocketCursor');
-    cursor=i;cells[i].classList.add('pocketCursor');
+    dirty=true;cursor=i;cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
   const slots=Array.from({length:days?18:12},(_,i)=>{
@@ -99,7 +114,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     point(start>=0&&owned.has(keys[start])?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
     if(fresh)(slots[cursor]?.hidden?exit:slots[cursor]).focus?.({preventScroll:true});
   }
-  return {tools,icons,names,slots,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  return {tools,icons,names,slots,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.

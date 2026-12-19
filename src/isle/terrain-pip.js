@@ -302,8 +302,8 @@ function morningPickupPhase(u){
   return u<.45?u/.75:.6+.4*(u-.45)/.55;
 }
 
-// One response per sentence. The other actor owns the spoken line, so Pip
-// waits for punctuation before opening his mouth and turning a palm up.
+// Keep the spoken reply for the studio and future lines spoken by Pip.
+const morningOldAttention=typeof location!=='undefined'&&new URLSearchParams(location.search).get('attention')==='previous';
 function morningReply(r,u,side,look=0){
   if(!r?.campStride||reduced||morningPrevious)return;
   const beat=Math.sin(Math.PI*u),open=smooth(.08,.32,u)*(1-smooth(.61,.94,u));
@@ -331,7 +331,13 @@ function morningConversation(r,card,dt,look){
   }
   if(card.response==null)return;
   card.response=Math.min(1,card.response+dt/.82);
-  morningReply(r,card.response,card.heard%2?1:-1,look);
+  if(morningOldAttention||card.pipSpeaking)morningReply(r,card.response,card.heard%2?1:-1,look);
+  else{
+    // Outdoors morningListener already nods. Indoors the room owns the pose.
+    const dip=Math.sin(Math.PI*Math.min(1,card.response*1.52))**2;
+    r.hg.rotation.x+=.22*dip;
+    r.hg.position.y-=.014*dip;
+  }
   if(card.response===1)card.response=null;
 }
 
