@@ -185,10 +185,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     mat.makeScale(a,1,b).setPosition(x,.042,z);
     shade.setMatrixAt(shade.count++,mat);
   }
-  return ()=>{
+  return guest=>{
     shade.count=0;
     lamp?.update();
     for(const o of obstacles){
+      if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
@@ -197,7 +198,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
         contact(o.x+s*(o.turn%2?.76:.5),o.z+t*(o.turn%2?.5:.76),.49,.32);
       }
     }
-    if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
+    if(guest){
+      const {x,z}=guest.position;
+      contact(x,z,office?1.64:1.35,1.02);
+      contact(x,z,.85,.46);
+    }else if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
     if(pip.position.y<.3){
       contact(pip.position.x,pip.position.z,1.31,.91);
       contact(pip.position.x,pip.position.z,.76,.42);
@@ -442,9 +447,9 @@ function campCanvas(craft,key){
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
-  let pan=0,depth=travel;
-  function draw(dt,edit,atBench=false){
-    lightRoom();
+  let pan=0,depth=travel,orbit=0;
+  const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
+  function draw(dt,edit,talking,guest,benchTime=-1){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
     const a=innerWidth/innerHeight;
@@ -456,19 +461,54 @@ function campCanvas(craft,key){
     pan=clamp(pan+(focusX-pan)*(1-Math.exp(-dt*9)),-edge,edge);
     depth+=(focusZ-depth)*(1-Math.exp(-dt*8));
     camera.aspect=a;camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
-    // Cut to the working side of the mallet while the room veil is down.
-    if(atBench){
-      camera.fov=Math.max(36,2*Math.atan(.253/a)*180/Math.PI);
-      camera.position.copy(pip.position);
-      camera.position.x+=1.52;camera.position.y+=2.68;camera.position.z-=1.60;
-      camera.lookAt(x+.23,1.22,z-.19);
-    }else camera.fov=campLens.fov;
+    // Orbit into a two-shot as outdoors. Stage the pair on the clear rug
+    // for this render only, so talking from a corner never moves the player.
+    const yaw=pip.rotation.y,gYaw=guest?.rotation.y;
+    orbit=reduced?+talking:clamp(orbit+(talking?dt/.58:-dt/.38),0,1);
+    const t=smooth(0,1,orbit);
+    if(!gfxLow)sun.position.set(1+t,7-3*t,3+t);
+    if(orbit&&guest){
+      const angle=office?-.54:-.19,span=office?.88:.76;
+      const dx=span*Math.cos(angle),dz=-span*Math.sin(angle);
+      const cx=office?0:.24,cz=office?-.45:.42;
+      const pose=smooth(0,.84,orbit);
+      pip.position.set(x+(cx+dx-x)*pose,pip.position.y,z+(cz+dz-z)*pose);
+      guest.position.x=resident[0]+(cx-dx-resident[0])*pose;
+      guest.position.z=resident[1]+(cz-dz-resident[1])*pose;
+      pip.rotation.y=turnTo(yaw,angle-1.10,pose);
+      guest.rotation.y=turnTo(gYaw,angle+1.10,pose);
+      const from=Math.atan2(pan-cx,r*back+depth-cz);
+      const turn=from+(angle-from)*t,dist=Math.max(2.83,(2*span+1.48)/a)/(2*f);
+      const radius=Math.hypot(pan-cx,r*back+depth-cz)*(1-t)+dist*t;
+      // See more of the floor in portrait, keeping the eyes above the card.
+      const narrow=1-smooth(.6,1.2,a);
+      camera.position.set(cx+Math.sin(turn)*radius,(h+r*up)*(1-t)+(1.34+dist*(.09+.18*narrow))*t,cz+Math.cos(turn)*radius);
+      camera.lookAt(pan+(cx-pan)*t,h+(.40+.23*narrow-h)*t,depth+(cz-depth)*t);
+      camera.near=Math.max(.1,(radius-1.63)*smooth(.12,.72,orbit));
+    }else camera.near=.1;
+    camera.fov=campLens.fov;
+    if(benchTime>=0){
+      // Stay on the mallet side, opening up for the overhead prize.
+      const turn=smooth(0,1.73,benchTime),pop=smooth(1.72,2.79,benchTime);
+      const angle=2.42+.46*turn-2.41*pop,radius=2.48-.34*turn+2.05*pop;
+      camera.position.set(x+Math.sin(angle)*radius,3.27-.32*turn+.22*pop,z+Math.cos(angle)*radius);
+      camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
+      camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
+    }
     camera.updateProjectionMatrix();
+    lightRoom(orbit?guest:null);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
-    CURVE.u.strength.value=0;renderer.render(scene,camera);
+    CURVE.u.strength.value=0;
+    try{renderer.render(scene,camera);}
+    finally{
+      if(orbit&&guest){
+        pip.position.set(x,pip.position.y,z);pip.rotation.y=yaw;
+        guest.position.x=resident[0];guest.position.z=resident[1];guest.rotation.y=gYaw;
+      }
+    }
   }
-  return {scene,camera,draw,resetView(){pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,camera,draw,resetView(){orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){

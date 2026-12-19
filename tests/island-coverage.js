@@ -435,14 +435,15 @@ if(plan.days){
        assert(pip.getObjectByName('Workshop action').visible);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        y.roomKey('e',true);market.craftTool(stage.tool);wait(36);
-       assert.equal(bag.wood,paid);assert(!pip.getObjectByName('Workshop action').visible);
+       assert.equal(bag.wood,paid);assert(!market.dialog,'show the tool before the card');
      }
-     market.dialog.ok();
      if(stage.kind!=='shop'){
        wait(18);
        assert(pip.children.some(o=>o.visible&&o.userData.item===stage.tool&&o.position.y>2),'raise crafted '+stage.tool);
        assert(limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
+       wait(20);assert(!pip.getObjectByName('Workshop action').visible);
      }
+     market.dialog.ok();assert(!market.visit.reward,'no duplicate celebration');
      exitRoom();
      assert(!pip.children.some(o=>o.visible&&o.name==='Raised gift'));
    }else{

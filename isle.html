@@ -865,7 +865,7 @@ body.terrainLab.pipStudio > .pipDeck,body.terrainLab > .pipDeck.fieldMoves {disp
   .brookUI.morning.seaside button.dialogue.story{padding-block:15px 8px}
   .brookUI.morning.seaside .answers{padding:5px 15px}
 }
-.tentRoom.seaside .islandNotice .tentStrip{background:#fff7d9;justify-self:center;padding:8px 22px;border-radius:38px}
+.tentRoom.seaside .islandNotice .tentStrip{color:#153953;background:#fff7d9;justify-self:center;padding:8px 22px;border-radius:38px}
 .tentRoom.seaside .islandNotice .tentStrip svg{width:clamp(38px,7vh,65px)}
 .seaside .dialogue.story .line strong{font:inherit;color:#087766}
 @media(max-width:440px){
@@ -879,6 +879,22 @@ body.terrainLab.pipStudio > .pipDeck,body.terrainLab > .pipDeck.fieldMoves {disp
 body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inset-bottom)) auto;transform:translateX(50%);padding:5px;border-radius:16px;width:min(360px,92vw)}
 .fieldMoves nav{grid-template-columns:repeat(3,1fr)}
 .brookUI.movePractice .dayLead{display:none!important}
+
+/* Only the illustrated discs catch taps. A drag across them stays on the floor. */
+.tentRoom.pinnedRoom>div.pins:last-child{inset:0;display:block;padding:0;pointer-events:none}
+.tentRoom.pinnedRoom>div.pins:last-child[hidden]{display:none}
+.tentRoom.pinnedRoom>div.pins:last-child button{position:absolute;left:0;top:0;width:clamp(46px,7.8vh,64px);height:clamp(46px,7.8vh,64px);min-width:0;margin:0;padding:0;border-radius:50%;animation:none}
+.tentRoom.pinnedRoom>div.pins:last-child button svg{width:68%;height:68%;pointer-events:none}
+.tentRoom.pinnedRoom>div.pins:last-child button[aria-keyshortcuts]{left:auto;top:auto;bottom:max(14px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right))}
+.tentRoom.pinnedRoom .pins [aria-keyshortcuts]:before{display:none}
+.tentRoom.pinnedRoom>div.pins:last-child button[data-mail]{left:14px;top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
+.tentRoom.pinnedRoom .tentHint{top:auto;bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100vw - 184px);pointer-events:none}
+.tentRoom .pinWord{white-space:nowrap}
+.tentRoom .pinWord svg{vertical-align:-.34em;padding:.1em;background:#ffe69d;border-radius:50%;width:1.25em;height:1.25em}
+.tentRoom .pins button:is([data-edge=left],[data-edge=right]):after{content:'';position:absolute;top:50%;width:0;height:0;border:12px solid transparent;transform:translateY(-50%);filter:drop-shadow(0 1px 1px #fff);pointer-events:none}
+.tentRoom .pins button[data-edge=left]:after{right:100%;border-right:14px solid #157c73}
+.tentRoom .pins button[data-edge=right]:after{left:100%;border-left:14px solid #157c73}
+.tentRoom .pins button[data-edge=here]:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:9px solid transparent;border-top:11px solid #fffdf0;filter:drop-shadow(0 2px 1px #58331f55);pointer-events:none}
 </style>
 </head>
 <body>
@@ -1260,7 +1276,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219180649">
+<meta name="app-ver" content="20261219184112">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -26703,7 +26719,7 @@ function morningAwards(gear,arm,craft){
   const models=new Map();
   let shown=null;
   function hide(){if(shown)shown.visible=false;shown=null;}
-  function show(item,raise){
+  function show(item,raise,reveal=null,progress=0){
     if(!arm)return;
     const key=item==='goldRod'?'rod':item;
     if(!models.has(key)){
@@ -26720,10 +26736,11 @@ function morningAwards(gear,arm,craft){
       model.position.sub(box.getCenter(new T.Vector3()));
       const group=new T.Group();
       group.name='Raised gift';group.userData.item=key;
-      group.scale.setScalar(Math.min(1.35,1.3/box.getSize(new T.Vector3()).length()));
+      group.userData.size=Math.min(1.35,1.3/box.getSize(new T.Vector3()).length());
       group.add(model);pip.add(group);models.set(key,group);
     }
     shown=models.get(key);shown.visible=true;
+    shown.scale.setScalar(shown.userData.size*(reveal??1));
     const p=shown.position,hand=arm.chain?.[2]||arm.g;
     if(!reduced){
       arm.g.rotation.z-=.34*(1-raise);
@@ -26734,6 +26751,14 @@ function morningAwards(gear,arm,craft){
     p.x*=1-raise;
     p.y+=(2.24-p.y)*raise;
     p.z=Math.max(.51,p.z)*(1-raise)+.24*raise+.48*Math.sin(Math.PI*raise);
+    // Give the prize the same rise and landing as Pip's mittens.
+    shown.rotation.z=0;
+    if(reveal!==null){
+      const jump=Math.sin(Math.PI*smooth(.22,.58,progress));
+      const settle=smooth(.45,.61,progress)*(1-smooth(.61,.74,progress));
+      p.x+=.145*raise;p.y+=.13*jump-.08*settle-.015;p.z-=.16*raise;
+      shown.rotation.z=.12+.12*jump-.07*settle;
+    }
     shown.rotation.y=-.24*raise;
   }
   return {hide,show};
@@ -28343,7 +28368,7 @@ function morningEat(r,arm,apple,u,seated=false){
 
 // Both tools start with a wooden handle. Set the brass collar with two
 // light taps, hold the wind-up, then drive it home with a third knock.
-const morningCraftTime=2.16,morningKnocks=[.23,.42,.76];
+const morningPrizeTime=1.87,morningCraftTime=2.16,morningKnocks=[.23,.42,.76];
 function morningBench(craft,studio){
   const rig=new T.Group(),arm=limbs.find(l=>l.arm&&l.g.position.x<0);
   rig.name='Workshop action';rig.visible=false;pip.add(rig);
@@ -28356,17 +28381,19 @@ function morningBench(craft,studio){
       b(0,.92,.79,1.66,.18,.91,'#d69959');
       for(const x of [-.68,.68])for(const z of [.48,1.1])b(x,.41,z,.13,.84,.13,'#85482a');
     }
+  });
+  const handle=craft(add=>{
     add(cyl(.049,.049,.89,12).rotateZ(Math.PI/2).translate(-.055,1.06,.525),'#ad673a','wood');
     add(cyl(.063,.063,.14,12).rotateZ(Math.PI/2).translate(-.32,1.06,.525),'#edaf42','brass');
   });
-  piece.position.y=-.31;
+  piece.position.y=handle.position.y=-.31;
   const hammer=craft(add=>{
     add(cyl(.032,.039,.49,10).rotateX(.79).translate(0,.117,.117),'#99512c','wood');
     const b=campJoinery(add,'wood');
     b(0,.30,.30,.19,.24,.18,'#945130');
     for(const y of [.191,.409])b(0,y,.30,.2,.043,.19,'#ffb949','brass',.012);
   });
-  hammer.name='Bench mallet';rig.add(piece,hammer);
+  hammer.name='Bench mallet';rig.add(piece,handle,hammer);
   const palm=new T.Vector3();
   function grip(l,x,y,z){
     palm.set(x,y,z).sub(pb.position).divide(pb.scale);
@@ -28390,7 +28417,36 @@ function morningBench(craft,studio){
     hammer.rotation.x=-.62*high;
     r.expression(hit>.7?1:grin>.45?3:2);
   }
-  return {rig,pose};
+  const prize={yaw:0},offset=new T.Vector3(),up=new T.Vector3(0,1,0);
+  const shade=studio?null:new T.Mesh(new T.PlaneGeometry(1.09,.73).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:campTextiles().spot,color:0x263e48,transparent:true,opacity:.37,depthWrite:false}));
+  if(shade)rig.add(shade);
+  function play(r,t,awards,item,yaw){
+    const working=t<morningCraftTime;
+    hammer.visible=handle.visible=working;
+    pip.rotation.y=yaw;rig.rotation.y=0;rig.position.set(0,0,0);
+    if(shade)shade.visible=!working;
+    if(working){pose(r,t/morningCraftTime);return;}
+    // Turn Pip toward the player but leave the bench and step planted.
+    prize.yaw=yaw;r.expression(0);
+    const progress=(t-morningCraftTime)/morningPrizeTime;
+    const raise=landingPose(prize,progress);
+    rig.rotation.y=yaw-pip.rotation.y;
+    if(!studio){
+      // Hop down onto the rug during the turn. Counter the motion on the
+      // fixture so the step stays fixed as Pip leaves it.
+      const hop=smooth(0,.255,progress);
+      offset.set(-.65*hop,.27*Math.sin(Math.PI*hop)-.31*hop,1.24*hop);
+      pip.position.add(offset);
+      rig.position.copy(offset).negate().applyAxisAngle(up,-pip.rotation.y);
+      shade.position.copy(offset).applyAxisAngle(up,-yaw);shade.position.y=-.328;
+      shade.material.opacity=.19*hop;
+    }
+    const reveal=smooth(.294,.39,progress)*(1-smooth(.81,.925,progress));
+    if(reveal>0)awards.show(item,raise,reveal,progress);
+    else awards.hide();
+  }
+  return {rig,play};
 }
 // Leon's First Morning character review. Drag to turn the four rigs, tap to isolate one.
 function campModelPath(query,name){
@@ -28493,7 +28549,7 @@ async function morningStudio(query){
     ['dig','Gräv',1.55,'shovel'],['seed','Så frön',1.75],['grow','Vattna',1.42,'can'],
     ['fish','Fiska',3.26,'rod'],['bug','Fånga fjäril',1.19,'net'],['tree','Hugg ved',2.35,'axe'],
     ['rock','Hacka sten',1.95,'pick'],['dinner','Ät middag',5.6],['picnic','Ät sittande',5.6],['cheer','Originalgest',5.6],
-    ['craft','Tillverka',morningCraftTime],['talk','Prata',2.4],['sleep','Gå och lägg dig',morningBedTime+1.3]
+    ['craft','Tillverka',morningCraftTime+morningPrizeTime],['talk','Prata',2.4],['sleep','Gå och lägg dig',morningBedTime+1.3]
   ];
   const panel=document.createElement('section');
   panel.className='pipDeck';
@@ -28555,7 +28611,12 @@ async function morningStudio(query){
     strideRun(r,0,id==='run',0,0,false);
     meal.rotation.z=0;
     bench.rig.visible=id==='craft';
-    if(bench.rig.visible){pip.position.y+=.31;bench.pose(r,u);}
+    if(bench.rig.visible){
+      const t=u*(morningCraftTime+morningPrizeTime);
+      pip.position.y+=.31;
+      if(!reduced)stage.rotation.y+=.54*smooth(0,1.73,t)-.43*smooth(1.72,2.79,t);
+      bench.play(r,t,awards,'net',0);
+    }
     else if(sleep){
       const t=u*(morningBedTime+1.3),wake=t>morningBedTime;
       const beat=wake?morningBedTime*(1-(t-morningBedTime)/1.3):t;
@@ -28619,6 +28680,8 @@ async function morningStudio(query){
     last=now;
     const [id,,duration,key]=clips[index],phase=elapsed>duration?elapsed%duration/duration:elapsed/duration;
     seek.value=Math.round(phase*1000);
+    const zoom=id==='craft'?.84:1;
+    if(lens.zoom!==zoom){lens.zoom=zoom;lens.updateProjectionMatrix();}
     pose(id,phase,gear[key]);
     renderer.render(studio,lens);
     requestAnimationFrame(draw);
@@ -28981,6 +29044,8 @@ function islandDayArt(art,names){
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
   Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'});
   Object.assign(art,{
+    bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
+    lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
     kiosk:'<path d="M9 49V16L17 5H42L48 17V49Z" fill="#489584"/><rect x="14" y="12" width="29" height="19" rx="4" fill="#324c54"/><path d="M18 16L38 27" stroke="#739ea8" stroke-width="3"/><path d="M14 37H43" stroke="#eee6c2" stroke-width="5"/><path d="M20 44H36"/>',
     chest:'<rect x="5" y="14" width="46" height="33" rx="6" fill="#689987"/><rect x="5" y="10" width="46" height="13" rx="5" fill="#ffbe54"/><path d="M15 10V47M41 10V47" stroke-width="5"/><rect x="24" y="20" width="8" height="10" rx="2" fill="#ffe18b"/>',
     toolRing:'<circle cx="28" cy="28" r="20" stroke="#358c80" stroke-width="6"/><g fill="#ffca59"><circle cx="28" cy="8" r="6"/><circle cx="28" cy="48" r="6"/><circle cx="8" cy="28" r="6"/><circle cx="48" cy="28" r="6"/></g><path d="M22 28L27 33L35 23" stroke-width="4"/>',
@@ -29155,7 +29220,19 @@ function storyCard(button,card,art){
     button.className='dialogue story'+(last&&lines.length>1?' ask':'');
     button.setAttribute('aria-label',card.speaker+'. '+outdoorPlain(text)+(last&&pay?' '+pay+' mynt.':'')+(last&&claim?' '+claim+'.':' Fortsätt.'));
     // Split keeps the token names at the odd places.
-    const html=text.split(/\[([a-z]+)\]/).map((part,i)=>i%2?'<i class="token">'+(art(part)||'')+'</i>':ink(part)).join('');
+    // Keep the spoken Swedish intact while pairing place names with the
+    // same pictures that open them in the workshop.
+    const places={bänken:'bench',arbetsbänken:'bench',verktygsbänken:'bench',öboden:'kiosk','dina fynd':'lens','allt du hittar':'lens'};
+    const previous=new URLSearchParams(location.search).get('room')==='previous';
+    function illustrated(copy){
+      if(previous)return ink(copy);
+      return copy.split(/(\b(?:bänken|arbetsbänken|verktygsbänken)\b|Öboden|Dina fynd|allt du hittar)/gi).map((part,i)=>{
+        if(!(i%2))return ink(part);
+        const first=part.split(' ')[0],picture=art(places[part.toLowerCase()]);
+        return '<span style="white-space:nowrap"><i class="token">'+picture+'</i> '+ink(first)+'</span>'+ink(part.slice(first.length));
+      }).join('');
+    }
+    const html=text.split(/\[([a-z]+)\]/).map((part,i)=>i%2?'<i class="token">'+(art(part)||'')+'</i>':illustrated(part)).join('');
     button.innerHTML='<span class="speaker">'+card.speaker+'</span><span class="storyRow"><span class="face'+(joke&&!page?' joke-'+joke:'')+'">'+(art(actor)||'')+'</span>'+
       '<span class="line">'+html+'</span></span><span class="storyEnd"><span class="storyPictures">'+(last?outdoorScene([...scene,...extra],art):'')+'</span>'+
       '<span class="tick'+(last&&claim?' deal':'')+'">'+(last&&claim?claim:'')+(last?outdoorTick:outdoorGo)+'</span></span>';
@@ -30139,10 +30216,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     mat.makeScale(a,1,b).setPosition(x,.042,z);
     shade.setMatrixAt(shade.count++,mat);
   }
-  return ()=>{
+  return guest=>{
     shade.count=0;
     lamp?.update();
     for(const o of obstacles){
+      if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
@@ -30151,7 +30229,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
         contact(o.x+s*(o.turn%2?.76:.5),o.z+t*(o.turn%2?.5:.76),.49,.32);
       }
     }
-    if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
+    if(guest){
+      const {x,z}=guest.position;
+      contact(x,z,office?1.64:1.35,1.02);
+      contact(x,z,.85,.46);
+    }else if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
     if(pip.position.y<.3){
       contact(pip.position.x,pip.position.z,1.31,.91);
       contact(pip.position.x,pip.position.z,.76,.42);
@@ -30396,9 +30478,9 @@ function campCanvas(craft,key){
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
-  let pan=0,depth=travel;
-  function draw(dt,edit,atBench=false){
-    lightRoom();
+  let pan=0,depth=travel,orbit=0;
+  const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
+  function draw(dt,edit,talking,guest,benchTime=-1){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
     const a=innerWidth/innerHeight;
@@ -30410,19 +30492,54 @@ function campCanvas(craft,key){
     pan=clamp(pan+(focusX-pan)*(1-Math.exp(-dt*9)),-edge,edge);
     depth+=(focusZ-depth)*(1-Math.exp(-dt*8));
     camera.aspect=a;camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
-    // Cut to the working side of the mallet while the room veil is down.
-    if(atBench){
-      camera.fov=Math.max(36,2*Math.atan(.253/a)*180/Math.PI);
-      camera.position.copy(pip.position);
-      camera.position.x+=1.52;camera.position.y+=2.68;camera.position.z-=1.60;
-      camera.lookAt(x+.23,1.22,z-.19);
-    }else camera.fov=campLens.fov;
+    // Orbit into a two-shot as outdoors. Stage the pair on the clear rug
+    // for this render only, so talking from a corner never moves the player.
+    const yaw=pip.rotation.y,gYaw=guest?.rotation.y;
+    orbit=reduced?+talking:clamp(orbit+(talking?dt/.58:-dt/.38),0,1);
+    const t=smooth(0,1,orbit);
+    if(!gfxLow)sun.position.set(1+t,7-3*t,3+t);
+    if(orbit&&guest){
+      const angle=office?-.54:-.19,span=office?.88:.76;
+      const dx=span*Math.cos(angle),dz=-span*Math.sin(angle);
+      const cx=office?0:.24,cz=office?-.45:.42;
+      const pose=smooth(0,.84,orbit);
+      pip.position.set(x+(cx+dx-x)*pose,pip.position.y,z+(cz+dz-z)*pose);
+      guest.position.x=resident[0]+(cx-dx-resident[0])*pose;
+      guest.position.z=resident[1]+(cz-dz-resident[1])*pose;
+      pip.rotation.y=turnTo(yaw,angle-1.10,pose);
+      guest.rotation.y=turnTo(gYaw,angle+1.10,pose);
+      const from=Math.atan2(pan-cx,r*back+depth-cz);
+      const turn=from+(angle-from)*t,dist=Math.max(2.83,(2*span+1.48)/a)/(2*f);
+      const radius=Math.hypot(pan-cx,r*back+depth-cz)*(1-t)+dist*t;
+      // See more of the floor in portrait, keeping the eyes above the card.
+      const narrow=1-smooth(.6,1.2,a);
+      camera.position.set(cx+Math.sin(turn)*radius,(h+r*up)*(1-t)+(1.34+dist*(.09+.18*narrow))*t,cz+Math.cos(turn)*radius);
+      camera.lookAt(pan+(cx-pan)*t,h+(.40+.23*narrow-h)*t,depth+(cz-depth)*t);
+      camera.near=Math.max(.1,(radius-1.63)*smooth(.12,.72,orbit));
+    }else camera.near=.1;
+    camera.fov=campLens.fov;
+    if(benchTime>=0){
+      // Stay on the mallet side, opening up for the overhead prize.
+      const turn=smooth(0,1.73,benchTime),pop=smooth(1.72,2.79,benchTime);
+      const angle=2.42+.46*turn-2.41*pop,radius=2.48-.34*turn+2.05*pop;
+      camera.position.set(x+Math.sin(angle)*radius,3.27-.32*turn+.22*pop,z+Math.cos(angle)*radius);
+      camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
+      camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
+    }
     camera.updateProjectionMatrix();
+    lightRoom(orbit?guest:null);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
-    CURVE.u.strength.value=0;renderer.render(scene,camera);
+    CURVE.u.strength.value=0;
+    try{renderer.render(scene,camera);}
+    finally{
+      if(orbit&&guest){
+        pip.position.set(x,pip.position.y,z);pip.rotation.y=yaw;
+        guest.position.x=resident[0];guest.position.z=resident[1];guest.rotation.y=gYaw;
+      }
+    }
   }
-  return {scene,camera,draw,resetView(){pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,camera,draw,resetView(){orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){
@@ -30580,6 +30697,7 @@ function campDisplay(craft,key){
 function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
+  const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
   const seaside=new URLSearchParams(location.search).get('ui')!=='previous';
   if(seaside)panel.classList.add('seaside');
   const rack=document.createElement('div'),flash=document.createElement('p'),nav=document.createElement('div');
@@ -30617,9 +30735,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     west:'<path d="M17 26Q6 0 16 3Q26 6 25 24M31 24Q30 6 40 3Q50 0 39 26" fill="#fff0dc"/><path d="M17 20Q13 9 17 8M39 20Q43 9 39 8" stroke="#f49a9a" stroke-width="4"/><ellipse cx="28" cy="36" rx="19" ry="16" fill="#fff0dc"/><circle cx="20" cy="33" r="2" fill="#61432f"/><circle cx="36" cy="33" r="2" fill="#61432f"/><path d="M25 39H31L28 42Z" fill="#f49a9a"/>',
     east:'<circle cx="26" cy="27" r="20" fill="#ffd95e"/><path d="M26 7Q28 1 34 3" stroke-width="4"/><path d="M34 30Q54 26 53 35Q48 43 34 39Z" fill="#f58a35"/><circle cx="22" cy="23" r="2.4" fill="#61432f"/>',
     talk:'<path d="M6 10H50V38H27L15 50V38H6Z" fill="#fff6d2"/><circle cx="18" cy="24" r="3" fill="#61432f"/><circle cx="28" cy="24" r="3" fill="#61432f"/><circle cx="38" cy="24" r="3" fill="#61432f"/>',
-    bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
     stall:'<path d="M6 22L11 6H45L50 22Z" fill="#e8674a"/><path d="M19 6L17 22M28 6V22M37 6L39 22" stroke="#fff6d2" stroke-width="4"/><path d="M10 22V50H46V22" fill="#fff0c9"/><circle cx="28" cy="36" r="9" fill="#ffdc61"/><path d="M23 39Q22 31 33 31Q32 41 23 39Z" fill="#f4a323"/>',
-    lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
     furnish:'<path d="M17 21H39V37H17Z" fill="#60c5aa"/><path d="M28 4V14M23 9L28 4L33 9M28 52V42M23 47L28 52L33 47M4 29H12M8 24L4 29L8 34M52 29H44M48 24L52 29L48 34" stroke-width="4"/>',
     put:'<path d="M28 5V34M17 24L28 35L39 24" stroke-width="7"/><path d="M8 48H48" stroke-width="7" stroke="#2c877b"/>',
     left:'<g transform="rotate(180 28 28)">'+arrow+'</g>',up:'<g transform="rotate(-90 28 28)">'+arrow+'</g>',
@@ -30762,10 +30878,10 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     visit.reward=null;awards.hide();nav.hidden=hint.hidden=true;
     keys.clear();target=pointer=null;
   }
-  function crafted(k){
+  function crafted(k,shown=false){
     const cost=recipes[k];
-    brookSound('morning');
-    note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!',k);
+    if(!shown)brookSound('morning');
+    note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!',shown?null:k);
   }
   // Inspect the item and its price before a second, deliberate tap spends coins.
   function checkout(k){
@@ -30977,7 +31093,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
   // Drop a night in progress, for a restore. No dawn is owed.
   function rouse(){
     if(!visit||visit.phase==='inside')return;
-    if(visit.phase==='craft')bench.rig.visible=false;
+    if(visit.phase==='craft'){bench.rig.visible=false;awards.hide();}
     if(outdoors())stepInside();
     pos.copy(visit.from);pip.rotation.set(0,Math.PI,0);
     visit.phase='inside';veil.style.opacity=0;nav.hidden=false;last='';
@@ -31064,12 +31180,35 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     hint.textContent=tip;hint.hidden=false;
     nav.className=edit?'tentEdit':'sill';
     nav.setAttribute('aria-label',edit?'Placera '+names(edit.key):'Val');
+    const pins=!edit&&!visit.tour&&owner!=='pip'&&roomPins;
+    if(pins)nav.className='sill pins';
+    panel.classList.toggle('pinnedRoom',pins);
+    if(pins)hint.innerHTML=tip.replace(/Prata|Bygg|Öboden/g,name=>'<span class="pinWord">'+icon({Prata:'talk',Bygg:'bench',Öboden:'kiosk'}[name])+' '+name+'</span>');
     for(const c of choices){
-      const b=button(nav,c.html+(c.text?word(c.text):''),c.fn,c.label);
-      if(seaside&&!edit&&!visit.tour)b.dataset.number=choices.indexOf(c)+1;
+      const b=button(nav,c.html+(!pins&&c.text?word(c.text):''),c.fn,c.label);
+      if(pins){
+        // Cancel a gesture that began on a disc once it becomes a walk.
+        let start;
+        b.onpointerdown=e=>{
+          start={x:e.clientX,y:e.clientY,id:e.pointerId};
+          b.setPointerCapture(e.pointerId);
+        };
+        b.onpointermove=e=>{
+          if(start?.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)<10)return;
+          start=null;panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
+        };
+        b.onclick=e=>{if(!e.detail||start)c.fn();};
+        b.onpointercancel=()=>{start=null;};
+        b.anchor=owner==='host'?room.obstacles.find(o=>o.action===choices.indexOf(c)):
+          c.id==='talk'?{x:room.resident[0],z:room.resident[1],height:1.55}:null;
+        if(c.id==='talk')b.anchor={...b.anchor,height:owner==='host'?1.72:1.55};
+        if(c.id==='finds')b.anchor={...b.anchor,height:1.55};
+        if(!b.anchor)b.dataset.mail='1';
+      }
+      if(seaside&&!pins&&!edit&&!visit.tour)b.dataset.number=choices.indexOf(c)+1;
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
-    if(seaside&&!edit&&!visit.tour)button(nav,icon('door')+word('Ut'),leave,'Gå ut').setAttribute('aria-keyshortcuts','Esc');
+    if((pins||seaside)&&!edit&&!visit.tour)button(nav,icon('door')+(pins?'':word('Ut')),leave,'Gå ut').setAttribute('aria-keyshortcuts','Esc');
   }
   // Optional practice tour. Borrow live actors, without advancing the story,
   // granting furniture or changing anyone's outdoor position.
@@ -31153,17 +31292,42 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     keys.add(k);
   }
   const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
+  // Project a single button per action. Keep distant stations reachable at
+  // the screen edge on phones. Only the button itself accepts a tap.
+  const projected=new T.Vector3();
+  function pinActions(){
+    if(nav.className!=='sill pins'||nav.hidden)return;
+    const w=innerWidth,h=innerHeight,r=Math.min(32,Math.max(23,h*.039));
+    for(const b of nav.children){
+      const o=b.anchor;
+      if(!o)continue;
+      projected.set(o.x,o.height,o.z).project(room.camera);
+      const px=(1+projected.x)*w/2,edge=px<0?'left':px>w?'right':'here';
+      if(b.dataset.edge!==edge)b.dataset.edge=edge;
+      const x=Math.round(clamp(px,r+19,w-r-19));
+      let y=Math.round(clamp((1-projected.y)*h/2-r-10,r+10,h-r-12));
+      // When two destinations scroll off the same edge, stack their pins.
+      for(let prev=b.previousElementSibling;prev;prev=prev.previousElementSibling){
+        if(Math.abs(x-prev.pinX)<2*r+7&&Math.abs(y-prev.pinY)<2*r+7)
+          y=Math.ceil(prev.pinY+2*r+7);
+      }
+      if(x!==b.pinX||y!==b.pinY){
+        b.style.transform='translate('+x+'px,'+y+'px) translate(-50%,-50%)';
+        b.pinX=x;b.pinY=y;
+      }
+    }
+  }
   const hitBox=new T.Box3();
   function point(e){
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},room.camera);
     const t=ray.ray.intersectPlane(floor,new T.Vector3());
     if(!t)return;
-    if(!visit.tour&&e.type==='pointerdown'&&['west','east'].includes(visit.owner)){
+    if(!roomPins&&!visit.tour&&e.type==='pointerdown'&&['west','east'].includes(visit.owner)){
       // A tap on the neighbour starts a chat.
       const body=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.6),new T.Vector3());
       if(body&&Math.hypot(body.x-room.resident[0],body.z-room.resident[1])<.5){converse(visit.owner);return;}
     }
-    if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
+    if(!roomPins&&!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
       // Include the fronts of the stations and the mayor's coat. A single
       // horizontal plane misses taps below the worktop or the mayor's face.
       for(const o of room.obstacles){
@@ -31175,6 +31339,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
         }
       }
     }
+
     if(edit){
       edit.x=Math.round(t.x*4)/4;edit.z=Math.round(t.z*4)/4;adjust();
     }else{
@@ -31185,29 +31350,36 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     }
   }
   panel.onpointerdown=e=>{
-    if(dialog||e.target!==panel||visit?.phase!=='inside')return;
+    if(pointer!=null||dialog||e.target!==panel||visit?.phase!=='inside')return;
     panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
   };
   panel.onpointermove=e=>{if(pointer===e.pointerId&&visit?.phase==='inside')point(e);};
-  panel.onpointerup=panel.onpointercancel=()=>{pointer=null;};
+  panel.onpointerup=panel.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null;};
   function frame(dt){
     clock+=dt;visit.time+=dt;dialog?.writer?.paint(dt);
     if(visit.phase==='craft'){
-      const t=visit.time-.24,u=Math.min(1,Math.max(0,t/morningCraftTime));
-      // Cut to the front of the worktop behind the room fade. No straight
-      // walk through the mayor, shop displays or stools from across the room.
-      veil.style.opacity=1-smooth(0,.16,Math.min(Math.abs(t),Math.abs(t-morningCraftTime)));
-      if(t>=0){
+      const t=visit.time-.24,end=morningCraftTime+morningPrizeTime;
+      veil.style.opacity=1-smooth(0,.16,Math.min(Math.abs(t),Math.abs(t-end)));
+      if(t>=end){
+        bench.rig.visible=false;awards.hide();pos.copy(visit.from);
+        visit.phase='inside';visit.time=0;pip.rotation.y=0;veil.style.opacity=0;
+        strideStep(dt,false,false,false);crafted(visit.item,true);
+      }else if(t>=0){
         const top=room.obstacles.find(o=>o.action===1);
-        pos.set(top.x-.61,.35,top.z+top.b+.255);pip.rotation.y=Math.PI-.34;
-        strideStep(dt,false,false,false);bench.rig.visible=true;bench.pose(PIP2.refs,u);
-        for(const beat of morningKnocks)if(t-dt<beat*morningCraftTime&&t>=beat*morningCraftTime)brookSound('hammer');
-        if(u===1){
-          bench.rig.visible=false;pos.copy(visit.from);visit.phase='inside';visit.time=0;pip.rotation.y=0;veil.style.opacity=0;
-          crafted(visit.item);
+        pos.set(top.x-.61,.35,top.z+top.b+.255);
+        strideStep(dt,false,false,false);bench.rig.visible=true;
+        bench.play(PIP2.refs,t,awards,visit.item,Math.PI-.34);
+        // Follow the work first, then cheer just after Pip takes off.
+        if(visitor){
+          const host=visitor.g,cheer=t-morningCraftTime;
+          host.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
+          host.perform?.(dt,clock,true,0,.32*smooth(.28,.76,cheer)-.13*smooth(.8,1.12,cheer));
+          host.welcome?.((cheer-.37)*2.12,-1);
         }
+        for(const beat of morningKnocks)if(t-dt<beat*morningCraftTime&&t>=beat*morningCraftTime)brookSound('hammer');
+        if(t-dt<morningCraftTime&&t>=morningCraftTime)brookSound('morning');
       }
-      room.draw(dt,null,bench.rig.visible);return true;
+      room.draw(dt,null,false,null,bench.rig.visible?t:-1);return true;
     }
     if(flashTime>0&&(flashTime-=dt)<=0)flash.hidden=true;
     // Outdoors the lab draws the island. false hands the frame back to it.
@@ -31236,7 +31408,10 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
       veil.style.opacity=reduced?0:waking?1-smooth(0,.45,visit.time):smooth(settleTime-.45,settleTime,visit.time);
     }else if(visit.entry){
       pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
-      if(u>.68)visit.entry=false;
+      if(u>.68){
+        visit.entry=false;
+        if(visit.demo&&!dialog)craftTool(visit.demo);
+      }
     }else if(!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
       let dx=axis('d','arrowright')-axis('a','arrowleft'),dz=axis('s','arrowdown')-axis('w','arrowup');
@@ -31275,7 +31450,8 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
         visit.reward=null;
       }else awards.show(b.item,landingPose(b,b.time/b.duration));
     }
-    options();room.draw(dt,edit);
+    options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
+    pinActions();
     return true;
   }
   // Plain JSON for the landing save: what Pip bought, where it stands and
@@ -32852,7 +33028,14 @@ function morningGame(scene,m,blocks,control,bar){
   let interior=days&&query.get('practice')==='1'&&query.get('interior');
   function frame(dt,wide,t,moving){
     if(['pip','west','east','host'].includes(interior)){
-      market.tour(interior);interior=null;return;
+      const demo=query.get('craft');
+      if(interior==='host'&&['rod','net'].includes(demo)){
+        bag.wood=4;bag.stone=3;wallet.lesson=3;
+        market.enter({owner:interior,pos:[p.x,p.z]});
+        market.visit.demo=demo;
+      }else if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
+      else market.tour(interior);
+      interior=null;return;
     }
     if(fieldPup){fieldPup[0]=p.x-1.42;fieldPup[1]=p.z-.14;}
     beat=rehearsal?t%12:0;

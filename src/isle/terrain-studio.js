@@ -35,7 +35,7 @@ async function morningStudio(query){
     ['dig','Gräv',1.55,'shovel'],['seed','Så frön',1.75],['grow','Vattna',1.42,'can'],
     ['fish','Fiska',3.26,'rod'],['bug','Fånga fjäril',1.19,'net'],['tree','Hugg ved',2.35,'axe'],
     ['rock','Hacka sten',1.95,'pick'],['dinner','Ät middag',5.6],['picnic','Ät sittande',5.6],['cheer','Originalgest',5.6],
-    ['craft','Tillverka',morningCraftTime],['talk','Prata',2.4],['sleep','Gå och lägg dig',morningBedTime+1.3]
+    ['craft','Tillverka',morningCraftTime+morningPrizeTime],['talk','Prata',2.4],['sleep','Gå och lägg dig',morningBedTime+1.3]
   ];
   const panel=document.createElement('section');
   panel.className='pipDeck';
@@ -97,7 +97,12 @@ async function morningStudio(query){
     strideRun(r,0,id==='run',0,0,false);
     meal.rotation.z=0;
     bench.rig.visible=id==='craft';
-    if(bench.rig.visible){pip.position.y+=.31;bench.pose(r,u);}
+    if(bench.rig.visible){
+      const t=u*(morningCraftTime+morningPrizeTime);
+      pip.position.y+=.31;
+      if(!reduced)stage.rotation.y+=.54*smooth(0,1.73,t)-.43*smooth(1.72,2.79,t);
+      bench.play(r,t,awards,'net',0);
+    }
     else if(sleep){
       const t=u*(morningBedTime+1.3),wake=t>morningBedTime;
       const beat=wake?morningBedTime*(1-(t-morningBedTime)/1.3):t;
@@ -161,6 +166,8 @@ async function morningStudio(query){
     last=now;
     const [id,,duration,key]=clips[index],phase=elapsed>duration?elapsed%duration/duration:elapsed/duration;
     seek.value=Math.round(phase*1000);
+    const zoom=id==='craft'?.84:1;
+    if(lens.zoom!==zoom){lens.zoom=zoom;lens.updateProjectionMatrix();}
     pose(id,phase,gear[key]);
     renderer.render(studio,lens);
     requestAnimationFrame(draw);

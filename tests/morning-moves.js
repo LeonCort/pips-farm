@@ -39,6 +39,16 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     }
     assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
     assert.deepEqual(errors,[]);
-    console.log('Riverbank dig, cast, catch, fill and save isolation passed');
+    const workshop=query.replace('moves=1','interior=host&craft=net');
+    await page.goto('http://localhost/test-isle.html?'+workshop);
+    await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
+    await page.waitForFunction(()=>window.__farmTest.terrain.yard.morning.market.visit?.phase==='craft');
+    await page.waitForFunction(()=>window.__farmTest.isle().run("pip.children.some(o=>o.visible&&o.userData.item==='net'&&o.position.y>2)"),null,{timeout:60000});
+    await page.waitForFunction(()=>!!window.__farmTest.terrain.yard.morning.market.dialog);
+    await page.evaluate(()=>window.__farmTest.terrain.yard.morning.market.dialog.ok());
+    assert.equal(await page.evaluate(()=>window.__farmTest.terrain.yard.morning.market.visit.reward),null);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+    assert.deepEqual(errors,[]);
+    console.log('Riverbank, automatic workshop celebration and save isolation passed');
   }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

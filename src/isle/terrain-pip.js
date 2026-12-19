@@ -414,7 +414,7 @@ function morningEat(r,arm,apple,u,seated=false){
 
 // Both tools start with a wooden handle. Set the brass collar with two
 // light taps, hold the wind-up, then drive it home with a third knock.
-const morningCraftTime=2.16,morningKnocks=[.23,.42,.76];
+const morningPrizeTime=1.87,morningCraftTime=2.16,morningKnocks=[.23,.42,.76];
 function morningBench(craft,studio){
   const rig=new T.Group(),arm=limbs.find(l=>l.arm&&l.g.position.x<0);
   rig.name='Workshop action';rig.visible=false;pip.add(rig);
@@ -427,17 +427,19 @@ function morningBench(craft,studio){
       b(0,.92,.79,1.66,.18,.91,'#d69959');
       for(const x of [-.68,.68])for(const z of [.48,1.1])b(x,.41,z,.13,.84,.13,'#85482a');
     }
+  });
+  const handle=craft(add=>{
     add(cyl(.049,.049,.89,12).rotateZ(Math.PI/2).translate(-.055,1.06,.525),'#ad673a','wood');
     add(cyl(.063,.063,.14,12).rotateZ(Math.PI/2).translate(-.32,1.06,.525),'#edaf42','brass');
   });
-  piece.position.y=-.31;
+  piece.position.y=handle.position.y=-.31;
   const hammer=craft(add=>{
     add(cyl(.032,.039,.49,10).rotateX(.79).translate(0,.117,.117),'#99512c','wood');
     const b=campJoinery(add,'wood');
     b(0,.30,.30,.19,.24,.18,'#945130');
     for(const y of [.191,.409])b(0,y,.30,.2,.043,.19,'#ffb949','brass',.012);
   });
-  hammer.name='Bench mallet';rig.add(piece,hammer);
+  hammer.name='Bench mallet';rig.add(piece,handle,hammer);
   const palm=new T.Vector3();
   function grip(l,x,y,z){
     palm.set(x,y,z).sub(pb.position).divide(pb.scale);
@@ -461,5 +463,34 @@ function morningBench(craft,studio){
     hammer.rotation.x=-.62*high;
     r.expression(hit>.7?1:grin>.45?3:2);
   }
-  return {rig,pose};
+  const prize={yaw:0},offset=new T.Vector3(),up=new T.Vector3(0,1,0);
+  const shade=studio?null:new T.Mesh(new T.PlaneGeometry(1.09,.73).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:campTextiles().spot,color:0x263e48,transparent:true,opacity:.37,depthWrite:false}));
+  if(shade)rig.add(shade);
+  function play(r,t,awards,item,yaw){
+    const working=t<morningCraftTime;
+    hammer.visible=handle.visible=working;
+    pip.rotation.y=yaw;rig.rotation.y=0;rig.position.set(0,0,0);
+    if(shade)shade.visible=!working;
+    if(working){pose(r,t/morningCraftTime);return;}
+    // Turn Pip toward the player but leave the bench and step planted.
+    prize.yaw=yaw;r.expression(0);
+    const progress=(t-morningCraftTime)/morningPrizeTime;
+    const raise=landingPose(prize,progress);
+    rig.rotation.y=yaw-pip.rotation.y;
+    if(!studio){
+      // Hop down onto the rug during the turn. Counter the motion on the
+      // fixture so the step stays fixed as Pip leaves it.
+      const hop=smooth(0,.255,progress);
+      offset.set(-.65*hop,.27*Math.sin(Math.PI*hop)-.31*hop,1.24*hop);
+      pip.position.add(offset);
+      rig.position.copy(offset).negate().applyAxisAngle(up,-pip.rotation.y);
+      shade.position.copy(offset).applyAxisAngle(up,-yaw);shade.position.y=-.328;
+      shade.material.opacity=.19*hop;
+    }
+    const reveal=smooth(.294,.39,progress)*(1-smooth(.81,.925,progress));
+    if(reveal>0)awards.show(item,raise,reveal,progress);
+    else awards.hide();
+  }
+  return {rig,play};
 }

@@ -399,7 +399,7 @@ function morningAwards(gear,arm,craft){
   const models=new Map();
   let shown=null;
   function hide(){if(shown)shown.visible=false;shown=null;}
-  function show(item,raise){
+  function show(item,raise,reveal=null,progress=0){
     if(!arm)return;
     const key=item==='goldRod'?'rod':item;
     if(!models.has(key)){
@@ -416,10 +416,11 @@ function morningAwards(gear,arm,craft){
       model.position.sub(box.getCenter(new T.Vector3()));
       const group=new T.Group();
       group.name='Raised gift';group.userData.item=key;
-      group.scale.setScalar(Math.min(1.35,1.3/box.getSize(new T.Vector3()).length()));
+      group.userData.size=Math.min(1.35,1.3/box.getSize(new T.Vector3()).length());
       group.add(model);pip.add(group);models.set(key,group);
     }
     shown=models.get(key);shown.visible=true;
+    shown.scale.setScalar(shown.userData.size*(reveal??1));
     const p=shown.position,hand=arm.chain?.[2]||arm.g;
     if(!reduced){
       arm.g.rotation.z-=.34*(1-raise);
@@ -430,6 +431,14 @@ function morningAwards(gear,arm,craft){
     p.x*=1-raise;
     p.y+=(2.24-p.y)*raise;
     p.z=Math.max(.51,p.z)*(1-raise)+.24*raise+.48*Math.sin(Math.PI*raise);
+    // Give the prize the same rise and landing as Pip's mittens.
+    shown.rotation.z=0;
+    if(reveal!==null){
+      const jump=Math.sin(Math.PI*smooth(.22,.58,progress));
+      const settle=smooth(.45,.61,progress)*(1-smooth(.61,.74,progress));
+      p.x+=.145*raise;p.y+=.13*jump-.08*settle-.015;p.z-=.16*raise;
+      shown.rotation.z=.12+.12*jump-.07*settle;
+    }
     shown.rotation.y=-.24*raise;
   }
   return {hide,show};

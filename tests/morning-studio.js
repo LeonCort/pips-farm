@@ -54,10 +54,12 @@ const root=path.resolve(__dirname,'..');
         el.value=value;el.dispatchEvent(new Event('input'));
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         return window.__farmTest.isle().run("pip.worldToLocal(pip.getObjectByName('Bench mallet').localToWorld(new T.Vector3(0,.1695,.30))).toArray()");
-      },phase);
+      },Math.round(phase*2.16/4.03));
       if(phase===610)assert(head[1]>1.14,'mallet wind-up');
       else assert(Math.hypot(head[0]+.32,head[1]-.813,head[2]-.525)<.01,'mallet missed collar '+head);
     }
+    await deck.locator('input').evaluate(el=>{el.value=760;el.dispatchEvent(new Event('input'));});
+    await page.waitForFunction(()=>window.__farmTest.isle().run("pip.children.some(o=>o.visible&&o.userData.item==='net'&&o.position.y>2)"));
     for(const id of ['dinner','picnic']){
       await deck.locator('[data-clip='+id+']').tap();
       for(const [phase,expected] of [[180,.72],[320,.55],[530,.39],[760,0],[90,.72]]){

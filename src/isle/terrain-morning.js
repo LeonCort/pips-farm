@@ -1336,7 +1336,14 @@ function morningGame(scene,m,blocks,control,bar){
   let interior=days&&query.get('practice')==='1'&&query.get('interior');
   function frame(dt,wide,t,moving){
     if(['pip','west','east','host'].includes(interior)){
-      market.tour(interior);interior=null;return;
+      const demo=query.get('craft');
+      if(interior==='host'&&['rod','net'].includes(demo)){
+        bag.wood=4;bag.stone=3;wallet.lesson=3;
+        market.enter({owner:interior,pos:[p.x,p.z]});
+        market.visit.demo=demo;
+      }else if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
+      else market.tour(interior);
+      interior=null;return;
     }
     if(fieldPup){fieldPup[0]=p.x-1.42;fieldPup[1]=p.z-.14;}
     beat=rehearsal?t%12:0;

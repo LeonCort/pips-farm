@@ -163,7 +163,8 @@ save-free First Morning rehearsal room. Replace `all` with a clip ID such as `ro
 Use `animations=receive&gift=net` to loop a handover and change the item in the selector.
 For real gameplay with the three tools ready, use
 `isle.html?terrain=northwest&brook=1&mill=1&opening=landing&start=home&practice=1&days=1&moves=1&nolog=1`.
-Run `node tests/morning-moves.js` for the riverbank touch and save isolation checks.
+Replace `moves=1` with `interior=host&craft=net` or `interior=host&craft=rod` to play the workshop sequence.
+Run `node tests/morning-moves.js` for the riverbank, workshop and save isolation checks.
 Use `craft` for the workshop, `dinner` for the one-handed meal, `picnic` for the seated study, `cheer` for the preserved gesture, `sleep` for bedtime or `talk` for replies.
 Run `node tests/morning-studio.js` after building to exercise all 19 clips on touch screens.
 
