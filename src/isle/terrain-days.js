@@ -354,6 +354,11 @@ function islandDayArt(art,names){
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
   Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'});
   Object.assign(art,{
+    kiosk:'<path d="M9 49V16L17 5H42L48 17V49Z" fill="#489584"/><rect x="14" y="12" width="29" height="19" rx="4" fill="#324c54"/><path d="M18 16L38 27" stroke="#739ea8" stroke-width="3"/><path d="M14 37H43" stroke="#eee6c2" stroke-width="5"/><path d="M20 44H36"/>',
+    chest:'<rect x="5" y="14" width="46" height="33" rx="6" fill="#689987"/><rect x="5" y="10" width="46" height="13" rx="5" fill="#ffbe54"/><path d="M15 10V47M41 10V47" stroke-width="5"/><rect x="24" y="20" width="8" height="10" rx="2" fill="#ffe18b"/>',
+    toolRing:'<circle cx="28" cy="28" r="20" stroke="#358c80" stroke-width="6"/><g fill="#ffca59"><circle cx="28" cy="8" r="6"/><circle cx="28" cy="48" r="6"/><circle cx="8" cy="28" r="6"/><circle cx="48" cy="28" r="6"/></g><path d="M22 28L27 33L35 23" stroke-width="4"/>',
+    satchel:'<path d="M20 14V9Q28 -1 36 9V14" stroke-width="5"/><rect x="7" y="11" width="42" height="41" rx="13" fill="#db643a"/><rect x="12" y="29" width="32" height="19" rx="7" fill="#ffb452"/><path d="M7 23Q28 35 49 23V19Q49 10 38 10H18Q7 10 7 19Z" fill="#ff9550"/><rect x="24" y="23" width="8" height="11" rx="3" fill="#ffe483"/><path d="M18 39H38" stroke="#fff1bc"/>',
+    atlas:'<path d="M4 13L20 6L36 12L52 6V43L36 50L20 44L4 51Z" fill="#96dfd9"/><path d="M8 26L18 15L37 19L47 13V32L34 42L19 35L8 40Z" stroke="#ffe59e" stroke-width="4" fill="#8ec966"/><path d="M20 7V43M36 13V49" opacity=".32"/><path d="M30 33C5 4 55 4 30 33Z" fill="#ee623d"/><circle cx="30" cy="20" r="3" fill="white" stroke="none"/>',
     net:'<path d="M7 50L34 22" stroke="#98532f" stroke-width="6"/><path d="M23 15L50 20Q51 46 27 35Z" fill="#c5e1d9"/><ellipse cx="36" cy="17" rx="15" ry="10" fill="#578294" stroke="#e96a47" stroke-width="5"/>',
     bug:'<path d="M28 25Q-2-10 6 25L14 30Q4 51 27 39Q50 51 42 30L50 25Q58-10 28 25" fill="#fdab42"/><path d="M28 18V40" stroke-width="5"/>',
     door:'<path d="M4 48V19L27 5L52 19V48Z" fill="#69b399"/><path d="M18 48V29A10 10 0 0 1 38 29V48" fill="#593b24"/>',

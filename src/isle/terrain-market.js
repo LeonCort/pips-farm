@@ -23,6 +23,8 @@
 function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
+  const seaside=new URLSearchParams(location.search).get('ui')!=='previous';
+  if(seaside)panel.classList.add('seaside');
   const rack=document.createElement('div'),flash=document.createElement('p'),nav=document.createElement('div');
   const hint=document.createElement('p'),veil=document.createElement('i'),dream=document.createElement('p');
   // The style sheet finds the card first and the toolbar last.
@@ -117,6 +119,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   // A picture card with the same sentence written underneath and one tick.
   function note(html,label,title){
     menu(label);
+    if(seaside)rack.className='islandNotice';
     if(title)words(title,'tentTitle');
     strip(html,'tentStrip tentCard');words(label);
     button(rack,icon('ok')+word('Okej'),close,'Okej').className='tentOk campSelected';
@@ -195,6 +198,22 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     equip(k);brookSound('morning');
     note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!');
   }
+  // Inspect the item and its price before a second, deliberate tap spends coins.
+  function checkout(k){
+    menu(shop[k][0]);
+    words(shopWords[k][0]+' · '+shop[k][1]+' mynt','tentTitle');
+    strip(icon(k)+'<span class="tentCount tentPurse">'+coins(wallet.coins)+'</span>'+then+'<span class="tentCount">'+coins(wallet.coins-shop[k][1])+'</span>');
+    rack.className='checkout';
+    const row=document.createElement('section');rack.appendChild(row);
+    const back=button(row,'✕ '+word('Ångra'),()=>store('shop')),yes=button(row,'✓ '+word('Köp'),()=>buy(k));
+    back.setAttribute('aria-label','Tillbaka');yes.setAttribute('aria-label','Köp '+shop[k][0]);
+    let selected=yes;
+    const select=b=>{selected=b;yes.className=b===yes?'campSelected':'';back.className=b===back?'campSelected':'';};
+    select(yes);
+    dialog.move=()=>select(selected===yes?back:yes);
+    dialog.ok=()=>selected.click();
+    dialog.back=back.onclick;
+  }
   function store(mode){
     const build=mode==='craft',home=mode==='home';
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
@@ -220,7 +239,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
         if(owned.has(k)){info=icon('ok')+'Klar';label+=', klar';off=true;}
         else if(k==='rod'&&lesson()<2){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
         else{
-          info=cost.map(([item,num])=>icon(item)+'<b>'+Math.min(bag[item]||0,num)+'/'+num+'</b> '+counted(item,num)).join(' ');
+          info=cost.map(([item,num])=>'<span class="ingredient">'+icon(item)+'<b class="'+((bag[item]||0)<num?'short':'met')+'">'+Math.min(bag[item]||0,num)+'/'+num+'</b> '+counted(item,num)+'</span>').join(' ');
           label+=', '+cost.map(([item,num])=>(bag[item]||0)+' av '+num+' '+counted(item,num)).join(', ');
           off=cost.some(([item,num])=>!(bag[item]>=num));
           if(off)why='Samla mer först.';
@@ -241,8 +260,9 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
         }else{info=coins(price)+' mynt';label+=', '+price+' mynt';}
       }
       const tile=button(grid,html+'<strong>'+name+'</strong>'+(why?'<em>'+why+'</em>':'')+'<small>'+info+'</small>',
-        ()=>home?decorate(k):build?craftTool(k):buy(k),label);
+        ()=>home?decorate(k):build?craftTool(k):seaside?checkout(k):buy(k),label);
       tile.disabled=off;
+      if(seaside&&off&&!home&&!build&&!goods.has(k)&&!blocked(k))tile.dataset.short='1';
       // Two by two. Track rows so the arrow keys follow the picture layout.
       if(!row||row.length===2)rows.push(row=[]);
       row.push(buttons.length);
@@ -256,6 +276,9 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       buttons.forEach((b,i)=>b.classList.toggle('campSelected',i===index));
       buttons[index].scrollIntoView?.({block:'nearest'});
     };
+    if(seaside)buttons.forEach((b,i)=>{
+      b.onfocus=b.onpointerenter=()=>{if(!b.disabled&&index!==i){index=i;highlight();}};
+    });
     dialog.move=step=>{
       if(Math.abs(step)===1)index=(index+step+buttons.length)%buttons.length;
       else{
@@ -263,6 +286,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
         const line=rows[(r+Math.sign(step)+rows.length)%rows.length];
         index=line[Math.min(col,line.length-1)];
       }
+      while(seaside&&buttons[index].disabled)index=(index+Math.sign(step)+buttons.length)%buttons.length;
       highlight();
     };
     dialog.ok=()=>buttons[index].click();
@@ -441,13 +465,13 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       add('no',icon('no'),'Avbryt',()=>confirm(true),'','Ångra');
     }else if(owner==='host'){
       add('talk',icon('talk'),'Prata med borgmästaren',speak,'','Prata');add('craft',icon('bench'),'Tillverka verktyg',()=>store('craft'),'','Bygg');
-      add('shop',icon('stall'),'Öboden',()=>store('shop'),'','Öboden');add('finds',icon('lens'),'Fynd på ön',finds,'','Fynd');
+      add('shop',icon(seaside?'kiosk':'stall'),'Öboden',()=>store('shop'),'','Öboden');add('finds',icon('lens'),'Fynd på ön',finds,'','Fynd');
     }else if(owner==='pip'){
       if(rested()&&furniture.has('bed')&&!visit.woke)add('sleep',icon('rest'),'Sov till nästa morgon',sleep,'','Sov');
       if(furniture.has('bed'))add('home',icon('furnish'),'Möblera',()=>store('home'));
       else add('bed',icon('bed')+icon('put'),'Placera fältsäng',()=>decorate('bed'),'','Ställ ut sängen');
     }else add('talk',icon('talk'),'Prata med '+cast[owner],()=>converse(owner),'','Prata');
-    if(!edit&&!visit.tour)add('mail',icon('mail'),'Läs brev',()=>letter(owner),'','Brev');
+    if(!edit&&!visit.tour)add('mail',icon(seaside&&owner==='host'?'chest':'mail'),'Läs brev',()=>letter(owner),'','Brev');
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
     const needs=['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
@@ -472,8 +496,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     nav.setAttribute('aria-label',edit?'Placera '+names(edit.key):'Val');
     for(const c of choices){
       const b=button(nav,c.html+(c.text?word(c.text):''),c.fn,c.label);
+      if(seaside&&!edit&&!visit.tour)b.dataset.number=choices.indexOf(c)+1;
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
+    if(seaside&&!edit&&!visit.tour)button(nav,icon('door')+word('Ut'),leave,'Gå ut').setAttribute('aria-keyshortcuts','Esc');
   }
   // Optional practice tour. Borrow live actors, without advancing the story,
   // granting furniture or changing anyone's outdoor position.
@@ -529,7 +555,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   function key(k,down){
     if(!down){keys.delete(k);return;}
     if(!visit||visit.phase!=='inside')return;
-    if(k==='escape'){leave();return;}
+    if(k==='escape'){if(dialog?.back)dialog.back();else leave();return;}
     if(dialog?.move){
       const step={a:-1,d:1,w:-2,s:2,arrowleft:-1,arrowright:1,arrowup:-2,arrowdown:2}[k];
       if(step){dialog.move(step);return;}
@@ -541,9 +567,9 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       return;
     }
     if(k==='e'||k==='enter'||k===' '){
-      // A focused picture button already answers Enter and Space with its own click.
+      // The terrain input handler prevents the native Enter and Space clicks.
       const focus=document.activeElement;
-      if(k!=='e'&&focus?.tagName==='BUTTON'&&panel.contains(focus))return;
+      if(!dialog?.move&&k!=='e'&&focus?.tagName==='BUTTON'&&panel.contains(focus)){focus.click();return;}
       if(dialog)dialog.ok?.();else current?.fn();
       return;
     }
