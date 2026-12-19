@@ -1,6 +1,6 @@
 # Pips Double Pass
 
-Use this for substantial visual changes and whenever Leon requests Double Pass.
+Use this for substantial visual changes and whenever Leon requests Double Pass or Triple Pass.
 Astra builds and owns the edits. Gemini 4 Neon independently reviews the rendered game.
 Leon decides what goes live. Keep the whole review local, including revisions.
 
@@ -84,16 +84,17 @@ For a Triple Pass, ask Claude for an independent critique of the same local buil
 against the original brief and references. Astra weighs the findings against gameplay
 and device cost, then refines the candidate. Give both Claude and Neon the same
 updated captures and prior concerns. Include action poses when changing a rig.
-Resolve blockers and obtain both verdicts before moving to the final suite.
+Resolve blockers and obtain explicit approval from both reviewers on the same build before the final suite.
 
 ## After approval
 
 Run the applicable final suite in [AGENTS.md](../AGENTS.md) once on the approved build.
 Fix failures and rerun affected checks. If a fix or main update changes the visuals,
 recapture and renew approval before shipping. Follow the normal stamp and commit steps.
-Only then push and open one PR. Follow the Vercel Preview handoff in AGENTS.md.
-Include the verdict, changes, comparisons, checks and
-untested states. Keep private reference images local. Only Leon merges.
+Only then push and open one PR. For both Double Pass and Triple Pass, follow the
+[handoff checklist](../AGENTS.md#what-leon-receives-after-every-pass). Show Leon the same
+before-and-after frames the reviewers used, summarize the result in chat and provide a verified
+test link for playable changes. Keep private reference images local. Only Leon merges.
 
 ### First Morning greeting
 
