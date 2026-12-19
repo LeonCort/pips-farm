@@ -90,6 +90,7 @@ node tests/island-coverage.js ultra terrain # guided climb, height and finish ch
 node tests/island-coverage.js low            # repeat with full and ultra (default)
 python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
+node tests/mode-picker.js                   # menu routes, matching loaders, save isolation and First Morning (pass build for local output)
 node tests/smoke.js                         # farm: loads build/test-bondgard.html headless, fails on any page error
 node tests/smoke.js isle.html               # same for the island (zoo.html for the zoo)
 node tests/smoke.js isle.html low           # same on Low graphics (also full|ultra); fails on errors caught inside a frame too
