@@ -4,6 +4,14 @@ function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
+    if(review.has('lineup')){
+      campLineup(review).catch(error=>{
+        console.error(error);
+        $('boot')?.remove();
+        terrainLab();
+      });
+      return;
+    }
     if(terrainMode==='northwest' && review.get('brook')==='1' && brookScale(review)) rowanPreview('hazel');
     else if(['rowan','hazel'].includes(review.get('model')) && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview(review.get('model'));
     else terrainLab();

@@ -32,7 +32,7 @@ function morningDialogue(job,landing,bag){
 }
 
 function morningCard(button,card,art,names={}){
-  if(card.picture)return pictureCard(button,card,art);
+  if(card.picture)return storyCard(button,card,art);
   const {speaker,lines,item,count,progress,reward,hint,friend}=card;
   const amount=progress==null?count:progress+'/'+count;
   button.className='dialogue';

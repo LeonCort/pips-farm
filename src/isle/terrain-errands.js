@@ -1,7 +1,7 @@
 // Things to do outdoors. Fish, shells, apples and butterflies are always out
 // there, with or without a request. Story and favour sites join them when
 // needed. The map, hints and interaction radius use these same positions.
-function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet,tale,owned}){
+function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}){
   const at=m.field.at,centre=[-2.25,8.05],sites=[],holes=[],growing=[];
   const given=tale.state.hearth;
   let dinner=false,ready=false,round=0;
@@ -56,7 +56,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     oval(0,.19,0,.24,.21,.17,'#945637','stone');
     for(let j=0;j<16;j++)oval(.01*j*Math.cos(j*.55),.19+.01*j*Math.sin(j*.55),.147,.038,.038,.036,'#ffe7b0','stone');
   });
-  const pits=[],bugs=[],hall=campHall(craft);
+  const pits=[],bugs=[];
   const hollow=make(add=>{
     add(cyl(.397,.36,.025,24).translate(0,.027,0),'#513322','soil');
     add(new T.TorusGeometry(.396,.062,7,28).rotateX(1.57).translate(0,.042,0),'#a76b3d','soil');
@@ -119,6 +119,54 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
   };
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
+  // Friends demonstrate the current activity but never change Pip's stock.
+  // Clone the prop only, leaving the player's live tool and grip untouched.
+  const helpers={west:{},east:{}};
+  const timber=make((add,oval,limb)=>{
+    for(let i=0;i<3;i++)limb(v(-.28,.08*i,0),v(.28,.08*i,.03*i),.048,.052);
+  });
+  const demo={fire:timber,wood:timber,stone:stones(),apple,dinner:apple,shell,fish:tools.rod,
+    fossil:tools.shovel,sow:tools.seed,grow:tools.can,bug:tools.net,tree:tools.axe,rock:tools.pick,seed:sprout};
+  function showWork(key,kind){
+    const helper=helpers[key],actor=people[key];
+    if(helper.kind===kind)return;
+    if(helper.prop)actor.remove(helper.prop);
+    if(helper.line){scene.remove(helper.line,helper.float);helper.line.geometry.dispose();helper.line=null;}
+    actor.workProp=null;
+    helper.kind=kind;helper.prop=null;
+    if(!demo[kind])return;
+    const prop=helper.prop=demo[kind].clone();
+    prop.visible=true;prop.rotation.set(0,0,0);prop.scale.setScalar(kind==='fish'?1.1:.8);
+    if(kind==='fish'){
+      helper.line=string.clone();helper.line.geometry=string.geometry.clone();
+      helper.float=float.clone();helper.tip=v(0,0,0);
+      scene.add(helper.line,helper.float);
+    }
+    actor.workProp=prop;
+    actor.add(prop);
+  }
+  function workPose(key,t){
+    const {prop,kind}=helpers[key];
+    if(!prop)return;
+    const actor=people[key],goal=plan.help?.[key],pos=plan[key];
+    prop.visible=actor.parent===scene&&!plan.walking(key)&&(!goal||Math.hypot(pos[0]-goal[0],pos[1]-goal[1])<1.4);
+    const helper=helpers[key],look=plan.look?.[key];
+    if(plan.speaking===key)prop.visible=false;
+    if(helper.line)helper.float.visible=helper.line.visible=prop.visible;
+    if(!prop.visible)return;
+    if(look)actor.rotation.y=Math.atan2(look[0]-pos[0],look[1]-pos[1]);
+    const cycle=reduced?.5:.5+.5*Math.sin(t*(kind==='rock'||kind==='tree'?2.4:3.1)+(key==='west'?0:2));
+    const swing=kind==='tree'||kind==='rock'||kind==='fossil';
+    const tilt=swing?.48+1.59*cycle:kind==='fish'?1.07+.13*cycle:kind==='bug'?1.35*cycle:kind==='grow'?.95*cycle:0;
+    actor.demonstrate?.(prop,cycle,tilt,swing);
+    if(helper.line){
+      const tip=prop.localToWorld(helper.tip.set(0,1.14,0)),end=helper.float.position;
+      end.set(look[0],m.sea+.08+.04*cycle,look[1]);
+      const points=helper.line.geometry.attributes.position;
+      points.setXYZ(0,tip.x,tip.y,tip.z);points.setXYZ(1,end.x,end.y,end.z);
+      points.needsUpdate=true;
+    }
+  }
   const light=new T.PointLight(0xff943f,0,6);
   light.position.set(centre[0],1.53,centre[1]);scene.add(light);
   const logs=[];
@@ -216,7 +264,6 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
   function start(job){
     if(!ready)setup();
     const asked=kind=>job.kind===kind||tale.state.offers.some(o=>o&&!o.done&&o.kind===kind&&o.progress<o.count);
-    one('canvas',job.kind==='canvas'&&!plan.office,()=>add('canvas',[0,6.35],hall));
     one('fire',job.kind==='fire',()=>{const n=add('fire',centre,fire);n.prop=place(ring.clone(),centre);n.prop.scale.setScalar(2.1);});
     one('dinner',job.kind==='dinner',()=>add('dinner',centre,fire));
     one('fossil',owned.has('shovel')||job.reward==='shovel',()=>ground('fossil',[[-7,10],[9,9],[-12,13],[6,15]],earth.clone(),'shovel'));
@@ -237,10 +284,9 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     const beside=(n,dx=2.1,dz=.9)=>n&&spot(n.pos[0]+dx,n.pos[1]+dz,n);
     const help=plan.help={},look=plan.look={};
     const find=k=>sites.find(n=>n.kind===k);
-    const lesson=wallet.lesson,river=sites.find(n=>n.water);
+    const lesson=wallet.lesson;
     if(dinner){help.west=seat(-1);help.east=seat(1);look.west=look.east=centre;}
     if(lesson===2&&job.actor==='east')help.east=[3.1,9.5];
-    if(lesson===2&&job.kind==='fish'){help.east=[river.pos[0]+1.7,river.pos[1]+.3];look.east=[river.water.x,river.water.z];}
     if(lesson===2&&(job.actor==='west'||['fossil','sow','grow'].includes(job.kind))){
       const n=find('fossil');
       if(n){help.west=n.friend??=beside(n);look.west=n.pos;}
@@ -252,6 +298,38 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     if(lesson===3&&(job.actor==='east'||job.kind==='rock')){
       const n=find('rock');
       if(n){help.east=n.friend??=beside(n);look.east=n.pos;}
+    }
+    // A real site anchors each demonstration. Keep a second working spot
+    // beside Pip's, and leave the objective untouched until Pip performs it.
+    const task=job.kind;
+    for(const key of ['west','east']){
+      const rut=key==='west';
+      let kind=task;
+      if(lesson===4)kind=tale.offerFor(key)?.kind;
+      if(dinner)kind='dinner';
+      if(kind==='wood'||kind==='stone'){
+        // Keep the guided find free. A friend gathers beside another patch.
+        const patch=drops.filter(d=>d.kind===kind&&!d.taken).at(-1);
+        if(patch){help[key]=beside(patch,rut?-1.9:1.9);look[key]=patch.pos;}
+      }
+      if(kind==='fire'){help[key]=seat(rut?-1:1);look[key]=centre;kind=rut?'wood':'stone';}
+      if(kind==='apple'||kind==='shell'||kind==='bug'){
+        const source=sites.filter(n=>!n.done&&n.kind===(kind==='apple'?'shake':kind));
+        const site=source[rut?0:1]||source[0];
+        if(site){help[key]=beside(site,rut?-1.9:1.9,.94);look[key]=site.pos.slice();}
+      }
+      if(kind==='fish'){
+        const bank=sites.filter(n=>n.water)[rut?1:0];
+        help[key]=spot(bank.pos[0]+(rut?-1.95:1.95),bank.pos[1]+.35);
+        look[key]=[bank.water.x+(rut?-.85:.85),bank.water.z];
+      }
+      if(['fossil','sow','grow','tree','seed','rock'].includes(kind)){
+        const target=kind==='grow'||kind==='sow'?pits.at(-1):find(kind==='seed'&&!holes.length?'tree':kind);
+        if(target){
+          help[key]=beside(target,rut?-2:2,1.12);look[key]=target.pos;
+        }
+      }
+      showWork(key,kind);
     }
   }
   // Open places for the current kind, nearest handled by the caller.
@@ -270,14 +348,11 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
     return {wood,stone,count:wood+stone};
   }
   function begin(n){
-    const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,canvas:4.7,dig:1.35,fill:1.2,sow:1,grow:1.42,bug:.78};
+    const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:1.35,fill:1.2,sow:1,grow:1.42,bug:.78};
     const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||.55,contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       b.from=n.shadow.position.clone();n.casting=true;
-    }
-    if(n.kind==='canvas'){
-      scene.remove(plan.booth);place(hall,[0,4.15]);hall.scale.set(.01,.01,.01);
     }
     if(n.kind==='fossil'){b.find=place(fossil.clone(),n.pos);b.find.visible=false;}
     if(n.kind==='dinner'){
@@ -324,15 +399,6 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
         fish.rotation.z=.35*Math.sin(16*lift);
       }
       line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
-    }
-    if(k==='canvas'){
-      hall.scale.set(.1+.9*smooth(0,.37,u),.035+.965*smooth(.26,.94,u),.1+.9*smooth(0,.37,u));
-      if(u===1){
-        m.buildings.add(hall);people.host.visible=false;
-        const block=blocks.find(b=>b[0]===0&&b[1]===7);
-        if(block)blocks.splice(blocks.indexOf(block),1);
-        plan.office=true;plan.host=[0,6.21];place(campPost(craft),[-1.85,6.04]);
-      }
     }
     if(k==='fire'){
       const step=b.put.count*Math.min(1,u*1.18),full=b.was.wood+b.put.wood>=5&&b.was.stone+b.put.stone>=2;
@@ -525,6 +591,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
   }
   function tick(dt,t){
     if(!ready)start(tale.stage());
+    workPose('west',t);workPose('east',t);
     if(fire.parent&&flame.visible)light.intensity=1.9+.16*Math.sin(7*t);
     for(const n of sites)if(n.shadow&&!n.casting){
       n.shadow.position.x=n.water.x+.69*Math.sin(t*1.56+n.pos[0]);
@@ -545,6 +612,22 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,pe
       if(n.kind==='shake')n.prop.visible=!n.done&&n.tree.g.visible&&!n.tree.cut;
     }
   }
-  return {start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
+  return {openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
     exportState,restoreState,get dinner(){return dinner;}};
+}
+
+// The mayor finishes the workshop overnight on the stall’s existing footprint.
+// Rebuilding a save and the first dawn must use exactly the same collision map.
+function morningOffice(plan,scene,m,blocks,people,place,craft){
+  if(plan.office)return;
+  const [x,z]=plan.host;
+  const centre=[plan.booth.position.x,plan.booth.position.z];
+  scene.remove(plan.booth);
+  m.buildings.add(place(campHall(craft),centre));
+  people.host.visible=false;
+  const i=blocks.findIndex(b=>b[0]===x&&b[1]===z&&b[2]===.45);
+  if(i>=0)blocks.splice(i,1);
+  plan.office=true;
+  plan.host=[centre[0],centre[1]+2.06];
+  place(campPost(craft),[centre[0]-1.85,centre[1]+1.89]);
 }

@@ -400,8 +400,8 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
   .tentRoom .sill button:nth-child(4)+button{margin-left:4px}
 }
 
-/* First Morning indoor picture controls (terrain-market.js). The players cannot read:
-   every indoor button is art plus counts, and Swedish stays in aria-labels. */
+/* First Morning indoor controls (terrain-market.js). Pictures first, with short
+   Swedish for second graders written beside them. */
 .tentRoom .tentSr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tentRoom button:focus-visible{outline:4px solid #1c7f73;outline-offset:2px}
 .tentRoom>div:last-child button{display:grid;place-items:center;width:clamp(48px,12.4vw,68px);aspect-ratio:1;margin:0;padding:0;border:3px solid #fff9dc;border-radius:50%;background:var(--camp-ivory);box-shadow:var(--camp-edge);touch-action:manipulation}
@@ -412,7 +412,7 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom>div:last-child .tentLead{background:#ffcf56;box-shadow:0 0 0 4px #fff9dc,0 0 0 7px #2c877b,0 6px 12px #422b2050;animation:tentLead 1.7s ease-in-out infinite}
 .tentRoom>div:last-child .tentYes{background:#75ce75}
 .tentRoom>div:last-child .tentBad{background:#cbbcb0;opacity:.72;animation:none}
-@keyframes tentLead{50%{transform:translateY(-5px)}}
+@keyframes tentLead{50%{background:#ffdf8a}}
 .tentRoom .tentFlash{position:absolute;left:50%;top:max(88px,17vh);transform:translateX(-50%);z-index:3;display:flex;align-items:center;gap:6px;margin:0;padding:8px 18px;border-radius:44px;background:#fff8df;box-shadow:0 5px #dfba86,0 12px 30px #24172045;pointer-events:none;animation:tentPop .34s cubic-bezier(.3,1.5,.5,1)}
 .tentRoom .tentFlash[hidden]{display:none}
 .tentRoom .tentFlash svg{width:54px;height:54px}
@@ -437,3 +437,54 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom section button:disabled{opacity:.62}
 .tentRoom section button{min-height:112px}
 @media(prefers-reduced-motion:reduce){.tentRoom .tentLead,.tentRoom .tentFlash{animation:none!important}}
+
+/* Written Swedish indoors: captions, hints, prices and the night outside. */
+.tentRoom>div:last-child button{aspect-ratio:auto;width:auto;min-width:clamp(62px,15vw,84px);height:auto;padding:6px 10px 5px;border-radius:24px;grid-auto-flow:row;gap:1px}
+.tentRoom>div:last-child button svg{width:clamp(30px,7.4vw,42px);height:clamp(30px,7.4vw,42px)}
+.tentRoom>div:last-child button:has(svg+svg){display:grid;grid-template-columns:auto auto;height:auto;padding:6px 12px 5px;border-radius:24px}
+.tentRoom>div:last-child button:has(svg+svg) svg{width:clamp(30px,7.4vw,42px);height:clamp(30px,7.4vw,42px)}
+.tentRoom>div:last-child button:has(svg+svg) small{grid-column:1/-1}
+.tentRoom>div:last-child button small{font:600 clamp(13px,3.2vw,16px)/1.15 Fredoka,system-ui;white-space:nowrap}
+.tentRoom>div.tentEdit:last-child button:not(:has(small)){min-width:0;width:clamp(48px,12.4vw,64px);aspect-ratio:1;padding:0;border-radius:50%}
+.tentRoom .tentHint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + clamp(74px,19vw,96px));transform:translateX(-50%);
+  box-sizing:border-box;width:max-content;max-width:min(92vw,560px);margin:0;padding:8px 18px;border-radius:22px;background:#fff8dfee;
+  box-shadow:0 3px #dfba86;font:600 clamp(16px,3.6vw,20px)/1.3 Fredoka,system-ui;pointer-events:none;text-wrap:balance}
+.tentRoom .tentHint[hidden],.tentRoom .tentNight[hidden]{display:none}
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom .tentHint{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + clamp(74px,19vw,96px))}
+  .tentRoom .tentFlash{top:max(190px,30vh)}
+}
+.tentRoom .tentFlash span{font:600 clamp(17px,4vw,22px)/1.25 Fredoka,system-ui;max-width:min(60vw,360px);text-align:left}
+.tentRoom .tentTitle{margin:0;font:600 clamp(21px,4.6vw,27px)/1.15 Fredoka,system-ui;color:#157c73}
+.tentRoom .tentSay{margin:0;font:500 clamp(18px,4vw,22px)/1.35 Fredoka,system-ui;text-wrap:balance}
+.tentRoom .tentCount small{font:600 .72em Fredoka,system-ui}
+.tentRoom .tentOk:has(small){display:flex;gap:8px;width:auto;height:56px;padding:0 22px 0 14px;border-radius:32px}
+.tentRoom .tentOk small{font:600 19px Fredoka,system-ui}
+.tentRoom section button strong{font:600 clamp(17px,3.8vw,21px)/1.1 Fredoka,system-ui}
+.tentRoom section button em{font:500 clamp(14px,3.2vw,16px)/1.2 Fredoka,system-ui;font-style:normal;color:#7a5a45;padding:0 6px;text-wrap:balance}
+.tentRoom section small b{font-weight:700}
+.tentRoom button.dialogue.story{display:block;width:100%;margin:0;font-size:clamp(18px,4vw,23px);line-height:1.4;border-radius:0}
+.tentRoom button.dialogue.story:enabled:is(:hover,:focus-visible){background:transparent}
+/* The night outside: the room's panel turns into a clear window that still swallows every tap. */
+.tentRoom .tentVeil{position:absolute;inset:0;background:#080709;opacity:0;pointer-events:none;z-index:4}
+.tentRoom.tentAsleep{cursor:default}
+.tentRoom .tentNight{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;
+  display:flex;align-items:center;gap:10px;box-sizing:border-box;width:max-content;max-width:92vw;margin:0;padding:8px 22px 8px 12px;border-radius:40px;
+  background:#fff8df;color:#49322d;box-shadow:0 4px #dfba86,0 12px 30px #24172070;font:600 clamp(19px,4.4vw,25px)/1.2 Fredoka,system-ui;pointer-events:none}
+.tentRoom .tentNight svg{width:46px;height:46px;flex:none}
+.tentRoom>div.tentTalk:first-child:not(:empty){top:auto;bottom:max(12px,env(safe-area-inset-bottom));box-sizing:border-box;width:min(94vw,640px);max-height:46vh;padding:16px 20px 12px}
+/* Shop, bench and furniture: four things fit as two by two without scrolling. */
+.tentRoom>div.tentStore:first-child:not(:empty){top:max(8px,3vh);max-height:92vh;gap:8px;padding:14px 16px}
+.tentRoom .tentStore .tentHead{justify-content:space-between;gap:8px}
+.tentRoom .tentStore .tentHead strong{margin-right:auto;font:600 clamp(21px,4.6vw,27px)/1.1 Fredoka,system-ui;color:#157c73}
+.tentRoom .tentStore .tentHead svg{width:38px}
+.tentRoom .tentStore section button{min-height:0;gap:3px;padding:8px 4px 7px;align-content:start}
+.tentRoom .tentStore section button>svg,.tentRoom .tentStore .tentPair svg{width:clamp(36px,6.4vh,58px)}
+.tentRoom .tentStore section small{flex-wrap:wrap;justify-content:center;min-height:30px;padding:2px 9px;font-size:clamp(14px,3.3vw,17px);line-height:1.1}
+.tentRoom .tentStore section small svg{width:24px;height:24px}
+.tentRoom .tentStore .tentOk:has(small){height:48px}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom>div.tentStore:first-child:not(:empty){width:min(96vw,780px);top:4px;max-height:96vh;padding:8px 12px;gap:5px}
+  .tentRoom .tentStore section{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .tentRoom .tentStore .tentOk:has(small){height:40px}
+}

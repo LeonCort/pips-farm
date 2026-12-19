@@ -26,10 +26,35 @@ console.log('First Morning journal checks passed');
 // A delivery uses real inventory. Demonstrations use today's actions and
 // never take items, even if a player reloads with the reward card open.
 vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-days.js','utf8'),C);
+// Check both orders, including the report between visits.
+for(const [first,second] of [['west','east'],['east','west']]){
+  const intro=C.islandTale({lesson:1},{},new Set());
+  const walk=[];
+  for(let i=0;i<9;i++){
+    if(intro.meeting())intro.choose(first);
+    const s=intro.stage();
+    walk.push(s.actor||s.owner);
+    if(s.actor)assert(s.lines.length>=2);
+    intro.advance();
+  }
+  assert.deepEqual(walk,['host','pip','host',first,first,'host',second,second,'host']);
+  assert.equal(intro.stage().kind,'fire');
+}
 const wallet={lesson:2},bag={shell:3,fish:5},tools=new Set(['rod','can','shovel','seed','axe','pick']);
 const tale=C.islandTale(wallet,bag,tools);
-tale.advance();tale.advance();tale.dawn();
-assert.equal(wallet.lesson,2);assert.equal(tale.stage().actor,'east');
+tale.advance();
+tools.delete('rod');assert(tale.stage().scene.includes('2 wood'));
+tools.add('rod');
+assert(!tale.stage().scene.includes('2 wood'));
+assert(tale.stage().lines.join(' ').includes('redan'));
+tale.advance();tale.dawn();
+assert.equal(wallet.lesson,2);assert.equal(tale.stage().kind,'fish');
+assert.equal(tale.stage().tool,'rod');
+assert.notEqual(tale.chat('east'),tale.chat('east'));
+const earlier=C.islandTale({lesson:2},{},tools);
+earlier.load({step:3});
+assert.equal(earlier.stage().kind,'fish');
+assert.equal(earlier.state.v,2);
 wallet.lesson=4;tale.dawn();
 const [give,show]=tale.state.offers;
 assert.equal(give.kind,'shell');assert.equal(tale.claim(give),4);

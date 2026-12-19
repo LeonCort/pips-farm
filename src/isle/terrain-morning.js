@@ -125,7 +125,7 @@ function morningGame(scene,m,blocks,control,bar){
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
     g.rotation.y=i*1.74;g.scale.setScalar(kind==='wood'?1.48:1.25);
-    if(landing)g.visible=!!days&&plan.height(...pos)<.2;
+    if(landing)g.visible=!!days;
     if(days)g.scale.multiplyScalar(1.14);
     return {kind,pos,g};
   }));
@@ -387,12 +387,16 @@ function morningGame(scene,m,blocks,control,bar){
     if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:[-1.85,6.04]});
     return entries;
   }
-  // The spoken letter. Indoors and at the posts it comes with pictures.
+  // 'Sender · text'. Letters change with the chapter and Pip's own letter
+  // repeats the goal.
   function mail(owner){
-    const from={west:'Rut',east:'Tage',host:'Borgmästaren',pip:'Till Pip'};
-    const text={west:'Jag läser under trädet. Kom gärna förbi!',east:'Jag övar på en ny sång. Kvack, kvack!',host:'Välkommen till verkstaden! Här kan du bygga verktyg och se dina fynd.',
-      pip:stage().tip||'Någon väntar på dig!'};
-    return from[owner]+' · '+text[owner];
+    if(owner==='pip')return 'Till Pip · '+guidance();
+    const late=wallet.lesson>2;
+    return {west:'Rut · '+(late?'Jag är ute och läser. Ät gärna en kaka! Oj, det var visst den sista. Hälsningar Rut':
+        'Jag läser under trädet. Kom gärna förbi! Ta med dina öron. Hälsningar Rut'),
+      east:'Tage · '+(late?'Konsert i kväll! Biljetten kostar ingenting. Öronproppar kostar ett mynt. Hälsningar Tage':
+        'Jag övar på en ny sång. Den går så här: kvack, kvack! Hälsningar Tage'),
+      host:'Borgmästaren · Välkommen in! Här bygger du verktyg vid bänken och handlar i Öboden. Torka tassarna! Hälsningar borgmästaren'}[owner];
   }
   function mailScene(owner){
     return owner==='pip'?leadScene():{west:['book','heart'],east:['note','heart'],host:['canvas','heart']}[owner];
@@ -412,7 +416,7 @@ function morningGame(scene,m,blocks,control,bar){
       const cost=materials(),list=Object.entries(cost);
       return list.some(([k,n])=>bag[k]<n)?[...list.map(([k,n])=>Math.min(n,bag[k])+'/'+n+' '+k),'>',job.tool]:['canvas','>',job.tool];
     }
-    if(tale.fresh)return [];
+    if(job.kind==='shop')return ['canvas','>','coin'];
     if(job.id==='speak')return tale.meeting()?['west','east']:job.actor==='host'&&plan.office?['canvas','>','host']:[job.actor];
     if(job.id==='pitch')return ['tent'];
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
@@ -422,10 +426,56 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
+  const toolNames={rod:'fiskespöet',shovel:'spaden',seed:'fröna',can:'vattenkannan',axe:'yxan',pick:'hackan',net:'håven',blade:'macheten'};
+  const called={west:'Rut',east:'Tage',host:'borgmästaren'};
+  // One written instruction that always matches the pictured lead: what to
+  // do now, with which tool and where. Residents repeat it on request.
+  function guidance(){
+    const job=stage();
+    if(needsCraft()){
+      const cost=materials(),net=job.tool==='net';
+      if(!ready({cost}))return net?'Samla en gren och en sten. De gömmer sig i det höga gräset.':'Samla två grenar. De gömmer sig i det höga gräset.';
+      return 'Gå in i verkstaden på torget. Bygg '+(net?'en håv':'ett fiskespö')+' vid bänken.';
+    }
+    if(tale.meeting())return 'Välj vem du vill hjälpa först. Rut är i väster och Tage är i öster.';
+    if(job.id==='speak')return job.tip||(job.actor==='host'?'Gå tillbaka till borgmästaren på torget.':
+      'Gå till '+called[job.actor]+' i '+(job.actor==='west'?'väster':'öster')+'. Följ pilen!');
+    if(job.id==='rest'){
+      const spare=market.goods.some(k=>k!=='bed'&&k!=='goldRod'&&!market.furniture.has(k));
+      if(!market.furniture.has('bed'))return 'Gå in i ditt tält. Ställ upp sängen och sov.';
+      return spare?'Ställ din nya sak i ditt tält. Sov sedan när du vill.':job.tip;
+    }
+    if(job.id==='favour'){
+      const offer=tale.state.offers[tale.state.pin];
+      if(tale.offerReady(offer))return 'Gå till '+called[offer.actor]+' och '+(offer.slot?'berätta att du är klar.':'lämna det du har samlat.');
+    }else if(job.id!=='work')return job.tip;
+    if(job.kind==='fire'&&missing('wood')<=0&&missing('stone')<=0)return 'Nu har du allt! Gå till eldstaden på torget och bygg brasan.';
+    if((job.kind==='sow'||job.kind==='grow'&&job.id==='work')&&!errands.find(job.kind).length)return 'Gräv en ny grop i gräset med spaden. Så ett frö i den.';
+    // A favour like growing a flower changes tool along the way.
+    // Mention the backpack once Pip is close enough to need it.
+    const near=dayTargets(job).find(n=>distance(n.pos)<5);
+    const tool=job.kind==='grow'&&job.id==='favour'&&!errands.find('grow').length?'shovel':near?.tool;
+    return job.tip+(tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
+  }
+  // What a resident says when Pip visits without an errand there: something
+  // of their own first, then help with whatever Pip is doing.
+  function chat(who){
+    const job=stage();
+    if(job.actor===who)return job;
+    const lines=[tale.chat(who,who!=='host'&&!plan.homes.some(h=>h.owner===who))],scene=leadScene();
+    if(who==='host'&&wallet.cleared){
+      const k=['light','goldRod'].find(k=>!market.goods.includes(k)),price=k==='light'?20:32;
+      if(k&&wallet.coins>=price)lines.push('Du har '+wallet.coins+' mynt! I Öboden kan du köpa en '+(k==='light'?'lampmonter med en egen lampa':'fiskemonter med ett guldspö')+' för '+price+' mynt.');
+    }
+    lines.push(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance());
+    return {actor:who,lines,scene:scene.length?scene:favourScene(),tipOnly:true};
+  }
   // Favour steps can change tool midway, such as dig, sow and water.
   function favourScene(){
     const job=stage();
-    if(job.id!=='favour'||tale.offerReady(tale.state.offers[tale.state.pin]))return [];
+    if(job.id!=='favour')return [];
+    const offer=tale.state.offers[tale.state.pin];
+    if(tale.offerReady(offer))return [offer.kind,'>',offer.actor];
     if(job.kind==='grow'){
       const n=errands.find('grow')[0];
       return n?[n.tool,'>','flower']:['shovel','>','flower'];
@@ -442,8 +492,8 @@ function morningGame(scene,m,blocks,control,bar){
     const coins=tale.claim(offer,bag);
     if(!coins)return;
     earn(coins);brookSound('morning');
-    view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, Pip!':'Tack, Pip!',[offer.kind,'heart']);
-    errands.start(stage());
+    view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, Pip! Här får du '+coins+' mynt.':'Precis vad jag behövde! Här får du '+coins+' mynt.',[offer.kind,'heart']);
+    brief();
   }
   function complete(job,inside=true){
     if(job!==stage())return;
@@ -458,13 +508,20 @@ function morningGame(scene,m,blocks,control,bar){
     }
     advance();brookSound('chirp');
   }
+  // Set the scene for the current step. A friend who just worked beside Pip
+  // stays on the spot for the handover instead of running off.
+  function brief(){
+    const {help,look}=plan,job=stage();
+    errands.start(job);
+    if(!job.stay)return;
+    if(help?.[job.actor])plan.help[job.actor]=help[job.actor];
+    if(look?.[job.actor])plan.look[job.actor]=look[job.actor];
+  }
   function advance(){
     if(!days){index++;return;}
     const {after}=stage();
-    tale.advance();errands.start(stage());
+    tale.advance();brief();
     if(after)view.shout(after.actor,after.line,after.scene);
-    // The mayor already has the other corner. Lift straight away.
-    if(stage().fast&&!market.visit)busy=errands.begin(errands.find(stage().kind)[0]);
   }
   const person=k=>({kind:k,pos:plan[k]});
   // Every place that moves the guided step forward. The marker, map and
@@ -488,6 +545,7 @@ function morningGame(scene,m,blocks,control,bar){
         return ['wood','stone'].includes(job.kind)?gather(k=>k===job.kind):errands.find(job.kind);
       }
       case 'work':
+        if(job.kind==='shop')return office();
         if(job.kind==='fire'&&(missing('wood')>0||missing('stone')>0))return gather(missing);
         return errands.find(job.kind);
     }
@@ -513,23 +571,33 @@ function morningGame(scene,m,blocks,control,bar){
     if(landing){
       const near=(days?list.slice().sort((a,b)=>distance(a.pos)-distance(b.pos)):list).find(n=>!n.g&&distance(n.pos)<=1.65);
       if(near)return near;
+      // A friend standing next to the requested find should not intercept
+      // the action button. Their own Prata bubble still starts a conversation.
+      if(days){
+        const find=list.find(n=>n.g&&!n.taken&&distance(n.pos)<1.23);
+        if(find){
+          if(plan.height(...find.pos)<.2)return find;
+          if(owned.has('blade'))return {kind:'blade',pos:find.pos};
+        }
+      }
       const soil=errands?.gardenAction(active,p,pip.rotation.y);
+      // Everyone is always up for a chat, also while Pip carries a tent.
+      const friend=days&&['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<=1.65);
       if(days&&stage().id!=='pitch'){
-        const friend=['west','east'].find(k=>distance(plan[k])<1.5);
-        if(friend&&tale.offerFor(friend))return person(friend);
+        if(friend&&friend!=='host'&&tale.offerFor(friend))return person(friend);
         const door=doors().find(d=>distance(d.pos)<.86);
         if(door)return door;
         const post=doors().find(d=>distance(d.post)<.81);
         if(post)return {kind:'mail',owner:post.owner,pos:post.post};
         if(stage().kind==='fire'&&errands.canStoke()&&distance(errands.centre)<1.65)return errands.find('fire')[0];
-        if(friend&&!errands.dinner)return person(friend);
+        if(friend)return person(friend);
         // The world is always open. Holding the right tool wins over a hint
         // to swap, and digging with a garden tool is never interrupted.
         const near=errands.sites.filter(n=>!n.done&&n.prop?.visible!==false&&!['fire','dinner','canvas'].includes(n.kind)&&
           (!n.tool||owned.has(n.tool))&&(n.kind!=='bug'||active==='net')&&distance(n.pos)<(n.kind==='bug'?1.74:1.55))
           .sort((a,b)=>(b.tool===active)-(a.tool===active)||distance(a.pos)-distance(b.pos))[0];
         if(near&&(!near.tool||near.tool===active||!soil))return near;
-      }
+      }else if(friend)return person(friend);
       const drop=drops.find(d=>!d.taken&&(days?plan.height(...d.pos)<.2:d.g.visible)&&distance(d.pos)<1.23);
       if(drop)return drop;
       if(soil)return soil;
@@ -590,7 +658,7 @@ function morningGame(scene,m,blocks,control,bar){
     else index++;
     brookSound(job.reward||!stage()?'morning':'lift');
   }
-  function hold(down){
+  function hold(down,chosen){
     if(market?.visit)return;
     held=down;
     if(plan.lineup||!down||busy||reviewing)return;
@@ -616,7 +684,7 @@ function morningGame(scene,m,blocks,control,bar){
       }else if(job.id==='hello')finish({n});
       return;
     }
-    const n=localAction(targets());
+    const n=chosen||localAction(targets());
     if(!n)return;
     const required=n.tool?n.tool:n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
     if(required&&active!==required){openPack(required);return;}
@@ -652,11 +720,12 @@ function morningGame(scene,m,blocks,control,bar){
       gesture:'cloth',impact:duration*.36,beats:4,period:duration*.16};
   }
   function talkTo(n){
-    const who=n.kind,tip=(actor,line,scene,face)=>({actor,face,lines:[line],scene,tipOnly:true});
+    const who=n.kind;
     tale.choose(who);
     const job=stage(),offer=tale.offerFor(who);
     let next;
-    if(who==='mail')next=tip(null,mail(n.owner),mailScene(n.owner),n.owner==='pip'?'mail':n.owner);
+    if(who==='mail')next={actor:null,face:n.owner==='pip'?'mail':n.owner,title:n.owner==='pip'?'Brev till dig':'Brev från '+called[n.owner],
+      lines:[mail(n.owner).split(' · ')[1]],scene:mailScene(n.owner),tipOnly:true};
     else if(job.actor===who){
       if(job.reward==='tent')colour={host:0,west:2,east:4}[who];
       next=job;
@@ -665,12 +734,11 @@ function morningGame(scene,m,blocks,control,bar){
       const tool=islandFavourTools[offer.kind];
       // Ready gifts travel toward the friend. A shown find gets an eye and
       // stays with Pip.
-      next={actor:who,claim:offer,ready,lines:[tale.line(offer)],pay:offer.pay,
+      next={actor:who,claim:offer,ready,pay:offer.pay,
+        lines:[tale.line(offer),ready?offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?':
+          tale.how(offer)+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
         scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
-    }else{
-      const scene=leadScene();
-      next=tip(who,job.tip||'Hej, Pip!',scene.length?scene:[who==='west'?'book':'note','heart']);
-    }
+    }else next=chat(who);
     talk={job:next,n:{...n,pos:n.pos.slice()}};
     brookSound('chirp');
   }
@@ -800,13 +868,17 @@ function morningGame(scene,m,blocks,control,bar){
     chart.className=chartOpen?'trailMap expanded':'trailMap';
     chart.setAttribute('aria-label',chartOpen?'Stäng kartan':mapLabel);
   };
+  function greet(pos){
+    const who=days&&['west','east','host'].find(k=>plan[k]===pos);
+    hold(true,who?person(who):null);hold(false);
+  }
   bubble.onclick=()=>{
     if(talk){hold(true);hold(false);return;}
     const pos=bubble.destination;
     if(distance(pos)>1.65){
       approaching=pos;
       m.walkToCampMark(pos[0]+1.02,pos[1]+1.06);
-    }else {hold(true);hold(false);}
+    }else greet(pos);
   };
   function hudButton(label,icon,style,fn){
     const el=document.createElement('button');el.className=style;el.type='button';
@@ -838,23 +910,25 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const tentSlot=hudButton('Placera tält',tentIcon(0),'tentSlot',beginPlacement);
   const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days);
-  const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet,tale,owned}):null;
-  const market=days?islandMarket({craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,dawn(){
+  const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
+  const market=days?islandMarket({plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){
         d.pos=errands.spot(...d.pos);d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);
       }
-      d.taken=false;d.g.visible=plan.height(...d.pos)<.2;
+      d.taken=false;d.g.visible=true;
     }
-    wallet.day++;tale.dawn();errands.morning();
-    errands.start(stage());brookSound('morning');
+    wallet.day++;tale.dawn();
+    if(wallet.day>=2&&!plan.office)errands.openOffice();
+    errands.morning();brief();brookSound('morning');
   }}):null;
+  if(tale)tale.hints.shopped=()=>market.goods.length>1;
   const view=days?outdoorHud({hud,pack,tale,wallet,art:k=>k==='tent'?tentIcon(colour):pack.icons[k],choose(act,slot){
     if(talk||busy||reviewing||preview)return;
     if(act==='pin')tale.pin(slot);
     else if(tale.swap(slot))brookSound('fabric');
-    errands.start(stage());
+    brief();
   }}):null;
   const laterButton=days?hudButton('Inte nu','✕','laterTrade',later):null;
   if(laterButton)laterButton.hidden=true;
@@ -894,7 +968,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(reduced)reviewTent(side>0);
   }
   function thought(label,icon,side){
-    const button=hudButton(label,cloud(days?icon:icon+'<b>'+(side>0?'Ja':'Nej')+'</b>'),'thought '+(side>0?'yes':'no'),()=>choose(side));
+    const button=hudButton(label,cloud(icon+'<b>'+(side>0?'Ja':'Nej')+'</b>'),'thought '+(side>0?'yes':'no'),()=>choose(side));
     button.onfocus=button.onpointerenter=button.onpointerdown=()=>{if(!choice)aim=side;};
     return button;
   }
@@ -978,6 +1052,7 @@ function morningGame(scene,m,blocks,control,bar){
       if(k==='enter'&&preview)confirmPlacement();
     }
   }
+  const gifts={blade:'Du fick en machete!',shovel:'Du fick en spade!',seed:'Du fick frön!',can:'Du fick en vattenkanna!',axe:'Du fick en yxa!',pick:'Du fick en hacka!'};
   const memory=document.createElement('div');hud.appendChild(memory);
   memory.className='request';memory.hidden=true;
   const point=new T.Vector3();
@@ -987,8 +1062,10 @@ function morningGame(scene,m,blocks,control,bar){
     if(days){
       plan.dayMarks=targets().map(n=>n.pos);
       const quietHud=reviewing||preview||pockets||!!talk||chartOpen;
-      view.status(quietHud,busy?[]:stage().id==='favour'?favourScene():leadScene(),stage().tip||stage().lines?.[0]||'',bag);
+      view.status(quietHud,stage().id==='favour'?favourScene():leadScene(),busy?'':guidance(),bag);
       laterButton.hidden=!talk?.job.claim||!talk.job.ready;
+      // Keep the way out on the upper corner of a card of any height.
+      if(!laterButton.hidden)laterButton.style.top=bubble.offsetTop-30+'px';
       view.project(quietHud||!!busy,actor=>{
         const a=people[actor].position;
         point.set(a.x,a.y+1.9,a.z).project(cam);
@@ -1003,7 +1080,7 @@ function morningGame(scene,m,blocks,control,bar){
       prize.style.left=(1+point.x)*innerWidth/2+'px';
       prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
       if(prize.dataset.item!==busy.item){
-        prize.dataset.item=busy.item;prize.innerHTML=pack.icons[busy.item];
+        prize.dataset.item=busy.item;prize.innerHTML=pack.icons[busy.item]+(days?'<b class="prizeName">'+gifts[busy.item]+'</b>':'');
       }
     }
     packDraw(job);
@@ -1026,7 +1103,12 @@ function morningGame(scene,m,blocks,control,bar){
     // A small invitation belongs to the speaker. Only a deliberate tap
     // opens the full exchange. Never point to a particular collectible.
     const wanted=days?targets().slice().sort((a,b)=>distance(a.pos)-distance(b.pos))[0]:null;
-    const caller=days?(people[wanted?.kind]?wanted.kind:['west','east'].find(k=>tale.offerFor(k)&&distance(plan[k])<6)):null;
+    // A goal in sight speaks first. Otherwise whoever stands beside Pip gets
+    // the bubble, and the guide keeps pointing toward the distant goal.
+    const goalPerson=days&&people[wanted?.kind]?wanted.kind:null;
+    const caller=!days?null:goalPerson&&(fresh()||distance(wanted.pos)<=6)?goalPerson:
+      ['west','east'].find(k=>tale.offerFor(k)&&distance(plan[k])<6)||
+      ['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<3)||goalPerson;
     const actor=days?caller:plan.office&&job.actor==='host'?null:job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
     bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
@@ -1063,7 +1145,7 @@ function morningGame(scene,m,blocks,control,bar){
         bubble.dataset.card='talk';
         talk.writer=morningCard(bubble,days?dayCard(talk.job):morningDialogue(talk.job,landing,bag),
           item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item],pack.names);
-        if(days)view.say(talk.job.lines.join(' '));
+        if(days)view.say(dayCard(talk.job).speaker+'. '+talk.job.lines.join(' '));
       }
       return;
     }
@@ -1076,7 +1158,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(bubble.dataset.card!==card){
       bubble.dataset.card=card;
       bubble.className=days?'speech greet picture':'speech greet';
-      bubble.innerHTML=days?(fresh()?pack.icons.host:'')+pack.icons[offer?offer.kind:'talk']:'Prata';
+      bubble.innerHTML=days?(fresh()?pack.icons.host:'')+pack.icons[offer?offer.kind:'talk']+'<span>Prata</span>':'Prata';
     }
     bubble.destination=pos;
     bubble.setAttribute('aria-label',days?'Prata med '+pack.names[actor]:names[actor]);
@@ -1095,6 +1177,8 @@ function morningGame(scene,m,blocks,control,bar){
   const cuts=[];
   const journal=days&&morningJournal(query,()=>{
     if(busy||pending||reviewing||preview)return;
+    // A night is one step. Never resume halfway through it in the dark.
+    if(market.visit&&market.visit.phase!=='inside')return;
     const pos=market.visit?.out||p;
     return {wallet,index:tale.index,story:tale.state,bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
       homes:plan.homes,office:!!plan.office,position:[pos.x,pos.z],
@@ -1102,7 +1186,8 @@ function morningGame(scene,m,blocks,control,bar){
       errands:errands.exportState(),market:market.exportState()};
   },s=>{
     if(s.drops.length!==drops.length)return;
-    tale.load(s.story);Object.assign(wallet,s.wallet,{flash:0});Object.assign(bag,s.bag);
+    // The chapter in the wallet decides how an older story step is read.
+    Object.assign(wallet,s.wallet,{flash:0});tale.load(s.story);Object.assign(bag,s.bag);
     for(const k of s.owned)owned.add(k);
     active=owned.has(s.active)?s.active:null;colour=s.colour;
     for(const pos of s.cuts){cuts.push(pos);plan.mow(...pos,1.58);}
@@ -1112,9 +1197,11 @@ function morningGame(scene,m,blocks,control,bar){
       Object.assign(d,s.drops[i]);
       const [x,z]=d.pos;
       d.g.position.set(x,at(x,z),z);
-      d.g.visible=!d.taken&&plan.height(x,z)<.2;
+      d.g.visible=!d.taken;
     }
-    errands.start(stage());errands.restoreState(s.errands);market.restoreState(s.market);
+    market.restoreState(s.market);
+    errands.start(stage());errands.restoreState(s.errands);
+    if(wallet.day>=2&&!plan.office)errands.openOffice();
     plan.walk(0,p,true);state.clock=s.clock;
     if(s.position){
       const [x,z]=s.position;
@@ -1135,7 +1222,7 @@ function morningGame(scene,m,blocks,control,bar){
 
     if(approaching){
       const [x,z]=approaching;
-      if(Math.hypot(p.x-x-1.02,p.z-z-1.06)<.12){hold(true);hold(false);}
+      if(Math.hypot(p.x-x-1.02,p.z-z-1.06)<.12)greet(approaching);
       else if(!moving)approaching=null;
     }
     quiet=Math.max(0,quiet-dt);
@@ -1151,7 +1238,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       const cheering=view?.shouting===key;
       // Wave to a newcomer until the tent is up. Otherwise look at the work.
-      const waving=days&&key!=='host'&&!addressed&&stage().id!=='pitch'&&wallet.lesson===1&&tale.state.step>1&&tale.state.step<6&&!plan.homes.some(h=>h.owner===key);
+      const waving=days&&key!=='host'&&!addressed&&stage().id!=='pitch'&&wallet.lesson===1&&tale.state.step>2&&tale.state.step<8&&!plan.homes.some(h=>h.owner===key);
       const look=!addressed&&!cheering&&distance([a.x,a.z])>2.6&&plan.look?.[key];
       if(look){
         actor.rotation.y=Math.atan2(look[0]-a.x,look[1]-a.z);
@@ -1166,6 +1253,7 @@ function morningGame(scene,m,blocks,control,bar){
       actor.perform?.(dt,t,addressed||gesture,gesture||addressed&&talk.writer?.speaking?1:0,sightline);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
+    plan.speaking=talk?.job.actor;
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
     carry(t,moving);
@@ -1217,7 +1305,7 @@ function morningGame(scene,m,blocks,control,bar){
       let nearest=8;
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
-    },get visit(){return market?.visit;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
+    },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;

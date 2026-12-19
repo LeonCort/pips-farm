@@ -1,7 +1,16 @@
 // Indoor play for the First Morning camp: Pip's tent, the neighbours' tents and
-// the mayor's canvas workshop (docs/FIRST-HOUR.md). Everything on screen is a
-// picture with counts. Swedish lives only in aria-labels, as the Voices
-// section asks: "No visible prose, no required audio."
+// the mayor's canvas workshop (docs/FIRST-HOUR.md).
+//
+// First Morning explicitly overrides the Voices rule "No visible prose" for
+// these rooms. Every picture keeps its place, and beside it stands short
+// Swedish for a second grader: one idea per sentence, everyday words, the
+// price or the count written out. Hints, mail, the shop, the bench and the
+// neighbours all talk. The aria-labels stay, with the same wording.
+//
+// Sleeping is a short film without controls: Pip lies down, the camera steps
+// outside to the pitched tent (sleepView, drawn by the lab with the real sky),
+// evening turns to night and to morning, dawn() runs in morning light and Pip
+// wakes in bed. The player then walks out when they want to.
 //
 // One live rig changes scenes with Pip. Cloning the group can leave the
 // skinned coat bound to the outdoor skeleton while the face walks indoors.
@@ -11,20 +20,34 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail}){
+function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const rack=document.createElement('div'),flash=document.createElement('p'),nav=document.createElement('div');
-  panel.appendChild(rack);panel.appendChild(flash);panel.appendChild(nav);
+  const hint=document.createElement('p'),veil=document.createElement('i'),dream=document.createElement('p');
+  // The style sheet finds the card first and the toolbar last.
+  for(const el of [rack,veil,hint,flash,dream,nav])panel.appendChild(el);
   flash.className='tentFlash';flash.hidden=true;flash.setAttribute('role','status');
+  hint.className='tentHint';hint.hidden=true;
+  veil.className='tentVeil';veil.setAttribute('aria-hidden','true');
+  dream.className='tentNight';dream.hidden=true;dream.setAttribute('role','status');
   nav.setAttribute('role','toolbar');
   const rooms={},keys=new Set(),furniture=new Map(),goods=new Set(['bed']);
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
   const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
   const recipes={rod:{wood:2},net:{wood:1,stone:1}};
+  // Short shop names and one reason to want each thing.
+  const shopWords={plant:['Blomkruka','Fin i ditt tält.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
+  const benchWords={rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
   const titles={bed:'Fältsäng',plant:'Blomkruka',stool:'Pall',light:'Golvlampa'};
   let room,visit,dialog,edit,visitor,pointer,target,clock=0,last='',current,flashTime=0;
+  // Seconds for each part of the night, and the hours it covers (0 sunrise,
+  // .62 sunset, .7 to .94 night). The outdoor morning keeps its clock at .26.
+  const nightBeats=reduced?{evening:1,night:1.3,morning:1.7,wake:.5}:{evening:2.8,night:3.4,morning:3.8,wake:1.3};
+  const nightHours={evening:[.585,.665],night:[.665,.975],morning:[.975,1.26]};
+  const dawnHour=1.07,settleTime=2.42;
+  const cast={pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'};
   const pos=pip.position;
 
   // Local pictures in the backpack's ink style, for controls the pack has no art for.
@@ -50,6 +73,9 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     book:'<path d="M28 14Q16 6 5 10V44Q16 40 28 48Q40 40 51 44V10Q40 6 28 14Z" fill="#fff6d2"/><path d="M28 14V48M12 20Q18 19 22 22M12 29Q18 28 22 31M34 22Q38 19 44 20M34 31Q38 28 44 29"/>',
     spoon:'<ellipse cx="38" cy="16" rx="11" ry="13" transform="rotate(40 38 16)" fill="#e6f1f1"/><path d="M30 25L8 49" stroke-width="7" stroke="#a9bcc0"/><path d="M35 10Q41 8 44 13" stroke="#ffffff" stroke-width="3"/>',
     pack:'<path d="M12 22Q12 10 28 10Q44 10 44 22V46Q28 52 12 46Z" fill="#e8674a"/><path d="M20 12Q20 3 28 3Q36 3 36 12" stroke-width="5"/><path d="M18 30H38V42H18Z" fill="#ffdc61"/>',
+    moon:'<path d="M37 6A23 23 0 1 0 50 38A18 18 0 0 1 37 6Z" fill="#ffe9a7"/><path d="M10 12V20M6 16H14M45 44V50M42 47H48" stroke="#f0ad43" stroke-width="3"/>',
+    dusk:'<path d="M4 40H52" stroke-width="5" stroke="#2c877b"/><path d="M12 40A16 16 0 0 1 44 40Z" fill="#f58a35"/><path d="M28 10V16M8 22L13 26M48 22L43 26" stroke="#f0ad43" stroke-width="4"/>',
+    sun:'<circle cx="28" cy="28" r="12" fill="#ffdc61"/><path d="M28 4V11M28 45V52M4 28H11M45 28H52M11 11L16 16M40 40L45 45M45 11L40 16M16 40L11 45" stroke="#f0ad43" stroke-width="4"/>',
     fast:'<path d="M6 16H24M3 28H20M6 40H24" stroke-width="5" stroke="#2c877b"/><path d="M26 28Q34 14 46 24L53 19V37L46 32Q34 42 26 28Z" fill="#50bec7"/>'
   };
   const icon=k=>pack.icons[k]||(art[k]?svg(art[k]):'');
@@ -57,7 +83,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   const then='<span class="tentThen">'+svg(arrow)+'</span>';
   const names=k=>titles[k]||pack.names[k]||k;
   const coins=n=>icon('coin')+'<b>'+n+'</b>';
-  // Opus sets wallet.lesson (4 = ordinary days). Older saves fall back on the calendar.
+  // Lesson 4 starts ordinary mornings. Older saves fall back on the calendar.
   const lesson=()=>wallet.lesson??(wallet.day>1?4:1);
   const rested=()=>!!wallet.supper||stage()?.id==='rest';
 
@@ -69,11 +95,11 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     return b;
   }
   function close(){
-    clear(rack);rack.removeAttribute('role');rack.removeAttribute('aria-label');
+    clear(rack);rack.removeAttribute('role');rack.removeAttribute('aria-label');rack.className='';
     dialog=null;last='';nav.hidden=false;
   }
   function menu(label){
-    close();keys.clear();pointer=target=null;nav.hidden=true;
+    close();keys.clear();pointer=target=null;nav.hidden=hint.hidden=true;
     rack.setAttribute('role','dialog');rack.setAttribute('aria-label',label);
     dialog={};
   }
@@ -81,16 +107,25 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     const row=document.createElement('div');row.className=cls;row.innerHTML=html;
     row.setAttribute('aria-hidden','true');rack.appendChild(row);return row;
   }
-  // A picture card with one tick. The label is what a screen reader hears.
-  function note(html,label){
-    menu(label);strip(html,'tentStrip tentCard');
-    button(rack,icon('ok'),close,'Okej').className='tentOk campSelected';
+  function words(text,cls='tentSay',parent=rack){
+    const p=document.createElement('p');p.className=cls;p.textContent=text;parent.appendChild(p);return p;
+  }
+  const word=text=>'<small>'+text+'</small>';
+  const singular={wood:'gren',stone:'sten',fish:'fisk',fossil:'fossil',bug:'fjäril',shell:'snäcka'};
+  const counted=(k,n)=>n===1?singular[k]:names(k).toLowerCase();
+  const definite={bed:'sängen',plant:'blomkrukan',stool:'pallen',light:'lampan'};
+  // A picture card with the same sentence written underneath and one tick.
+  function note(html,label,title){
+    menu(label);
+    if(title)words(title,'tentTitle');
+    strip(html,'tentStrip tentCard');words(label);
+    button(rack,icon('ok')+word('Okej'),close,'Okej').className='tentOk campSelected';
     dialog.ok=close;
   }
   // A passing badge for results that must never block walking or the exit.
   function toast(html,label){
-    flash.innerHTML=html+'<span class="tentSr">'+label+'</span>';
-    flash.hidden=false;flashTime=2.6;
+    flash.innerHTML=html+'<span>'+label+'</span>';
+    flash.hidden=false;flashTime=3.2;
   }
   // The current goal as pictures: who to see, or what to gather with which tool.
   function lead(job){
@@ -103,33 +138,42 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
     return job.actor?face(job.actor)+icon('talk'):icon('door');
   }
-  function speak(){
-    const job=stage();
-    if(job?.actor!=='host'){
-      note(face('host')+then+lead(job),job?.tip||'Vilken dag! Titta gärna på våra fynd.');return;
-    }
-    menu('Borgmästaren');
+  // Residents talk on the same written cards as outdoors. chat(owner) comes
+  // from the outdoor game: the story step when this resident has one for
+  // Pip, otherwise something of their own and then guidance() for the day.
+  function converse(owner){
+    if(!visit||visit.tour||visit.owner!==owner||visit.phase!=='inside'||edit)return;
+    const job=chat?.(owner)||(stage()?.actor===owner?stage():{actor:owner,lines:[guidance?.()||stage()?.tip||'Hej Pip!'],tipOnly:true});
+    const story=!job.tipOnly&&job===stage();
+    menu(cast[owner]);
+    // A conversation sits along the bottom edge, clear of both faces.
+    rack.className='tentTalk';
     const next=()=>{
       if(dialog.writer.finish())return;
-      close();complete(job);
+      close();
+      if(!story)return;
+      complete(job);
       if(job.reward&&owned.has(job.reward))
-        note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!');
+        note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!');
     };
     const card=button(rack,'',next);
     dialog.writer=morningCard(card,dayCard(job),icon,pack.names);
     dialog.ok=next;
   }
+  const speak=()=>converse('host');
   // Mail shows the neighbour's portrait and favourite thing, or the current goal.
   function letter(owner){
     const sent=mail(owner),text=typeof sent==='string'?sent:sent?.label||'Brev';
     const pictures=sent?.html||(owner==='west'?face('west')+icon('book'):owner==='east'?face('east')+icon('spoon'):
       owner==='pip'&&!furniture.has('bed')?icon('bed')+icon('turn')+then+icon('put'):lead(stage()));
-    note('<span class="tentStamp">'+icon('mail')+'</span>'+pictures,text);
+    const [from,...body]=text.split(' · ');
+    note('<span class="tentStamp">'+icon('mail')+'</span>'+pictures,body.join(' · ')||from,!body.length?'Brev':from.startsWith('Till ')?'Brev till Pip':'Brev från '+from);
   }
   function finds(){
     const kinds=['fish','fossil','bug','shell'],count=k=>wallet.found?.[k]||0;
-    note(icon('lens')+kinds.map(k=>'<span class="tentCount">'+icon(k)+'<b>'+count(k)+'</b></span>').join(''),
-      'Fynd på ön: '+kinds.map(k=>count(k)+' '+pack.names[k]).join(', '));
+    const total=kinds.reduce((sum,k)=>sum+count(k),0);
+    note(icon('lens')+kinds.map(k=>'<span class="tentCount">'+icon(k)+'<b>'+count(k)+'</b>'+word(counted(k,count(k)))+'</span>').join(''),
+      total?'Du har hittat '+total+(total===1?' sak':' saker')+' på ön. Bra letat!':'Du har inte hittat något än. Fiska, gräv och leta!','Dina fynd');
   }
   function blocked(k){
     return k==='light'&&!wallet.cleared?'rock':k==='goldRod'&&!goods.has('light')?'light':null;
@@ -139,9 +183,9 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     wallet.coins-=shop[k][1];goods.add(k);
     if(k==='goldRod')wallet.goldRod=true;
     showcase();brookSound('basket');
-    if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Fiskemontern är på plats. Nu nappar fisken snabbare!');
+    if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!');
     else note((k==='light'?icon('shelf'):'')+icon(k)+then+icon('door'),
-      k==='light'?'Lampmontern lyser i verkstaden. Din golvlampa väntar i ditt tält!':'Din nya möbel väntar i ditt tält!');
+      k==='light'?'Du köpte en golvlampa! Den väntar i ditt tält.':'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar i ditt tält.','Tack för köpet!');
   }
   function craftTool(k){
     const cost=recipes[k];
@@ -149,52 +193,63 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(!Object.entries(cost).every(([item,num])=>bag[item]>=num))return;
     for(const [item,num] of Object.entries(cost))bag[item]-=num;
     equip(k);brookSound('morning');
-    note(Object.keys(cost).map(icon).join('')+then+icon(k),pack.names[k]+' är klar!');
+    note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!');
   }
   function store(mode){
     const build=mode==='craft',home=mode==='home';
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
-    strip(home?icon('furnish'):build?icon('bench')+['wood','stone'].map(k=>'<span class="tentCount">'+icon(k)+'<b>'+(bag[k]||0)+'</b></span>').join(''):
-      icon('stall')+'<span class="tentCount tentPurse">'+coins(wallet.coins)+'</span>','tentStrip tentHead');
+    rack.className='tentStore';
+    const head=strip(home?icon('furnish'):build?icon('bench')+['wood','stone'].map(k=>'<span class="tentCount">'+icon(k)+'<b>'+(bag[k]||0)+'</b>'+word(counted(k,bag[k]))+'</span>').join(''):
+      icon('stall')+'<span class="tentCount tentPurse">'+coins(wallet.coins)+word('mynt')+'</span>','tentStrip tentHead');
+    // The room's name leads the row, written. The counts stay as pictures.
+    head.removeAttribute('aria-hidden');
+    const title=document.createElement('strong');title.textContent=home?'Möblera':build?'Bänken':'Öboden';
+    head.insertBefore(title,head.firstChild);
     const grid=document.createElement('section');rack.appendChild(grid);
     const buttons=[],rows=[];
     let first=-1,row=null;
     for(const k of home?goods:Object.keys(build?recipes:shop)){
       if(home&&k==='goldRod')continue;
-      let html=icon(k),info,label=names(k),off=false;
+      let html=icon(k),info,label=names(k),off=false,name=names(k),why='';
       if(home){
         const placed=furniture.has(k);
-        info=icon(placed?'furnish':'put');label+=placed?', flytta':', placera';
+        info=icon(placed?'furnish':'put')+(placed?'Flytta':'Ställ ut');label+=placed?', flytta':', placera';
       }else if(build){
         const cost=Object.entries(recipes[k]);
-        if(owned.has(k)){info=icon('ok');label+=', klar';off=true;}
-        else if(k==='rod'&&lesson()<2){info=face('host')+icon('talk');label+=', fråga borgmästaren först';off=true;}
+        why=benchWords[k];
+        if(owned.has(k)){info=icon('ok')+'Klar';label+=', klar';off=true;}
+        else if(k==='rod'&&lesson()<2){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
         else{
-          info=cost.map(([item,num])=>icon(item)+'<b>'+Math.min(bag[item]||0,num)+'/'+num+'</b>').join('');
-          label+=', '+cost.map(([item,num])=>(bag[item]||0)+' av '+num+' '+pack.names[item]).join(', ');
+          info=cost.map(([item,num])=>icon(item)+'<b>'+Math.min(bag[item]||0,num)+'/'+num+'</b> '+counted(item,num)).join(' ');
+          label+=', '+cost.map(([item,num])=>(bag[item]||0)+' av '+num+' '+counted(item,num)).join(', ');
           off=cost.some(([item,num])=>!(bag[item]>=num));
+          if(off)why='Samla mer först.';
           if(!off&&stage()?.tool===k)first=buttons.length;
         }
       }else{
         const [title,price]=shop[k],wait=blocked(k);
-        label=title;
+        label=title;[name,why]=shopWords[k];
         if(k==='light'||k==='goldRod')html='<span class="tentPair">'+icon('shelf')+icon(k)+'</span>';
-        if(goods.has(k)){info=icon('ok');label+=', köpt';off=true;}
+        if(goods.has(k)){info=icon('ok')+'Köpt';label+=', köpt';off=true;}
         else if(wait){
           info=icon('lock')+icon(wait)+(wait==='rock'?icon('pick'):'');off=true;
+          why=wait==='rock'?'Röj stenen först.':'Köp lampan först.';
           label+=wait==='rock'?', röj stenblocket först':', köp lampmontern först';
-        }else if(wallet.coins<price){info=coins(wallet.coins+'/'+price);label+=', du har '+wallet.coins+' av '+price+' mynt';off=true;}
-        else{info=coins(price);label+=', '+price+' mynt';}
+        }else if(wallet.coins<price){
+          info=coins(wallet.coins+'/'+price)+' mynt';why='Spara '+(price-wallet.coins)+' mynt till.';
+          label+=', du har '+wallet.coins+' av '+price+' mynt';off=true;
+        }else{info=coins(price)+' mynt';label+=', '+price+' mynt';}
       }
-      const tile=button(grid,html+'<small>'+info+'</small>',()=>home?decorate(k):build?craftTool(k):buy(k),label);
+      const tile=button(grid,html+'<strong>'+name+'</strong>'+(why?'<em>'+why+'</em>':'')+'<small>'+info+'</small>',
+        ()=>home?decorate(k):build?craftTool(k):buy(k),label);
       tile.disabled=off;
-      // Bundles span the grid. Track rows so the arrow keys follow the picture layout.
-      if(!build&&!home&&(k==='light'||k==='goldRod')){tile.classList.add('tentWide');rows.push([buttons.length]);row=null;}
-      else{if(!row||row.length===2)rows.push(row=[]);row.push(buttons.length);}
+      // Two by two. Track rows so the arrow keys follow the picture layout.
+      if(!row||row.length===2)rows.push(row=[]);
+      row.push(buttons.length);
       buttons.push(tile);
     }
     rows.push([buttons.length]);
-    buttons.push(button(rack,icon('no'),close,'Stäng'));
+    buttons.push(button(rack,icon('no')+word('Stäng'),close,'Stäng'));
     buttons.at(-1).className='tentOk';
     let index=first>=0?first:buttons.findIndex(b=>!b.disabled);
     const highlight=()=>{
@@ -272,13 +327,70 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
     room.scene.remove(edit.mesh);edit=null;last='';
   }
+  // From here until Pip stands up again nothing answers: no keys, taps or exit.
   function sleep(){
-    if(visit?.owner!=='pip'||visit.tour||!rested()||!furniture.has('bed')||dialog||edit)return;
-    visit.phase='settle';visit.time=0;visit.from=pos.clone();nav.hidden=true;
+    if(visit?.owner!=='pip'||visit.tour||visit.phase!=='inside'||visit.woke||!rested()||!furniture.has('bed')||dialog||edit)return;
+    keys.clear();pointer=target=null;
+    visit.phase='settle';visit.time=0;visit.from=pos.clone();visit.dawned=false;
+    nav.hidden=hint.hidden=flash.hidden=true;flashTime=0;last='';
+  }
+  const outdoors=()=>!!visit&&visit.phase in nightHours;
+  function caption(phase){
+    const [picture,text]={evening:['dusk','God natt, Pip!'],night:['moon','Natten går. Alla sover …'],
+      morning:['sun',visit.dawned?'En ny dag börjar!':'Solen går upp …']}[phase];
+    const key=phase+visit.dawned;
+    if(dream.dataset.key===key)return;
+    dream.dataset.key=key;dream.innerHTML=icon(picture)+'<span>'+text+'</span>';
+  }
+  // Everybody sleeps: the friends are in their tents while the camera is
+  // outside. Their real visibility comes back for dawn() and when Pip wakes.
+  function tuck(hide){
+    if(hide)visit.awake=Object.values(people).map(g=>[g,g.visible]);
+    for(const [g,shown] of visit.awake||[])g.visible=hide?false:shown;
+    if(!hide)visit.awake=null;
+  }
+  function stepOutside(){
+    visit.asleep={pos:pos.clone(),yaw:pip.rotation.y,shown:pip.visible};
+    visit.parent.add(pip);pos.copy(visit.out);pip.rotation.set(0,0,0);pip.visible=false;
+    visit.phase='evening';visit.time=0;tuck(true);
+    panel.classList.add('tentAsleep');dream.hidden=false;caption('evening');
+  }
+  function stepInside(){
+    const {pos:bed,yaw,shown}=visit.asleep;
+    tuck(false);room.scene.add(pip);pip.visible=shown;pos.copy(bed);
+    // dawn() may hand Pip the day's tool. Indoors the hands stay empty.
+    for(const tool of Object.values(gear))tool.visible=false;pip.rotation.set(-1.57,yaw,0,'YXZ');
+    panel.classList.remove('tentAsleep');dream.hidden=true;dream.dataset.key='';
+    visit.phase='wake';visit.time=0;room.resetView();
+  }
+  // Turn the real clock. The lab lights the island from it on the same frame.
+  function hours(dt){
+    const phase=visit.phase,[a,b]=nightHours[phase],length=nightBeats[phase];
+    const u=Math.min(1,visit.time/length),f=a+(b-a)*u;
+    const tell=()=>{timeHold=true;state.clock=(f%1)*DAY;isNight=f%1>.68&&f%1<.95;};
+    tell();
+    if(phase==='morning'&&!visit.dawned&&f>=dawnHour){
+      // Morning light is on the camp: the new day starts while we watch.
+      visit.dawned=true;tuck(false);dawn();tuck(true);tell();
+    }
+    caption(phase);
+    const fade=reduced?0:phase==='evening'?1-smooth(0,.5,visit.time):phase==='morning'?smooth(length-.45,length,visit.time):0;
+    veil.style.opacity=fade;
+    if(u<1)return false;
+    if(phase==='morning'){stepInside();return true;}
+    visit.phase=phase==='evening'?'night':'morning';visit.time=0;
+    return false;
+  }
+  // Drop a night in progress, for a restore. No dawn is owed.
+  function rouse(){
+    if(!visit||visit.phase==='inside')return;
+    if(outdoors())stepInside();
+    pos.copy(visit.from);pip.rotation.set(0,Math.PI,0);
+    visit.phase='inside';veil.style.opacity=0;nav.hidden=false;last='';
   }
   // Workshop displays. An empty stand shows the room the clearing made, and
   // the next one appears as soon as the lamps are in. Stock means bought.
-  const spots={goods:[1.6,2.5,0],light:[-1.6,2.5,0],goldRod:[2.78,-.77,0]};
+  const spots={goods:[1.6,2.5],light:[-1.6,2.5],goldRod:[2.4,.15]};
   function showcase(){
     const hall=rooms.host;
     if(!hall)return;
@@ -287,10 +399,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     for(const k of Object.keys(spots)){
       let d=shows[k];
       if(want[k]&&!d){
-        const [x,z,yaw]=spots[k];
+        const [x,z]=spots[k];
         d=shows[k]=campDisplay(craft,k);
-        d.g.position.set(x,0,z);d.g.rotation.y=yaw;
-        d.block={x,z,a:yaw?d.b:d.a,b:yaw?d.a:d.b,action:2,height:d.height};
+        d.g.position.set(x,0,z);
+        d.block={x,z,a:d.a,b:d.b,action:2,height:d.height};
         if(k==='goods')d.samples=[['plant',-.36,.54,-.12],['stool',.34,.26,.06]].map(([key,sx,sy,sz])=>{
           const mesh=campFurnishing(craft,key);
           mesh.position.set(sx,sy,sz);mesh.scale.setScalar(.82);d.g.add(mesh);return {key,mesh};
@@ -317,37 +429,49 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(dialog||visit.phase!=='inside')return;
     const owner=visit.owner,job=stage();
     const choices=[];
-    const add=(id,html,label,fn,cls='')=>choices.push({id,html,label,fn,cls});
+    const add=(id,html,label,fn,cls='',text=label)=>choices.push({id,html,label,fn,cls,text});
     if(visit.tour){
-      const cast={pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'};
       for(const key of Object.keys(cast))if(key!==owner)add(key,face(key),cast[key],()=>{leave();tour(key);});
     }else if(edit){
       const fits=valid(edit);
-      add('left',icon('left'),'Flytta åt vänster',()=>adjust(-.25));add('up',icon('up'),'Flytta bakåt',()=>adjust(0,-.25));
-      add('down',icon('down'),'Flytta framåt',()=>adjust(0,.25));add('right',icon('right'),'Flytta åt höger',()=>adjust(.25));
-      add('turn',icon('turn'),'Vrid ett kvarts varv',()=>adjust(0,0,1));
-      add('ok'+fits,icon('ok'),fits?'Placera här':'Får inte plats här, flytta lite',()=>confirm(),fits?'tentYes':'tentBad');
-      add('no',icon('no'),'Avbryt',()=>confirm(true));
+      add('left',icon('left'),'Flytta åt vänster',()=>adjust(-.25),'','');add('up',icon('up'),'Flytta bakåt',()=>adjust(0,-.25),'','');
+      add('down',icon('down'),'Flytta framåt',()=>adjust(0,.25),'','');add('right',icon('right'),'Flytta åt höger',()=>adjust(.25),'','');
+      add('turn',icon('turn'),'Vrid ett kvarts varv',()=>adjust(0,0,1),'','Vrid');
+      add('ok'+fits,icon('ok'),fits?'Placera här':'Får inte plats här, flytta lite',()=>confirm(),fits?'tentYes':'tentBad','Klar');
+      add('no',icon('no'),'Avbryt',()=>confirm(true),'','Ångra');
     }else if(owner==='host'){
-      add('talk',icon('talk'),'Prata med borgmästaren',speak);add('craft',icon('bench'),'Tillverka verktyg',()=>store('craft'));
-      add('shop',icon('stall'),'Öboden',()=>store('shop'));add('finds',icon('lens'),'Fynd på ön',finds);
+      add('talk',icon('talk'),'Prata med borgmästaren',speak,'','Prata');add('craft',icon('bench'),'Tillverka verktyg',()=>store('craft'),'','Bygg');
+      add('shop',icon('stall'),'Öboden',()=>store('shop'),'','Öboden');add('finds',icon('lens'),'Fynd på ön',finds,'','Fynd');
     }else if(owner==='pip'){
-      if(rested()&&furniture.has('bed'))add('sleep',icon('rest'),'Sov till nästa morgon',sleep);
+      if(rested()&&furniture.has('bed')&&!visit.woke)add('sleep',icon('rest'),'Sov till nästa morgon',sleep,'','Sov');
       if(furniture.has('bed'))add('home',icon('furnish'),'Möblera',()=>store('home'));
-      else add('bed',icon('bed')+icon('put'),'Placera fältsäng',()=>decorate('bed'));
-    }
-    if(!edit&&!visit.tour)add('mail',icon('mail'),'Läs brev',()=>letter(owner));
+      else add('bed',icon('bed')+icon('put'),'Placera fältsäng',()=>decorate('bed'),'','Ställ ut sängen');
+    }else add('talk',icon('talk'),'Prata med '+cast[owner],()=>converse(owner),'','Prata');
+    if(!edit&&!visit.tour)add('mail',icon('mail'),'Läs brev',()=>letter(owner),'','Brev');
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
     const needs=['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
-    current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.actor==='host'?by('talk'):null))||choices[0];
-    const state=choices.map(c=>c.id).join()+'|'+current?.id;
+    current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
+    // One written hint for the room, about the same thing the lead button shows.
+    // The day's own instruction is guidance(), shared with the outdoor lead.
+    const day=guidance?.()||job?.tip||'';
+    const made=needs&&Object.entries(recipes[job.tool]).every(([k,n])=>bag[k]>=n);
+    const tip=visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
+      edit?(valid(edit)?'Flytta '+definite[edit.key]+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
+      owner==='pip'?(!furniture.has('bed')?'Ställ ut din säng. Sedan kan du sova här.':
+        visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
+        rested()?'Nu är du trött. Tryck på Sov och sov gott!':day||'Här bor du. Kom hit och sov när dagen är slut.'):
+      owner==='host'?(job?.actor==='host'?'Borgmästaren vill prata med dig. Tryck på Prata!':
+        job?.kind==='shop'?'Tryck på Öboden och välj en sak till ditt tält.':made?'Nu kan du bygga '+(job.tool==='rod'?'ett fiskespö':'en håv')+'. Tryck på Bygg!':day||'Här kan du prata, bygga och handla.'):
+      job?.actor===owner?cast[owner]+' vill prata med dig. Tryck på Prata!':cast[owner]+' är hemma. Tryck på Prata och säg hej!';
+    const state=choices.map(c=>c.id).join()+'|'+current?.id+'|'+tip;
     if(state===last)return;
     last=state;clear(nav);
+    hint.textContent=tip;hint.hidden=false;
     nav.className=edit?'tentEdit':'sill';
     nav.setAttribute('aria-label',edit?'Placera '+names(edit.key):'Val');
     for(const c of choices){
-      const b=button(nav,c.html,c.fn,c.label);
+      const b=button(nav,c.html+(c.text?word(c.text):''),c.fn,c.label);
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
   }
@@ -374,19 +498,21 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
       room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
-        room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.38,z:-1.125,turn:0};
+        room.bed={key:'bed',mesh:campFurnishing(craft,'bed',owner),x:-1.38,z:-1.125,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
       }
     }
+    // visit.out is where Pip stands outdoors again. The journal saves it.
     visit={owner,tour:n.tour,phase:'inside',time:0,parent:pip.parent,out:pos.clone(),x:n.pos[0],z:n.pos[1],entry:true};
     for(const tool of Object.values(gear))tool.visible=false;
     room.resetView();room.scene.add(pip);pos.set(0,.04,room.d+room.porch.exit);pip.rotation.set(0,Math.PI,0);
     if(owner==='host')showcase();
     panel.setAttribute('aria-label',{pip:'Ditt tält',host:'Verkstaden',west:'Ruts tält',east:'Tages tält'}[owner]);
+    panel.classList.remove('tentAsleep');veil.style.opacity=0;dream.hidden=true;
     panel.hidden=false;hud.hidden=bar.hidden=true;flash.hidden=true;flashTime=0;close();options();
   }
   function leave(){
-    if(!visit)return;
+    if(!visit||visit.phase!=='inside')return;
     if(dialog){close();return;}
     if(edit){confirm(true);return;}
     if(visitor){
@@ -430,16 +556,24 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     keys.add(k);
   }
   const ray=new T.Raycaster(),floor=new T.Plane(new T.Vector3(0,1,0),0);
+  const hitBox=new T.Box3();
   function point(e){
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},room.camera);
     const t=ray.ray.intersectPlane(floor,new T.Vector3());
     if(!t)return;
+    if(!visit.tour&&e.type==='pointerdown'&&['west','east'].includes(visit.owner)){
+      // A tap on the neighbour starts a chat.
+      const body=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.6),new T.Vector3());
+      if(body&&Math.hypot(body.x-room.resident[0],body.z-room.resident[1])<.5){converse(visit.owner);return;}
+    }
     if(!visit.tour&&visit.owner==='host'&&e.type==='pointerdown'){
-      // Project taps onto the worktops and displays, above the floor.
+      // Include the fronts of the stations and the mayor's coat. A single
+      // horizontal plane misses taps below the worktop or the mayor's face.
       for(const o of room.obstacles){
         if(o.action===undefined)continue;
-        const top=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-o.height),new T.Vector3());
-        if(top&&overlap(top.x,top.z,.14,.17,o)){
+        hitBox.min.set(o.x-o.a-.14,.18,o.z-o.b-.17);
+        hitBox.max.set(o.x+o.a+.14,o.height,o.z+o.b+.17);
+        if(ray.ray.intersectsBox(hitBox)){
           nav.children[o.action]?.click();return;
         }
       }
@@ -454,21 +588,35 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     }
   }
   panel.onpointerdown=e=>{
-    if(dialog||e.target!==panel)return;
+    if(dialog||e.target!==panel||visit?.phase!=='inside')return;
     panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
   };
-  panel.onpointermove=e=>{if(pointer===e.pointerId)point(e);};
+  panel.onpointermove=e=>{if(pointer===e.pointerId&&visit?.phase==='inside')point(e);};
   panel.onpointerup=panel.onpointercancel=()=>{pointer=null;};
   function frame(dt){
     clock+=dt;visit.time+=dt;dialog?.writer?.paint(dt);
     if(flashTime>0&&(flashTime-=dt)<=0)flash.hidden=true;
-    const u=visit.time,lying=visit.phase==='settle';
+    // Outdoors the lab draws the island. false hands the frame back to it.
+    if(visit.phase==='settle'&&visit.time>=settleTime)stepOutside();
+    if(outdoors()&&!hours(dt))return false;
+    const waking=visit.phase==='wake';
+    if(waking&&visit.time>=nightBeats.wake){
+      visit.phase='inside';visit.woke=true;visit.time=0;keys.clear();pointer=target=null;
+      pos.copy(visit.from);pip.rotation.set(0,Math.atan2(-pos.x,room.d-pos.z),0);
+      veil.style.opacity=0;nav.hidden=false;last='';
+      for(const tool of Object.values(gear))tool.visible=false;
+      toast(icon('sun'),'God morgon, Pip!');
+    }
+    const lying=visit.phase==='settle'||visit.phase==='wake';
+    // Waking plays lying down backwards, back to where Pip stood.
+    const u=waking?settleTime*(1-visit.time/nightBeats.wake):visit.time;
     let moving=false;
     if(lying){
       const bed=furniture.get('bed'),a=bed.mesh.rotation.y,f=smooth(0,1.14,u),lie=smooth(1.05,1.74,u);
       pos.copy(visit.from).lerp(new T.Vector3(bed.x+.7*Math.sin(a),.69,bed.z+.7*Math.cos(a)),f);
       pos.y+=.19*Math.sin(Math.PI*f);
       pip.rotation.set(-1.57*lie,a,0,'YXZ');
+      veil.style.opacity=reduced?0:waking?1-smooth(0,.45,visit.time):smooth(settleTime-.45,settleTime,visit.time);
     }else if(visit.entry){
       pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
       if(u>.68)visit.entry=false;
@@ -492,7 +640,6 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
     strideStep(dt,moving,false,false);options();room.draw(dt,edit);
-    if(lying&&u>2.42){leave();dawn();}
     return true;
   }
   // Plain JSON for the landing save: what Pip bought, where it stands and
@@ -505,7 +652,8 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   function restoreState(data){
     if(!data||typeof data!=='object')return false;
     // Step outside first. A dialogue and a held piece each take one leave().
-    for(let i=0;visit&&i<4;i++){if(visit.phase!=='inside')visit.phase='inside';leave();}
+    rouse();
+    for(let i=0;visit&&i<4;i++)leave();
     goods.clear();goods.add('bed');
     for(const k of Array.isArray(data.goods)?data.goods:[])if(shop[k])goods.add(k);
     for(const k of ['light','goldRod'])if(data.upgrades?.[k])goods.add(k);
@@ -523,6 +671,18 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     showcase();last='';
     return true;
   }
-  return {tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,exportState,restoreState,
+  // The pitched tent the lab films while Pip sleeps, or null. u runs 0 to 1
+  // over the whole night, for one unbroken camera move.
+  function sleepView(){
+    if(!outdoors())return null;
+    const home=plan?.homes?.find(h=>h.owner==='pip')?.pos,order=Object.keys(nightHours),i=order.indexOf(visit.phase);
+    const total=order.reduce((sum,k)=>sum+nightBeats[k],0);
+    let before=0;
+    for(let j=0;j<i;j++)before+=nightBeats[order[j]];
+    return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
+      x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
+  }
+  return {tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+    get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }

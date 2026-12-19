@@ -108,6 +108,13 @@ const C = {
     },
     setItem(k, v) {
       this[k] = v;
+      if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
+        const s=JSON.parse(v);
+        if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
+          fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
+        if(s.wallet.day===2&&s.story.step===0)
+          fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dawn',v);
+      }
     },
   },
   sessionStorage: { getItem: () => null, setItem() {} },
@@ -298,7 +305,8 @@ if(plan.days){
    const at=h=>pip.position.clone().add(new T.Vector3(0,h,0)).project(camera).y;
    return (at(1.54)-at(0))/2;
  };
- let homeHeight,turns=0;
+ let homeHeight,turns=0,visited=false,checkedBank=false;
+ assert(y.morning.drops.some(d=>d.g.visible&&plan.height(...d.pos)>.2),'finds peek out before mowing');
  while(y.morning.wallet.day<12){
    wait(24);
    const {stage,targets,wallet,market}=y.morning;
@@ -309,7 +317,7 @@ if(plan.days){
        if(site.water)assert(site.model.visible&&plan.bank(site.water.x,site.water.z)<0&&plan.bank(x,z)>0);
      }
    }
-   assert(++turns<200,'loop');
+   assert(++turns<200,'loop '+stage.id+' '+stage.kind+' day '+wallet.day);
    const office=()=>{
      viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
      assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
@@ -324,13 +332,31 @@ if(plan.days){
    };
    const {tale,bag}=y.morning;
    if(y.morning.busy){wait(110);continue;}
-   if(stage.actor||targets[0]&&['west','east'].includes(targets[0].kind)){
+   if(!visited&&stage.kind==='fire'){
+     const [x,z]=plan.west;
+     viewAt(x,z+1);p.x=plan.west[0];p.z=plan.west[1]+1;lab.goal.copy(p);tap();wait(5);
+     assert(y.morning.talking,'talk to a friend without an assignment');
+     for(let i=0;i<8&&y.morning.talking;i++)tap();
+     assert.equal(y.morning.stage,stage,'a hint must not advance the story');
+     visited=true;
+   }
+   if(!checkedBank&&stage.kind==='fish'){
+     wait(205);
+     assert(Math.hypot(plan.east[0]-plan.help.east[0],plan.east[1]-plan.help.east[1])<1.4,'Tage arrives beside the water');
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+     checkedBank=true;
+   }
+   if(stage.actor==='host'&&plan.office){
+     office();market.speak();wait(4);
+     for(let i=0;i<8&&market.dialog;i++)market.dialog.ok();
+     exitRoom();
+   }else if(stage.actor||targets[0]&&['west','east'].includes(targets[0].kind)){
      if(!stage.auto){
        const actor=tale.meeting()&&'${level}'==='low'?'east':stage.actor||targets[0].kind;
        const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();
      }
      wait(6);assert(y.morning.talking,'no conversation '+stage.id);
-     for(let i=0;i<3&&y.morning.talking;i++)tap();
+     for(let i=0;i<8&&y.morning.talking;i++)tap();
      wait(43);
    }else if(stage.id==='pitch'){
      const [x,z]=plan.sites[plan.homes.length];
@@ -345,6 +371,11 @@ if(plan.days){
        market.buy(key);market.dialog.ok();market.buy(key);
        assert.equal(wallet.coins,before-price);
        assert(market.goods.includes(key));
+       const hall=market.workshop;
+       for(const {block} of Object.values(hall.displays)){
+         for(const o of hall.obstacles)if(o!==block)
+           assert(Math.abs(o.x-block.x)>=o.a+block.a||Math.abs(o.z-block.z)>=o.b+block.b,'display overlaps furniture');
+       }
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        const saved=market.exportState();
        exitRoom();assert(market.restoreState(saved));
@@ -365,11 +396,30 @@ if(plan.days){
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
-     market.sleep();wait(55);assert(!y.visit);
+     const evening=wallet.day;
+     market.sleep();
+     const phases=new Set();
+     for(let i=0;i<480;i++){
+       wait(1);
+       if(y.sleepView)phases.add(y.sleepView.phase);
+       if(wallet.day===evening+1&&y.visit?.phase==='inside'&&!y.sleepView)break;
+     }
+     assert.equal([...phases].join(','),'evening,night,morning');
+     assert.equal(wallet.day,evening+1);
+     assert(plan.office,'mayor built workshop overnight');
+     wait(32);assert.equal(y.visit?.owner,'pip','wake up in bed');
+     assert.equal(y.visit.phase,'inside');
+     exitRoom();
    }else if(targets[0]?.door){
      office();market.buy('goldRod');assert(!wallet.goldRod);
-     market.buy('plant');market.dialog.ok();y.roomKey('q',true);assert(market.dialog?.move);
-     y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
+     if(stage.kind==='shop'){
+       market.buy('plant');assert(market.goods.includes('plant'));
+     }else{
+       const wood=bag.wood;
+       y.roomKey('q',true);assert(market.dialog?.move);
+       y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
+       if(stage.tool==='rod')assert.equal(bag.wood,wood-2);
+     }
      market.dialog.ok();exitRoom();
    }else{
      assert(targets.length,'missing sites');
@@ -388,8 +438,20 @@ if(plan.days){
      assert(n.taken||n.done||n.kind==='apple'||n.kind==='fish'||n.pit,'action '+n.kind);
    }
  }
- assert(y.morning.wallet.cleared);
+ assert(visited&&checkedBank);assert(y.morning.wallet.cleared);
  assert(y.morning.wallet.goldRod);assert.equal(y.morning.wallet.coins,12+9*12-52);
+ // Audit the two guest rooms while their furniture and residents are attached.
+ for(const owner of ['west','east']){
+   const {market,stage}=y.morning;
+   market.enter(plan.homes.find(h=>h.owner===owner));wait(29);
+   y.roomKey('e',true);assert(market.dialog?.writer,'chat inside '+owner);
+   for(let i=0;i<8&&market.dialog;i++)market.dialog.ok();
+   assert(!market.dialog);assert.equal(y.morning.stage,stage);
+   assert.equal(y.visit?.owner,owner);
+   assert(Math.abs(homeHeight-pipHeight())<.01,'guest tent camera scale');
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   y.morning.market.leave();assert(!y.visit);
+ }
  console.log('Days complete');
 }else if(plan.landing){
 
@@ -430,6 +492,9 @@ if(plan.days){
  assert(portrait && portrait.getObjectByName('Ear.L'));
  assert.equal(portrait.getObjectByName('Spectacles').parent,portrait);
  const mayorChest=portrait.parent;
+ assert.equal(mayorChest.getObjectByName('Rosette').parent,mayorChest);
+ assert(mayorChest.getObjectByName('Shawl').material.map);
+ for(const actor of [...residents,pb])assert.deepEqual(islandFinishAudit(actor).gaps,[]);
  mayorChest.parent.traverse(o=>{
    if(o.material?.isMeshStandardMaterial){
      assert(o.material.roughness>=.85 && o.material.metalness===0 && !o.material.roughnessMap);
@@ -488,6 +553,26 @@ if(plan.days){
  const bunny=plan.neighbours.west,duck=plan.neighbours.east;
  const snout=bunny.getObjectByName('RabbitFace'),bill=duck.getObjectByName('Beak');
  assert(snout.material.map && duck.getObjectByName('DuckFace').material.map);
+ // Use the real imported materials, including rigid and skinned variants.
+ const down=duck.getObjectByName('DuckFace'),beak=duck.getObjectByName('Bill');
+ assert.equal(pb.getObjectByName('Face').material.userData.islandFinish,'skin');
+ assert.equal(bunny.getObjectByName('Daisy').parent.name,'Wrist.R');
+ assert.equal(puffer.material.userData.islandFinish,gfxLow?'cloth':'puffer');
+ assert.equal(beak.material.userData.islandFinish,gfxLow?'fur':'bill');
+ for(const [part,finish] of [[snout,'plush'],[painted,'plush'],[down,'down'],[knit,'castKnit']]){
+   const {material,geometry}=part;
+   for(const attr of Object.values(geometry.attributes))assert.equal(attr.count,geometry.attributes.position.count);
+   const sh={...T.ShaderLib.standard,uniforms:{}};
+   material.onBeforeCompile(sh);
+   if(gfxLow){
+     assert(!sh.uniforms.uCampPile);
+     continue;
+   }
+   assert.equal(material.userData.islandFinish,finish);
+   assert.equal(sh.uniforms.uCampPile.value,campPileTexture());
+   assert.equal(sh.uniforms.uCampWet,islandFilm);
+   assert.equal(sh.fragmentShader.includes('vPileUV'),finish!=='castKnit');
+ }
  for(const scout of [bunny,duck]){
    const garment=scout.getObjectByName('Jacket');
    checkSkin(garment);
@@ -495,6 +580,13 @@ if(plan.days){
    scout.step(.012,.5);
    scout.perform(.05,1,false,0,0);
    assert(left.rotation.x*right.rotation.x<0);
+   if(scout===bunny){
+     // The legs alternate, but the flower travels between the paws.
+     for(const joint of ['Arm','Forearm']){
+       const l=scout.getObjectByName(joint+'.L'),r=scout.getObjectByName(joint+'.R');
+       assert(l.quaternion.angleTo(r.quaternion)<.001);
+     }
+   }
    assert(scout.getObjectByName('Shin.L').rotation.x>0);
    scout.step(null,.5);
    scout.perform(.05,1,false,0,0);

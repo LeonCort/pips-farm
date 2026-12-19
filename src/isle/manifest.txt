@@ -149,10 +149,12 @@ terrain-landing.js
 terrain-harbour.js
 terrain-pocket.js
 terrain-actors.js
+terrain-fibres.js
 terrain-model.js
 terrain-mayor.js
 terrain-neighbours.js
 terrain-pip.js
+terrain-lineup.js
 terrain-days.js
 terrain-outdoor.js
 terrain-errands.js

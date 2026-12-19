@@ -65,12 +65,5 @@ function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects
     for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
     plan.mow(x,z,2.4);
   }
-  if(office){
-    scene.remove(plan.booth);
-    const hall=place(campHall(craft),[0,4.15]);
-    m.buildings.add(hall);people.host.visible=false;
-    const i=blocks.findIndex(b=>b[0]===0&&b[1]===7);
-    if(i>=0)blocks.splice(i,1);
-    plan.office=true;plan.host=[0,6.21];place(campPost(craft),[-1.85,6.04]);
-  }
+  if(office)morningOffice(plan,scene,m,blocks,people,place,craft);
 }

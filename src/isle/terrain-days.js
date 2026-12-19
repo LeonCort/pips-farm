@@ -1,83 +1,226 @@
 // Three chapters and then ordinary mornings. The written design and the
-// reasons are in docs/FIRST-HOUR.md. Players see the scene pictures only.
-// The Swedish lines are spoken labels for screen readers.
-function islandChapters(){
-  const say=(actor,line,scene,opts={})=>({id:'speak',actor,lines:[line],scene,...opts});
+// reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
+// second grade. Every line is one card: first something fun, last the task
+// with what, where and whom to come back to. [blade] draws the thing itself
+// beside its name and is left out of the spoken label.
+// hints.shopped tells whether Pip has bought anything in the mayor's shop and
+// hints.owns which tools Pip already has, so nobody is asked to do it again.
+function islandChapters(hints){
+  const say=(actor,lines,scene,opts={})=>({id:'speak',actor,lines,scene,...opts});
   const work=(kind,count,tip,opts={})=>({id:'work',kind,count,cost:{[kind]:count},tip,...opts});
   const meet={
-    west:say('west','Jag vill läsa i skuggan. Får båda öronen plats?',['ears','tent'],{reward:'tent',joke:'ears'}),
-    east:say('east','Kvack! Jag övar på en sång. Vill du höra?',['note','tent'],{reward:'tent',joke:'sing'})
+    west:say('west',['Hej, jag heter Rut! Jag har sjutton böcker, två långa öron och noll tält.',
+      'Jag vill läsa i skuggan. Men får båda öronen plats? Det får vi prova!',
+      'Här är mitt tält [tent]. Sätt upp det på en fin plats. Gå sedan till borgmästaren på torget!'],
+      ['tent','>','host'],{reward:'tent',joke:'ears'}),
+    east:say('east',['Kvack! Jag heter Tage. Jag övar på en sång. Den har bara ett ord: kvack!',
+      'Jag sjunger högst på morgonen. Som tur är sover alla så tungt. Det tror jag i alla fall.',
+      'Här är mitt tält [tent]. Sätt upp det på en fin plats. Gå sedan till borgmästaren på torget!'],
+      ['tent','>','host'],{reward:'tent',joke:'sing'})
   };
   const pitch={
-    west:{id:'pitch',owner:'west',tip:'Välj en plats åt Ruts tält.',after:{actor:'west',line:'Jodå. Båda två!',scene:['ears','tent','heart']}},
-    east:{id:'pitch',owner:'east',tip:'Välj en plats åt Tages tält.',after:{actor:'east',line:'Kvack! Här låter sången bäst!',scene:['tent','note','heart']}}
+    west:{id:'pitch',owner:'west',tip:'Hitta en plats åt Rut. Tryck på tältet för att sätta upp det.',
+      after:{actor:'west',line:'Jodå, båda öronen får plats!',scene:['heart']}},
+    east:{id:'pitch',owner:'east',tip:'Hitta en plats åt Tage. Tryck på tältet för att sätta upp det.',
+      after:{actor:'east',line:'Kvack! Här låter sången bäst!',scene:['heart']}}
   };
-  return {meet,pitch,
+  const report={
+    west:say('host',['Tack, Pip! Rut har redan packat upp sina böcker. Alla sjutton!',
+      'Nu behöver Tage också ett tält. Gå till honom i öster, åt höger från torget.'],['east','>','tent']),
+    east:say('host',['Tack, Pip! Tage sjunger redan. Jag tror att det är en sång. Eller så sitter han på något vasst.',
+      'Nu behöver Rut också ett tält. Gå till henne i väster, åt vänster från torget.'],['west','>','tent'])
+  };
+  return {meet,pitch,report,
     rest:{id:'rest',tip:'Gå in i ditt tält och sov när du vill.'},
-    free:{id:'free',tip:'Utforska ön. Dina vänner finns vid sina tält.'},
+    free:{id:'free',tip:'Utforska ön precis som du vill. Dina vänner finns vid sina tält.'},
     1:[
-      say('host','Gungar ön, Pip? Nä, det är nog mina ben!',['boat','tent'],{reward:'tent',joke:'wobble'}),
-      {id:'pitch',owner:'pip',reward:'blade',tip:'Välj en plats åt ditt tält.'},
-      null,null,null,null,
-      work('fire',1,'Lägg fem grenar och två stenar i eldstaden på torget.',{cost:{wood:5,stone:2}}),
-      work('apple',3,'Skaka äppelträd och plocka tre äpplen.'),
-      work('dinner',1,'Ta med äpplena till brasan. Alla är bjudna!'),
-      say('west','Jag tog med bröd. Tage tog med … en gaffel.',['bread','fork'],{auto:true,feast:true,pay:12,joke:'fork'})
+      say('host',['Välkommen till ön, Pip! Oj, vad det gungar. Nä, det är nog mina ben!',
+        'Jag är borgmästare här. Hittills bestämmer jag över tre lådor och en flagga.',
+        'Här får du ett eget tält [tent]. Sätt upp det där du vill bo. Kom sedan tillbaka till mig!'],
+        ['tent','>','host'],{reward:'tent',joke:'wobble',tip:'Gå fram till borgmästaren på torget och prata.'}),
+      {id:'pitch',owner:'pip',tip:'Hitta en plats där du vill bo. Tryck på tältet för att sätta upp det.'},
+      say('host',['Öns allra första hem! Jag måste skriva det i min bok. Var är min bok? Jaha, jag sitter på den.',
+        'Här får du en machete [blade]. Med den klipper du högt gräs. Där gömmer sig grenar och stenar!',
+        'Rut och Tage behöver också tält. Rut är i väster och Tage är i öster. Vem vill du hjälpa först?'],
+        ['west','east'],{reward:'blade',tip:'Ditt tält är klart! Gå tillbaka till borgmästaren på torget.'}),
+      null,null,null,null,null,
+      say('host',['Tre tält! Nu är vi nästan en stad. Vi saknar bara hus, gator och en glassbil.',
+        'I kväll äter vi tillsammans på torget. Då behöver vi en varm brasa!',
+        'Klipp gräs med macheten [blade]. Samla fem grenar och två stenar. Lägg dem i eldstaden här på torget!'],
+        ['5 wood','2 stone','>','fire'],{tip:'Alla har tält! Gå och berätta det för borgmästaren på torget.'}),
+      work('fire',1,'Lägg grenar och stenar i eldstaden på torget.',{cost:{wood:5,stone:2}}),
+      say('host',['Den brinner! Nu blir mina tassar varma. Och min ena strumpa. Oj, den var för nära!',
+        'Skaka äppelträden och plocka tre äpplen [apple]. Ta med dem till brasan, så bjuder vi alla på middag!'],
+        ['3 apple','>','fire'],{tip:'Brasan brinner! Prata med borgmästaren på torget.'}),
+      work('apple',3,'Skaka träden med röda äpplen. Plocka tre äpplen från marken.'),
+      work('dinner',1,'Ta med äpplena till brasan på torget. Där väntar dina vänner.'),
+      say('west',['Jag tog med bröd. Borgmästaren tog med en filt. Tage tog med … en gaffel.',
+        'Tack för att du hjälpte oss alla, Pip! Här är tolv mynt [coin] från oss. Spara dem till i morgon!',
+        'Gå nu in i ditt tält. Ställ upp sängen [bed] där du vill ha den och sov gott!'],
+        ['tent','>','bed','>','rest'],{auto:true,feast:true,pay:12,joke:'fork',
+          after:{actor:'east',line:'Det är min bästa gaffel! Kvack!',scene:['fork']}})
     ],
     2:[
-      say('host','Pip! Ta tag i det andra hörnet!',['canvas'],{joke:'wobble'}),
-      work('canvas',1,'Res samlingstältet på torget.',{fast:true}),
-      say('east','Min sked! Jag såg den blänka i ån!',['spoon','water','rod'],{joke:'spoon'}),
-      work('fish',1,'Bygg ett spö av två grenar vid bänken. Kasta sedan där fisken simmar i ån.',{tool:'rod',pay:4,
-        after:{actor:'east',line:'En fisk! Men vad skramlar i min ficka?',scene:['fish','>','spoon']}}),
-      say('west','Tänk att det var hav här en gång.',['water','shovel','fossil'],{reward:'shovel'}),
-      work('fossil',1,'Gräv med spaden där marken har sprickor.',{tool:'shovel',reward:'seed'}),
-      work('sow',1,'Så ett frö i gropen.',{tool:'seed',reward:'can'}),
-      work('grow',1,'Vattna fröet med kannan.',{tool:'can',pay:4,
-        after:{actor:'west',line:'Titta, den slog ut!',scene:['flower','heart']}})
+      say('host',['God morgon, Pip! Titta, verkstaden är klar! Jag byggde hela natten. Taket sitter nästan rakt.',
+        'Vid bänken bygger du verktyg. I Öboden köper du saker till ditt tält. Här kan du också se allt du hittar.',
+        'Tage letar efter sin sked. Han står utanför på torget. Gå ut och fråga om han vill ha hjälp!'],
+        ['east','>','spoon'],{tip:'God morgon! Borgmästaren väntar inne i verkstaden på torget.'}),
+      {...say('east',null,null,{joke:'spoon',tip:'Tage väntar utanför på torget. Prata med honom!'}),
+        get scene(){return hints.owns?.('rod')?['rod','>','fish']:['2 wood','>','rod','>','fish'];},
+        get lines(){return ['Kvack! Min sked är borta! Nu måste jag äta soppa med gaffel. Det tar hela dagen.',
+          ...(hints.owns?.('rod')?['Jag såg något blänka i ån. Och du har redan byggt ett fiskespö [rod]! Så smart!',
+            'Ta med spöet till ån norr om torget. Vi ses där och fiskar!']:
+            ['Jag såg något blänka i ån. Vi kan fiska upp det! Men då behöver vi ett fiskespö [rod].',
+            'Samla två grenar. Bygg spöet vid bänken i verkstaden. Kom sedan till mig vid ån och fiska!'])];}},
+      work('fish',1,'Gå till ån norr om torget. Kasta där fisken simmar.',{tool:'rod'}),
+      say('east',['En fisk! Vad fin den är! Men den ser inte ut som en sked.',
+        'Vänta … vad är det som skramlar i min ficka? Min sked! Den har legat där hela tiden!',
+        'Här får du fyra mynt [coin]. Spöet är ditt, så du kan fiska när du vill. Gå nu till Rut! Hon har hittat något konstigt i marken.'],
+        ['west'],{pay:4,joke:'spoon',stay:true,tip:'Du fick en fisk! Visa den för Tage.'}),
+      say('west',['Pip, titta! Marken har en spricka. Jag tror att någon gammal bor där nere.',
+        'Här får du en spade [shovel]. Gräv där sprickan är. Visa mig sedan vad du hittar!'],
+        ['shovel','>','fossil','>','west'],{reward:'shovel',tip:'Rut har hittat något i marken. Följ pilen och prata med henne!'}),
+      work('fossil',1,'Gräv med spaden där marken har en spricka.',{tool:'shovel'}),
+      say('west',['Ett fossil! Det är en snäcka som är äldre än alla mina böcker. Till och med äldre än borgmästaren!',
+        'Tänk, här var det hav en gång. Nu har vi en torr grop. Den passar bra till en blomma!',
+        'Här får du frön [seed]. Så ett frö i gropen och kom sedan till mig!'],
+        ['seed','>','dig','>','west'],{reward:'seed',stay:true,tip:'Du hittade ett fossil! Visa det för Rut.'}),
+      work('sow',1,'Så ett frö i gropen.',{tool:'seed'}),
+      say('west',['Nu ligger fröet och sover. Schhh! Det behöver ett glas vatten när det vaknar.',
+        'Här får du en vattenkanna [can]. Vattna fröet och kom sedan och berätta vad som händer!'],
+        ['can','>','flower','>','west'],{reward:'can',stay:true,tip:'Fröet är sått! Prata med Rut.'}),
+      work('grow',1,'Vattna fröet i gropen med kannan.',{tool:'can'}),
+      say('west',['Titta, den slog ut! Jag blinkade bara en gång. Nästa gång ska jag blinka långsammare.',
+        'Här får du fyra mynt [coin]. Spaden, fröna och kannan är dina, så du kan odla mer var du vill.',
+        'Gå nu till borgmästaren i verkstaden. Han vill visa dig Öboden, där du kan handla!'],
+        ['canvas','>','coin'],{pay:4,stay:true,tip:'Blomman slog ut! Prata med Rut.'}),
+      {...say('host',null,['coin','>','plant','stool'],{tip:'Gå in till borgmästaren i verkstaden på torget.'}),
+        get lines(){return hints.shopped?.()?
+          ['Välkommen till Öboden! Men du har ju redan handlat, ser jag. Min allra första kund!',
+            'Det du köpte finns i ditt tält. Gå dit och ställ det där du vill. Sov sedan när du är trött.']:
+          ['Välkommen till Öboden! I dag är det ingen kö. Det var det inte i går heller.',
+            'En blomkruka [plant] kostar åtta mynt. En pall [stool] kostar tolv mynt. Välj det du tycker bäst om!',
+            'Tryck på Öboden här i verkstaden och köp en sak. Den hamnar i ditt tält!'];}},
+      work('shop',1,'Gå in i verkstaden. Tryck på Öboden och köp en sak till ditt tält.',{cost:undefined})
     ],
     3:[
-      say('west','Trädet är gammalt och trött. Vi planterar ett nytt!',['axe','tree','>','seed'],{reward:'axe'}),
+      say('host',['God morgon, Pip! Jag drömde att jag var en tårta. Alla ville ha en bit av mig.',
+        'I dag gör vi mer plats på ön. Gå till Rut! Hon väntar vid ett gammalt träd.'],
+        ['west','>','tree'],{tip:'God morgon! Borgmästaren väntar inne i verkstaden på torget.'}),
+      say('west',['Hör du? Trädet knakar när det blåser. Det låter som Tages mage!',
+        'Det är gammalt och kan ramla. Här får du en yxa [axe], så vi kan ta ner det. Sedan planterar vi ett nytt!',
+        'Hugg ner trädet med det gula bandet. Plantera ett frö där det stod. Kom sedan till mig!'],
+        ['axe','tree','>','seed','>','west'],{reward:'axe',tip:'Rut väntar vid det gamla trädet. Följ pilen!'}),
       work('tree',1,'Hugg ner trädet med det gula bandet.',{tool:'axe'}),
-      work('seed',1,'Plantera ett nytt träd i jorden.',{tool:'seed',
-        after:{actor:'west',line:'En dag läser jag i din skugga!',scene:['seed','>','tree','heart']}}),
-      say('east','Kvack! Flyttar vi stenen får verkstaden växa.',['pick','rock','>','canvas'],{reward:'pick'}),
-      work('rock',1,'Slå sönder stenblocket med hackan.',{tool:'pick',
-        after:{actor:'east',line:'Så mycket plats!',scene:['canvas','light','heart']}})
+      work('seed',1,'Plantera ett frö i jorden där trädet stod.',{tool:'seed'}),
+      say('west',['Hej, lilla träd! En dag läser jag i din skugga. Jag väntar här. Hur lång tid kan det ta?',
+        'Yxan är din nu, Pip. Gå till Tage! Han försöker flytta en sten genom att sjunga för den.'],
+        ['east','>','rock'],{stay:true,tip:'Trädet är planterat! Prata med Rut.'}),
+      say('east',['Kvack! Jag har sjungit för stenen hela morgonen. Den rör sig inte. Den kanske inte gillar musik?',
+        'Här får du en hacka [pick]. Slå sönder det stora stenblocket. Kom sedan till mig!'],
+        ['pick','>','rock','>','east'],{reward:'pick',tip:'Tage väntar vid det stora stenblocket. Följ pilen!'}),
+      work('rock',1,'Slå sönder det stora stenblocket med hackan.',{tool:'pick'}),
+      say('east',['Så mycket plats! Nu kan jag dansa också. Akta tårna!',
+        'Hackan är din. Gå till borgmästaren i verkstaden och berätta att stenen är borta!'],
+        ['canvas','>','host'],{stay:true,tip:'Stenen är borta! Prata med Tage.'}),
+      {...say('host',null,null,{tip:'Gå in till borgmästaren i verkstaden på torget.'}),
+        get scene(){return hints.owns?.('net')?['net','>','bug','>','host']:['1 wood','1 stone','>','net','>','bug'];},
+        get lines(){return ['Bra jobbat! Nu får en lampmonter plats här inne. Den finns i Öboden när du har tjugo mynt.',
+          'Titta, där flög en fjäril! Den landade på min nos i morse. Jag nös och den blev jätterädd.',
+          hints.owns?.('net')?'Du har ju redan byggt en håv [net]! Fånga en fjäril på ängen och visa mig!':
+            'Samla en gren och en sten. Bygg en håv [net] vid bänken. Fånga en fjäril på ängen och visa mig!'];}},
+      work('bug',1,'Fånga en fjäril på ängen med håven.',{tool:'net'}),
+      say('host',['Så fin! Den har prickar, precis som min finaste slips. Nu släpper vi ut den igen. Hej då!',
+        'Nu har du alla verktyg, Pip. Du kan gå vart du vill och göra vad du vill på ön!',
+        'Varje dag önskar sig Rut och Tage något. Hjälp dem om du vill ha fler mynt. Deras önskningar syns uppe till vänster.'],
+        ['west','east','>','coin'],{tip:'Du fångade en fjäril! Visa den för borgmästaren i verkstaden.'})
     ]
   };
 }
 
 // Small favours use gear Pip already owns. Give spends inventory at the
 // handoff. Show counts fresh actions, so the bag stays untouched.
+// line is the wish, how says what to do and where.
 const islandFavours=[
-  [{kind:'apple',count:2,actors:['west'],line:'Får jag två äpplen till pajen?'},
-    {kind:'wood',count:3,actors:['east','west'],line:'Har du tre grenar till brasan?'},
-    {kind:'shell',count:2,actors:['west','east'],line:'Får jag två snäckor? Jag vill höra havet.'},
-    {kind:'stone',count:2,actors:['east','west'],line:'Har du två stenar? Mitt tält fladdrar.'}],
-  [{kind:'fish',count:1,actors:['east'],needs:['rod'],line:'Får jag se en fisk som du fångat i dag?'},
-    {kind:'fossil',count:1,actors:['west','east'],needs:['shovel'],line:'Får jag se ett fossil som du grävt fram?'},
-    {kind:'bug',count:2,actors:['west','east'],needs:['net'],line:'Får jag se två fjärilar? Vi släpper dem sen.'},
-    {kind:'grow',count:1,actors:['west','east'],needs:['shovel','seed','can'],line:'Vill du odla en ny blomma på ön?'},
-    {kind:'seed',count:1,actors:['west','east'],needs:['axe','seed'],line:'Vill du byta ett gammalt träd mot ett nytt?'},
-    {kind:'rock',count:1,actors:['east','west'],needs:['pick'],line:'Kan du slå sönder ett stenblock?'}]
+  [{kind:'apple',count:2,actors:['west'],line:'Jag bakar paj! Den smakar bara luft än så länge. Får jag två äpplen?',how:'Skaka ett äppelträd och plocka två äpplen.'},
+    {kind:'wood',count:3,actors:['east','west'],line:'Min brasa är så liten att den fryser. Har du tre grenar?',how:'Klipp högt gräs och plocka tre grenar.'},
+    {kind:'shell',count:2,actors:['west','east'],line:'Jag vill höra havet när jag ska sova. Får jag två snäckor? En till varje öra!',how:'Leta efter två snäckor på stranden i söder.'},
+    {kind:'stone',count:2,actors:['east','west'],line:'Mitt tält fladdrar! Det försöker nog flyga. Har du två stenar?',how:'Klipp högt gräs och plocka två stenar.'}],
+  [{kind:'fish',count:1,actors:['east'],needs:['rod'],line:'Jag vill sjunga för en fisk. Får jag se en som du har fångat i dag?',how:'Gå till ån och fånga en fisk med spöet.'},
+    {kind:'fossil',count:1,actors:['west','east'],needs:['shovel'],line:'Vad gömmer sig i marken i dag? Får jag se ett fossil som du har grävt upp?',how:'Gräv med spaden där marken har en spricka.'},
+    {kind:'bug',count:2,actors:['west','east'],needs:['net'],line:'Jag vill räkna prickar! Får jag se två fjärilar? Vi släpper dem sedan.',how:'Fånga två fjärilar på ängen med håven.'},
+    {kind:'grow',count:1,actors:['west','east'],needs:['shovel','seed','can'],line:'Ön kan aldrig få för många blommor. Vill du odla en ny?',how:'Gräv en grop, så ett frö och vattna det.'},
+    {kind:'seed',count:1,actors:['west','east'],needs:['axe','seed'],line:'Ett gammalt träd knakar så att jag inte kan sova. Vill du byta det mot ett nytt?',how:'Hugg ner trädet med gult band. Plantera ett frö där.'},
+    {kind:'rock',count:1,actors:['east','west'],needs:['pick'],line:'Jag slog i tån i ett stenblock. Aj! Kan du slå sönder det?',how:'Slå sönder stenblocket med hackan.'}]
 ];
 const islandFavourTools={fish:'rod',fossil:'shovel',bug:'net',grow:'can',seed:'axe',rock:'pick'};
+
+// Small talk for anyone who isn't the current goal. Chapter 0 is a friend
+// who still has no tent. Each visit takes the next comment.
+const islandSmallTalk={
+  host:{
+    1:['Jag har räknat alla på ön. Vi är fyra. Jag räknade två gånger, för säkerhets skull.',
+      'En borgmästare ska ha en hatt. Min blåste bort. Nu har en fisk den.',
+      'Jag övar på mitt tal. Det börjar med hej. Sedan har jag inte kommit längre.'],
+    2:['Jag har hängt upp en skylt där det står öppet. Nu vågar jag inte stänga.',
+      'Den här bänken har jag byggt själv. Den tredje foten kommer snart.',
+      'Min karta blåste bort tre gånger i natt. Nu sover jag på den.'],
+    3:['Det knakar i taket. Det ska det göra. Tror jag.',
+      'Jag har städat! Allt ligger nu i en enda stor hög.',
+      'Tage vill ha konsert i verkstaden. Jag har köpt vadd till öronen.'],
+    4:['I natt räknade jag stjärnorna. Jag kom till elva, sedan somnade jag.',
+      'Jag har skrivit en lag. Alla måste äta paj på fredagar. Vilken dag är det i dag?',
+      'Någon har ätit av min smörgås. Jag misstänker mig själv.',
+      'Jag är stolt över dig, Pip. Ön har aldrig varit så här fin!']
+  },
+  west:{
+    0:['Hej! Mina öron hör allt. Jag hörde när din båt kom. Och när du gäspade!'],
+    1:['Jag läser om en drake som är rädd för möss. Säg inte hur det slutar!',
+      'Mitt ena öra sover. Det andra lyssnar på dig.',
+      'Jag har ställt böckerna i ordning. Först de roliga, sedan de jätteroliga.'],
+    2:['Vet du att snäckor bär sitt hus på ryggen? Tänk att slippa tälta!',
+      'Jag letade efter mitt bokmärke hela morgonen. Det var en morot. Jag åt upp den.',
+      'Tages sång fastnade i mitt huvud. Det finns bara ett ord i den!'],
+    3:['Jag har läst att träd växer långsamt. Jag tar med en tjock bok.',
+      'När det blåser blir mina öron flaggor.',
+      'En myra läste över min axel i dag. Den ville inte vända blad.'],
+    4:['Jag har läst ut alla böcker. Nu läser jag dem baklänges.',
+      'En fjäril satte sig på min bok. Hon tyckte om bilderna.',
+      'Jag skriver en egen bok. Den handlar om någon med gul mössa!',
+      'Lyssna! Hör du havet? Eller är det Tage som gurglar?']
+  },
+  east:{
+    0:['Kvack! Jag har sjungit för vågorna. De klappade!'],
+    1:['Min sång har fått en vers till. Den går så här: kvack, kvack!',
+      'Jag åt frukost, och sedan en frukost till. Man vet aldrig när det blir lunch.',
+      'Mitt tält ekar så fint. Kvack! Hör du?'],
+    2:['Nu har jag knutit fast skeden i ett snöre. Och snöret i mig.',
+      'Jag tävlade mot en fisk. Den vann. Den hade tränat.',
+      'Soppa med gaffel är inte mat. Det är gymnastik.'],
+    3:['Jag kan stå på ett ben! Nästan. Titta inte nu.',
+      'En sten är en bra publik. Den går aldrig hem.',
+      'Jag har lärt mig ett nytt ord. Det är kvick. Nej, kvack!'],
+    4:['I kväll blir det konsert! Det blir det varje kväll. Förlåt.',
+      'Jag har döpt en våg till Berit. Sedan försvann hon.',
+      'Min gaffel och min sked har blivit bästa vänner.',
+      'Jag simmade till andra sidan ån. Sedan glömde jag varför.']
+  }
+};
 
 // Pure progress, without any scene objects. wallet.lesson is the chapter
 // (4 is ordinary mornings) and can trail behind wallet.day. Everything else
 // lives in state, a plain object that can be saved and assigned back.
 function islandTale(wallet,bag,owned){
   wallet.lesson??=1;
-  const book=islandChapters(),jobs=new Map();
-  const state={step:0,first:null,lead:'west',seen:{},today:{},hearth:{wood:0,stone:0},offers:[],pin:null,last:[],turn:0,used:{}};
+  const hints={owns:k=>owned.has(k)},book=islandChapters(hints),jobs=new Map();
+  const state={v:2,step:0,first:null,lead:'west',seen:{},today:{},hearth:{wood:0,stone:0},offers:[],pin:null,last:[],turn:0,used:{},chats:{}};
   const other=k=>k==='west'?'east':'west';
   const done=offer=>!offer||offer.done;
   function favour(offer){
     const key=offer.kind+offer.actor+offer.slot;
     if(!jobs.has(key)){
       const f=islandFavours[offer.slot].find(f=>f.kind===offer.kind);
-      jobs.set(key,{id:'favour',kind:f.kind,count:f.count,cost:{[f.kind]:f.count},giver:offer.actor,tip:f.line,tool:islandFavourTools[f.kind]});
+      jobs.set(key,{id:'favour',kind:f.kind,count:f.count,cost:{[f.kind]:f.count},giver:offer.actor,tip:f.how,tool:islandFavourTools[f.kind]});
     }
     return jobs.get(key);
   }
@@ -87,28 +230,32 @@ function islandTale(wallet,bag,owned){
       if(!done(offers[pin]))return favour(offers[pin]);
       return offers.every(done)?book.rest:book.free;
     }
-    if(wallet.lesson===1&&step>1&&step<6){
-      const who=step<4?first||lead:other(first);
-      return (step%2?book.pitch:book.meet)[who];
+    // Meet one friend, pitch, report to the mayor, then the other friend.
+    if(wallet.lesson===1&&step>2&&step<8){
+      if(step===5)return book.report[first];
+      const who=step<5?first||lead:other(first);
+      return (step===4||step===7?book.pitch:book.meet)[who];
     }
     return book[wallet.lesson][step]||book.rest;
   }
   // The two friends can be approached in either order.
   function choose(actor){
-    if(wallet.lesson===1&&state.step===2&&book.meet[actor])state.lead=actor;
+    if(wallet.lesson===1&&state.step===3&&book.meet[actor])state.lead=actor;
   }
   function ready(){
     const job=stage();
     if(job.id!=='work')return false;
     if(job.kind==='fire')return Object.entries(job.cost).every(([k,n])=>state.hearth[k]>=n);
     if(job.kind==='apple')return (bag.apple||0)>=job.count;
+    if(job.kind==='shop')return !!hints.shopped?.();
     return (state.seen[job.kind]||0)>=job.count;
   }
   function advance(){
     const job=stage();
     if(wallet.lesson>=4||job.id==='rest')return;
-    if(wallet.lesson===1&&state.step===2)state.first=state.lead;
+    if(wallet.lesson===1&&state.step===3)state.first=state.lead;
     if(job.feast)wallet.supper=true;
+    if(wallet.lesson===3&&job.kind==='rock')wallet.cleared=true;
     state.step++;
     if(wallet.lesson===3&&state.step>=book[3].length){
       wallet.cleared=true;wallet.lesson=4;
@@ -172,19 +319,33 @@ function islandTale(wallet,bag,owned){
     }
     return o.pay;
   }
+  // Where each step of the first, picture-only script continues now. Nobody
+  // repeats a job, misses a tool or gets paid twice. The wallet comes first.
+  const moved={1:[0,1,3,4,6,7,9,11,12,13,14],2:[0,0,1,2,4,5,7,9,11],3:[0,2,3,5,6]};
   // Keep the hearth object, the outdoor props share it.
   function load(saved){
     const {hearth,...rest}=JSON.parse(JSON.stringify(saved||{}));
+    if(saved&&!rest.v){
+      rest.v=2;
+      rest.step=moved[wallet.lesson]?.[rest.step]??rest.step;
+    }
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
-  return {state,load,stage,choose,ready,advance,event,dawn,swap,claim,offerReady,
+  // The next comment from a resident, in the mood of the current chapter.
+  function chat(actor,homeless){
+    const list=islandSmallTalk[actor][homeless?0:wallet.lesson],i=state.chats[actor]||0;
+    state.chats[actor]=i+1;
+    return list[i%list.length];
+  }
+  return {state,hints,load,chat,stage,choose,ready,advance,event,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
-    meeting:()=>wallet.lesson===1&&state.step===2,
+    meeting:()=>wallet.lesson===1&&state.step===3,
     offerFor:actor=>{
       const mine=state.offers.filter(o=>!o.done&&o.actor===actor);
       return mine.find(offerReady)||mine[0];
     },
     line:o=>islandFavours[o.slot].find(f=>f.kind===o.kind).line,
+    how:o=>islandFavours[o.slot].find(f=>f.kind===o.kind).how,
     get index(){return state.step;},get fresh(){return wallet.lesson===1&&state.step===0;}};
 }
 
@@ -214,7 +375,7 @@ function islandDayArt(art,names){
     fire:'<path d="M8 48L48 39M9 39L47 48" stroke-width="8"/><path d="M26 40Q4 35 18 15L22 22L31 3Q58 39 26 40Z" fill="#ff7439"/><path d="M27 37Q19 33 29 23Q39 35 27 37Z" fill="#ffe873"/>'
   });
   Object.assign(art,{
-    pip:'<path d="M12 24Q5 50 28 51Q51 50 44 24Z" fill="#ffe1b8"/><path d="M8 27Q8 5 28 6Q48 5 48 27Q28 18 8 27Z" fill="#e8624a"/><circle cx="28" cy="7" r="5" fill="#fff5d8"/><path d="M19 33V36M37 33V36" stroke-width="5"/><path d="M22 43Q28 47 34 43"/>',
+    pip:'<path d="M12 24Q5 50 28 51Q51 50 44 24Z" fill="#ffe1b8"/><path d="M8 27Q8 5 28 6Q48 5 48 27Q28 18 8 27Z" fill="#efa834"/><circle cx="28" cy="7" r="5" fill="#fff5d8"/><path d="M19 33V36M37 33V36" stroke-width="5"/><path d="M22 43Q28 47 34 43"/>',
     host:'<circle cx="11" cy="15" r="8" fill="#a9693f"/><circle cx="45" cy="15" r="8" fill="#a9693f"/><circle cx="28" cy="30" r="21" fill="#bd7c4c"/><ellipse cx="28" cy="38" rx="11" ry="9" fill="#f8ddb2"/><ellipse cx="28" cy="34" rx="5" ry="3.5" fill="#593b24" stroke="none"/><path d="M18 27V29M38 27V29" stroke-width="5"/><path d="M24 41Q28 44 32 41"/>',
     west:'<path d="M20 25Q8 4 17 3Q25 4 26 23M36 25Q48 4 39 3Q31 4 30 23" fill="#f3d9c0"/><path d="M19 8Q21 14 22 20M37 8Q35 14 34 20" stroke="#f1958b" stroke-width="4"/><circle cx="28" cy="36" r="17" fill="#fbe9d3"/><path d="M21 34V36M35 34V36" stroke-width="5"/><path d="M26 41H30L28 43Z" fill="#ef8279"/><path d="M28 43V46"/>',
     east:'<circle cx="28" cy="28" r="22" fill="#ffd65a"/><path d="M27 7Q25 0 33 2" /><path d="M19 23V26M37 23V26" stroke-width="5"/><path d="M15 36Q28 24 41 36Q28 49 15 36Z" fill="#f08a36"/><path d="M16 36Q28 39 40 36"/>',
@@ -237,9 +398,10 @@ function islandDayArt(art,names){
   art.dinner=art.apple;art.shake=art.tree;art.rest='<path d="M35 5A22 22 0 1 0 51 37Q18 41 35 5Z" fill="#ffda59"/>';
 }
 
-// Shared by the outdoor conversations and the mayor's workshop.
+// Shared by the outdoor conversations and the mayor's workshop. Each line is
+// its own card. The pictures and the pay belong to the last one.
 function dayCard(job){
-  const speaker={west:'Rut',east:'Tage',host:'Borgmästaren'}[job.actor]||'Post';
-  return {speaker,lines:job.lines,inline:true,picture:{actor:job.face||job.actor||'mail',joke:job.joke,
-    scene:job.scene||[],pay:job.pay,claim:job.claim&&job.ready}};
+  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:'Pip'};
+  return {speaker:job.title||names[job.actor]||'Brev',lines:job.lines,picture:{actor:job.face||job.actor||'mail',joke:job.joke,
+    scene:job.scene||[],pay:job.pay,claim:job.claim&&job.ready?job.claim.slot?'Visa':'Ge':''}};
 }
