@@ -59,7 +59,7 @@ function landingGrass(plan){
     data[4*(j*n+i)]=Math.round(235*smooth(-1.65,-.86,wave));
   }
   for(const [x,z] of [...plan.wood,...plan.stone]){
-    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)data[pixel(x+a/4,z+b/4)]=240;
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)data[pixel(x+a/4,z+b/4)]=plan.days&&a*a+b*b<=5?64:240;
   }
   tex.needsUpdate=true;
   // The blade moves from local -X to +X. Use the same projected distance
@@ -139,7 +139,7 @@ function landingSquare(plan,place,craft,v,blocks,m){
     add(box(1,.54,.06).translate(.52,3.98,0),'#ee7944','cloth');
     oval(.45,3.98,.045,.155,.155,.025,'#fff2bf','cloth');
   });
-  place(booth,[x,z-2.85]);m.buildings.add(booth);
+  plan.booth=booth;place(booth,[x,z-2.85]);m.buildings.add(booth);
   for(let i=-2;i<=2;i++)blocks.push([x+i,z-2.85,1.48]);
   const board=craft((add,oval,limb)=>{
     for(const s of [-1,1])limb(v(s*.83,0,0),v(s*.83,2,0),.087,.078);
@@ -187,7 +187,11 @@ function landingPeople(plan,place,blocks){
       const {key,g,block}=walker,pos=plan[key],base=plan.centres[key];
       const home=plan.homes.find(h=>h.owner===key);
       const stroll=!home&&!paused&&Math.hypot(pos[0]-p.x,pos[1]-p.z)>2.35;
-      if(home){
+      if(home&&plan.help?.[key]){
+        const dest=plan.help[key];
+        for(let i=0;i<2;i++)pos[i]=dest[i]+.23*Math.sin(walker.phase+i*1.6);
+        if(!paused)walker.phase+=dt*.85;
+      }else if(home){
         pos[0]=home.pos[0]+1.25;pos[1]=home.pos[1]+1.91;
       }else if(stroll){
         walker.phase+=dt*.67;
@@ -198,7 +202,7 @@ function landingPeople(plan,place,blocks){
       const travel=Math.hypot(pos[0]-g.position.x,pos[1]-g.position.z);
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
       g.position.y=.57;
-      g.step?.(stroll?travel:null,dt);
+      g.step?.(stroll||plan.help?.[key]&&!paused?travel:null,dt);
 
     }
   };

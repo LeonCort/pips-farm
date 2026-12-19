@@ -1532,13 +1532,14 @@ function terrainLab(asset) {
     const k=e.key.toLowerCase();
     const menuOpen=yard?.inventoryOpen||yard?.choosing;
     const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
-    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-8]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
       if(menuOpen||yard.inventoryOpen)held.clear();
       e.preventDefault();e.stopImmediatePropagation();return;
     }
     if(yard?.visit){
-      if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
+      if(yard.roomInput){if(!e.repeat||!['e','escape','enter'].includes(k))yard.roomInput(k,e.type==='keydown');}
+      else if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
       else if(e.type==='keydown' && !e.repeat && k==='e')yard.bed.onclick();
       else yard.roomKey(k,e.type==='keydown');
       e.preventDefault();e.stopImmediatePropagation();
@@ -1656,7 +1657,7 @@ function terrainLab(asset) {
     if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
     if(yard?.visit){
-      held.clear();pointer=null;tapSteps.length=0;goal.copy(p);
+      held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
       if(['inside','settle'].includes(yard.visit.phase)&&yard.roomFrame(dt))return;
     }
     elapsed+=dt;
@@ -1708,6 +1709,7 @@ function terrainLab(asset) {
     if(yard){
       const visiting=!!yard.visit;
       yard.frame(dt,wide || vista,elapsed,moving);
+      if(yard.visit?.out){goal.copy(yard.visit.out);return;}
       if(visiting)goal.copy(p);
       if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
@@ -1820,7 +1822,7 @@ function terrainLab(asset) {
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
         baseEye.set(focus.x,focus.y+radius*Math.sin(pitch),focus.z+radius*Math.cos(pitch));
         const roofs=buildings?buildings.lift(p,baseEye,pitch):0;
-        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs);
+        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs,yard?.fishingLift||0);
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));

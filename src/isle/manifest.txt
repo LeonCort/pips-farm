@@ -155,6 +155,7 @@ terrain-neighbours.js
 terrain-pip.js
 terrain-days.js
 terrain-errands.js
+terrain-canvas.js
 terrain-market.js
 terrain-dialogue.js
 terrain-morning.js

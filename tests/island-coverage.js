@@ -5,6 +5,7 @@ const fs = require('fs'),
   T = require('../three.min.js');
 function element() {
   const E = {
+    click(){if(!this.disabled)this.onclick?.();},
     captured: {},
     addEventListener(type,fn,capture){ if(capture===true) this.captured[type]=fn; },
     toDataURL: () => '',
@@ -298,8 +299,22 @@ if(plan.days){
        if(site.water)assert(site.model.visible&&plan.bank(site.water.x,site.water.z)<0&&plan.bank(x,z)>0);
      }
    }
-   assert(++turns<160,'loop');
-   if(stage.actor){
+   assert(++turns<200,'loop');
+   const office=()=>{
+     viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
+   };
+   const exitRoom=()=>{
+     y.roomKey('s',true);wait(19);y.roomKey('s',false);assert(!y.visit);
+   };
+   if(stage.actor==='host'&&plan.office){
+     office();market.speak();wait(4);market.dialog.ok();market.dialog.ok();
+     if(market.dialog)market.dialog.ok();
+     if(wallet.day===2&&!wallet.goldRod){
+       market.buy('plant');market.dialog.ok();market.buy('goldRod');market.dialog.ok();
+       assert(wallet.goldRod);
+     }
+     exitRoom();
+   }else if(stage.actor){
      const [x,z]=plan[stage.actor];viewAt(x,z+1);
      chat();wait(41);
      if(stage.lines.join('').includes('[5 wood]'))assert(y.morning.bubble.innerHTML.includes('token'));
@@ -309,35 +324,45 @@ if(plan.days){
      assert(y.morning.candidate.valid,'bad site '+x);
      tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
    }else if(stage.id==='rest'){
-     const [x,z]=targets[0].pos;viewAt(x,z);tap();assert(y.visit);
+     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
      if(wallet.day===1){
-       assert.equal(wallet.coins,36);
-       y.roomKey('w',true);wait(4);y.roomKey('w',false);
-       market.exit.onclick();assert(!y.visit);tap();assert(y.visit);
-       market.buy('plant',1);market.buy('plant',2);market.buy('goldRod');market.buy('light',0);
-       assert.equal(wallet.coins,4);assert.equal(market.furniture.get('plant').slot,2);
+       assert.equal(wallet.coins,36);market.sleep();assert.equal(y.visit.phase,'inside');
+       market.decorate('bed');market.adjust(0,0,1);market.confirm();
+       assert.equal(market.furniture.get('bed').turn,1);
+       exitRoom();viewAt(x,z);tap();wait(30);
+     }else if(wallet.day===2){
+       market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
-     y.bed.onclick();wait(55);assert(!y.visit);
+     market.sleep();wait(55);assert(!y.visit);
+   }else if(stage.kind==='grow'){
+     viewAt(4,17);pip.rotation.y=Math.PI;
+     for(const key of ['4','4','4','8','5']){
+       if(y.morning.active!==y.morning.pack.tools[key-1])y.shortcut(key);
+       tap();assert(y.morning.busy,'soil '+key);wait(34);
+     }
+     assert(y.morning.errands.pits.some(q=>q.wet));
+   }else if(targets[0]?.door){
+     office();y.roomKey('q',true);assert(market.dialog?.move);
+     y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
+     market.dialog.ok();exitRoom();
    }else{
      assert(targets.length,'missing sites');
      const n=targets[0],[x,z]=n.pos;
      viewAt(x,z+.88);pip.rotation.y=Math.PI;
-     if(stage.tool&&y.morning.active!==stage.tool)y.shortcut(String(y.morning.pack.tools.indexOf(stage.tool)+1));
-     if(n.g&&!n.g.visible){tap();wait(21);assert(n.g.visible,'drop '+n.pos);}
+     const tool=n.g?'blade':stage.tool;
+     if(tool&&y.morning.active!==tool)y.shortcut(String(y.morning.pack.tools.indexOf(tool)+1));
+     if(n.g&&plan.height(...n.pos)>.2){tap();wait(21);assert(plan.height(...n.pos)<.2,'drop '+n.pos);}
+     if(n.kind==='bug'){p.x=n.pos[0];p.z=n.pos[1]+.5;}
      tap();
      if(n.kind==='fish'){
-       const cast=y.morning.busy;
-       tap();assert(!cast.caught,'too early');
-       wait(Math.ceil((cast.bite+2.55)/.05));
-       assert(!n.done&&!cast.signal,'missed bite must reset');
-       for(let j=0;j<90&&!y.morning.busy?.signal;j++)lab.tick(.05);
-       assert(y.morning.busy?.signal);tap();
+       assert(n.shadow.visible);
+       assert(Math.abs(pip.rotation.y-Math.atan2(n.water.x-p.x,n.water.z-p.z))<.01);
      }
      for(let j=0;j<125&&y.morning.busy;j++)lab.tick(.05);
      assert(n.taken||n.done||n.kind==='apple','action '+n.kind);
    }
  }
- assert.equal(y.morning.wallet.coins,202);
+ assert.equal(y.morning.wallet.coins,217);
  console.log('Days complete');
 }else if(plan.landing){
 

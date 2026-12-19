@@ -35,12 +35,25 @@ function islandDay(day){
     work('apple',{apple:3},'Skaka äppelträd och plocka frukten.');
     work('dinner',{dinner:1},'Ät med dina vänner vid brasan.');
     mayor(['Varma äpplen och nybakat bröd. Vilken första kväll!',
-      'I ditt [tent] kan du handla och sova. Vi ses i morgon!'],{pay:6});
+      'Placera din fältsäng i ditt [tent] och sov. Vi ses i morgon!'],{pay:6});
   }else{
+    if(day===2){
+      mayor(['God morgon! Min karta blåste i väg tre gånger i natt.',
+        'Hjälp mig resa vårt samlingstält här på torget. Kom sedan in!']);
+      work('canvas',{canvas:1},'Res tältet vid ståndet på torget.');
+    }
     const jobs={
-      fish:['rod',2,'Fiska vid floden. Vänta på napp och tryck igen.',
+      grow:['seed',1,'Gräv på gräs. Så ett frö och vattna.',
+        'Rut vill ha en liten fjärilsäng.',
+        'Gräv med [shovel]. Så [seed] och vattna med [can].',
+        'En blomma! Nu hittar fjärilarna hit.'],
+      bug:['net',2,'Fånga fjärilar med håven.',
+        'Tage räknade samma fjäril sex gånger.',
+        'Gör en [net] vid bänken. Fånga [2 bug] ute på ängen!',
+        'Så fina! Vi ritar av dem och släpper ut dem igen.'],
+      fish:['rod',2,'Kasta vid en fisk. Vänta på napp.',
         'Tage såg något blänka i ån. Han tror att det är hans sked.',
-        'Kasta med [rod] vid ån. Tryck igen vid napp. Ta med [2 fish] hit!',
+        'Kasta med [rod] nära en fisk. Ta med [2 fish] hit!',
         'Två fiskar! Och titta, skeden låg i Tages ficka.'],
       fossil:['shovel',2,'Gräv där du ser en spricka.',
         'Rut undrar vem som bodde här före oss.',
@@ -71,12 +84,15 @@ function islandDay(day){
         'Skaka träden och ta med [3 apple] hit.',
         'En bit till var och en. Du får den största!']
     };
-    const rotation=[['shell','fish'],['apple','flower'],['fossil','rock'],['tree','seed'],['shell','apple'],['fish','flower'],['rock','shell']];
-    const list=day===2?['fish','fossil','flower']:day===3?['tree','seed','rock']:rotation[(day-4)%rotation.length];
+    const rotation=[['bug','shell'],['apple','flower'],['fossil','rock'],['tree','seed'],['shell','apple'],['fish','flower'],['rock','shell']];
+    const list=day===2?['fish','fossil','flower','grow']:day===3?['tree','seed','rock']:rotation[(day-4)%rotation.length];
     let last='';
     for(const kind of list){
       const [tool,count,tip,first,ask,thanks]=jobs[kind];
-      mayor([last||first,ask],{reward:tool, ...last&&{pay:9,take:story.at(-1).cost}});
+      const firstRod=day===2&&kind==='fish';
+      const text=firstRod?'Bygg [rod] här med [2 wood]. Hämta [2 fish] från ån.':kind==='bug'&&day>4?'Ta din [net] och fånga [2 bug] på ängen!':ask;
+      mayor([last||first,text],{reward:firstRod||tool==='net'?null:tool,
+        ...(last?{pay:9,take:story.at(-1).cost}:firstRod?{pay:6}:{})});
       work(kind,{[kind]:count},tip,tool);
       last=thanks;
     }
@@ -88,7 +104,16 @@ function islandDay(day){
 
 function islandDayArt(art,names){
   Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Trädfrön',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
+  Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
   Object.assign(art,{
+    net:'<path d="M7 50L34 22" stroke="#98532f" stroke-width="6"/><path d="M23 15L50 20Q51 46 27 35Z" fill="#c5e1d9"/><ellipse cx="36" cy="17" rx="15" ry="10" fill="#578294" stroke="#e96a47" stroke-width="5"/>',
+    bug:'<path d="M28 25Q-2-10 6 25L14 30Q4 51 27 39Q50 51 42 30L50 25Q58-10 28 25" fill="#fdab42"/><path d="M28 18V40" stroke-width="5"/>',
+    door:'<path d="M4 48V19L27 5L52 19V48Z" fill="#69b399"/><path d="M18 48V29A10 10 0 0 1 38 29V48" fill="#593b24"/>',
+    mail:'<path d="M5 11H51V44H5Z" fill="#fff6d2"/><path d="M5 11L28 32L51 11" fill="#f1bf6d"/>',
+    plant:'<path d="M13 29H43L38 50H18Z" fill="#da6849"/><path d="M27 29V12M27 27Q4 25 7 11Q26 10 27 27M28 26Q30 8 48 10Q46 25 28 26" fill="#74bf6a"/>',
+    stool:'<path d="M14 24L10 50M42 24L46 50" stroke-width="7"/><ellipse cx="28" cy="20" rx="22" ry="12" fill="#60c5aa"/>',
+    light:'<path d="M28 22V47M14 49H42" stroke-width="6"/><path d="M8 29L15 6H41L48 29Z" fill="#ffca56"/>',
+    bed:'<path d="M8 38L46 51M46 38L8 51" stroke-width="4"/><path d="M6 38L16 7H49L42 38Z" fill="#52b2a1"/><path d="M12 19L16 7H49L47 19Z" fill="#fff7d6"/>',
     rod:'<path d="M8 49Q19 11 42 5L47 36" stroke-width="2"/><path d="M8 49Q19 11 42 5" stroke="#ae6436" stroke-width="6"/><ellipse cx="46" cy="36" rx="6" ry="9" fill="#ffefbc"/><path d="M40 36H52" stroke="#ed5941" stroke-width="6"/>',
     fish:'<path d="M4 28Q17 5 39 22L52 15V41L39 34Q18 51 4 28Z" fill="#50bec7"/><path d="M11 33Q26 45 39 30" fill="#fff3cd"/><circle cx="16" cy="25" r="3" fill="#593b24"/>',
     apple:'<path d="M28 17C1 3 2 50 21 50L28 48C49 59 59 5 28 17Z" fill="#f35a42"/><path d="M27 21L25 6M28 15Q30 2 46 5Q43 17 28 15Z" fill="#87c657"/><path d="M14 29L17 24" stroke="white" stroke-width="4"/>',
@@ -101,9 +126,10 @@ function islandDayArt(art,names){
     coin:'<circle cx="28" cy="29" r="22" fill="#e69d25"/><circle cx="28" cy="26" r="20" fill="#ffdc61"/><path d="M17 33Q15 16 39 15Q37 37 17 33L29 24" fill="#f4a323"/>',
     fire:'<path d="M8 48L48 39M9 39L47 48" stroke-width="8"/><path d="M26 40Q4 35 18 15L22 22L31 3Q58 39 26 40Z" fill="#ff7439"/><path d="M27 37Q19 33 29 23Q39 35 27 37Z" fill="#ffe873"/>'
   });
+  art.dig=art.shovel;art.sow=art.seed;art.goldRod=art.rod.replace('#ae6436','#ffc533');art.fill=art.shovel;art.canvas=art.door;art.grow=art.flower;
   art.dinner=art.apple;art.shake=art.tree;art.rest='<path d="M35 5A22 22 0 1 0 51 37Q18 41 35 5Z" fill="#ffda59"/>';
 }
 
 function dayCard(job){
-  return {speaker:{west:'Rut',east:'Tage',host:'Borgmästaren'}[job.actor],lines:job.lines,inline:true};
+  return {speaker:{west:'Rut',east:'Tage',host:'Borgmästaren',null:'Post'}[job.actor],lines:job.lines,inline:true};
 }

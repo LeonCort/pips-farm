@@ -1,8 +1,8 @@
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
 function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
-  const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
-  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell']:[])];
+  const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed','net']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
+  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug']:[])];
   const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
