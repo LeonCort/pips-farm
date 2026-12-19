@@ -94,3 +94,15 @@ recapture and renew approval before shipping. Follow the normal stamp and commit
 Only then push and open one PR. Follow the Vercel Preview handoff in AGENTS.md.
 Include the verdict, changes, comparisons, checks and
 untested states. Keep private reference images local. Only Leon merges.
+
+### First Morning greeting
+
+For the approach, wave, companion and greeting under the four clock presets,
+build locally and use the following captures. The clock presets are review
+controls. The story still sets its own time. Use `&film=previous` on the
+landing route to compare the original framing, light and scenery.
+
+```sh
+PIPS_FILM=clear node tests/first-hour-capture.js clear outside welcome welcome-portrait
+PIPS_FILM=rain node tests/first-hour-capture.js wet outside welcome
+```
