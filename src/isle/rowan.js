@@ -246,15 +246,16 @@ async function rowanPreview(model){
     const bakery=forest && terrainMode==='northwest' && (query.get('brook')==='1' && brookScale(query) || query.get('bakery')==='1' && query.get('settlement')==='3' &&
       villagePlan(query)?.study);
     const landing=bakery && query.get('opening')==='landing';
+    const houses=!(landing && query.get('start')==='home' && query.get('brook')==='1');
     const scout=species=>landing && query.get('neighbours')!=='classic'
       ?binary(campModelPath(query,species)).then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
     const [data,relief,shop,resources,mayor,outfit,rabbit,duck]=await Promise.all([
-      binary(forest?'hazel.glb':'rowan.glb'),
-      detailed?binary('hazel-relief.bin').then(buffer=>{
+      houses?binary(forest?'hazel.glb':'rowan.glb'):null,
+      houses && detailed?binary('hazel-relief.bin').then(buffer=>{
         if(buffer.byteLength!==256*256*4) throw Error('Bad Hazel relief map');
         return new Uint8Array(buffer);
       }).catch(error=>{console.warn(error);return null;}):null,
-      bakery?binary('bakehouse.glb'):null,
+      houses && bakery?binary('bakehouse.glb'):null,
       bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('mayor')!=='classic'
         ?binary(campModelPath(query,'Mayor')).then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
@@ -263,7 +264,7 @@ async function rowanPreview(model){
       scout('Rabbit'),scout('Duck')
     ]);
     const loaded=performance.now();
-    asset={neighbours:{west:rabbit,east:duck},outfit,mayor,resources,parts:rowanGeometry(data,forest,relief),bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
+    asset={neighbours:{west:rabbit,east:duck},outfit,mayor,resources,parts:data?rowanGeometry(data,forest,relief):null,bakery:shop?rowanGeometry(shop,true,relief):null,load:loaded-start,decode:performance.now()-loaded};
   } catch(error){
     console.error(error);
     const warning=document.createElement('div');

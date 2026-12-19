@@ -37,6 +37,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   assert.equal(await p.locator('.pick b').count(),5);
   assert.equal(await p.locator('[data-go=morning] b').count(),0);
   await p.click('.gear');
+  for(const cap of [20,30,60,120]){
+    await p.click('[data-k=fps]');
+    assert.equal(await p.evaluate(()=>localStorage.getItem('pips-fps')),String(cap));
+  }
   await p.click('[data-gfx=low]');
   await p.locator('.hold').press('Enter');
   await p.keyboard.press('Escape');
