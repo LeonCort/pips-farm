@@ -20,7 +20,7 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -49,7 +49,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   // .62 sunset, .7 to .94 night). The outdoor morning keeps its clock at .26.
   const nightBeats=reduced?{evening:1,night:1.3,morning:1.7,wake:.5}:{evening:2.8,night:3.4,morning:3.8,wake:1.3};
   const nightHours={evening:[.585,.665],night:[.665,.975],morning:[.975,1.26]};
-  const dawnHour=1.07,settleTime=2.42;
+  const dawnHour=1.07,settleTime=reduced||morningPrevious?2.42:morningBedTime;
   const cast={pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'};
   const pos=pip.position;
 
@@ -96,6 +96,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     return b;
   }
   function close(){
+    if(visit&&dialog?.reward)visit.reward=morningReceipt(dialog.reward);
     clear(rack);rack.removeAttribute('role');rack.removeAttribute('aria-label');rack.className='';
     dialog=null;last='';nav.hidden=false;
   }
@@ -116,13 +117,13 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   const counted=(k,n)=>n===1?singular[k]:names(k).toLowerCase();
   const definite={bed:'sängen',plant:'blomkrukan',stool:'pallen',light:'lampan'};
   // A picture card with the same sentence written underneath and one tick.
-  function note(html,label,title){
+  function note(html,label,title,reward){
     menu(label);
     if(seaside)rack.className='islandNotice';
     if(title)words(title,'tentTitle');
     strip(html,'tentStrip tentCard');words(label);
     button(rack,icon('ok')+word('Okej'),close,'Okej').className='tentOk campSelected';
-    dialog.ok=close;
+    dialog.ok=close;dialog.reward=reward;
   }
   // A passing badge for results that must never block walking or the exit.
   function toast(html,label){
@@ -156,7 +157,8 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       if(!story)return;
       complete(job);
       if(job.reward&&owned.has(job.reward))
-        note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!');
+        note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!',job.reward);
+      else if(job.pay)visit.reward=morningReceipt('coin');
     };
     const card=button(rack,'',next);
     dialog.writer=morningCard(card,dayCard(job),icon,pack.names);
@@ -185,17 +187,27 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     wallet.coins-=shop[k][1];goods.add(k);
     if(k==='goldRod')wallet.goldRod=true;
     showcase();brookSound('basket');
-    if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!');
+    if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!',k);
     else note((k==='light'?icon('shelf'):'')+icon(k)+then+icon('door'),
       k==='light'?'Du köpte en golvlampa! Den väntar i ditt tält.':'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar i ditt tält.','Tack för köpet!');
   }
+  let bench;
   function craftTool(k){
     const cost=recipes[k];
-    if(visit?.owner!=='host'||!cost||owned.has(k)||k==='rod'&&lesson()<2)return;
+    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||owned.has(k)||k==='rod'&&lesson()<2)return;
     if(!Object.entries(cost).every(([item,num])=>bag[item]>=num))return;
     for(const [item,num] of Object.entries(cost))bag[item]-=num;
-    equip(k);brookSound('morning');
-    note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!');
+    equip(k);
+    if(reduced||morningPrevious||!PIP2.refs?.campStride)return crafted(k);
+    bench??=morningBench(craft,false);
+    close();visit.from=pos.clone();visit.phase='craft';visit.item=k;visit.time=0;visit.entry=false;
+    visit.reward=null;awards.hide();nav.hidden=hint.hidden=true;
+    keys.clear();target=pointer=null;
+  }
+  function crafted(k,shown=false){
+    const cost=recipes[k];
+    if(!shown)brookSound('morning');
+    note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!',shown?null:k);
   }
   // Inspect the item and its price before a second, deliberate tap spends coins.
   function checkout(k){
@@ -407,6 +419,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   // Drop a night in progress, for a restore. No dawn is owed.
   function rouse(){
     if(!visit||visit.phase==='inside')return;
+    if(visit.phase==='craft'){bench.rig.visible=false;awards.hide();}
     if(outdoors())stepInside();
     pos.copy(visit.from);pip.rotation.set(0,Math.PI,0);
     visit.phase='inside';veil.style.opacity=0;nav.hidden=false;last='';
@@ -563,6 +576,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(!visit||visit.phase!=='inside')return;
     if(dialog){close();return;}
     if(edit){confirm(true);return;}
+    awards.hide();
     if(visitor){
       const {g,parent,pos,yaw}=visitor;parent.add(g);g.position.copy(pos);g.rotation.y=yaw;
       g.visible=visitor.visible;visitor=null;
@@ -669,6 +683,30 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
   panel.onpointerup=panel.onpointercancel=e=>{if(pointer===e.pointerId)pointer=null;};
   function frame(dt){
     clock+=dt;visit.time+=dt;dialog?.writer?.paint(dt);
+    if(visit.phase==='craft'){
+      const t=visit.time-.24,end=morningCraftTime+morningPrizeTime;
+      veil.style.opacity=1-smooth(0,.16,Math.min(Math.abs(t),Math.abs(t-end)));
+      if(t>=end){
+        bench.rig.visible=false;awards.hide();pos.copy(visit.from);
+        visit.phase='inside';visit.time=0;pip.rotation.y=0;veil.style.opacity=0;
+        strideStep(dt,false,false,false);crafted(visit.item,true);
+      }else if(t>=0){
+        const top=room.obstacles.find(o=>o.action===1);
+        pos.set(top.x-.61,.35,top.z+top.b+.255);
+        strideStep(dt,false,false,false);bench.rig.visible=true;
+        bench.play(PIP2.refs,t,awards,visit.item,Math.PI-.34);
+        // Follow the work first, then cheer just after Pip takes off.
+        if(visitor){
+          const host=visitor.g,cheer=t-morningCraftTime;
+          host.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
+          host.perform?.(dt,clock,true,0,.32*smooth(.28,.76,cheer)-.13*smooth(.8,1.12,cheer));
+          host.welcome?.((cheer-.37)*2.12,-1);
+        }
+        for(const beat of morningKnocks)if(t-dt<beat*morningCraftTime&&t>=beat*morningCraftTime)brookSound('hammer');
+        if(t-dt<morningCraftTime&&t>=morningCraftTime)brookSound('morning');
+      }
+      room.draw(dt,null,false,null,bench.rig.visible?t:-1);return true;
+    }
     if(flashTime>0&&(flashTime-=dt)<=0)flash.hidden=true;
     // Outdoors the lab draws the island. false hands the frame back to it.
     if(visit.phase==='settle'&&visit.time>=settleTime)stepOutside();
@@ -687,13 +725,19 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     let moving=false;
     if(lying){
       const bed=furniture.get('bed'),a=bed.mesh.rotation.y,f=smooth(0,1.14,u),lie=smooth(1.05,1.74,u);
-      pos.copy(visit.from).lerp(new T.Vector3(bed.x+.7*Math.sin(a),.69,bed.z+.7*Math.cos(a)),f);
-      pos.y+=.19*Math.sin(Math.PI*f);
-      pip.rotation.set(-1.57*lie,a,0,'YXZ');
+      if(!reduced&&!morningPrevious&&PIP2.refs?.campStride)morningBedPlace(pip,visit.from,bed,u,waking);
+      else{
+        pos.copy(visit.from).lerp(new T.Vector3(bed.x+.7*Math.sin(a),.69,bed.z+.7*Math.cos(a)),f);
+        pos.y+=.19*Math.sin(Math.PI*f);
+        pip.rotation.set(-1.57*lie,a,0,'YXZ');
+      }
       veil.style.opacity=reduced?0:waking?1-smooth(0,.45,visit.time):smooth(settleTime-.45,settleTime,visit.time);
     }else if(visit.entry){
       pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
-      if(u>.68)visit.entry=false;
+      if(u>.68){
+        visit.entry=false;
+        if(visit.demo&&!dialog)craftTool(visit.demo);
+      }
     }else if(!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
       let dx=axis('d','arrowright')-axis('a','arrowleft'),dz=axis('s','arrowdown')-axis('w','arrowup');
@@ -713,7 +757,26 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
-    strideStep(dt,moving,false,false);options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
+    strideStep(dt,moving,false,false);
+    const r=PIP2.refs;
+    if(r?.campStride&&!reduced&&!morningPrevious){
+      r.expression(morningBlink(clock+1.63)<.48?1:0);
+      if(lying)morningBedPose(r,u,waking);
+      else if(dialog?.writer&&visitor){
+        pip.rotation.y=Math.atan2(room.resident[0]-pos.x,room.resident[1]-pos.z);
+        morningConversation(r,dialog,dt,0);
+      }
+    }
+    const b=visit.reward;
+    if(b){
+      awards.hide();
+      b.time+=dt;
+      if(moving||dialog||edit||lying||b.time>=b.duration){
+        if(!moving&&!lying)pip.rotation.y=b.yaw;
+        visit.reward=null;
+      }else awards.show(b.item,landingPose(b,b.time/b.duration));
+    }
+    options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
     pinActions();
     return true;
   }
