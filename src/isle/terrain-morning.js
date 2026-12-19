@@ -221,6 +221,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   // The actual selection changes immediately. Only the visible prop waits
   // until the mitten is behind the jacket, so an action can interrupt freely.
+  const carryFrame=new T.Quaternion(),wristDelta=new T.Quaternion(),carryAngles=new T.Euler(),carryRoll=-.31;
   let swapTime=0,stowed=null,showTool=false;
   function carry(t,moving,dt){
     if(busy||recovery||reviewing||talk||preview||pockets||chartOpen)swapTime=0;
@@ -246,16 +247,26 @@ function morningGame(scene,m,blocks,control,bar){
     // Let the heavier can swing ahead of the cuff as the elbow comes down.
     const swing=key==='can'?smooth(.55,.70,u)*(1-smooth(.73,.92,u)):0;
     const upper=-.23+bob-3.16*reach-.29*lift+.52*swing;
-    const lower=-1+bob-3.10*reach-.34*lift+1.26*swing;
-    arm.g.rotation.z=-.31+.59*reach-.09*lift;
+    const wristTurn=-3.10*reach-.34*lift+1.26*swing;
+    const lower=-1+bob+wristTurn;
+    arm.g.rotation.z=carryRoll+.59*reach-.09*lift;
     // A small shoulder shrug lets the wrist clear the scarf at the top.
     arm.g.position.y+=.078*reach;
+    const sway=arm.g.rotation.x;
     arm.g.rotation.x*=1-reach;
     arm.bend(upper,lower,lower+.12);
     if(!tool||reach>.94)return;
     const stick=key==='pole',can=key==='can';
     const pitch=can?0:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
-    strideGrip(arm,tool,upper,lower,lower+.12,pitch+.18*lift-.76*swing,-.26-.34*swing,0,stick?-.87:can?0:.36);
+    // Transfer the normal carry angle into the moving wrist's frame.
+    // The watering can hangs freely from its loop and keeps its own swing.
+    const follow=swapTime>0&&!can;
+    if(follow){
+      carryFrame.setFromEuler(carryAngles.set(sway,0,carryRoll,'XYZ')).invert();
+      carryFrame.premultiply(wristDelta.setFromEuler(carryAngles.set(wristTurn,0,0)));
+    }
+    strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,-.26-.34*swing,0,
+      stick?-.87:can?0:.36,follow?carryFrame:null);
     if(swing)tool.rotateZ(-.78*swing*(1-smooth(.66,.75,u)));
   }
   let active=null;

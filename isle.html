@@ -1308,7 +1308,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219215157">
+<meta name="app-ver" content="20261219220537">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -7077,7 +7077,7 @@ function strideWork(r,b,u,mallet,lead,pick){
 // from the same elbow and wrist lengths as strideRig, then rotate around the
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
-function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
+function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36,gripFrame=null){
   const palm=strideGripPoint;
   // The GLB has its own bind lengths and cuff offsets. Compose the three
   // local joints directly so the tool stays on the mitten during axial turns.
@@ -7090,9 +7090,11 @@ function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
   }else palm.set((l.chain?l.chain[1].position.x+l.chain[2].position.x:0)-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
+  // Normally the tool aims in body space. During a swap its frame travels
+  // with the wrist. Apply either rotation before offsetting the handle.
   tool.rotation.set(pitch,yaw,0,'YXZ');
   tool.rotateY(blade);
-  tool.quaternion.premultiply(strideGripAxis.copy(l.g.quaternion).invert());
+  tool.quaternion.premultiply(gripFrame||strideGripAxis.copy(l.g.quaternion).invert());
   tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion).add(palm);
   tool.visible=true;
 }
@@ -32356,6 +32358,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   // The actual selection changes immediately. Only the visible prop waits
   // until the mitten is behind the jacket, so an action can interrupt freely.
+  const carryFrame=new T.Quaternion(),wristDelta=new T.Quaternion(),carryAngles=new T.Euler(),carryRoll=-.31;
   let swapTime=0,stowed=null,showTool=false;
   function carry(t,moving,dt){
     if(busy||recovery||reviewing||talk||preview||pockets||chartOpen)swapTime=0;
@@ -32381,16 +32384,26 @@ function morningGame(scene,m,blocks,control,bar){
     // Let the heavier can swing ahead of the cuff as the elbow comes down.
     const swing=key==='can'?smooth(.55,.70,u)*(1-smooth(.73,.92,u)):0;
     const upper=-.23+bob-3.16*reach-.29*lift+.52*swing;
-    const lower=-1+bob-3.10*reach-.34*lift+1.26*swing;
-    arm.g.rotation.z=-.31+.59*reach-.09*lift;
+    const wristTurn=-3.10*reach-.34*lift+1.26*swing;
+    const lower=-1+bob+wristTurn;
+    arm.g.rotation.z=carryRoll+.59*reach-.09*lift;
     // A small shoulder shrug lets the wrist clear the scarf at the top.
     arm.g.position.y+=.078*reach;
+    const sway=arm.g.rotation.x;
     arm.g.rotation.x*=1-reach;
     arm.bend(upper,lower,lower+.12);
     if(!tool||reach>.94)return;
     const stick=key==='pole',can=key==='can';
     const pitch=can?0:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
-    strideGrip(arm,tool,upper,lower,lower+.12,pitch+.18*lift-.76*swing,-.26-.34*swing,0,stick?-.87:can?0:.36);
+    // Transfer the normal carry angle into the moving wrist's frame.
+    // The watering can hangs freely from its loop and keeps its own swing.
+    const follow=swapTime>0&&!can;
+    if(follow){
+      carryFrame.setFromEuler(carryAngles.set(sway,0,carryRoll,'XYZ')).invert();
+      carryFrame.premultiply(wristDelta.setFromEuler(carryAngles.set(wristTurn,0,0)));
+    }
+    strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,-.26-.34*swing,0,
+      stick?-.87:can?0:.36,follow?carryFrame:null);
     if(swing)tool.rotateZ(-.78*swing*(1-smooth(.66,.75,u)));
   }
   let active=null;

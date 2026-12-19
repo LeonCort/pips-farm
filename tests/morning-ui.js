@@ -116,6 +116,22 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       const m=window.__farmTest.terrain.yard.morning;
       m.owned.delete('tent');m.pack.tools.slice(1).forEach(k=>m.owned.add(k));
     });
+    // Check the blade direction in Pip's frame, independent of camera yaw.
+    // The old grip followed the palm but always aimed the axe forward.
+    const axe=await page.evaluate(()=>__farmTest.isle().run(`(()=>{
+      const lab=__farmTest.terrain,tool=TOOL.axe;
+      function sample(n){
+        for(let i=0;i<n;i++)lab.tick(.05);
+        const dir=new T.Vector3(0,-1,0).applyQuaternion(tool.quaternion).applyQuaternion(tool.parent.quaternion);
+        return tool.visible?dir.z:null;
+      }
+      lab.yard.shortcut('4');sample(14);
+      lab.yard.shortcut('6');
+      const draw=sample(8),rest=sample(6);
+      lab.yard.shortcut('7');
+      return [draw,rest,sample(4)];
+    })()`));
+    assert(axe[0]<-.5&&axe[1]>.5&&axe[2]<-.5,JSON.stringify(axe));
     // The menu turn must leave the gardening heading untouched. Check
     // opposite sides of the actual packed grid and the radial tool list.
     await page.evaluate(()=>__pip.rotation.y=2.3);
