@@ -40,6 +40,25 @@ Repeat with `host`, `west` and `east`. For phone captures pass `pip-portrait`, `
 Check a tablet landscape view and a narrow portrait view. Include motion or a sequence
 for entry, camera tracking and exit when relevant. Compare daylight and rain outdoors.
 
+### First Morning character review
+
+Open `isle.html?terrain=northwest&lineup=all&quality=ultra&nolog=1`. Drag to turn
+the rigs. Tap a character to isolate it and tap again to restore the group. Use
+`lineup=Rabbit`, `Pip`, `Mayor` or `Duck` for direct entry. Append `&cast=previous`
+to compare the earlier exports in the lineup or in the landing game.
+Use `&pile=off` to compare the same models with smooth surfaces. Full uses
+the fibre shader, Ultra adds short tips on cheeks and ears, and Low skips both.
+
+Run `node tests/double-pass.js cast lineup-old lineup-smooth lineup host west east` after the local
+build. Inspect front, turned and solo frames plus normal gameplay. Test the grip during
+a swing with `node tests/island-coverage.js ultra brook full mill opening landing`
+after building the root pages.
+
+The four Blender entry points are documented at the top of `tools/pip.py`, `tools/mayor.py`
+and `tools/neighbours.py` (Rabbit and Duck). Run each in a fresh Blender background
+process. Commit the generators and current GLBs together. Keep the comparison exports
+under `assets/isle/previous/` unchanged while reviewing.
+
 ## 2. Review and refine
 
 In T3 Code, delegate a read-only review to Antigravity `gemini-4-neon` in the shared
@@ -58,6 +77,14 @@ brief, before/after frames, prior findings and objections. Repeat until Neon exp
 approves the current candidate and Astra has resolved blockers. Missing images, an unavailable
 reviewer or an inconclusive verdict leave review pending. Tell Leon what blocked review.
 Never silently substitute another model or self-approve.
+
+## Triple Pass on request
+
+For a Triple Pass, ask Claude for an independent critique of the same local build
+against the original brief and references. Astra weighs the findings against gameplay
+and device cost, then refines the candidate. Give both Claude and Neon the same
+updated captures and prior concerns. Include action poses when changing a rig.
+Resolve blockers and obtain both verdicts before moving to the final suite.
 
 ## After approval
 

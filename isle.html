@@ -1097,7 +1097,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219120021">
+<meta name="app-ver" content="20261219123413">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -2602,6 +2602,11 @@ const islandProfiles={...islandFinishes,paint:islandPaint,
   brass:islandProfile(islandFinishes.metal,{rough:.23,metal:.76}),
   leaf:islandProfile(islandPaint,{rough:.67,depth:.12,contrast:.29,gloss:.34}),
   fruit:islandProfile(islandPaint,{rough:.41,depth:.08,contrast:.16,gloss:.15}),
+  plush:islandProfile(islandFinishes.cloth,{rough:1,depth:.61,contrast:.5,fibre:.89,scale:1.43,absorb:.14,gloss:.06}),
+  bill:islandProfile(islandPaint,{rough:.97,depth:.06,absorb:.03,gloss:.04}),
+  down:islandProfile(islandFinishes.cloth,{rough:1,depth:.48,contrast:.34,fibre:.66,scale:1.56,absorb:.12,gloss:.06}),
+  puffer:islandProfile(islandFinishes.cloth,{rough:.86,depth:.05,contrast:.04,fibre:.1,scale:1.65,absorb:.05,gloss:.08}),
+  castKnit:islandProfile(islandFinishes.cloth,{rough:.98,depth:.29,contrast:.22,fibre:.38,scale:1.65,absorb:.15,gloss:.06}),
   fur:islandProfile(islandFinishes.cloth,{rough:.93,fibre:.88,depth:.88,absorb:.19,gloss:.18}),
   hair:islandProfile(islandFinishes.cloth,{rough:.62,fibre:.68,depth:.68,absorb:.14,gloss:.23}),
   wool:islandProfile(islandFinishes.cloth,{rough:.96,depth:1,absorb:.29}),
@@ -6843,7 +6848,10 @@ function strideWork(r,b,u,mallet,lead,pick){
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
 function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
-  const palm=strideGripPoint.set(-l.s*.054,
+  // The new puffer flares out at the wrist. The outward bind offset is
+  // unchanged by the X-axis bends, and zero on the earlier straight sleeve.
+  const cuff=l.chain?l.chain[1].position.x+l.chain[2].position.x:0;
+  const palm=strideGripPoint.set(cuff-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
   tool.rotation.set(pitch,yaw,0,'YXZ');
@@ -27094,6 +27102,161 @@ function morningListener(outfit){
     }
   };
 }
+// Leon's plush cast pass. A combed pile tile follows the bind pose, independent
+// of the expression atlas, so blinking and bending never slide the fibres.
+let campNapMap;
+function campPileTexture(){
+  if(campNapMap)return campNapMap;
+  const n=256,data=new Uint8Array(n*n*4),height=new Float32Array(n*n);
+  let seed=9421;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  // Overlap tapered fibres at two lengths. Bend neighbouring tufts together.
+  for(let i=0;i<19000;i++){
+    const x=random()*n,y=random()*n,length=i<3400?16+random()*19:4+random()*11;
+    const dx=.55*Math.sin(x*.098+y*.049)+.35*Math.cos(y*.147-x*.049)+random()-.5;
+    const shade=(random()-.5)*(i<3400?.56:.78);
+    for(let j=0;j<length;j++){
+      const u=j/length,v=x+j*(dx+.18*u),a=Math.floor(v),f=v-a;
+      const row=((y+j)&255)*n,w=shade*(1-Math.abs(2*u-1));
+      height[row+(a&255)]+=w*(1-f);
+      height[row+((a+1)&255)]+=w*f;
+    }
+  }
+  for(let i=0;i<height.length;i++){
+    const x=i%n,y=i>>8;
+    data[4*i]=clamp(128+Math.round(177*height[i]),0,255);
+    data[4*i+1]=clamp(128+Math.round(148*height[(i+17057)&65535]),0,255);
+    // A crossing warp and weft for clothing, separate from the longer guard hairs.
+    data[4*i+2]=clamp(128+45*Math.cos(x*Math.PI/4)*Math.cos(y*Math.PI/4)+
+      32*Math.sin((x+y)*Math.PI/2)+80*(random()-.5),0,255);
+    data[4*i+3]=255;
+  }
+  const map=new T.DataTexture(data,n,n,T.RGBAFormat);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter;
+  map.generateMipmaps=true;map.needsUpdate=true;
+  return campNapMap=map;
+}
+
+function campFibreKind(label,name,slot){
+  if(slot==='Portrait')return label==='Pip'?null:label==='Duck'?'down':'plush';
+  if(name==='Pompom')return 'plush';
+  if(/^(Ear\.|Paw\.|Foot\.|Tail|Lock\.|Leg\.)/.test(name)&&
+    (label==='Rabbit'||label==='Mayor'))return 'plush';
+  if(label==='Duck'&&/^(Bill|Jaw|Foot\.)/.test(name))return 'bill';
+  if(label==='Duck'&&/^(Wing\.|Tuft|Belly|Neck)/.test(name))return 'down';
+  if(label==='Pip'&&slot==='Knit')return 'puffer';
+  if(/^(Knit|Beanie|Scarf|Rib|Denim|Straw|Trim|Twill)$/.test(slot))return 'castKnit';
+  return null;
+}
+
+function campFibres(material,kind,face,label,slot){
+  const p=islandProfiles[kind],base=material.onBeforeCompile;
+  islandSpecial(material,kind);
+  // Keep the cream fur and straw away from white clipping in the lantern pool.
+  if(kind==='plush'&&label==='Rabbit')material.color.setRGB(.965,.95,.936);
+  if(kind==='down')material.color.setRGB(.97,.935,.96);
+  if(slot==='Knit'&&label==='Rabbit')material.color.setRGB(.944,.954,.957);
+  if(slot==='Knit'&&label==='Pip')material.color.setRGB(.94,.95,.97);
+  if(kind==='puffer')return;
+  if(kind==='bill'){
+    material.color.setRGB(.96,.91,.92);
+    return;
+  }
+  material.customProgramCacheKey=()=> 'camp-fibres-'+kind+'-'+face;
+  material.onBeforeCompile=sh=>{
+    base.call(material,sh);
+    sh.uniforms.uCampPile={value:campPileTexture()};
+    sh.uniforms.uCampWet=islandFilm;
+    sh.uniforms.uCampThread={value:new T.Vector4(p.scale,p.contrast,p.depth,p.fibre)};
+    const vary='varying vec3 vPilePoint,vPileBlend;\n';
+    sh.vertexShader=vary+islandPatch(sh.vertexShader,'#include <begin_vertex>',`
+      #include <begin_vertex>
+      vPilePoint=position;
+      vec3 weights=normal*normal;
+      weights*=weights;
+      vPileBlend=weights/max(dot(weights,vec3(1.)),.001);`);
+    // Protect the painted features using unshifted atlas coordinates. Over the
+    // muzzle the nap is shorter. The blink and speech frames share this mask.
+    const mask=face?`
+      vec2 portrait=abs(vec2((vPileUV.x-.25)*${face==='Mayor'?'4.235':'3.456'},vPileUV.y*${face==='Duck'?'.56':face==='Mayor'?'1.34':'1.12'}));
+      float eye=length((portrait-vec2(.145,${face==='Mayor'?'.314':face==='Rabbit'?'.273':'.257'}))/vec2(.076,.077));
+      pileMask*=smoothstep(.94,1.24,eye);
+      ${face==='Duck'?'':`pileMask*=mix(.04,1.,smoothstep(.8,1.3,length((portrait-vec2(0.,${face==='Mayor'?'.44':'.36'}))/vec2(.109,.079))));`}`:'';
+    if(face)sh.vertexShader='varying vec2 vPileUV;\n'+islandPatch(sh.vertexShader,'#include <uv_vertex>','#include <uv_vertex>\n vPileUV=uv;');
+    sh.fragmentShader=vary+(face?'varying vec2 vPileUV;\n':'')+`
+      uniform sampler2D uCampPile;
+      uniform vec4 uCampThread;
+      uniform vec2 uCampWet;
+    `+islandPatch(sh.fragmentShader,'#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec3 q=vPilePoint*uCampThread.x;
+      vec3 strands=texture2D(uCampPile,q.zy).rgb*vPileBlend.x+
+                   texture2D(uCampPile,q.xz).rgb*vPileBlend.y+
+                   texture2D(uCampPile,q.xy).rgb*vPileBlend.z;
+      float pileMask=1.;
+      ${mask}
+      float pile=(${kind==='castKnit'?'strands.b':'strands.r'}-.5)*pileMask;
+      vec2 nap=vec2(pile,(strands.g-.5)*pileMask);
+      vec3 fibreNormal=vec3(nap,0.);
+      normal=normalize(normal+uCampThread.z*(fibreNormal-normal*dot(fibreNormal,normal)));
+      diffuseColor.rgb*=1.+pile*uCampThread.y-uCampWet.x*${p.absorb.toFixed(3)};
+      roughnessFactor-=uCampWet.x*${p.gloss.toFixed(3)};
+    `);
+    sh.fragmentShader=islandPatch(sh.fragmentShader,'#include <aomap_fragment>',`
+      #include <aomap_fragment>
+      float grazing=1.-abs(dot(normal,isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition)));
+      float loft=grazing*grazing*uCampThread.w*pileMask*(1.-.52*uCampWet.x);
+      reflectedLight.directSpecular*=.15;
+      reflectedLight.indirectSpecular*=.18;
+      reflectedLight.indirectDiffuse+=sqrt(max(diffuseColor.rgb,vec3(0.)))*loft*(.17+.12*pile);
+    `);
+  };
+}
+
+// Short tapered tips on the outer cheeks and ears break up the moulded outline.
+// Extend the rigid mesh in place, keeping one draw and the original face atlas.
+function campTufts(g,head){
+  const {position,normal,uv,color}=g.attributes,n=position.count;
+  let seed=547;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const roots=[];
+  for(let i=0;i<n;i++){
+    if(head&&normal.getZ(i)>.57)continue;
+    if(random()<(head?.38:.58))roots.push(i);
+  }
+  const count=roots.length;
+  if(n+2*count>=65536)return;
+  const index=new Uint16Array(g.index.count+count*6);
+  index.set(g.index.array);
+  const pos=new Float32Array((n+count*2)*3);
+  pos.set(position.array);
+  const axis=new T.Vector3(),tangent=new T.Vector3();
+  for(let j=0;j<count;j++){
+    const i=roots[j],b=n+2*j,c=b+1;
+    axis.fromBufferAttribute(normal,i);
+    tangent.set(random()-.5,random()-.5,random()-.5).cross(axis).normalize();
+    const length=.0015+random()*.0045;
+    for(let k=0;k<3;k++){
+      const origin=position.array[3*i+k],t=tangent.getComponent(k);
+      pos[b*3+k]=origin+t*.003;
+      pos[c*3+k]=origin+axis.getComponent(k)*length+t*.002-(k===1?.003:0);
+    }
+    const a=g.index.count+6*j;
+    index[a]=index[a+3]=i;index[a+1]=index[a+5]=b;index[a+2]=index[a+4]=c;
+  }
+  for(const attr of [normal,uv,color]){
+    const width=attr.itemSize,copy=new Float32Array((n+count*2)*width);
+    copy.set(attr.array);
+    for(let j=0;j<count;j++)for(let k=0;k<width;k++){
+      const a=(n+j*2)*width+k;
+      copy[a]=copy[a+width]=attr.array[roots[j]*width+k];
+    }
+    g.setAttribute(attr===uv?'uv':attr===color?'color':'normal',new T.BufferAttribute(copy,width));
+  }
+  g.setAttribute('position',new T.BufferAttribute(pos,3));
+  g.setIndex(new T.BufferAttribute(index,1));
+}
 // Decode the packed Blender outfits before attaching their character-specific rigs.
 async function loadCampModel(model){
   const {images}=model;
@@ -27147,7 +27310,10 @@ function campModel(buffer,label){
   actor.updateMatrixWorld(true);
   const skeleton=new T.Skeleton([...nodes.values()]);
   const motion=campActions(doc,read,check,bones);
-  const rigid=new Map();
+  const rigid=new Map(),finishes=new Map(),query=new URLSearchParams(location.search);
+  // The models decode before terrainLab reads its quality override.
+  const level=GFX_NAMES.indexOf(query.get('quality'));
+  const detailed=islandCoats&&level!==0&&query.get('cast')!=='previous'&&query.get('pile')!=='off';
   for(const node of doc.nodes){
     if(node.mesh===undefined)continue;
     check(node.skin===0&&!parts.has(node.name)&&!node.rotation&&!node.scale&&!node.matrix);
@@ -27185,6 +27351,20 @@ function campModel(buffer,label){
       actor.add(o);
       o.bind(skeleton,new T.Matrix4());
       o.frustumCulled=false;
+    }
+    const slot=doc.materials[p.material].name;
+    const kind=detailed&&campFibreKind(label,node.name,slot);
+    if(kind){
+      // Three r128 drops shader hooks on clone. Install after rigid/skinned separation.
+      const key=o.material.id+'-'+kind;
+      if(!finishes.has(key)){
+        const finish=o.material.clone();
+        campFibres(finish,kind,slot==='Portrait'?label:'',label,slot);
+        finishes.set(key,finish);
+      }
+      o.material=finishes.get(key);
+      if(kind==='plush'&&level!==1&&!o.isSkinnedMesh&&(slot==='Portrait'||node.name.startsWith('Ear.')))
+        campTufts(g,slot==='Portrait');
     }
     o.castShadow=o.receiveShadow=true;
     o.name=node.name;
@@ -27352,6 +27532,70 @@ function dressCampPip({parts,bones,motion,skeleton}){
     return bones.Spine.rotation;
   };
   return true;
+}
+// Leon's First Morning character review. Drag to turn the four rigs, tap to isolate one.
+function campModelPath(query,name){
+  return (query.get('cast')==='previous'?'previous/':'')+name.toLowerCase()+'.glb';
+}
+async function campLineup(query){
+  document.body.classList.add('terrainLab');
+  const studio=new T.Scene(),lens=new T.OrthographicCamera(-2,2,1,-1,.1,30);
+  studio.background=new T.Color('#accbc1');
+  const sun=new T.DirectionalLight(0xfff3e4,.68),rim=new T.DirectionalLight(0xffe6bf,.57);
+  sun.position.set(-3,4,4);rim.position.set(1,2,-3);
+  studio.add(sun,rim,new T.HemisphereLight(0xfff9ef,0xffdbcd,.72));
+  const names=['Rabbit','Pip','Mayor','Duck'];
+  const cast=await Promise.all(names.map(async name=>{
+    const response=await fetch('assets/isle/'+campModelPath(query,name));
+    if(!response.ok)throw Error('Missing '+name);
+    const bytes=await response.arrayBuffer();
+    return loadCampModel(name==='Pip'?pipOutfit(bytes):neighbourGLB(bytes,name));
+  }));
+  const places=[-1.42,-.57,.41,1.46];
+  const spot=campTextiles().spot;
+  for(const {actor} of cast){
+    studio.add(actor);
+    const shadow=new T.Mesh(new T.PlaneGeometry(1.34,.83).rotateX(-Math.PI/2),
+      new T.MeshBasicMaterial({map:spot,color:0x344c46,transparent:true,opacity:.67,depthWrite:false}));
+    actor.add(shadow);
+  }
+  let angle=0,down=null,focus=names.indexOf(query.get('lineup')),start=0;
+  const el=renderer.domElement;
+  el.style.touchAction='none';
+  el.onpointerdown=e=>{e.stopPropagation();down=e.clientX;start=angle;el.setPointerCapture(e.pointerId);};
+  el.onpointermove=e=>{if(down!==null)angle=start+(e.clientX-down)*6/innerWidth;};
+  el.onpointercancel=()=>{down=null;};
+  el.onpointerup=e=>{
+    if(down!==null&&Math.abs(e.clientX-down)<6){
+      const x=(e.clientX/innerWidth-.5)*2*lens.right;
+      focus=focus>=0?-1:places.reduce((i,p,j)=>Math.abs(p-x)<Math.abs(places[i]-x)?j:i,0);
+    }
+    down=null;
+  };
+  lens.position.set(0,1.56,8);lens.lookAt(0,.79,0);
+  CURVE.u.strength.value=0;
+  let previous=0;
+  function show(now){
+    const t=now*.001,dt=Math.min(.05,t-previous);previous=t;
+    const a=innerWidth/innerHeight,h=Math.max(.94,(focus<0?2.05:.61)/a);
+    if(lens.top!==h||lens.right!==h*a){
+      lens.top=h;lens.bottom=-h;lens.right=h*a;lens.left=-h*a;lens.updateProjectionMatrix();
+    }
+    for(let i=0;i<cast.length;i++){
+      const {actor,motion,parts}=cast[i];
+      actor.visible=focus<0||focus===i;
+      if(!actor.visible)continue;
+      actor.position.x=focus<0?places[i]:0;actor.rotation.y=angle;
+      if(actor.perform)actor.perform(dt,t,false,0,0);
+      else{
+        motion.Idle.apply(t/motion.Idle.duration%1,1);
+        parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
+      }
+    }
+    renderer.info.reset();renderer.render(studio,lens);
+    requestAnimationFrame(show);
+  }
+  resize();show(0);$('boot')?.remove();
 }
 // The script describes handoffs. A work step stays live until every part
 // of its request is met. Only the next speaker can collect those items.
@@ -34643,7 +34887,7 @@ async function rowanPreview(model){
       villagePlan(query)?.study);
     const landing=bakery && query.get('opening')==='landing';
     const scout=species=>landing && query.get('neighbours')!=='classic'
-      ?binary(species.toLowerCase()+'.glb').then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
+      ?binary(campModelPath(query,species)).then(b=>loadNeighbour(b,species)).catch(e=>{console.warn(e);return null;}):null;
     const [data,relief,shop,resources,mayor,outfit,rabbit,duck]=await Promise.all([
       binary(forest?'hazel.glb':'rowan.glb'),
       detailed?binary('hazel-relief.bin').then(buffer=>{
@@ -34653,9 +34897,9 @@ async function rowanPreview(model){
       bakery?binary('bakehouse.glb'):null,
       bakery && query.has('grove')?binary('grove.glb').then(b=>rowanGeometry(b,false,null,true)).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('mayor')!=='classic'
-        ?binary('mayor.glb').then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
+        ?binary(campModelPath(query,'Mayor')).then(loadMayor).catch(e=>{console.warn(e);return null;}):null,
       landing && query.get('outfit')!=='classic'
-        ?binary('pip.glb').then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
+        ?binary(campModelPath(query,'Pip')).then(pipOutfit).then(loadCampModel).catch(e=>{console.warn(e);return null;}):null,
       scout('Rabbit'),scout('Duck')
     ]);
     const loaded=performance.now();
@@ -36875,6 +37119,14 @@ function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
+    if(review.has('lineup')){
+      campLineup(review).catch(error=>{
+        console.error(error);
+        $('boot')?.remove();
+        terrainLab();
+      });
+      return;
+    }
     if(terrainMode==='northwest' && review.get('brook')==='1' && brookScale(review)) rowanPreview('hazel');
     else if(['rowan','hazel'].includes(review.get('model')) && (terrainMode==='cottage' || (terrainMode==='northwest' && review.has('village')))) rowanPreview(review.get('model'));
     else terrainLab();
