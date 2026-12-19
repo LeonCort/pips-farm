@@ -1,5 +1,8 @@
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
+function landingFilm(){
+  return islandFinish.lighting&&terrainRefine&&new URLSearchParams(location.search).get('film')!=='previous';
+}
 function landingIsland(lineup=false,days=false){
   const spawn=[0,24],host=[0,7],west=[-14,2],east=[19,4];
   if(lineup)spawn.splice(0,2,-.48,7.3);
@@ -25,7 +28,7 @@ function landingIsland(lineup=false,days=false){
     stone.splice(5,1,[3,1]);stone.splice(7,1,[26,2]);
     for(const t of trees)if(t[1]<0&&bank(...t)<1.5)t[1]=0;
   }
-  const plan={days,landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
+  const plan={days,film:days&&!lineup&&landingFilm(),landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
@@ -56,7 +59,14 @@ function landingGrass(plan){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
-    data[4*(j*n+i)]=Math.round(235*smooth(-1.65,-.86,wave));
+    // A soft track through the meadow. Leave the red gameplay mask intact.
+    const k=4*(j*n+i);
+    data[k]=Math.round(235*smooth(-1.65,-.86,wave));
+    if(plan.film&&z>plan.host[1]&&z<plan.spawn[1]+1){
+      const u=(z-plan.host[1])/(plan.spawn[1]-plan.host[1]);
+      const offset=x-plan.host[0]-(plan.spawn[0]-plan.host[0])*u-.55*Math.sin(u*6);
+      data[k+1]=Math.round(178*(1-smooth(.6,2.4,Math.abs(offset))));
+    }
   }
   for(const [x,z] of [...plan.wood,...plan.stone]){
     // A lower tuft frames the tip of a branch or a stone. Keep the centre
@@ -137,14 +147,40 @@ function landingSquare(plan,place,craft,v,blocks,m){
       for(const b of [-1,1])limb(v(s*2,0,b*1.25),v(s*2,2.24,b*1.25),.075,.068);
       for(let j=0;j<9;j++){
         const color=j%2?'#fff0c4':'#339883';
-        add(box(.53,.105,1.82).rotateX(s*.48).translate((j-4)*.52,2.54,s*.78),color,'cloth');
-        add(box(.52,.27,.09).translate((j-4)*.52,2.03,s*1.55),color,'cloth');
+        // Match the cloth drop at stripe boundaries so daylight can't leak through.
+        const panel=box(.53,.105,1.82,1,1,plan.film?5:1).rotateX(s*.48).translate((j-4)*.52,2.54,s*.78);
+        const hem=box(.52,.27,.09,plan.film?4:1).translate((j-4)*.52,2.03,s*1.55);
+        if(plan.film)for(const g of [panel,hem]){
+          const a=g.attributes.position;
+          for(let i=0;i<a.count;i++){
+            const sag=.16*(1-(a.getX(i)/2.34)**2);
+            const fold=g===panel?.085*Math.sin(Math.PI*Math.min(1,Math.abs(a.getZ(i))/1.56)):
+              a.getY(i)<2.03?.09*Math.cos((a.getX(i)-(j-4)*.52)*Math.PI/.52):0;
+            a.setY(i,a.getY(i)-sag-fold);
+          }
+          g.computeVertexNormals();
+        }
+        add(panel,color,'cloth');add(hem,color,'cloth');
       }
     }
     add(box(4.1,2.1,.08).translate(0,1.04,-1.23),'#358775','cloth');
     add(box(3.9,.86,.72).translate(0,.43,.69),'#bc7643','boards');
     add(box(4.12,.11,.9).translate(0,.9,.69),'#ffce87','wood');
     for(let i=0;i<3;i++)add(box(.44,.07,.35).translate(-1.3,.99+i*.07,.7),i===1?'#488f82':'#fff3d4','cloth');
+    if(plan.film){
+      // A pot and a cup for each guest at the mayor's welcome counter.
+      add(cyl(.18,.19,.055,12).translate(.92,.98,.65),'#633c28','wood');
+      oval(.92,1.16,.65,.25,.23,.22,'#ac4932','satinEnamel');
+      add(cyl(.14,.18,.05,12).translate(.92,1.38,.65),'#ffc369','brass');
+      oval(.92,1.44,.65,.055,.05,.055,'#713524','wood');
+      limb(v(.73,1.16,.65),v(.53,1.32,.65),.082,.046,'#ac4932','satinEnamel');
+      add(new T.TorusGeometry(.14,.03,6,12).translate(1.14,1.22,.65),'#78432e','wood');
+      for(const x of [-.25,.17]){
+        add(cyl(.115,.083,.16,12).translate(x,1.035,.85),'#fff2c9','ceramic');
+        add(cyl(.102,.102,.008,12).translate(x,1.116,.85),'#7a391b','water');
+        add(new T.TorusGeometry(.05,.016,5,9).translate(x+.113,1.05,.85),'#fff2c9','ceramic');
+      }
+    }
     limb(v(0,2.8,0),v(0,4.35,0),.052,.049);
     add(box(1,.54,.06).translate(.52,3.98,0),'#ee7944','cloth');
     oval(.45,3.98,.045,.155,.155,.025,'#fff2bf','cloth');
@@ -162,11 +198,13 @@ function landingSquare(plan,place,craft,v,blocks,m){
   });
   place(board,[x-4.2,z-1.6],1.05);
   for(const [dx,dz,h] of [[3.5,-1,0],[4.5,-1,0],[4,-1,.91],[4.5,0,0],[-4.7,.3,0]]){
+    if(plan.film&&h)continue; // Keep the skyline clear behind Pip's hat.
     const crate=craft(add=>{
       add(box(.94,.9,.92).translate(0,h+.45,0),'#cb9153','boards');
       for(const a of [-.32,.32])add(box(.11,.94,.96).translate(a,h+.46,0),'#87532d','wood');
       add(box(.28,.22,.03).translate(0,h+.55,.46),'#fff3bf','cloth');
     });
+    if(plan.film)crate.scale.y=.61;
     place(crate,[x+dx,z+dz],h?0:.68);
   }
 }

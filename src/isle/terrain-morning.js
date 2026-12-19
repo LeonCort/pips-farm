@@ -746,6 +746,13 @@ function morningGame(scene,m,blocks,control,bar){
         scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
     }else next=chat(who);
     talk={job:next,n:{...n,pos:n.pos.slice()}};
+    if(plan.film&&next.joke==='wobble'){
+      const [x,z]=n.pos,yaw=Math.atan2(x-p.x,z-p.z);
+      talk.side=yaw>0?1:-1;
+      // The pup walks to Pip's outer shoulder instead of being clipped by
+      // the portrait frame. Stay on the open plaza beside the greeter.
+      talk.pup=[p.x-.79*Math.sin(yaw)-.27*talk.side*Math.cos(yaw),p.z-.79*Math.cos(yaw)+.27*talk.side*Math.sin(yaw)];
+    }
     brookSound('chirp');
   }
   // Leave without handing anything over.
@@ -1277,11 +1284,20 @@ function morningGame(scene,m,blocks,control,bar){
     }
     quiet=Math.max(0,quiet-dt);
     steps(dt,moving,()=>'grassStep',PIP2.refs?.contact);
+    const greeting=plan.film&&talk?.job.joke==='wobble';
+    if(greeting)talk.elapsed=(talk.elapsed||0)+dt;
     let sightline=0;
     for(const [key,actor] of cast){
       const a=actor.position;
       actor.rotation.y=Math.atan2(p.x-a.x,p.z-a.z);
       const addressed=talk?.job.actor===key;
+      const welcome=plan.film&&key==='host'&&stage()?.joke==='wobble';
+      let glance=0;
+      if(welcome){
+        const near=1-smooth(2.6,7,Math.hypot(p.x-a.x,p.z-a.z));
+        if(!reduced)glance=-.22*(1-near)+.11*Math.sin(near*Math.PI);
+        if(greeting)actor.rotation.y+=talk.side*.39*(reduced?1:smooth(0,.58,talk.elapsed));
+      }
       if(addressed){
         const pipEyes=p.y+(1.3+.091*pb.userData.head.scale.y)*pb.scale.y;
         sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
@@ -1300,7 +1316,8 @@ function morningGame(scene,m,blocks,control,bar){
       }
       const gesture=beat>=8.6&&beat<11.4||cheering||waving&&Math.sin(t*2.7+a.x)>.1||!!look&&Math.sin(t*2.7+a.x)>.6;
       if(rehearsal)actor.step?.(walking?dt*(key==='west'?.51:.44):null,dt);
-      actor.perform?.(dt,t,addressed||gesture,gesture||addressed&&talk.writer?.speaking?1:0,sightline);
+      actor.perform?.(dt,t,addressed||gesture||welcome,gesture||addressed&&talk.writer?.speaking?1:0,welcome&&!addressed?glance:sightline);
+      if(greeting&&addressed&&!reduced)actor.welcome?.(talk.elapsed,talk.side);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     plan.speaking=talk?.job.actor;
@@ -1349,18 +1366,19 @@ function morningGame(scene,m,blocks,control,bar){
       homes:plan.homes,office:!!plan.office,errands:errands.exportState(),
       drops:drops.map(d=>({kind:d.kind,pos:d.pos,taken:!!d.taken}))}));
   }
-  const camera=morningCamera(p,seaside&&plan.height);
+  const camera=morningCamera(p,seaside&&plan.height,plan.film);
   return {resumeHere,checkpoint:journal||undefined,get fishingLift(){
       if(!days||active!=='rod'||talk)return 0;
       let nearest=8;
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
+    dogTarget:()=>talk?.pup,
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
+  },get speaker(){return talk?.job.actor?talk.n.pos:plan.film&&stage()?.joke==='wobble'&&!busy?plan.host:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
     get morning(){return {wallet,errands,market,tale,hud:view,owned,colour,snapshot:snapshot(),stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

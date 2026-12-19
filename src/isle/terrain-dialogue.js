@@ -81,7 +81,7 @@ function morningCard(button,card,art,names={}){
 
 // Orbit toward a side view of the pair, taking the shorter turn from the
 // walking camera. Return to the live walking pose as the exchange closes.
-function morningCamera(p,grass){
+function morningCamera(p,grass,film){
   let blend=0,shot=null;
   const eye=new T.Vector3(),target=new T.Vector3();
   return function frame(cam,talk,dt,aspect){
@@ -93,18 +93,29 @@ function morningCamera(p,grass){
       const angle=yaw+side*Math.PI/2;
       // Look over long grass during a conversation without mowing it or exposing pickups.
       const lift=grass?smooth(.18,.75,Math.max(grass(p.x,p.z),grass(...pos),grass(p.x+dx/2,p.z+dz/2))):0;
-      shot={talk,lift,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle,-1.23,1.23),span:Math.hypot(dx,dz)};
+      const greeting=film&&talk.job.actor==='host'&&talk.job.joke==='wobble';
+      const limit=greeting?1.52:1.23;
+      shot={talk,lift,greeting,side,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle-(greeting?.12*side:0),-limit,limit),span:Math.hypot(dx,dz)};
     }
     blend=reduced?+!!pos:clamp(blend+(pos?dt/.58:-dt/.38),0,1);
     if(!blend){shot=null;return;}
     const t=smooth(0,1,blend),{x,z,angle,span}=shot;
+    if(shot.greeting&&pos){
+      // Open the two silhouettes toward the lens without changing the walking target.
+      pip.rotation.y=Math.atan2(pos[0]-p.x,pos[1]-p.z)+shot.side*.48*t;
+    }
     const half=Math.tan(cam.fov*Math.PI/360);
-    const distance=Math.max(shot.talk.job.scene?2.75:2.15,(span+1.18)/aspect)/(2*half);
+    const distance=Math.max(shot.greeting?3.05:shot.talk.job.scene?2.75:2.15,(span+(shot.greeting?2.26:1.18))/aspect)/(2*half);
     const radius=Math.hypot(cam.position.x-x,cam.position.z-z);
     const yaw=Math.atan2(cam.position.x-x,cam.position.z-z);
     const r=radius+(distance-radius)*t,a=yaw+(angle-yaw)*t;
     target.set(0,0,-radius).applyQuaternion(cam.quaternion).add(cam.position);
     eye.set(x,p.y+(shot.talk.job.scene ? .89 : .57+.14*smooth(.8,1.3,aspect)),z);
+    if(shot.greeting){
+      // Leave space behind Pip for the wagging tail on narrow screens.
+      eye.x+=shot.side*.34*Math.cos(angle);
+      eye.z-=shot.side*.34*Math.sin(angle);
+    }
     target.lerp(eye,t);
     cam.position.set(x+r*Math.sin(a),cam.position.y+(p.y+1.28+distance*(.085+.54*shot.lift)-cam.position.y)*t,z+r*Math.cos(a));
     cam.lookAt(target);

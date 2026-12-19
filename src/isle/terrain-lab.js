@@ -745,12 +745,16 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
 
 // Inspect a fixed time without ticking the campaign or its saves.
 // The cloud material shares the game's shader but has its own uniform values.
-function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea){
+function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
   const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
   let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
   const u=dome?dome.material.uniforms:T.UniformsUtils.clone(SKYU);
-  if(dome){dome.renderOrder=sky.renderOrder;scene.add(dome);}
+  if(dome){
+    if(film)dome.material.fragmentShader=islandPatch(dome.material.fragmentShader,
+      'col += vec3(st);','col += vec3(st * (1. - smoothstep(.45, .74, uCover)));');
+    dome.renderOrder=sky.renderOrder;scene.add(dome);
+  }
   // The lab boots fresh() with its own save key. The campaign dev bar
   // and the quick presets drive the same clock, including pause/resume.
   timeHold=true;
@@ -778,9 +782,24 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea){
         scene.fog.far=Math.max(scene.fog.near+9,scene.fog.far*(1-.23*veil));
         light.intensity*=1-.14*rainAmt;
         fill.intensity*=1+.06*rainAmt;
+        if(film){
+          // Preserve the weather fronts and moonlight. Recover sky bounce on
+          // faces after the two daylight contrast passes above.
+          const clear=day*(1-veil);
+          scene.fog.near+=Math.min(5*clear,Math.max(0,scene.fog.far-scene.fog.near-9));
+          scene.fog.far+=8*clear+5*rainAmt*(1-fogAmt);
+          light.intensity*=1-.14*clear;
+          fill.intensity*=1+.29*clear+.12*rainAmt*(1-night);
+          fill.groundColor.lerp(islandWarm,.16*clear);
+        }
       }
     }
     pipLamp.intensity=night*1.1;
+    // Move the existing lantern clear of the hat brim, in Pip's local frame.
+    if(film&&!gfxLow){
+      pipLamp.position.set(0,1.66,.92);
+      pipLamp.intensity*=.64;
+    }
     fxLightAt(1,f,state.wx.k,inside,night);
     return night;
   }
@@ -1037,7 +1056,7 @@ function terrainLab(asset) {
     });document.body.appendChild(nav);
   }
   if(islandStableSun)sunPath='lr';
-  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea):null;
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea,world?.yard?.study?.film):null;
   if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
@@ -1725,7 +1744,7 @@ function terrainLab(asset) {
       if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker);
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker,!!(restSpot&&world?.yard?.study?.film));
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
