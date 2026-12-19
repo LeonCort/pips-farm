@@ -169,7 +169,7 @@ function terrainBrook(scale,expanded=false){
 
 // Use the actual door, eaves and counter as rulers against Pip.
 function brookHomes(b,scene,m,blocks,asset,sight){
-  const library=rowanLibrary(asset.parts),at=m.field.at,scale=b.scale;
+  const library=b.lots.length?rowanLibrary(asset.parts):null,at=m.field.at,scale=b.scale;
   b.neighbours=[];
   const models=b.lots.map(h=>{
     const {x,z,c,s,level}=h,y=at(x,z),shop=h===b.lots[0];

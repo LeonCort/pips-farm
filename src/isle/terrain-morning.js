@@ -892,6 +892,9 @@ function morningGame(scene,m,blocks,control,bar){
   if(seaside){hud.classList.add('seaside');bar.classList.add('seaside');}
   const prize=document.createElement('div');prize.className='landingPrize';prize.hidden=true;hud.appendChild(prize);
   const bubble=document.createElement('button');hud.appendChild(bubble);
+  let bubbleWidth=0,bubbleHeight=0,bubbleViewport='';
+  // Re-measure after font loading or rotation, never between position writes.
+  document.fonts?.ready?.then(()=>{bubbleWidth=0;});
   bubble.className='speech';bubble.hidden=true;
   const chart=document.createElement('button');hud.appendChild(chart);
   const mapLabel=landing?'Visa kartan':'Visa stigen';
@@ -1232,16 +1235,21 @@ function morningGame(scene,m,blocks,control,bar){
     if(guide&&(!days||wanted&&wanted.pos===pos))guide.hidden=true;
     const offer=days&&job.actor!==actor&&tale.offerFor(actor),card=offer?'invite '+offer.kind:'invite';
     if(bubble.dataset.card!==card){
+      bubbleWidth=0;
       bubble.dataset.card=card;
       bubble.className=days?'speech greet picture':'speech greet';
       bubble.innerHTML=days?(fresh()?pack.icons.host:'')+pack.icons[offer?offer.kind:'talk']+'<span>Prata</span>':'Prata';
     }
     bubble.destination=pos;
     bubble.setAttribute('aria-label',days?'Prata med '+pack.names[actor]:names[actor]);
-    const w=bubble.offsetWidth/2+8;
-    bubble.style.left=clamp(left,w,innerWidth-w)+'px';
+    const viewport=innerWidth+'x'+innerHeight;
+    if(!bubbleWidth||bubbleViewport!==viewport){
+      bubbleViewport=viewport; bubbleWidth=bubble.offsetWidth; bubbleHeight=bubble.offsetHeight;
+    }
+    const w=bubbleWidth/2+8;
     const above=seaside&&innerWidth<620?Math.min(view.bottom+14,innerHeight*.4):22;
-    bubble.style.top=clamp(top,bubble.offsetHeight+above,innerHeight-110)+'px';
+    bubble.style.left=clamp(left,w,innerWidth-w)+'px';
+    bubble.style.top=clamp(top,bubbleHeight+above,innerHeight-110)+'px';
   }
   const listen=morningListener(plan.outfit);
   const cast=Object.entries(people);

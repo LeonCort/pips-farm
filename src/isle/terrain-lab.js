@@ -91,6 +91,63 @@ function terrainTreeView(trees,p,eye,overview,dt){
 
 // The lab has its own loop. Feed the campaign clump shader roots from the
 // height mesh. No global road texture, flat plaza exclusion or second grass pass.
+// A seed cannot cross its circular fade boundary before Pip has travelled
+// the distance to that boundary. Keep interior slots and their sampled roots.
+// A cut, recolour, teleport or radius change invalidates all certificates.
+function islandMovingGrass(root){
+  const g=GR.mesh.geometry,a=g.attributes.aI,r=g.attributes.aRoot,L=GR.L;
+  const seeds=a.array.slice(),n=seeds.length/4;
+  const slot=new Int32Array(n),owner=new Int32Array(n),until=new Float32Array(n),limit=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    const rank=seeds[4*i+2]*17;
+    limit[i]=6.22+12.8*(rank-Math.floor(rank));
+  }
+  let cx,cz,range,travel=0,count=0;
+  a.setUsage(T.DynamicDrawUsage);
+  update.invalidate=()=>{cx=undefined;};
+  return update;
+  function update(){
+    const focus=GR.u.uGFocus.value,x=Math.round(focus.x*2)*.5,z=Math.round(focus.z*2)*.5;
+    const reach=GR.u.uGFade.value.y+.42;
+    if(cx===x && cz===z && range===reach)return;
+    const step=Math.hypot(x-cx,z-cz);
+    // Even at maximum range, a normal step cannot wrap a visible seed
+    // directly into the opposite edge of the 34 m repeat.
+    const reset=cx===undefined || step>1 || range!==reach || travel>1024;
+    if(reset){slot.fill(-1);until.fill(0);count=travel=0;}
+    else travel+=step;
+    cx=x;cz=z;range=reach;
+    let dirty=reset;
+    for(let i=0;i<n;i++){
+      if(until[i]>travel)continue;
+      const k=i*4,dx=seeds[k]-x,dz=seeds[k+1]-z;
+      const wx=seeds[k]-L*Math.round(dx/L),wz=seeds[k+1]-L*Math.round(dz/L);
+      const distance=Math.sqrt((wx-x)**2+(wz-z)**2),radius=Math.min(reach,limit[i]);
+      until[i]=travel+Math.abs(distance-radius)-.001;
+      const j=slot[i];
+      if(distance<=radius){
+        if(j>=0 || !root(wx,wz,count,k))continue;
+        slot[i]=count;owner[count]=i;
+        for(let b=0;b<4;b++)a.array[count*4+b]=seeds[k+b];
+        count++;dirty=true;
+      }else if(j>=0){
+        count--;slot[i]=-1;
+        if(j!==count){
+          owner[j]=owner[count];slot[owner[j]]=j;
+          a.array.copyWithin(j*4,count*4,count*4+4);
+          r.array.copyWithin(j*4,count*4,count*4+4);
+          dirty=true;
+        }
+      }
+    }
+    g.instanceCount=count;
+    if(dirty && count){
+      a.updateRange.count=r.updateRange.count=count*4;
+      a.needsUpdate=r.needsUpdate=true;
+    }
+  }
+}
+
 function terrainGrass(scene,meadow,layer,col) {
   const f=meadow.field, stride=f.nx+1, mask=new Uint8Array(layer.length);
   for(let i=0;i<layer.length;i++){
@@ -219,7 +276,8 @@ function terrainGrass(scene,meadow,layer,col) {
     roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
     return true;
   }
-  const update=islandGrassWindow(!tile?sample:(x,z,k,i)=>{
+  const windowFn=mobileIsland?islandMovingGrass:islandGrassWindow;
+  const update=windowFn(!tile?sample:(x,z,k,i)=>{
     const id=i>>2, key=(Math.floor(x/GR.L)+32768)*65536+Math.floor(z/GR.L)+32768;
     if(tile[id]!==(key|0)){
       tile[id]=key;
@@ -257,7 +315,7 @@ function terrainGrass(scene,meadow,layer,col) {
       tile?.fill(0);
       update.invalidate();
     }
-    if(tile && revision!==col.version){tile.fill(0);revision=col.version;}
+    if(revision!==col.version){tile?.fill(0);revision=col.version;update.invalidate();}
     u.uGFocus.value.copy(p);
     u.uGH.value=.27;
     u.uGT.value=reduced?0:elapsed;
@@ -805,7 +863,7 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
   }
   function frame(dt,focus,overview,inside,t,heightAt){
     if(!timeHold) state.clock=(state.clock+dt*clockRate())%DAY;
-    if(!gfxLow){dynStep(dt);fxResolution(fxUse('sharp'));}
+    if(!gfxLow){dynStep(dt,Math.min(fpsCap,60));fxResolution(fxUse('sharp'));}
     weatherWind(dt,state.wx,t);
     fogAmt=weatherFog(dayFrac(),!inside);
     meadowWind.value.set(WIND.x,WIND.z,reduced?0:t,reduced || gfxLow || inside || season==='winter'?0:.3+.7*WIND.g);
@@ -840,7 +898,9 @@ function terrainLab(asset) {
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
-  if(params.get('mode')==='westbay'){
+  if(mobileIsland){
+    if(!FPS_OPTS.includes(120))FPS_OPTS.splice(2,0,120);
+    fpsCap=120;
     try{
       const fps=Number(localStorage.getItem('pips-fps'));
       if(FPS_OPTS.includes(fps))fpsCap=fps;
@@ -853,7 +913,7 @@ function terrainLab(asset) {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const scale=asset?.bakery?brookScale(params):0;
+  const scale=asset?.bakery || (asset && params.get('opening')==='landing')?brookScale(params):0;
   const world=terrainMode==='northwest'?(harbourIsland(params,scale)||northwestMap(scale)):null;
   if(world?.yard?.study?.landing){
     world.yard.study.mayor=asset?.mayor;
@@ -1944,7 +2004,11 @@ function terrainLab(asset) {
     }
   }
   function frameLab(now) {
-    if(now-last>=1000/fpsCap-.6) {
+    // Preserve fractional time through display jitter. Rebase after stalls
+    // so resuming from the background cannot trigger a catch-up burst.
+    const interval=1000/fpsCap;
+    if(now>=nextFrame-.6) {
+      nextFrame=(Math.abs(now-nextFrame)>interval?now:nextFrame)+interval;
       tick(Math.min(.05,(now-last)/1000));last=now;
       if(district) district.measure(now,tour>=0);
       if(window.PipsBoot) window.PipsBoot.frame();
@@ -1952,5 +2016,5 @@ function terrainLab(asset) {
     requestAnimationFrame(frameLab);
   }
   if(window.__farmTest) window.__farmTest.terrain={yard,clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
-  last=performance.now(); requestAnimationFrame(frameLab);
+  last=performance.now(); let nextFrame=last+1000/fpsCap; requestAnimationFrame(frameLab);
 }
