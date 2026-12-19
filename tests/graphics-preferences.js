@@ -6,7 +6,7 @@ const gfx = read('gfx'), rays = read('rays');
 function boot(prefs) {
   const localStorage = { getItem: k => prefs[k] ?? null, setItem: (k,v) => prefs[k] = String(v) };
   const ctx = vm.createContext({localStorage, window:{}, document:{getElementById:()=>null, querySelector:()=>null},
-    renderer:{setPixelRatio(){}}, resize(){}, sky:{material:{fragmentShader:''}}, sun:{castShadow:true},
+    renderer:{setPixelRatio(){}}, resize(){}, skyFrag:'', sky:{material:{fragmentShader:''}}, sun:{castShadow:true},
     sc:{traverse(){}}, CURVE:{}, MIST:[], fpsCap:60, storeStep(){} });
   return vm.runInContext(gfx + '\n' + rays.slice(0,rays.indexOf('/* ----- post processing')) + `
     storeStep(1/60);

@@ -154,10 +154,10 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   var gb = [].slice.call(pg.querySelectorAll('[data-gfx]'));
   var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } }, put = function (k, x) { try { localStorage.setItem(k, x); } catch (e) {} };
   var chip = function (x) { return '<i class="m2chip">' + x + '</i>'; }, tog = function (on) { return '<i class="m2tog' + (on ? ' on' : '') + '"><i></i></i>'; };
-  var FPS = [30, 60, 20], isFull = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+  var FPS = [30, 60, 120, 20], isFull = function () { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
   function draw() {
     var g = get('pips-gfx') || 'ultra'; gb.forEach(function (b) { b.classList.toggle('on', b.dataset.gfx === g); b.setAttribute('aria-pressed', String(b.dataset.gfx === g)); });
-    var f = +get('pips-fps'); R.fps.v.innerHTML = chip(FPS.indexOf(f) >= 0 ? f : 30);
+    var f = +get('pips-fps'); R.fps.v.innerHTML = chip(FPS.indexOf(f) >= 0 ? f : 120);
     var d = get('pips-draw'); R.draw.v.innerHTML = chip(d === '0' || d === '1' ? +d + 1 : 3);
     R.cam.v.innerHTML = chip(get('pips-cam') === '1' ? 2 : 1);
     R.full.v.innerHTML = tog(isFull());
@@ -168,7 +168,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   pg.querySelector('[data-k="back"]').addEventListener('click', function () { setOpen(false); });
   gb.forEach(function (b) { b.addEventListener('click', function () { put('pips-gfx', b.dataset.gfx); put('pips-gfx-by', 'hand'); draw(); }); });
   ['fps', 'draw', 'cam'].forEach(function (k) { R[k].b.hidden = false; });
-  R.fps.b.addEventListener('click', function () { var f = +get('pips-fps'), i = FPS.indexOf(f); put('pips-fps', FPS[((i < 0 ? 0 : i) + 1) % 3]); draw(); });
+  R.fps.b.addEventListener('click', function () { var f = +get('pips-fps'), i = FPS.indexOf(f); put('pips-fps', FPS[((i < 0 ? 2 : i) + 1) % FPS.length]); draw(); });
   R.draw.b.addEventListener('click', function () { var d = get('pips-draw'), n = d === '0' || d === '1' ? +d : 2; put('pips-draw', (n + 1) % 3); draw(); });
   R.cam.b.addEventListener('click', function () { put('pips-cam', get('pips-cam') === '1' ? '0' : '1'); draw(); });
   var de = document.documentElement, req = de.requestFullscreen || de.webkitRequestFullscreen;
