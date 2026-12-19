@@ -1097,7 +1097,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219110836">
+<meta name="app-ver" content="20261219112322">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -27880,18 +27880,20 @@ function campTextiles(){
     map.anisotropy=gfxLow?1:4;
     return map;
   }
-  function weave(c){
+  function weave(c,soft=false){
     c.fillStyle='#eee4d9';c.fillRect(0,0,1024,1024);
+    c.save();if(soft)c.globalAlpha=.4;
     let seed=339;
     const rand=()=>((seed=seed*16807%2147483647)/2147483647);
     for(let i=0;i<1024;i+=3){
       c.fillStyle='rgba(69,39,26,'+(.03+.1*rand())+')';
       c.fillRect(i,0,1.3,1024);c.fillRect(0,i,1024,1.4);
     }
-    for(let i=0;i<12000;i++){
+    for(let i=0;i<(soft?0:12000);i++){
       c.fillStyle=i%2?'#ffffff32':'#6d40301c';
       c.fillRect(rand()*1024,rand()*1024,1+rand()*6,1.4);
     }
+    c.restore();
   }
   function shade(c,vertical,stops){
     const g=c.createLinearGradient(0,0,vertical?0:1024,vertical?1024:0);
@@ -27899,11 +27901,21 @@ function campTextiles(){
     c.fillStyle=g;c.fillRect(0,0,1024,1024);
   }
   const floor=paint(gfxLow?512:1024,c=>{
-    weave(c);
+    weave(c,true);
     c.strokeStyle='#744b3955';c.lineWidth=7;c.strokeRect(26,26,972,972);
     c.setLineDash([8,5]);c.strokeStyle='#fff5dbb0';c.lineWidth=2;
     for(const i of [19,33])c.strokeRect(i,i,1024-i*2,1024-i*2);
     for(const axis of [true,false])shade(c,axis,[[0,.94],[.035,.52],[.14,.18],[.45,0],[.8,.1],[.96,.29],[1,axis?.36:.85]]);
+  });
+  // The door is a continuation of the groundsheet, darkening towards the outside.
+  const flap=paint(256,c=>{
+    weave(c,true);
+    for(const x of [32,992]){
+      c.fillStyle='#653e3050';c.fillRect(x-9,0,18,1024);
+      c.fillStyle='#ffdeae65';
+      for(let y=0;y<1024;y+=36)c.fillRect(x-2,y,4,19);
+    }
+    shade(c,true,[[0,.77],[.18,.37],[.5,.57],[1,1]]);
   });
   const canvas=paint(gfxLow?512:1024,c=>{
     weave(c);
@@ -27972,24 +27984,26 @@ function campTextiles(){
       c.restore();
     }
   });
-  return campTextiles.maps={floor,canvas,rug,spot,chart,tarp};
+  return campTextiles.maps={floor,flap,canvas,rug,spot,chart,tarp};
 }
 
-function campInterior(scene,key,w,d,fabric,obstacles,lamp){
+const campWallHeight=4.6;
+function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
   const maps=campTextiles(),office=key==='host';
   const surface=(geo,map,color)=>{
     const mesh=new T.Mesh(geo,islandTint('cloth',{color,map,side:T.DoubleSide}));
     scene.add(mesh);return mesh;
   };
-  surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,office?'#dcae89':'#956e46');
-  const peak=new T.Shape();
-  peak.moveTo(-w,0);peak.lineTo(w,0);peak.lineTo(w,2.65);peak.lineTo(0,4.19);peak.lineTo(-w,2.65);
-  const wall=new T.ShapeGeometry(peak),uv=wall.attributes.uv;
-  for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/(w*2),uv.getY(i)/4.19);
-  surface(wall.translate(0,0,-d+.045),maps.canvas,fabric);
+  const dye=office?'#dcae89':'#956e46';
+  surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,dye);
+  surface(new T.PlaneGeometry(2*porch.half,porch.length).rotateX(-Math.PI/2)
+    .translate(0,.004,d+porch.length/2),maps.flap,dye);
+  // Carry all three panels past the crop, with a shared vertical seam at each corner.
+  const height=campWallHeight;
+  surface(new T.PlaneGeometry(2*w,height).translate(0,height/2,-d),maps.canvas,fabric);
   for(const s of [-1,1]){
-    const side=new T.PlaneGeometry(d*2,2.16).rotateY(-s*Math.PI/2).rotateZ(s*(office?.07:.32));
-    surface(side.translate(s*(w-(office?.075:.31)),1.02,0),maps.canvas,fabric);
+    const side=new T.PlaneGeometry(d*2,height).rotateY(-s*Math.PI/2);
+    surface(side.translate(s*w,height/2,0),maps.canvas,fabric);
   }
   if(!office){
     // Dye the centre while leaving the woven border in its natural colours.
@@ -28007,16 +28021,17 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp){
   }
   if(!office){
     const glow=new T.Sprite(new T.SpriteMaterial({map:maps.spot,color:0xffbe61,depthWrite:false,
-      transparent:true,blending:T.AdditiveBlending,opacity:.76}));
-    glow.scale.set(1.68,1.68,1);scene.add(glow);
-    const bulb=new T.PointLight(0xffbf6a,2.38,4.35);
+      transparent:true,blending:T.AdditiveBlending,opacity:.42}));
+    // Keep the billboard clear of the floor. The bulb lights the groundsheet.
+    glow.scale.set(1.14,1.14,1);scene.add(glow);
+    const bulb=new T.PointLight(0xffbf6a,2.1,4.35);
     scene.add(bulb);
     // A placed floor lamp takes over from the portable lantern.
     lamp.update=()=>{
       const placed=obstacles.find(o=>o.key==='light');
       const {x,z}=placed||lamp;
       const h=placed?1.14:.53;
-      bulb.position.set(x,h+.12,z+.04);glow.position.set(x,h,z+.25);
+      bulb.position.set(x,h+.29,z+.04);glow.position.set(x,h,z+.25);
       lamp.mesh.visible=!placed;
     };
   }
@@ -28168,7 +28183,7 @@ function campCanvas(craft,key){
   const office=key==='host',w=office?4.35:3.26,d=office?3.4:2.86;
   const porch={half:1.04,length:1.48,exit:.87};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
-  const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(36,1,.1,65);
+  const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(22,1,.1,65);
   scene.background=new T.Color('#080709');
   scene.add(office?new T.HemisphereLight(0xffffff,0xe2e6ee,.87):new T.HemisphereLight(0xffe6ce,0xed9474,.51));
   const sun=new T.DirectionalLight(office?0xffffff:0xffe0c3,office?.48:.23);
@@ -28180,10 +28195,14 @@ function campCanvas(craft,key){
     lamp={x:-2.52,z:-.05,mesh:craft((add,oval)=>{
       const {disk,lantern}=houseKit(add,oval);
       disk(0,.1,0,.225,.171,'#876036','brass',.276);
-      lantern(0,.52,0,1.96);
+      lantern(0,.52,0,1.96,false);
       disk(0,.83,0,.147,.13,'#b67a37','brass',.36);
       disk(0,.89,0,.112,.12,'#654830','metal');
     })};
+    // A frosted diffuser avoids reflecting its own point light.
+    const glass=new T.Mesh(new T.CylinderGeometry(.201,.201,.51,32),
+      new T.MeshBasicMaterial({color:0xffe6a3}));
+    glass.position.y=.52;lamp.mesh.add(glass);
     lamp.mesh.position.set(lamp.x,0,lamp.z);scene.add(lamp.mesh);
     obstacles.push({x:lamp.x,z:lamp.z,a:.28,b:.28,portable:true});
   }
@@ -28212,8 +28231,7 @@ function campCanvas(craft,key){
       obstacle(...resident,.38,.38,0,1);
     }else{
       for(const s of [-1,1]){
-        limb(v(s*(w-.635),2.045,-d),v(s*(w-.635),2.045,d),.03,.03,'#a66137','leather');
-        limb(v(s*w,0,d),v(s*(w-.635),2.045,d),.046,.044,'#74462e','leather');
+        for(const z of [-d+.025,d])limb(v(s*(w-.025),0,z),v(s*(w-.025),campWallHeight,z),.034,.034,'#74462e','leather');
       }
       if(key!=='pip'){
         b(1.94,.39,-1.92,1.28,.78,.85,'#986342','wood',.11);
@@ -28221,35 +28239,28 @@ function campCanvas(craft,key){
         bunch(1.92,.86,-1.92,4,.12);obstacle(1.94,-1.92,.65,.45);
       }
     }
-    // A short plank walk projects beyond the open face of the tent.
-    const span=porch.half*2,run=porch.length/5;
-    b(0,-.093,d+porch.length/2,span-.04,.114,porch.length,'#35261f','leather');
-    const boards=office?['#a37a58','#906b4d','#815f46','#684c39','#4e392e']:
-      ['#96613b','#875436','#784932','#653d29','#523123'];
-    boards.forEach((tone,i)=>{
-      b(0,-.036,d+(i+.5)*run,span,.078,run-.009,tone,'boards',.013);
-    });
-    for(const s of [-1,1]){
-      b(s*(porch.half-.045),.013,d+porch.length/2,.083,.061,porch.length,'#5e422e','boards',.02);
-      b(s*.48,.009,d+.28,.068,.009,.038,'#bc996b','brass');
-    }
+    b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
-  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp);
-  let pan=0;
+  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch);
+  let pan=0,depth=0;
   function draw(dt,edit){
     lightRoom();
     // Low interior view. Reserve the bottom of the frame for the walk-out.
     // Narrow views track Pip or the object currently being placed.
     const a=innerWidth/innerHeight,pitch=(office?31:29)*Math.PI/180;
     const up=Math.sin(pitch),back=Math.cos(pitch);
-    const h=office?.84:1,f=Math.tan(camera.fov*Math.PI/360);
+    const h=office?.1:.06,f=Math.tan(camera.fov*Math.PI/360);
+    // Follow the rear half of the room so ears stay clear of the upper edge.
+    const focusZ=edit?.z??pip.position.z;
+    const follow=Math.max(0,-focusZ)*.23-.35*smooth(d-.8,d+.6,focusZ);
+    depth+=(follow-depth)*(1-Math.exp(-dt*8));
     const near=back*d-up*h;
-    const r=Math.max(near+(back*h+up*d)/(f*.71),near+(w+.1)/(f*Math.max(a,office?1.18:1.04)));
-    const edge=Math.max(0,w+.09-(r-near)*a*f);
+    const r=Math.max(near+(back*h+up*d)/(f*.77),near+(w+.1)/(f*Math.max(a,office?1.64:1.52)));
+    const edge=Math.max(0,w+.09-(r-near-back*depth)*a*f);
     const aim=clamp((edit?.x??pip.position.x)*1.13,-edge,edge);
     pan+=(aim-pan)*(1-Math.exp(-dt*9));
-    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back);camera.lookAt(pan,h,0);
+    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back-depth);camera.lookAt(pan,h,-depth);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;renderer.render(scene,camera);
@@ -28555,7 +28566,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(edit){
       edit.x=Math.round(t.x*4)/4;edit.z=Math.round(t.z*4)/4;adjust();
     }else{
-      // A tap anywhere on the boards walks through the centre of the opening.
+      // A tap anywhere on the fabric flap walks through the centre of the opening.
       if(t.z>=room.d&&t.z<=room.d+room.porch.length&&Math.abs(t.x)<room.porch.half)
         t.set(0,0,room.d+room.porch.length);
       target=t;
@@ -30206,8 +30217,8 @@ function houseKit(add,oval){
       add.endPlant?.(start);
     }
   }
-  function lantern(x,y,z,r){
-    disk(x,y,z,.105*r,.26*r,'#ffb74b','glass');
+  function lantern(x,y,z,r,glass=true){
+    if(glass)disk(x,y,z,.105*r,.26*r,'#ffb74b','glass');
     disk(x,y+.16*r,z,.063*r,.09*r,umber,'metal',.157*r);
     disk(x,y-.14*r,z,.132*r,.05*r,umber,'metal');
     ring(x,y+.235*r,z,.05*r,.014*r,umber,'metal');

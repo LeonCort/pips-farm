@@ -236,7 +236,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
     if(edit){
       edit.x=Math.round(t.x*4)/4;edit.z=Math.round(t.z*4)/4;adjust();
     }else{
-      // A tap anywhere on the boards walks through the centre of the opening.
+      // A tap anywhere on the fabric flap walks through the centre of the opening.
       if(t.z>=room.d&&t.z<=room.d+room.porch.length&&Math.abs(t.x)<room.porch.half)
         t.set(0,0,room.d+room.porch.length);
       target=t;
