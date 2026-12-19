@@ -442,8 +442,8 @@ function campCanvas(craft,key){
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
-  let pan=0,depth=travel;
-  function draw(dt,edit){
+  let pan=0,depth=travel,closeUp=0;
+  function draw(dt,edit,talking){
     lightRoom();
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
@@ -456,11 +456,27 @@ function campCanvas(craft,key){
     pan=clamp(pan+(focusX-pan)*(1-Math.exp(-dt*9)),-edge,edge);
     depth+=(focusZ-depth)*(1-Math.exp(-dt*8));
     camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
+    // Keep the walk camera live beneath a speaker shot, including on resize.
+    closeUp=reduced?Number(talking):clamp(closeUp+(talking?1:-1)*dt*2.6,0,1);
+    // Turn the existing key toward the eyes during the conversation.
+    const blend=smooth(0,1,closeUp);
+    if(!gfxLow)sun.position.set(1+blend,7-3*blend,3+blend);
+    if(closeUp){
+      const t=blend,[sx,sz]=resident;
+      // Look across the resident toward the flowers or model boat.
+      const distance=Math.max(office?4.75:4.35,2.75/a);
+      const side=office?.17:a<.85?0:-.32,offset=office||a<.85?0:.24;
+      camera.position.set(pan+(sx+side*distance-pan)*t,h+r*up+(1.35-h-r*up)*t,
+        r*back+depth+(sz+distance-r*back-depth)*t);
+      camera.lookAt(pan+(sx+offset-pan)*t,h+((office?.71:key==='east'?.52:.61)-h)*t,depth+(sz-depth)*t);
+    }
+    const shown=pip.visible;
+    if(closeUp>.35)pip.visible=false;
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
-    CURVE.u.strength.value=0;renderer.render(scene,camera);
+    CURVE.u.strength.value=0;renderer.render(scene,camera);pip.visible=shown;
   }
-  return {scene,camera,draw,resetView(){pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,camera,draw,resetView(){closeUp=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){

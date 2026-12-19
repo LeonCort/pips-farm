@@ -40,6 +40,21 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       m.wallet.coins=18;m.market.enter({owner:'host',pos:[0,0]});
     });
     await page.waitForFunction(()=>window.__farmTest.terrain.yard.morning.market.visit.phase==='inside'&&!window.__farmTest.terrain.yard.morning.market.visit.entry);
+    // The old worktop hit box stole movement. Check a tap there and
+    // both directions of a drag across the actual hammer button.
+    const closed=async()=>assert.equal(await page.locator('.tentRoom [role=dialog]').count(),0);
+    await page.touchscreen.tap(730,187);await closed();
+    const hammer=page.getByLabel('Tillverka verktyg',{exact:true});
+    const box=await hammer.boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;
+    await page.mouse.move(510,410);await page.mouse.down();await page.mouse.move(x,y);await page.mouse.up();
+    await closed();
+    await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(510,410,{steps:4});await page.mouse.up();
+    await closed();
+    await hammer.tap();await page.locator('.tentStore').waitFor();await key('Escape');
+    for(const label of ['Fynd på ön','Läs brev','Prata med borgmästaren']){
+      await page.getByLabel(label,{exact:true}).tap();
+      await page.locator('.tentRoom [role=dialog]').waitFor();await key('Escape');
+    }
     await tap('.sill [aria-label="Öboden"]');
     await tap('.tentStore section button:first-child');
     assert.equal(await money(),18);
@@ -49,6 +64,14 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await key('Enter');await key('q');
     assert.equal(await page.locator('.tentStore section button:disabled').count(),2);
     await key('Enter');await tap('.sill [aria-label="Gå ut"]');
+    for(const owner of ['west','east']){
+      await page.evaluate(owner=>__farmTest.terrain.yard.morning.market.enter({owner,pos:[0,0]}),owner);
+      await page.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.entry);
+      await page.touchscreen.tap(512,288);await closed();
+      await tap('.pins [aria-label^="Prata"]');
+      await page.locator('.tentTalk .story').waitFor();
+      await key('Escape');await tap('.pins [aria-label="Gå ut"]');
+    }
     // Give the tent using the normal dialogue completion path.
     await tap('.speech.greet');
     await page.waitForFunction(()=>window.__farmTest.terrain.yard.morning.talking,null,{timeout:90000});
@@ -68,6 +91,8 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await key('Enter');
     assert.equal(await page.evaluate(()=>window.__farmTest.terrain.yard.morning.active),'shovel');
     await key('q');
+    // Measure both boxes after the opening scale animation has settled.
+    await page.locator('.wheel .pocketPanel').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
     const close=await page.locator('.wheel .pocketClose').boundingBox();
     const bottom=await page.locator('.wheel .pocketItem:visible').evaluateAll(bs=>Math.max(...bs.map(b=>b.getBoundingClientRect().bottom)));
     assert(close.y-bottom>=12);await tap('.wheel .pocketClose');

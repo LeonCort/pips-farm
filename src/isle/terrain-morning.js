@@ -1270,7 +1270,9 @@ function morningGame(scene,m,blocks,control,bar){
   let interior=days&&query.get('practice')==='1'&&query.get('interior');
   function frame(dt,wide,t,moving){
     if(['pip','west','east','host'].includes(interior)){
-      market.tour(interior);interior=null;return;
+      if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
+      else market.tour(interior);
+      interior=null;return;
     }
     beat=rehearsal?t%12:0;
     const walking=beat>=2&&beat<8;
