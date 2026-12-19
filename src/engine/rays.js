@@ -464,17 +464,23 @@ function fxRender(dt) {
   dynStep(dt); fxLight(dt); fxSharp(fxUse('sharp')); fxWorld(dt);
   fxCompose(sc,sun,camFocus);
 }
-function fxCompose(sc,sun,camFocus,drawScene) {
+function fxCompose(sc,sun,camFocus,drawScene,compact=false) {
   renderer.info.autoReset = false; renderer.info.reset();
   const post = fxUse('rays') || fxUse('bloom') || fxUse('grade');
   if (!post) { renderer.setRenderTarget(null); if(drawScene) drawScene(); else renderer.render(sc, cam); return; }
   fxTargets(); renderer.setRenderTarget(fxMain); if(drawScene) drawScene(); else renderer.render(sc, cam);
   const k = FX.k, rays = fxUse('rays') && k.sun > 0.02, bloom = fxUse('bloom'), qw = fxA.width, qh = fxA.height;
-  if (rays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
-  if (rays) { fxSource(sun,camFocus); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
-  if (bloom) { const u = fxBlur.uniforms; for (let i = 0; i < 2; i++) { const s = 1 + i * 1.6; u.tS.value = fxA.texture; u.uDir.value.set(s / qw, 0); fxPass(fxBlur, fxB); u.tS.value = fxB.texture; u.uDir.value.set(0, s / qh); fxPass(fxBlur, fxA); } }
+  // The mobile Island scenes opt into shorter post chains. Resolve the
+  // sun first so a zero-strength effect never runs its radial blur.
+  if (rays) fxSource(sun,camFocus);
+  const rayGain=rays ? k.sun * smoothstep(0.4, 0.8, k.sun) * fxRayK * (2.2 + 0.8 * k.gold) * 0.55 : 0;
+  const drawRays=rays && (!compact || rayGain>0 || fxComp.uniforms.uDbg.value);
+  if (drawRays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
+  if (drawRays) { fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
+  if (bloom) { const u = fxBlur.uniforms; // Match the radius of two gaussian blurs by adding their variances.
+    for (let i = 0; i < (compact?1:2); i++) { const s = compact?2.786:1 + i * 1.6; u.tS.value = fxA.texture; u.uDir.value.set(s / qw, 0); fxPass(fxBlur, fxB); u.tS.value = fxB.texture; u.uDir.value.set(0, s / qh); fxPass(fxBlur, fxA); } }
   const c = fxComp.uniforms; c.tS.value = fxMain.texture; c.tB.value = fxA.texture; c.tR.value = fxR.texture;
-  c.uBloom.value = bloom ? (0.8 + 0.1 * k.night + 0.25 * k.gold) * 0.6 : 0; c.uRays.value = rays ? k.sun * smoothstep(0.4, 0.8, k.sun) * fxRayK * (2.2 + 0.8 * k.gold) * 0.55 : 0;
+  c.uBloom.value = bloom ? (0.8 + 0.1 * k.night + 0.25 * k.gold) * 0.6 : 0; c.uRays.value = rayGain;
   c.uRayCol.value.copy(sun.color).lerp(_fxc.set('#fff0d0'), 0.35);
   c.uGrade.value = fxUse('grade') ? 1 : 0; c.uGold.value = fxUse('grade') ? k.gold * 0.55 : 0; c.uAsp.value = fxSize.x / fxSize.y;
   if (!rays) fxSource(sun,camFocus);

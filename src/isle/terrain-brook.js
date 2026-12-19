@@ -143,7 +143,7 @@ function terrainBrook(scale,expanded=false){
         if(inside(x,z,.32) || path(x,z)<.88 || bank(x,z)<.21 || !m.field.walkable(x,z,.85)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.015,z,a,1.06+.63*hash(j,7));
       }
-      scene.add(plants);
+      plants.userData.staticBed=true;scene.add(plants);
     }
     for(let j=0;j<96;j++){
       const x=-11+21*hash(j,36),s=j%2?1:-1;
