@@ -95,6 +95,10 @@ node tests/island-coverage.js ultra terrain # guided climb, height and finish ch
 node tests/island-coverage.js low            # repeat with full and ultra (default)
 python3 tools/refs.py farm --strict         # engine must not use game names outside contract.txt
 export NODE_PATH=$(npm root -g)             # Playwright is installed globally, not in the repo
+node tests/mobile-performance.js           # grass parity, partial terrain uploads, refresh pacing and saved caps
+node tests/mobile-capture.js LABEL          # Ultra walking sequence in build/double-pass/LABEL after a local build
+PIPS_GRASS_BENCH=1 node tests/mobile-capture.js bench morning bay  # CPU only, excludes rasterization
+PIPS_COUNTS_ONLY=1 node tests/mobile-capture.js counts             # count submissions and test HUD rotation, no images
 node tests/mode-picker.js                   # menu routes, matching loaders, save isolation and First Morning (pass build for local output)
 node tests/smoke.js                         # farm: loads build/test-bondgard.html headless, fails on any page error
 node tests/smoke.js isle.html               # same for the island (zoo.html for the zoo)
