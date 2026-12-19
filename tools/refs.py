@@ -17,6 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def files_of(game):
     d = os.path.join(ROOT, 'src', game)
     names = [l.strip() for l in open(os.path.join(d, 'manifest.txt')) if l.strip() and not l.lstrip().startswith('#')]
+    names = [n for n in names if not n.endswith('/*.js')]  # data folders (isle place/*.js) hold no names
     return [(n, open(os.path.join(d, n)).read()) for n in names]
 
 

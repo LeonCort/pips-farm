@@ -5,6 +5,8 @@
 ../engine/core.js
 ../engine/game.js
 rules.js
+place.js
+place/*.js
 ../engine/setup.js
 ../engine/curve.js
 ../engine/cloudchunk.js
@@ -130,6 +132,7 @@ market.js
 step.js
 ../engine/loop-end.js
 cursor.js
+edit.js
 terrain.js
 terrain-bridge.js
 terrain-stream.js
