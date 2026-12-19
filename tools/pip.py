@@ -12,7 +12,7 @@ skin='ffbf92'
 hair='6a3823'
 neck=(0,.962,0)
 zero=(0,0,0)
-def portrait(blink):
+def portrait(blink=False,focus=False,surprise=False):
     c=Canvas(1024,512,'ffcea7')
     x=(c.u-.5)*tau*.263
     a=np.abs(x)
@@ -20,16 +20,24 @@ def portrait(blink):
     c.shade(-13*fade((1-y)/.16)-18*fade((y-1.16)/.14))
     c.over(.68*np.exp(-((a-.203)/.047)**2-((y-.987)/.041)**2),'ff765b')
     brow=a-.133
-    c.oval(brow,y-1.156+.013*(brow/.054)**2+.08*brow,.055,.009,'67381f',.16)
+    arch=.36*brow-.013 if focus else .021 if surprise else -.08*brow
+    c.oval(brow,y-1.156+.013*(brow/.054)**2-arch,.055,.009,'67381f',.16)
     dx=a-.122
     dy=y-1.057
     if blink:
         c.thread(dx-np.clip(dx,-.044,.044),dy-.009+.018*(np.clip(dx/.044,-1,1)**2),.006,'542d21')
     else:
-        iris(c,dx,dy,.059,.059,human=True)
+        iris(c,dx,dy+(.011 if focus else 0),.059,.047 if focus else .064 if surprise else .059,human=True)
     c.oval(x,y-1.011,.03,.017,'e97853',.42)
     c.oval(x+.005,y-1.016,.016,.006,'ffac75',.85)
     c.shade(-23*np.exp(-(x/.03)**2-((y-.991)/.009)**2))
+    if focus:
+        c.thread(x-np.clip(x,-.034,.034),y-.939-.004*(np.clip(x/.034,-1,1)**2),.006,'733828')
+        return c.a
+    if surprise:
+        c.oval(x,y-.935,.033,.039,'702f26',.12)
+        c.oval(x,y-.953+.038,.021,.011,'ed7764',.24)
+        return c.a
     lip=y-.957-.014*(x/.075)**2
     mask=fade((1-(x/.075)**2-(lip/.063)**2)*17)*fade((.003-lip)*360)
     c.over(mask,'7a2c25')
@@ -89,7 +97,7 @@ def trousers():
         c.thread(x-np.clip(x,-.034,.034),y-h+.11*x-.002,.0035,'c5a27c')
     return material('Boots',png('Pip-Denim',c.a))
 
-mats.update(Boots=trousers(),Portrait=material('Portrait',png('Pip-Smile',np.hstack([portrait(False),portrait(True)]))),
+mats.update(Boots=trousers(),Portrait=material('Portrait',png('Pip-Smile',np.vstack([np.hstack([portrait(),portrait(True)]),np.hstack([portrait(focus=True),portrait(surprise=True)])]))),
     Knit=coat(),Beanie=yarn('Beanie','cc902f',28),Scarf=yarn('Scarf','207a7e',34),
     Skin=material('Skin'),Hair=material('Hair'),Denim=material('Denim'))
 
@@ -102,7 +110,7 @@ def sculpt(x,y,z,t,j):
     socket=exp(-((abs(x)-.116)/.058)**2-((y-1.061)/.058)**2)
     return x,y,z+max(0,cos(t))*(.049*nose+.013*cheek-.008*socket)
 loft('Face',[(y,w,d,0,.006,white) for y,w,d in face],neck,'Portrait',sculpt,
-     lambda u,j:(u*.5,(face[j][0]-.79)/.62),n=64)
+     lambda u,j:(u*.5,.5+(face[j][0]-.79)/1.24),n=64)
 for s,key in [(-1,'L'),(1,'R')]:
     def ear(x,y,z,t,j):
         return s*.261+x+s*.34*y,1.028-z,.016+y-s*.33*x

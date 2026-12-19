@@ -160,6 +160,18 @@ the peaks switch relief. Add `&capture=1` for a frame download button. Changes b
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
 
+For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
+
+Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the
+save-free First Morning rehearsal room. Replace `all` with a clip ID such as `rock` to loop it.
+Use `animations=receive&gift=net` to loop a handover and change the item in the selector.
+For real gameplay with the three tools ready, use
+`isle.html?terrain=northwest&brook=1&mill=1&opening=landing&start=home&practice=1&days=1&moves=1&nolog=1`.
+Replace `moves=1` with `interior=host&craft=net` or `interior=host&craft=rod` to play the workshop sequence.
+Run `node tests/morning-moves.js` for the riverbank, workshop and save isolation checks.
+Use `craft` for the workshop, `dinner` for the one-handed meal, `picnic` for the seated study, `cheer` for the preserved gesture, `sleep` for bedtime or `talk` for replies.
+Run `node tests/morning-studio.js` after building to exercise all 19 clips on touch screens.
+
 ## Double Pass and Triple Pass
 
 For substantial visual changes or when Leon requests a pass, follow the [review workflow](docs/DOUBLE-PASS.md).

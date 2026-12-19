@@ -420,6 +420,7 @@ function strideSpring(k, d) {
   };
 }
 // Leon, Dec 17. Keep the old walk available for a side-by-side playtest.
+const morningPrevious=typeof location!=='undefined'&&new URLSearchParams(location.search).get('acting')==='previous';
 const stridePrevious = typeof location !== 'undefined' && new URLSearchParams(location.search).get('motion') === 'previous';
 function strideStep(dt, moving, carrying=false, building=false) {
   const r = PIP2.refs;
@@ -632,11 +633,20 @@ function strideBody(r,hip,lean,twist,roll,shift,nod,look){
   h.position.z=.64*Math.sin(lean);
   h.position.y=1.3-.64*(1-Math.cos(lean));
   h.rotation.set(nod,look,-.4*roll);
+  // The camp rig has detached head and arm roots. Rotate their bind offsets
+  // about the very same hip pivot as the jacket, even on a deep cross-body swing.
+  if(r.campStride&&!morningPrevious){
+    c.position.set(0,-.66,0).multiply(pb.scale).applyQuaternion(c.quaternion).divide(pb.scale);
+    c.position.y+=.66;
+    c.updateMatrix();
+    h.position.set(0,1.3,0).applyMatrix4(c.matrix);
+  }
   for(const l of limbs){
     l.g.rotation.x=l.g.rotation.y=0;
     if(!l.arm)continue;
     const side=-l.s;
-    l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
+    if(r.campStride&&!morningPrevious)l.g.position.set(side*.211,1.042,0).applyMatrix4(c.matrix);
+    else l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
       .382*Math.sin(lean)-side*.21*Math.sin(twist));
   }
 }
@@ -655,17 +665,21 @@ function strideRun(r,dt,moving,distance,turn,carrying){
   const cycle=r.cycle=(old+Math.min(distance,dt*4.4)/(span*pb.scale.y))%1;
   if(moving && w>.06)r.contact=cycle<.5?0:1;
   const pose=r.campStride?.(cycle,w,run);
+  const dash=pose&&!morningPrevious?run:0;
   const phase=cycle*2*Math.PI,breath=Math.sin(time*2.7),stride=Math.sin(phase);
   const bounce=Math.cos(2*phase-2*Math.PI*stance);
-  const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run)*bounce);
+  const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run+.022*dash)*bounce);
   const twist=.025*breath*(1-w)+w*(.104-.052*carry)*Math.cos(phase-.22);
-  const lean=.022+w*(.088+.195*run)*(1-.68*carry)+.043*(speed-w);
-  strideBody(r,hip,lean,twist,.037*w*stride-.16*bank,
+  const lean=.022+w*(.088+.195*run+.113*dash)*(1-.68*carry)+.043*(speed-w);
+  strideBody(r,hip,lean,twist+(pose&&!morningPrevious?pose.y*.45:0),
+    .037*w*stride-.16*bank+(pose&&!morningPrevious?pose.z*.55:0),
     .014*(1-w)+.022*w*stride,-.145+.063*run+.026*w*Math.sin(phase*2-.5)+.018*breath*(1-w),
     .092*(1-w)*Math.sin(time*1.35)+.16*bank+.16*twist);
   if(pose){
-    r.torso.rotation.z+=pose.z*.55;
-    r.torso.rotation.y+=pose.y*.45;
+    if(morningPrevious){
+      r.torso.rotation.z+=pose.z*.55;
+      r.torso.rotation.y+=pose.y*.45;
+    }
     pose.set(0,0,0);
   }
   for(const l of limbs){
@@ -680,7 +694,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
       if(pose){
         const [arm,elbow,wrist]=l.chain;
         arm.rotation.x+=(1-w)*.22-side*.12*bank;
-        elbow.rotation.x-=(1-w)*.36;
+        elbow.rotation.x-=(1-w)*.36+dash*(.42+.2*drive);
         arm.rotation.x+=(-.48-arm.rotation.x)*carry;
         elbow.rotation.x+=(-.33-elbow.rotation.x)*carry;
         wrist.rotation.x=.12-.18*trail;
@@ -693,7 +707,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
     // Match the horizontal velocity on both sides of touchdown.
     const z=reach-span*f+span*q*q*(3-2*q);
     const foot=w*arch*((.34+.23*run)*Math.cos(Math.PI*q)+.13*run);
-    const lift=w*arch*arch*(.07+.085*run);
+    const lift=w*arch*arch*(.07+.085*run+.084*dash);
     // Keep contact exact, releasing into the keyed passing pose in flight.
     const blend=pose?w*arch*arch*.58:0;
     const thigh=l.chain?.[0].rotation.x,knee=l.chain?.[1].rotation.x,ankle=l.chain?.[2].rotation.x;
@@ -711,6 +725,8 @@ function strideRun(r,dt,moving,distance,turn,carrying){
 // while the knees take the impact. The lead shoulder carries the tool, the
 // opposite hand steadies the work or cups the remaining seeds.
 function strideWork(r,b,u,mallet,lead,pick){
+  if(r.campStride&&!morningPrevious&&b.gesture==='cloth'&&b.id==='pitch')
+    return morningAct(r,lead,null,morningKeys.pitch,u);
   const kind=b.gesture,seed=kind==='seed',water=kind==='water',dig=kind==='dig';
   const welcome=kind==='welcome',reach=seed||water||kind==='cloth'||welcome;
   const enter=p2S(0,.14,u),exit=1-p2S(.86,1,u),weight=enter*exit;
@@ -756,7 +772,7 @@ function strideWork(r,b,u,mallet,lead,pick){
       const tool=dig?pick:mallet;
       if(tool){
         tool.visible=weight>.04;
-        if(tool.visible)strideGrip(l,tool,joint,0,0,dig?angle-.39*force:angle,0,dig?Math.PI:0,dig?.36:.326);
+        if(tool.visible)strideGrip(l,tool,joint,0,0,dig?angle-.39*force:angle,0,dig?(r.campStride&&!morningPrevious?Math.PI/2:Math.PI):0,dig?.36:.326);
       }
     }else{
       const forward=driver?(seed?.58+.23*force:water?.92:.76):dig?1.1+1.12*wind:.57;
@@ -772,10 +788,16 @@ function strideWork(r,b,u,mallet,lead,pick){
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
 function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
-  // The new puffer flares out at the wrist. The outward bind offset is
-  // unchanged by the X-axis bends, and zero on the earlier straight sleeve.
-  const cuff=l.chain?l.chain[1].position.x+l.chain[2].position.x:0;
-  const palm=strideGripPoint.set(cuff-l.s*.054,
+  const palm=strideGripPoint;
+  // The GLB has its own bind lengths and cuff offsets. Compose the three
+  // local joints directly so the tool stays on the mitten during axial turns.
+  if(l.chain&&!morningPrevious){
+    palm.set(-l.s*.054,-.056,.003);
+    for(let i=2;i>=0;i--){
+      const joint=l.chain[i];
+      palm.applyQuaternion(joint.quaternion).add(joint.position);
+    }
+  }else palm.set((l.chain?l.chain[1].position.x+l.chain[2].position.x:0)-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
   tool.rotation.set(pitch,yaw,0,'YXZ');
@@ -805,12 +827,14 @@ function strideSweep(r,b,u,lead,tool){
   const arc=(blade-middle)/middle;
   const follow=p2S(at,at+trail,u);
   const back=load*(1-hips),thru=hips*w;
+  const slash=r.campStride&&!morningPrevious&&cut?1:0;
+  if(slash&&!reduced)r.expression?.(u>at-.045&&u<at+.045?1:u>.08&&u<at?2:0);
   const twist=w*((cut?-1.12:-.96)*back+(cut?1.12:.84)*hips-.18*load);
-  const lean=.022+w*((cut?.45:.31)*load+.06*hips-(cut?.13:.24)*back);
-  const hip=.624-w*((cut?.157:.096)*load+.05*hips-.045*back);
+  const lean=.022+w*((cut?.45:.31)*load+.06*hips-(cut?.13+.32*slash:.24)*back);
+  const hip=.624-w*((cut?.157:.096)*load+.05*hips-.045*back+.065*slash*Math.sin(Math.PI*hips));
   strideBody(r,hip,lean,twist,w*(.095*load-.17*hips),
     .014+w*(-.075*back-.046*load+.09*follow),
-    -.145+w*load*(cut?.47:.29)-.07*back,twist*.31);
+    -.145+w*load*(cut?.47:.29)-(.07+.24*slash)*back,twist*.31);
   pb.position.z=thru*Math.min(.31,Math.max(-.14,b.distance-(cut?.76:.96)))-.067*back;
   r.pack.group.position.copy(r.torso.position);
   r.pack.group.rotation.copy(r.torso.rotation);
@@ -836,7 +860,10 @@ function strideSweep(r,b,u,lead,tool){
     l.bend(upper,lower,wrist);
     const pitch=-1.05+w*((cut?.048:-.23)*load+.31*coil-.13*follow);
     const yaw=-.36*stance+w*load*((cut?.72:.51)+arc*(cut?1.78:1.98));
-    if(stance>.035)strideGrip(l,tool,upper,lower,wrist,pitch,yaw,Math.PI/2);
+    // The camp machete has its curved cutting edge on +X. The axe
+    // and curved sickle use +Z, so only those need a quarter turn.
+    const roll=slash&&tool.name==='Camp machete'?0:Math.PI/2;
+    if(stance>.035)strideGrip(l,tool,upper,lower,wrist,pitch,yaw,roll);
   }
 }
 
@@ -858,11 +885,17 @@ function strideGather(r,b,u,lead,tool){
   const coil=pick?.21:.47;
   const back=wind*(1-drive)*w,finish=Math.sin(Math.PI*lift)*w;
   const twist=w*(hand?.19*pull-.21*back:coil*(drive*1.6-.74))-ready*coil*.74;
+  // Keep the find below the jacket. The old recoil put the palm at
+  // Pip's mouth and read as a bite, especially when picking up apples.
+  const collect=hand&&r.campStride&&!morningPrevious;
+  const pocket=collect?p2S(at,.86,u)*(1-p2S(.86,1,u)):0;
+  const pride=collect?.32*pocket:0;
+  if(collect&&!reduced)r.expression?.(u>.1&&u<at?2:0);
   const crouch=hand?.376*pull:(pick?.072:low?.13:.085)*reach+.043*hit*w;
-  const hip=.624-crouch+.018*back-.036*finish;
-  const lean=.022+(hand?.99*pull-.16*back:(pick?.26:low?.44:.32)*reach-.205*back)+.085*finish;
+  const hip=.624-crouch+.018*back-.036*(collect?0:finish)+.072*pride;
+  const lean=.022+(hand?.99*pull-.16*back:(pick?.26:low?.44:.32)*reach-.205*back)+.085*(collect?0:finish)-.32*pride;
   strideBody(r,hip,lean,twist,w*(.055-.096*reach)+ready*.055,.014-.052*reach,
-    -.145+w*(hand?.53:.19+.14*drive)+ready*.19,twist*.34);
+    -.145-.61*pride+w*(hand?.53:.19+.14*drive)+ready*.19,twist*.34);
   // A short weight transfer keeps the hand close to a distant pickup.
   pb.position.z=reach*Math.min(.31,Math.max(-.12,b.distance-(hand?.47:1.04)));
   r.pack.group.position.copy(r.torso.position);
@@ -874,7 +907,15 @@ function strideGather(r,b,u,lead,tool){
     }
     const side=-l.s,driver=l===lead;
     l.g.rotation.z=side*(.178+ready*(driver?.08:.25)+w*(driver?(hand?-.82:.08-.31*drive):.25));
-    if(!driver){
+    if(collect&&!driver){
+      const balance=.21+.66*pull+.12*pocket;
+      l.bend(balance,balance-.42,balance-.29);
+    }else if(collect){
+      const upper=.21-.72*pull+.13*pocket;
+      const lower=upper-.42+.31*pull-.46*pocket;
+      l.g.rotation.z=side*(.178-.82*pull+.08*pocket);
+      l.bend(upper,lower,lower+.13-.25*pull);
+    }else if(!driver){
       const balance=.21-.55*ready-w*(.55+.45*wind-.74*drive);
       l.bend(balance,balance-.42-.42*(w+ready),balance-.29-.47*(w+ready));
     }else if(hand){

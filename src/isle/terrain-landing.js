@@ -353,12 +353,27 @@ function landingPeople(plan,place,blocks){
 function landingPose(b,u){
   const t=reduced?1:smooth(0,.27,u),raise=reduced?1:smooth(.14,.43,u)*(1-smooth(.83,1,u));
   pip.rotation.y=(1-t)*b.yaw;
-  if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
+  const r=PIP2.refs;
+  if(!morningPrevious&&!reduced&&r?.active){
+    if(u>.08&&u<.2)r.expression?.(1);
+    else if(u>.24&&u<.87)r.expression?.(3);
+    // Squat, spring, tuck and absorb the landing while the prize stays up.
+    const prep=smooth(0,.15,u)*(1-smooth(.15,.26,u));
+    const jump=Math.sin(Math.PI*smooth(.22,.58,u));
+    const land=smooth(.52,.61,u)*(1-smooth(.61,.77,u));
+    const hip=.624-.17*prep-.135*land;
+    strideBody(r,hip,.022+.42*prep-.19*jump+.31*land,0,.1*jump,.014,
+      -.12+.3*prep-.48*raise+.26*land,.17*jump);
+    pb.position.y+=.31*jump;
+    for(const l of limbs)if(!l.arm)strideLeg(l,hip,l.s*(.042+.14*jump),.105*jump,.39*jump);
+    r.pack.group.position.copy(r.torso.position);
+    r.pack.group.rotation.copy(r.torso.rotation);
+  }else if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
   for(const l of limbs)if(l.arm){
     l.g.rotation.set(0,0,-l.s*(.18+2.35*raise));
     l.bend?.(-.17,-.28,-.16);
   }
-  if(!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
+  if(morningPrevious&&!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
   return raise;
 }
 
@@ -376,4 +391,58 @@ function landingMarkers(plan,job,X,Y,art){
   return (target?'<circle cx="'+X(target[0])+'" cy="'+Y(target[1])+'" r="13" fill="#ffda59" stroke="white" stroke-width="2"/>':'')+
     (plan.dayMarks||[]).map(([x,z])=>mark([x,z],'✦')).join('')+mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
     plan.homes.map(h=>mark(h.pos,'⛺')).join('');
+}
+
+// One celebration in the workshop and outside. The award is independent of
+// the equipped tool so lifting it never changes the next working grip.
+function morningAwards(gear,arm,craft){
+  const models=new Map();
+  let shown=null;
+  function hide(){if(shown)shown.visible=false;shown=null;}
+  function show(item,raise,reveal=null,progress=0){
+    if(!arm)return;
+    const key=item==='goldRod'?'rod':item;
+    if(!models.has(key)){
+      if(!gear[key]&&key!=='coin')return;
+      const model=key==='coin'?craft(add=>{
+        add(cyl(.18,.18,.05,24).rotateX(Math.PI/2),'#ffbd30','brass');
+        add(new T.TorusGeometry(.14,.014,6,24).translate(0,0,.026),'#ffe98c','brass');
+      }):gear[key].clone(true);
+      model.visible=true;model.position.set(0,0,0);
+      model.rotation.set(0,key==='can'?1.57:0,
+        key==='can'||key==='seed'||key==='coin'?0:-1.38);
+      if(key==='axe'||key==='shovel'||key==='pick')model.rotateY(Math.PI/2);
+      const box=new T.Box3().setFromObject(model);
+      model.position.sub(box.getCenter(new T.Vector3()));
+      const group=new T.Group();
+      group.name='Raised gift';group.userData.item=key;
+      group.userData.size=Math.min(1.35,1.3/box.getSize(new T.Vector3()).length());
+      group.add(model);pip.add(group);models.set(key,group);
+    }
+    shown=models.get(key);shown.visible=true;
+    shown.scale.setScalar(shown.userData.size*(reveal??1));
+    const p=shown.position,hand=arm.chain?.[2]||arm.g;
+    if(!reduced){
+      arm.g.rotation.z-=.34*(1-raise);
+      arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
+    }
+    hand.updateWorldMatrix(true,false);
+    hand.localToWorld(p.set(-.054,-.056,.003));pip.worldToLocal(p);
+    p.x*=1-raise;
+    p.y+=(2.24-p.y)*raise;
+    p.z=Math.max(.51,p.z)*(1-raise)+.24*raise+.48*Math.sin(Math.PI*raise);
+    // Give the prize the same rise and landing as Pip's mittens.
+    shown.rotation.z=0;
+    if(reveal!==null){
+      const jump=Math.sin(Math.PI*smooth(.22,.58,progress));
+      const settle=smooth(.45,.61,progress)*(1-smooth(.61,.74,progress));
+      p.x+=.145*raise;p.y+=.13*jump-.08*settle-.015;p.z-=.16*raise;
+      shown.rotation.z=.12+.12*jump-.07*settle;
+    }
+    shown.rotation.y=-.24*raise;
+  }
+  return {hide,show};
+}
+function morningReceipt(item){
+  return {id:'receive',item,yaw:pip.rotation.y,time:0,duration:reduced?.85:1.87};
 }
