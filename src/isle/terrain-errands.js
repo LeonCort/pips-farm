@@ -77,13 +77,23 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     bugs.push({kind:'bug',tool:'net',base:[x,z],pos:[x,z],errand:true,model});
   }
   function gardenAction(active,p,yaw){
-    if(!['shovel','can','seed'].includes(active))return;
+    // Little hands can overshoot or turn away. Pip turns to the nearest
+    // usable bed on tap. Only the shovel needs aiming to choose new ground.
+    if(active==='can'||active==='seed'){
+      let best,reach=2.2;
+      for(const pit of pits){
+        if(active==='can'?!pit.planted||pit.wet:pit.planted)continue;
+        const d=Math.hypot(pit.pos[0]-p.x,pit.pos[1]-p.z);
+        if(d<reach){best=pit;reach=d;}
+      }
+      if(best)return {kind:active==='can'?'grow':'sow',pos:best.pos,tool:active,pit:best,errand:true,model:best.model};
+      return;
+    }
+    if(active!=='shovel')return;
     const x=Math.round((p.x+Math.sin(yaw)*.94)*4)/4,z=Math.round((p.z+Math.cos(yaw)*.94)*4)/4;
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
-    if(pit){
-      const kind=active==='shovel'?'fill':active==='seed'&&!pit.planted?'sow':active==='can'&&pit.planted&&!pit.wet?'grow':null;
-      if(kind)return {kind,pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
-    }else if(active==='shovel'&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
+    if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
+    if(plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
       !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
