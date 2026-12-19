@@ -69,6 +69,7 @@ def rig(name,objects):
         if key in ['Jeans','Breeches','Tail']:target='Hips'
         if key in ['Wrap','Shawl','Rosette','Collar','Lace','Bib','Neck','Belly','Knot'] or key.startswith('Tie.'):target='Spine'
         if key.startswith(('Scarf','Tassel')):target='Scarf'
+        if key=='Daisy':target='Wrist.R'
         if rabbit and key.startswith('Ear.'):target='Lop'+key[-2:]
         if key in ['Jaw','Smile']:target='Beak'
         def assign(i,joint,w):
@@ -84,6 +85,9 @@ def rig(name,objects):
                 flex=o.data.attributes['_sleeve'].data[i].value if key=='Jacket' else 1
                 bend=ramp(.5+(e.z-p.z)/.086)
                 wrist=1 if pip and key.startswith('Hand.') else 0 if pip else ramp(.5+(h.z-p.z)/.065)
+                if rabbit and key.startswith('Paw.'):
+                    wrist=ramp((.15-abs(p.x))/.075)
+                    bend=max(bend,wrist)
                 assign(i,'Spine',1-flex)
                 assign(i,'Arm'+k,flex*(1-bend))
                 assign(i,'Forearm'+k,flex*(bend-wrist))
@@ -140,7 +144,10 @@ def actions(obj,name):
       'Skull':loop((0,(-3,0,1)),(d*.25,(-5,5,3)),(d*.48,(-4,6,2)),(d*.61,(0,-6,-3)),(d*.79,(-1,-6,-2))),
       'Arm.L':loop((0,(-3,0,0)),(d*.44,(-7,0,-3)),(d*.86,(-2,0,1))),
       'Arm.R':loop((0,(-4,0,0)),(d*.38,(-2,0,2)),(d*.75,(-6,0,1)))}
-    if bunny:idle['Lop.L']=loop((0,(0,0,0)),(41,(0,0,1)),(45,(7,0,13)),(49,(-3,0,-4)),(56,(0,0,0)))
+    if bunny:
+        for side in ('L','R'):
+            idle['Arm.'+side]=loop((0,(-2,0,0)),(d*.5,(-5,0,0)))
+        idle['Lop.L']=loop((0,(0,0,0)),(41,(0,0,1)),(45,(7,0,13)),(49,(-3,0,-4)),(56,(0,0,0)))
     clip('Idle',d,idle)
     duration=38 if bear else 27 if duck else 32
     d=duration
@@ -178,6 +185,10 @@ def actions(obj,name):
                     [-.012,-.003,0,bob,-.012,-.003,0,bob])])
                 for s,k in [(1,'.R'),(-1,'.L')]:
                     tracks['Ankle'+k]=pair([19,1,-9,-18,-22,-19,-32,7],s)
+                    if bunny:
+                        # Keep the stem between both paws through the walk cycle.
+                        tracks['Arm'+k]=pair([-3,-4,-5,-4,-3,-4,-5,-4],s)
+                        tracks['Forearm'+k]=pair([0]*8,s)
                     if duck:
                         tracks['Arm'+k]=pair([9,13,6,-6,-12,-14,-8,3],s)
                         tracks['Forearm'+k]=pair([-3,-4,-6,-8,-10,-9,-6,-4],s)

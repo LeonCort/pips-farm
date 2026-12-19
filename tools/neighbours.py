@@ -4,7 +4,7 @@
 import sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-from character_mesh import iris, Canvas, fade, png, material, mats, loft, garment, export, tau, sin, cos, exp, np
+from character_mesh import point, rgb, surface_mesh, iris, Canvas, fade, png, material, mats, loft, garment, export, tau, sin, cos, exp, np
 
 name=sys.argv[-1]
 if name not in ('Rabbit','Duck'):
@@ -56,7 +56,7 @@ frames=np.vstack([np.hstack([face(False,t),face(True,t)]) for t in ([False,True]
 mats.update(Portrait=material('Portrait',png(name+'-Face',frames)),Felt=material('Felt'),Trim=material('Trim'))
 
 def apron():
-    c=Canvas(1024,512,'bf3745')
+    c=Canvas(1024,512,'ac404e')
     y=(1-c.v-.506)/.488
     a=np.abs(c.u-.5)
     # Embroidered bib, pocket welts, gathered waist and scalloped lace.
@@ -79,14 +79,7 @@ def apron():
     c.over(fade((.027-np.abs(y-bottom-.009))*240)*mask,'fff3d4')
     c.shade(-13*fade((.44-y)*6)*np.cos(92*a))
     c.over(fade((.012-np.abs(y-.064))*500)*stitch,'ffd4a2')
-    c.over(fade((-y)*160)*fade((y+.91)*140),'c84249')
-    # Rut's stitched daisy sits high on the apron bib.
-    for i in range(8):
-        t=tau*i/8
-        dx=(c.u-.5)*.98-.034
-        dy=(y-.68)*.54
-        c.oval(dx*cos(t)-dy*sin(t),dx*sin(t)+dy*cos(t)-.028,.01,.02,'fffef2')
-    c.oval(dx,dy,.016,.016,'e59429')
+    c.over(fade((-y)*160)*fade((y+.91)*140),'b34450')
     return c.a
 
 def sailor():
@@ -109,7 +102,34 @@ def head(profile):
     loft(name+'Face',[(y,w,d,0,0,snow) for y,w,d in profile],neck,'Portrait',shape,
          lambda u,j:(u*.5,1-(1.19-profile[j][0])/(1.12 if rabbit else .56)),n=48)
 
+def daisy():
+    # One wrist-bound mesh keeps the flower with the quiet paw during greetings.
+    verts,faces,colors=[],[],[]
+    def blade(cx,cy,cz,angle,length,width,depth,pigment):
+        start=len(verts)
+        for j,radius in enumerate((.16,.94,1,.16)):
+            h=length*(j/3-.5)
+            for k in range(8):
+                t=tau*k/8
+                x=width*radius*sin(t)
+                verts.append(point(cx+x*cos(angle)+h*sin(angle),cy+h*cos(angle)-x*sin(angle),cz+depth*radius*cos(t)))
+                colors.append(tuple((rgb(pigment)/255)**2.2)+(1,))
+                if j:
+                    a=start+8*(j-1)
+                    b=a+(k+1)%8
+                    faces.append((a+k,b,b+8,a+k+8))
+        faces.extend([tuple(reversed(range(start,start+8))),tuple(range(start+24,start+32))])
+    blade(.016,.443,.244,.24,.254,.008,.008,'518438')
+    for s in (-1,1):
+        blade(.023+s*.031,.497,.245,s*1.04,.086,.016,.009,'719f38')
+    for i in range(10):
+        t=tau*i/10
+        blade(.046+.039*sin(t),.559+.039*cos(t),.251,t,.06,.015,.01,'fff9e4')
+    blade(.046,.559,.265,0,.052,.027,.02,'f4b52e')
+    surface_mesh('Daisy',(0,0,0),'Trim',verts,faces,[[(0,0)]*len(f) for f in faces],colors,1)
+
 def bunny():
+    daisy()
     head([(.664,.037,.04),(.676,.153,.143),(.711,.226,.194),(.775,.28,.227),
           (.818,.29,.232),(.856,.287,.238),(.886,.274,.24),(.943,.27,.249),
           (1.024,.235,.22),(1.095,.16,.164),(1.129,.065,.072),(1.135,.018,.02)])
@@ -121,10 +141,17 @@ def bunny():
             (-.065,.024,.067,cream),(-.047,.082,.193,cream),(-.004,.095,.219,cream),
             (.04,.089,.215,cream),(.061,.073,.183,'fff7dc'),(.051,.063,.17,'f4af97'),
             (.015,.046,.15,'ee9185'),(.009,.013,.072,'ffb49f')]],(s*.11,1.063,0),'Felt',ear,n=32)
-        loft('Paw.'+k,[(h,w,d,s*x,z,cream) for h,w,d,x,z in [
-            (.342,.03,.031,.12,.213),(.352,.056,.055,.123,.214),(.381,.067,.067,.13,.21),(.416,.064,.068,.168,.174),
-            (.453,.064,.068,.208,.125),(.507,.056,.055,.216,.04),(.556,.052,.048,.193,.008)]],
-            (s*.15,.604,0),'Felt',lambda x,y,z,t,j:(x-s*.013*exp(-((t+s*.89)/.45)**2),y+.005*cos(3*t)*(j<2),z),n=20)
+        # Rotate each section across the curved forearm so the clasp stays
+        # plump as the wrist turns inward, even when seen from the side.
+        arm=[(.432,.019,.004,.224,1.56,0),(.433,.05,.016,.224,1.54,.06),
+             (.435,.06,.062,.22,1.48,.24),(.439,.062,.129,.19,1.41,.57),
+             (.451,.069,.19,.133,1.16,1.09),(.477,.065,.215,.081,.65,1.39),
+             (.512,.058,.215,.036,.16,1.02),(.556,.048,.193,.008,0,.47)]
+        def clasp(x,y,z,t,j):
+            h,r,cx,cz,turn,bend=arm[j]
+            u=x*cos(turn)+s*z*sin(turn)*sin(bend)
+            return s*cx+u,h-s*x*sin(turn)+z*cos(turn)*sin(bend),cz+z*cos(bend)
+        loft('Paw.'+k,[(h,r,r,0,0,cream) for h,r,*_ in arm],(s*.15,.604,0),'Felt',clasp,n=20)
         loft('Foot.'+k,[(h,w,d,s*.087,z,c) for h,w,d,z,c in [
             (.001,.041,.067,.026,'eed9af'),(.006,.057,.087,.033,cream),(.035,.058,.094,.038,cream),
             (.064,.049,.067,.012,cream),(.114,.054,.057,0,cream),(.185,.079,.077,0,cream),
@@ -143,7 +170,7 @@ def bunny():
              (.21,.526,.014,.061,.071,.032,0,.083,1),(.222,.504,.02,.061,.069,.032,0,.021,1),
              (.221,.503,.02,.04,.045,.02,0,.01,1)],hip,lambda y:0,lambda y:(y-.171)/.542,gathers)
     loft('Lace',[(h,w,d,0,0,'fff0cd') for h,w,d in [(.161,.236,.17),(.165,.29,.221),(.199,.26,.194)]],
-         hip,'Trim',lambda x,y,z,t,j:(x,y+.011*cos(24*t),z),n=72)
+         hip,'Trim',lambda x,y,z,t,j:(x,y+.016*cos(24*t),z),n=72)
     loft('Collar',[(h,w,d,0,0,'fff2cf') for h,w,d in [(.627,.147,.135),(.63,.159,.145),(.673,.143,.129),(.691,.096,.09)]],
          hip,'Trim',lambda x,y,z,t,j:(x,y+.037*exp(-(t/.23)**2)+.015*(1-cos(t)),z),n=48)
     loft('Tail',[(h,w,w,0,-.191,cream) for h,w in [(.295,.03),(.328,.077),(.392,.089),(.45,.069),(.468,.018)]],
@@ -174,19 +201,19 @@ def mallard():
         loft('Nostril.'+k,[(h,w,d,s*.048,.284,'9c4718') for h,w,d in [
             (.857,.004,.006),(.865,.008,.013),(.869,.006,.008)]],neck,'Felt',n=10)
         loft('Foot.'+k,[(h,w,d,s*x,z,c) for h,w,d,x,z,c in [
-            (.001,.071,.089,.129,.054,'d9651b'),(.009,.106,.134,.139,.067,'f47b16'),
-            (.026,.112,.13,.14,.065,'ff981e'),(.049,.078,.084,.127,.022,'ff9c23'),
+            (.001,.071,.089,.129,.054,'d9651b'),(.009,.121,.143,.133,.067,'f47b16'),
+            (.021,.126,.14,.133,.065,'ff981e'),(.049,.078,.084,.127,.022,'ff9c23'),
             (.068,.032,.041,.12,0,'fa8819'),(.102,.028,.029,.119,0,'ef7619'),
             (.195,.034,.036,.12,0,'df6614'),(.226,.06,.062,.12,0,'fb9021')]],
-            (s*.119,.194,0),'Felt',lambda x,y,z,t,j:(x+s*.21*z,y,z+.024*cos(7*t)*max(0,cos(t))*(j<3)),n=32)
+            (s*.119,.194,0),'Felt',lambda x,y,z,t,j:(x+s*.14*z,y,z+.032*cos(8*t)*max(0,cos(t))*(j<3)),n=32)
         # One tapered fan, with scallops along the outer flight feathers.
         def feather(x,y,z,t,j):
             # Three tapering primaries on one softly folded wing.
             amount=max(0,1-j/5)
-            fan=cos(7*t)*amount
-            return x+s*.018*fan,y-.034*fan+.18*(z-.017)+.24*s*(x-s*.318)*(1-amount),z
+            fan=cos(2*tau*(z-.05)/.089)*amount**2
+            return x+s*.009*fan,y-.019*fan+.18*(z-.017)+.24*s*(x-s*.318)*(1-amount),z
         loft('Wing.'+k,[(h,w,d,s*x,z,c) for h,w,d,x,z,c in [
-            (.315,.015,.066,.358,.051,'eea02b'),(.343,.047,.124,.347,.047,'ffbc30'),
+            (.312,.026,.116,.356,.051,'eea02b'),(.343,.051,.137,.347,.047,'ffbc30'),
             (.398,.074,.145,.32,.04,'ffcf45'),(.469,.076,.128,.288,.024,'ffdb5c'),
             (.538,.077,.102,.235,.01,'ffd34c'),(.586,.063,.083,.194,0,'ffcc3e'),
             (.606,.039,.049,.188,0,'efac26')]],

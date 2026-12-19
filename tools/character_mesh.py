@@ -43,8 +43,8 @@ class Canvas:
     def thread(self,x,y,r,col):
         self.over(fade((r-np.hypot(x,y))/.002+.5),col)
 
-def iris(c,x,y,w,h,ink='49251f'):
-    # Painted lid, shaded sclera, iris with amber bounce and paired catchlights.
+def iris(c,x,y,w,h,ink='49251f',human=False):
+    # Painted lid, shaded sclera, one catchlight and a softer brown iris for Pip.
     # All expressions use the same local coordinates on the curved face atlas.
     c.oval(x,y-.004,w+.005,h+.005,ink,.095)
     c.oval(x,y,w,h,'fff9ec',.085)
@@ -53,10 +53,9 @@ def iris(c,x,y,w,h,ink='49251f'):
     v=y/h
     r=(u/.764)**2+(v/.923)**2
     c.over(fade((1-r)*12),'42231f')
-    c.over(fade((.84-r)*10)*fade((.4-v)*.87),'b56a42')
-    c.oval(u,v-.07,.54,.69,'301e1a',.16)
-    c.oval(u+.27,v-.39,.148,.137,'fffcef',.22)
-    c.oval(u-.23,v+.42,.071,.064,'e7b480',.32)
+    c.over(fade((.82-r)*10)*fade((.86-v)*.85),'897365' if human else '78432d')
+    c.oval(u,v-.035,.43 if human else .61,.58 if human else .76,'30211f',.16)
+    c.oval(u+.25,v-.38,.16,.145,'fffcef',.22)
 
 def material(name,path=None):
     m=bpy.data.materials.new(name)

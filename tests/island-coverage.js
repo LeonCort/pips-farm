@@ -492,8 +492,10 @@ if(plan.days){
  // Use the real imported materials, including rigid and skinned variants.
  const down=duck.getObjectByName('DuckFace'),beak=duck.getObjectByName('Bill');
  assert.equal(pb.getObjectByName('Face').material.userData.islandFinish,'skin');
+ assert.equal(bunny.getObjectByName('Daisy').parent.name,'Wrist.R');
+ assert.equal(puffer.material.userData.islandFinish,gfxLow?'cloth':'puffer');
  assert.equal(beak.material.userData.islandFinish,gfxLow?'fur':'bill');
- for(const [part,finish] of [[snout,'plush'],[painted,'plush'],[down,'down'],[knit,'castKnit'],[puffer,'castKnit']]){
+ for(const [part,finish] of [[snout,'plush'],[painted,'plush'],[down,'down'],[knit,'castKnit']]){
    const {material,geometry}=part;
    for(const attr of Object.values(geometry.attributes))assert.equal(attr.count,geometry.attributes.position.count);
    const sh={...T.ShaderLib.standard,uniforms:{}};
@@ -514,6 +516,13 @@ if(plan.days){
    scout.step(.012,.5);
    scout.perform(.05,1,false,0,0);
    assert(left.rotation.x*right.rotation.x<0);
+   if(scout===bunny){
+     // The legs alternate, but the flower travels between the paws.
+     for(const joint of ['Arm','Forearm']){
+       const l=scout.getObjectByName(joint+'.L'),r=scout.getObjectByName(joint+'.R');
+       assert(l.quaternion.angleTo(r.quaternion)<.001);
+     }
+   }
    assert(scout.getObjectByName('Shin.L').rotation.x>0);
    scout.step(null,.5);
    scout.perform(.05,1,false,0,0);

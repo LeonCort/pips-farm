@@ -9,7 +9,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 from character_mesh import iris, Canvas, fade, png, material, mats, loft, garment, export, pi, tau, sin, cos, exp, np, rng, point, bpy, objects, rgb
 
 def portrait(blink,speak):
-    c=Canvas(1024,512,'a9613b')
+    c=Canvas(1024,512,'965937')
     # The UV seam is behind the ears. Paint in arc length across the cheeks.
     x=(c.u-.5)*tau*.337
     a=np.abs(x)
@@ -50,15 +50,15 @@ faces+=np.tile(grain,(2,2))[:,:,None]
 facefile=png('Mayor-Expressions',faces)
 
 def cardigan(sleeve=False):
-    c=Canvas(512 if sleeve else 1024,512,'206249')
+    c=Canvas(512 if sleeve else 1024,512,'336449')
     x=(c.u-.5)*( .52 if sleeve else 2.03)
     a=np.abs(x)
     y=1-c.v
     # Alternating strands and ribbed hems.
-    k=x*36
-    stitch=np.cos(tau*(y*23+np.abs(k-np.round(k))*.92))
+    k=x*30
+    stitch=np.cos(tau*(y*21+np.abs(k-np.round(k))*1.36))
     rib=np.cos(tau*k)
-    c.shade(np.where(y<.135,10*rib-10,11*stitch+4*rib)+8*y)
+    c.shade(np.where(y<.135,10*rib-10,10*stitch+9*rib-10*fade((np.abs(k-np.round(k))-.38)*8))+8*y)
     c.shade(-13*np.exp(-((y-.14)/.009)**2))
     if not sleeve:
         # Curved placket with a rolled edge at the hem.
@@ -88,7 +88,7 @@ coatfile=png('Mayor-Cardigan',np.vstack((cardigan(),np.tile(cardigan(True),(1,2,
 
 mats.update({k:material(k,p) for k,p in [('Portrait',facefile),('Knit',coatfile),('Felt',None),('Twill',None)]})
 white='ffffff'
-fur='a9613b'
+fur='965937'
 crown=(0,.885,0)
 face=[(.849,.05,.058),(.874,.181,.17),(.904,.254,.234),(.963,.323,.269),(1.032,.353,.296),
       (1.09,.354,.31),(1.149,.343,.3),(1.207,.336,.292),(1.26,.322,.283),(1.328,.294,.265),
@@ -156,7 +156,7 @@ loft('Rosette',[(d,r,r,0,0,c) for d,r,c in [
     (.013,.043,'ffca59'),(.006,.04,'9b571a'),(.009,.037,'da8e2c'),(.012,.029,'ffc851'),
     (.021,.022,'fff3a1'),(.022,.006,'ffcf64')]],(0,.35,0),'Twill',
     lambda x,y,z,t,j:badge(x*(1+.28*cos(8*t)),y,z*(1+.28*cos(8*t)),t,j) if j==7 else badge(x,y,z,t,j),n=40)
-loft('Breeches',[(.212,.09,.099,0,-.013,'1e2643'),(.211,.241,.179,0,-.02,'2a3957'),
+loft('Breeches',[(.266,.068,.071,0,-.013,'394a68'),(.276,.204,.137,0,-.02,'394a68'),
     (.316,.315,.227,0,-.01,'3d4e6b'),(.401,.281,.209,0,0,'425171'),(.443,.171,.16,0,0,'293552')],(0,0,0),'Twill')
 loft('Tail',[(.281,.026,.035,0,-.274,fur),(.311,.077,.081,0,-.258,fur),
     (.375,.075,.069,0,-.254,fur),(.408,.013,.024,0,-.269,'d48e53')],(0,0,0),'Felt',n=16)
@@ -166,7 +166,7 @@ for s,side in [(-1,'L'),(1,'R')]:
          (.019,.119,.162,.067,fur),(.04,.12,.162,.065,fur),(.056,.118,.155,.061,fur),(.071,.113,.144,.053,fur),
          (.081,.102,.107,.026,fur),(.096,.096,.095,.006,fur),(.132,.098,.099,-.005,'aa6235'),
          (.164,.112,.117,0,'743f22'),(.164,.133,.141,0,'415476'),(.188,.134,.141,0,'485e82'),
-         (.195,.126,.136,0,'2d3d5e'),(.28,.139,.161,0,'394a68'),(.368,.145,.151,0,'2e3d5a')]
+         (.195,.126,.136,0,'2d3d5e'),(.28,.149,.166,0,'394a68'),(.368,.152,.151,0,'2e3d5a')]
     def foot(x,y,z,t,j):
         toes=exp(-((y-.037)/.026)**2)*max(0,cos(t))**2
         ridge=cos(t*11)
@@ -182,7 +182,7 @@ for s,side in [(-1,'L'),(1,'R')]:
         a=t+s*.78
         pad=exp(-(a/.45)**2-((y-.344)/.043)**2)
         crease=exp(-((a-s*.48)/.17)**2-((y-.318)/.036)**2)
-        return x-s*.047*pad,y-.028*pad+.36*(z-paw[j][4]),z+.057*pad-.019*crease
+        return x-s*.062*pad,y-.041*pad+.36*(z-paw[j][4]),z+.066*pad-.032*crease
     loft('Paw.'+side,[(h,w,d,s*x,z,fur) for h,w,d,x,z in paw],origin,'Felt',thumb,n=32)
 
 # One pair of curved wire frames. Clear openings keep the painted eyes legible.

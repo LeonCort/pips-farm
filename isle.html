@@ -1097,7 +1097,7 @@ body.dressing > #boot { display: block !important; }
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219122430">
+<meta name="app-ver" content="20261219123413">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -2605,7 +2605,8 @@ const islandProfiles={...islandFinishes,paint:islandPaint,
   plush:islandProfile(islandFinishes.cloth,{rough:1,depth:.61,contrast:.5,fibre:.89,scale:1.43,absorb:.14,gloss:.06}),
   bill:islandProfile(islandPaint,{rough:.97,depth:.06,absorb:.03,gloss:.04}),
   down:islandProfile(islandFinishes.cloth,{rough:1,depth:.48,contrast:.34,fibre:.66,scale:1.56,absorb:.12,gloss:.06}),
-  castKnit:islandProfile(islandFinishes.cloth,{rough:.98,depth:.46,contrast:.32,fibre:.38,scale:1.65,absorb:.15,gloss:.06}),
+  puffer:islandProfile(islandFinishes.cloth,{rough:.86,depth:.05,contrast:.04,fibre:.1,scale:1.65,absorb:.05,gloss:.08}),
+  castKnit:islandProfile(islandFinishes.cloth,{rough:.98,depth:.29,contrast:.22,fibre:.38,scale:1.65,absorb:.15,gloss:.06}),
   fur:islandProfile(islandFinishes.cloth,{rough:.93,fibre:.88,depth:.88,absorb:.19,gloss:.18}),
   hair:islandProfile(islandFinishes.cloth,{rough:.62,fibre:.68,depth:.68,absorb:.14,gloss:.23}),
   wool:islandProfile(islandFinishes.cloth,{rough:.96,depth:1,absorb:.29}),
@@ -27144,7 +27145,8 @@ function campFibreKind(label,name,slot){
     (label==='Rabbit'||label==='Mayor'))return 'plush';
   if(label==='Duck'&&/^(Bill|Jaw|Foot\.)/.test(name))return 'bill';
   if(label==='Duck'&&/^(Wing\.|Tuft|Belly|Neck)/.test(name))return 'down';
-  if(/^(Knit|Beanie|Scarf|Rib|Denim|Boots|Straw|Trim|Twill)$/.test(slot))return 'castKnit';
+  if(label==='Pip'&&slot==='Knit')return 'puffer';
+  if(/^(Knit|Beanie|Scarf|Rib|Denim|Straw|Trim|Twill)$/.test(slot))return 'castKnit';
   return null;
 }
 
@@ -27156,6 +27158,7 @@ function campFibres(material,kind,face,label,slot){
   if(kind==='down')material.color.setRGB(.97,.935,.96);
   if(slot==='Knit'&&label==='Rabbit')material.color.setRGB(.944,.954,.957);
   if(slot==='Knit'&&label==='Pip')material.color.setRGB(.94,.95,.97);
+  if(kind==='puffer')return;
   if(kind==='bill'){
     material.color.setRGB(.96,.91,.92);
     return;

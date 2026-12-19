@@ -78,6 +78,14 @@ approves the current candidate and Astra has resolved blockers. Missing images, 
 reviewer or an inconclusive verdict leave review pending. Tell Leon what blocked review.
 Never silently substitute another model or self-approve.
 
+## Triple Pass on request
+
+For a Triple Pass, ask Claude for an independent critique of the same local build
+against the original brief and references. Astra weighs the findings against gameplay
+and device cost, then refines the candidate. Give both Claude and Neon the same
+updated captures and prior concerns. Include action poses when changing a rig.
+Resolve blockers and obtain both verdicts before moving to the final suite.
+
 ## After approval
 
 Run the applicable final suite in [AGENTS.md](../AGENTS.md) once on the approved build.

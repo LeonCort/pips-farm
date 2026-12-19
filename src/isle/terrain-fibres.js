@@ -41,7 +41,8 @@ function campFibreKind(label,name,slot){
     (label==='Rabbit'||label==='Mayor'))return 'plush';
   if(label==='Duck'&&/^(Bill|Jaw|Foot\.)/.test(name))return 'bill';
   if(label==='Duck'&&/^(Wing\.|Tuft|Belly|Neck)/.test(name))return 'down';
-  if(/^(Knit|Beanie|Scarf|Rib|Denim|Boots|Straw|Trim|Twill)$/.test(slot))return 'castKnit';
+  if(label==='Pip'&&slot==='Knit')return 'puffer';
+  if(/^(Knit|Beanie|Scarf|Rib|Denim|Straw|Trim|Twill)$/.test(slot))return 'castKnit';
   return null;
 }
 
@@ -53,6 +54,7 @@ function campFibres(material,kind,face,label,slot){
   if(kind==='down')material.color.setRGB(.97,.935,.96);
   if(slot==='Knit'&&label==='Rabbit')material.color.setRGB(.944,.954,.957);
   if(slot==='Knit'&&label==='Pip')material.color.setRGB(.94,.95,.97);
+  if(kind==='puffer')return;
   if(kind==='bill'){
     material.color.setRGB(.96,.91,.92);
     return;
