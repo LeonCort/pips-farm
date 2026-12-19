@@ -1190,6 +1190,10 @@ function terrainLab(asset) {
     held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
     if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
   }):null;
+  if(yard?.resumeHere){
+    goal.copy(p);focus.copy(p);
+    q.set(p.x-.61,at(p.x-.61,p.z+.6),p.z+.6);
+  }
   const liveWeather=yard?.ui && !params.has('rain');
   if(liveWeather)state.wx.t=wxLen(state.wx.k);
   if(yard?.ui){
@@ -1648,6 +1652,9 @@ function terrainLab(asset) {
     const y=at(x,z);
     return meadow.edge(x,z)<-2 && y>1.91 ? y : NaN;
   };
+  // First Morning sleep (terrain-market.js): the tent Pip sleeps in, filmed
+  // from outside while the clock runs from evening to morning.
+  const sleepEye=new T.Vector3(),sleepAim=new T.Vector3();
   function tick(dt) {
     if(yard?.ui && ED.on){
       // The room is a separate scene at the origin, outside the curved island.
@@ -1656,10 +1663,14 @@ function terrainLab(asset) {
     }
     if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
+    yard?.checkpoint?.(dt);
     if(yard?.visit){
       held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
-      if(['inside','settle'].includes(yard.visit.phase)&&yard.roomFrame(dt))return;
+      // Indoor phases draw the room. The night outside returns false and
+      // carries on below with the island, its sky and this camera.
+      if((['inside','settle','wake'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
     }
+    const asleep=yard?.sleepView;
     elapsed+=dt;
     if(reach) reach.tick(elapsed);
     if(!atmosphere && (river || compare || reach)) meadowWind.value.set(.82,.57,elapsed,reduced || gfxLow?0:.66);
@@ -1709,7 +1720,7 @@ function terrainLab(asset) {
     if(yard){
       const visiting=!!yard.visit;
       yard.frame(dt,wide || vista,elapsed,moving);
-      if(yard.visit?.out){goal.copy(yard.visit.out);return;}
+      if(yard.visit?.out&&!asleep){goal.copy(yard.visit.out);return;}
       if(visiting)goal.copy(p);
       if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
@@ -1719,7 +1730,7 @@ function terrainLab(asset) {
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
       if(i)m.visible=pup.visible;
-      else if(yard?.ui)m.visible=pip.visible;
+      else if(yard?.ui||asleep)m.visible=pip.visible;
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
         m.position.y=deckMap.deckY(v.z,v.x)+.022;
@@ -1842,7 +1853,16 @@ function terrainLab(asset) {
       cam.position.set(0,10,aspect<1?22:17);cam.lookAt(0,2.25,1.9);
       scene.fog.near=24;scene.fog.far=56;
     }
-    if(yard?.visit){
+    if(asleep){
+      // One slow move out from the tent door to the whole pitch under the sky.
+      const {x,z,u,still}=asleep,y=at(x,z),out=still?.7:smooth(0,1,u),tall=aspect<1;
+      const d=(tall?8.6:6.4)+(tall?4.6:3.8)*out;
+      sleepEye.set(x+1.1+.9*out,y+1.35+1.15*out,z+d);
+      sleepEye.y=Math.max(sleepEye.y,at(sleepEye.x,sleepEye.z)+1.1);
+      sleepAim.set(x,y+1.25+.75*out,z-1);
+      cam.position.copy(sleepEye);cam.lookAt(sleepAim);
+      scene.fog.near=20;scene.fog.far=46;
+    }else if(yard?.visit){
       const {x,z,phase,coast}=yard.visit;
       const y=coast?1.05:at(x,z),d=aspect<1?10:8;
       const mix=reduced?0:phase==='night'?1:1-smooth(0,1.45,yard.visit.time);
@@ -1851,7 +1871,7 @@ function terrainLab(asset) {
       cam.lookAt(x,y+1.5,z-1);
       cam.position.lerp(old,1-mix);cam.quaternion.slerp(orientation,1-mix);
     }
-    if(!wide&&!vista&&!placing)yard?.conversationView?.(dt,aspect);
+    if(!asleep&&!wide&&!vista&&!placing)yard?.conversationView?.(dt,aspect);
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,placing || wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
