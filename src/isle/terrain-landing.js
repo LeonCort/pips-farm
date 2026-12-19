@@ -355,6 +355,8 @@ function landingPose(b,u){
   pip.rotation.y=(1-t)*b.yaw;
   const r=PIP2.refs;
   if(!morningPrevious&&!reduced&&r?.active){
+    if(u>.08&&u<.2)r.expression?.(1);
+    else if(u>.24&&u<.87)r.expression?.(3);
     // Squat, spring, tuck and absorb the landing while the prize stays up.
     const prep=smooth(0,.15,u)*(1-smooth(.15,.26,u));
     const jump=Math.sin(Math.PI*smooth(.22,.58,u));
@@ -375,10 +377,63 @@ function landingPose(b,u){
   return raise;
 }
 
-function landingMarkers(plan,job,X,Y){
+function landingMarkers(plan,job,X,Y,art){
+  if(art){
+    // Use the same faces on the paper map, compass and conversation button.
+    const pin=([x,z],k,r)=>'<g transform="translate('+X(x)+' '+Y(z)+')"><circle r="'+r+'" fill="'+(job.actor===k?'#ffcd49':'#fffae4')+'" stroke="white" stroke-width="1.5"/><g transform="scale('+r/31+') translate(-28 -28)">'+art[k].replace(/^<svg[^>]*>/,'<g stroke="#61432f" stroke-width="2.6" stroke-linecap="round" fill="none">').replace('</svg>','</g>')+'</g></g>';
+    return plan.trees.map(([x,z])=>'<circle cx="'+X(x)+'" cy="'+Y(z)+'" r="4" fill="#548e59" stroke="#79b963" stroke-width="2"/>').join('')+
+      plan.homes.map(h=>pin(h.pos,'door',8)).join('')+
+      (plan.dayMarks||[]).map(([x,z])=>'<circle cx="'+X(x)+'" cy="'+Y(z)+'" r="4" fill="#ffbd36" stroke="white" stroke-width="2"/>').join('')+
+      ['host','west','east'].map(k=>pin(plan[k],k,job.actor===k?15:10)).join('');
+  }
   const target=job?.actor&&plan[job.actor];
   const mark=([x,z],icon)=>'<text x="'+X(x)+'" y="'+(Y(z)+5)+'" text-anchor="middle" font-size="15">'+icon+'</text>';
   return (target?'<circle cx="'+X(target[0])+'" cy="'+Y(target[1])+'" r="13" fill="#ffda59" stroke="white" stroke-width="2"/>':'')+
     (plan.dayMarks||[]).map(([x,z])=>mark([x,z],'✦')).join('')+mark(plan.host,'⭐')+mark(plan.west,'🐰')+mark(plan.east,'🦆')+
     plan.homes.map(h=>mark(h.pos,'⛺')).join('');
+}
+
+// One celebration in the workshop and outside. The award is independent of
+// the equipped tool so lifting it never changes the next working grip.
+function morningAwards(gear,arm,craft){
+  const models=new Map();
+  let shown=null;
+  function hide(){if(shown)shown.visible=false;shown=null;}
+  function show(item,raise){
+    if(!arm)return;
+    const key=item==='goldRod'?'rod':item;
+    if(!models.has(key)){
+      if(!gear[key]&&key!=='coin')return;
+      const model=key==='coin'?craft(add=>{
+        add(cyl(.18,.18,.05,24).rotateX(Math.PI/2),'#ffbd30','brass');
+        add(new T.TorusGeometry(.14,.014,6,24).translate(0,0,.026),'#ffe98c','brass');
+      }):gear[key].clone(true);
+      model.visible=true;model.position.set(0,0,0);
+      model.rotation.set(0,key==='can'?1.57:0,
+        key==='can'||key==='seed'||key==='coin'?0:-1.38);
+      if(key==='axe'||key==='shovel'||key==='pick')model.rotateY(Math.PI/2);
+      const box=new T.Box3().setFromObject(model);
+      model.position.sub(box.getCenter(new T.Vector3()));
+      const group=new T.Group();
+      group.name='Raised gift';group.userData.item=key;
+      group.scale.setScalar(Math.min(1.35,1.3/box.getSize(new T.Vector3()).length()));
+      group.add(model);pip.add(group);models.set(key,group);
+    }
+    shown=models.get(key);shown.visible=true;
+    const p=shown.position,hand=arm.chain?.[2]||arm.g;
+    if(!reduced){
+      arm.g.rotation.z-=.34*(1-raise);
+      arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
+    }
+    hand.updateWorldMatrix(true,false);
+    hand.localToWorld(p.set(-.054,-.056,.003));pip.worldToLocal(p);
+    p.x*=1-raise;
+    p.y+=(2.24-p.y)*raise;
+    p.z=Math.max(.51,p.z)*(1-raise)+.24*raise+.48*Math.sin(Math.PI*raise);
+    shown.rotation.y=-.24*raise;
+  }
+  return {hide,show};
+}
+function morningReceipt(item){
+  return {id:'receive',item,yaw:pip.rotation.y,time:0,duration:reduced?.85:1.87};
 }

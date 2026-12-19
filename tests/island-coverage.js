@@ -429,9 +429,22 @@ if(plan.days){
        const wood=bag.wood;
        y.roomKey('q',true);assert(market.dialog?.move);
        y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
-       if(stage.tool==='rod')assert.equal(bag.wood,wood-2);
+       const paid=bag.wood;
+       assert.equal(paid,wood-(stage.tool==='rod'?2:1));
+       wait(15);assert.equal(market.visit.phase,'craft');
+       assert(pip.getObjectByName('Workshop action').visible);
+       assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+       y.roomKey('e',true);market.craftTool(stage.tool);wait(36);
+       assert.equal(bag.wood,paid);assert(!pip.getObjectByName('Workshop action').visible);
      }
-     market.dialog.ok();exitRoom();
+     market.dialog.ok();
+     if(stage.kind!=='shop'){
+       wait(18);
+       assert(pip.children.some(o=>o.visible&&o.userData.item===stage.tool&&o.position.y>2),'raise crafted '+stage.tool);
+       assert(limbs.filter(l=>l.arm).every(l=>Math.abs(l.g.rotation.z)>2));
+     }
+     exitRoom();
+     assert(!pip.children.some(o=>o.visible&&o.name==='Raised gift'));
    }else{
      assert(targets.length,'missing sites');
      const n=targets[0],[x,z]=n.pos;
@@ -574,7 +587,7 @@ if(plan.days){
  const restShape=rigidParts.map(shape);
  for(const [kind,keys] of Object.entries(morningKeys)){
    assert.equal(keys[0][0],0);assert.equal(keys[keys.length-1][0],1);
-   keys.forEach((key,i)=>assert(key.length===10&&(!i||key[0]>keys[i-1][0])));
+   keys.forEach((key,i)=>assert(key.length===(['dig','fish','bug','tree'].includes(kind)?12:10)&&(!i||key[0]>keys[i-1][0])));
    for(let frame=0;frame<=60;frame++){
      morningAct(runner,leadArm,prop,keys,frame/60);
      pb.updateWorldMatrix(true,true);
@@ -587,7 +600,24 @@ if(plan.days){
      const palm=leadArm.chain[2].localToWorld(new T.Vector3(-.054,-.056,.003));
      const handle=prop.localToWorld(new T.Vector3(0,kind==='grow'?0:-.36,0));
      assert(handle.distanceTo(palm)<.001,kind+' grip '+frame);
+     if(kind==='dig'&&frame>=25&&frame<=37){
+       const left=prop.localToWorld(new T.Vector3(0,-1.06,-.08));
+       const right=prop.localToWorld(new T.Vector3(0,-1.06,.08));
+       assert(Math.abs(left.y-right.y)<.001,'shovel landed on one corner');
+     }
+     if(['fish','bug','tree','dig'].includes(kind)){
+       const second=leadArm.partner.chain[2].localToWorld(new T.Vector3(.054,-.056,.003));
+       const grip=prop.localToWorld(new T.Vector3(0,-.36+(['fish','bug'].includes(kind)?.136:-.136),0));
+       assert(grip.distanceTo(second)<.001,kind+' support grip '+frame+' '+grip.distanceTo(second));
+     }
    }
+ }
+ // The old pickup recoil lifted the find to Pip's mouth like a bite.
+ for(let frame=0;frame<=60;frame++){
+   strideGather(runner,{gather:'hand',distance:.86,contact:.6},morningPickupPhase(frame/60),leadArm,null);
+   pb.updateWorldMatrix(true,true);
+   const palm=leadArm.chain[2].localToWorld(new T.Vector3(-.054,-.056,.003));
+   assert(palm.y<leadArm.g.getWorldPosition(new T.Vector3()).y-.08,'pickup lifted to face '+frame);
  }
  leadArm.g.remove(prop);
  strideRun(runner,0,false,0,0,false);
@@ -667,7 +697,10 @@ if(plan.days){
      assert.equal(bundles().length,1);
      assert(bundles()[0].position.y>2 && bundles()[0].position.x===0);
      assert.equal(bundles()[0].userData.colour,2*plan.homes.length);
-   }else assert(!bundles().length);
+   }else{
+     assert(!bundles().length);
+     assert(pip.children.some(o=>o.visible&&o.userData.item===k&&o.position.y>2));
+   }
    wait(24);assert.equal(y.morning.active,k);
    if(k==='tent'){
      const hand=pb.getObjectByName('Hand.L');
@@ -732,7 +765,7 @@ if(plan.days){
    viewAt(d.pos[0],d.pos[1]+.89);pip.rotation.y=Math.PI;
    tap();
    const blade=pb.getObjectByName('Camp machete'),hand=pb.getObjectByName('Hand.L');
-   let samples=0;
+   let samples=0,lastTip,lastEdge;
    for(let j=0;j<19;j++){
      wait(1);
      if(j===8){
@@ -745,13 +778,23 @@ if(plan.days){
      if(j===11)assert(d.g.visible,'pickup should appear before the backswing ends');
      if(!blade.visible)continue;
      pb.updateWorldMatrix(true,true);
+     const tip=blade.localToWorld(new T.Vector3(0,-.96,0));
+     const edge=blade.localToWorld(new T.Vector3(.05,-.96,0)).sub(tip).normalize();
+     // Compare the displacement with the edge halfway between frames.
+     if(j>=7&&j<=9){
+       assert(edge.clone().add(lastEdge).normalize().dot(tip.clone().sub(lastTip).normalize())>.72,'machete swung flat against the grass');
+     }
+     lastTip=tip;lastEdge=edge;
      const handle=blade.localToWorld(new T.Vector3(0,-.36,0));
      const palm=hand.localToWorld(new T.Vector3(-.054,-.056,.003));
      assert(handle.distanceTo(palm)<.001,'Pip grip slipped');
      samples++;
    }
    assert(samples>=6 && d.g.visible&&plan.height(...d.pos)===0);
-   tap();wait(10);assert.equal(y.morning.bag[kind],1);assert(!y.building);
+   tap();assert.equal(y.morning.busy.duration,.64);
+   wait(4);assert(!d.taken); // tap itself advances one 50 ms frame.
+   wait(1);assert(d.taken&&!y.building,'free to walk at hand contact');
+   wait(8);assert.equal(y.morning.bag[kind],1);assert(!y.building);
  }
  for(const [key,i] of [['west',1],['east',2]]){
    assert.equal(y.morning.targets[0].kind,key);

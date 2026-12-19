@@ -443,7 +443,7 @@ function campCanvas(craft,key){
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
   let pan=0,depth=travel;
-  function draw(dt,edit){
+  function draw(dt,edit,atBench=false){
     lightRoom();
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
@@ -455,7 +455,15 @@ function campCanvas(craft,key){
     const focusZ=clamp(z*.56,-travel-.08,travel+.08);
     pan=clamp(pan+(focusX-pan)*(1-Math.exp(-dt*9)),-edge,edge);
     depth+=(focusZ-depth)*(1-Math.exp(-dt*8));
-    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
+    camera.aspect=a;camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
+    // Cut to the working side of the mallet while the room veil is down.
+    if(atBench){
+      camera.fov=Math.max(36,2*Math.atan(.253/a)*180/Math.PI);
+      camera.position.copy(pip.position);
+      camera.position.x+=1.52;camera.position.y+=2.68;camera.position.z-=1.60;
+      camera.lookAt(x+.23,1.22,z-.19);
+    }else camera.fov=campLens.fov;
+    camera.updateProjectionMatrix();
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;renderer.render(scene,camera);

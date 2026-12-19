@@ -73,13 +73,23 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     bugs.push({kind:'bug',tool:'net',base:[x,z],pos:[x,z],errand:true,model});
   }
   function gardenAction(active,p,yaw){
-    if(!['shovel','can','seed'].includes(active))return;
+    // Little hands can overshoot or turn away. Pip turns to the nearest
+    // usable bed on tap. Only the shovel needs aiming to choose new ground.
+    if(active==='can'||active==='seed'){
+      let best,reach=2.2;
+      for(const pit of pits){
+        if(active==='can'?!pit.planted||pit.wet:pit.planted)continue;
+        const d=Math.hypot(pit.pos[0]-p.x,pit.pos[1]-p.z);
+        if(d<reach){best=pit;reach=d;}
+      }
+      if(best)return {kind:active==='can'?'grow':'sow',pos:best.pos,tool:active,pit:best,errand:true,model:best.model};
+      return;
+    }
+    if(active!=='shovel')return;
     const x=Math.round((p.x+Math.sin(yaw)*.94)*4)/4,z=Math.round((p.z+Math.cos(yaw)*.94)*4)/4;
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
-    if(pit){
-      const kind=active==='shovel'?'fill':active==='seed'&&!pit.planted?'sow':active==='can'&&pit.planted&&!pit.wet?'grow':null;
-      if(kind)return {kind,pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
-    }else if(active==='shovel'&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
+    if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
+    if(plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
       !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
@@ -321,12 +331,20 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     return {wood,stone,count:wood+stone};
   }
   function begin(n){
-    const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:1.35,fill:1.2,sow:1,grow:1.42,bug:.78};
-    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||.55,contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
+    const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:morningPrevious?1.35:1.55,fill:1.2,sow:1,grow:1.42,bug:morningPrevious?.78:1.19};
+    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       b.from=n.shadow.position.clone();n.casting=true;
+      b.watch=float.position;
     }
+    if(n.kind==='bug'&&!morningPrevious&&!reduced&&arm?.chain){
+      n.netting=true;b.watch=n.model.position;
+      b.from=n.model.position.clone();
+      b.rim=v(0,0,0);
+    }
+    if(n.kind==='dig'||n.kind==='fill'||n.kind==='fossil')
+      b.watch=v(n.pos[0],at(...n.pos),n.pos[1]);
     if(n.kind==='fossil'){b.find=place(fossil.clone(),n.pos);b.find.visible=false;}
     if(n.kind==='dinner'){
       b.meal=place(apple.clone(),[pip.position.x,pip.position.z]);
@@ -357,7 +375,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   function pose(b,u){
     const n=b.n,k=n.kind,model=n.model;
     const strike=k==='tree'||k==='rock';
-    const contact=k==='rock'?.745:.59,stroke=u<.41?0:1,phase=u/.41-stroke;
+    const contact=k==='rock'?.745:.59,stroke=k==='tree'&&u>=.41?1:0,phase=k==='rock'?u:u/.41-stroke;
     if(!reduced&&PIP2.refs?.active&&arm){
       if(morningPrevious){
         previousPose(b,u,k);
@@ -367,16 +385,27 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         morningAct(PIP2.refs,arm,gear.shovel,morningKeys.dig,u);
       }else if(k==='sow'||k==='seed'){
         morningAct(PIP2.refs,arm,null,morningKeys.seed,u);
+      }else if(k==='dinner'&&arm.chain){
+        morningEat(PIP2.refs,arm,b.meal,u);
       }else if(morningKeys[k]){
         morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],u);
       }else if(k==='apple'||k==='shell'){
         b.gather='hand';b.contact=.6;
-        strideGather(PIP2.refs,b,u,arm,null);
+        strideGather(PIP2.refs,b,morningPickupPhase(u),arm,null);
       }else{
         b.gesture='cloth';
         b.hit=b.time>b.impact;
         strideWork(PIP2.refs,b,u,null,arm,null);
       }
+    }
+    if(k==='bug'&&b.rim){
+      // The butterfly dives just ahead of the hoop, then rides inside it
+      // while Pip peeks. Stop the ambient flight from overwriting contact.
+      gear.net.updateWorldMatrix(true,false);
+      gear.net.localToWorld(b.rim.set(0,.97,.045));
+      model.position.copy(b.from).lerp(b.rim,smooth(.26,.56,u));
+      model.position.y+=.13*Math.sin(Math.PI*smooth(.1,.5,u));
+      if(u===1)n.netting=false;
     }
     if(k==='fish'){
       const cast=smooth(.08,.26,u),lift=smooth(.73,1,u);
@@ -431,17 +460,13 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
-      b.meal.scale.setScalar(1-smooth(.29,.73,u));
-      if(morningPrevious)b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
-      else if(!reduced&&arm?.chain&&PIP2.refs?.active){
-        // Keep the apple between the cupped mittens as Pip takes each bite.
-        const palm=b.meal.position;
-        arm.chain[2].localToWorld(palm.set(-.054,-.056,.003));
-        palm.x=pip.position.x;
-        palm.y-=.04*b.meal.scale.x;
+      if(morningPrevious||reduced||!arm?.chain||!PIP2.refs?.active){
+        b.meal.scale.setScalar(1-smooth(.29,.73,u));
+        if(morningPrevious)b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
       }
     }
-    if(u<1||(k==='fish'&&!b.caught))return false;
+    const collected=!morningPrevious&&(k==='apple'||k==='shell')&&u>=.45;
+    if(!collected&&(u<1||(k==='fish'&&!b.caught)))return false;
     if(k==='fire'){
       given.wood=b.was.wood+b.put.wood;given.stone=b.was.stone+b.put.stone;
       bag.wood-=b.put.wood;bag.stone-=b.put.stone;
@@ -609,6 +634,9 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       n.shadow.rotation.y=Math.atan2(.28*Math.sin(t*1.56+n.pos[0]),.69*Math.cos(t*1.56+n.pos[0]));
     }
     for(const n of bugs)if(!n.done){
+      // Keep fluttering wings out of the close-up without pausing their flight.
+      n.model.visible=!plan.speaking;
+      if(n.netting)continue;
       const [x,z]=n.base;
       n.pos[0]=x+1.27*Math.cos(t*.75+x);n.pos[1]=z+.97*Math.sin(t*1.12+x);
       n.model.position.set(n.pos[0],at(...n.pos)+1.2+.22*Math.sin(t*3+x),n.pos[1]);

@@ -1555,7 +1555,7 @@ function terrainLab(asset) {
     const k=e.key.toLowerCase();
     const menuOpen=yard?.inventoryOpen||yard?.choosing;
     const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
-    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||(k==='m'&&yard.morning?.plan.days)||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
       if(menuOpen||yard.inventoryOpen)held.clear();
       e.preventDefault();e.stopImmediatePropagation();return;
@@ -1687,7 +1687,7 @@ function terrainLab(asset) {
       held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
       // Indoor phases draw the room. The night outside returns false and
       // carries on below with the island, its sky and this camera.
-      if((['inside','settle','wake'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
+      if((['inside','settle','wake','craft'].includes(yard.visit.phase)||yard.sleepView)&&yard.roomFrame(dt))return;
     }
     const asleep=yard?.sleepView;
     elapsed+=dt;
@@ -1744,7 +1744,7 @@ function terrainLab(asset) {
       if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker,!!(restSpot&&world?.yard?.study?.film));
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker,!!(yard?.speaker&&restSpot&&world?.yard?.study?.film),yard?.pupAction);
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];

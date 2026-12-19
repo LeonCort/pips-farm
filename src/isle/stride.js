@@ -772,7 +772,7 @@ function strideWork(r,b,u,mallet,lead,pick){
       const tool=dig?pick:mallet;
       if(tool){
         tool.visible=weight>.04;
-        if(tool.visible)strideGrip(l,tool,joint,0,0,dig?angle-.39*force:angle,0,dig?Math.PI:0,dig?.36:.326);
+        if(tool.visible)strideGrip(l,tool,joint,0,0,dig?angle-.39*force:angle,0,dig?(r.campStride&&!morningPrevious?Math.PI/2:Math.PI):0,dig?.36:.326);
       }
     }else{
       const forward=driver?(seed?.58+.23*force:water?.92:.76):dig?1.1+1.12*wind:.57;
@@ -828,6 +828,7 @@ function strideSweep(r,b,u,lead,tool){
   const follow=p2S(at,at+trail,u);
   const back=load*(1-hips),thru=hips*w;
   const slash=r.campStride&&!morningPrevious&&cut?1:0;
+  if(slash&&!reduced)r.expression?.(u>at-.045&&u<at+.045?1:u>.08&&u<at?2:0);
   const twist=w*((cut?-1.12:-.96)*back+(cut?1.12:.84)*hips-.18*load);
   const lean=.022+w*((cut?.45:.31)*load+.06*hips-(cut?.13+.32*slash:.24)*back);
   const hip=.624-w*((cut?.157:.096)*load+.05*hips-.045*back+.065*slash*Math.sin(Math.PI*hips));
@@ -859,7 +860,10 @@ function strideSweep(r,b,u,lead,tool){
     l.bend(upper,lower,wrist);
     const pitch=-1.05+w*((cut?.048:-.23)*load+.31*coil-.13*follow);
     const yaw=-.36*stance+w*load*((cut?.72:.51)+arc*(cut?1.78:1.98));
-    if(stance>.035)strideGrip(l,tool,upper,lower,wrist,pitch,yaw,Math.PI/2);
+    // The camp machete has its curved cutting edge on +X. The axe
+    // and curved sickle use +Z, so only those need a quarter turn.
+    const roll=slash&&tool.name==='Camp machete'?0:Math.PI/2;
+    if(stance>.035)strideGrip(l,tool,upper,lower,wrist,pitch,yaw,roll);
   }
 }
 
@@ -881,10 +885,15 @@ function strideGather(r,b,u,lead,tool){
   const coil=pick?.21:.47;
   const back=wind*(1-drive)*w,finish=Math.sin(Math.PI*lift)*w;
   const twist=w*(hand?.19*pull-.21*back:coil*(drive*1.6-.74))-ready*coil*.74;
-  const pride=hand&&r.campStride&&!morningPrevious?finish:0;
+  // Keep the find below the jacket. The old recoil put the palm at
+  // Pip's mouth and read as a bite, especially when picking up apples.
+  const collect=hand&&r.campStride&&!morningPrevious;
+  const pocket=collect?p2S(at,.86,u)*(1-p2S(.86,1,u)):0;
+  const pride=collect?.32*pocket:0;
+  if(collect&&!reduced)r.expression?.(u>.1&&u<at?2:0);
   const crouch=hand?.376*pull:(pick?.072:low?.13:.085)*reach+.043*hit*w;
-  const hip=.624-crouch+.018*back-.036*finish+.072*pride;
-  const lean=.022+(hand?.99*pull-.16*back:(pick?.26:low?.44:.32)*reach-.205*back)+.085*finish-.32*pride;
+  const hip=.624-crouch+.018*back-.036*(collect?0:finish)+.072*pride;
+  const lean=.022+(hand?.99*pull-.16*back:(pick?.26:low?.44:.32)*reach-.205*back)+.085*(collect?0:finish)-.32*pride;
   strideBody(r,hip,lean,twist,w*(.055-.096*reach)+ready*.055,.014-.052*reach,
     -.145-.61*pride+w*(hand?.53:.19+.14*drive)+ready*.19,twist*.34);
   // A short weight transfer keeps the hand close to a distant pickup.
@@ -898,12 +907,20 @@ function strideGather(r,b,u,lead,tool){
     }
     const side=-l.s,driver=l===lead;
     l.g.rotation.z=side*(.178+ready*(driver?.08:.25)+w*(driver?(hand?-.82:.08-.31*drive):.25));
-    if(!driver){
+    if(collect&&!driver){
+      const balance=.21+.66*pull+.12*pocket;
+      l.bend(balance,balance-.42,balance-.29);
+    }else if(collect){
+      const upper=.21-.72*pull+.13*pocket;
+      const lower=upper-.42+.31*pull-.46*pocket;
+      l.g.rotation.z=side*(.178-.82*pull+.08*pocket);
+      l.bend(upper,lower,lower+.13-.25*pull);
+    }else if(!driver){
       const balance=.21-.55*ready-w*(.55+.45*wind-.74*drive);
       l.bend(balance,balance-.42-.42*(w+ready),balance-.29-.47*(w+ready));
     }else if(hand){
       // Fold the elbow after grasping, drawing the find back to the chest.
-      const upper=.21-w*(.52+.20*pull)+.55*back-.31*finish-.91*pride,lower=upper-.42+w*(.31*pull-.88*lift);
+      const upper=.21-w*(.52+.20*pull)+.55*back-.31*finish,lower=upper-.42+w*(.31*pull-.88*lift);
       l.bend(upper,lower,lower+.13-.25*pull);
     }else{
       const high=pick?-2.67:-2.34;

@@ -16,6 +16,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
   };
   if(days)islandDayArt(art,names);
+  const fresh=days&&new URLSearchParams(location.search).get('ui')!=='previous';
+  if(fresh)art.blade='<path d="M6 48Q9 32 4 22Q14 26 17 37Q18 19 29 13L24 45Z" fill="#99cc57"/><path d="M22 33Q50 28 45 4Q64 29 29 41Z" fill="#98cbd4"/><path d="M23 32L9 45Q6 51 14 53L30 40Z" fill="#e99a46"/><path d="M21 32L31 41" stroke="#ffd14f" stroke-width="4"/>';
   const icons={};
   for(const k in art)icons[k]='<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+art[k]+'</svg>';
   const shade=document.createElement('div');shade.className='pocketShade';shade.hidden=true;hud.appendChild(shade);
@@ -25,7 +27,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   panel.innerHTML='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
   const grid=document.createElement('div');grid.className='pocketGrid';panel.appendChild(grid);
   const exit=button('Stäng ryggsäcken','✕','pocketClose',close);panel.appendChild(exit);
-  let cursor=0;
+  let cursor=0,ring=[];
   const cells=[];
   function point(i){
     cells[cursor].classList.remove('pocketCursor');
@@ -35,7 +37,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   const slots=Array.from({length:days?18:12},(_,i)=>{
     const k=keys[i],slot=document.createElement('div');grid.appendChild(slot);
     slot.className='pocketCell';cells.push(slot);
-    if(!k)return null;
+    if(!k){if(fresh)slot.style.order=2;return null;}
     const item=button(names[k],'','pocketItem',()=>choose(k));slot.appendChild(item);
     item.disabled=!tools.includes(k);
     item.onfocus=item.onpointerenter=()=>point(i);
@@ -52,27 +54,50 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     const cols=Number(getComputedStyle(grid).getPropertyValue('--cols'))||6;
     const step={arrowleft:-1,a:-1,arrowright:1,d:1,arrowup:-cols,w:-cols,arrowdown:cols,s:cols}[k];
     if(!step)return false;
-    point((cursor+step+cells.length)%cells.length);
+    if(ring.length)point(ring[(ring.indexOf(cursor)+Math.sign(step)+ring.length)%ring.length]);
+    else if(fresh){
+      // A sparse bag should take one press to cross a row of empty pockets.
+      const live=slots.map((b,i)=>b&&!b.hidden&&!b.disabled?i:-1).filter(i=>i>=0);
+      if(!live.length)return true;
+      const column=live.filter((i,j)=>j%cols===live.indexOf(cursor)%cols);
+      const list=Math.abs(step)>1&&column.length>1?column:live;
+      point(list[(list.indexOf(cursor)+Math.sign(step)+list.length)%list.length]);
+    }else point((cursor+step+cells.length)%cells.length);
     const item=slots[cursor];
     if(item&&!item.hidden&&!item.disabled)item.focus({preventScroll:true});
     else grid.focus({preventScroll:true});
     return true;
   }
   grid.tabIndex=-1;
-  function show(owned,active,bag,colour,needed){
+  function show(owned,active,bag,colour,needed,quick=false){
+    ring=quick?tools.map((k,i)=>owned.has(k)?i:-1).filter(i=>i>=0):[];
+    if(ring.length<2)ring=[];
+    shade.classList.toggle('wheel',!!ring.length);
+    cells.forEach((cell,i)=>{
+      const j=ring.indexOf(i);
+      cell.hidden=!!ring.length&&j<0;
+      if(j<0)return;
+      const a=j*2*Math.PI/ring.length;
+      cell.style.setProperty('--across',Math.sin(a));
+      cell.style.setProperty('--down',-Math.cos(a));
+    });
     icons.tent=tentIcon(colour);
     shade.hidden=false;
     keys.forEach((k,i)=>{
       const item=slots[i],count=bag[k]||0;
       item.hidden=!owned.has(k)&&!count;
+      // Pack visible items to the left while retaining their permanent number bindings.
+      if(fresh)cells[i].style.order=item.hidden?2:1;
       if(item.hidden)return;
-      item.innerHTML=icons[k]+(count?'<b>'+count+'</b>':'');
+      item.dataset.number=i+1;
+      item.innerHTML=icons[k]+(fresh&&!item.disabled?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
       item.setAttribute('aria-label',names[k]+(count?' '+count:''));
       item.classList.toggle('pocketHint',k===needed);
       if(!item.disabled)item.setAttribute('aria-pressed',String(k===active));
     });
     const start=keys.indexOf(needed||active);
-    point(start>=0?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
+    point(start>=0&&owned.has(keys[start])?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
+    if(fresh)(slots[cursor]?.hidden?exit:slots[cursor]).focus?.({preventScroll:true});
   }
   return {tools,icons,names,slots,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
