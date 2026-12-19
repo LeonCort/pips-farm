@@ -147,7 +147,7 @@ function storyCard(button,card,art){
 
 // Coins, the single guided step and the two favours. Only touch the DOM when
 // something visible changes.
-function outdoorHud({hud,pack,tale,wallet,art,choose}){
+function outdoorHud({hud,pack,tale,wallet,balance,art,choose}){
   outdoorStyle();
   const el=(tag,name,parent)=>{const e=document.createElement(tag);e.className=name;parent.appendChild(e);return e;};
   const voice=el('div','outdoorVoice',hud);
@@ -184,9 +184,9 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
   function status(hidden,scene,tip,bag){
     show(top,!!hidden);
     if(hidden)return;
-    const earned=wallet.flash>0?wallet.paid:0;
-    set(strip,[wallet.day,wallet.coins,earned].join(),
-      pack.icons.sun+wallet.day+'<i></i>'+pack.icons.coin+wallet.coins+(earned?'<span class="earned">+'+earned+'</span>':''),
+    const total=balance(),earned=wallet.flash>0?wallet.paid:0;
+    set(strip,[wallet.day,total,earned].join(),
+      pack.icons.sun+wallet.day+'<i></i>'+pack.icons.coin+'<b class="coinTotal">'+total+'</b>'+(earned?'<span class="earned">+'+earned+'</span>':''),
       'Dag '+wallet.day+'. '+wallet.coins+' mynt.'+(earned?' Du fick '+earned+' mynt.':''));
     const key=scene.join();
     show(lead,!tip);

@@ -36,6 +36,18 @@ function neighbourGLB(buffer,species){
     lower.z+=(-side*.13-lower.z)*lift;
     head.rotation.z+=side*.105*lift;
   };
+  // The mayor reaches with both paws, then brings the basket to his coat.
+  if(mayor)actor.acceptBasket=(reach,nod)=>{
+    for(const side of ['L','R']){
+      const upper=bones['Arm.'+side].rotation,lower=bones['Forearm.'+side].rotation;
+      upper.x+=(-.83-upper.x)*reach;
+      upper.y*=1-reach;upper.z*=1-reach;
+      lower.x+=(-.58-lower.x)*reach;
+      lower.y*=1-reach;lower.z*=1-reach;
+    }
+    head.rotation.x+=.18*nod;
+  };
+  if(mayor)actor.basketHands=[bones['Wrist.L'],bones['Wrist.R']];
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
     if(actor.workProp)actor.workProp.visible=false;
     if(daisy)daisy.visible=true;
