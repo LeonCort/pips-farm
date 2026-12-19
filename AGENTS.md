@@ -80,6 +80,7 @@ any material API changes.
 ```bash
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
+node tests/morning-ui.js                   # First Morning touch and keyboard after a local build, PIPS_BROWSER=chrome for installed Chrome
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
 node tests/first-hour-capture.js round1     # Playwright after build, PIPS_BROWSER=chrome for installed Chrome
@@ -157,17 +158,50 @@ the peaks switch relief. Add `&capture=1` for a frame download button. Changes b
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save), `?edit=1` (the map editor, below),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
 
-## Double Pass
+## Double Pass and Triple Pass
 
-For substantial visual changes or when Leon requests it, follow [Double Pass](docs/DOUBLE-PASS.md).
-Astra builds locally and delegates visual review to Gemini 4 Neon. Iterate with local captures and
-focused checks only. Wait for explicit Neon approval of the current visuals before the final suite.
-No push, deployment or PR until that review and the applicable final checks pass.
+For substantial visual changes or when Leon requests a pass, follow the [review workflow](docs/DOUBLE-PASS.md).
+
+- **Double Pass** means Astra builds and evaluates the change and Gemini 4 Neon independently reviews it.
+- **Triple Pass** adds Claude as a second independent reviewer. Give Claude and Gemini the same brief,
+  baseline and updated captures. Both must approve the same final build.
+
+**The [Fidelity Pass](docs/FIDELITY-PASS.md) is mandatory for substantial visual work in both workflows.**
+After initial approval, each participant identifies the strongest remaining opportunity. Astra preserves
+that build, implements a more ambitious alternative and compares both in play. Keep the stronger version
+and obtain explicit approval of that exact build from all required reviewers. Protect child readability,
+the Pips art style and iPad performance. For review-only requests, recommend improvements without editing.
+
+Iterate locally with focused checks. Get explicit approval from every required reviewer before
+the final suite. No push, deployment or PR until that review and the applicable final checks pass.
+
+### What Leon receives after every pass
+
+Make the final chat message easy to scan. Leon should be able to see the change and try it
+without digging through a report, finding a build folder or assembling a URL.
+
+1. **Summarize in plain language.** Say what changed, why it matters in play, what each reviewer
+   found and whether they approved. For a Fidelity Pass, say what was tried, which version won and why.
+   Mention fixes, remaining concerns, checks and untested devices or states.
+2. **Show Before and After in chat.** Label each pair and add a sentence about what to look for.
+   Use the actual baseline and approved game screenshots the reviewers inspected. Match the camera,
+   viewport, graphics level, time, weather and game state except for the change being demonstrated.
+   Cover each major change. For motion, show the same key moments in sequence. Link the full set
+   when there are more frames. Keep private reference images local.
+3. **Make verification one tap away.** When there is something to try, provide a working test
+   environment and a verified, clickable **Play test** link directly to the changed scene.
+   Use the PR's Vercel Preview for a change being shipped. Give the shortest steps to reproduce it
+   and say what should happen. Include a previous-version link when a comparison switch exists.
+   Mention any sign-in requirement. If the preview is pending, say so and follow up with the link
+   once verified.
+
+For a review of an existing build with no edits, show the inspected screenshots with findings
+and label them as the current build. Never imply an after version exists when it does not.
 
 ## How a change ships
 
 1. Branch from fresh `main` (Leon merges often; fetch before you push).
-2. Edit `src/`, complete Double Pass when applicable, then run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
+2. Edit `src/`, complete the applicable Double Pass or Triple Pass, then run `python3 tools/build.py`, run `smoke.js` for every game you touched plus the feature tests near
    your change (`signs.js` whenever land, signs or coasts move). **Any change under `src/engine/` touches all three
    games: run `smoke.js` for `bondgard.html`, `isle.html` and `zoo.html`**, every time (see "Shared engine" below). Run them on `low` too:
    Low skips effects, and a name that exists in only one game (farm-only `BF` butterflies) once blacked out the island on Low.

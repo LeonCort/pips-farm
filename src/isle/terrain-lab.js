@@ -1555,7 +1555,7 @@ function terrainLab(asset) {
     const k=e.key.toLowerCase();
     const menuOpen=yard?.inventoryOpen||yard?.choosing;
     const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
-    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||(k==='m'&&yard.morning?.plan.days)||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
       if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
       if(menuOpen||yard.inventoryOpen)held.clear();
       e.preventDefault();e.stopImmediatePropagation();return;

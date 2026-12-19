@@ -94,7 +94,11 @@ const outdoorPlain=text=>text.replace(/\s*\[[a-z]+\]/g,'');
 function storyCard(button,card,art){
   const {actor,scene,joke,pay,claim}=card.picture,lines=card.lines;
   let page=0,letters=[],elapsed=0,index=0,beat=0;
-  const ink=text=>Array.from(text,c=>'<i>'+c+'</i>').join('');
+  button.dataset.voice=actor;
+  const ink=text=>text.split(/(\b(?:Pip|Rut|Tage)\b)/g).map((part,i)=>{
+    const run=Array.from(part,c=>'<i>'+c+'</i>').join('');
+    return i%2?'<strong>'+run+'</strong>':run;
+  }).join('');
   function paint(dt){
     elapsed+=dt;
     while(index<letters.length&&elapsed>=0){
@@ -122,7 +126,7 @@ function storyCard(button,card,art){
   button.style.left=button.style.top='';
   button.setAttribute('lang','sv');
   show();
-  return {paint,get beat(){return beat;},get speaking(){return index<letters.length&&elapsed>-.07;},finish(){
+  return {paint,get reply(){return page===lines.length-1&&index===letters.length&&claim;},get beat(){return beat;},get speaking(){return index<letters.length&&elapsed>-.07;},finish(){
     if(index<letters.length){paint(Infinity);return true;}
     if(page<lines.length-1){page++;show();return true;}
     return false;
@@ -200,5 +204,5 @@ function outdoorHud({hud,pack,tale,wallet,art,choose}){
     const [x,y]=head(shout.actor),w=balloon.offsetWidth/2+10;
     balloon.style.left=clamp(x,w,Math.max(w,innerWidth-w))+'px';
     balloon.style.top=clamp(y,balloon.offsetHeight+84,innerHeight-120)+'px';
-  },get shouting(){return shout?.actor;}};
+  },get bottom(){return top.offsetTop+top.offsetHeight;},get shouting(){return shout?.actor;}};
 }

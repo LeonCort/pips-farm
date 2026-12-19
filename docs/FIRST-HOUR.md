@@ -37,3 +37,11 @@ For a late-game browser check after a root build, run these from the project roo
 PIPS_MORNING_FIXTURE=build/morning.json node tests/island-coverage.js low brook full mill opening landing days
 node tests/first-hour-capture.js review daily daily-portrait shop shop-portrait morning-portrait bench-portrait chat fishing sleep grass
 ```
+
+## Pockets and tools
+
+Tap the backpack or press B for the full bag. Tap the equipped tool or press Q for a ring of the tools Pip owns. With a single tool this opens the bag. Arrow keys and WASD move the selection. Enter or E chooses it. Choosing a held tool again puts it away. The number keys keep their original assignments as the pockets fill. Press M for the map and Escape to go back.
+
+The workshop keeps Q for crafting. In the shop, inspect the item and price, then choose the tick to spend or the cross to go back. The door returns outside. Append `&ui=previous` to compare the previous interface. Both versions use the same save.
+
+When a friend is ready to accept a delivery or see a find, the last page offers two replies. Tap the yellow panel, or choose with the arrows and press Enter or E. Escape leaves the favour open. The cream cards and coloured name tags belong to speakers. Dark blue notices report results such as a completed purchase.
