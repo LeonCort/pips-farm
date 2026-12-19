@@ -10181,17 +10181,23 @@ function fxRender(dt) {
   dynStep(dt); fxLight(dt); fxSharp(fxUse('sharp')); fxWorld(dt);
   fxCompose(sc,sun,camFocus);
 }
-function fxCompose(sc,sun,camFocus,drawScene) {
+function fxCompose(sc,sun,camFocus,drawScene,compact=false) {
   renderer.info.autoReset = false; renderer.info.reset();
   const post = fxUse('rays') || fxUse('bloom') || fxUse('grade');
   if (!post) { renderer.setRenderTarget(null); if(drawScene) drawScene(); else renderer.render(sc, cam); return; }
   fxTargets(); renderer.setRenderTarget(fxMain); if(drawScene) drawScene(); else renderer.render(sc, cam);
   const k = FX.k, rays = fxUse('rays') && k.sun > 0.02, bloom = fxUse('bloom'), qw = fxA.width, qh = fxA.height;
-  if (rays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
-  if (rays) { fxSource(sun,camFocus); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
-  if (bloom) { const u = fxBlur.uniforms; for (let i = 0; i < 2; i++) { const s = 1 + i * 1.6; u.tS.value = fxA.texture; u.uDir.value.set(s / qw, 0); fxPass(fxBlur, fxB); u.tS.value = fxB.texture; u.uDir.value.set(0, s / qh); fxPass(fxBlur, fxA); } }
+  // The mobile Island scenes opt into shorter post chains. Resolve the
+  // sun first so a zero-strength effect never runs its radial blur.
+  if (rays) fxSource(sun,camFocus);
+  const rayGain=rays ? k.sun * smoothstep(0.4, 0.8, k.sun) * fxRayK * (2.2 + 0.8 * k.gold) * 0.55 : 0;
+  const drawRays=rays && (!compact || rayGain>0 || fxComp.uniforms.uDbg.value);
+  if (drawRays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
+  if (drawRays) { fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }
+  if (bloom) { const u = fxBlur.uniforms; // Match the radius of two gaussian blurs by adding their variances.
+    for (let i = 0; i < (compact?1:2); i++) { const s = compact?2.786:1 + i * 1.6; u.tS.value = fxA.texture; u.uDir.value.set(s / qw, 0); fxPass(fxBlur, fxB); u.tS.value = fxB.texture; u.uDir.value.set(0, s / qh); fxPass(fxBlur, fxA); } }
   const c = fxComp.uniforms; c.tS.value = fxMain.texture; c.tB.value = fxA.texture; c.tR.value = fxR.texture;
-  c.uBloom.value = bloom ? (0.8 + 0.1 * k.night + 0.25 * k.gold) * 0.6 : 0; c.uRays.value = rays ? k.sun * smoothstep(0.4, 0.8, k.sun) * fxRayK * (2.2 + 0.8 * k.gold) * 0.55 : 0;
+  c.uBloom.value = bloom ? (0.8 + 0.1 * k.night + 0.25 * k.gold) * 0.6 : 0; c.uRays.value = rayGain;
   c.uRayCol.value.copy(sun.color).lerp(_fxc.set('#fff0d0'), 0.35);
   c.uGrade.value = fxUse('grade') ? 1 : 0; c.uGold.value = fxUse('grade') ? k.gold * 0.55 : 0; c.uAsp.value = fxSize.x / fxSize.y;
   if (!rays) fxSource(sun,camFocus);
@@ -20511,7 +20517,8 @@ if(islandStableSun){
 // One render index per surface. Editable campaign triangles keep their live
 // attributes and height envelope. Fixed terrain can use tighter bounds and
 // indexed material groups. Neither path changes the raycast or simulation mesh.
-function islandTiles(source, fixed=false, yOffset=0) {
+function islandTiles(source, fixed=false, yOffset=0, split=false) {
+  split=split && source.groups.length>0;
   const pos=source.attributes.position, ids=source.index && source.index.array;
   const count=ids ? ids.length : pos.count, size=fixed?6:10;
   const groups=source.groups.length ? source.groups : [{start:0,count,materialIndex:0}];
@@ -20546,17 +20553,34 @@ function islandTiles(source, fixed=false, yOffset=0) {
     b.offsets=new Int32Array(groups.length).fill(-1);
     b.parts=b.parts.map(part=>new Index(part));
   }
-  return (frustum,shadow)=>{
-    const o=CURVE.u.origin.value;
-    let changed=false;
-    for(const b of tiles){
+  // Repack both passes together only when a required tile is missing.
+  // Reserve a little extra ground at each edge to absorb small camera turns.
+  const pad=split?new T.Box3():null;
+  function classify(b,frustum,shadow,o,margin){
       const {min:a,max:c}=b.box;
       // The farthest vertex bounds the drop. The nearest point bounds the crest.
       a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
       c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const visible=frustum.intersectsBox(b.box);
+      const visible=frustum.intersectsBox(margin?pad.copy(b.box).expandByScalar(margin):b.box);
       if(islandStableSun && shadow){a.y=b.bottom;c.y=b.top;}
-      const seen=visible || !!(shadow && shadow.intersectsBox(b.box));
+      const casts=shadow && shadow.intersectsBox(margin?pad.copy(b.box).expandByScalar(margin):b.box);
+      // Keep camera-only, shared and shadow-only tiles contiguous so each
+      // pass needs a single range per finish and shared triangles live once.
+      return split ? (visible?1:0)+(casts?2:0) : visible || !!casts;
+  }
+  return (frustum,shadow)=>{
+    const o=CURVE.u.origin.value;
+    let changed=false;
+    const margin=split && frustum.planes?.length ? .55 : 0;
+    if(margin){
+      let missing=false;
+      for(const b of tiles){
+        if(classify(b,frustum,shadow,o,0)&~b.seen){missing=true;break;}
+      }
+      if(!missing)return geo;
+    }
+    for(const b of tiles){
+      const seen=classify(b,frustum,shadow,o,margin);
       if(seen!==b.seen){b.seen=seen;changed=true;}
     }
     if(changed){
@@ -20566,17 +20590,28 @@ function islandTiles(source, fixed=false, yOffset=0) {
       if(index.updateRange.count>0){lo=index.updateRange.offset;hi=lo+index.updateRange.count;}
       for(let j=0;j<groups.length;j++){
         const start=n;
-        for(const b of tiles){
-          const part=b.parts[j];
-          if(!part)continue;
-          if(!b.seen){b.offsets[j]=-1;continue;}
-          if(b.offsets[j]!==n){
-            b.offsets[j]=n;index.array.set(part,n);
-            lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+        let firstShadow=start,endEye=start;
+        for(let band=split?1:0;band<=(split?3:0);band++){
+          const mask=band===2?3:band===3?2:band;
+          for(const b of tiles){
+            const part=b.parts[j];
+            if(!part)continue;
+            if(!b.seen){b.offsets[j]=-1;continue;}
+            if(split && b.seen!==mask)continue;
+            if(b.offsets[j]!==n){
+              b.offsets[j]=n;index.array.set(part,n);
+              lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+            }
+            n+=part.length;
           }
-          n+=part.length;
+          if(band===1)firstShadow=n;
+          if(band===2)endEye=n;
         }
-        if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
+        if(split){
+          const group=geo.groups[j];
+          group.eyeStart=start;group.eyeCount=endEye-start;
+          group.start=group.sunStart=firstShadow;group.count=group.sunCount=n-firstShadow;
+        }else if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
       }
       geo.setDrawRange(0,n);
       if(hi>lo){index.updateRange.offset=lo;index.updateRange.count=hi-lo;index.needsUpdate=true;}
@@ -20604,7 +20639,7 @@ function islandTilePass(meshes,draw,fixed=false){
         if(!fixed && (g.index || g.attributes.position.count<60000)) continue;
         if((!g.index || g.index.array instanceof Uint32Array) && !renderer.capabilities.isWebGL2 &&
            !renderer.extensions.has('OES_element_index_uint')) continue;
-        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y));
+        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y,!!mesh.userData.splitTerrain));
         mesh.geometry=tiles.get(g)(frustum,mesh.castShadow?shadow:null);
       }
       draw(dt,frustum);
@@ -24676,7 +24711,7 @@ function terrainTerraces(discovery=false,world=null){
         if(wall(x,z)|| (world && !field.walkable(x,z,.85)) || (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
-      scene.add(plants);
+      plants.userData.staticBed=true;scene.add(plants);
     }
     const flag=new T.Group();flag.position.set(5.25,at(5.25,-5.22),-5.22);
     const pole=new T.Mesh(new T.CylinderGeometry(.04,.068,2,8),islandTint('wood',{color:'#865536'}));
@@ -25987,7 +26022,7 @@ function terrainBrook(scale,expanded=false){
         if(inside(x,z,.32) || path(x,z)<.88 || bank(x,z)<.21 || !m.field.walkable(x,z,.85)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.015,z,a,1.06+.63*hash(j,7));
       }
-      scene.add(plants);
+      plants.userData.staticBed=true;scene.add(plants);
     }
     for(let j=0;j<96;j++){
       const x=-11+21*hash(j,36),s=j%2?1:-1;
@@ -27200,23 +27235,26 @@ function harbourTerrain(world){
       tree(x,z,510+i,(x< -14||z< -23)&&i%3!==0);
     }
     const pose=new T.Object3D(),beds=[];
+    function setPlant(plants,i,matrix){
+      const bed=plants.plantSource;
+      if(bed){matrix.toArray(bed.array,i*16);bed.dirty=true;}
+      else {plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;}
+    }
     plan.clearPlants=contains=>{
       const saved=[];
       for(const plants of beds){
-        const matrix=new T.Matrix4();
-        for(let i=0;i<plants.count;i++){
-          plants.getMatrixAt(i,matrix);
+        const matrix=new T.Matrix4(),bed=plants.plantSource;
+        for(let i=0;i<(bed||plants).count;i++){
+          if(bed)matrix.fromArray(bed.array,i*16);
+          else plants.getMatrixAt(i,matrix);
           if(contains(matrix.elements[12],matrix.elements[14])){
             saved.push([plants,i,matrix.clone()]);
-            matrix.elements[13]=-2;plants.setMatrixAt(i,matrix);
+            matrix.elements[13]=-2;setPlant(plants,i,matrix);
           }
         }
-        plants.instanceMatrix.needsUpdate=true;
       }
       return ()=>{
-        for(const [plants,i,matrix] of saved){
-          plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;
-        }
+        for(const [plants,i,matrix] of saved)setPlant(plants,i,matrix);
       };
     };
     // Loose drifts, with room for single flowers along the outside edge.
@@ -27238,7 +27276,7 @@ function harbourTerrain(world){
         if(open(x,z))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
       }
     });
-    beds.push(flowers);scene.add(flowers);
+    beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
     plan.plantSeason=s=>{for(const bed of beds)bed.visible=s!=='winter';};
     const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
@@ -27247,7 +27285,7 @@ function harbourTerrain(world){
       if(!open(x,z)||patches.some(([u,v])=>Math.hypot(x-u,z-v)<1))continue;
       woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
     }
-    beds.push(plants);scene.add(plants);
+    beds.push(plants);plants.userData.staticBed=true;scene.add(plants);
     for(let i=0;i<950;i++){
       const x=hash(i,13)*42-24,z=hash(i,77)*62-31,d=bank(x,z);
       if(edge(x,z)>-2||d<-.26||d>.54||plan.bare(x,z))continue;
@@ -38850,18 +38888,19 @@ function cottageVillageStart(params){
 }
 // West Bay companion, Dec 17. Route points can be stationary for several
 // frames on stairs. Animate the distance the paws travelled, never the gap.
-function pupStride(d,p) {
+function pupStride(d,p,smoothHeading=false) {
   const q=d.g.position, body=d.body, head=d.head, tail=d.tail;
   const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
   const unit=x=>Math.min(1,Math.max(0,x));
   const ease=x=>{x=unit(x);return x*x*(3-2*x);};
   const tailRest=tail.rotation.x;
+  let vx=0,vz=0,spin=0;
   let x=q.x,z=q.z,yaw=d.g.rotation.y,cycle=0,pace=0,idle=0,wag=0,bank=0;
   return function step(dt,t,working,speaker,greeting=false,action=null) {
     const dx=q.x-x,dz=q.z-z,dist=Math.hypot(dx,dz);
     x=q.x;z=q.z;
     // A respawn or practice warp must not launch a catch-up gallop.
-    if(dist>Math.max(.55,dt*9)){pace=idle=bank=0;yaw=d.g.rotation.y;return;}
+    if(dist>Math.max(.55,dt*9)){spin=vx=vz=pace=idle=bank=0;yaw=d.g.rotation.y;return;}
     if(dt<=0)return;
     const speed=Math.min(6,dist/dt), moving=speed>.07;
     pace+=(speed-pace)*(1-Math.exp(-dt*(moving?15:21)));
@@ -38871,10 +38910,23 @@ function pupStride(d,p) {
     cycle=(cycle+dist/length)%1;
     const a=cycle*Math.PI*2;
     const toPip=Math.atan2(p.x-x,p.z-z);
-    const turn=wrap((moving?Math.atan2(dx,dz):toPip)-yaw);
+    // Steer the chest from recent travel, so a partial step after a
+    // dropped frame cannot jerk the nose sideways. Paws still track distance.
+    if(smoothHeading){
+      const blend=1-Math.exp(-dt*12);
+      vx+=(dx/dt-vx)*blend;vz+=(dz/dt-vz)*blend;
+    }
+    const heading=smoothHeading?Math.atan2(vx,vz):Math.atan2(dx,dz);
+    const turn=wrap((moving?heading:toPip)-yaw);
     // Let the nose lead the chest. Only turn the whole dog at rest if
     // Pip is too far around for a comfortable glance.
-    yaw+=turn*(1-Math.exp(-dt*(moving?16:4*ease((Math.abs(turn)-.45)/.65))));
+    const rate=moving?(smoothHeading?10:16):smoothHeading&&idle<.14?0:4*ease((Math.abs(turn)-.45)/.65);
+    const delta=turn*(1-Math.exp(-dt*rate));
+    if(smoothHeading){
+      // A missed display frame should not reverse the chest in one tick.
+      spin+=(delta/dt-spin)*(1-Math.exp(-dt*40));
+      yaw+=spin*dt;
+    }else yaw+=delta;
     d.g.rotation.y=yaw;
     bank+=(go*Math.sin(turn)-bank)*(1-Math.exp(-dt*11));
     const settle=ease((idle-.12)/.52);
@@ -39409,6 +39461,18 @@ function terrainScene(meadow) {
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
+  const paramsForTerrain=new URLSearchParams(location.search);
+  if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
+    // r128 shadow draws bypass object callbacks. Leave the sun range in
+    // place and expose the camera range only during each colour draw.
+    ground.userData.splitTerrain=true;
+    ground.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
+      if(group?.eyeCount!=null){group.start=group.eyeStart;group.count=group.eyeCount;}
+    };
+    ground.onAfterRender=(renderer,scene,camera,geometry,material,group)=>{
+      if(group?.sunCount!=null){group.start=group.sunStart;group.count=group.sunCount;}
+    };
+  }
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   if(meadow.world?.large){
@@ -39730,7 +39794,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
 
 // Inspect a fixed time without ticking the campaign or its saves.
 // The cloud material shares the game's shader but has its own uniform values.
-function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
+function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film,clearGreeting){
   const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
   let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
@@ -39767,6 +39831,8 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
         scene.fog.far=Math.max(scene.fog.near+9,scene.fog.far*(1-.23*veil));
         light.intensity*=1-.14*rainAmt;
         fill.intensity*=1+.06*rainAmt;
+        // Open the near field in rain so the mayor remains readable.
+        if(clearGreeting)scene.fog.far+=7*rainAmt*(1-fogAmt)*(1-night);
         if(film){
           // Preserve the weather fronts and moonlight. Recover sky bounce on
           // faces after the two daylight contrast passes above.
@@ -39820,8 +39886,146 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
     },next(){index=(index+1)%stops.length;state.clock=stops[index][2]*DAY;timeHold=true;}};
 }
 
+// Keep static beds in one draw per finish. Clusters follow the same curved
+// bounds as the ground. Only send new transforms when a cluster enters or
+// leaves the camera, including the return from a wide view.
+function terrainBedView(mesh){
+  const attr=mesh.instanceMatrix,cells=new Map();
+  // Placement and undo use stable indices even when only a subset is drawn.
+  // Refit after edits, including beds already cleared when the view starts.
+  const bed=mesh.plantSource={array:attr.array.slice(),count:mesh.count,dirty:true};
+  const all=bed.array;
+  const transform=new T.Matrix4(),bounds=new T.Box3();
+  mesh.geometry.computeBoundingBox();
+  let clusters;
+  function refit(){
+    cells.clear();
+    for(let i=0;i<bed.count;i++){
+      transform.fromArray(all,i*16);
+      const id=Math.floor(all[i*16+12]/5)*1024+Math.floor(all[i*16+14]/5);
+      let cell=cells.get(id);
+      if(!cell){cell={box:new T.Box3(),ids:[],seen:true};cells.set(id,cell);}
+      cell.box.union(bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform));
+      cell.ids.push(i*16);
+    }
+    clusters=Array.from(cells.values());
+    for(const c of clusters){c.lo=c.box.min.y;c.hi=c.box.max.y;}
+    bed.dirty=false;
+  }
+  attr.setUsage(T.DynamicDrawUsage);
+  return function select(frustum){
+    const o=CURVE.u.origin.value;
+    let dirty=bed.dirty;
+    if(dirty)refit();
+    for(const c of clusters){
+      const a=c.box.min,b=c.box.max;
+      a.y=c.lo-Math.max(curveDrop(a.x,a.z),curveDrop(a.x,b.z),curveDrop(b.x,a.z),curveDrop(b.x,b.z));
+      b.y=c.hi-curveDrop(clamp(o.x,a.x,b.x),clamp(o.z,a.z,b.z));
+      const seen=!frustum || frustum.intersectsBox(c.box);
+      if(seen!==c.seen){dirty=true;c.seen=seen;}
+    }
+    if(!dirty)return;
+    let n=0;
+    for(const c of clusters)if(c.seen)for(const i of c.ids){
+      for(let j=0;j<16;j++)attr.array[n++]=all[i+j];
+    }
+    mesh.count=n/16;
+    if(n){attr.updateRange.count=n;attr.needsUpdate=true;}
+  };
+}
+
+// Keep the recorded route intact. Only step beside it on open ground.
+// On a bridge, by the water or against a wall use Pip’s original footprint.
+function terrainPupStep(m,q,next,p,dt,blocks){
+  const support=m.support;
+  const ground=support.layer(next)==='ground'&&support.layer(q)==='ground';
+  let room=ground ? .84*(1-smooth(.14,.69,Math.abs(p.x-next.x))):0;
+  // On the landing beach the same shelf supports both walkers. Tuck
+  // back in before deep water and keep clear of the river mouths.
+  const tide=m.world?.yard?.study?.landing && m.world.tide;
+  const bank=m.bank(next.x,next.z),edge=m.edge(next.x,next.z);
+  const wade=tide && edge> -4 && bank>2;
+  const dry=smooth(.9,2.4,Math.min(-edge-1.6,bank));
+  room*=wade?Math.max(dry,smooth(2,3.4,bank)*smooth(0,1.3,tide.shallows-tide.band(next.x,next.z))):dry;
+  // Leave enough distance to tuck in gradually before a trunk or tent.
+  for(let i=0;i<blocks.length && room>0;i++){
+    const b=blocks[i],dx=next.x-b[0],dz=next.z-b[1],r=b[2]+.16;
+    if(Math.abs(dx)>r+2||Math.abs(dz)>r+2)continue;
+    room=Math.min(room,Math.max(0,(Math.sqrt(dx*dx+dz*dz)-r)*.56));
+  }
+  // Check the strip back to the footprint, not just the pup's own
+  // slope. Two gentle lanes can diverge on opposite sides of a ledge.
+  // Circular props are already covered above, so avoid rescanning them.
+  if(room && (wade || m.field?.walkable)){
+    for(let i=1;i<=6;i++){
+      const side=i*.16,u=next.x-side,v=next.z;
+      const h=m.travel(next,u,v);
+      if(!Number.isFinite(h)||Math.abs(h-next.y)>.12||m.onDeck(u,v)){
+        room=Math.min(room,Math.max(0,side-.24));break;
+      }
+      if(side>=room+.12)break;
+    }
+  }
+  // Keep the entire step inside the speed budget. Stay level with the
+  // footprint along Z, and spend only the remaining distance moving sideways.
+  const limit=dt*5.2,dz=next.z-q.z,dx=next.x-q.x;
+  if(room && Math.abs(dz)>limit && dx>=0 && dx<=room){
+    // A catch-up frame can end partway to the next footprint. Preserve
+    // the same lateral position until there is room to turn.
+    const z=q.z+Math.sign(dz)*limit,y=support.step(q,q.x,z);
+    if(Number.isFinite(y)&&!m.onDeck(q.x,z)&&Math.abs(y-q.y)<=.24&&
+         (wade?tide.band(q.x,z)<=tide.shallows&&m.bank(q.x,z)>2:
+          m.edge(q.x,z)<=-1.6&&y>support.water(q.x,z)+.06)){
+      q.set(q.x,y,z);return -1;
+    }
+  }
+  if(room && Math.abs(dz)<=limit){
+    const lateral=Math.sqrt(limit*limit-dz*dz);
+    // At a wall, keep walking parallel to it instead of alternating
+    // between trying to move left and retreating toward the trail.
+    const preferred=clamp(dx-room,-lateral,lateral);
+    for(let i=0;i<3;i++){
+      const shift=i===0?preferred:i===1?0:clamp(dx,-lateral,lateral);
+      const offset=dx-shift;
+      if(offset<0||offset>room+.001||(i&&shift===preferred))continue;
+      const u=q.x+shift,v=next.z,h=support.step(q,u,v);
+      if(Number.isFinite(h)&&!m.onDeck(u,v)&&Math.abs(h-q.y)<=.24&&
+         (wade?tide.band(u,v)<=tide.shallows&&m.bank(u,v)>2:
+          m.edge(u,v)<=-1.6&&h>support.water(u,v)+.06)){
+        q.set(u,h,v);return Math.hypot(shift,dz);
+      }
+    }
+  }
+  // Retain unfinished footprints, including turns around a stump. A shortcut
+  // directly to a later trail point can leave the pup trapped against it.
+  const d=Math.hypot(dx,dz);
+  if(d<=limit){q.copy(next);return d;}
+  const u=q.x+dx*limit/d,v=q.z+dz*limit/d,h=support.step(q,u,v);
+  if(Number.isFinite(h))q.set(u,h,v);
+  else{
+    // At a projecting corner first tuck back toward Pip's previous
+    // X on this same row. This avoids walking into the face of the wall.
+    const x=q.x+clamp(dx,-limit,limit),y=support.step(q,x,q.z);
+    if(Math.abs(x-q.x)>1e-6&&Number.isFinite(y))q.set(x,y,q.z);
+    else{
+      // Probe progressively wider tangents for oblique corners.
+      for(let i=1;i<=3;i++){
+        const c=i===1 ? .866 : i===2 ? .5 : 0,s=i===1 ? .5 : i===2 ? .866 : 1;
+        for(let side=-1;side<=1;side+=2){
+          const a=q.x+(c*dx-side*s*dz)*limit/d;
+          const b=q.z+(c*dz+side*s*dx)*limit/d;
+          const height=support.step(q,a,b);
+          if(Number.isFinite(height)){q.set(a,height,b);return -1;}
+        }
+      }
+    }
+  }
+  return -1;
+}
+
 function terrainLab(asset) {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
+  const mobileLook=mobileIsland && params.get('mobileLight')!=='previous';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
@@ -39879,7 +40083,7 @@ function terrainLab(asset) {
   }
   if(discovery && world?.retreat) world.retreat.install(discovery);
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
-  const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
+  const trackSun=world && !gfxLow ? sunTracker(light,ground.userData.splitTerrain && islandStableSun?20:light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
   const mapRadius=world && Math.ceil(Math.SQRT2*world.span)+6;
@@ -39889,7 +40093,7 @@ function terrainLab(asset) {
   const sx=()=>river?east[river.side]:0, sz=()=>river?south[river.side]:1;
   let {at}=meadow.field;
   const p=pip.position, pup=dog.g, q=pup.position;
-  const pupStep=!stridePrevious && !reduced && dog.kind==='dog' ? pupStride(dog,p) : null;
+  const pupStep=!stridePrevious && !reduced && dog.kind==='dog' ? pupStride(dog,p,mobileLook) : null;
   scene.add(pip,pup); pup.visible=pip.visible=true;
   const goal=new T.Vector3(), focus=new T.Vector3(), dir=new T.Vector3();
   const shadows=[pip,pup].map((o,i)=>{
@@ -39960,8 +40164,12 @@ function terrainLab(asset) {
   let flight=-1, ready=false, landing=false;
   // Replay Pip's route a short distance behind. A straight line to Pip could
   // send the dog across a wall at a hairpin. Keep a reusable ring of steps.
-  const trail=canyon?Array.from({length:64},()=>new T.Vector3()):null;
-  let tail=0,count=0;
+  const trailSize=mobileLook?256:64;
+  const trail=canyon?Array.from({length:trailSize},()=>new T.Vector3()):null;
+  // Measure separation along the path. A single slow frame must not
+  // halve the desired lag and drain the queue on a high-refresh screen.
+  const trailMetres=mobileLook && pupStep?new Float64Array(trailSize):null;
+  let tail=0,count=0,metres=0;
   const tapSteps=[];
   function home() {
     tapSteps.length=0;
@@ -40043,7 +40251,7 @@ function terrainLab(asset) {
     });document.body.appendChild(nav);
   }
   if(islandStableSun)sunPath='lr';
-  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea,world?.yard?.study?.film):null;
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea,world?.yard?.study?.film,mobileLook && world?.yard?.study?.landing):null;
   if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
@@ -40406,14 +40614,18 @@ function terrainLab(asset) {
   if(leap) {leap.style.display='none';leap.className='ledgeJump';}
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
-  function drawScene(){
+  const beds=mobileIsland && params.get('terrainDraw')!=='previous'?
+    scene.children.filter(m=>m.userData.staticBed).map(terrainBedView):null;
+  function drawScene(dt,frustum){
+    if(beds)for(const select of beds)select(frustum);
     if(district && district.instances) return district.instances.draw(drawDistrict);
     if(district) return drawDistrict();
     drawWorld();
   }
   function drawDistrict(){return district.shadow.draw(drawWorld);}
+  const compactLight=mobileLook && !gfxLow;
   function drawWorld(){
-    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw);
+    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw,compactLight);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
@@ -40702,8 +40914,16 @@ function terrainLab(asset) {
       if(ready!==canLeap()) {
         ready=canLeap(); leap.style.display=ready?'grid':'none';
       }
-      if(moving && (!count || trail[(tail+count-1)%64].distanceTo(p)>.044 || landing)){
-        const record=trail[(tail+count)%64].copy(p);
+      // Sample at display cadence even when one 120 Hz step is under .044 m.
+      const beside=mobileLook && pupStep && discovery;
+      const spacing=beside?0:.044;
+      if(moving && count<trailSize && (!count || trail[(tail+count-1)%trailSize].distanceTo(p)>spacing || landing)){
+        const slot=(tail+count)%trailSize,record=trail[slot].copy(p);
+        if(beside){
+          const last=trail[(slot+trailSize-1)%trailSize];
+          metres=count?metres+Math.hypot(p.x-last.x,p.z-last.z):0;
+          trailMetres[slot]=metres;
+        }
         // Land alongside Pip without placing the two actors inside one another.
         if(landing || flight>.68) {
           record.z+=.88*smooth(.68,1.23,landing?1.23:flight);
@@ -40711,9 +40931,18 @@ function terrainLab(asset) {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(deckMap && deckMap.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
-        const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
-        q.copy(next);tail=(tail+1)%64; count--;
+      const lagging=beside && metres-trailMetres[tail]>.86;
+      if(count && (count>=trailSize-1 || lagging || gap>1.04 || (!(span && span.above(q)) && !(deckMap && deckMap.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
+        let budget=dt*5.2;
+        do{
+          const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
+          if(beside){
+            const used=terrainPupStep(discovery,q,next,p,budget/5.2,obstacles);
+            if(used<0)break;
+            budget-=used;
+          }else q.copy(next);
+          tail=(tail+1)%trailSize; count--;
+        }while(beside && count && metres-trailMetres[tail]>.86 && budget>1e-6);
       }
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
