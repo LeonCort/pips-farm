@@ -59,7 +59,17 @@ function landingGrass(plan){
     data[4*(j*n+i)]=Math.round(235*smooth(-1.65,-.86,wave));
   }
   for(const [x,z] of [...plan.wood,...plan.stone]){
-    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)data[pixel(x+a/4,z+b/4)]=plan.days&&a*a+b*b<=5?64:240;
+    // A lower tuft frames the tip of a branch or a stone. Keep the centre
+    // above the cut threshold, so Pip still needs to sweep to collect it.
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){
+      const k=pixel(x+a/4,z+b/4);
+      if(!plan.days){data[k]=240;continue;}
+      // Leave a shallow dip on the camera side of the object. The green
+      // channel trims the base lawn independently of the wild blade mask.
+      const d=(a+.5)**2+(b-.4)**2;
+      data[k]=Math.round(54+186*smooth(5,15,d));
+      data[k+1]=Math.round(163*(1-smooth(2,10,d)));
+    }
   }
   tex.needsUpdate=true;
   // The blade moves from local -X to +X. Use the same projected distance
@@ -176,18 +186,110 @@ function landingBlade(craft){
 
 // Both campers scout a small loop. Reserve that loop until their own tent
 // is up, then they settle at the door instead of walking through canvas.
+// Plan a route when the job or campsite changes. A direct steer can pin
+// Tage against the long workshop wall. Never drop collision after a timeout.
+function landingRoutes(plan,blocks,walkers){
+  const w=157,h=117,mid=58*w+78,from=new Int32Array(w*h),queue=new Int32Array(w*h);
+  const x=i=>(i%w-78)*.5,z=i=>((i/w|0)-58)*.5;
+  const dirs=[1,-1,w,-w,w+1,w-1,-w+1,-w-1];
+  function route(pos,dest,avoid){
+    from.fill(-1);
+    // Rasterise the actual collision volumes once per trip. Leave the two
+    // moving residents off this map, so neither can seal a narrow passage.
+    for(const block of blocks){
+      if(block===walkers[0].block||block===walkers[1].block)continue;
+      const [u,v,r]=block,d=r+.48;
+      for(let j=Math.ceil(2*(v-d));j<=2*(v+d);j++)
+        for(let i=Math.ceil(2*(u-d));i<=2*(u+d);i++)
+          if((i*.5-u)**2+(j*.5-v)**2<d*d)from[mid+j*w+i]=-2;
+    }
+    for(const home of plan.homes){
+      const [u,v]=home.pos;
+      for(let j=Math.ceil(2*(v-1.91));j<=2*(v+1.91);j++)
+        for(let i=Math.ceil(2*(u-2.06));i<=2*(u+2.06);i++)from[mid+j*w+i]=-2;
+    }
+    if(avoid){
+      for(let j=Math.ceil(2*(avoid.z-1));j<=2*(avoid.z+1);j++)
+        for(let i=Math.ceil(2*(avoid.x-1));i<=2*(avoid.x+1);i++)
+          if((i*.5-avoid.x)**2+(j*.5-avoid.z)**2<1)from[mid+j*w+i]=-2;
+    }
+    const start=mid+Math.round(pos[1]*2)*w+Math.round(pos[0]*2);
+    let best=start,score=Infinity,end=1;
+    queue[0]=start;from[start]=start;
+    for(let k=0;k<end;k++){
+      const i=queue[k],dist=(x(i)-dest[0])**2+(z(i)-dest[1])**2;
+      if(dist<score){score=dist;best=i;}
+      if(score<=.13)break;
+      for(const d of dirs){
+        const j=i+d;
+        if(from[j]!==-1)continue;
+        if(Math.abs(d)!==1&&Math.abs(d)!==w){
+          const a=d>0?w:-w;
+          if(from[i+a]===-2||from[j-a]===-2)continue;
+        }
+        const u=x(j),v=z(j);
+        if(plan.edge(u,v)>-1||plan.bank(u,v)<.68){from[j]=-2;continue;}
+        from[j]=i;queue[end++]=j;
+      }
+    }
+    const path=[];
+    let lastDir=0;
+    for(let i=best;i!==start;i=from[i]){
+      const d=i-from[i];
+      if(d!==lastDir)path.push(i);
+      lastDir=d;
+    }
+    return path;
+  }
+  return (walker,dt,p,paused,home)=>{
+    const pos=plan[walker.key],goal=plan.help?.[walker.key];
+    const u=goal?goal[0]:home.pos[0]+1.25,v=goal?goal[1]:home.pos[1]+2.1;
+    if(walker.u!==u||walker.v!==v||walker.count!==blocks.length){
+      walker.u=u;walker.v=v;walker.count=blocks.length;
+      walker.path=route(pos,[u,v]);walker.wait=0;
+    }
+    const path=walker.path;
+    if(!path.length||paused||!dt)return 0;
+    const i=path.at(-1),dx=x(i)-pos[0],dz=z(i)-pos[1],left=Math.hypot(dx,dz);
+    const step=Math.min(left,2.7*dt);
+    if(left<.001){path.pop();return 0;}
+    const nx=pos[0]+dx/left*step,nz=pos[1]+dz/left*step;
+    const gap=Math.hypot(nx-p.x,nz-p.z);
+    if(gap<.92&&gap<Math.hypot(pos[0]-p.x,pos[1]-p.z)){
+      // Give Pip time to walk by before choosing a way around a standing player.
+      walker.wait+=dt;
+      if(walker.wait>.6&&Math.hypot(u-p.x,v-p.z)>1.4){
+        const detour=route(pos,[u,v],p);
+        if(detour.length)walker.path=detour;
+        walker.wait=0;
+      }
+      return 0;
+    }
+    walker.wait=0;
+    pos[0]=nx;pos[1]=nz;
+    walker.g.rotation.y=Math.atan2(dx,dz);
+    if(step===left)path.pop();
+    return step;
+  };
+}
+
 function landingPeople(plan,place,blocks){
   const people={host:place(plan.mayor||morningActor('diver'),plan.host,.45)};
   const walkers=['west','east'].map((key,i)=>{
     const g=people[key]=place(plan.neighbours?.[key]||morningActor(i?'fisher':'knitter'),plan[key],.34);
     return {key,g,block:blocks[blocks.length-1],phase:i*3};
   });
+  const follow=plan.days&&landingRoutes(plan,blocks,walkers);
   plan.walk=(dt,p,paused)=>{
     for(const walker of walkers){
       const {key,g,block}=walker,pos=plan[key],base=plan.centres[key];
       const home=plan.homes.find(h=>h.owner===key);
       const stroll=!home&&!paused&&Math.hypot(pos[0]-p.x,pos[1]-p.z)>2.35;
-      if(home&&plan.help?.[key]){
+      let walked=null;
+      if(home&&plan.days){
+        walked=follow(walker,dt,p,paused,home);
+        walker.walking=walked>0;
+      }else if(home&&plan.help?.[key]){
         const dest=plan.help[key];
         for(let i=0;i<2;i++)pos[i]=dest[i]+.23*Math.sin(walker.phase+i*1.6);
         if(!paused)walker.phase+=dt*.85;
@@ -202,10 +304,11 @@ function landingPeople(plan,place,blocks){
       const travel=Math.hypot(pos[0]-g.position.x,pos[1]-g.position.z);
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
       g.position.y=.57;
-      g.step?.(stroll||plan.help?.[key]&&!paused?travel:null,dt);
+      g.step?.(walked!==null?walked||null:stroll||plan.help?.[key]&&!paused?travel:null,dt);
 
     }
   };
+  plan.walking=key=>!!walkers.find(w=>w.key===key)?.walking;
   return people;
 }
 
