@@ -52,6 +52,29 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     oval(0,.19,0,.24,.21,.17,'#945637','stone');
     for(let j=0;j<16;j++)oval(.01*j*Math.cos(j*.55),.19+.01*j*Math.sin(j*.55),.147,.038,.038,.036,'#ffe7b0','stone');
   });
+  // Day 2 onwards: two pulled weed bundles by the village route and one
+  // discarded tin toward the shore. Optional tidying, so no story progress.
+  const weeds=make((add,oval,limb)=>{
+    oval(0,.05,0,.2,.07,.16,'#6a4528','soil');
+    for(let j=0;j<7;j++){
+      const a=j*.9,h=.12+.05*(j%3);
+      limb(v(0,.07,0),v(.27*Math.cos(a),h,.22*Math.sin(a)),.026,.012,j%2?'#9ad24a':'#c3e45a','leaf');
+      oval(.3*Math.cos(a),h+.02,.25*Math.sin(a),.1,.032,.05,j%2?'#7cbe42':'#a6d84f','leaf');
+    }
+    for(const [x,z] of [[.1,.08],[-.13,-.05]]){
+      limb(v(x,.07,z),v(x,.3,z),.012,.01,'#6f9f3a','leaf');
+      oval(x,.33,z,.06,.045,.06,'#ffd343','petal');
+    }
+  });
+  const tin=make((add,oval)=>{
+    add(cyl(.105,.105,.24,14).rotateZ(Math.PI/2).translate(0,.11,0),'#35b8c9','metal');
+    add(cyl(.114,.114,.07,14).rotateZ(Math.PI/2).translate(-.04,.11,0),'#ff6f61','cloth');
+    add(cyl(.114,.114,.04,14).rotateZ(Math.PI/2).translate(.05,.11,0),'#ffd647','cloth');
+    for(const x of [-.125,.125])add(new T.TorusGeometry(.105,.016,6,14).rotateY(Math.PI/2).translate(x,.11,0),'#d9dfe2','metal');
+  });
+  const scraps=[{name:'weeds',at:[-1.9,12.6]},{name:'weeds',at:[2.2,21.2]},{name:'tin',at:[8.2,22.8]}];
+  const scrapOn=typeof location!=='undefined'&&new URLSearchParams(location.search).get('basket')!=='previous';
+  let savedScraps=null;
   const pits=[],bugs=[];
   const hollow=make(add=>{
     add(cyl(.397,.36,.025,24).translate(0,.027,0),'#513322','soil');
@@ -190,6 +213,29 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     return [x,z];
   }
+  // Same search as spot(), but also clear of branches, stones, tent lots and the hearth.
+  function tidy(x,z){
+    const clear=(u,w)=>free(u,w)&&plan.bank(u,w)>1&&plan.edge(u,w)<-5&&Math.hypot(u-centre[0],w-centre[1])>3&&
+      drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.6)&&(plan.sites||[]).every(([a,b])=>Math.hypot(u-a,w-b)>2.6);
+    for(let i=0;i<260;i++){
+      const u=x+.46*Math.sqrt(i)*Math.cos(i*2.4),w=z+.46*Math.sqrt(i)*Math.sin(i*2.4);
+      if(clear(u,w))return [u,w];
+    }
+    return [x,z];
+  }
+  // Day 2 onwards. Safe to repeat: slots already out are left alone.
+  function litter(){
+    if(!scrapOn||wallet.day<2)return;
+    scraps.forEach((s,i)=>{
+      if(sites.some(n=>n.kind==='scrap'&&n.slot===i))return;
+      const was=savedScraps?.[i],pos=was?.pos?was.pos.slice():tidy(...s.at);
+      const n=add('scrap',pos,(s.name==='tin'?tin:weeds).clone());
+      n.slot=i;n.variant=s.name;n.size=1.25;n.done=!!was?.done;
+      if(n.done)return;
+      n.prop=place(n.model,pos);n.model.scale.setScalar(1.25);
+      plan.mow(...pos,.95);
+    });
+  }
   const alive=t=>m.trees.includes(t)&&!t.cut;
   function hang(n){
     // Fruit always returns to the same branch it fell from.
@@ -261,6 +307,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       n.tree=tree;n.prop=place(band.clone(),n.pos);
       plan.mow(...n.pos,1.57);
     });
+    litter();
     if(job.kind==='fire')state.clock=.5*DAY;
     dinner=job.kind==='dinner'||!!job.feast;
     const seat=s=>[centre[0]+1.56*s,centre[1]-.48];
@@ -332,7 +379,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   }
   function begin(n){
     const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:morningPrevious?1.35:1.55,fill:1.2,sow:1,grow:1.42,bug:morningPrevious?.78:1.19};
-    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
+    const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell','scrap'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       b.from=n.shadow.position.clone();n.casting=true;
@@ -389,7 +436,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         morningEat(PIP2.refs,arm,b.meal,u);
       }else if(morningKeys[k]){
         morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],u);
-      }else if(k==='apple'||k==='shell'){
+      }else if(k==='apple'||k==='shell'||k==='scrap'){
         b.gather='hand';b.contact=.6;
         strideGather(PIP2.refs,b,morningPickupPhase(u),arm,null);
       }else{
@@ -465,7 +512,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         if(morningPrevious)b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
       }
     }
-    const collected=!morningPrevious&&(k==='apple'||k==='shell')&&u>=.45;
+    const collected=!morningPrevious&&(k==='apple'||k==='shell'||k==='scrap')&&u>=.45;
     if(!collected&&(u<1||(k==='fish'&&!b.caught)))return false;
     if(k==='fire'){
       given.wood=b.was.wood+b.put.wood;given.stone=b.was.stone+b.put.stone;
@@ -503,7 +550,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(['fish','fossil','bug','shell'].includes(k)){
       wallet.found??={};wallet.found[k]=(wallet.found[k]||0)+1;
     }
-    if(['apple','fish','fossil','bug','shell'].includes(k))bag[k]=(bag[k]||0)+1;
+    if(['apple','fish','fossil','bug','shell','scrap'].includes(k))bag[k]=(bag[k]||0)+1;
     finish(n);
     brookSound('basket');return true;
   }
@@ -515,7 +562,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     else if(n.kind==='seed')drop(n);
     else if(n.prop&&n.kind!=='fish')scene.remove(n.prop);
     if(n.kind==='fire'||n.kind==='dinner')drop(n);
-    tale.event(n.kind);
+    if(n.kind!=='scrap')tale.event(n.kind);
     if(['tree','seed'].includes(n.kind))start(tale.stage());
   }
   function fell(tree,pos){
@@ -534,6 +581,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       if(n.kind==='bug'){n.done=false;n.model.visible=true;}
       else if(n.kind==='fish')n.rest=0;
       else if(n.kind==='shell'){n.done=false;n.prop.visible=true;}
+      else if(n.kind==='scrap')drop(n);
       else if(n.tree&&n.kind==='apple'&&n.done)hang(n);
       else if(n.done)drop(n);
     }
@@ -552,6 +600,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         holes.splice(i,1);
       }
     }
+    litter();
     state.clock=.26*DAY;light.intensity=0;flame.visible=false;
   }
   // Everything the player changed outdoors. Call start(stage) first, then
@@ -563,6 +612,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       fossils:list('fossil').map(n=>({pos:n.pos.slice(),done:!!n.done})),
       rocks:list('rock').map(n=>({pos:n.pos.slice(),done:!!n.done})),
       marked:list('tree').filter(n=>!n.done).map(n=>n.pos.slice()),
+      scraps:scraps.map((s,i)=>{const n=sites.find(o=>o.kind==='scrap'&&o.slot===i);return n&&{pos:n.pos.slice(),done:!!n.done};}),
       pits:pits.map(o=>({pos:o.pos.slice(),planted:!!o.planted,wet:!!o.wet})),
       trees:growing.map(t=>({pos:[t.x,t.z],shoot:!!t.shoot}))};
   }
@@ -574,7 +624,8 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     round=data.round||0;
     sites.filter(n=>n.kind==='shell').forEach((n,i)=>{n.done=!!data.shells?.[i];n.prop.visible=!n.done;});
     bugs.forEach((n,i)=>{n.done=!!data.bugs?.[i];n.model.visible=!n.done;});
-    for(const n of sites.slice())if(['fossil','rock','tree','seed'].includes(n.kind)||n.tree)drop(n);
+    for(const n of sites.slice())if(['fossil','rock','tree','seed','scrap'].includes(n.kind)||n.tree)drop(n);
+    savedScraps=data.scraps||null;
     for(const {pos,planted,wet} of data.pits||[]){
       dig(pos);
       const pit=pits.at(-1);
@@ -612,10 +663,16 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       n.tree=tree;n.prop=place(band.clone(),n.pos);
     }
     start(tale.stage());
+    savedScraps=null;
   }
   // A new tent can land on fallen fruit, or take an apple tree away.
   function settle(contains,[x,z]){
     for(const n of sites.slice()){
+      if(n.kind==='scrap'&&!n.done&&contains(...n.pos)){
+        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
+        n.prop.position.set(n.pos[0],at(...n.pos),n.pos[1]);
+        continue;
+      }
       if(!n.tree||n.kind==='tree')continue;
       if(n.kind==='shake'&&!alive(n.tree))drop(n);
       else if(n.kind==='apple'&&!n.done&&contains(...n.pos)){
@@ -650,7 +707,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       if(n.kind==='shake')n.prop.visible=!n.done&&n.tree.g.visible&&!n.tree.cut;
     }
   }
-  return {openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
+  return {wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
     exportState,restoreState,get dinner(){return dinner;}};
 }
 
