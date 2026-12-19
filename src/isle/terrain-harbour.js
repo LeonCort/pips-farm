@@ -64,9 +64,9 @@ function harbourFoliage(source,pine){
 
 // Round, tapering bole and five buttress roots. Each fork carries a skirt
 // of foliage, with two offset tiers above it. Still two draws per tree.
-function harbourLinden(seed){
+function harbourLinden(seed,fair){
   const g=new T.Group(),wood=[],leaves=[],folds={light:[],pivots:[],axes:[]},phase=hash(seed,4)*6.283;
-  const spread=.56+.18*hash(seed,32),rise=.92+.18*hash(seed,33);
+  const spread=(fair?.69:.56)+.18*hash(seed,32),rise=(fair?.84:.92)+.18*hash(seed,33);
   const trunk=new T.CylinderGeometry(1,1,1,20,9,true),p=trunk.attributes.position;
   for(let i=0;i<p.count;i++){
     const t=p.getY(i)+.5,a=Math.atan2(p.getZ(i),p.getX(i));
@@ -87,6 +87,10 @@ function harbourLinden(seed){
     layeredCrown(leaves,.62*spread*Math.cos(a),2+.55*rise+.16*hash(seed,i),.62*spread*Math.sin(a),.68,seed+i+5,.9,folds);
   }
   layeredCrown(leaves,.21*Math.cos(phase),2+1.09*rise,.21*Math.sin(phase),.59,seed+8,.88,folds);
+  if(fair)for(let k=0;k<5;k++){
+    const a=phase+1.257*k;
+    wood.push(fac(new T.CylinderGeometry(.087,.15,.45,6).rotateZ(.97).translate(.38,.112,0).rotateY(a),'#a86633'));
+  }
   part(islandUV(prJoin(wood)),g).material=islandMaterial('wood');
   const base=['#81b64a','#70ac50','#8ebc50','#67a955'][seed%4],y0=1.36,y1=3.56;
   const crown=part(fac(mergeGeos(leaves),(x,y,z,k)=>leafY(base,y,y0,y1,k)),g);
@@ -190,8 +194,9 @@ function harbourTerrain(world){
     function tree(x,z,seed,pine=false){
       const id=pine?100+seed%3:seed%8;
       if(!models.has(id)){
-        const model=pine?propTree('pine',510+id,2):harbourLinden(380+id);
+        const model=pine?propTree('pine',510+id,2):harbourLinden(380+id,plan.festival);
         model.children[1].material=pine?pineMat:lindenMat;
+        if(plan.festival&&!pine)model.children[1].userData.keep=1;
         models.set(id,model);
       }
       const g=models.get(id).clone(),size=.91+.21*hash(seed,81);
@@ -243,7 +248,7 @@ function harbourTerrain(world){
     // Reuse the shoreline blooms and clear them with the same camp footprint.
     const open=(x,z)=>(!ridge||!ridge.blocked(x,z)&&Math.abs(x)>1.05&&Math.abs(x+5)>1.05||z> -2)&&bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
       !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&(!plan.mill||Math.hypot(x-plan.mill.x,z-plan.mill.z)>2);
-    const patches=plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
+    const patches=plan.festival?[[2.1,11.3],[-2.8,11.2],[1,12.3],[6.8,7.3],[-6.8,7.3]]:plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
     for(let i=0;i<220;i++){
       const x=plan.landing?hash(i,432)*68-34:hash(i,432)*39-22,z=hash(i,533)*53-26;
       if(open(x,z)&&!patches.some(([u,v])=>Math.hypot(x-u,z-v)<2.6))patches.push([x,z]);
@@ -259,7 +264,35 @@ function harbourTerrain(world){
       }
     });
     beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
-    plan.plantSeason=s=>{for(const bed of beds)bed.visible=s!=='winter';};
+    const blooms={summer:flowers.geometry};
+    plan.plantSeason=s=>{
+      for(const bed of beds)bed.visible=s!=='winter';
+      if(!plan.festival)return;
+      if(s!=='winter'){
+        if(!blooms[s])blooms[s]=woodlandPlant('flower',true,s);
+        flowers.geometry=blooms[s];
+      }
+      plan.setFair?.(s);plan.pave?.(s);
+      lindenMat.color.setScalar(1);
+      const palette={
+        spring:['#ffa0af','#94ca58','#ffbbcc','#77b94c'],
+        summer:['#6cad39','#479644','#8dbd37','#319252'],
+        autumn:['#ed652b','#f7a425','#d63724','#ff8832'],
+        winter:['#73a8a2','#558d81','#6f9298','#7ba295']
+      }[s];
+      for(const [id,tree] of models)if(id<8){
+        const crown=tree.children[1],fold=crown.geometry.attributes.leafFold;
+        const {position,color}=crown.geometry.attributes;
+        const base=new T.Color(palette[id%4]),tip=new T.Color(s==='winter'?'#f0fcff':s==='autumn'?'#ffd548':s==='spring'&&id%2===0?'#fff5ed':'#cff86a');
+        const c=new T.Color();
+        for(let i=0;i<position.count;i++){
+          const h=clamp((position.getY(i)-1.34)/2.25,0,1),t=fold.getY(i);
+          c.copy(base).lerp(tip,s==='winter'?smooth(.18,.84,h+t*.23):.26*h*h+(t>.84?.34:0)).multiplyScalar(.69+.32*h+.09*t);
+          color.setXYZ(i,c.r,c.g,c.b);
+        }
+        color.needsUpdate=true;
+      }
+    };
     const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
     for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){

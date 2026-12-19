@@ -87,6 +87,17 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   let savedScraps=null;
   const pits=[],bugs=[];
   const hollow=make(add=>{
+    if(plan.festival){
+      // A low lip with a shadowed inner bevel. Keep the centre open to seeds.
+      add(cyl(.35,.34,.018,12).translate(0,.022,0),'#341f25','soil');
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6,h=.025+.068*hash(j,941);
+        add(box(.211,h,.1+.063*hash(j,321)).rotateZ(.23*Math.cos(j*2.7)).translate(0,h*.5+.022,.392).rotateY(a),j%3?'#a96737':'#ce8446','soil');
+        add(box(.18,.058,.056).rotateX(.52).translate(0,.048,.322).rotateY(a),'#562c23','soil');
+        if(j%3)add(box(.068,.056,.073).translate(.06,.029,.49+.085*hash(j,49)).rotateY(a),'#ad6a3b','soil');
+      }
+      return;
+    }
     add(cyl(.397,.36,.025,24).translate(0,.027,0),'#513322','soil');
     add(new T.TorusGeometry(.396,.062,7,28).rotateX(1.57).translate(0,.042,0),'#a76b3d','soil');
   });
@@ -138,7 +149,23 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const clear=(u,w)=>Math.hypot(u-x,w-z)<.48;
     pits.push({pos,model:place(hollow.clone(),pos),restore:[plan.clearSite(x,z,clear),m.clearTurf?.(clear),plan.clearPlants(clear)]});
   }
-  const tools=morningToolKit(make,v,!!plan.ridge);
+  const crumbs=plan.festival&&!reduced?make(add=>{
+    for(let i=0;i<9;i++){
+      const r=.045+.051*hash(i,8);
+      add(box(r,r,r).rotateZ(i).translate(0,hash(i,23)*.23,.16+.28*hash(i,46)).rotateY(2.4*i),i%2?'#9e552d':'#edaa57','soil');
+    }
+  }):null;
+  if(crumbs){scene.add(crumbs);crumbs.visible=false;}
+  // The float and hoop supply the contact point. Keep the centre clear so
+  // a child can see what has landed, including in the top-down fishing view.
+  const spray=plan.festival&&!reduced?make(add=>{
+    for(let i=0;i<12;i++){
+      const r=i%2?.039:.062;
+      add(box(r,r*2,r).rotateZ(i).translate(0,.1+.26*hash(i,79),.29+.24*hash(i,27)).rotateY(i*2.4),i%3?'#fbffff':'#8de6ed','glaze');
+    }
+  }):null;
+  if(spray){scene.add(spray);spray.visible=false;}
+  const tools=morningToolKit(make,v,!!plan.ridge,plan.festival);
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
   // Friends demonstrate the current activity but never change Pip's stock.
@@ -257,7 +284,9 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     // Fruit always returns to the same branch it fell from.
     const {x,z}=n.tree;
     n.kind='shake';n.model=n.tree.g;n.pos=[x,z];n.size=n.model.scale.x;n.done=false;
-    n.prop.position.set(x,at(x,z)+1.63,z+1.28);
+    n.reach=plan.festival?1.54*n.size:1.28;
+    n.prop.visible=true;
+    n.prop.position.set(x,at(x,z)+(plan.festival?1.39*n.size:1.63),z+n.reach);
   }
   function setup(){
     ready=true;
@@ -437,6 +466,15 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   }
   function pose(b,u){
     const n=b.n,k=n.kind,model=n.model;
+    if(crumbs&&(k==='dig'||k==='fossil'||k==='fill')){
+      const f=clamp((u-.48)/.39,0,1);
+      crumbs.visible=f>0&&f<1;
+      if(crumbs.visible){
+        const [x,z]=n.pos;
+        crumbs.position.set(x,at(x,z)+1.88*f*(1-f),z);
+        crumbs.scale.setScalar((.54+f)*(1-smooth(.71,1,f)));
+      }
+    }
     const strike=k==='tree'||k==='rock';
     const contact=k==='rock'?.745:.59,stroke=k==='tree'&&u>=.41?1:0,phase=k==='rock'?u:u/.41-stroke;
     if(!reduced&&PIP2.refs?.active&&arm){
@@ -489,6 +527,15 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       }
       line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
     }
+    if(spray&&(k==='fish'||k==='bug')){
+      const fishing=k==='fish',f=clamp((u-(fishing?.73:.51))/.26,0,1);
+      spray.visible=f>0&&f<1;
+      if(spray.visible){
+        spray.position.copy(fishing?n.water:model.position);
+        spray.position.y+=f*(1-f)*(fishing?1.86:.55);
+        spray.scale.setScalar((fishing?1.48:1)*(.69+f)*(1-smooth(.6,1,f)));
+      }
+    }
     if(k==='fire'){
       const step=b.put.count*Math.min(1,u*1.18),full=b.was.wood+b.put.wood>=5&&b.was.stone+b.put.stone>=2;
       const rocks=Math.min(b.put.stone,Math.floor(step+.01)),sticks=Math.max(0,Math.floor(step+.01)-b.put.stone);
@@ -518,8 +565,9 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(k==='shake'){
       if(!reduced)model.rotation.z=.11*Math.sin(22*u)*(1-smooth(.54,.91,u));
       const t=smooth(.41,.89,u);
-      n.prop.position.y=at(...n.pos)+1.49-1.46*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
-      n.prop.position.z=n.pos[1]+1.28+.17*t;
+      const start=plan.festival?1.39*n.size:1.49;
+      n.prop.position.y=at(...n.pos)+start+(.03-start)*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
+      n.prop.position.z=n.pos[1]+n.reach+(1.45-n.reach)*t;
     }
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
@@ -734,25 +782,42 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
   const [x,z]=plan.host;
   const centre=[plan.booth.position.x,plan.booth.position.z];
   scene.remove(plan.booth);
-  m.buildings.add(place(campHall(craft),centre));
+  const hall=place(campHall(craft),centre);m.buildings.add(hall);
   people.host.visible=false;
   const i=blocks.findIndex(b=>b[0]===x&&b[1]===z&&b[2]===.45);
   if(i>=0)blocks.splice(i,1);
   plan.office=true;
+  if(plan.festival)fairStage(plan,craft,hall);
   plan.host=[centre[0],centre[1]+2.06];
-  place(campPost(craft),[centre[0]-1.85,centre[1]+1.89]);
+  plan.post=[centre[0]-(plan.festival?1.38:1.85),centre[1]+1.89];
+  place(campPost(craft),plan.post);
 }
 
 // The rehearsal room uses exactly the same grips and geometry as the island.
-function morningToolKit(make,v,detail=false){
+function morningToolKit(make,v,detail=false,fair=false){
+  function fieldTool(key){
+    if(!fair)return TOOL[key];
+    const g=TOOL[key].clone();
+    g.add(make((add,oval)=>{
+      grip(add,-.456);
+      add(cyl(.046,.052,.095,9).translate(0,-.806,0),'#176766','metal');
+      if(key==='shovel'){
+        oval(0,-.943,0,.052,.129,.125,'#438e99','metal');
+        oval(0,-1.02,0,.043,.063,.098,'#f5e1ab','brass');
+      }
+    }));
+    return g;
+  }
   function grip(add,y){
     if(!detail)return;
+    if(fair)for(let i=-1;i<=1;i++)add(cyl(.056,.057,.024,9).rotateZ(.18).translate(0,y+i*.069,0),'#ea6536','cloth');
     add(cyl(.052,.055,.26,9).translate(0,y,0),'#206866','leather');
     for(const dy of [-.13,.13])add(cyl(.058,.058,.032,10).translate(0,y+dy,0),'#ffbd50','brass');
   }
   return {
     net:make((add,oval,limb)=>{
       grip(add,-.34);
+      if(fair)for(let i=0;i<8;i++)add(box(.085,.084,.085).translate(0,.319,0).rotateZ(i*.785).translate(0,.97,0),i%2?'#ffcd53':'#318386','cloth');
       limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
       add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
       for(let j=-2;j<=2;j++){
@@ -761,7 +826,7 @@ function morningToolKit(make,v,detail=false){
         limb(v(-h,.97+a,0),v(h,.97+a,0),.009,.009,'#fff4cd','cloth');
       }
     }),
-    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
+    axe:fieldTool('axe'),pick:fieldTool('pick'),shovel:fieldTool('shovel'),
     can:make((add,oval,limb)=>{
       if(detail){
         add(cyl(.156,.156,.036,16).translate(0,-.124,0),'#ffb644','brass');
@@ -774,6 +839,15 @@ function morningToolKit(make,v,detail=false){
     }),
     rod:make((add,oval,limb)=>{
       grip(add,-.37);
+      if(fair){
+        for(let i=0;i<3;i++){
+          const y=.18+.39*i;
+          add(cyl(.043-i*.006,.046-i*.006,.174,9).translate(0,y,0),'#116a75','glaze');
+          add(cyl(.048-i*.006,.048-i*.006,.037,9).translate(0,y+.061,0),'#ffce54','brass');
+        }
+        for(let i=0;i<3;i++)add(new T.TorusGeometry(.041,.011,4,8).rotateX(1.57).translate(0,.29+i*.39,.057),'#ffbd50','brass');
+        add(cyl(.092,.092,.04,10).rotateX(1.57).translate(0,-.15,-.06),'#177978','metal');
+      }
       if(detail){
         for(let i=0;i<3;i++)add(cyl(.038-i*.006,.038-i*.006,.044,9).translate(0,.29+i*.39,0),'#bf4027','cloth');
         add(new T.TorusGeometry(.081,.019,6,14).translate(0,-.15,.048),'#225a60','metal');

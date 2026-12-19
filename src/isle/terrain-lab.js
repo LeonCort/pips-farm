@@ -488,6 +488,18 @@ function terrainScene(meadow) {
     new URLSearchParams(location.search).get('surfaces')!=='previous';
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
+  if(meadow.world?.yard?.study?.festival){
+    // Use the swept snow channel only on terrain. Comparison finishes can
+    // be shared with props, so keep the define local to this mesh.
+    // The old finish normally shares MAT, including its rain response.
+    const previous=!islandCoats&&MAT.clone();
+    if(previous)meadow.wetGround=previous;
+    ground.material=ground.material.map(source=>{
+      const mat=islandCoats?source:previous;
+      mat.defines={...source.defines,PIPS_SWEPT_GROUND:1};
+      return mat;
+    });
+  }
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const paramsForTerrain=new URLSearchParams(location.search);
   if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
@@ -760,7 +772,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
   const accept=o=>targets.has(o);
   let snowReady=false;
   function snowMask(){
-    const {W,box,map,tex}=SNX;
+    const {W,box,map,tex}=SNX,plan=meadow.world?.yard?.study;
     box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
     for(let j=0;j<W;j++) for(let i=0;i<W;i++){
       const x=box.x+(i+.5)*box.z/W,z=box.y+(j+.5)*box.w/W;
@@ -771,12 +783,17 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       const river=meadow.bank(x,z)<.35 ? smooth(water-.04,water+.08,y) : 1;
       const coast=shore>-5 ? smooth(meadow.sea,meadow.sea+.28,y) : 1;
       const trail=.62+.38*smooth(.28,.92,meadow.distance(x,z));
+      // The market is swept each morning. Keep a soft rim of packed snow,
+      // but remove the deep drift under crates, boots and the timber stage.
+      const edge=plan?.festival?plan.plaza(x,z)+.022*Math.sin(x*3+z*2)+.016*Math.cos(z*5-x):2;
+      const drift=smooth(.98,1.1,edge);
       const k=4*(j*W+i);
       map[k]=Math.round(255*river*coast*trail);
+      map[k+2]=Math.round(map[k]*(.32+.68*smooth(.77,1.04,edge)));
       const bank=smooth(.16,.68,meadow.bank(x,z)),beach=1-smooth(-2.2,-1.3,shore);
       const shoulder=smooth(.38,1.18,meadow.distance(x,z));
       map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
-        Math.round(255*river*coast*beach*bank*(.23+.77*shoulder)) : 0;
+        Math.round(255*river*coast*beach*bank*drift*(.23+.77*shoulder)) : 0;
     }
     tex.needsUpdate=true;snowReady=true;
   }
@@ -805,6 +822,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     surfaceMoisture(dt,!inside,season==='winter',raining(),state.wx.k);
     const film=!inside && !gfxLow ? wet : 0;
     if(film!==islandFilm.value.x || islandFilm.value.y!==+!gfxLow) islandWeather(film,!gfxLow);
+    if(meadow.wetGround)meadow.wetGround.roughness=MAT.roughness;
     SNX.u.uSnow.value=+(season==='winter' && !inside);
     SNX.mesh.visible=season==='winter' && out;
     if(SNX.mesh.visible){

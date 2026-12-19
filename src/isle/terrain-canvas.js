@@ -34,6 +34,7 @@ function campTextiles(){
   }
   const floor=paint(gfxLow?512:1024,c=>{
     weave(c,true);
+    if(morningFestival())fairWeave(c,false);
     c.strokeStyle='#744b3955';c.lineWidth=7;c.strokeRect(26,26,972,972);
     c.setLineDash([8,5]);c.strokeStyle='#fff5dbb0';c.lineWidth=2;
     for(const i of [19,33])c.strokeRect(i,i,1024-i*2,1024-i*2);
@@ -106,6 +107,7 @@ function campTextiles(){
   });
   const tarp=paint(gfxLow?512:1024,c=>{
     weave(c);
+    if(morningFestival())fairWeave(c,true);
     for(const angle of [0,Math.PI/2]){
       c.save();c.translate(512,512);c.rotate(angle);
       for(const x of [-258,0,258]){
@@ -570,7 +572,7 @@ function campHall(craft){
     const peak=new T.Shape();peak.moveTo(-2.39,0);peak.lineTo(0,.94);peak.lineTo(2.39,0);
     add(new T.ShapeGeometry(peak).translate(0,1.94,1.39),'#317666','cloth');
     oval(0,2.29,1.55,.24,.24,.06,'#ffbf49','brass');
-    b(0,.014,1.4,1.33,.03,1.22,'#bb5d40','cloth');
+    b(0,.014,morningFestival()?1.17:1.4,1.33,.03,morningFestival()?.8:1.22,'#bb5d40','cloth');
   }));
   return g;
 }
