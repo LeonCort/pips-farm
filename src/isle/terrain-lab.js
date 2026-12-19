@@ -815,7 +815,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
 
 // Inspect a fixed time without ticking the campaign or its saves.
 // The cloud material shares the game's shader but has its own uniform values.
-function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
+function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film,clearGreeting){
   const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
   let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
@@ -852,6 +852,8 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
         scene.fog.far=Math.max(scene.fog.near+9,scene.fog.far*(1-.23*veil));
         light.intensity*=1-.14*rainAmt;
         fill.intensity*=1+.06*rainAmt;
+        // Open the near field in rain so the mayor remains readable.
+        if(clearGreeting)scene.fog.far+=7*rainAmt*(1-fogAmt)*(1-night);
         if(film){
           // Preserve the weather fronts and moonlight. Recover sky bounce on
           // faces after the two daylight contrast passes above.
@@ -953,8 +955,98 @@ function terrainBedView(mesh){
   };
 }
 
+// Keep the recorded route intact. Only step beside it on open ground.
+// On a bridge, by the water or against a wall use Pip’s original footprint.
+function terrainPupStep(m,q,next,p,dt,blocks){
+  const support=m.support;
+  const ground=support.layer(next)==='ground'&&support.layer(q)==='ground';
+  let room=ground ? .84*(1-smooth(.14,.69,Math.abs(p.x-next.x))):0;
+  // On the landing beach the same shelf supports both walkers. Tuck
+  // back in before deep water and keep clear of the river mouths.
+  const tide=m.world?.yard?.study?.landing && m.world.tide;
+  const bank=m.bank(next.x,next.z),edge=m.edge(next.x,next.z);
+  const wade=tide && edge> -4 && bank>2;
+  const dry=smooth(.9,2.4,Math.min(-edge-1.6,bank));
+  room*=wade?Math.max(dry,smooth(2,3.4,bank)*smooth(0,1.3,tide.shallows-tide.band(next.x,next.z))):dry;
+  // Leave enough distance to tuck in gradually before a trunk or tent.
+  for(let i=0;i<blocks.length && room>0;i++){
+    const b=blocks[i],dx=next.x-b[0],dz=next.z-b[1],r=b[2]+.16;
+    if(Math.abs(dx)>r+2||Math.abs(dz)>r+2)continue;
+    room=Math.min(room,Math.max(0,(Math.sqrt(dx*dx+dz*dz)-r)*.56));
+  }
+  // Check the strip back to the footprint, not just the pup's own
+  // slope. Two gentle lanes can diverge on opposite sides of a ledge.
+  // Circular props are already covered above, so avoid rescanning them.
+  if(room && (wade || m.field?.walkable)){
+    for(let i=1;i<=6;i++){
+      const side=i*.16,u=next.x-side,v=next.z;
+      const h=m.travel(next,u,v);
+      if(!Number.isFinite(h)||Math.abs(h-next.y)>.12||m.onDeck(u,v)){
+        room=Math.min(room,Math.max(0,side-.24));break;
+      }
+      if(side>=room+.12)break;
+    }
+  }
+  // Keep the entire step inside the speed budget. Stay level with the
+  // footprint along Z, and spend only the remaining distance moving sideways.
+  const limit=dt*5.2,dz=next.z-q.z,dx=next.x-q.x;
+  if(room && Math.abs(dz)>limit && dx>=0 && dx<=room){
+    // A catch-up frame can end partway to the next footprint. Preserve
+    // the same lateral position until there is room to turn.
+    const z=q.z+Math.sign(dz)*limit,y=support.step(q,q.x,z);
+    if(Number.isFinite(y)&&!m.onDeck(q.x,z)&&Math.abs(y-q.y)<=.24&&
+         (wade?tide.band(q.x,z)<=tide.shallows&&m.bank(q.x,z)>2:
+          m.edge(q.x,z)<=-1.6&&y>support.water(q.x,z)+.06)){
+      q.set(q.x,y,z);return -1;
+    }
+  }
+  if(room && Math.abs(dz)<=limit){
+    const lateral=Math.sqrt(limit*limit-dz*dz);
+    // At a wall, keep walking parallel to it instead of alternating
+    // between trying to move left and retreating toward the trail.
+    const preferred=clamp(dx-room,-lateral,lateral);
+    for(let i=0;i<3;i++){
+      const shift=i===0?preferred:i===1?0:clamp(dx,-lateral,lateral);
+      const offset=dx-shift;
+      if(offset<0||offset>room+.001||(i&&shift===preferred))continue;
+      const u=q.x+shift,v=next.z,h=support.step(q,u,v);
+      if(Number.isFinite(h)&&!m.onDeck(u,v)&&Math.abs(h-q.y)<=.24&&
+         (wade?tide.band(u,v)<=tide.shallows&&m.bank(u,v)>2:
+          m.edge(u,v)<=-1.6&&h>support.water(u,v)+.06)){
+        q.set(u,h,v);return Math.hypot(shift,dz);
+      }
+    }
+  }
+  // Retain unfinished footprints, including turns around a stump. A shortcut
+  // directly to a later trail point can leave the pup trapped against it.
+  const d=Math.hypot(dx,dz);
+  if(d<=limit){q.copy(next);return d;}
+  const u=q.x+dx*limit/d,v=q.z+dz*limit/d,h=support.step(q,u,v);
+  if(Number.isFinite(h))q.set(u,h,v);
+  else{
+    // At a projecting corner first tuck back toward Pip's previous
+    // X on this same row. This avoids walking into the face of the wall.
+    const x=q.x+clamp(dx,-limit,limit),y=support.step(q,x,q.z);
+    if(Math.abs(x-q.x)>1e-6&&Number.isFinite(y))q.set(x,y,q.z);
+    else{
+      // Probe progressively wider tangents for oblique corners.
+      for(let i=1;i<=3;i++){
+        const c=i===1 ? .866 : i===2 ? .5 : 0,s=i===1 ? .5 : i===2 ? .866 : 1;
+        for(let side=-1;side<=1;side+=2){
+          const a=q.x+(c*dx-side*s*dz)*limit/d;
+          const b=q.z+(c*dz+side*s*dx)*limit/d;
+          const height=support.step(q,a,b);
+          if(Number.isFinite(height)){q.set(a,height,b);return -1;}
+        }
+      }
+    }
+  }
+  return -1;
+}
+
 function terrainLab(asset) {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
+  const mobileLook=mobileIsland && params.get('mobileLight')!=='previous';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
   gfxLv=lv>=0?lv:2;
   gfxLow=gfxLv===0; fpsCap=60; p2LineMat.visible=!gfxLow;
@@ -1022,7 +1114,7 @@ function terrainLab(asset) {
   const sx=()=>river?east[river.side]:0, sz=()=>river?south[river.side]:1;
   let {at}=meadow.field;
   const p=pip.position, pup=dog.g, q=pup.position;
-  const pupStep=!stridePrevious && !reduced && dog.kind==='dog' ? pupStride(dog,p) : null;
+  const pupStep=!stridePrevious && !reduced && dog.kind==='dog' ? pupStride(dog,p,mobileLook) : null;
   scene.add(pip,pup); pup.visible=pip.visible=true;
   const goal=new T.Vector3(), focus=new T.Vector3(), dir=new T.Vector3();
   const shadows=[pip,pup].map((o,i)=>{
@@ -1093,8 +1185,12 @@ function terrainLab(asset) {
   let flight=-1, ready=false, landing=false;
   // Replay Pip's route a short distance behind. A straight line to Pip could
   // send the dog across a wall at a hairpin. Keep a reusable ring of steps.
-  const trail=canyon?Array.from({length:64},()=>new T.Vector3()):null;
-  let tail=0,count=0;
+  const trailSize=mobileLook?256:64;
+  const trail=canyon?Array.from({length:trailSize},()=>new T.Vector3()):null;
+  // Measure separation along the path. A single slow frame must not
+  // halve the desired lag and drain the queue on a high-refresh screen.
+  const trailMetres=mobileLook && pupStep?new Float64Array(trailSize):null;
+  let tail=0,count=0,metres=0;
   const tapSteps=[];
   function home() {
     tapSteps.length=0;
@@ -1176,7 +1272,7 @@ function terrainLab(asset) {
     });document.body.appendChild(nav);
   }
   if(islandStableSun)sunPath='lr';
-  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea,world?.yard?.study?.film):null;
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea,world?.yard?.study?.film,mobileLook && world?.yard?.study?.landing):null;
   if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
@@ -1548,8 +1644,9 @@ function terrainLab(asset) {
     drawWorld();
   }
   function drawDistrict(){return district.shadow.draw(drawWorld);}
+  const compactLight=mobileLook && !gfxLow;
   function drawWorld(){
-    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw);
+    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw,compactLight);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
@@ -1838,8 +1935,16 @@ function terrainLab(asset) {
       if(ready!==canLeap()) {
         ready=canLeap(); leap.style.display=ready?'grid':'none';
       }
-      if(moving && (!count || trail[(tail+count-1)%64].distanceTo(p)>.044 || landing)){
-        const record=trail[(tail+count)%64].copy(p);
+      // Sample at display cadence even when one 120 Hz step is under .044 m.
+      const beside=mobileLook && pupStep && discovery;
+      const spacing=beside?0:.044;
+      if(moving && count<trailSize && (!count || trail[(tail+count-1)%trailSize].distanceTo(p)>spacing || landing)){
+        const slot=(tail+count)%trailSize,record=trail[slot].copy(p);
+        if(beside){
+          const last=trail[(slot+trailSize-1)%trailSize];
+          metres=count?metres+Math.hypot(p.x-last.x,p.z-last.z):0;
+          trailMetres[slot]=metres;
+        }
         // Land alongside Pip without placing the two actors inside one another.
         if(landing || flight>.68) {
           record.z+=.88*smooth(.68,1.23,landing?1.23:flight);
@@ -1847,9 +1952,18 @@ function terrainLab(asset) {
         }
         count++;
       }
-      if(count && (count>=63 || gap>1.04 || (!(span && span.above(q)) && !(deckMap && deckMap.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
-        const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
-        q.copy(next);tail=(tail+1)%64; count--;
+      const lagging=beside && metres-trailMetres[tail]>.86;
+      if(count && (count>=trailSize-1 || lagging || gap>1.04 || (!(span && span.above(q)) && !(deckMap && deckMap.onDeck(q.x,q.z)) && !(valley && (valley.cave.onTop(q)||valley.above(q)||valley.radius(q.x,q.z)<1)) && q.y>(river?river.surface(q.x,q.z):at(q.x,q.z))+.001))){
+        let budget=dt*5.2;
+        do{
+          const next=trail[tail];pup.rotation.y=Math.atan2(next.x-q.x,next.z-q.z);
+          if(beside){
+            const used=terrainPupStep(discovery,q,next,p,budget/5.2,obstacles);
+            if(used<0)break;
+            budget-=used;
+          }else q.copy(next);
+          tail=(tail+1)%trailSize; count--;
+        }while(beside && count && metres-trailMetres[tail]>.86 && budget>1e-6);
       }
     } else if(gap>1.12) walkTo(pup,p.x,p.z,dt,Math.min(5,(gap-1)*11));
     if(!canyon) q.y=at(q.x,q.z);
