@@ -10,7 +10,8 @@ if(islandStableSun){
 // One render index per surface. Editable campaign triangles keep their live
 // attributes and height envelope. Fixed terrain can use tighter bounds and
 // indexed material groups. Neither path changes the raycast or simulation mesh.
-function islandTiles(source, fixed=false, yOffset=0) {
+function islandTiles(source, fixed=false, yOffset=0, split=false) {
+  split=split && source.groups.length>0;
   const pos=source.attributes.position, ids=source.index && source.index.array;
   const count=ids ? ids.length : pos.count, size=fixed?6:10;
   const groups=source.groups.length ? source.groups : [{start:0,count,materialIndex:0}];
@@ -45,17 +46,34 @@ function islandTiles(source, fixed=false, yOffset=0) {
     b.offsets=new Int32Array(groups.length).fill(-1);
     b.parts=b.parts.map(part=>new Index(part));
   }
-  return (frustum,shadow)=>{
-    const o=CURVE.u.origin.value;
-    let changed=false;
-    for(const b of tiles){
+  // Repack both passes together only when a required tile is missing.
+  // Reserve a little extra ground at each edge to absorb small camera turns.
+  const pad=split?new T.Box3():null;
+  function classify(b,frustum,shadow,o,margin){
       const {min:a,max:c}=b.box;
       // The farthest vertex bounds the drop. The nearest point bounds the crest.
       a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
       c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const visible=frustum.intersectsBox(b.box);
+      const visible=frustum.intersectsBox(margin?pad.copy(b.box).expandByScalar(margin):b.box);
       if(islandStableSun && shadow){a.y=b.bottom;c.y=b.top;}
-      const seen=visible || !!(shadow && shadow.intersectsBox(b.box));
+      const casts=shadow && shadow.intersectsBox(margin?pad.copy(b.box).expandByScalar(margin):b.box);
+      // Keep camera-only, shared and shadow-only tiles contiguous so each
+      // pass needs a single range per finish and shared triangles live once.
+      return split ? (visible?1:0)+(casts?2:0) : visible || !!casts;
+  }
+  return (frustum,shadow)=>{
+    const o=CURVE.u.origin.value;
+    let changed=false;
+    const margin=split && frustum.planes?.length ? .55 : 0;
+    if(margin){
+      let missing=false;
+      for(const b of tiles){
+        if(classify(b,frustum,shadow,o,0)&~b.seen){missing=true;break;}
+      }
+      if(!missing)return geo;
+    }
+    for(const b of tiles){
+      const seen=classify(b,frustum,shadow,o,margin);
       if(seen!==b.seen){b.seen=seen;changed=true;}
     }
     if(changed){
@@ -65,17 +83,28 @@ function islandTiles(source, fixed=false, yOffset=0) {
       if(index.updateRange.count>0){lo=index.updateRange.offset;hi=lo+index.updateRange.count;}
       for(let j=0;j<groups.length;j++){
         const start=n;
-        for(const b of tiles){
-          const part=b.parts[j];
-          if(!part)continue;
-          if(!b.seen){b.offsets[j]=-1;continue;}
-          if(b.offsets[j]!==n){
-            b.offsets[j]=n;index.array.set(part,n);
-            lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+        let firstShadow=start,endEye=start;
+        for(let band=split?1:0;band<=(split?3:0);band++){
+          const mask=band===2?3:band===3?2:band;
+          for(const b of tiles){
+            const part=b.parts[j];
+            if(!part)continue;
+            if(!b.seen){b.offsets[j]=-1;continue;}
+            if(split && b.seen!==mask)continue;
+            if(b.offsets[j]!==n){
+              b.offsets[j]=n;index.array.set(part,n);
+              lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+            }
+            n+=part.length;
           }
-          n+=part.length;
+          if(band===1)firstShadow=n;
+          if(band===2)endEye=n;
         }
-        if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
+        if(split){
+          const group=geo.groups[j];
+          group.eyeStart=start;group.eyeCount=endEye-start;
+          group.start=group.sunStart=firstShadow;group.count=group.sunCount=n-firstShadow;
+        }else if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
       }
       geo.setDrawRange(0,n);
       if(hi>lo){index.updateRange.offset=lo;index.updateRange.count=hi-lo;index.needsUpdate=true;}
@@ -103,7 +132,7 @@ function islandTilePass(meshes,draw,fixed=false){
         if(!fixed && (g.index || g.attributes.position.count<60000)) continue;
         if((!g.index || g.index.array instanceof Uint32Array) && !renderer.capabilities.isWebGL2 &&
            !renderer.extensions.has('OES_element_index_uint')) continue;
-        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y));
+        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y,!!mesh.userData.splitTerrain));
         mesh.geometry=tiles.get(g)(frustum,mesh.castShadow?shadow:null);
       }
       draw(dt,frustum);

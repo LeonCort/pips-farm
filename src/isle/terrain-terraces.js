@@ -174,7 +174,7 @@ function terrainTerraces(discovery=false,world=null){
         if(wall(x,z)|| (world && !field.walkable(x,z,.85)) || (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
-      scene.add(plants);
+      plants.userData.staticBed=true;scene.add(plants);
     }
     const flag=new T.Group();flag.position.set(5.25,at(5.25,-5.22),-5.22);
     const pole=new T.Mesh(new T.CylinderGeometry(.04,.068,2,8),islandTint('wood',{color:'#865536'}));

@@ -207,23 +207,26 @@ function harbourTerrain(world){
       tree(x,z,510+i,(x< -14||z< -23)&&i%3!==0);
     }
     const pose=new T.Object3D(),beds=[];
+    function setPlant(plants,i,matrix){
+      const bed=plants.plantSource;
+      if(bed){matrix.toArray(bed.array,i*16);bed.dirty=true;}
+      else {plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;}
+    }
     plan.clearPlants=contains=>{
       const saved=[];
       for(const plants of beds){
-        const matrix=new T.Matrix4();
-        for(let i=0;i<plants.count;i++){
-          plants.getMatrixAt(i,matrix);
+        const matrix=new T.Matrix4(),bed=plants.plantSource;
+        for(let i=0;i<(bed||plants).count;i++){
+          if(bed)matrix.fromArray(bed.array,i*16);
+          else plants.getMatrixAt(i,matrix);
           if(contains(matrix.elements[12],matrix.elements[14])){
             saved.push([plants,i,matrix.clone()]);
-            matrix.elements[13]=-2;plants.setMatrixAt(i,matrix);
+            matrix.elements[13]=-2;setPlant(plants,i,matrix);
           }
         }
-        plants.instanceMatrix.needsUpdate=true;
       }
       return ()=>{
-        for(const [plants,i,matrix] of saved){
-          plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;
-        }
+        for(const [plants,i,matrix] of saved)setPlant(plants,i,matrix);
       };
     };
     // Loose drifts, with room for single flowers along the outside edge.
@@ -245,7 +248,7 @@ function harbourTerrain(world){
         if(open(x,z))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
       }
     });
-    beds.push(flowers);scene.add(flowers);
+    beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
     plan.plantSeason=s=>{for(const bed of beds)bed.visible=s!=='winter';};
     const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
@@ -254,7 +257,7 @@ function harbourTerrain(world){
       if(!open(x,z)||patches.some(([u,v])=>Math.hypot(x-u,z-v)<1))continue;
       woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
     }
-    beds.push(plants);scene.add(plants);
+    beds.push(plants);plants.userData.staticBed=true;scene.add(plants);
     for(let i=0;i<950;i++){
       const x=hash(i,13)*42-24,z=hash(i,77)*62-31,d=bank(x,z);
       if(edge(x,z)>-2||d<-.26||d>.54||plan.bare(x,z))continue;
