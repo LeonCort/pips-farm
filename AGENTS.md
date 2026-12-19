@@ -167,6 +167,18 @@ pieces; `src/isle/wake.js` runs it (twigs/pebbles tutorial, camp, crude tools, f
 auto work there: a tool bar (hands/axe/hammer, keys 1-3, Q) and one contextual action (button or Space). It does not
 use the area grid, the main save or Codex's terrain test maps; keep the northwest lab map for engine work.
 
+For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
+
+Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the
+save-free First Morning rehearsal room. Replace `all` with a clip ID such as `rock` to loop it.
+Use `animations=receive&gift=net` to loop a handover and change the item in the selector.
+For real gameplay with the three tools ready, use
+`isle.html?terrain=northwest&brook=1&mill=1&opening=landing&start=home&practice=1&days=1&moves=1&nolog=1`.
+Replace `moves=1` with `interior=host&craft=net` or `interior=host&craft=rod` to play the workshop sequence.
+Run `node tests/morning-moves.js` for the riverbank, workshop and save isolation checks.
+Use `craft` for the workshop, `dinner` for the one-handed meal, `picnic` for the seated study, `cheer` for the preserved gesture, `sleep` for bedtime or `talk` for replies.
+Run `node tests/morning-studio.js` after building to exercise all 19 clips on touch screens.
+
 ## Double Pass and Triple Pass
 
 For substantial visual changes or when Leon requests a pass, follow the [review workflow](docs/DOUBLE-PASS.md).

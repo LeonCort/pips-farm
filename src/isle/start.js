@@ -5,6 +5,14 @@ function start(data) {
   if(WAKE) { state=fresh(); state.sound=false; wakeMode(); return; }
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
+    if(review.has('animations')&&campPortrait){
+      morningStudio(review).catch(error=>{
+        console.error(error);
+        const boot=$('boot');
+        if(boot)boot.textContent='Kunde inte ladda Pip. Ladda om sidan.';
+      });
+      return;
+    }
     if(review.has('lineup')){
       campLineup(review).catch(error=>{
         console.error(error);
