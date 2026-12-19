@@ -86,7 +86,14 @@ and device cost, then refines the candidate. Give both Claude and Neon the same
 updated captures and prior concerns. Include action poses when changing a rig.
 Resolve blockers and obtain explicit approval from both reviewers on the same build before the final suite.
 
-## After approval
+## 3. Fidelity Pass for substantial visual work
+
+After the first approval in either Double Pass or Triple Pass, run the
+[Fidelity Pass](FIDELITY-PASS.md). Preserve the approved candidate, test a stronger alternative
+and give every required reviewer the matched comparison. Resolve blockers and get explicit
+approval for the selected build. A review-only request ends with findings and recommendations.
+
+## 4. After final approval
 
 Run the applicable final suite in [AGENTS.md](../AGENTS.md) once on the approved build.
 Fix failures and rerun affected checks. If a fix or main update changes the visuals,

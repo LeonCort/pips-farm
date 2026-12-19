@@ -163,6 +163,12 @@ For substantial visual changes or when Leon requests a pass, follow the [review 
 - **Triple Pass** adds Claude as a second independent reviewer. Give Claude and Gemini the same brief,
   baseline and updated captures. Both must approve the same final build.
 
+**The [Fidelity Pass](docs/FIDELITY-PASS.md) is mandatory for substantial visual work in both workflows.**
+After initial approval, each participant identifies the strongest remaining opportunity. Astra preserves
+that build, implements a more ambitious alternative and compares both in play. Keep the stronger version
+and obtain explicit approval of that exact build from all required reviewers. Protect child readability,
+the Pips art style and iPad performance. For review-only requests, recommend improvements without editing.
+
 Iterate locally with focused checks. Get explicit approval from every required reviewer before
 the final suite. No push, deployment or PR until that review and the applicable final checks pass.
 
@@ -172,7 +178,8 @@ Make the final chat message easy to scan. Leon should be able to see the change 
 without digging through a report, finding a build folder or assembling a URL.
 
 1. **Summarize in plain language.** Say what changed, why it matters in play, what each reviewer
-   found and whether they approved. Mention fixes, remaining concerns, checks and untested devices or states.
+   found and whether they approved. For a Fidelity Pass, say what was tried, which version won and why.
+   Mention fixes, remaining concerns, checks and untested devices or states.
 2. **Show Before and After in chat.** Label each pair and add a sentence about what to look for.
    Use the actual baseline and approved game screenshots the reviewers inspected. Match the camera,
    viewport, graphics level, time, weather and game state except for the change being demonstrated.
