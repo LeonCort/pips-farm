@@ -50,7 +50,12 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await closed();
     await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(510,410,{steps:4});await page.mouse.up();
     await closed();
-    await hammer.tap();await page.locator('.tentStore').waitFor();await key('Escape');
+    await hammer.tap();
+    await tap('[data-recipe=rod]');
+    assert.equal(await page.locator('[data-recipe=make]').getAttribute('aria-label'),'Fråga borgmästaren');
+    await key('Escape');await tap('[data-recipe=net]');
+    assert(await page.locator('[data-recipe=make]').isDisabled());
+    await tap('[data-recipe=back]');await key('Escape');await closed();
     for(const label of ['Fynd på ön','Läs brev','Prata med borgmästaren']){
       await page.getByLabel(label,{exact:true}).tap();
       await page.locator('.tentRoom [role=dialog]').waitFor();
@@ -85,8 +90,8 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await page.locator('.checkout').waitFor();
     await tap('.checkout button:last-child');assert.equal(await money(),6);
     await key('Enter');await key('q');
-    assert.equal(await page.locator('.tentStore section button:disabled').count(),2);
-    await key('Enter');await tap('.sill [aria-label="Gå ut"]');
+    assert.equal(await page.locator('.recipeGrid button').count(),2);
+    await key('Escape');await tap('.sill [aria-label="Gå ut"]');
     for(const owner of ['west','east']){
       await page.evaluate(owner=>__farmTest.terrain.yard.morning.market.enter({owner,pos:[0,0]}),owner);
       await page.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.entry);

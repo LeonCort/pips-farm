@@ -667,3 +667,54 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 .tentRoom .pins button[data-edge=left]:after{right:100%;border-right:14px solid #157c73}
 .tentRoom .pins button[data-edge=right]:after{left:100%;border-left:14px solid #157c73}
 .tentRoom .pins button[data-edge=here]:after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);border:9px solid transparent;border-top:11px solid #fffdf0;filter:drop-shadow(0 2px 1px #58331f55);pointer-events:none}
+
+/* Workshop recipe cards, kept above Pip on the tent floor. */
+.tentRoom.seaside>div.recipeBook:first-child:not(:empty){
+  --tool:clamp(86px,min(31vw,21vh),166px);
+  box-sizing:border-box;top:5vh;width:min(94vw,560px);max-height:90vh;padding:20px;gap:16px;
+  border:5px solid #fff9db;border-radius:34px;background:#fff3ce;
+  grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;color:#573820;
+}
+.tentRoom.seaside>div.recipeBook.tentStore:first-child:not(:empty){
+  background:repeating-linear-gradient(2deg,#ffedaa14 0 3px,transparent 4px 14px),repeating-linear-gradient(#edb372,#f6c784 78px,#cb864f 79px,#e6a967 82px);
+}
+.recipeBook .recipeGrid{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.tentRoom .recipeBook button{display:flex;align-items:center;justify-content:center;margin:0;padding:4px;min-height:50px;background:#fffbee;box-shadow:0 4px #b87645}
+.tentRoom .recipeBook button.campSelected{outline:4px solid #087c71;outline-offset:1px}
+.tentRoom .recipeBook button svg{width:39px;height:auto}
+.tentRoom.seaside .recipeGrid button:enabled{flex-direction:column;gap:7px;padding:12px 0 8px;border:6px solid #fffbee;border-radius:18px;background:radial-gradient(#ffe8ac 13%,transparent 14%) 0 0/19px 19px,#fff4ce}
+.tentRoom .recipeGrid button>svg,.tentRoom .recipeArt>svg{width:var(--tool);height:auto;filter:drop-shadow(0 5px 2px #76351438)}
+.tentRoom .recipeBook .stamp{display:flex;align-items:center;justify-content:center;min-width:64%;border-radius:24px;padding:3px;background:#ffda69}
+.tentRoom .recipeBook .stamp svg{width:34px}
+.tentRoom .recipeBook .pack{background:#ffccb0;border:2px dashed #bb5236;padding:1px}
+.tentRoom .recipeBook .ok{background:#acf0c6}
+.tentRoom .recipeBook [data-recipe=close]{grid-column:span 2;justify-self:center;width:84px}
+.tentRoom .recipeArt{position:relative;text-align:center;padding:16px 0;background:radial-gradient(#ffecb7,#ffda87);border-radius:24px}
+.tentRoom .recipeArt span{position:absolute;bottom:4px;right:4px;background:#fffbee;border-radius:50%;padding:5px}
+.tentRoom .recipeArt span svg{width:34px;height:auto}
+.tentRoom .recipeList{display:grid;gap:10px}
+.tentRoom .recipeList div,.tentRoom .recipeSum{display:flex;align-items:center;justify-content:center;gap:5px;font:600 clamp(20px,4vw,28px) Fredoka,system-ui;background:#fffbee;border-radius:18px;padding:8px 2px}
+.tentRoom .recipeList svg{width:clamp(28px,6vw,46px);height:auto}
+.tentRoom .recipeList b{color:#087566}
+.tentRoom .recipeList .short b{color:#b53521}
+.tentRoom .recipeBook [data-recipe=make],.tentRoom .recipeBook [data-recipe=yes]{background:repeating-linear-gradient(-40deg,#86e4c4 0 11px,#9aefce 11px 22px)}
+.tentRoom .recipeBook [data-recipe=make]:disabled{background:#e2d6bc;box-shadow:0 4px #bfb299;opacity:1}
+.tentRoom .recipeSum{grid-column:span 2;padding:16px 0}
+.tentRoom .recipeSum svg{width:min(12vw,60px);height:auto}
+.tentRoom .recipeSum svg:last-child{width:min(20vw,105px)}
+@media(max-width:460px){
+  .tentRoom.seaside>div.recipeBook:first-child:not(:empty){padding:14px;gap:12px}
+  .tentRoom .recipePage .recipeArt,.tentRoom .recipePage .recipeList{grid-column:span 2}
+  .tentRoom .recipeList div{gap:12px}
+}
+.tentRoom.seaside .recipeGrid button:has(.pack,.talk){background:#e8dfc9}
+.tentRoom .recipeGrid button:has(.pack,.talk)>svg{filter:saturate(.45)}
+.tentRoom .recipeGrid .stamp.bench{background:#80e7bf;box-shadow:0 3px #389880}
+.tentRoom .recipeBook [data-recipe=make]:enabled svg{width:46px}
+.tentRoom .recipeBook [data-recipe=back]{width:62%;justify-self:center}
+.tentRoom .recipePage:has(.recipeAsk)::after{content:"";position:absolute;inset:0;background:radial-gradient(#fff9da61 1px,transparent 2px) 0 0/12px 12px,#59402575}
+.tentRoom .recipeAsk{position:absolute;z-index:1;left:50%;top:50%;transform:translate(-50%,-50%);width:min(90%,400px);display:grid;grid-template-columns:2fr 3fr;gap:12px;padding:12px 16px 18px;box-sizing:border-box;background:#fffbee;border-radius:38px;box-shadow:0 6px #dca873,0 12px 22px #44250f55}
+.tentRoom .recipeAsk .recipeSum{padding:0;gap:3px}
+.tentRoom .recipeAsk .recipeSum svg{width:min(10vw,50px)}
+.tentRoom .recipeAsk .recipeSum svg:last-child{width:min(18vw,82px)}
+.tentRoom .recipeAsk [data-recipe=cancel]{background:#ffe3cb}

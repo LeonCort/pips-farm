@@ -428,7 +428,10 @@ if(plan.days){
      }else{
        const wood=bag.wood;
        y.roomKey('q',true);assert(market.dialog?.move);
-       y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
+       // Inspect, cancel at the last step, then commit exactly once.
+       y.roomKey('e',true);y.roomKey('e',true);assert.equal(bag.wood,wood);
+       y.roomKey('escape',true);assert.equal(bag.wood,wood);
+       y.roomKey('e',true);y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
        const paid=bag.wood;
        assert.equal(paid,wood-(stage.tool==='rod'?2:1));
        wait(15);assert.equal(market.visit.phase,'craft');

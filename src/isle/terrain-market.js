@@ -225,7 +225,66 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
     dialog.ok=()=>selected.click();
     dialog.back=back.onclick;
   }
+  // Leon's workshop cards. Browsing is always safe, even with an empty bag.
+  const recipeBook=seaside&&new URLSearchParams(location.search).get('recipes')!=='previous';
+  function workshop(key,confirm=false,preferred){
+    const cards=Object.keys(recipes),buttons=[];
+    const state=k=>owned.has(k)?'ok':k==='rod'&&lesson()<2?'talk':
+      Object.entries(recipes[k]).every(([item,n])=>bag[item]>=n)?'bench':'pack';
+    const counts=k=>Object.entries(recipes[k]).map(([item,n])=>
+      (bag[item]||0)+' av '+n+' '+counted(item,n)).join(', ');
+    const status={ok:'Klar',talk:'Fråga borgmästaren',bench:'Tillverka',pack:'Samla mer'};
+    // Keep the recipe in place while the player checks the exact spend.
+    const under=confirm?Array.from(rack.children):[];
+    menu(key?names(key)+', '+counts(key)+', '+status[state(key)]:'Verkstaden');
+    rack.className='recipeBook '+(key?'recipePage':'tentStore');
+    function action(parent,id,html,label,fn,disabled=false){
+      const b=button(parent,html,fn,label);
+      b.dataset.recipe=id;b.disabled=disabled;
+      if(!disabled)buttons.push(b);
+      return b;
+    }
+    const back=()=>confirm?workshop(key):key?workshop(null,false,key):close();
+    if(!key){
+      const grid=strip('','recipeGrid');grid.removeAttribute('aria-hidden');
+      for(const k of cards){
+        const s=state(k);
+        const badge=s==='pack'?Object.entries(recipes[k]).filter(([item,n])=>!(bag[item]>=n)).map(([item])=>icon(item)).join('')+icon('no'):
+          s==='talk'?face('host')+icon('talk'):icon(s);
+        action(grid,k,icon(k)+'<span class="stamp '+s+'">'+badge+'</span>',names(k)+', '+status[s]+', '+counts(k),()=>workshop(k));
+      }
+      action(rack,'close',icon('no'),'Stäng',back);
+      preferred=preferred||cards.find(k=>stage()?.tool===k&&state(k)==='bench')||cards.find(k=>state(k)==='bench');
+    }else{
+      const s=state(key);
+      const cost=Object.entries(recipes[key]);
+      if(confirm){
+        for(const el of under){el.inert=true;el.setAttribute('aria-hidden','true');rack.appendChild(el);}
+        const bubble=strip('<div class="recipeSum">'+cost.map(([item,n])=>icon(item)+'<b>'+n+'</b>').join('')+icon('right')+icon(key)+'</div>','recipeAsk');
+        bubble.removeAttribute('aria-hidden');
+        action(bubble,'cancel',icon('no'),'Ångra',back);
+        action(bubble,'yes',icon('ok'),'Tillverka '+names(key),()=>craftTool(key));
+        preferred='yes';
+      }else{
+        strip(icon(key)+'<span>'+icon(key==='rod'?'fish':'bug')+'</span>','recipeArt');
+        const list=strip('','recipeList');
+        for(const [item,n] of cost){
+          const have=bag[item]||0;
+          list.innerHTML+='<div class="'+(have>=n?'met':'short')+'">'+icon(item)+'<b>'+have+'</b> / '+n+icon(have>=n?'ok':'no')+'</div>';
+        }
+        action(rack,'back',icon('left'),'Tillbaka',back);
+        action(rack,'make',s==='talk'?face('host')+icon('talk'):s==='pack'?icon('bench')+icon('lock'):icon(s),status[s],()=>workshop(key,true),s!=='bench');
+        preferred='make';
+      }
+    }
+    let index=Math.max(0,buttons.findIndex(b=>b.dataset.recipe===preferred));
+    const mark=()=>buttons.forEach((b,i)=>b.classList.toggle('campSelected',i===index));
+    buttons.forEach((b,i)=>{b.onfocus=()=>{index=i;mark();};});
+    dialog.move=d=>{index=(index+Math.sign(d)+buttons.length)%buttons.length;mark();};
+    dialog.ok=()=>buttons[index].click();dialog.back=back;mark();
+  }
   function store(mode){
+    if(mode==='craft'&&recipeBook)return workshop();
     const build=mode==='craft',home=mode==='home';
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
     rack.className='tentStore';
@@ -736,7 +795,7 @@ function islandMarket({awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,b
       pos.z=room.d+room.porch.exit-(room.porch.exit+1.16)*smooth(0,.68,u);moving=true;
       if(u>.68){
         visit.entry=false;
-        if(visit.demo&&!dialog)craftTool(visit.demo);
+        if(visit.demo&&!dialog){if(visit.demo==='book')store('craft');else craftTool(visit.demo);}
       }
     }else if(!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));

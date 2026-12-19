@@ -1345,8 +1345,8 @@ function morningGame(scene,m,blocks,control,bar){
   function frame(dt,wide,t,moving){
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');
-      if(interior==='host'&&['rod','net'].includes(demo)){
-        bag.wood=4;bag.stone=3;wallet.lesson=3;
+      if(interior==='host'&&['rod','net','book'].includes(demo)){
+        bag.wood=demo==='book'?2:4;bag.stone=demo==='book'?0:3;wallet.lesson=3;
         market.enter({owner:interior,pos:[p.x,p.z]});
         market.visit.demo=demo;
       }else if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
