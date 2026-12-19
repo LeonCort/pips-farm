@@ -21,6 +21,21 @@ function neighbourGLB(buffer,species){
     if(walk)motion.Walk.apply(phase,walk);
     motion.Talk.apply(speechTime/motion.Talk.duration%1,voice);
   }
+  // Layer a welcoming reach on the authored talk clip. Idle restores
+  // both joints every frame, including when a player skips the line.
+  if(mayor)actor.welcome=(u,side)=>{
+    const arm=side>0?'L':'R',lift=smooth(.08,.51,u)*(1-smooth(2.5,3.15,u));
+    const wave=Math.sin((u-.72)*8);
+    const upper=bones['Arm.'+arm].rotation,lower=bones['Forearm.'+arm].rotation;
+    // Open the elbow away from the muzzle even on a strong speech beat.
+    upper.x+=(-.76-upper.x)*lift;
+    upper.y*=1-lift;
+    upper.z+=(-side*.33-upper.z)*lift;
+    lower.x+=(-.52-.25*wave-lower.x)*lift;
+    lower.y*=1-lift;
+    lower.z+=(-side*.13-lower.z)*lift;
+    head.rotation.z+=side*.105*lift;
+  };
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
     if(actor.workProp)actor.workProp.visible=false;
     if(daisy)daisy.visible=true;

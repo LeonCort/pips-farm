@@ -26169,6 +26169,9 @@ function neighbourTent(craft,colour){
 }
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
+function landingFilm(){
+  return islandFinish.lighting&&terrainRefine&&new URLSearchParams(location.search).get('film')!=='previous';
+}
 function landingIsland(lineup=false,days=false){
   const spawn=[0,24],host=[0,7],west=[-14,2],east=[19,4];
   if(lineup)spawn.splice(0,2,-.48,7.3);
@@ -26194,7 +26197,7 @@ function landingIsland(lineup=false,days=false){
     stone.splice(5,1,[3,1]);stone.splice(7,1,[26,2]);
     for(const t of trees)if(t[1]<0&&bank(...t)<1.5)t[1]=0;
   }
-  const plan={days,landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
+  const plan={days,film:days&&!lineup&&landingFilm(),landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
@@ -26225,7 +26228,14 @@ function landingGrass(plan){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
-    data[4*(j*n+i)]=Math.round(235*smooth(-1.65,-.86,wave));
+    // A soft track through the meadow. Leave the red gameplay mask intact.
+    const k=4*(j*n+i);
+    data[k]=Math.round(235*smooth(-1.65,-.86,wave));
+    if(plan.film&&z>plan.host[1]&&z<plan.spawn[1]+1){
+      const u=(z-plan.host[1])/(plan.spawn[1]-plan.host[1]);
+      const offset=x-plan.host[0]-(plan.spawn[0]-plan.host[0])*u-.55*Math.sin(u*6);
+      data[k+1]=Math.round(178*(1-smooth(.6,2.4,Math.abs(offset))));
+    }
   }
   for(const [x,z] of [...plan.wood,...plan.stone]){
     // A lower tuft frames the tip of a branch or a stone. Keep the centre
@@ -26306,14 +26316,40 @@ function landingSquare(plan,place,craft,v,blocks,m){
       for(const b of [-1,1])limb(v(s*2,0,b*1.25),v(s*2,2.24,b*1.25),.075,.068);
       for(let j=0;j<9;j++){
         const color=j%2?'#fff0c4':'#339883';
-        add(box(.53,.105,1.82).rotateX(s*.48).translate((j-4)*.52,2.54,s*.78),color,'cloth');
-        add(box(.52,.27,.09).translate((j-4)*.52,2.03,s*1.55),color,'cloth');
+        // Match the cloth drop at stripe boundaries so daylight can't leak through.
+        const panel=box(.53,.105,1.82,1,1,plan.film?5:1).rotateX(s*.48).translate((j-4)*.52,2.54,s*.78);
+        const hem=box(.52,.27,.09,plan.film?4:1).translate((j-4)*.52,2.03,s*1.55);
+        if(plan.film)for(const g of [panel,hem]){
+          const a=g.attributes.position;
+          for(let i=0;i<a.count;i++){
+            const sag=.16*(1-(a.getX(i)/2.34)**2);
+            const fold=g===panel?.085*Math.sin(Math.PI*Math.min(1,Math.abs(a.getZ(i))/1.56)):
+              a.getY(i)<2.03?.09*Math.cos((a.getX(i)-(j-4)*.52)*Math.PI/.52):0;
+            a.setY(i,a.getY(i)-sag-fold);
+          }
+          g.computeVertexNormals();
+        }
+        add(panel,color,'cloth');add(hem,color,'cloth');
       }
     }
     add(box(4.1,2.1,.08).translate(0,1.04,-1.23),'#358775','cloth');
     add(box(3.9,.86,.72).translate(0,.43,.69),'#bc7643','boards');
     add(box(4.12,.11,.9).translate(0,.9,.69),'#ffce87','wood');
     for(let i=0;i<3;i++)add(box(.44,.07,.35).translate(-1.3,.99+i*.07,.7),i===1?'#488f82':'#fff3d4','cloth');
+    if(plan.film){
+      // A pot and a cup for each guest at the mayor's welcome counter.
+      add(cyl(.18,.19,.055,12).translate(.92,.98,.65),'#633c28','wood');
+      oval(.92,1.16,.65,.25,.23,.22,'#ac4932','satinEnamel');
+      add(cyl(.14,.18,.05,12).translate(.92,1.38,.65),'#ffc369','brass');
+      oval(.92,1.44,.65,.055,.05,.055,'#713524','wood');
+      limb(v(.73,1.16,.65),v(.53,1.32,.65),.082,.046,'#ac4932','satinEnamel');
+      add(new T.TorusGeometry(.14,.03,6,12).translate(1.14,1.22,.65),'#78432e','wood');
+      for(const x of [-.25,.17]){
+        add(cyl(.115,.083,.16,12).translate(x,1.035,.85),'#fff2c9','ceramic');
+        add(cyl(.102,.102,.008,12).translate(x,1.116,.85),'#7a391b','water');
+        add(new T.TorusGeometry(.05,.016,5,9).translate(x+.113,1.05,.85),'#fff2c9','ceramic');
+      }
+    }
     limb(v(0,2.8,0),v(0,4.35,0),.052,.049);
     add(box(1,.54,.06).translate(.52,3.98,0),'#ee7944','cloth');
     oval(.45,3.98,.045,.155,.155,.025,'#fff2bf','cloth');
@@ -26331,11 +26367,13 @@ function landingSquare(plan,place,craft,v,blocks,m){
   });
   place(board,[x-4.2,z-1.6],1.05);
   for(const [dx,dz,h] of [[3.5,-1,0],[4.5,-1,0],[4,-1,.91],[4.5,0,0],[-4.7,.3,0]]){
+    if(plan.film&&h)continue; // Keep the skyline clear behind Pip's hat.
     const crate=craft(add=>{
       add(box(.94,.9,.92).translate(0,h+.45,0),'#cb9153','boards');
       for(const a of [-.32,.32])add(box(.11,.94,.96).translate(a,h+.46,0),'#87532d','wood');
       add(box(.28,.22,.03).translate(0,h+.55,.46),'#fff3bf','cloth');
     });
+    if(plan.film)crate.scale.y=.61;
     place(crate,[x+dx,z+dz],h?0:.68);
   }
 }
@@ -27608,6 +27646,21 @@ function neighbourGLB(buffer,species){
     if(walk)motion.Walk.apply(phase,walk);
     motion.Talk.apply(speechTime/motion.Talk.duration%1,voice);
   }
+  // Layer a welcoming reach on the authored talk clip. Idle restores
+  // both joints every frame, including when a player skips the line.
+  if(mayor)actor.welcome=(u,side)=>{
+    const arm=side>0?'L':'R',lift=smooth(.08,.51,u)*(1-smooth(2.5,3.15,u));
+    const wave=Math.sin((u-.72)*8);
+    const upper=bones['Arm.'+arm].rotation,lower=bones['Forearm.'+arm].rotation;
+    // Open the elbow away from the muzzle even on a strong speech beat.
+    upper.x+=(-.76-upper.x)*lift;
+    upper.y*=1-lift;
+    upper.z+=(-side*.33-upper.z)*lift;
+    lower.x+=(-.52-.25*wave-lower.x)*lift;
+    lower.y*=1-lift;
+    lower.z+=(-side*.13-lower.z)*lift;
+    head.rotation.z+=side*.105*lift;
+  };
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
     if(actor.workProp)actor.workProp.visible=false;
     if(daisy)daisy.visible=true;
@@ -30392,7 +30445,7 @@ function morningCard(button,card,art,names={}){
 
 // Orbit toward a side view of the pair, taking the shorter turn from the
 // walking camera. Return to the live walking pose as the exchange closes.
-function morningCamera(p){
+function morningCamera(p,film){
   let blend=0,shot=null;
   const eye=new T.Vector3(),target=new T.Vector3();
   return function frame(cam,talk,dt,aspect){
@@ -30402,18 +30455,29 @@ function morningCamera(p){
       const yaw=Math.atan2(dx,dz);
       const side=yaw>0?-1:1;
       const angle=yaw+side*Math.PI/2;
-      shot={talk,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle,-1.23,1.23),span:Math.hypot(dx,dz)};
+      const greeting=film&&talk.job.actor==='host'&&talk.job.joke==='wobble';
+      const limit=greeting?1.52:1.23;
+      shot={talk,greeting,side,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle-(greeting?.12*side:0),-limit,limit),span:Math.hypot(dx,dz)};
     }
     blend=reduced?+!!pos:clamp(blend+(pos?dt/.58:-dt/.38),0,1);
     if(!blend){shot=null;return;}
     const t=smooth(0,1,blend),{x,z,angle,span}=shot;
+    if(shot.greeting&&pos){
+      // Open the two silhouettes toward the lens without changing the walking target.
+      pip.rotation.y=Math.atan2(pos[0]-p.x,pos[1]-p.z)+shot.side*.48*t;
+    }
     const half=Math.tan(cam.fov*Math.PI/360);
-    const distance=Math.max(shot.talk.job.scene?2.75:2.15,(span+1.18)/aspect)/(2*half);
+    const distance=Math.max(shot.greeting?3.05:shot.talk.job.scene?2.75:2.15,(span+(shot.greeting?2.26:1.18))/aspect)/(2*half);
     const radius=Math.hypot(cam.position.x-x,cam.position.z-z);
     const yaw=Math.atan2(cam.position.x-x,cam.position.z-z);
     const r=radius+(distance-radius)*t,a=yaw+(angle-yaw)*t;
     target.set(0,0,-radius).applyQuaternion(cam.quaternion).add(cam.position);
     eye.set(x,p.y+(shot.talk.job.scene ? .89 : .57+.14*smooth(.8,1.3,aspect)),z);
+    if(shot.greeting){
+      // Leave space behind Pip for the wagging tail on narrow screens.
+      eye.x+=shot.side*.34*Math.cos(angle);
+      eye.z-=shot.side*.34*Math.sin(angle);
+    }
     target.lerp(eye,t);
     cam.position.set(x+r*Math.sin(a),cam.position.y+(p.y+1.28+distance*.085-cam.position.y)*t,z+r*Math.cos(a));
     cam.lookAt(target);
@@ -31230,6 +31294,13 @@ function morningGame(scene,m,blocks,control,bar){
         scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
     }else next=chat(who);
     talk={job:next,n:{...n,pos:n.pos.slice()}};
+    if(plan.film&&next.joke==='wobble'){
+      const [x,z]=n.pos,yaw=Math.atan2(x-p.x,z-p.z);
+      talk.side=yaw>0?1:-1;
+      // The pup walks to Pip's outer shoulder instead of being clipped by
+      // the portrait frame. Stay on the open plaza beside the greeter.
+      talk.pup=[p.x-.79*Math.sin(yaw)-.27*talk.side*Math.cos(yaw),p.z-.79*Math.cos(yaw)+.27*talk.side*Math.sin(yaw)];
+    }
     brookSound('chirp');
   }
   // Leave without handing anything over.
@@ -31717,11 +31788,20 @@ function morningGame(scene,m,blocks,control,bar){
     }
     quiet=Math.max(0,quiet-dt);
     steps(dt,moving,()=>'grassStep',PIP2.refs?.contact);
+    const greeting=plan.film&&talk?.job.joke==='wobble';
+    if(greeting)talk.elapsed=(talk.elapsed||0)+dt;
     let sightline=0;
     for(const [key,actor] of cast){
       const a=actor.position;
       actor.rotation.y=Math.atan2(p.x-a.x,p.z-a.z);
       const addressed=talk?.job.actor===key;
+      const welcome=plan.film&&key==='host'&&stage()?.joke==='wobble';
+      let glance=0;
+      if(welcome){
+        const near=1-smooth(2.6,7,Math.hypot(p.x-a.x,p.z-a.z));
+        if(!reduced)glance=-.22*(1-near)+.11*Math.sin(near*Math.PI);
+        if(greeting)actor.rotation.y+=talk.side*.39*(reduced?1:smooth(0,.58,talk.elapsed));
+      }
       if(addressed){
         const pipEyes=p.y+(1.3+.091*pb.userData.head.scale.y)*pb.scale.y;
         sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
@@ -31740,7 +31820,8 @@ function morningGame(scene,m,blocks,control,bar){
       }
       const gesture=beat>=8.6&&beat<11.4||cheering||waving&&Math.sin(t*2.7+a.x)>.1||!!look&&Math.sin(t*2.7+a.x)>.6;
       if(rehearsal)actor.step?.(walking?dt*(key==='west'?.51:.44):null,dt);
-      actor.perform?.(dt,t,addressed||gesture,gesture||addressed&&talk.writer?.speaking?1:0,sightline);
+      actor.perform?.(dt,t,addressed||gesture||welcome,gesture||addressed&&talk.writer?.speaking?1:0,welcome&&!addressed?glance:sightline);
+      if(greeting&&addressed&&!reduced)actor.welcome?.(talk.elapsed,talk.side);
     }
     if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
     plan.speaking=talk?.job.actor;
@@ -31789,19 +31870,20 @@ function morningGame(scene,m,blocks,control,bar){
       homes:plan.homes,office:!!plan.office,errands:errands.exportState(),
       drops:drops.map(d=>({kind:d.kind,pos:d.pos,taken:!!d.taken}))}));
   }
-  const camera=morningCamera(p);
+  const camera=morningCamera(p,plan.film);
   return {resumeHere,checkpoint:journal||undefined,get fishingLift(){
       if(!days||active!=='rod'||talk)return 0;
       let nearest=8;
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
+    dogTarget:()=>talk?.pup,
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
+  },get speaker(){return talk?.job.actor?talk.n.pos:plan.film&&stage()?.joke==='wobble'&&!busy?plan.host:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
     get morning(){return {wallet,errands,market,tale,hud:view,owned,colour,snapshot:snapshot(),stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }
 // Leon's one-island MVP. A region is 4 × 4 areas, each three grid squares.
@@ -36846,7 +36928,7 @@ function pupStride(d,p) {
   const ease=x=>{x=unit(x);return x*x*(3-2*x);};
   const tailRest=tail.rotation.x;
   let x=q.x,z=q.z,yaw=d.g.rotation.y,cycle=0,pace=0,idle=0,wag=0,bank=0;
-  return function step(dt,t,working,speaker) {
+  return function step(dt,t,working,speaker,greeting=false) {
     const dx=q.x-x,dz=q.z-z,dist=Math.hypot(dx,dz);
     x=q.x;z=q.z;
     // A respawn or practice warp must not launch a catch-up gallop.
@@ -36892,13 +36974,13 @@ function pupStride(d,p) {
     const follow=1-Math.exp(-dt*9);
     // Glance between the two voices without turning the planted paws.
     const look=speaker?Math.atan2(speaker[0]-x,speaker[1]-z):toPip;
-    const interest=speaker?ease(.5+.85*Math.sin(t*1.76)):0;
+    const interest=greeting?1:speaker?ease(.5+.85*Math.sin(t*1.76)):0;
     const glance=Math.max(-.84,Math.min(.84,wrap(toPip+interest*wrap(look-toPip)-yaw)));
     head.rotation.y+=((1-go)*glance+.32*bank+.24*sniff*Math.sin(t*6)-head.rotation.y)*follow;
     head.rotation.x+=(-pitch*.65-.23*settle+.94*sniff+.06*go*Math.sin(a-.7)+.055*sniff*Math.sin(t*15)-head.rotation.x)*follow;
-    head.rotation.z+=(.24*tilt-.5*roll-head.rotation.z)*follow;
+    head.rotation.z+=((greeting?.19*settle+.36*tilt:.24*tilt)-.5*roll-head.rotation.z)*follow;
     head.position.y=.6-.085*sniff+.008*settle*Math.sin(t*3.7-.35);
-    wag+=dt*(6+go*6+5*Math.exp(-idle*1.6));
+    wag+=dt*((greeting?10:6)+go*6+5*Math.exp(-idle*1.6));
     tail.rotation.x=tailRest+.32-.24*run+.085*Math.sin(wag*2-.6);
     tail.rotation.y=(.27+.32*go+.36*Math.exp(-idle*1.6))*Math.sin(wag)-.38*bank;
     tail.rotation.z=.32*Math.sin(wag-.38);
@@ -37651,12 +37733,16 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
 
 // Inspect a fixed time without ticking the campaign or its saves.
 // The cloud material shares the game's shader but has its own uniform values.
-function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea){
+function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
   const stops=[['day','Dag',.29],['dusk','Skymning',.62],['night','Natt',.8],['dawn','Gryning',.025]];
   let index=Math.max(0,stops.findIndex(s=>s[0]===initial));
   const dome=gfxLow?null:new T.Mesh(sky.geometry,sky.material.clone());
   const u=dome?dome.material.uniforms:T.UniformsUtils.clone(SKYU);
-  if(dome){dome.renderOrder=sky.renderOrder;scene.add(dome);}
+  if(dome){
+    if(film)dome.material.fragmentShader=islandPatch(dome.material.fragmentShader,
+      'col += vec3(st);','col += vec3(st * (1. - smoothstep(.45, .74, uCover)));');
+    dome.renderOrder=sky.renderOrder;scene.add(dome);
+  }
   // The lab boots fresh() with its own save key. The campaign dev bar
   // and the quick presets drive the same clock, including pause/resume.
   timeHold=true;
@@ -37684,9 +37770,24 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea){
         scene.fog.far=Math.max(scene.fog.near+9,scene.fog.far*(1-.23*veil));
         light.intensity*=1-.14*rainAmt;
         fill.intensity*=1+.06*rainAmt;
+        if(film){
+          // Preserve the weather fronts and moonlight. Recover sky bounce on
+          // faces after the two daylight contrast passes above.
+          const clear=day*(1-veil);
+          scene.fog.near+=Math.min(5*clear,Math.max(0,scene.fog.far-scene.fog.near-9));
+          scene.fog.far+=8*clear+5*rainAmt*(1-fogAmt);
+          light.intensity*=1-.14*clear;
+          fill.intensity*=1+.29*clear+.12*rainAmt*(1-night);
+          fill.groundColor.lerp(islandWarm,.16*clear);
+        }
       }
     }
     pipLamp.intensity=night*1.1;
+    // Move the existing lantern clear of the hat brim, in Pip's local frame.
+    if(film&&!gfxLow){
+      pipLamp.position.set(0,1.66,.92);
+      pipLamp.intensity*=.64;
+    }
     fxLightAt(1,f,state.wx.k,inside,night);
     return night;
   }
@@ -37943,7 +38044,7 @@ function terrainLab(asset) {
     });document.body.appendChild(nav);
   }
   if(islandStableSun)sunPath='lr';
-  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea):null;
+  const atmosphere=terraces?terrainAtmosphere(scene,light,fill,sunlight,params.get('time'),climate,sea,world?.yard?.study?.film):null;
   if(district && params.get('clock')==='live') timeHold=false;
   if(climate){
     climate.select(SEASONS.includes(params.get('season'))?params.get('season'):'spring');
@@ -38631,7 +38732,7 @@ function terrainLab(asset) {
       if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker);
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker,!!(restSpot&&world?.yard?.study?.film));
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
