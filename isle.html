@@ -856,7 +856,7 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
   .brookUI.morning.seaside button.dialogue.story{padding-block:15px 8px}
   .brookUI.morning.seaside .answers{padding:5px 15px}
 }
-.tentRoom.seaside .islandNotice .tentStrip{background:#fff7d9;justify-self:center;padding:8px 22px;border-radius:38px}
+.tentRoom.seaside .islandNotice .tentStrip{color:#153953;background:#fff7d9;justify-self:center;padding:8px 22px;border-radius:38px}
 .tentRoom.seaside .islandNotice .tentStrip svg{width:clamp(38px,7vh,65px)}
 .seaside .dialogue.story .line strong{font:inherit;color:#087766}
 @media(max-width:440px){
@@ -1262,7 +1262,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219175831">
+<meta name="app-ver" content="20261219181354">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -28677,13 +28677,23 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     bugs.push({kind:'bug',tool:'net',base:[x,z],pos:[x,z],errand:true,model});
   }
   function gardenAction(active,p,yaw){
-    if(!['shovel','can','seed'].includes(active))return;
+    // Little hands can overshoot or turn away. Pip turns to the nearest
+    // usable bed on tap. Only the shovel needs aiming to choose new ground.
+    if(active==='can'||active==='seed'){
+      let best,reach=2.2;
+      for(const pit of pits){
+        if(active==='can'?!pit.planted||pit.wet:pit.planted)continue;
+        const d=Math.hypot(pit.pos[0]-p.x,pit.pos[1]-p.z);
+        if(d<reach){best=pit;reach=d;}
+      }
+      if(best)return {kind:active==='can'?'grow':'sow',pos:best.pos,tool:active,pit:best,errand:true,model:best.model};
+      return;
+    }
+    if(active!=='shovel')return;
     const x=Math.round((p.x+Math.sin(yaw)*.94)*4)/4,z=Math.round((p.z+Math.cos(yaw)*.94)*4)/4;
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
-    if(pit){
-      const kind=active==='shovel'?'fill':active==='seed'&&!pit.planted?'sow':active==='can'&&pit.planted&&!pit.wet?'grow':null;
-      if(kind)return {kind,pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
-    }else if(active==='shovel'&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
+    if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
+    if(plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
       !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
@@ -29420,10 +29430,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     mat.makeScale(a,1,b).setPosition(x,.042,z);
     shade.setMatrixAt(shade.count++,mat);
   }
-  return ()=>{
+  return guest=>{
     shade.count=0;
     lamp?.update();
     for(const o of obstacles){
+      if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
@@ -29432,7 +29443,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
         contact(o.x+s*(o.turn%2?.76:.5),o.z+t*(o.turn%2?.5:.76),.49,.32);
       }
     }
-    if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
+    if(guest){
+      const {x,z}=guest.position;
+      contact(x,z,office?1.64:1.35,1.02);
+      contact(x,z,.85,.46);
+    }else if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
     if(pip.position.y<.3){
       contact(pip.position.x,pip.position.z,1.31,.91);
       contact(pip.position.x,pip.position.z,.76,.42);
@@ -29677,9 +29692,9 @@ function campCanvas(craft,key){
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
-  let pan=0,depth=travel,closeUp=0;
-  function draw(dt,edit,talking){
-    lightRoom();
+  let pan=0,depth=travel,orbit=0;
+  const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
+  function draw(dt,edit,talking,guest){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
     const a=innerWidth/innerHeight;
@@ -29690,28 +29705,46 @@ function campCanvas(craft,key){
     const focusZ=clamp(z*.56,-travel-.08,travel+.08);
     pan=clamp(pan+(focusX-pan)*(1-Math.exp(-dt*9)),-edge,edge);
     depth+=(focusZ-depth)*(1-Math.exp(-dt*8));
-    camera.aspect=a;camera.updateProjectionMatrix();camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
-    // Keep the walk camera live beneath a speaker shot, including on resize.
-    closeUp=reduced?Number(talking):clamp(closeUp+(talking?1:-1)*dt*2.6,0,1);
-    // Turn the existing key toward the eyes during the conversation.
-    const blend=smooth(0,1,closeUp);
-    if(!gfxLow)sun.position.set(1+blend,7-3*blend,3+blend);
-    if(closeUp){
-      const t=blend,[sx,sz]=resident;
-      // Look across the resident toward the flowers or model boat.
-      const distance=Math.max(office?4.75:4.35,2.75/a);
-      const side=office?.17:a<.85?0:-.32,offset=office||a<.85?0:.24;
-      camera.position.set(pan+(sx+side*distance-pan)*t,h+r*up+(1.35-h-r*up)*t,
-        r*back+depth+(sz+distance-r*back-depth)*t);
-      camera.lookAt(pan+(sx+offset-pan)*t,h+((office?.71:key==='east'?.52:.61)-h)*t,depth+(sz-depth)*t);
-    }
-    const shown=pip.visible;
-    if(closeUp>.35)pip.visible=false;
+    camera.aspect=a;camera.position.set(pan,h+r*up,r*back+depth);camera.lookAt(pan,h,depth);
+    // Orbit into a two-shot as outdoors. Stage the pair on the clear rug
+    // for this render only, so talking from a corner never moves the player.
+    const yaw=pip.rotation.y,gYaw=guest?.rotation.y;
+    orbit=reduced?+talking:clamp(orbit+(talking?dt/.58:-dt/.38),0,1);
+    const t=smooth(0,1,orbit);
+    if(!gfxLow)sun.position.set(1+t,7-3*t,3+t);
+    if(orbit&&guest){
+      const angle=office?-.54:-.19,span=office?.88:.76;
+      const dx=span*Math.cos(angle),dz=-span*Math.sin(angle);
+      const cx=office?0:.24,cz=office?-.45:.42;
+      const pose=smooth(0,.84,orbit);
+      pip.position.set(x+(cx+dx-x)*pose,pip.position.y,z+(cz+dz-z)*pose);
+      guest.position.x=resident[0]+(cx-dx-resident[0])*pose;
+      guest.position.z=resident[1]+(cz-dz-resident[1])*pose;
+      pip.rotation.y=turnTo(yaw,angle-1.10,pose);
+      guest.rotation.y=turnTo(gYaw,angle+1.10,pose);
+      const from=Math.atan2(pan-cx,r*back+depth-cz);
+      const turn=from+(angle-from)*t,dist=Math.max(2.83,(2*span+1.48)/a)/(2*f);
+      const radius=Math.hypot(pan-cx,r*back+depth-cz)*(1-t)+dist*t;
+      // See more of the floor in portrait, keeping the eyes above the card.
+      const narrow=1-smooth(.6,1.2,a);
+      camera.position.set(cx+Math.sin(turn)*radius,(h+r*up)*(1-t)+(1.34+dist*(.09+.18*narrow))*t,cz+Math.cos(turn)*radius);
+      camera.lookAt(pan+(cx-pan)*t,h+(.40+.23*narrow-h)*t,depth+(cz-depth)*t);
+      camera.near=Math.max(.1,(radius-1.63)*smooth(.12,.72,orbit));
+    }else camera.near=.1;
+    camera.updateProjectionMatrix();
+    lightRoom(orbit?guest:null);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
-    CURVE.u.strength.value=0;renderer.render(scene,camera);pip.visible=shown;
+    CURVE.u.strength.value=0;
+    try{renderer.render(scene,camera);}
+    finally{
+      if(orbit&&guest){
+        pip.position.set(x,pip.position.y,z);pip.rotation.y=yaw;
+        guest.position.x=resident[0];guest.position.z=resident[1];guest.rotation.y=gYaw;
+      }
+    }
   }
-  return {scene,camera,draw,resetView(){closeUp=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,camera,draw,resetView(){orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){
@@ -30556,10 +30589,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       }
     }
     if(visitor){
-      visitor.g.rotation.y=roomPins&&rack.className==='tentTalk' ? (visit.owner==='host'?.15:innerWidth/innerHeight<.85?0:-.23) : Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
+      visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
-    strideStep(dt,moving,false,false);options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk');
+    strideStep(dt,moving,false,false);options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
     pinActions();
     return true;
   }
@@ -31376,6 +31409,9 @@ function morningGame(scene,m,blocks,control,bar){
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
     if(landing){
+      const soil=errands?.gardenAction(active,p,pip.rotation.y);
+      // A matching bed takes precedence over pickups, chat and tool hints.
+      if(soil?.kind==='grow'||soil?.kind==='sow')return soil;
       const near=(days?list.slice().sort((a,b)=>distance(a.pos)-distance(b.pos)):list).find(n=>!n.g&&distance(n.pos)<=1.65);
       if(near)return near;
       // A friend standing next to the requested find should not intercept
@@ -31387,7 +31423,6 @@ function morningGame(scene,m,blocks,control,bar){
           if(owned.has('blade'))return {kind:'blade',pos:find.pos};
         }
       }
-      const soil=errands?.gardenAction(active,p,pip.rotation.y);
       // Everyone is always up for a chat, also while Pip carries a tent.
       const friend=days&&['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<=1.65);
       if(days&&stage().id!=='pitch'){

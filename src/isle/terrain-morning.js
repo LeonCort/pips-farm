@@ -575,6 +575,9 @@ function morningGame(scene,m,blocks,control,bar){
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
     if(landing){
+      const soil=errands?.gardenAction(active,p,pip.rotation.y);
+      // A matching bed takes precedence over pickups, chat and tool hints.
+      if(soil?.kind==='grow'||soil?.kind==='sow')return soil;
       const near=(days?list.slice().sort((a,b)=>distance(a.pos)-distance(b.pos)):list).find(n=>!n.g&&distance(n.pos)<=1.65);
       if(near)return near;
       // A friend standing next to the requested find should not intercept
@@ -586,7 +589,6 @@ function morningGame(scene,m,blocks,control,bar){
           if(owned.has('blade'))return {kind:'blade',pos:find.pos};
         }
       }
-      const soil=errands?.gardenAction(active,p,pip.rotation.y);
       // Everyone is always up for a chat, also while Pip carries a tent.
       const friend=days&&['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<=1.65);
       if(days&&stage().id!=='pitch'){

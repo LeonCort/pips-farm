@@ -710,10 +710,10 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       }
     }
     if(visitor){
-      visitor.g.rotation.y=roomPins&&rack.className==='tentTalk' ? (visit.owner==='host'?.15:innerWidth/innerHeight<.85?0:-.23) : Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
+      visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
     }
-    strideStep(dt,moving,false,false);options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk');
+    strideStep(dt,moving,false,false);options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
     pinActions();
     return true;
   }
