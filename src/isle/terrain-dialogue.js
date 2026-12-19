@@ -81,7 +81,7 @@ function morningCard(button,card,art,names={}){
 
 // Orbit toward a side view of the pair, taking the shorter turn from the
 // walking camera. Return to the live walking pose as the exchange closes.
-function morningCamera(p){
+function morningCamera(p,grass){
   let blend=0,shot=null;
   const eye=new T.Vector3(),target=new T.Vector3();
   return function frame(cam,talk,dt,aspect){
@@ -91,7 +91,9 @@ function morningCamera(p){
       const yaw=Math.atan2(dx,dz);
       const side=yaw>0?-1:1;
       const angle=yaw+side*Math.PI/2;
-      shot={talk,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle,-1.23,1.23),span:Math.hypot(dx,dz)};
+      // Look over long grass during a conversation without mowing it or exposing pickups.
+      const lift=grass?smooth(.18,.75,Math.max(grass(p.x,p.z),grass(...pos),grass(p.x+dx/2,p.z+dz/2))):0;
+      shot={talk,lift,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle,-1.23,1.23),span:Math.hypot(dx,dz)};
     }
     blend=reduced?+!!pos:clamp(blend+(pos?dt/.58:-dt/.38),0,1);
     if(!blend){shot=null;return;}
@@ -104,7 +106,7 @@ function morningCamera(p){
     target.set(0,0,-radius).applyQuaternion(cam.quaternion).add(cam.position);
     eye.set(x,p.y+(shot.talk.job.scene ? .89 : .57+.14*smooth(.8,1.3,aspect)),z);
     target.lerp(eye,t);
-    cam.position.set(x+r*Math.sin(a),cam.position.y+(p.y+1.28+distance*.085-cam.position.y)*t,z+r*Math.cos(a));
+    cam.position.set(x+r*Math.sin(a),cam.position.y+(p.y+1.28+distance*(.085+.54*shot.lift)-cam.position.y)*t,z+r*Math.cos(a));
     cam.lookAt(target);
   };
 }

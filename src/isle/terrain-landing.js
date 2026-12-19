@@ -324,7 +324,15 @@ function landingPose(b,u){
   return raise;
 }
 
-function landingMarkers(plan,job,X,Y){
+function landingMarkers(plan,job,X,Y,art){
+  if(art){
+    // Use the same faces on the paper map, compass and conversation button.
+    const pin=([x,z],k,r)=>'<g transform="translate('+X(x)+' '+Y(z)+')"><circle r="'+r+'" fill="'+(job.actor===k?'#ffcd49':'#fffae4')+'" stroke="white" stroke-width="1.5"/><g transform="scale('+r/31+') translate(-28 -28)">'+art[k].replace(/^<svg[^>]*>/,'<g stroke="#61432f" stroke-width="2.6" stroke-linecap="round" fill="none">').replace('</svg>','</g>')+'</g></g>';
+    return plan.trees.map(([x,z])=>'<circle cx="'+X(x)+'" cy="'+Y(z)+'" r="4" fill="#548e59" stroke="#79b963" stroke-width="2"/>').join('')+
+      plan.homes.map(h=>pin(h.pos,'door',8)).join('')+
+      (plan.dayMarks||[]).map(([x,z])=>'<circle cx="'+X(x)+'" cy="'+Y(z)+'" r="4" fill="#ffbd36" stroke="white" stroke-width="2"/>').join('')+
+      ['host','west','east'].map(k=>pin(plan[k],k,job.actor===k?15:10)).join('');
+  }
   const target=job?.actor&&plan[job.actor];
   const mark=([x,z],icon)=>'<text x="'+X(x)+'" y="'+(Y(z)+5)+'" text-anchor="middle" font-size="15">'+icon+'</text>';
   return (target?'<circle cx="'+X(target[0])+'" cy="'+Y(target[1])+'" r="13" fill="#ffda59" stroke="white" stroke-width="2"/>':'')+

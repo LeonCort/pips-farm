@@ -12,7 +12,7 @@ function morningStory(){
 
 // Cache lateral slices of the actual shore and banks. No second shoreline
 // for artists to keep in sync and no resource coordinates on the chart.
-function morningChart(plan,p,camp,job,pole=false){
+function morningChart(plan,p,camp,job,pole=false,art=null){
   const width=plan.landing?328:230,height=plan.landing?240:280;
   const cx=plan.landing?164:123,cz=height/2;
   const X=x=>cx+x*4,Y=z=>cz+z*4;
@@ -51,10 +51,16 @@ function morningChart(plan,p,camp,job,pole=false){
     plan.chart=paths.map((d,i)=>`<path d="${d}" stroke="${['#ffe2a0','#98c86b','#ffefbc'][i]}" stroke-width="1.25"/>`).join('');
   }
   if(plan.landing)return `<svg viewBox="0 0 328 240" width="328" style="max-height:55vh" aria-hidden="true">
-    <rect width="328" height="240" rx="18" fill="#63bfc5"/>${plan.chart}
+    <rect width="328" height="240" rx="18" fill="#63bfc5"/>${art?'<g style="filter:blur(.55px)">':''}${plan.chart}
     <path d="${plan.shade}" stroke="#43695c" stroke-width="1.25" opacity=".53"/>
-    ${landingMarkers(plan,job,X,Y)}
-    <circle cx="${X(p.x)}" cy="${Y(p.z)}" r="5" fill="#d34f3e" stroke="white" stroke-width="2"/></svg>`;
+    ${art?'</g>':''}${landingMarkers(plan,job,X,Y,art)}
+    ${art?`<g transform="translate(${X(p.x)} ${Y(p.z)})" stroke="#fffbea" stroke-width="2">
+      <path d="M0 0L-11 -10A15 15 0 1 1 11 -10Z" fill="#e76338"/>
+      <circle cy="-20" r="12" fill="#ffda99" stroke="#694329" stroke-width="1.5"/>
+      <path d="M-12 -22Q-12 -34 0 -33Q12 -34 12 -22Z" fill="#ffad2e" stroke="#744127" stroke-width="1.5"/>
+      <path d="M-12 -22H12" stroke="#ffca4f" stroke-width="4" stroke-linecap="round"/>
+      <circle cy="-34" r="3" fill="#ffb434"/><path d="M-5 -16v.5M5 -16v.5" stroke="#623a22" stroke-width="3" stroke-linecap="round"/>
+    </g>`:'<circle cx="'+X(p.x)+'" cy="'+Y(p.z)+'" r="5" fill="#d34f3e" stroke="white" stroke-width="2"/>'}</svg>`;
   const destination=job==='trade'?plan.smith:job==='fell'?plan.gate:
     job==='find'?plan.chest:job==='home'?camp.pos:null;
   const dot=(x,z,icon)=>`<text x="${X(x)}" y="${Y(z)+6}" text-anchor="middle" font-size="17">${icon}</text>`;
@@ -855,6 +861,8 @@ function morningGame(scene,m,blocks,control,bar){
   };
   action.onlostpointercapture=action.onpointerup=action.onpointercancel=()=>hold(false);
   const hud=document.createElement('div');hud.className='brookUI morning';document.body.appendChild(hud);
+  const seaside=days&&new URLSearchParams(location.search).get('ui')!=='previous';
+  if(seaside){hud.classList.add('seaside');bar.classList.add('seaside');}
   const prize=document.createElement('div');prize.className='landingPrize';prize.hidden=true;hud.appendChild(prize);
   const bubble=document.createElement('button');hud.appendChild(bubble);
   bubble.className='speech';bubble.hidden=true;
@@ -864,7 +872,8 @@ function morningGame(scene,m,blocks,control,bar){
   chart.onclick=()=>{
     closePack();chartOpen=!chartOpen;
     approaching=null;
-    chart.innerHTML=chartOpen?morningChart(plan,p,camp,landing?stage():stage()?.id,hits>=3):'🗺️';
+    chart.innerHTML=chartOpen?morningChart(plan,p,camp,landing?stage():stage()?.id,hits>=3,seaside?pack.icons:null):seaside?pack.icons.atlas:'🗺️';
+    if(chartOpen&&seaside)chart.innerHTML+='<span aria-hidden="true">✕</span>';
     chart.className=chartOpen?'trailMap expanded':'trailMap';
     chart.setAttribute('aria-label',chartOpen?'Stäng kartan':mapLabel);
   };
@@ -873,7 +882,7 @@ function morningGame(scene,m,blocks,control,bar){
     hold(true,who?person(who):null);hold(false);
   }
   bubble.onclick=()=>{
-    if(talk){hold(true);hold(false);return;}
+    if(talk){if(seaside&&talk.writer?.reply)return;hold(true);hold(false);return;}
     const pos=bubble.destination;
     if(distance(pos)>1.65){
       approaching=pos;
@@ -910,6 +919,13 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const tentSlot=hudButton('Placera tält',tentIcon(0),'tentSlot',beginPlacement);
   const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days);
+  if(seaside){
+    chart.innerHTML=pack.icons.atlas;backpack.innerHTML=pack.icons.satchel;
+    chart.setAttribute('aria-keyshortcuts','M');
+    backpack.setAttribute('aria-keyshortcuts','B');
+    action.setAttribute('aria-keyshortcuts','E');
+    tentSlot.setAttribute('aria-keyshortcuts','T');
+  }
   const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
   const market=days?islandMarket({plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
@@ -932,12 +948,25 @@ function morningGame(scene,m,blocks,control,bar){
   }}):null;
   const laterButton=days?hudButton('Inte nu','✕','laterTrade',later):null;
   if(laterButton)laterButton.hidden=true;
+  const answers=seaside&&document.createElement('div');
+  let decline=false;
+  function answerChoice(no){
+    decline=no;
+    yes.classList.toggle('picked',!no);noThanks.classList.toggle('picked',no);
+  }
+  const yes=seaside&&hudButton('Ge','','reply',()=>{if(talk?.writer?.reply){hold(true);hold(false);}});
+  const noThanks=seaside&&hudButton('Inte nu','Inte nu','reply',later);
+  if(seaside){
+    answers.className='answers';answers.hidden=true;hud.appendChild(answers);
+    answers.appendChild(yes);answers.appendChild(noThanks);
+    yes.onpointerenter=()=>answerChoice(false);noThanks.onpointerenter=()=>answerChoice(true);
+  }
   if(days)timeHold=true;
   function closePack(){pockets=false;pack.hide();}
-  function openPack(needed){
+  function openPack(needed,quick=false){
     if(preview||reviewing||talk||chartOpen||fresh())return;
     pockets=true;approaching=null;held=false;
-    pack.show(owned,active,bag,colour,needed);
+    pack.show(owned,active,bag,colour,needed,seaside&&quick);
     brookSound('fabric');
   }
   function selectItem(k){
@@ -954,7 +983,8 @@ function morningGame(scene,m,blocks,control,bar){
     shade.forEach((g,i)=>g.visible=i===colour);
     brookSound('fabric');
   });
-  const equipped=hudButton('Byt verktyg','','readyTool',()=>openPack());
+  const equipped=hudButton('Byt verktyg','','readyTool',()=>openPack(null,true));
+  if(seaside)equipped.setAttribute('aria-keyshortcuts','Q');
   const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
   const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
   // Keep the review choices anchored to Pip.
@@ -1015,14 +1045,15 @@ function morningGame(scene,m,blocks,control,bar){
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
     swap.hidden=!preview||chartOpen;
-    equipped.hidden=hidden||preview||pockets||!active||active==='tent'||!tentSlot.hidden;
+    const ready=active||(seaside&&owned.size>1?'toolRing':null);
+    equipped.hidden=hidden||preview||pockets||!ready||active==='tent'||!tentSlot.hidden;
     if(tentSlot.dataset.colour!==String(colour)){
       tentSlot.dataset.colour=String(colour);
       tentSlot.innerHTML=tentIcon(colour);swap.innerHTML=tentIcon(colour^1);
     }
-    if(!equipped.hidden&&equipped.dataset.key!==active){
-      equipped.dataset.key=active;equipped.innerHTML=pack.icons[active];
-      equipped.setAttribute('aria-label',pack.names[active]+' – byt verktyg');
+    if(!equipped.hidden&&equipped.dataset.key!==ready){
+      equipped.dataset.key=ready;equipped.innerHTML=pack.icons[ready];
+      equipped.setAttribute('aria-label',active?pack.names[active]+' – byt verktyg':'Välj verktyg');
     }
     cancelTent.hidden=confirmTent.hidden=!preview||chartOpen;
   }
@@ -1036,10 +1067,19 @@ function morningGame(scene,m,blocks,control,bar){
       return;
     }
     if(talk){
+      if(seaside&&talk.writer?.reply){
+        if(['arrowup','arrowleft','w','a'].includes(k))answerChoice(false);
+        if(['arrowdown','arrowright','s','d'].includes(k))answerChoice(true);
+        if(k==='e'||k==='enter')decline?later():yes.onclick();
+        if(k==='escape')later();
+        return;
+      }
       if(k==='escape')later();
       else if(k==='enter'||k==='e')bubble.onclick();
       return;
     }
+    if(seaside&&k==='m'&&!preview&&!busy){chart.onclick();return;}
+    if(seaside&&k==='q'&&!preview&&!busy&&!chartOpen){if(pockets)closePack();else openPack(null,true);return;}
     if(pockets&&pack.navigate(k))return;
     if(k==='escape'){
       if(chartOpen)chart.onclick();
@@ -1063,7 +1103,16 @@ function morningGame(scene,m,blocks,control,bar){
       plan.dayMarks=targets().map(n=>n.pos);
       const quietHud=reviewing||preview||pockets||!!talk||chartOpen;
       view.status(quietHud,stage().id==='favour'?favourScene():leadScene(),busy?'':guidance(),bag);
-      laterButton.hidden=!talk?.job.claim||!talk.job.ready;
+      const reply=seaside&&talk?.writer?.reply;
+      if(seaside){
+        if(reply&&answers.hidden){
+          yes.innerHTML=pack.icons[talk.job.claim.slot?'eye':'hand']+reply;
+          yes.setAttribute('aria-label',reply);answerChoice(false);
+        }
+        answers.hidden=!reply;
+        if(reply)answers.style.bottom=(innerHeight-bubble.offsetTop+8)+'px';
+      }
+      laterButton.hidden=seaside||!talk?.job.claim||!talk.job.ready;
       // Keep the way out on the upper corner of a card of any height.
       if(!laterButton.hidden)laterButton.style.top=bubble.offsetTop-30+'px';
       view.project(quietHud||!!busy,actor=>{
@@ -1111,7 +1160,7 @@ function morningGame(scene,m,blocks,control,bar){
       ['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<3)||goalPerson;
     const actor=days?caller:plan.office&&job.actor==='host'?null:job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
-    bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
+    bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&seaside&&view.shouting===actor)||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
     const goal=days?wanted?.pos:pos;
     if(guide){
       guide.hidden=true;
@@ -1164,7 +1213,8 @@ function morningGame(scene,m,blocks,control,bar){
     bubble.setAttribute('aria-label',days?'Prata med '+pack.names[actor]:names[actor]);
     const w=bubble.offsetWidth/2+8;
     bubble.style.left=clamp(left,w,innerWidth-w)+'px';
-    bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
+    const above=seaside&&innerWidth<620?Math.min(view.bottom+14,innerHeight*.4):22;
+    bubble.style.top=clamp(top,bubble.offsetHeight+above,innerHeight-110)+'px';
   }
   const listen=morningListener(plan.outfit);
   const cast=Object.entries(people);
@@ -1299,7 +1349,7 @@ function morningGame(scene,m,blocks,control,bar){
       homes:plan.homes,office:!!plan.office,errands:errands.exportState(),
       drops:drops.map(d=>({kind:d.kind,pos:d.pos,taken:!!d.taken}))}));
   }
-  const camera=morningCamera(p);
+  const camera=morningCamera(p,seaside&&plan.height);
   return {resumeHere,checkpoint:journal||undefined,get fishingLift(){
       if(!days||active!=='rod'||talk)return 0;
       let nearest=8;
