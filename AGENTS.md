@@ -157,6 +157,10 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 
+Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the
+save-free First Morning rehearsal room. Replace `all` with a clip ID such as `rock` to loop it.
+Run `node tests/morning-studio.js` after building to exercise all 14 clips on touch screens.
+
 ## Double Pass
 
 For substantial visual changes or when Leon requests it, follow [Double Pass](docs/DOUBLE-PASS.md).

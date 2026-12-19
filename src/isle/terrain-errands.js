@@ -6,11 +6,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   const given=tale.state.hearth;
   let dinner=false,ready=false,round=0;
   const make=build=>craft(build);
-  const apple=make((add,oval,limb)=>{
-    oval(0,.14,0,.15,.15,.143,'#ed4b31','petal');
-    limb(v(0,.23,0),v(.036,.35,0),.02,.016);
-    oval(-.06,.31,0,.086,.029,.045,'#86c542','leaf');
-  });
+  const apple=morningApple(make,v);
   const splash=make((add,oval)=>{
     for(let i=0;i<8;i++)oval(.12*Math.sin(i*3),i*.063,.116*Math.cos(i),.04,.065,.04,'#80e1f3','glaze');
   });
@@ -93,30 +89,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const clear=(u,w)=>Math.hypot(u-x,w-z)<.48;
     pits.push({pos,model:place(hollow.clone(),pos),restore:[plan.clearSite(x,z,clear),m.clearTurf?.(clear),plan.clearPlants(clear)]});
   }
-  const tools={
-    net:make((add,oval,limb)=>{
-      limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
-      add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
-      for(let j=-2;j<=2;j++){
-        const a=j*.104,h=Math.sqrt(.32*.32-a*a);
-        limb(v(a,.97-h,0),v(a,.97+h,0),.009,.009,'#fff4cd','cloth');
-        limb(v(-h,.97+a,0),v(h,.97+a,0),.009,.009,'#fff4cd','cloth');
-      }
-    }),
-    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
-    can:make((add,oval,limb)=>{
-      add(cyl(.145,.16,.245,14).translate(0,-.224,0),'#37aa9a','metal');
-      add(new T.TorusGeometry(.117,.022,6,14).rotateY(1.57).translate(0,-.111,0),'#367878','metal');
-      limb(v(0,-.27,.09),v(0,-.12,.39),.057,.029,'#59bcb3','metal');
-      limb(v(0,-.12,.39),v(0,-.10,.44),.034,.062,'#ffc056','brass');
-    }),
-    rod:make((add,oval,limb)=>{
-      limb(v(0,-.52,0),v(0,1.14,0),.034,.012,'#d7a051','wood');
-      limb(v(0,-.52,0),v(0,-.19,0),.049,.049,'#824623','leather');
-      oval(0,-.15,0,.08,.08,.068,'#deb645','brass');
-    }),
-    seed:make((add,oval)=>oval(0,-.36,0,.088,.062,.062,'#b4743b','wood'))
-  };
+  const tools=morningToolKit(make,v);
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
   // Friends demonstrate the current activity but never change Pip's stock.
@@ -667,4 +640,40 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
   plan.office=true;
   plan.host=[centre[0],centre[1]+2.06];
   place(campPost(craft),[centre[0]-1.85,centre[1]+1.89]);
+}
+
+// The rehearsal room uses exactly the same grips and geometry as the island.
+function morningToolKit(make,v){
+  return {
+    net:make((add,oval,limb)=>{
+      limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
+      add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
+      for(let j=-2;j<=2;j++){
+        const a=j*.104,h=Math.sqrt(.32*.32-a*a);
+        limb(v(a,.97-h,0),v(a,.97+h,0),.009,.009,'#fff4cd','cloth');
+        limb(v(-h,.97+a,0),v(h,.97+a,0),.009,.009,'#fff4cd','cloth');
+      }
+    }),
+    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
+    can:make((add,oval,limb)=>{
+      add(cyl(.145,.16,.245,14).translate(0,-.224,0),'#37aa9a','metal');
+      add(new T.TorusGeometry(.117,.022,6,14).rotateY(1.57).translate(0,-.111,0),'#367878','metal');
+      limb(v(0,-.27,.09),v(0,-.12,.39),.057,.029,'#59bcb3','metal');
+      limb(v(0,-.12,.39),v(0,-.10,.44),.034,.062,'#ffc056','brass');
+    }),
+    rod:make((add,oval,limb)=>{
+      limb(v(0,-.52,0),v(0,1.14,0),.034,.012,'#d7a051','wood');
+      limb(v(0,-.52,0),v(0,-.19,0),.049,.049,'#824623','leather');
+      oval(0,-.15,0,.08,.08,.068,'#deb645','brass');
+    }),
+    seed:make((add,oval)=>oval(0,-.36,0,.088,.062,.062,'#b4743b','wood'))
+  };
+}
+
+function morningApple(make,v){
+  return make((add,oval,limb)=>{
+    oval(0,.14,0,.15,.15,.143,'#ed4b31','petal');
+    limb(v(0,.23,0),v(.036,.35,0),.02,.016);
+    oval(-.06,.31,0,.086,.029,.045,'#86c542','leaf');
+  });
 }

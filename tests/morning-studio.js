@@ -1,0 +1,39 @@
+// Exercise the save-free rehearsal room with touch controls on tablet and phone.
+const {chromium}=require('playwright'),path=require('path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..');
+(async()=>{
+  const browser=await chromium.launch({channel:process.env.PIPS_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+  try{
+    const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true});
+    const errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+    await page.route('http://localhost/**',r=>{
+      const file=new URL(r.request().url()).pathname.slice(1);
+      if(!['test.html','three.min.js','assets/isle/pip.glb','bondgard.html','version.json'].includes(file))return r.abort();
+      return r.fulfill({path:path.join(root,file==='test.html'?'build/test-isle.html':file)});
+    });
+    await page.addInitScript(()=>localStorage.setItem('pips-first-morning-v1','untouched'));
+    await page.goto('http://localhost/test.html?terrain=northwest&opening=landing&animations=all&quality=ultra&nolog=1');
+    const deck=page.locator('.pipDeck');
+    await deck.waitFor({timeout:90000});
+    const buttons=await deck.locator('[data-clip]').all();
+    assert.equal(buttons.length,14);
+    for(const button of buttons){
+      await button.tap();
+      await deck.locator('input').evaluate(el=>{el.value=305;el.dispatchEvent(new Event('input'));});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      assert.equal(await button.getAttribute('aria-pressed'),'true');
+      assert.equal(await deck.locator('[data-play]').textContent(),'Spela');
+    }
+    await page.setViewportSize({width:390,height:844});
+    await deck.locator('[data-clip=fish]').tap();
+    await deck.locator('[data-speed]').tap();
+    await deck.locator('[data-view]').tap();
+    await deck.locator('[data-all]').tap();
+    await page.waitForFunction(()=>document.querySelector('[data-clip=receive]').getAttribute('aria-pressed')==='true');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+    assert.deepEqual(errors,[]);
+    console.log('All 14 clips, touch selection, scrubbing, playlist advance and save isolation passed');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

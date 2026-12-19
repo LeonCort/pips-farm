@@ -262,7 +262,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -716,6 +716,18 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
   .tentRoom .tentStore section{grid-template-columns:repeat(4,minmax(0,1fr))}
   .tentRoom .tentStore .tentOk:has(small){height:40px}
 }
+
+/* First Morning rehearsal controls stay outside the orbit canvas. */
+body.terrainLab.pipStudio > .pipDeck {display:grid!important;position:fixed;inset:auto 0 0;z-index:60;background:#fff8e6;color:#503927;padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));gap:8px;font:700 16px system-ui;box-sizing:border-box}
+.pipDeck :is(header,div,nav){width:min(100%,960px);margin:auto;display:flex;align-items:center;gap:6px;min-width:0}
+.pipDeck header{justify-content:space-between}
+.pipDeck nav{display:grid;grid-template-columns:repeat(7,1fr)}
+.pipDeck button{color:inherit;background:#f1e4c9;border:none;border-radius:12px;padding:7px 10px;min-height:42px;font:inherit;font-size:14px;touch-action:manipulation}
+.pipDeck button[aria-pressed=true],.pipDeck [data-play]{background:#17675d;color:white}
+.pipDeck input{flex:1;min-width:48px;height:34px;accent-color:#17675d;touch-action:none}
+.pipDeck [data-restart]{font-size:21px;padding-block:0}
+@media(max-width:740px){.pipDeck nav{grid-template-columns:repeat(4,1fr)}.pipDeck button{font-size:12px;padding:4px;min-height:40px}}
+@media(max-height:540px){.pipDeck nav{display:flex;overflow:auto;touch-action:pan-x}.pipDeck nav button{flex:none}.pipDeck header{font-size:13px}body.terrainLab.pipStudio > .pipDeck{gap:4px;padding-block:4px}}
 </style>
 </head>
 <body>
@@ -1097,7 +1109,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219164029">
+<meta name="app-ver" content="20261219165637">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -27868,6 +27880,140 @@ async function campLineup(query){
   }
   resize();show(0);$('boot')?.remove();
 }
+// Leon's First Morning rehearsal room. Sample the live rig at an absolute
+// phase without starting a world, dispatching rewards or loading a journal.
+async function morningStudio(query){
+  document.body.classList.add('terrainLab','pipStudio');
+  gfxLv=2;gfxLow=false;gfxApply();islandSharedFinishes();
+  const response=await fetch('assets/isle/'+campModelPath(query,'Pip'));
+  if(!response.ok)throw Error('Missing Pip');
+  const outfit=await loadCampModel(pipOutfit(await response.arrayBuffer()));
+  if(!dressCampPip(outfit))throw Error('Missing First Morning rig');
+  const r=PIP2.refs,arm=limbs.find(l=>l.arm&&l.g.position.x<0);
+  r.active=true;
+  const studio=new T.Scene(),lens=new T.OrthographicCamera(-2,2,2,-2,.1,30);
+  const sun=new T.DirectionalLight(0xfff3e4,.78),rim=new T.DirectionalLight(0xffe6bf,.52);
+  sun.position.set(-3,4,4);rim.position.set(1,2,-3);
+  studio.add(pip,sun,rim,new T.HemisphereLight(0xfff9ef,0xffdbcd,.8));
+  studio.background=new T.Color('#b6d6c9');
+  pip.position.set(0,0,0);pip.visible=pb.visible=true;
+  const shadow=new T.Mesh(new T.PlaneGeometry(1.34,.83).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({map:campTextiles().spot,color:0x344c46,transparent:true,opacity:.6,depthWrite:false}));
+  studio.add(shadow);
+  CURVE.u.strength.value=0;
+  const {craft,v}=brookResourceKit(),gear=morningToolKit(craft,v),roll=tentBundle(craft,0);
+  gear.blade=landingBlade(craft);
+  const meal=morningApple(craft,v);
+  pip.add(roll,meal);
+  const tools=Object.values(gear);
+  for(const tool of tools)arm.g.add(tool);
+  const clips=[
+    ['run','Spring',.55],['receive','Ta emot tält',1.87],['pitch','Res tält',5.4],
+    ['sickle','Slå gräs',.88,'blade'],['hand','Plocka upp',.48],['shake','Skaka träd',1.55],
+    ['dig','Gräv',1.35,'shovel'],['seed','Så frön',1.75],['grow','Vattna',1.42,'can'],
+    ['fish','Fiska',3.26,'rod'],['bug','Fånga fjäril',.78,'net'],['tree','Hugg ved',2.35,'axe'],
+    ['rock','Hacka sten',1.95,'pick'],['dinner','Ät middag',5.6]
+  ];
+  const panel=document.createElement('section');
+  panel.className='pipDeck';
+  panel.innerHTML='<header><strong></strong><button data-all>Spela alla</button></header><nav></nav>'+
+    '<div><button data-restart aria-label="Börja om">↺</button><button data-play></button>'+
+    '<input aria-label="Tid" type="range" min="0" max="1000" value="0">'+
+    '<button data-speed>1×</button><button data-view aria-label="Vrid Pip">↻ 90°</button></div>';
+  document.body.append(panel);
+  const find=s=>panel.querySelector(s),seek=find('input'),play=find('[data-play]'),all=find('[data-all]');
+  const wanted=clips.findIndex(c=>c[0]===query.get('animations'));
+  let index=Math.max(0,wanted),auto=wanted<0,paused=!!reduced,speed=1,elapsed=0,angle=.68,drag=null;
+  const buttons=clips.map(([id,label],i)=>{
+    const button=document.createElement('button');
+    button.textContent=label;button.dataset.clip=id;find('nav').append(button);
+    button.onclick=()=>select(i,false);return button;
+  });
+  function sync(){
+    buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+    play.textContent=paused?'Spela':'Paus';
+    all.setAttribute('aria-pressed',auto);
+    find('strong').textContent=(index+1)+' / '+clips.length+' · '+clips[index][1];
+  }
+  function select(i,cycle){
+    index=i;elapsed=0;auto=cycle;paused=false;sync();
+    buttons[i].scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  all.onclick=()=>select(auto?index:0,!auto);
+  play.onclick=()=>{paused=!paused;sync();};
+  find('[data-restart]').onclick=()=>select(index,auto);
+  find('[data-speed]').onclick=e=>{
+    speed=speed===1?.5:speed===.5?.25:1;e.currentTarget.textContent=speed+'×';
+  };
+  find('[data-view]').onclick=()=>{angle+=Math.PI/2;};
+  seek.oninput=()=>{paused=true;elapsed=clips[index][2]*seek.valueAsNumber/1000;sync();};
+  const canvas=renderer.domElement;
+  canvas.style.touchAction='none';
+  canvas.onpointerdown=e=>{drag={x:e.clientX,angle};canvas.setPointerCapture(e.pointerId);};
+  canvas.onpointermove=e=>{if(drag)angle=drag.angle+(e.clientX-drag.x)*6/canvas.clientWidth;};
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
+  const action={yaw:0,id:'pitch',gesture:'cloth',distance:.86,beats:4,impact:1.944,period:.864};
+  function pose(id,u,tool){
+    for(const obj of tools)obj.visible=false;
+    roll.visible=false;meal.visible=id==='dinner';
+    r.speed=id==='run'?1:0;r.cycle=u;
+    strideRun(r,0,id==='run',0,0,false);
+    if(id==='receive'){
+      const raise=landingPose(action,u);
+      arm.g.rotation.z-=.34*(1-raise);
+      arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
+      roll.visible=true;
+      arm.chain[2].localToWorld(roll.position.set(-.054,-.056,.003));
+      pip.worldToLocal(roll.position);
+      roll.position.x*=1-raise;
+      roll.position.z+=(.24-roll.position.z)*raise+.31*Math.sin(Math.PI*raise);
+      roll.position.y+=(2.21-roll.position.y)*raise;
+      roll.rotation.y=-1.14+.71*raise;
+    }else if(id==='pitch'){
+      action.time=u*5.4;action.hit=u>=.36;
+      strideWork(r,action,u,null,arm,null);
+    }else if(id==='sickle'||id==='hand'){
+      action.gather=id;action.contact=id==='hand'?.6:.54;
+      strideGather(r,action,u,arm,tool);
+    }else if(id!=='run'){
+      const phase=id==='tree'||id==='rock'?Math.min(1,u/.41-(u<.41?0:1)):u;
+      morningAct(r,arm,tool,morningKeys[id],phase);
+      if(meal.visible){
+        meal.scale.setScalar(1-smooth(.29,.73,u));
+        arm.chain[2].localToWorld(meal.position.set(-.054,-.056,.003));
+        pip.worldToLocal(meal.position);
+        meal.position.x=0;meal.position.y-=.04*meal.scale.x;
+      }
+    }
+    pip.rotation.y=angle;
+  }
+  function layout(){
+    wrap.style.bottom=panel.offsetHeight+'px';wrap.style.height='auto';
+    resize();
+    const a=wrap.clientWidth/wrap.clientHeight,h=Math.max(1.38,1.66/a);
+    lens.top=h;lens.bottom=-h;lens.right=h*a;lens.left=-h*a;lens.updateProjectionMatrix();
+  }
+  lens.position.set(0,2.4,8);lens.lookAt(0,1.02,0);
+  sync();layout();new ResizeObserver(layout).observe(panel);
+  let last=0;
+  function draw(now){
+    if(!paused&&last){
+      elapsed+=Math.min(.08,(now-last)/1000)*speed;
+      const duration=clips[index][2];
+      if(elapsed>=duration*(clips[index][0]==='run'&&auto?4:1)){
+        elapsed%=duration;
+        if(auto)select((index+1)%clips.length,true);
+      }
+    }
+    last=now;
+    const [id,,duration,key]=clips[index],phase=elapsed>duration?elapsed%duration/duration:elapsed/duration;
+    seek.value=Math.round(phase*1000);
+    pose(id,phase,gear[key]);
+    renderer.render(studio,lens);
+    requestAnimationFrame(draw);
+  }
+  draw(performance.now());$('boot')?.remove();
+}
 // Three chapters and then ordinary mornings. The written design and the
 // reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
 // second grade. Every line is one card: first something fun, last the task
@@ -28487,11 +28633,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   const given=tale.state.hearth;
   let dinner=false,ready=false,round=0;
   const make=build=>craft(build);
-  const apple=make((add,oval,limb)=>{
-    oval(0,.14,0,.15,.15,.143,'#ed4b31','petal');
-    limb(v(0,.23,0),v(.036,.35,0),.02,.016);
-    oval(-.06,.31,0,.086,.029,.045,'#86c542','leaf');
-  });
+  const apple=morningApple(make,v);
   const splash=make((add,oval)=>{
     for(let i=0;i<8;i++)oval(.12*Math.sin(i*3),i*.063,.116*Math.cos(i),.04,.065,.04,'#80e1f3','glaze');
   });
@@ -28574,30 +28716,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const clear=(u,w)=>Math.hypot(u-x,w-z)<.48;
     pits.push({pos,model:place(hollow.clone(),pos),restore:[plan.clearSite(x,z,clear),m.clearTurf?.(clear),plan.clearPlants(clear)]});
   }
-  const tools={
-    net:make((add,oval,limb)=>{
-      limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
-      add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
-      for(let j=-2;j<=2;j++){
-        const a=j*.104,h=Math.sqrt(.32*.32-a*a);
-        limb(v(a,.97-h,0),v(a,.97+h,0),.009,.009,'#fff4cd','cloth');
-        limb(v(-h,.97+a,0),v(h,.97+a,0),.009,.009,'#fff4cd','cloth');
-      }
-    }),
-    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
-    can:make((add,oval,limb)=>{
-      add(cyl(.145,.16,.245,14).translate(0,-.224,0),'#37aa9a','metal');
-      add(new T.TorusGeometry(.117,.022,6,14).rotateY(1.57).translate(0,-.111,0),'#367878','metal');
-      limb(v(0,-.27,.09),v(0,-.12,.39),.057,.029,'#59bcb3','metal');
-      limb(v(0,-.12,.39),v(0,-.10,.44),.034,.062,'#ffc056','brass');
-    }),
-    rod:make((add,oval,limb)=>{
-      limb(v(0,-.52,0),v(0,1.14,0),.034,.012,'#d7a051','wood');
-      limb(v(0,-.52,0),v(0,-.19,0),.049,.049,'#824623','leather');
-      oval(0,-.15,0,.08,.08,.068,'#deb645','brass');
-    }),
-    seed:make((add,oval)=>oval(0,-.36,0,.088,.062,.062,'#b4743b','wood'))
-  };
+  const tools=morningToolKit(make,v);
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
   // Friends demonstrate the current activity but never change Pip's stock.
@@ -29148,6 +29267,42 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
   plan.office=true;
   plan.host=[centre[0],centre[1]+2.06];
   place(campPost(craft),[centre[0]-1.85,centre[1]+1.89]);
+}
+
+// The rehearsal room uses exactly the same grips and geometry as the island.
+function morningToolKit(make,v){
+  return {
+    net:make((add,oval,limb)=>{
+      limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
+      add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
+      for(let j=-2;j<=2;j++){
+        const a=j*.104,h=Math.sqrt(.32*.32-a*a);
+        limb(v(a,.97-h,0),v(a,.97+h,0),.009,.009,'#fff4cd','cloth');
+        limb(v(-h,.97+a,0),v(h,.97+a,0),.009,.009,'#fff4cd','cloth');
+      }
+    }),
+    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
+    can:make((add,oval,limb)=>{
+      add(cyl(.145,.16,.245,14).translate(0,-.224,0),'#37aa9a','metal');
+      add(new T.TorusGeometry(.117,.022,6,14).rotateY(1.57).translate(0,-.111,0),'#367878','metal');
+      limb(v(0,-.27,.09),v(0,-.12,.39),.057,.029,'#59bcb3','metal');
+      limb(v(0,-.12,.39),v(0,-.10,.44),.034,.062,'#ffc056','brass');
+    }),
+    rod:make((add,oval,limb)=>{
+      limb(v(0,-.52,0),v(0,1.14,0),.034,.012,'#d7a051','wood');
+      limb(v(0,-.52,0),v(0,-.19,0),.049,.049,'#824623','leather');
+      oval(0,-.15,0,.08,.08,.068,'#deb645','brass');
+    }),
+    seed:make((add,oval)=>oval(0,-.36,0,.088,.062,.062,'#b4743b','wood'))
+  };
+}
+
+function morningApple(make,v){
+  return make((add,oval,limb)=>{
+    oval(0,.14,0,.15,.15,.143,'#ed4b31','petal');
+    limb(v(0,.23,0),v(.036,.35,0),.02,.016);
+    oval(-.06,.31,0,.086,.029,.045,'#86c542','leaf');
+  });
 }
 // Grayscale fabric maps are shared by all shelters. Paint seams and occlusion
 // once, then let the room lights and dyed material supply the colour.
@@ -38970,6 +39125,14 @@ function start(data) {
   if (started) return; started = true;
   if(terrainPreview) { state=fresh(); state.sound=false;
     const review=new URLSearchParams(location.search);
+    if(review.has('animations')&&campPortrait){
+      morningStudio(review).catch(error=>{
+        console.error(error);
+        const boot=$('boot');
+        if(boot)boot.textContent='Kunde inte ladda Pip. Ladda om sidan.';
+      });
+      return;
+    }
     if(review.has('lineup')){
       campLineup(review).catch(error=>{
         console.error(error);

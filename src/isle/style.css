@@ -34,7 +34,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -488,3 +488,15 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
   .tentRoom .tentStore section{grid-template-columns:repeat(4,minmax(0,1fr))}
   .tentRoom .tentStore .tentOk:has(small){height:40px}
 }
+
+/* First Morning rehearsal controls stay outside the orbit canvas. */
+body.terrainLab.pipStudio > .pipDeck {display:grid!important;position:fixed;inset:auto 0 0;z-index:60;background:#fff8e6;color:#503927;padding:10px max(12px,env(safe-area-inset-left)) calc(10px + env(safe-area-inset-bottom));gap:8px;font:700 16px system-ui;box-sizing:border-box}
+.pipDeck :is(header,div,nav){width:min(100%,960px);margin:auto;display:flex;align-items:center;gap:6px;min-width:0}
+.pipDeck header{justify-content:space-between}
+.pipDeck nav{display:grid;grid-template-columns:repeat(7,1fr)}
+.pipDeck button{color:inherit;background:#f1e4c9;border:none;border-radius:12px;padding:7px 10px;min-height:42px;font:inherit;font-size:14px;touch-action:manipulation}
+.pipDeck button[aria-pressed=true],.pipDeck [data-play]{background:#17675d;color:white}
+.pipDeck input{flex:1;min-width:48px;height:34px;accent-color:#17675d;touch-action:none}
+.pipDeck [data-restart]{font-size:21px;padding-block:0}
+@media(max-width:740px){.pipDeck nav{grid-template-columns:repeat(4,1fr)}.pipDeck button{font-size:12px;padding:4px;min-height:40px}}
+@media(max-height:540px){.pipDeck nav{display:flex;overflow:auto;touch-action:pan-x}.pipDeck nav button{flex:none}.pipDeck header{font-size:13px}body.terrainLab.pipStudio > .pipDeck{gap:4px;padding-block:4px}}
