@@ -102,7 +102,26 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await offer();await tap('.answers button:first-child');
     assert.equal(await money(),10);
     assert.equal(await page.evaluate(()=>window.__farmTest.terrain.yard.morning.bag.wood),0);
+    // Overshoot a hole, plant, then water without correcting position.
+    await page.waitForFunction(()=>!window.__farmTest.terrain.yard.morning.busy);
+    const reach=await page.evaluate(()=>{
+      const {errands}=window.__farmTest.terrain.yard.morning,p=window.__pip.position;
+      const pos=[p.x,p.z-2];
+      errands.restoreState({...errands.exportState(),pits:[{pos:[p.x+2.1,p.z]},{pos}]});
+      const pick=(tool,z,yaw)=>errands.gardenAction(tool,{x:p.x,z},yaw)?.kind;
+      return [pick('seed',p.z,0),pick('seed',p.z,Math.PI/2),pick('seed',p.z+1,0),
+        pick('can',p.z,0),pick('shovel',p.z-1,Math.PI)];
+    });
+    assert.deepEqual(reach,['sow','sow',undefined,undefined,'fill']);
+    await key('8');await tap('.yardAction');
+    await page.waitForFunction(()=>!!window.__farmTest.terrain.yard.morning.errands.pits[1].planted);
+    await key('5');await tap('.yardAction');
+    await page.waitForFunction(()=>window.__farmTest.terrain.yard.morning.errands.pits[1].wet);
+    assert.equal(await page.evaluate(()=>{
+      const {errands}=window.__farmTest.terrain.yard.morning,p=window.__pip.position;
+      return !!errands.gardenAction('can',p,0);
+    }),false);
     assert.deepEqual(errors,[]);
-    console.log('Touch and keyboard passed for map, shop, workshop, tent, backpack, phone wheel and delivery replies');
+    console.log('Touch and keyboard passed for map, shop, workshop, tent, backpack, phone wheel, delivery replies and garden reach');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

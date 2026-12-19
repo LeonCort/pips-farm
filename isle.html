@@ -1246,7 +1246,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219171705">
+<meta name="app-ver" content="20261219180103">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -28945,13 +28945,23 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     bugs.push({kind:'bug',tool:'net',base:[x,z],pos:[x,z],errand:true,model});
   }
   function gardenAction(active,p,yaw){
-    if(!['shovel','can','seed'].includes(active))return;
+    // Little hands can overshoot or turn away. Pip turns to the nearest
+    // usable bed on tap. Only the shovel needs aiming to choose new ground.
+    if(active==='can'||active==='seed'){
+      let best,reach=2.2;
+      for(const pit of pits){
+        if(active==='can'?!pit.planted||pit.wet:pit.planted)continue;
+        const d=Math.hypot(pit.pos[0]-p.x,pit.pos[1]-p.z);
+        if(d<reach){best=pit;reach=d;}
+      }
+      if(best)return {kind:active==='can'?'grow':'sow',pos:best.pos,tool:active,pit:best,errand:true,model:best.model};
+      return;
+    }
+    if(active!=='shovel')return;
     const x=Math.round((p.x+Math.sin(yaw)*.94)*4)/4,z=Math.round((p.z+Math.cos(yaw)*.94)*4)/4;
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
-    if(pit){
-      const kind=active==='shovel'?'fill':active==='seed'&&!pit.planted?'sow':active==='can'&&pit.planted&&!pit.wet?'grow':null;
-      if(kind)return {kind,pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
-    }else if(active==='shovel'&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
+    if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
+    if(plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
       !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
@@ -31579,6 +31589,9 @@ function morningGame(scene,m,blocks,control,bar){
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
     if(landing){
+      const soil=errands?.gardenAction(active,p,pip.rotation.y);
+      // A matching bed takes precedence over pickups, chat and tool hints.
+      if(soil?.kind==='grow'||soil?.kind==='sow')return soil;
       const near=(days?list.slice().sort((a,b)=>distance(a.pos)-distance(b.pos)):list).find(n=>!n.g&&distance(n.pos)<=1.65);
       if(near)return near;
       // A friend standing next to the requested find should not intercept
@@ -31590,7 +31603,6 @@ function morningGame(scene,m,blocks,control,bar){
           if(owned.has('blade'))return {kind:'blade',pos:find.pos};
         }
       }
-      const soil=errands?.gardenAction(active,p,pip.rotation.y);
       // Everyone is always up for a chat, also while Pip carries a tent.
       const friend=days&&['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<=1.65);
       if(days&&stage().id!=='pitch'){
