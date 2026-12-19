@@ -487,6 +487,7 @@ const modes={
   farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],
   sandbox:['Sandlåda','Lek på en färdig gård','b6a2de','ffe0c0','864e86'],
   open:['Hela ön','Alla öar öppna','b6a2df','ffefb0','674993'],
+  wake:['Väck ön','Bygg den första bron','f6b38c','ffe6b0','2f6f8a'],
   zoo:['Pips zoo','Hälsa på djuren','8bc0df','fff2cb','31537d']
 };
 function modeArt(id){
@@ -515,8 +516,9 @@ function modeArt(id){
     circle(191,19,5,'ed6141')+circle(205,13,3,'ed6141')+path('M116 9l8 14 17 2-12 12 3 16-16-8-15 8 3-16-12-12 17-2Z','ffcb3e');
   if(id==='farm')scene=hill+path('M39 99V49L76 23L112 47V99Z','cc4934')+path('M27 55L47 24L76 12L103 24L124 55L111 56L94 33L76 25L56 34L41 56Z','603c39')+path('M56 99V58H94V99Z','fff1ca')+path('M60 99V62H90V99Z','8f3828')+path('M60 63L90 91V97L60 69ZM60 91L90 63V69L60 97Z','ffeac3')+group(170,69,1.16,animal(true));
   if(id==='sandbox')scene=['ed6150','ffb640','ffdf65','56b687','638aca'].map((c,i)=>'<circle cx="120" cy="99" r="'+(86-i*10)+'" stroke="#'+c+'" stroke-width="11" fill="none"/>').join('')+hill+group(82,73,.88,animal(true))+group(147,70,1.17,animal(false));
+  if(id==='wake')scene=circle(120,72,30,'f6b94a')+sea+group(78,86,.95,isle)+group(168,84,.8,isle)+path('M118 79Q123 70 128 79','8a5a34')+path('M116 80H130V83H116Z','c98d52')+group(70,80,.55,pip);
   if(id==='zoo')scene=sea+circle(120,60,44,'26394a')+circle(120,74,32,'fffcef')+path('M100 54H140L120 70Z','ffb33a')+circle(106,40,4,'ffffff')+circle(134,40,4,'ffffff');
-  return '<svg aria-hidden="true" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky'+id+'" x2="0" y2="1"><stop stop-color="#'+sky+'"/><stop offset=".74" stop-color="#'+horizon+'"/></linearGradient></defs><rect width="240" height="120" fill="url(#sky'+id+')"/>'+(id==='open'||id==='farm'?'':circle(184,33,19,'fff6ce'))+path('M6 38Q7 30 20 31Q31 10 46 28Q61 25 65 38Z','fff9e6')+scene+'</svg>';
+  return '<svg aria-hidden="true" viewBox="0 0 240 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="sky'+id+'" x2="0" y2="1"><stop stop-color="#'+sky+'"/><stop offset=".74" stop-color="#'+horizon+'"/></linearGradient></defs><rect width="240" height="120" fill="url(#sky'+id+')"/>'+(id==='open'||id==='farm'||id==='wake'?'':circle(184,33,19,'fff6ce'))+path('M6 38Q7 30 20 31Q31 10 46 28Q61 25 65 38Z','fff9e6')+scene+'</svg>';
 }
 /* Mode postcard loader. Frame readiness controls dismissal, even on a slow tablet. */
   var el = document.getElementById('boot');
@@ -525,7 +527,7 @@ function modeArt(id){
   var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var q=new URLSearchParams(location.search),page=location.pathname;
   var id=page.endsWith('zoo.html')?'zoo':page.endsWith('bondgard.html')?(q.get('sandbox')==='1'?'sandbox':'farm'):
-    q.get('opening')==='landing'?'morning':q.get('mode')==='westbay'?'bay':q.get('open')==='1'?'open':'island';
+    (q.has('wake')||window.PIPS_WAKE)?'wake':q.get('opening')==='landing'?'morning':q.get('mode')==='westbay'?'bay':q.get('open')==='1'?'open':'island';
   var mode=modes[id];
   el.innerHTML='<div class="ticket" style="--ink:#'+mode[4]+'"><div class="view">'+modeArt(id)+'</div><strong>'+mode[0]+'</strong><span role="status">Laddar<i></i><i></i><i></i></span></div>';
   var help = document.createElement('div');
