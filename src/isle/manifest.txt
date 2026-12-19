@@ -59,6 +59,8 @@ gear.js
 look.js
 camp-art.js
 woodland.js
+puppy-data.js
+puppy.js
 loop.js
 lots.js
 homes.js
