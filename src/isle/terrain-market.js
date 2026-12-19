@@ -179,7 +179,7 @@ function islandMarket({craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owne
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
       room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
-        room.bed={key:'bed',mesh:campFurnishing(craft,'bed'),x:-1.38,z:-1.125,turn:0};
+        room.bed={key:'bed',mesh:campFurnishing(craft,'bed',owner),x:-1.38,z:-1.125,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
       }
     }

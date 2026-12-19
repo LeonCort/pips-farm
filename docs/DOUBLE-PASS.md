@@ -35,7 +35,8 @@ The script uses this query on the local test page.
 ?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1&interior=pip
 ```
 
-Repeat with `host`, `west` and `east`. Remove the interior parameter for the landing.
+Repeat with `host`, `west` and `east`. For phone captures pass `pip-portrait`, `west-portrait`,
+`east-portrait` or `portrait` (workshop) to the capture script. Remove the interior parameter for the landing.
 Check a tablet landscape view and a narrow portrait view. Include motion or a sequence
 for entry, camera tracking and exit when relevant. Compare daylight and rain outdoors.
 
