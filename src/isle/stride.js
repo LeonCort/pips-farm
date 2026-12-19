@@ -787,7 +787,7 @@ function strideWork(r,b,u,mallet,lead,pick){
 // from the same elbow and wrist lengths as strideRig, then rotate around the
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
-function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
+function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36,gripFrame=null){
   const palm=strideGripPoint;
   // The GLB has its own bind lengths and cuff offsets. Compose the three
   // local joints directly so the tool stays on the mitten during axial turns.
@@ -800,9 +800,11 @@ function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
   }else palm.set((l.chain?l.chain[1].position.x+l.chain[2].position.x:0)-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
+  // Normally the tool aims in body space. During a swap its frame travels
+  // with the wrist. Apply either rotation before offsetting the handle.
   tool.rotation.set(pitch,yaw,0,'YXZ');
   tool.rotateY(blade);
-  tool.quaternion.premultiply(strideGripAxis.copy(l.g.quaternion).invert());
+  tool.quaternion.premultiply(gripFrame||strideGripAxis.copy(l.g.quaternion).invert());
   tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion).add(palm);
   tool.visible=true;
 }
