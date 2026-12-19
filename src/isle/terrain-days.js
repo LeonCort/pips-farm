@@ -48,12 +48,12 @@ function islandChapters(hints){
         'I kväll äter vi tillsammans på torget. Då behöver vi en varm brasa!',
         'Klipp gräs med macheten [blade]. Samla fem grenar och två stenar. Lägg dem i eldstaden här på torget!'],
         ['5 wood','2 stone','>','fire'],{tip:'Alla har tält! Gå och berätta det för borgmästaren på torget.'}),
-      work('fire',1,'Lägg grenar och stenar i eldstaden på torget.',{cost:{wood:5,stone:2}}),
+      work('fire',1,'Lägg grenar och stenar i eldstaden på torget.',{source:'hearth',cost:{wood:5,stone:2}}),
       say('host',['Den brinner! Nu blir mina tassar varma. Och min ena strumpa. Oj, den var för nära!',
-        'Skaka äppelträden och plocka tre äpplen [apple]. Ta med dem till brasan, så bjuder vi alla på middag!'],
-        ['3 apple','>','fire'],{tip:'Brasan brinner! Prata med borgmästaren på torget.'}),
-      work('apple',3,'Skaka träden med röda äpplen. Plocka tre äpplen från marken.'),
-      work('dinner',1,'Ta med äpplena till brasan på torget. Där väntar dina vänner.'),
+        'Skaka äppelträden och plocka '+islandSupperCount+' äpplen [apple]. Ta med dem till brasan, så bjuder vi alla på middag!'],
+        [islandSupperCount+' apple','>','fire'],{tip:'Brasan brinner! Prata med borgmästaren på torget.'}),
+      work('apple',islandSupperCount,'Skaka träden med röda äpplen. Plocka '+islandSupperCount+' äpplen från marken.',{source:'inventory',beat:'supperApples'}),
+      work('dinner',1,'Ta med äpplena till brasan på torget. Där väntar dina vänner.',{beat:'supperWalk'}),
       say('west',['Jag tog med bröd. Borgmästaren tog med en filt. Tage tog med … en gaffel.',
         'Tack för att du hjälpte oss alla, Pip! Här är tolv mynt [coin] från oss. Spara dem till i morgon!',
         'Gå nu in i ditt tält. Ställ upp sängen [bed] där du vill ha den och sov gott!'],
@@ -102,7 +102,7 @@ function islandChapters(hints){
           ['Välkommen till Öboden! I dag är det ingen kö. Det var det inte i går heller.',
             'En blomkruka [plant] kostar åtta mynt. En pall [stool] kostar tolv mynt. Välj det du tycker bäst om!',
             'Tryck på Öboden här i verkstaden och köp en sak. Den hamnar i ditt tält!'];}},
-      work('shop',1,'Gå in i verkstaden. Tryck på Öboden och köp en sak till ditt tält.',{cost:undefined})
+      work('shop',1,'Gå in i verkstaden. Tryck på Öboden och köp en sak till ditt tält.',{source:'shop',cost:undefined})
     ],
     3:[
       say('host',['God morgon, Pip! Jag drömde att jag var en tårta. Alla ville ha en bit av mig.',
@@ -143,13 +143,13 @@ function islandChapters(hints){
 // handoff. Show counts fresh actions, so the bag stays untouched.
 // line is the wish, how says what to do and where.
 const islandFavours=[
-  [{kind:'apple',count:2,actors:['west'],line:'Jag bakar paj! Den smakar bara luft än så länge. Får jag två äpplen?',how:'Skaka ett äppelträd och plocka två äpplen.'},
-    {kind:'wood',count:3,actors:['east','west'],line:'Min brasa är så liten att den fryser. Har du tre grenar?',how:'Klipp högt gräs och plocka tre grenar.'},
-    {kind:'shell',count:2,actors:['west','east'],line:'Jag vill höra havet när jag ska sova. Får jag två snäckor? En till varje öra!',how:'Leta efter två snäckor på stranden i söder.'},
-    {kind:'stone',count:2,actors:['east','west'],line:'Mitt tält fladdrar! Det försöker nog flyga. Har du två stenar?',how:'Klipp högt gräs och plocka två stenar.'}],
+  [{kind:'apple',where:'Skaka ett äppelträd.',count:2,actors:['west'],line:'Jag bakar paj! Den smakar bara luft än så länge. Får jag två äpplen?',how:'Skaka ett äppelträd och plocka två äpplen.'},
+    {kind:'wood',where:'Klipp högt gräs.',count:3,actors:['east','west'],line:'Min brasa är så liten att den fryser. Har du tre grenar?',how:'Klipp högt gräs och plocka tre grenar.'},
+    {kind:'shell',where:'Leta på stranden i söder.',count:2,actors:['west','east'],line:'Jag vill höra havet när jag ska sova. Får jag två snäckor? En till varje öra!',how:'Leta efter två snäckor på stranden i söder.'},
+    {kind:'stone',where:'Klipp högt gräs.',count:2,actors:['east','west'],line:'Mitt tält fladdrar! Det försöker nog flyga. Har du två stenar?',how:'Klipp högt gräs och plocka två stenar.'}],
   [{kind:'fish',count:1,actors:['east'],needs:['rod'],line:'Jag vill sjunga för en fisk. Får jag se en som du har fångat i dag?',how:'Gå till ån och fånga en fisk med spöet.'},
     {kind:'fossil',count:1,actors:['west','east'],needs:['shovel'],line:'Vad gömmer sig i marken i dag? Får jag se ett fossil som du har grävt upp?',how:'Gräv med spaden där marken har en spricka.'},
-    {kind:'bug',count:2,actors:['west','east'],needs:['net'],line:'Jag vill räkna prickar! Får jag se två fjärilar? Vi släpper dem sedan.',how:'Fånga två fjärilar på ängen med håven.'},
+    {kind:'bug',where:'Använd håven på ängen.',count:2,actors:['west','east'],needs:['net'],line:'Jag vill räkna prickar! Får jag se två fjärilar? Vi släpper dem sedan.',how:'Fånga två fjärilar på ängen med håven.'},
     {kind:'grow',count:1,actors:['west','east'],needs:['shovel','seed','can'],line:'Ön kan aldrig få för många blommor. Vill du odla en ny?',how:'Gräv en grop, så ett frö och vattna det.'},
     {kind:'seed',count:1,actors:['west','east'],needs:['axe','seed'],line:'Ett gammalt träd knakar så att jag inte kan sova. Vill du byta det mot ett nytt?',how:'Hugg ner trädet med gult band. Plantera ett frö där.'},
     {kind:'rock',count:1,actors:['east','west'],needs:['pick'],line:'Jag slog i tån i ett stenblock. Aj! Kan du slå sönder det?',how:'Slå sönder stenblocket med hackan.'}]
@@ -243,13 +243,20 @@ function islandTale(wallet,bag,owned){
   function choose(actor){
     if(wallet.lesson===1&&state.step===3&&book.meet[actor])state.lead=actor;
   }
+  const objectives=islandStory(state,bag,hints);
   function ready(){
     const job=stage();
-    if(job.id!=='work')return false;
-    if(job.kind==='fire')return Object.entries(job.cost).every(([k,n])=>state.hearth[k]>=n);
-    if(job.kind==='apple')return (bag.apple||0)>=job.count;
-    if(job.kind==='shop')return !!hints.shopped?.();
-    return (state.seen[job.kind]||0)>=job.count;
+    return job.id==='work'&&objectives.have(job)>=job.count;
+  }
+  function reply(actor,offer){
+    const job=stage();
+    if(!offer&&job.id==='favour')offer=state.offers[state.pin];
+    if(offer){
+      const f=islandFavours[offer.slot].find(f=>f.kind===offer.kind);
+      if(!f.where||!islandStoryNouns[offer.kind])return;
+      return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
+    }
+    if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
   }
   function advance(){
     const job=stage();
@@ -263,10 +270,6 @@ function islandTale(wallet,bag,owned){
       state.offers=[offer(0,islandFavours[0][0],'west'),offer(1,islandFavours[1][0],'east')];
       state.pin=0;state.used={apple:++state.turn,fish:++state.turn};
     }
-  }
-  function event(kind){
-    for(const o of [state.seen,state.today])o[kind]=(o[kind]||0)+1;
-    for(const o of state.offers)if(o.slot===1&&!o.done&&o.kind===kind)o.progress=Math.min(o.count,o.progress+1);
   }
   function offer(slot,f,actor){
     return {slot,kind:f.kind,count:f.count,actor,pay:slot?8:4,done:false,
@@ -309,7 +312,7 @@ function islandTale(wallet,bag,owned){
     if(!next)return false;
     state.offers[slot]=next;return true;
   }
-  const offerReady=o=>!!o&&!o.done&&(o.slot?o.progress:bag[o.kind]||0)>=o.count;
+  const offerReady=o=>!!o&&!o.done&&objectives.have(o)>=o.count;
   function claim(o){
     if(!state.offers.includes(o)||!offerReady(o))return 0;
     if(!o.slot)bag[o.kind]-=o.count;
@@ -338,7 +341,7 @@ function islandTale(wallet,bag,owned){
     state.chats[actor]=i+1;
     return list[i%list.length];
   }
-  return {state,hints,load,chat,stage,choose,ready,advance,event,dawn,swap,claim,offerReady,
+  return {state,hints,load,chat,stage,choose,ready,advance,event:objectives.record,reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
     meeting:()=>wallet.lesson===1&&state.step===3,
     offerFor:actor=>{

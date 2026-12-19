@@ -447,7 +447,7 @@ function morningGame(scene,m,blocks,control,bar){
     return stage().tool==='net'?{wood:1,stone:1}:{wood:2};
   }
   // What the fire still needs from the bag, beyond earlier deliveries.
-  const missing=k=>stage().cost[k]-tale.state.hearth[k]-bag[k];
+  const missing=k=>tale.missing(stage(),k);
   // The single next step as pictures. Counts are only for things to gather.
   function leadScene(){
     const job=stage();
@@ -461,7 +461,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
-    if(job.kind==='apple')return [(bag.apple||0)+'/3 apple','>','fire'];
+    if(job.kind==='apple')return [tale.have(job)+'/'+job.count+' apple','>','fire'];
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -490,23 +490,28 @@ function morningGame(scene,m,blocks,control,bar){
     }else if(job.id!=='work')return job.tip;
     if(job.kind==='fire'&&missing('wood')<=0&&missing('stone')<=0)return 'Nu har du allt! Gå till eldstaden på torget och bygg brasan.';
     if((job.kind==='sow'||job.kind==='grow'&&job.id==='work')&&!errands.find(job.kind).length)return 'Gräv en ny grop i gräset med spaden. Så ett frö i den.';
+    return job.tip+toolHint(job);
+  }
+  function toolHint(job){
     // A favour like growing a flower changes tool along the way.
     // Mention the backpack once Pip is close enough to need it.
     const near=dayTargets(job).find(n=>distance(n.pos)<5);
     const tool=job.kind==='grow'&&job.id==='favour'&&!errands.find('grow').length?'shovel':near?.tool;
-    return job.tip+(tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
+    return (tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
   }
   // What a resident says when Pip visits without an errand there: something
   // of their own first, then help with whatever Pip is doing.
   function chat(who){
     const job=stage();
     if(job.actor===who)return job;
+    const reply=tale.reply(who);
+    if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
     const lines=[tale.chat(who,who!=='host'&&!plan.homes.some(h=>h.owner===who))],scene=leadScene();
     if(who==='host'&&wallet.cleared){
       const k=['light','goldRod'].find(k=>!market.goods.includes(k)),price=k==='light'?20:32;
       if(k&&wallet.coins>=price)lines.push('Du har '+wallet.coins+' mynt! I Öboden kan du köpa en '+(k==='light'?'lampmonter med en egen lampa':'fiskemonter med ett guldspö')+' för '+price+' mynt.');
     }
-    lines.push(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance());
+    lines.push(reply?reply+(job.id==='favour'?toolHint(job):''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
     return {actor:who,lines,scene:scene.length?scene:favourScene(),tipOnly:true};
   }
   // Favour steps can change tool midway, such as dig, sow and water.
@@ -821,13 +826,13 @@ function morningGame(scene,m,blocks,control,bar){
       if(job.reward==='tent')colour={host:0,west:2,east:4}[who];
       next=job;
     }else if(offer){
-      const ready=tale.offerReady(offer),have=offer.slot?offer.progress:Math.min(offer.count,bag[offer.kind]||0);
-      const tool=islandFavourTools[offer.kind];
+      const ready=tale.offerReady(offer),have=tale.have(offer);
+      const tool=islandFavourTools[offer.kind],reminder=tale.reply(who,offer);
       // Ready gifts travel toward the friend. A shown find gets an eye and
       // stays with Pip.
       next={actor:who,claim:offer,ready,pay:offer.pay,
         lines:[tale.line(offer),ready?offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?':
-          tale.how(offer)+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
+          (reminder||tale.how(offer))+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
         scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
     }else next=chat(who);
     talk={job:next,n:{...n,pos:n.pos.slice()}};
