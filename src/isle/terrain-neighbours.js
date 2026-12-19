@@ -1,0 +1,48 @@
+// Blend the cast's authored actions, then layer eye contact and syllables.
+async function loadNeighbour(buffer,species){
+  const model=neighbourGLB(buffer,species);
+  await loadCampModel(model);
+  return model.actor;
+}
+function neighbourGLB(buffer,species){
+  const model=campModel(buffer,species);
+  const {actor,parts,bones,motion}=model;
+  const duck=species==='Duck',mayor=species==='Mayor';
+  const face=parts.get(mayor?'Head':species+'Face').material.map;
+  const head=bones.Skull,smile=parts.get('Smile');
+  if(!face||(!mayor&&!motion.Walk)||(duck&&(!bones.Beak||!smile)))throw Error('Missing resident rig');
+  actor.name='Camp resident';
+  actor.scale.setScalar(mayor?1.055:1);
+  actor.eyeHeight=(mayor?1.201:duck?.933:.917)*actor.scale.y;
+  head.name='Camp speaker';
+  let attention=0,voice=0,walk=0,phase=0,clock=0,speechTime=0;
+  function pose(){
+    motion.Idle.apply(clock/motion.Idle.duration%1,1);
+    if(walk)motion.Walk.apply(phase,walk);
+    motion.Talk.apply(speechTime/motion.Talk.duration%1,voice);
+  }
+  actor.perform=(dt,t,addressed,speaking,sightline)=>{
+    speechTime=speaking||voice>.01?speechTime+dt:0;
+    clock=t+(mayor?.65:duck?2.7:.83);
+    attention+=(+addressed-attention)*(1-Math.exp(-dt*8));
+    voice+=(speaking-voice)*(1-Math.exp(-dt*16));
+    pose();
+    head.rotation.x-=.74*attention*sightline;
+    head.rotation.y*=1-.85*attention;
+    const syllable=.5+.5*Math.sin(20*clock+Math.sin(8*clock));
+    face.offset.set(morningBlink(clock)<.48?.5:0,!duck&&speaking&&syllable>.45?.5:0);
+    if(duck){
+      const open=voice*(.04+.24*syllable);
+      bones.Beak.rotation.x=open;
+      smile.rotation.x=-.46*open;
+      smile.scale.y=1+open*2.3;
+    }
+  };
+  if(!mayor)actor.step=(distance,dt)=>{
+    const moving=distance!==null;
+    if(moving)phase=(phase+distance/(duck?.31:.37))%1;
+    walk+=(+moving-walk)*(1-Math.exp(-dt*16));
+    if(walk<.001)walk=0;
+  };
+  return model;
+}

@@ -1,0 +1,1053 @@
+// A request has a giver, a cost and a reward. Only resources actually
+// handed over are consumed. Stockpiling doesn't skip the conversation.
+function morningStory(){
+  return [
+    {id:'hello',actor:'host',reward:'tent'},
+    {id:'pitch'},
+    {id:'light',cost:{stone:2},reward:'fire'},
+    {id:'trade',actor:'smith',cost:{wood:5},reward:'axe'},
+    {id:'fell'},{id:'find'},{id:'home'}
+  ];
+}
+
+// Cache lateral slices of the actual shore and banks. No second shoreline
+// for artists to keep in sync and no resource coordinates on the chart.
+function morningChart(plan,p,camp,job,pole=false){
+  const width=plan.landing?328:230,height=plan.landing?240:280;
+  const cx=plan.landing?164:123,cz=height/2;
+  const X=x=>cx+x*4,Y=z=>cz+z*4;
+  if(!plan.chart){
+    // Flood from the starting point on this same projection. Keep every
+    // pixel of the beach in the calculation so a gap at a mouth is visible.
+    const cells=new Int8Array(width*height),open=new Uint8Array(cells.length);
+    for(let i=0;i<cells.length;i++){
+      const x=(i%width-cx)/4,z=(Math.floor(i/width)-cz)/4,e=plan.edge(x,z);
+      cells[i]=e>-.8||plan.bank(x,z)<0?-1:e>-4?0:
+        plan.paths.some(line=>line.some(([u,v],idx)=>idx&&segD(x,z,...line[idx-1],u,v)<.52))?2:1;
+    }
+    const queue=[Math.round(Y(plan.spawn[1]))*width+Math.round(X(plan.spawn[0]))];
+    open[queue[0]]=1;
+    for(let i=0;i<queue.length;i++)for(const d of [1,-1,width,-width]){
+      const next=queue[i]+d;
+      if(cells[next]>=0&&!open[next]){open[next]=1;queue.push(next);}
+    }
+    const paths=['','','',''];
+    for(let j=0;j<height;j++){
+      let start=0,last=-1,shade=-1;
+      for(let i=0;i<=width;i++){
+        const key=j*width+i,k=i===width?-1:cells[key];
+        if(last!==k){
+          if(last>=0)paths[last]+=`M${start} ${j}h${i-start}`;
+          last=k;start=i;
+        }
+        if(k>=0&&!open[key]){
+          if(shade<0)shade=i;
+        }else if(shade>=0){
+          paths[3]+=`M${shade} ${j}h${i-shade}`;shade=-1;
+        }
+      }
+    }
+    plan.shade=paths.pop();
+    plan.chart=paths.map((d,i)=>`<path d="${d}" stroke="${['#ffe2a0','#98c86b','#ffefbc'][i]}" stroke-width="1.25"/>`).join('');
+  }
+  if(plan.landing)return `<svg viewBox="0 0 328 240" width="328" style="max-height:55vh" aria-hidden="true">
+    <rect width="328" height="240" rx="18" fill="#63bfc5"/>${plan.chart}
+    <path d="${plan.shade}" stroke="#43695c" stroke-width="1.25" opacity=".53"/>
+    ${landingMarkers(plan,job,X,Y)}
+    <circle cx="${X(p.x)}" cy="${Y(p.z)}" r="5" fill="#d34f3e" stroke="white" stroke-width="2"/></svg>`;
+  const destination=job==='trade'?plan.smith:job==='fell'?plan.gate:
+    job==='find'?plan.chest:job==='home'?camp.pos:null;
+  const dot=(x,z,icon)=>`<text x="${X(x)}" y="${Y(z)+6}" text-anchor="middle" font-size="17">${icon}</text>`;
+  return `<svg viewBox="0 0 230 280" width="230" aria-hidden="true">
+    <rect width="230" height="280" rx="18" fill="#63bfc5"/>
+    ${plan.chart}
+    ${pole?'':'<path d="'+plan.shade+'" stroke="#43695c" stroke-width="1.25" opacity=".53"/>'}
+    ${destination?`<circle cx="${X(destination[0])}" cy="${Y(destination[1])}" r="14" fill="#ffe59b" stroke="#fff9dc" stroke-width="2"/>`:''}
+    ${(camp?[camp.pos]:plan.sites).map(([x,z],i)=>`<g transform="translate(${X(x)} ${Y(z)})">
+      <path d="M-13 6L-4-10H5L14 6Z" fill="${(camp?camp.colour:i)?'#309783':'#eca435'}" stroke="#75522f" stroke-width="1.6"/>
+      <path d="M-13 6L-4-10 5 6Z" fill="#fff1cb" stroke="#805733" stroke-width="1.5"/>
+      <path d="M-8 6L-4-2 0 6Z" fill="#754933"/>
+    </g>`).join('')}
+    ${dot(2,20,'🏡')}${dot(...plan.smith,'🛠️')}${dot(-16,-4,'🌲')}${dot(-14,12,'🌲')}
+    ${pole?dot(...plan.chest,'🎁'):'<g transform="translate(143 47)"><circle r="12" fill="#325450"/><path d="M-4 0V-4a4 4 0 0 1 8 0V0" fill="none" stroke="#fff2c6" stroke-width="2.5"/><rect x="-6" y="-1" width="12" height="8" rx="2" fill="#fff2c6"/></g>'}
+    ${job==='fell'?dot(...plan.gate,'🪵'):''}
+    ${pole?`<polyline points="${plan.landings.map(([x,z])=>X(x)+','+Y(z)).join(' ')}" fill="none" stroke="#fff7c0" stroke-width="4" stroke-dasharray="4 3"/>`:''}
+    <circle cx="${X(p.x)}" cy="${Y(p.z)}" r="5" fill="#d34f3e" stroke="white" stroke-width="2.4"/>
+  </svg>`;
+}
+
+function morningGame(scene,m,blocks,control,bar){
+  const plan=m.world.yard.study,p=pip.position,at=m.field.at;
+  const {craft,wood,stones,v}=brookResourceKit(),steps=brookFootsteps();
+  const days=plan.days,wallet={day:1,coins:0};
+  const landing=plan.landing,story=days?islandDay(1):landing?landingStory():morningStory(),bag={wood:0,stone:0};
+  const trade=story.find(job=>job.id==='trade');
+  let talk=null,index=0,accepted=false,camp=null,colour=0,busy=null,held=false,hits=0;
+  const stage=()=>story[index];
+  let quiet=0,approaching=null,chartOpen=false;
+  const icons={vault:'🦯',host:'💬',smith:'💬',wood:'🪵',stone:'🪨',fire:'🔥',tent:'⛺',axe:'🪓',find:'🎁',home:'🏮'};
+  const names={vault:'Hoppa över floden',host:'Prata med stickaren',smith:'Prata med snickaren',wood:'Samla en gren',stone:'Samla sten',fire:'Tänd elden',tent:'Res tältet',axe:'Hugg stocken',find:'Öppna kistan',home:'Häng upp lyktan'};
+  function place(g,[x,z],radius=0){
+    g.position.set(x,at(x,z),z);scene.add(g);
+    if(radius)blocks.push([x,z,radius]);
+    return g;
+  }
+  if(landing){
+    landingSquare(plan,place,craft,v,blocks,m);
+    Object.assign(icons,{west:'💬',east:'💬'});
+    Object.assign(names,{host:'Prata med borgmästaren',west:'Prata med kaninen',east:'Prata med ankan'});
+  }
+  const people=landing?landingPeople(plan,place,blocks):{host:place(morningActor('knitter'),plan.host,.33),smith:place(morningActor('mason'),plan.smith,.34)};
+  // Trail ribbons point out suggested clearings on the map. The short
+  // crossbars point along the path, including the turn behind the house.
+  for(const [x,z,dir,colors] of plan.signs){
+    place(craft(add=>{
+      add(cyl(.048,.065,1.27,8).translate(0,.61,0),'#84512e','wood');
+      for(const i of [0,1])if(colors&(1<<i)){
+        const sign=dir||1,y=1.1-.24*i;
+        add(box(.53,.18,.065).translate(sign*.2,y,0),i?'#358e81':'#f9a632','boards');
+        if(dir)add(box(.14,.14,.065).rotateZ(.785).translate(sign*.46,y,0),'#ffe3a2','boards');
+      }
+    }),[x,z]);
+  }
+  function tent(color){
+    const g=new T.Group();
+    propTent(g,1.04,.87,1.5,false,color,'#ffe5ad');furnishTent(g,craft,false);
+    if(landing)g.scale.setScalar(1.5);
+    return g;
+  }
+  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>i<2?tent(c):neighbourTent(craft,i));
+  const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
+  for(const roll of rolls){roll.visible=false;pip.add(roll);}
+
+  const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
+    const g=place(kind==='wood'?wood(false):stones(),pos);
+    g.rotation.y=i*1.74;g.scale.setScalar(kind==='wood'?1.48:1.25);
+    if(landing)g.visible=!!days;
+    if(days)g.scale.multiplyScalar(1.14);
+    return {kind,pos,g};
+  }));
+  const [gx,gz]=plan.gate||[];
+  const log=landing?null:place(craft((add,oval,limb)=>{
+    limb(v(-1.6,.33,0),v(1.6,.3,0),.33,.29);
+    for(const s of [-1,1])limb(v(s*1.6,.31,0),v(s*1.64,.31,0),.265,.26,'#edb974','wood');
+    limb(v(-.85,.4,0),v(-1.2,.92,.28),.13,.08);
+  }),plan.gate);
+  const barrier=[];
+  if(!landing)for(let i=-2;i<=2;i++){
+    const block=[gx+i*.67,gz,.42];blocks.push(block);barrier.push(block);
+  }
+  // Paired ribbon posts mark the single safe take-off and landing.
+  for(const [x,z] of plan.landings){
+    for(const s of [-1,1])place(craft(add=>{
+      add(cyl(.064,.087,.74,9).translate(0,.35,0),'#86512d','wood');
+      add(cyl(.072,.075,.16,9).translate(0,.57,0),'#e55f49','cloth');
+      add(cyl(.079,.079,.058,9).translate(0,.7,0),'#ffe3ad','rope');
+    }),[x+s*1.04,z]);
+  }
+  const pole=craft(add=>{
+    add(cyl(.042,.056,3.55,10).translate(0,1.775,0),'#d39b53','wood');
+    for(const y of [.18,2.95,3.37])add(cyl(.058,.058,.14,10).translate(0,y,0),'#cc4e38','cloth');
+  });
+  scene.add(pole);pole.visible=false;
+  const poleIcon='<svg viewBox="0 0 40 40" width="1.2em" height="1.2em" aria-hidden="true"><path d="M6 34L34 6" stroke="#85542a" stroke-width="6" stroke-linecap="round"/><path d="M9 31L13 27M27 13L31 9" stroke="#ed6840" stroke-width="7"/><path d="M4 23Q12 6 22 8M18 3L24 8L18 13" fill="none" stroke="#467969" stroke-width="3"/></svg>';
+  function vault(b,u){
+    const [x,z]=b.n.pos,[,end]=plan.landings[1-b.n.i],dir=Math.sign(end-z);
+    const t=smooth(.19,.89,u),h=4*t*(1-t),enter=smooth(0,.19,u);
+    p.set(b.start.x+(x-b.start.x)*enter,at(x,z)+(reduced?0:1.55*h),b.start.z+(z-b.start.z)*enter+(end-z)*t);
+    pip.rotation.y=dir<0?Math.PI:0;
+    pole.visible=u<.94;
+    const foot=(z+end)*.5;
+    pole.position.set(x-dir*.26,m.sea,foot);
+    pole.rotation.x=Math.atan2(p.z-foot,p.y+.76-m.sea);
+    if(!reduced)pb.rotation.x=-.26*h;
+    // The pup follows a little later and lands beside Pip. Break the old
+    // movement trail here so it cannot pull the dog back across the water.
+    const q=dog.g.position,k=smooth(.3,.99,u);
+    q.set(b.pup.x+((x+.48)-b.pup.x)*smooth(0,.3,u),
+      at(x,z)+(reduced?0:4.7*k*(1-k)),b.pup.z+(z-b.pup.z)*smooth(0,.3,u)+(end-z)*k);
+    dog.g.rotation.y=pip.rotation.y;
+    if(u>=.19&&!b.hit){b.hit=true;brookSound('water');}
+    if(u===1){pb.rotation.x=0;brookSound('grassStep');busy=null;}
+  }
+  const chest=landing?new T.Group():place(new T.Group(),plan.chest,.4),lid=new T.Group();
+  lid.position.set(0,.42,-.24);chest.add(lid);propChest(chest,lid);
+  const lamp=craft((add,oval)=>{
+    add(cyl(.045,.065,1.65,8).translate(0,.8,0),'#865536','wood');
+    add(box(.54,.075,.08).translate(.17,1.57,0),'#865536','wood');
+    add(box(.24,.34,.24).translate(.31,1.31,0),'#ffdf76','brass');
+    for(const y of [1.12,1.5])add(box(.32,.058,.32).translate(.31,y,0),'#496b64','boards');
+  });
+  const fire=new T.Group(),flame=new T.Group();propFire(fire);fire.add(flame);
+  for(let i=0;i<5;i++){
+    const f=new T.Mesh(new T.OctahedronGeometry(.15),new T.MeshBasicMaterial({color:i%2?0xffde55:0xff7926}));
+    f.position.set(.13*Math.sin(i*3),.28,.13*Math.cos(i*3));flame.add(f);
+  }
+  const arm=limbs.find(l=>l.arm&&l.g.position.x<0),award=TOOL.axe.clone();
+  if(arm)arm.g.add(TOOL.axe);
+  scene.add(award);award.visible=TOOL.axe.visible=false;
+  const bed=landing?null:morningBed(plan,place,craft,stones,v,arm);
+  const travelPole=pole.clone();travelPole.scale.setScalar(.62);
+  if(arm)arm.g.add(travelPole);
+  const gear=landing?{}:{axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,can:bed.can,pole:travelPole};
+  if(landing){
+    gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
+  }
+  const palm=new T.Vector3();
+  function showRoll(raise,bob){
+    const roll=rolls[colour];
+    roll.visible=true;
+    // Follow the real hand through the stride, then arc up in front of the
+    // beanie for the reward pose. Keep the bundle level as the wrist turns.
+    const hand=arm.chain?.[2];
+    (hand||arm.g).updateWorldMatrix(true,false);
+    if(hand)hand.localToWorld(palm.set(-.054,-.056,.003));
+    else arm.g.localToWorld(palm.set(-.054,-.28,.19));
+    pip.worldToLocal(palm);
+    roll.position.copy(palm);
+    roll.position.x*=1-raise;
+    roll.position.z+=(.24-palm.z)*raise+.31*Math.sin(Math.PI*raise);
+    roll.position.y+=(2.21-palm.y)*raise;
+    roll.rotation.set(bob*.46,-1.14*(1-raise)-.43*raise,-bob*.32);
+  }
+  function carry(t,moving){
+    for(const roll of rolls)roll.visible=false;
+    for(const k in gear)gear[k].visible=false;
+    const tool=gear[active],bundle=landing&&active==='tent';
+    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||reviewing||talk)return;
+    const bob=moving&&!reduced?.11*Math.sin(t*11):0;
+    if(bundle){
+      arm.g.rotation.set(0,0,-.52);
+      arm.bend(-.12+bob,-.65+bob,-.54+bob);
+      showRoll(0,bob);return;
+    }
+    if(preview)return;
+    const upper=-.23+bob,lower=-1+bob;
+    arm.g.rotation.z=-.31;
+    arm.bend(upper,lower,lower+.12);
+    const stick=active==='pole',can=active==='can';
+    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:(active==='rod'||active==='net')?.62+bob:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
+  }
+  const owned=new Set();
+  let active=null;
+  const distance=([x,z])=>Math.hypot(x-p.x,z-p.z);
+  const ready=job=>Object.entries(job.cost||{}).every(([k,count])=>bag[k]>=count);
+  // Fit the whole campsite while walking. Both suggested clearings and
+  // arbitrary positions use the same test. No world edits until confirmation.
+  let preview=false,pockets=false,candidate=null,pending=null,reviewing=false;
+  const campTrees=m.trees.filter(tree=>tree.g.userData.campTree);
+  function fadeTrees(on){
+    for(const tree of candidate?.trees||[])tree.tentPreview=on;
+  }
+  const ghost=new T.Group();scene.add(ghost);ghost.name="Tent placement";
+  ghost.visible=false;
+  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:T.DoubleSide});
+  const tint=new T.MeshBasicMaterial({transparent:true,opacity:.7,depthWrite:false,color:'#8ff3b4'});
+  const invalid=new T.MeshBasicMaterial({transparent:true,opacity:.56,depthWrite:false,color:'#ff6254'});
+  const shade=camps.map(g=>{
+    const mesh=g.clone();mesh.name="Tent canopy";ghost.add(mesh);return mesh;
+  });
+  const hearth=fire.clone();hearth.visible=!landing;hearth.children.forEach(o=>{if(o.material?.isMeshBasicMaterial)o.visible=false;});ghost.add(hearth);
+  const corners=[];
+  for(const a of [-1,1])for(const b of [-1,1]){
+    for(const along of [false,true]){
+      const corner=new T.Mesh(box(along?.4:.065,.034,along?.065:.4),tint);
+      corner.position.set(a*(along?.97:1.14),.054,b*(along?.99:.82));
+      if(landing){corner.position.multiplyScalar(1.5);corner.scale.setScalar(1.5);}
+    corners.push(corner);ghost.add(corner);
+    }
+  }
+  const pieces=[];
+  ghost.traverse(o=>{
+    if(!o.isMesh||corners.includes(o))return;
+    o.castShadow=o.receiveShadow=false;o.renderOrder=5;
+    pieces.push(o);
+  });
+  function intersects(x,z,w,h,u,v,r){
+    return Math.max(0,Math.abs(u-x)-w)**2+Math.max(0,Math.abs(v-z)-h)**2<r*r;
+  }
+  function fits(x,z,w,h,trees){
+    const y=at(x,z);
+    for(const u of [x-w,x,x+w])for(const v of [z-h,z,z+h]){
+      if(m.wall(u,v)||Math.abs(at(u,v)-y)>.085||m.world.brook.inside(u,v,.16))return false;
+    }
+    const overlaps=(u,v,r)=>intersects(x,z,w,h,u,v,r);
+    if(blocks.some(b=>overlaps(b[0],b[1],b[2]+.24)&&!trees.some(t=>t.block===b)))return false;
+    if(drops.some(d=>d.g.visible&&(!days||plan.height(...d.pos)<.2)&&overlaps(...d.pos,.62)))return false;
+    if(landing){
+      if(plan.edge(x,z)>-6.9||plan.bank(x,z)<2.6)return false;
+      if(plan.homes.some(h=>Math.abs(h.pos[0]-x)<3.95&&Math.abs(h.pos[1]-z)<4.2))return false;
+      return !Object.entries(plan.centres).some(([k,pos])=>!plan.homes.some(h=>h.owner===k)&&overlaps(...pos,1.65));
+    }
+    if(plan.signs.some(([u,v])=>overlaps(u,v,.47)))return false;
+    if(plan.landings.some(pos=>overlaps(...pos,1.64))||overlaps(...plan.gate,2.1))return false;
+    // Keep the main trail and village doors open. Side paths may end at camp.
+    for(let i=1;i<plan.lane.length;i++){
+      if(segD(x,z,...plan.lane[i-1],...plan.lane[i])<w+.57)return false;
+    }
+    return true;
+  }
+  function positionTent(){
+    const x=Math.round(p.x*4)/4,z=Math.round((p.z-(landing?2.36:1.6))*4)/4;
+    if(candidate&&candidate.pos[0]===x&&candidate.pos[1]===z)return;
+    const pos=[x,z],y=at(x,z);
+    // Only the tent can displace a trunk. The hearth still needs open ground.
+    const trees=campTrees.filter(t=>intersects(x,z,landing?1.71:1.14,landing?1.5:1,...t.block));
+    const preferred=x<6?1:-1;
+    const spots=[preferred,-preferred].map(s=>[x+s*1.65,z+1.35]);
+    const firePos=landing?null:spots.find(([u,v])=>fits(u,v,.56,.56,trees)&&Math.abs(at(u,v)-y)<.12);
+    const valid=landing?fits(x,z,1.71,1.5,trees):!!firePos&&fits(x,z,1.14,1,trees)&&fits(x-1.12,z+.84,.16,.16,trees);
+    fadeTrees(false);
+    candidate={pos,colour,fire:firePos||spots[0],valid,trees:valid?trees:[]};
+    fadeTrees(true);
+    ghost.position.set(x,Math.max(m.sea+.12,y)+.025,z);
+    hearth.position.set(candidate.fire[0]-x,valid?at(...candidate.fire)-y:0,1.35);
+    for(const mesh of pieces)mesh.material=valid?(mesh.geometry.attributes.color?wash:tint):invalid;
+    tint.color.set(valid?'#9dfabe':'#ff6752');
+    confirmTent.disabled=!valid;
+  }
+  function beginPlacement(){
+    if(pockets||reviewing||stage()?.id!=='pitch'||busy||talk||chartOpen)return;
+    pockets=false;approaching=null;candidate=null;
+    preview=ghost.visible=true;
+    shade.forEach((g,i)=>g.visible=i===colour);
+    positionTent();brookSound('fabric');
+  }
+  function cancelPlacement(){
+    fadeTrees(false);preview=ghost.visible=false;candidate=null;
+  }
+  function confirmPlacement(){
+    if(!preview)return;
+    positionTent();
+    if(!candidate.valid)return;
+    pending=candidate;cancelPlacement();
+    const [x,z]=pending.pos;
+    if(landing){
+      const footprint=pending.footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
+      pending.restore=[plan.clearSite(x,z,footprint),m.clearTurf?.(footprint),plan.clearPlants(footprint)];
+    }
+    for(const tree of pending.trees)tree.g.visible=false;
+    // Keep the templates free of the camera cutaway shader installed on
+    // confirmation. Each neighbour needs an independent instance.
+    const g=pending.model=landing?camps[colour].clone():camps[colour];
+    g.name='Pitched tent';place(g,pending.pos);g.visible=false;
+    pip.rotation.y=Math.atan2(x-p.x,z-p.z);
+    busy={id:'pitch',n:{pos:pending.pos,kind:'tent'},time:0,duration:5.4,distance:distance(pending.pos),
+      gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
+  }
+  function reviewTent(keep){
+    if(!reviewing)return;
+    reviewing=false;
+    if(pb.userData.head)pb.userData.head.rotation.set(0,0,0,'XYZ');
+    const g=pending.model;
+    if(!keep){
+      scene.remove(g);
+      for(const restore of pending.restore||[])restore?.();
+      for(const tree of pending.trees)tree.g.visible=true;
+      pending=null;brookSound('fabric');
+      return;
+    }
+    for(const tree of pending.trees){
+      scene.remove(tree.g);
+      blocks.splice(blocks.indexOf(tree.block),1);
+      m.trees.splice(m.trees.indexOf(tree),1);
+    }
+    const footprint=pending.footprint;
+    camp={pos:pending.pos,fire:pending.fire,colour};pending=null;
+    const [x,z]=camp.pos;
+    if(landing){
+      const owner=stage().owner;
+      plan.homes.push({owner,pos:camp.pos,colour});
+      if(days)place(campPost(craft),[x-1.19,z+1.57]);
+      m.buildings.add(g);
+      for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
+      plan.mow(x,z,2.4);
+      for(const d of drops)if(!d.taken&&plan.height(...d.pos)<.2){
+        if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
+        d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=true;
+      }
+      owned.delete('tent');active=owned.has('blade')?'blade':null;
+      advance();brookSound('morning');plan.walk(0,p,true);return;
+    }
+    const inCamp=(u,v)=>Math.abs(u-x)<1.17&&Math.abs(v-z)<1.04||Math.hypot(u-camp.fire[0],v-camp.fire[1])<.64;
+    m.clearTurf?.(inCamp);
+    plan.clearPlants(inCamp);
+    finish({n:{pos:camp.pos}});
+  }
+  function doors(){
+    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:[x-1.19,z+1.57]}));
+    if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:[-1.85,6.04]});
+    return entries;
+  }
+  function mail(owner){
+    const from={west:'Rut',east:'Tage',host:'Borgmästaren',pip:'Till Pip'};
+    const text={west:'Jag läser under trädet. Kom gärna förbi!',east:'Jag övar på en ny sång. Kvack, kvack!',host:'Välkommen till verkstaden! Här kan du bygga verktyg och se dina fynd.',
+      pip:wallet.day===1?'En fältsäng väntar i ditt tält. Vrid den tills den passar!':stage().tip||'God morgon! Borgmästaren väntar på dig på torget.'};
+    return from[owner]+' · '+text[owner];
+  }
+  function needsCraft(){
+    return days&&['rod','net'].includes(stage()?.tool)&&!owned.has(stage().tool);
+  }
+  function materials(){
+    return stage().tool==='net'?{wood:1,stone:1}:{wood:2};
+  }
+  function equip(k){owned.add(k);active=k;}
+  function complete(job,inside=true){
+    if(job!==stage())return;
+    if(job.pay){
+      wallet.coins+=job.pay;wallet.paid=job.pay;wallet.flash=2.2;
+      brookSound('basket');
+    }
+    for(const [k,count] of Object.entries(job.take||{}))bag[k]-=count;
+    if(job.reward&&!owned.has(job.reward)){
+      if(!inside){
+        busy={id:'receive',item:job.reward,yaw:pip.rotation.y,time:0,duration:reduced?.85:1.87};
+        brookSound('morning');return;
+      }
+      equip(job.reward);
+    }
+    advance();brookSound('chirp');
+  }
+  function advance(){
+    index++;
+    errands?.start(stage());
+    if(days&&stage().kind==='fire')state.clock=.55*DAY;
+  }
+  function targets(){
+    const job=stage();
+    if(!job)return [];
+    if(plan.office&&job.actor==='host')return doors().filter(d=>d.owner==='host');
+    if(needsCraft()){
+      const cost=materials();
+      if(ready({cost}))return doors().filter(d=>d.owner==='host');
+      return drops.filter(d=>!d.taken&&bag[d.kind]<cost[d.kind]);
+    }
+    if(job.actor)return [{kind:job.actor,pos:plan[job.actor]}];
+    switch(job.id){
+      case 'rest':return [doors()[0]];
+      case 'work':return job.kind==='supplies'?drops.filter(d=>!d.taken&&bag[d.kind]<job.cost[d.kind]):errands.sites.filter(n=>!n.done);
+      case 'pitch':return [];
+      case 'light':return [{pos:camp.fire,kind:'fire'}];
+      case 'fell':return [{pos:plan.gate,kind:'axe'}];
+      case 'find':return [{pos:plan.chest,kind:'find'}];
+      case 'home':return [{pos:camp.pos,kind:'home'}];
+    }
+  }
+  // The carpenter can ask for branches on the outward journey. There is
+  // no need to visit twice just to accept a request, or collect in order.
+  function localAction(list){
+    if(landing){
+      const near=list.find(n=>!n.g&&distance(n.pos)<=1.65);
+      if(near)return near;
+      if(days&&stage().id!=='pitch'){
+        const door=doors().find(d=>distance(d.pos)<.86);
+        if(door)return door;
+        const post=doors().find(d=>distance(d.post)<.81);
+        if(post)return {kind:'mail',owner:post.owner,pos:post.post};
+        const friend=['west','east'].find(k=>distance(plan[k])<1.28);
+        if(friend&&!errands.dinner)return {kind:friend,pos:plan[friend],tip:true};
+        if(active==='net'){
+          const bug=errands.bugs.find(b=>!b.done&&distance(b.pos)<1.74);
+          if(bug)return bug;
+        }
+      }
+      const drop=drops.find(d=>d.g.visible&&(!days||plan.height(...d.pos)<.2)&&distance(d.pos)<1.23);
+      if(drop)return drop;
+      const soil=errands?.gardenAction(active,p,pip.rotation.y);
+      if(soil)return soil;
+      if(!owned.has('blade')||p.y<.46)return null;
+      const x=p.x+Math.sin(pip.rotation.y)*.87,z=p.z+Math.cos(pip.rotation.y)*.87;
+      if(plan.height(x,z)>.2||plan.height(p.x,p.z)>.2)return {kind:'blade',pos:[x,z]};
+      return null;
+    }
+    if(hits>=3){
+      const i=plan.landings.findIndex(pos=>distance(pos)<1.44);
+      if(i>=0)return {kind:'vault',pos:plan.landings[i],i};
+    }
+    if(owned.has('pick')&&bed.tool&&distance(bed.pos)<1.38)return {kind:bed.tool,pos:bed.pos,bed:true};
+    const first=list[0];
+    if(!stage())return null;
+    if(first&&distance(first.pos)<=1.65)return first;
+    if(stage().id!=='hello'&&story.indexOf(trade)>=index&&distance(plan.smith)<=1.65)return {kind:'smith',pos:plan.smith};
+    return drops.find(d=>d.g.visible&&distance(d.pos)<1.23&&
+      story.slice(index).some(job=>job.cost?.[d.kind]>bag[d.kind]));
+  }
+  function finish(b){
+    if(b.n.bed){
+      if(b.id==='pick'){
+        const patch=(x,z)=>Math.hypot(x-bed.pos[0],z-bed.pos[1])<.62;
+        m.clearTurf?.(patch);plan.clearPlants(patch);
+      }
+      bed.finish();brookSound(bed.tool?'lift':'morning');return;
+    }
+    const job=b.gift?trade:stage(),n=b.n;
+    if(n.g){
+      n.g.visible=false;n.taken=true;bag[n.kind]++;brookSound('basket');return;
+    }
+    if(job.cost){
+      for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
+    }
+    switch(job.id){
+      case 'hello':owned.add('tent');active='tent';break;
+      case 'trade':owned.add('axe');active='axe';break;
+      case 'find':
+        for(const k of ['pick','shovel','can'])owned.add(k);
+        bed.open();openPack();break;
+      case 'pitch':
+        owned.delete('tent');if(active==='tent')active=owned.has('axe')?'axe':null;
+        m.buildings.add(camps[colour]);blocks.push([...n.pos,.91]);place(fire,camp.fire,.42);flame.visible=false;break;
+      case 'light':flame.visible=true;break;
+      case 'fell':
+        if(++hits<3)return;
+        owned.add('pole');active='pole';
+        log.visible=false;
+        for(const block of barrier)blocks.splice(blocks.indexOf(block),1);
+        break;
+      case 'home':lamp.visible=true;lamp.scale.setScalar(1);place(lamp,[n.pos[0]-1.12,n.pos[1]+.84]);break;
+    }
+    quiet=job.reward||job.id==='light'||job.id==='pitch'?1.65:.35;
+    if(job===trade)accepted=false;
+    // A player who explores first may already have the axe before pitching.
+    if(job!==stage())story.splice(story.indexOf(job),1);
+    else index++;
+    brookSound(job.reward||!stage()?'morning':'lift');
+  }
+  function hold(down){
+    if(market?.visit)return;
+    held=down;
+    if(plan.lineup||!down||busy||reviewing)return;
+    if(state.sound&&window.navigator?.userActivation?.isActive)Snd.init();
+    approaching=null;
+    if(chartOpen){chart.onclick();return;}
+    if(preview){confirmPlacement();return;}
+    if(pockets){closePack();return;}
+    if(talk){
+      if(talk.writer?.finish())return;
+      const {job,n}=talk;
+      bubble.dataset.card='';
+      talk=null;
+      if(landing){
+        if(!job.tipOnly)complete(job,false);
+        return;
+      }
+      if(job===trade){
+        accepted=true;
+        if(!ready(trade)){brookSound('chirp');return;}
+        busy={id:'trade',n,time:0,duration:2.45,gift:true};
+      }else if(job.id==='hello')finish({n});
+      return;
+    }
+    const n=localAction(targets());
+    if(!n)return;
+    const required=n.tool?n.tool:n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
+    if(required&&active!==required){openPack(required);return;}
+    if(n.kind==='vault'){
+      busy={id:'vault',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:1.35};return;
+    }
+    const d=distance(n.pos);
+    const [x,z]=n.pos;
+    pip.rotation.y=Math.atan2(x-p.x,z-p.z);
+    if(n.door){enterDoor(n);return;}
+    if(n.tip||n.kind==='mail'){
+      const tricks={
+        fish:'Ser du skuggan i ån? Kasta där och håll spöet stilla!',
+        grow:'Jag grävde fel först. Ett tag till med spaden så var gropen borta!',
+        apple:'Jag ställer mig framför trädet. Då ser jag var äpplet landar.',
+        fossil:'Leta efter små sprickor i marken. Där gömmer sig fossilen.',
+        bug:'Jag väntar vid blommorna tills en fjäril är nära. Sedan sveper jag med håven!',
+        shell:'Jag går precis där vågorna kittlar tårna.'
+      };
+      const hint=needsCraft()?'Ta med material till bänken i samlingstältet.':tricks[stage().kind]||stage().tip||'Följ stjärnan på kartan!';
+      const lines=n.tip?[n.kind==='west'?'Får jag hjälpa till? Jag har spanat lite.':'Kvack! Jag testar också. Ett tips från mig!',hint]:[mail(n.owner)];
+      talk={job:{actor:n.tip?n.kind:null,lines,tipOnly:true},n};return;
+    }
+    if(n.errand){busy=errands.begin(n);return;}
+    if(n.kind==='blade'){
+      busy={id:'mow',n,time:0,duration:.88,gather:'sickle',distance:d,contact:.54,
+        sweep:plan.beginSweep(x,z,pip.rotation.y)};return;
+    }
+    if(n.bed){
+      const id=n.kind,duration=id==='can'?2.4:id==='pick'?1.34:1.9;
+      busy={id,n,time:0,duration,distance:d,gather:id==='pick'?'pick':null,low:true,
+        contact:.69,gesture:id==='can'?'water':'dig',impact:duration*.36,beats:1,period:duration*.64};
+      return;
+    }
+    const job=stage(),id=n.g?'pickup':job.id,axe=id==='fell';
+    if(people[n.kind]||(!n.g&&job.cost&&!ready(job))){
+      if(landing&&job.reward==='tent')colour=job.actor==='west'?2:job.actor==='east'?4:0;
+      talk={job:n.kind==='smith'?trade:job,n};
+      brookSound('chirp');return;
+    }
+    const gather=axe?'axe':n.g?'hand':null;
+    const duration=axe?1.14:gather?(landing?.48:.96):id==='light'?2.4:1.45;
+    busy={id,n,time:0,duration,distance:d,gather,contact:axe?.71:.6,low:true,
+      gesture:'cloth',impact:duration*.36,beats:4,period:duration*.16};
+  }
+  function enterDoor(n){
+    pip.rotation.y=Math.PI;
+    busy={id:'enter',n,time:0,duration:reduced?.05:.54,from:p.clone()};
+  }
+  function animate(dt){
+    const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
+    if(id==='enter'){
+      p.x=b.from.x+(b.n.pos[0]-b.from.x)*u;
+      p.z=b.from.z+(b.n.pos[1]-.86-b.from.z)*u;
+      strideStep(dt,true);
+      if(u===1){
+        p.set(b.n.pos[0],at(b.n.pos[0],b.n.pos[1]+.65),b.n.pos[1]+.65);
+        busy=null;market.enter(b.n);
+      }
+      return;
+    }
+    if(id==='errand'){if(errands.pose(b,u))busy=null;return;}
+    if(id==='vault'){vault(b,u);return;}
+    if(id==='receive'){
+      const raise=landingPose(b,u);
+      if(b.item==='tent'&&arm){
+        if(!reduced){
+          arm.g.rotation.z-=.34*(1-raise);
+          arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
+        }
+        showRoll(raise,0);
+      }
+      if(u===1){
+        owned.add(b.item);active=b.item;
+        advance();quiet=.35;busy=null;
+      }
+      return;
+    }
+    if(id==='mow'){
+      if(!reduced&&PIP2.refs?.active&&arm)strideSweep(PIP2.refs,b,u,arm,gear.blade);
+      if(!b.hit&&u>=b.contact){b.hit=true;brookSound('sickle');}
+      if(!b.cut&&u>=(reduced?b.contact:b.contact-.24)){
+        b.cut=b.sweep(reduced?1:u,b.contact);
+        for(const d of drops)if(!d.taken&&!d.g.visible&&plan.height(...d.pos)<.2)d.g.visible=true;
+      }
+      if(u===1)busy=null;
+      return;
+    }
+    if(!b.hit&&u>=(b.gather?b.contact:.36)){
+      b.hit=true;brookSound(b.n.bed?(id==='can'?'water':id==='shovel'?'dig':'pick'):b.gather==='axe'?'chop':b.gather?'lift':id==='pitch'?'fabric':'chirp');
+    }
+    if(!b.gift&&!reduced&&PIP2.refs?.active&&arm){
+      if(b.gather)strideGather(PIP2.refs,b,u,arm,TOOL[b.gather]);
+      else strideWork(PIP2.refs,b,u,null,arm,id==='shovel'?TOOL.shovel:null);
+    }
+    if(b.n.bed)bed.pose(b,u);
+    if(id==='light'&&u>.55){
+      flame.visible=true;flame.scale.setScalar(smooth(.55,.93,u));
+    }
+    if(id==='pitch'){
+      const g=pending.model;g.visible=true;
+      g.children.forEach((part,i)=>{
+        const start=i/g.children.length;
+        const t=smooth(start,start+1/g.children.length,u);
+        part.visible=t>0;part.scale.y=Math.max(.001,t);
+        // Unfold the roof from the eaves once the wall is standing.
+        if(part.userData.eaves)part.position.y=part.userData.eaves*(1-part.scale.y);
+      });
+    }
+    if(b.gift){
+      const a=people.smith.position,k=smooth(.12,.84,u);
+      award.visible=u<1;
+      award.position.set(a.x+(p.x-a.x)*k,a.y+1.4+Math.sin(k*Math.PI)*.89,a.z+(p.z-a.z)*k);
+      award.rotation.set(-.42,k*Math.PI*2,-.92);
+    }
+    if(id==='find'){
+      lid.rotation.x=-1.9*smooth(.12,.59,u);
+      if(!lamp.parent)scene.add(lamp);
+      lamp.scale.setScalar(.52);
+      const k=smooth(.4,.94,u);
+      lamp.visible=k>0&&u<1;
+      lamp.position.copy(chest.position);lamp.position.y+=.36+k*.78;
+      lamp.rotation.y=k*Math.PI*2;
+    }
+    if(id==='fell'&&b.hit)log.rotation.z=.045*Math.sin((u-b.contact)*Math.PI/(1-b.contact));
+    if(id==='fell'&&hits===2&&u>.72){
+      const k=smooth(.72,1,u);
+      pole.visible=true;pole.position.copy(log.position);
+      pole.position.x-=1.5*(1-k);pole.position.y+=.36+.38*k;
+      pole.rotation.set(0,0,-1.57*(1-k));
+    }
+    if(u===1){
+      if(id==='fell'&&hits===2){
+        pole.visible=false;brookSound('morning');
+      }
+      if(id==='pitch'){
+        reviewing=true;turnTime=gaze=choice=0;aim=1;
+        startYaw=pip.rotation.y;
+      }
+      else finish(b);
+      busy=null;TOOL.axe.visible=false;
+      if(held&&id==='fell'&&hits<3)hold(true);
+    }
+  }
+
+  bar.classList.add('morningBar');
+  const action=control('Håll inne','',()=>{});action.className='yardAction';
+  action.onpointerdown=e=>{
+    e.preventDefault();action.setPointerCapture(e.pointerId);
+    hold(true);
+  };
+  action.onlostpointercapture=action.onpointerup=action.onpointercancel=()=>hold(false);
+  const hud=document.createElement('div');hud.className='brookUI morning';document.body.appendChild(hud);
+  const prize=document.createElement('div');prize.className='landingPrize';prize.hidden=true;hud.appendChild(prize);
+  const bubble=document.createElement('button');hud.appendChild(bubble);
+  bubble.className='speech';bubble.hidden=true;
+  const chart=document.createElement('button');hud.appendChild(chart);
+  const mapLabel=landing?'Visa kartan':'Visa stigen';
+  chart.className='trailMap';chart.textContent='🗺️';chart.setAttribute('aria-label',mapLabel);
+  chart.onclick=()=>{
+    closePack();chartOpen=!chartOpen;
+    approaching=null;
+    chart.innerHTML=chartOpen?morningChart(plan,p,camp,landing?stage():stage()?.id,hits>=3):'🗺️';
+    chart.className=chartOpen?'trailMap expanded':'trailMap';
+    chart.setAttribute('aria-label',chartOpen?'Stäng kartan':mapLabel);
+  };
+  bubble.onclick=()=>{
+    if(talk){hold(true);hold(false);return;}
+    const pos=bubble.destination;
+    if(distance(pos)>1.65){
+      approaching=pos;
+      m.walkToCampMark(pos[0]+1.02,pos[1]+1.06);
+    }else {hold(true);hold(false);}
+  };
+  function hudButton(label,icon,style,fn){
+    const el=document.createElement('button');el.className=style;el.type='button';
+    el.innerHTML=icon;el.setAttribute('aria-label',label);el.onclick=fn;
+    hud.appendChild(el);return el;
+  }
+  const guide=landing&&hudButton(mapLabel,'','landingGuide',()=>chart.onclick());
+  const backpack=hudButton('Ryggsäck','🎒','pack',()=>{
+    if(pockets)closePack();else openPack();
+  });
+  function tentIcon(i){
+    if(landing)return `<svg width="40" height="36" viewBox="0 0 48 40" aria-hidden="true">
+      <g transform="rotate(-13 24 20)" stroke="#623f2a" stroke-width="2.2" stroke-linejoin="round">
+        <path d="M17 12V7Q24 3 31 7V12" fill="none"/>
+        <rect x="4" y="10" width="40" height="24" rx="9" fill="${campFabrics[i]}"/>
+        <path d="M14 13H36" stroke="#fff1bc" stroke-linecap="round"/>
+        <ellipse cx="12" cy="22" rx="8" ry="12" fill="#ffdf98"/>
+        <path d="M12 28Q5 23 11 17Q17 15 15 23L12 24" fill="none" stroke="${campFabrics[i]}"/>
+        <path d="M19 10Q27 21 19 34H24Q32 21 24 10ZM32 10Q40 21 32 34H37Q45 21 37 10Z" fill="#90512c" stroke-width="1.2"/>
+        <path d="M23 20H28V25H23ZM36 20H41V25H36Z" fill="#ffd04a" stroke-width="1.2"/>
+      </g></svg>`;
+
+    return `<svg width="40" height="36" viewBox="0 0 42 36" aria-hidden="true">
+      <path d="M4 30L15 6H26L40 30Z" fill="${i?'#408b82':'#efa034'}" stroke="#764926" stroke-width="2.3" stroke-linejoin="round"/>
+      <path d="M3 30L15 6 27 30Z" fill="#ffe5aa" stroke="#764926" stroke-width="2.3"/>
+      <path d="M9 30L15 15 21 30Z" fill="#774b36"/>
+      <path d="M13 2L17 10M17 2L13 10" stroke="#764926" stroke-width="2.3" stroke-linecap="round"/>
+    </svg>`;
+  }
+  const tentSlot=hudButton('Placera tält',tentIcon(0),'tentSlot',beginPlacement);
+  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days);
+  const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,people,fire,flame,wallet}):null;
+  const market=days?islandMarket({craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,dawn(){
+    for(const d of drops){d.taken=false;d.g.visible=true;}
+    errands.morning();
+    story.splice(0,story.length,...islandDay(++wallet.day));
+    index=0;errands.start(stage());brookSound('morning');
+  }}):null;
+  if(days)timeHold=true;
+  function closePack(){pockets=false;pack.hide();}
+  function openPack(needed){
+    if(preview||reviewing||talk||chartOpen||(!index&&wallet.day===1))return;
+    pockets=true;approaching=null;held=false;
+    pack.show(owned,active,bag,colour,needed);
+    brookSound('fabric');
+  }
+  function selectItem(k){
+    if(!owned.has(k)||busy||reviewing||talk||chartOpen||preview)return;
+    closePack();
+    active=k===active&&k!=='tent'?null:k;
+    if(k==='tent')beginPlacement();
+    else brookSound('basket');
+  }
+  const swap=hudButton('Byt tältfärg','','fabric',()=>{
+    if(!preview)return;
+    colour^=1;
+    if(candidate)candidate.colour=colour;
+    shade.forEach((g,i)=>g.visible=i===colour);
+    brookSound('fabric');
+  });
+  const equipped=hudButton('Byt verktyg','','readyTool',()=>openPack());
+  const cancelTent=hudButton('Avbryt placering','✕','pitchChoice cancel',cancelPlacement);
+  const confirmTent=hudButton('Res tältet här','✓','pitchChoice accept',confirmPlacement);
+  // Keep the review choices anchored to Pip.
+  function cloud(icon){
+    return '<svg class="puff" viewBox="0 0 120 86" aria-hidden="true"><path d="M24 68C-3 68 -4 30 19 29C21 14 35 9 45 14C55 -2 79 1 85 18C97 14 108 22 107 34C126 44 115 71 96 69C90 81 72 84 61 76C49 86 31 82 24 68Z"/></svg><span aria-hidden="true">'+icon+'</span>';
+  }
+  let gaze=0,aim=0,choice=0,choiceTime=0,turnTime=0,startYaw=0;
+  function choose(side){
+    if(!reviewing||choice)return;
+    choice=aim=side;choiceTime=0;
+    if(reduced)reviewTent(side>0);
+  }
+  function thought(label,icon,side){
+    const button=hudButton(label,cloud(icon+'<b>'+(side>0?'Ja':'Nej')+'</b>'),'thought '+(side>0?'yes':'no'),()=>choose(side));
+    button.onfocus=button.onpointerenter=button.onpointerdown=()=>{if(!choice)aim=side;};
+    return button;
+  }
+  const packTent=thought('Packa ihop tältet','👎',-1);
+  const keepTent=thought('Behåll tältet här','👍',1);
+  function ponder(dt){
+    // Turn toward the viewer once, then lead with the head as the pointer changes sides.
+    turnTime+=dt;
+    const turn=reduced?1:smooth(0,.39,turnTime);
+    gaze+=(aim-gaze)*(reduced?1:1-Math.exp(-dt*15));
+    pip.rotation.y=startYaw*(1-turn)+.21*gaze*turn;
+    const head=pb.userData.head;
+    if(head)head.rotation.set(-.14-turn*(.18+.28*Math.abs(gaze)),.79*gaze*turn,.09*gaze*turn,'YXZ');
+    // A quick tap still gets a visible glance before the clouds disappear.
+    if(choice&&(choiceTime+=dt)>.29)reviewTent(choice>0);
+  }
+  function projectThoughts(){
+    const hidden=!reviewing||(!reduced&&turnTime<.32);
+    packTent.hidden=keepTent.hidden=hidden;
+    if(hidden)return;
+    const head=pb.userData.head;
+    if(head)head.getWorldPosition(point);
+    else point.set(p.x,p.y+1.3,p.z);
+    point.project(cam);
+    const x=(1+point.x)*innerWidth/2,y=(1-point.y)*innerHeight/2;
+    const spread=clamp(innerWidth*.275,76,144);
+    const center=clamp(x,spread+59,innerWidth-spread-59);
+    const top=clamp(y-clamp(innerHeight*.105,54,102),48,innerHeight-52);
+    for(const side of [-1,1]){
+      const button=side>0?keepTent:packTent;
+      const left=center+side*spread;
+      button.style.left=Math.round(left)+'px';
+      button.style.top=Math.round(top)+'px';
+      button.style.setProperty('--dx',(x-left)+'px');
+      button.style.setProperty('--dy',(y-top)+'px');
+      button.classList.toggle('watch',aim===side);
+      button.setAttribute('aria-pressed',String(aim===side));
+    }
+  }
+  function packDraw(job){
+    projectThoughts();
+    const hidden=reviewing||!!talk||!!busy||chartOpen||(index===0&&wallet.day===1);
+    backpack.hidden=hidden||preview||pockets;
+    backpack.setAttribute('aria-expanded',String(pockets));
+    tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
+    swap.hidden=!preview||chartOpen;
+    equipped.hidden=hidden||preview||pockets||!active||active==='tent'||!tentSlot.hidden;
+    if(tentSlot.dataset.colour!==String(colour)){
+      tentSlot.dataset.colour=String(colour);
+      tentSlot.innerHTML=tentIcon(colour);swap.innerHTML=tentIcon(colour^1);
+    }
+    if(!equipped.hidden&&equipped.dataset.key!==active){
+      equipped.dataset.key=active;equipped.innerHTML=pack.icons[active];
+      equipped.setAttribute('aria-label',pack.names[active]+' – byt verktyg');
+    }
+    cancelTent.hidden=confirmTent.hidden=!preview||chartOpen;
+  }
+  function shortcut(k){
+    if(reviewing){
+      if(k==='escape')choose(-1);
+      if(choice)return;
+      if(['arrowleft','arrowup','a','w'].includes(k))aim=-1;
+      if(['arrowright','arrowdown','d','s'].includes(k))aim=1;
+      if(k==='enter'||k==='e')choose(aim);
+      return;
+    }
+    if(talk){
+      if(k==='enter'||k==='e')bubble.onclick();
+      return;
+    }
+    if(pockets&&pack.navigate(k))return;
+    if(k==='escape'){
+      if(chartOpen)chart.onclick();
+      else if(preview)cancelPlacement();
+      else closePack();
+    }else if(!talk&&!busy&&!chartOpen&&(index>0||wallet.day>1)){
+      if((k==='b'||k==='q')&&!preview)backpack.onclick();
+      if(k==='t')selectItem('tent');
+      if(/^[1-9]$/.test(k))selectItem(pack.tools[Number(k)-1]);
+      if(k==='enter'&&preview)confirmPlacement();
+    }
+  }
+  const memory=document.createElement('div');hud.appendChild(memory);
+  memory.className='request';memory.hidden=true;
+  const point=new T.Vector3();
+  function draw(){
+    if(market?.visit)return;
+    if(plan.lineup){hud.hidden=bar.hidden=true;return;}
+    const job=stage(),n=localAction(targets());
+    chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
+    prize.hidden=busy?.id!=='receive'||busy.item==='tent';
+    if(!prize.hidden){
+      point.set(p.x,p.y+2.42,p.z).project(cam);
+      prize.style.left=(1+point.x)*innerWidth/2+'px';
+      prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
+      if(prize.dataset.item!==busy.item){
+        prize.dataset.item=busy.item;prize.innerHTML=pack.icons[busy.item];
+      }
+    }
+    packDraw(job);
+    action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen||busy?.id==='receive';
+    const icon=n?pack.icons[n.kind]||icons[n.kind]:'';
+    if(action.dataset.icon!==icon){
+      action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;
+      action.setAttribute('aria-label',n?names[n.kind]||pack.names[n.kind]:'Klar');
+    }
+    action.style.setProperty('--done',(busy?busy.time/busy.duration:0)*360+'deg');
+    const cost=j=>Object.entries(j.cost).map(([k,count])=>pack.icons[k]+' '+(bag[k]||0)+'/'+count).join(' ');
+    const request=job?.id==='light'?job:accepted?trade:null;
+    const crossing=!landing&&distance(plan.landings[0])<2.1&&!busy&&hits<3;
+    memory.hidden=reviewing||preview||pockets||!!talk||chartOpen||(!request&&!crossing)||!!busy;
+    if(!memory.hidden){
+      const label=crossing?icons.axe+' → '+poleIcon:cost(request);
+      if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
+      memory.setAttribute('aria-label',crossing?'Hugg en stav för att korsa floden':request===trade?'Grenar till snickaren':'Stenar till eldstaden');
+    }
+    if(days){
+      memory.className='request daily';
+      memory.hidden=reviewing||preview||pockets||!!talk||chartOpen;
+      const status=needsCraft()?cost({cost:materials()})+'<small>Bygg '+pack.icons[job.tool]+' i samlingstältet.</small>':
+        plan.office&&job.actor==='host'?'Gå in i samlingstältet.':job.id==='work'?cost(job)+'<small>'+job.tip+'</small>':job.id==='rest'?job.tip:'';
+      const earned=wallet.flash>0?'<b> +'+wallet.paid+'</b>':'';
+      const label='Dag '+wallet.day+' · '+pack.icons.coin+wallet.coins+earned+(status?'<br>'+status:'');
+      if(memory.dataset.label!==label){memory.innerHTML=label;memory.dataset.label=label;}
+      if(needsCraft()||job.kind==='supplies'||job.id==='rest')plan.dayMarks=targets().map(n=>n.pos);
+    }
+    // A small invitation belongs to the speaker. Only a deliberate tap
+    // opens the full exchange. Never point to a particular collectible.
+    const actor=plan.office&&job.actor==='host'?null:job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
+    const pos=talk?.n.pos||(actor&&plan[actor]);
+    bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&(quiet>0||distance(pos)>6));
+    const goal=days&&!actor?targets().sort((a,b)=>distance(a.pos)-distance(b.pos))[0]?.pos:pos;
+    if(guide){
+      guide.hidden=true;
+      if(goal&&(actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
+        const dx=goal[0]-p.x,dz=goal[1]-p.z;
+        // Leave the first approach to the canopy visible across the meadow.
+        if(index>0||dz>=0||Math.abs(dx)>4){
+          const k=Math.max(Math.abs(dx)/Math.max(1,innerWidth/2-36),Math.abs(dz)/Math.max(1,innerHeight/2-106));
+          if(k>0){
+            guide.hidden=false;
+            guide.style.left=innerWidth/2+dx/k+'px';
+            guide.style.top=innerHeight/2+dz/k+'px';
+            guide.style.setProperty('--direction',Math.atan2(dz,dx)+'rad');
+            if(guide.dataset.actor!==actor){
+              guide.dataset.actor=actor;
+              guide.textContent=!actor?'✦':actor==='host'?'⭐':actor==='west'?'🐰':'🦆';
+            }
+          }
+        }
+      }
+    }
+    if(bubble.hidden)return;
+    if(talk){
+      if(bubble.dataset.card!=='talk'){
+        bubble.dataset.card='talk';
+        talk.writer=morningCard(bubble,days?dayCard(talk.job):morningDialogue(talk.job,landing,bag),
+          item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item],pack.names);
+      }
+      return;
+    }
+    const [x,z]=pos,c=CURVE.u,dx=x-p.x,dz=z-p.z;
+    point.set(x,at(x,z)+1.85-c.strength.value*(c.side.value*dx*dx+dz*dz),z).project(cam);
+    const left=(1+point.x)*innerWidth/2,top=(1-point.y)*innerHeight/2;
+    if(!talk&&(left<0||left>innerWidth||top<20||top>innerHeight-90)){bubble.hidden=true;return;}
+    if(guide)guide.hidden=true;
+    if(bubble.dataset.card!=='invite'){
+      bubble.dataset.card='invite';
+      bubble.className='speech greet';
+      bubble.innerHTML='Prata';
+    }
+    bubble.destination=pos;
+    bubble.setAttribute('aria-label',names[actor]);
+    const w=bubble.offsetWidth/2+8;
+    bubble.style.left=clamp(left,w,innerWidth-w)+'px';
+    bubble.style.top=clamp(top,bubble.offsetHeight+22,innerHeight-110)+'px';
+  }
+  const listen=morningListener(plan.outfit);
+  const cast=Object.entries(people);
+  const rehearsal=plan.lineup&&!reduced&&new URLSearchParams(location.search).get('motion')==='1';
+  let beat=0;
+  if(rehearsal)PIP2.refs.rehearse=()=>beat<2||beat>=8?0:beat<5?1.39:3.58;
+  const query=new URLSearchParams(location.search);
+  let interior=days&&query.get('practice')==='1'&&query.get('interior');
+  function frame(dt,wide,t,moving){
+    if(['pip','west','east','host'].includes(interior)){
+      market.tour(interior);interior=null;return;
+    }
+    beat=rehearsal?t%12:0;
+    const walking=beat>=2&&beat<8;
+    talk?.writer?.paint(dt);
+    if(preview)positionTent();
+
+    if(approaching){
+      const [x,z]=approaching;
+      if(Math.hypot(p.x-x-1.02,p.z-z-1.06)<.12){hold(true);hold(false);}
+      else if(!moving)approaching=null;
+    }
+    quiet=Math.max(0,quiet-dt);
+    steps(dt,moving,()=>'grassStep',PIP2.refs?.contact);
+    let sightline=0;
+    for(const [key,actor] of cast){
+      const a=actor.position;
+      actor.rotation.y=Math.atan2(p.x-a.x,p.z-a.z);
+      const addressed=talk?.job.actor===key;
+      if(addressed){
+        const pipEyes=p.y+(1.3+.091*pb.userData.head.scale.y)*pb.scale.y;
+        sightline=clamp(Math.atan2(pipEyes-a.y-actor.eyeHeight,Math.hypot(p.x-a.x,p.z-a.z)),-.24,.24);
+      }
+      const helping=!!plan.help?.[key]&&!addressed;
+      if(helping){
+        const site=errands.sites[key==='west'?0:1];
+        const point=site.water||site.model?.position;
+        if(point)actor.rotation.y=Math.atan2(point.x-a.x,point.z-a.z);
+        sightline=-.21;
+      }
+      const gesture=beat>=8.6&&beat<11.4||helping&&Math.sin(t*2.7+a.x)>.33;
+      if(rehearsal)actor.step?.(walking?dt*(key==='west'?.51:.44):null,dt);
+      actor.perform?.(dt,t,addressed||gesture,gesture||addressed&&talk.writer?.speaking?1:0,sightline);
+    }
+    if(flame.visible)flame.children.forEach((f,i)=>f.scale.y=1.5+.45*Math.sin(t*7+i*2));
+    if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
+    listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
+    carry(t,moving);
+    if(reviewing)ponder(dt);
+    if(busy)animate(dt);
+    if(days&&moving&&!busy&&!reviewing&&!talk&&!preview&&!pockets&&Math.cos(pip.rotation.y)<-.45&&stage().id!=='pitch'){
+      const n=doors().find(d=>Math.abs(p.x-d.pos[0])<.52&&Math.abs(p.z-d.pos[1])<.28);
+      if(n&&stage().actor!==n.owner||n?.owner==='host')enterDoor(n);
+    }
+    if(wallet.flash>0)wallet.flash-=dt;
+    errands?.tick(dt,t);
+    if(days&&stage().id==='work'&&ready(stage()))advance();
+  }
+  function dismissMap(){
+    if(!chartOpen)return false;
+    chart.onclick();return true;
+  }
+  // A fixed comparison shot for validating the cast on the same ground plane.
+  const profile=plan.lineup&&new URLSearchParams(location.search).get('view')==='side';
+  function lineup(aspect){
+    cam.position.set(0,p.y+1.06,p.z+Math.max(1.63,2.02/aspect)/Math.tan(cam.fov*Math.PI/360));
+    const facing=x=>profile?Math.PI/2-Math.atan2(x,cam.position.z-p.z):0;
+    pip.rotation.y=facing(p.x);dog.g.visible=false;
+    for(const [key,g] of cast){
+      g.position.set(key==='host'?.48:key==='west'?-1.44:1.44,p.y,p.z);
+      g.rotation.set(0,facing(g.position.x),0);
+    }
+    cam.lookAt(0,p.y+.73,p.z);
+  }
+  const camera=morningCamera(p);
+  return {get fishingLift(){
+      if(!days||active!=='rod'||talk)return 0;
+      let nearest=8;
+      for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
+      return .56*(1-smooth(2,6,nearest));
+    },get visit(){return market?.visit;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
+    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
+    approaching=null;
+    if(reviewing||dismissMap())return true;
+    if(pockets){closePack();return true;}
+    return !!talk;
+  },get speaker(){return talk?.job.actor?talk.n.pos:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
+    get morning(){return {wallet,errands,market,stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
+}

@@ -287,6 +287,7 @@ function buildPip2() {
   [-1, 1].forEach((s) => { g = p2Ball(look.face ? 0.012 : 0.0105, 1, 1, 1, 6, 5); g.translate(s * 0.05 * Math.sin(Math.PI * 0.36), -0.05 * Math.cos(Math.PI * 0.36), 0); g.rotateX(0.22); g.translate(0, MY, 0.239); L.push(g); });
   if (look.face) [-1, 1].forEach((s) => { g = p2Ball(1, 0.036, 0.0095, 0.008, 8, 5); g.rotateZ(s * 0.22); g.rotateY(s * 0.4); g.translate(s * 0.1, 0.192, 0.214); L.push(g); });
   if (film) {
+    if (p2Style && p2Style.openSmile) L.length = 0; // The camp rig supplies its own smile.
     L.forEach(q => { q.scale(p2Style ? .79 : 1.1,p2Style ? .49 : .79,1); q.rotateZ(p2Style ? .24 : .13); q.translate(.006,-.013,.018); });
     for (const side of [-1,1]) {
       g = p2Style ? p2Ball(1,.041,.009,.009,10,5) : p2Ball(1,.031,.007,.006,10,5);

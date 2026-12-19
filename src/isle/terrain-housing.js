@@ -46,8 +46,8 @@ function houseKit(add,oval){
       add.endPlant?.(start);
     }
   }
-  function lantern(x,y,z,r){
-    disk(x,y,z,.105*r,.26*r,'#ffb74b','glass');
+  function lantern(x,y,z,r,glass=true){
+    if(glass)disk(x,y,z,.105*r,.26*r,'#ffb74b','glass');
     disk(x,y+.16*r,z,.063*r,.09*r,umber,'metal',.157*r);
     disk(x,y-.14*r,z,.132*r,.05*r,umber,'metal');
     ring(x,y+.235*r,z,.05*r,.014*r,umber,'metal');
