@@ -6,7 +6,7 @@ function woodlandBatch(geometry,material,capacity,name) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); sc.add(mesh);
   return mesh;
 }
-function woodlandPlant(type) {
+function woodlandPlant(type,meadow=false) {
   const pieces=[];
   function leaf(x,y,z,length,width,a,tilt,col) {
     // Fold down the midrib. Render both sides in a single batch.
@@ -41,15 +41,17 @@ function woodlandPlant(type) {
       const x=.135*Math.cos(2.1*j), z=.135*Math.sin(2.1*j), h=.08+.07*hash(j,89);
       for(let k=0;k<3;k++) {
         const a=k*2.094+j;
+        if(meadow){leaf(x,h*.48,z,.14,.044,a,.41,'#579348');continue;}
         const q=new T.SphereGeometry(.062,6,4).scale(.84,.24,1.08).rotateX(-.32);
         q.translate(0,h,.05).rotateY(a).translate(x,0,z);
         pieces.push(fac(q,j%2?'#61aa52':'#76b950',j));
       }
-      const top=type==='flower'?h+.11:h;
+      const top=type==='flower'?h+(meadow?.14+.036*j:.11):h;
       pieces.push(fac(new T.CylinderGeometry(.009,.012,top,4).translate(x,top/2,z),'#548438',j));
       if(type==='flower') {
-        for(let k=0;k<5;k++) leaf(x,top,z,.068,.03,k*1.257,.32,j===1?'#b4a1f2':'#fff4d6');
-        pieces.push(fac(new T.SphereGeometry(.024,6,4).translate(x,top+.015,z),'#fbb23a',j));
+        const tint=meadow?['#fff8df','#8295ef','#fbd05b'][j]:j===1?'#b4a1f2':'#fff4d6';
+        for(let k=0;k<5;k++) leaf(x,top,z,meadow?.093:.068,meadow?.05:.03,k*1.257,.32,tint);
+        pieces.push(fac((meadow?new T.IcosahedronGeometry(.034,0):new T.SphereGeometry(.024,6,4)).translate(x,top+.015,z),'#fbb23a',j));
       }
     }
   }

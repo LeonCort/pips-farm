@@ -464,11 +464,11 @@ function fxRender(dt) {
   dynStep(dt); fxLight(dt); fxSharp(fxUse('sharp')); fxWorld(dt);
   fxCompose(sc,sun,camFocus);
 }
-function fxCompose(sc,sun,camFocus) {
+function fxCompose(sc,sun,camFocus,drawScene) {
   renderer.info.autoReset = false; renderer.info.reset();
   const post = fxUse('rays') || fxUse('bloom') || fxUse('grade');
-  if (!post) { renderer.setRenderTarget(null); renderer.render(sc, cam); return; }
-  fxTargets(); renderer.setRenderTarget(fxMain); renderer.render(sc, cam);
+  if (!post) { renderer.setRenderTarget(null); if(drawScene) drawScene(); else renderer.render(sc, cam); return; }
+  fxTargets(); renderer.setRenderTarget(fxMain); if(drawScene) drawScene(); else renderer.render(sc, cam);
   const k = FX.k, rays = fxUse('rays') && k.sun > 0.02, bloom = fxUse('bloom'), qw = fxA.width, qh = fxA.height;
   if (rays || bloom) { const b = fxBright.uniforms; b.tS.value = fxMain.texture; b.uPx.value.set(1 / fxSize.x, 1 / fxSize.y); b.uThr.value = 0.84 + 0.1 * k.night; /* the bright sky no longer blooms into a white wash */ fxPass(fxBright, fxA); }
   if (rays) { fxSource(sun,camFocus); fxRays.uniforms.tM.value = fxA.texture; fxPass(fxRays, fxR); const u = fxBlur.uniforms; u.tS.value = fxR.texture; u.uDir.value.set(1.5 / qw, 0); fxPass(fxBlur, fxR2); u.tS.value = fxR2.texture; u.uDir.value.set(0, 1.5 / qh); fxPass(fxBlur, fxR); }

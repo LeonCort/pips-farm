@@ -7,7 +7,7 @@ function pupStride(d,p) {
   const ease=x=>{x=unit(x);return x*x*(3-2*x);};
   const tailRest=tail.rotation.x;
   let x=q.x,z=q.z,yaw=d.g.rotation.y,cycle=0,pace=0,idle=0,wag=0,bank=0;
-  return function step(dt,t,working) {
+  return function step(dt,t,working,speaker) {
     const dx=q.x-x,dz=q.z-z,dist=Math.hypot(dx,dz);
     x=q.x;z=q.z;
     // A respawn or practice warp must not launch a catch-up gallop.
@@ -28,7 +28,7 @@ function pupStride(d,p) {
     d.g.rotation.y=yaw;
     bank+=(go*Math.sin(turn)-bank)*(1-Math.exp(-dt*11));
     const settle=ease((idle-.12)/.52);
-    const sniff=working?0:settle*ease((idle-2.1)/.55)*ease((4.15-idle)/.53);
+    const sniff=working||speaker?0:settle*ease((idle-2.1)/.55)*ease((4.15-idle)/.53);
     const tilt=settle*(1-sniff)*(.5+.5*Math.cos(idle*2.7));
     const spring=go*((1-run)*.024*Math.sin(a*2-.9)+run*.047*Math.sin(a-.55));
     const lift=spring+go*(.021+.019*run)+.005*Math.sin(t*3.7)-.034*sniff;
@@ -51,11 +51,14 @@ function pupStride(d,p) {
       leg.scale.y=Math.max(.76,Math.min(1.19,Math.hypot(height,reach)/.275));
     }
     const follow=1-Math.exp(-dt*9);
-    const glance=Math.max(-.84,Math.min(.84,wrap(toPip-yaw)));
+    // Glance between the two voices without turning the planted paws.
+    const look=speaker?Math.atan2(speaker[0]-x,speaker[1]-z):toPip;
+    const interest=speaker?ease(.5+.85*Math.sin(t*1.76)):0;
+    const glance=Math.max(-.84,Math.min(.84,wrap(toPip+interest*wrap(look-toPip)-yaw)));
     head.rotation.y+=((1-go)*glance+.32*bank+.24*sniff*Math.sin(t*6)-head.rotation.y)*follow;
     head.rotation.x+=(-pitch*.65-.23*settle+.94*sniff+.06*go*Math.sin(a-.7)+.055*sniff*Math.sin(t*15)-head.rotation.x)*follow;
     head.rotation.z+=(.24*tilt-.5*roll-head.rotation.z)*follow;
-    head.position.y=.6-.085*sniff;
+    head.position.y=.6-.085*sniff+.008*settle*Math.sin(t*3.7-.35);
     wag+=dt*(6+go*6+5*Math.exp(-idle*1.6));
     tail.rotation.x=tailRest+.32-.24*run+.085*Math.sin(wag*2-.6);
     tail.rotation.y=(.27+.32*go+.36*Math.exp(-idle*1.6))*Math.sin(wag)-.38*bank;

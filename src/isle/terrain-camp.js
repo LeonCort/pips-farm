@@ -424,6 +424,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     furnishTent(t,craft,big);return place(t,...plan.tent);
   }
   const tents=[tent(false),tent(true)],fire=place(new T.Group(),...plan.fire);
+  for(const t of tents)m.buildings.add(t);
   propFire(fire);
   const flames=[];
   for(let i=0;i<3;i++){

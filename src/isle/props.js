@@ -270,12 +270,19 @@ function layeredMaterial() {
   return layeredMaterial.shared;
 }
 // Overlapping leaf skirts around a small opaque core. One merged canopy per tree.
-function layeredCrown(list,x,y,z,r,seed,squash) {
-  const core=islandCrown(r*.94,seed,true);
+function layeredCrown(list,x,y,z,r,seed,squash,folds=null) {
+  const broad=!!folds;
+  const core=islandCrown(r*(broad?.84:.94),seed,true);
   core.scale(1,squash*1.36,1).translate(x,y,z); list.push(core);
+  if(broad)for(let i=0;i<core.index.count;i++){
+    folds.light.push(.66,0);folds.pivots.push(0,0,0);folds.axes.push(0,0,0);
+  }
   const coords=[];
   const phase=hash(seed,113)*6.283;
-  for(const [row,count,start,end,top,drop,width] of [
+  for(const [row,count,start,end,top,drop,width] of broad?[
+    [0,12,.55,1.2,.41,1.03,.31],[1,10,.39,1.14,.78,.88,.34],
+    [2,8,.12,.91,1.01,.57,.37],[3,5,-.05,.56,1.04,.24,.37]
+  ]:[
     [0,16,.68,1.15,.42,.78,.26], [1,14,.47,1.09,.77,.71,.29],
     [2,10,.19,.86,.98,.50,.30], [3,5,-.05,.54,1.01,.16,.29]
   ]) {
@@ -290,7 +297,30 @@ function layeredCrown(list,x,y,z,r,seed,squash) {
       }
       const root=at(0,0,-.07), l=at(.56,-width,0), m=at(.59,0,.115);
       const b=at(.54,width,.015), tip=at(1,0,-.045);
-      coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+      if(!broad){
+        coords.push(...root,...b,...m,...m,...b,...tip,...root,...m,...l,...l,...m,...tip);
+        continue;
+      }
+      // Duplicate corners of one folded leaf share its stem and timing.
+      // Zero is reserved for the stationary inner crown.
+      const light=.86+.23*hash(seed,n+442),timing=.01+.99*hash(seed,n+516);
+      const left=at(.86,-width*.79,-.077),right=at(.86,width*.79,-.067);
+      const axis=new T.Vector3().fromArray(tip).sub(new T.Vector3().fromArray(root)).normalize().multiplyScalar(127).round();
+      function vertex(point,shade){
+        coords.push(...point);folds.light.push(shade*light,timing);folds.pivots.push(...root);
+        folds.axes.push(axis.x,axis.y,axis.z);
+      }
+      for(const side of [1,-1]){
+        const edge=side>0?b:l,corner=side>0?right:left;
+        function triangle(start,end,shadeStart,shadeEnd){
+          vertex(m,1.1);
+          if(side>0){vertex(start,shadeStart);vertex(end,shadeEnd);}
+          else {vertex(end,shadeEnd);vertex(start,shadeStart);}
+        }
+        triangle(root,edge,.48,.82);
+        if(!gfxLow)triangle(edge,corner,.82,1);
+        triangle(gfxLow?edge:corner,tip,gfxLow?.82:1,1.26);
+      }
     }
   }
   const geo=new T.BufferGeometry();

@@ -61,8 +61,9 @@ function terrainTreeView(trees,p,eye,overview,dt){
       const y=p.y+.65+(eye.y-p.y-.65)*t;
       const d=terrainRefine?Math.sqrt((tx-dx*t)**2+(tz-dz*t)**2):Math.abs(tx-dx*t);
       if(y>tree.g.position.y-.42 && y<tree.top+.24)
-        target=smooth(tree.radius*.6,tree.radius+.21,d);
+        target=smooth(tree.radius*.6,tree.radius+.21,d-(tree.g.userData.crownMargin||0));
     }
+    if(tree.tentPreview)target=0;
     if(target===1 && tree.alpha===1) continue;
     if(!tree.parts){
       tree.parts=[];
@@ -107,7 +108,7 @@ function terrainGrass(scene,meadow,layer,col) {
   }
   // The cut mask lives in yard space. Only update after a swing, never on a camera move.
   const yard=meadow.world?.yard;
-  if(yard && !yard.previous){
+  if(yard && !yard.previous && !yard.study?.landing){
     // RGBA keeps the growth and path channels readable on WebGL 1 as well.
     // Red grows wild grass, green cuts the lawn under finished path sections.
     const data=new Uint8Array(128*128*4);
@@ -153,7 +154,7 @@ function terrainGrass(scene,meadow,layer,col) {
   const roots=new T.InstancedBufferAttribute(new Float32Array(GR.N*4),4);
   g.setAttribute('aRoot',roots.setUsage(T.DynamicDrawUsage));
   const base=mat.onBeforeCompile;
-  mat.customProgramCacheKey=()=>yard?.wild?'islandTurfWild':'islandTurfSlope';
+  mat.customProgramCacheKey=()=>yard?.study?.landing?'landingSweep':yard?.wild?'islandTurfWild':'islandTurfSlope';
   mat.onBeforeCompile=sh=>{
     base(sh);
     const src=sh.vertexShader, start=src.indexOf('vec2 guv ='),end=src.indexOf('float endDist=',start);
@@ -165,7 +166,7 @@ function terrainGrass(scene,meadow,layer,col) {
     if(yard?.wild){
       sh.uniforms.uWild={value:yard.wild};
       sh.vertexShader='uniform sampler2D uWild;\n'+islandPatch(sh.vertexShader,'float gh = uGH',
-        `vec2 yardUV=(groot-vec2(16.,-16.))/32.;
+        `vec2 yardUV=${yard.study?.landing?'(groot+vec2(48.))/96.':'(groot-vec2(16.,-16.))/32.'};
         vec2 yardMask=texture2D(uWild,yardUV).rg;
         if(any(lessThan(yardUV,vec2(0.)))||any(greaterThan(yardUV,vec2(1.))))yardMask=vec2(0.);
         float wild=yardMask.r*smoothstep(.22,.92,length(groot-uGPush[0].xy));
@@ -175,6 +176,25 @@ function terrainGrass(scene,meadow,layer,col) {
         `gb*=1.-.32*wild;
          vColor.rgb*=mix(vec3(1.),vec3(.94,1.,.88),wild*gt);
          float gbl = length(gb);`);
+    }
+    if(yard?.study?.landing){
+      sh.uniforms.uSweep={value:yard.study.sweep};
+      sh.uniforms.uCutEdge=yard.study.cutEdge;
+      sh.vertexShader='uniform vec4 uSweep; uniform float uCutEdge;\n'+islandPatch(sh.vertexShader,'float wild=yardMask.r',
+        `float bow=0.;
+         if(uCutEdge>-2.){
+           vec2 rel=(groot-uSweep.xy)/1.58;
+           if(dot(rel,rel)<1.){
+             float across=dot(rel,uSweep.zw);
+             float ahead=dot(rel,vec2(-uSweep.w,uSweep.z));
+             float fall=smoothstep(0.,.52,uCutEdge-across*(1.-.38*ahead));
+             bow=4.*fall*(1.-fall)*yardMask.r;
+             yardMask.r*=1.-fall;
+           }
+         }
+         float wild=yardMask.r`);
+      sh.vertexShader=islandPatch(sh.vertexShader,'float gbl = length(gb);',
+        'gb+=uSweep.zw*bow*1.14; float gbl = length(gb);');
     }
     sh.vertexShader=islandPatch(sh.vertexShader,'gt * gh * (1.0 -','aRoot.w + gt * gh * (1.0 -');
     sh.vertexShader=islandPatch(sh.vertexShader,'gtx.rgb * texture2D(gDet, guv).rgb','aRoot.rgb');
@@ -192,7 +212,7 @@ function terrainGrass(scene,meadow,layer,col) {
     if(!(mask[n] && mask[n+1] && mask[n+stride] && mask[n+stride+1])){
       // Planned buildings exclude ordinary turf. Their uncleared grass still
       // needs real blade roots until the sickle clears this patch.
-      if(!yard?.wild || x<16 || x>=48 || z< -16 || z>=16)return false;
+      if(!yard?.wild || yard.study?.landing || x<16 || x>=48 || z< -16 || z>=16)return false;
       const pixel=128*Math.floor((z+16)*4)+Math.floor((x-16)*4);
       if(!yard.wild.image.data[pixel*4])return false;
     }
@@ -211,6 +231,17 @@ function terrainGrass(scene,meadow,layer,col) {
     }
     return true;
   });
+  if(meadow.world?.harbour)meadow.clearTurf=contains=>{
+    const saved=[];
+    for(let i=0;i<mask.length;i++)if(mask[i]&&contains(f.x0+i%stride*f.step,f.z0+Math.floor(i/stride)*f.step)){
+      saved.push(i);mask[i]=0;
+    }
+    tile?.fill(0);update.invalidate();
+    return ()=>{
+      for(const i of saved)mask[i]=1;
+      tile?.fill(0);update.invalidate();
+    };
+  };
   const sizes=Object.keys(GR_SIZES).map(Number);
   let size=grSize;
   function select(n){
@@ -221,7 +252,7 @@ function terrainGrass(scene,meadow,layer,col) {
   function frame(p,q,elapsed,hidden){
     mesh.visible=!hidden;
     if(hidden) return;
-    if(yard?.wild && wildVersion!==yard.wild.version){
+    if(yard?.wild && !yard.study?.landing && wildVersion!==yard.wild.version){
       wildVersion=yard.wild.version;
       tile?.fill(0);
       update.invalidate();
@@ -428,10 +459,10 @@ function terrainScene(meadow) {
     g.position.set(x,f.at(x,z),z); scene.add(g);
     if(r) obstacles.push([x,z,r]);
     if(contacts && r) contacts.trunk(x,z,r);
-    if(meadow.terraces) g.traverse(o=>{if(o.isMesh) shadeTargets.add(o);});
+    if(meadow.terraces) g.traverse(o=>{if(o.isMesh && o.userData.y0===undefined) shadeTargets.add(o);});
     if(meadow.world && r){
       const box=new T.Box3().setFromObject(g);
-      trees.push({g,x,z,top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
+      trees.push({g,x,z,block:obstacles[obstacles.length-1],top:box.max.y,radius:Math.min(1.5,(box.max.x-box.min.x)*.42),alpha:1,parts:null});
     }
     return g;
   }
@@ -534,7 +565,9 @@ function terrainScene(meadow) {
   function staticGrass(){
     const lush=(comparison || meadow.reach || meadow.terraces || meadow.river) && !gfxLow;
     const verts=[],colors=[],indices=[];
-    for(let i=0;i<(lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
+    const fieldPlan=meadow.world?.yard?.study;
+    const landing=fieldPlan?.landing;
+    for(let i=0;i<(landing?14500:lush?(gfxLv===2?17500:8800):gfxLow?1400:gfxLv===2?7600:4200);i++){
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -549,7 +582,7 @@ function terrainScene(meadow) {
       if(ledge && (face(x,z)||Math.hypot(x-ledge.end,z-ledge.z)<1)) continue;
       if(edge(x,z)>(meadow.hybrid?-2.05:-2.8) || distance(x,z)<.9 || (!meadow.hybrid && !meadow.river && Math.hypot(x+1.7,z-8)<2)) continue;
       if(meadow.reach && (meadow.wetBank(x,z) || Math.sin(x*1.8+z*.73)<.05 || i%3)) continue;
-      const y=f.at(x,z), h=.09+.19*hash(i,121);
+      const y=f.at(x,z), h=(.09+.19*hash(i,121))*(landing?1+2.55*fieldPlan.height(x,z):1);
       if(lush){
         const size=h*(.84+.32*Math.sin(x*1.6+Math.sin(z*1.2))+.17*Math.cos(z*2.7));
         for(let k=0;k<3;k++){
@@ -569,12 +602,56 @@ function terrainScene(meadow) {
         verts.push(x-dx,y-.025,z-dz,x+dx,y-.025,z+dz,x+dz*2,y+h*(1-k*.19),z-dx*2);
         colors.push(.23,.48,.12,.27,.54,.11,.73,.85,.25);
       }
-      if(i%39===0) {
+      if(!landing&&i%39===0) {
         piece(new T.SphereGeometry(.086,5,3).scale(1,.66,1).translate(x,y+h*.81,z),
           ['#fff6df','#ffca42','#ff8869'][i%5%3],'petal');
       }
     }
     const blades=new T.BufferGeometry();
+    if(meadow.world?.harbour)meadow.clearTurf=contains=>{
+      const pos=blades.attributes.position;
+      const stride=lush?15:9,saved=[];
+      for(let i=0;i<pos.count;i+=stride){
+        if(!contains(pos.getX(i),pos.getZ(i)))continue;
+        for(let j=0;j<stride;j++){
+          saved.push([i+j,pos.getY(i+j)]);pos.setY(i+j,-2);
+        }
+      }
+      pos.needsUpdate=true;
+      return ()=>{
+        for(const [i,y] of saved)pos.setY(i,y);
+        pos.needsUpdate=true;
+      };
+    };
+    // Index only the clumps inside this swing once. Keep their rest tips
+    // so the lean is absolute and repeated swings cannot drag the roots.
+    if(landing)fieldPlan.gatherClumps=(x,z,r)=>{
+      const pos=blades.attributes.position,stride=lush?15:9,tips=[];
+      for(let i=0;i<pos.count;i+=stride){
+        const y=pos.getY(i),u=pos.getX(i),v=pos.getZ(i);
+        if(y<0||Math.hypot(u-x,v-z)>=r)continue;
+        for(let j=i+1;j<i+stride;j++){
+          const h=pos.getY(j)-y-.18;
+          if(h>0)tips.push({j,u,v,h,x:pos.getX(j),y:pos.getY(j),z:pos.getZ(j)});
+        }
+      }
+      return (fall,dx,dz)=>{
+        for(const tip of tips){
+          const t=fall(tip.u,tip.v),lean=2.6*t*(1-t)*tip.h;
+          pos.setXYZ(tip.j,tip.x+dx*lean,tip.y-tip.h*t,tip.z+dz*lean);
+        }
+        if(tips.length)pos.needsUpdate=true;
+      };
+    };
+    if(landing)fieldPlan.shorten=(x,z,r)=>{
+      const pos=blades.attributes.position,stride=lush?15:9;
+      for(let i=0;i<pos.count;i+=stride){
+        const y=pos.getY(i);
+        if(y<0||Math.hypot(pos.getX(i)-x,pos.getZ(i)-z)>=r)continue;
+        for(let j=1;j<stride;j++)pos.setY(i+j,Math.min(y+.18,pos.getY(i+j)));
+      }
+      pos.needsUpdate=true;
+    };
     if(lush) blades.setIndex(indices);
     blades.setAttribute('position',new T.Float32BufferAttribute(verts,3));
     blades.setAttribute('color',new T.Float32BufferAttribute(colors,3)); blades.computeVertexNormals();
@@ -641,6 +718,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     col.needsUpdate=true;
     if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
     grass.visible=!winter;
+    meadow.world?.yard?.study?.plantSeason?.(s);
     if(winter && !snowReady) snowMask();
     if(!winter) {SNX.lx=null;pip.userData.snP=dog.g.userData.snP=null;}
     previewWeather(ZONE_WX[s][0],true);
@@ -756,7 +834,13 @@ function terrainLab(asset) {
   const stream=basin?basin.stream:terrainMode==='falls'?terrainStream():null;
   const span=(!river && (stream || terrainMode==='bridge'))?terrainBridge():null;
   const reach=terrainMode==='reach'?terrainReach():null;
-  const world=terrainMode==='northwest'?northwestMap(asset?.bakery?brookScale(params):0):null;
+  const scale=asset?.bakery?brookScale(params):0;
+  const world=terrainMode==='northwest'?(harbourIsland(params,scale)||northwestMap(scale)):null;
+  if(world?.yard?.study?.landing){
+    world.yard.study.mayor=asset?.mayor;
+    world.yard.study.neighbours=asset?.neighbours;
+    world.yard.study.outfit=asset?.outfit;
+  }
   const discovery=world || terrainMode==='discovery'?terrainDiscovery(world):null;
   const deckMap=discovery || reach;
   const terraces=discovery || (terrainMode==='terraces'?terrainTerraces():null);
@@ -765,6 +849,7 @@ function terrainLab(asset) {
   let meadow=reach || terraces || (compare?terrainCompare(rise?rise.id:params.get('layout')||'free'):basin || (canyon?terrainCanyon(span,stream):terrainMeadow(flat)));
   let {scene,ground,sea,light,fill,obstacles,falls,sight,patch,ocean,climate}=terrainScene(meadow);
   const district=world && world.village?villageBuild(world.village,scene,meadow,obstacles,asset):null;
+  const buildings=meadow.buildings=(world?.brook?.scale||world?.yard)?buildingView(scene):null;
   const homes=world?.brook?.scale?brookHomes(world.brook,scene,meadow,obstacles,asset,sight):null;
   const tide=world?.tide, grove=tide && params.has('grove') && !world.yard && !world.retreat && asset?.resources?brookGrove(asset.resources,scene,meadow,obstacles):null;
   let houseTest=null;
@@ -965,6 +1050,7 @@ function terrainLab(asset) {
     if(atmosphere) return atmosphere.apply();
     islandWeather(rain&&!gfxLow?1:0,!gfxLow);
     if(sight) sight.weather();
+    if(buildings) buildings.reveal.weather();
     light.intensity=rain ? .47:1.22; fill.intensity=rain ? .96:.87;
     fill.color.set(rain?'#c2dbfe':'#fffaff');
     scene.fog.color.set(rain?'#a1c0cc':'#d4efeb');
@@ -1317,11 +1403,11 @@ function terrainLab(asset) {
   }
   function drawDistrict(){return district.shadow.draw(drawWorld);}
   function drawWorld(){
-    if(atmosphere) fxCompose(scene,light,focus);
+    if(atmosphere) fxCompose(scene,light,focus,buildings?.reveal.draw);
     else if(sight) sight.draw();else renderer.render(scene,cam);
   }
   const tiles=world && params.get('tiles')!=='off' ?
-    islandTilePass([ground,sea,meadow.riverMesh],drawScene,true) : null;
+    islandTilePass([ground,sea,meadow.riverMesh].filter(Boolean),drawScene,true) : null;
   function drawLab(){
     if(tiles && !wide) tiles(0,light);
     else drawScene();
@@ -1368,6 +1454,7 @@ function terrainLab(asset) {
   function touch(e) {
     e.stopImmediatePropagation();
     if(yard?.visit)return;
+    if(e.type==='pointerdown'&&yard?.dismissMap?.())return;
     if(yard?.ui && (gamePaused()||dressing||yard.ui.dialog.open===true))return;
     if(yard?.planning){
       if(e.type==='pointerdown') wrap.setPointerCapture(e.pointerId);
@@ -1418,7 +1505,8 @@ function terrainLab(asset) {
           pointer=null;return;
         }
         const groundHits=ray.intersectObject(ground);
-        let hit=sight?(groundHits.find(h=>!sight.obscures(h.point)) || groundHits[0]):groundHits[0];
+        const cutaway=sight||buildings?.reveal;
+        let hit=cutaway?(groundHits.find(h=>!cutaway.obscures(h.point)) || groundHits[0]):groundHits[0];
         if(inland){
           // Tap the visible surface, not the bed behind the crystal.
           const lake=ray.intersectObject(inland.water)[0];
@@ -1442,8 +1530,16 @@ function terrainLab(asset) {
     wrap.addEventListener(name,touch,true);
   function key(e) {
     const k=e.key.toLowerCase();
+    const menuOpen=yard?.inventoryOpen||yard?.choosing;
+    const packMove=menuOpen&&['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k);
+    if(!yard?.visit&&yard?.shortcut&&(packMove||(menuOpen&&k==='e')||['escape','b','q','t','enter'].includes(k)||/^[1-9]$/.test(k))&&!e.metaKey&&!e.ctrlKey&&!e.altKey){
+      if(e.type==='keydown'&&(!e.repeat||packMove))yard.shortcut(k);
+      if(menuOpen||yard.inventoryOpen)held.clear();
+      e.preventDefault();e.stopImmediatePropagation();return;
+    }
     if(yard?.visit){
-      if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
+      if(yard.roomInput){if(!e.repeat||!['e','escape','enter'].includes(k))yard.roomInput(k,e.type==='keydown');}
+      else if(e.type==='keydown' && !e.repeat && k==='escape')yard.exit.onclick();
       else if(e.type==='keydown' && !e.repeat && k==='e')yard.bed.onclick();
       else yard.roomKey(k,e.type==='keydown');
       e.preventDefault();e.stopImmediatePropagation();
@@ -1466,7 +1562,7 @@ function terrainLab(asset) {
     }
     if(!['a','d','w','s','arrowleft','arrowright','arrowup','arrowdown'].includes(k)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    if(e.type==='keydown') {if(yard?.ui && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
+    if(e.type==='keydown') {yard?.dismissMap?.();if(yard?.ui && state.sound && !e.repeat)Snd.init();held.add(k);stopTour();goal.copy(p);} else held.delete(k);
   }
   window.addEventListener('keydown',key,true); window.addEventListener('keyup',key,true);
   window.addEventListener('blur',()=>{pointer=null;held.clear();goal.copy(p);stopTour();});
@@ -1561,7 +1657,7 @@ function terrainLab(asset) {
     if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
     if(yard?.visit){
-      held.clear();pointer=null;tapSteps.length=0;goal.copy(p);
+      held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
       if(['inside','settle'].includes(yard.visit.phase)&&yard.roomFrame(dt))return;
     }
     elapsed+=dt;
@@ -1613,14 +1709,17 @@ function terrainLab(asset) {
     if(yard){
       const visiting=!!yard.visit;
       yard.frame(dt,wide || vista,elapsed,moving);
+      if(yard.visit?.out){goal.copy(yard.visit.out);return;}
       if(visiting)goal.copy(p);
+      if(yard.vaulting){goal.copy(p);count=tail=0;}
     }
     if(clearing) clearing.frame(dt,wide || vista);
-    if(pupStep)pupStep(dt,elapsed,!!yard?.building);
+    if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker);
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
-      if(yard?.ui&&!i)m.visible=pip.visible;
+      if(i)m.visible=pup.visible;
+      else if(yard?.ui)m.visible=pip.visible;
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
         m.position.y=deckMap.deckY(v.z,v.x)+.022;
@@ -1716,13 +1815,14 @@ function terrainLab(asset) {
         const target=valleyTilt*sight.obstruction(p,baseEye);
         lift+=(target-lift)*(1-Math.exp(-dt*(target>lift?4:2.6)));
       } else if(discovery){
-        const cave=p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
-        const hollow=1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
+        const cave=!world?.harbour && p.y<2.6 && Math.abs(p.x-2)<1.2?smooth(.28,1.8,-p.z):0;
+        const hollow=world?.harbour?0:1-smooth(.25,1.35,Math.hypot((p.x-4.8)/3.65,(p.z-7.56)/2.16));
         // The north beach drops two metres directly behind the camera.
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
-        const roofs=villageView?world.brook.roofLift(p):0;
-        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs*(1.39-pitch));
+        baseEye.set(focus.x,focus.y+radius*Math.sin(pitch),focus.z+radius*Math.cos(pitch));
+        const roofs=buildings?buildings.lift(p,baseEye,pitch):0;
+        const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs,yard?.fishingLift||0);
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
         const need=Math.min(river ? .65:canyon ? .24:Math.PI,Math.max(0,Math.atan(slope+.13)-pitch));
@@ -1751,6 +1851,7 @@ function terrainLab(asset) {
       cam.lookAt(x,y+1.5,z-1);
       cam.position.lerp(old,1-mix);cam.quaternion.slerp(orientation,1-mix);
     }
+    if(!wide&&!vista&&!placing)yard?.conversationView?.(dt,aspect);
     if(atmosphere) {
       const darkness=atmosphere.frame(dt,focus,placing || wide || vista,terraces.below(p),elapsed,beamHeight);
       if(houseTest) houseTest.frame(darkness);
@@ -1766,6 +1867,10 @@ function terrainLab(asset) {
     }
     if(world) terrainTreeView(meadow.trees,p,cam.position,placing || wide || vista,dt);
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
+    if(buildings){
+      const enabled=!(placing||wide||vista);
+      buildings.reveal.update(p,0,1,enabled,dt,enabled&&buildings.lift(p,cam.position,0,.2)>0);
+    }
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';
       if(meter.textContent!==label) meter.textContent=label;
@@ -1788,6 +1893,7 @@ function terrainLab(asset) {
       }
       showerGeo.attributes.position.needsUpdate=true;
     }
+    if(yard?.project){cam.updateMatrixWorld();yard.project();}
     if(yard?.ui){
       cam.updateMatrixWorld();
       yard.ui.project(wide||vista||placing);
