@@ -1097,7 +1097,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219160648">
+<meta name="app-ver" content="20261219164029">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -6496,6 +6496,7 @@ function strideSpring(k, d) {
   };
 }
 // Leon, Dec 17. Keep the old walk available for a side-by-side playtest.
+const morningPrevious=typeof location!=='undefined'&&new URLSearchParams(location.search).get('acting')==='previous';
 const stridePrevious = typeof location !== 'undefined' && new URLSearchParams(location.search).get('motion') === 'previous';
 function strideStep(dt, moving, carrying=false, building=false) {
   const r = PIP2.refs;
@@ -6708,11 +6709,19 @@ function strideBody(r,hip,lean,twist,roll,shift,nod,look){
   h.position.z=.64*Math.sin(lean);
   h.position.y=1.3-.64*(1-Math.cos(lean));
   h.rotation.set(nod,look,-.4*roll);
+  // The camp rig has detached head and arm roots. Rotate their bind offsets
+  // about the very same hip pivot as the jacket, even on a deep cross-body swing.
+  if(r.campStride&&!morningPrevious){
+    c.position.set(0,-.66,0).applyQuaternion(c.quaternion);
+    c.position.y+=.66;
+    h.position.set(0,1.3,0).applyQuaternion(c.quaternion).add(c.position);
+  }
   for(const l of limbs){
     l.g.rotation.x=l.g.rotation.y=0;
     if(!l.arm)continue;
     const side=-l.s;
-    l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
+    if(r.campStride&&!morningPrevious)l.g.position.set(side*.211,1.042,0).applyQuaternion(c.quaternion).add(c.position);
+    else l.g.position.set(side*.211-.38*roll, .66+.382*Math.cos(lean)+side*.21*roll,
       .382*Math.sin(lean)-side*.21*Math.sin(twist));
   }
 }
@@ -6731,17 +6740,21 @@ function strideRun(r,dt,moving,distance,turn,carrying){
   const cycle=r.cycle=(old+Math.min(distance,dt*4.4)/(span*pb.scale.y))%1;
   if(moving && w>.06)r.contact=cycle<.5?0:1;
   const pose=r.campStride?.(cycle,w,run);
+  const dash=pose&&!morningPrevious?run:0;
   const phase=cycle*2*Math.PI,breath=Math.sin(time*2.7),stride=Math.sin(phase);
   const bounce=Math.cos(2*phase-2*Math.PI*stance);
-  const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run)*bounce);
+  const hip=.624+.005*breath*(1-w)-w*(.039+(.019+.024*run+.022*dash)*bounce);
   const twist=.025*breath*(1-w)+w*(.104-.052*carry)*Math.cos(phase-.22);
-  const lean=.022+w*(.088+.195*run)*(1-.68*carry)+.043*(speed-w);
-  strideBody(r,hip,lean,twist,.037*w*stride-.16*bank,
+  const lean=.022+w*(.088+.195*run+.113*dash)*(1-.68*carry)+.043*(speed-w);
+  strideBody(r,hip,lean,twist+(pose&&!morningPrevious?pose.y*.45:0),
+    .037*w*stride-.16*bank+(pose&&!morningPrevious?pose.z*.55:0),
     .014*(1-w)+.022*w*stride,-.145+.063*run+.026*w*Math.sin(phase*2-.5)+.018*breath*(1-w),
     .092*(1-w)*Math.sin(time*1.35)+.16*bank+.16*twist);
   if(pose){
-    r.torso.rotation.z+=pose.z*.55;
-    r.torso.rotation.y+=pose.y*.45;
+    if(morningPrevious){
+      r.torso.rotation.z+=pose.z*.55;
+      r.torso.rotation.y+=pose.y*.45;
+    }
     pose.set(0,0,0);
   }
   for(const l of limbs){
@@ -6756,7 +6769,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
       if(pose){
         const [arm,elbow,wrist]=l.chain;
         arm.rotation.x+=(1-w)*.22-side*.12*bank;
-        elbow.rotation.x-=(1-w)*.36;
+        elbow.rotation.x-=(1-w)*.36+dash*(.42+.2*drive);
         arm.rotation.x+=(-.48-arm.rotation.x)*carry;
         elbow.rotation.x+=(-.33-elbow.rotation.x)*carry;
         wrist.rotation.x=.12-.18*trail;
@@ -6769,7 +6782,7 @@ function strideRun(r,dt,moving,distance,turn,carrying){
     // Match the horizontal velocity on both sides of touchdown.
     const z=reach-span*f+span*q*q*(3-2*q);
     const foot=w*arch*((.34+.23*run)*Math.cos(Math.PI*q)+.13*run);
-    const lift=w*arch*arch*(.07+.085*run);
+    const lift=w*arch*arch*(.07+.085*run+.084*dash);
     // Keep contact exact, releasing into the keyed passing pose in flight.
     const blend=pose?w*arch*arch*.58:0;
     const thigh=l.chain?.[0].rotation.x,knee=l.chain?.[1].rotation.x,ankle=l.chain?.[2].rotation.x;
@@ -6787,6 +6800,8 @@ function strideRun(r,dt,moving,distance,turn,carrying){
 // while the knees take the impact. The lead shoulder carries the tool, the
 // opposite hand steadies the work or cups the remaining seeds.
 function strideWork(r,b,u,mallet,lead,pick){
+  if(r.campStride&&!morningPrevious&&b.gesture==='cloth'&&b.id==='pitch')
+    return morningAct(r,lead,null,morningKeys.pitch,u);
   const kind=b.gesture,seed=kind==='seed',water=kind==='water',dig=kind==='dig';
   const welcome=kind==='welcome',reach=seed||water||kind==='cloth'||welcome;
   const enter=p2S(0,.14,u),exit=1-p2S(.86,1,u),weight=enter*exit;
@@ -6848,10 +6863,16 @@ function strideWork(r,b,u,mallet,lead,pick){
 // centre of the leather wrap. All angles here are in Pip's local frame.
 const strideGripPoint=new T.Vector3(),strideGripAxis=new T.Quaternion();
 function strideGrip(l,tool,upper,lower,wrist,pitch,yaw,blade,grip=.36){
-  // The new puffer flares out at the wrist. The outward bind offset is
-  // unchanged by the X-axis bends, and zero on the earlier straight sleeve.
-  const cuff=l.chain?l.chain[1].position.x+l.chain[2].position.x:0;
-  const palm=strideGripPoint.set(cuff-l.s*.054,
+  const palm=strideGripPoint;
+  // The GLB has its own bind lengths and cuff offsets. Compose the three
+  // local joints directly so the tool stays on the mitten during axial turns.
+  if(l.chain&&!morningPrevious){
+    palm.set(-l.s*.054,-.056,.003);
+    for(let i=2;i>=0;i--){
+      const joint=l.chain[i];
+      palm.applyQuaternion(joint.quaternion).add(joint.position);
+    }
+  }else palm.set((l.chain?l.chain[1].position.x+l.chain[2].position.x:0)-l.s*.054,
     -.192*Math.cos(upper)-.158*Math.cos(lower)-.056*Math.cos(wrist)-.003*Math.sin(wrist),
     -.192*Math.sin(upper)-.158*Math.sin(lower)-.056*Math.sin(wrist)+.003*Math.cos(wrist));
   tool.rotation.set(pitch,yaw,0,'YXZ');
@@ -6881,12 +6902,13 @@ function strideSweep(r,b,u,lead,tool){
   const arc=(blade-middle)/middle;
   const follow=p2S(at,at+trail,u);
   const back=load*(1-hips),thru=hips*w;
+  const slash=r.campStride&&!morningPrevious&&cut?1:0;
   const twist=w*((cut?-1.12:-.96)*back+(cut?1.12:.84)*hips-.18*load);
-  const lean=.022+w*((cut?.45:.31)*load+.06*hips-(cut?.13:.24)*back);
-  const hip=.624-w*((cut?.157:.096)*load+.05*hips-.045*back);
+  const lean=.022+w*((cut?.45:.31)*load+.06*hips-(cut?.13+.32*slash:.24)*back);
+  const hip=.624-w*((cut?.157:.096)*load+.05*hips-.045*back+.065*slash*Math.sin(Math.PI*hips));
   strideBody(r,hip,lean,twist,w*(.095*load-.17*hips),
     .014+w*(-.075*back-.046*load+.09*follow),
-    -.145+w*load*(cut?.47:.29)-.07*back,twist*.31);
+    -.145+w*load*(cut?.47:.29)-(.07+.24*slash)*back,twist*.31);
   pb.position.z=thru*Math.min(.31,Math.max(-.14,b.distance-(cut?.76:.96)))-.067*back;
   r.pack.group.position.copy(r.torso.position);
   r.pack.group.rotation.copy(r.torso.rotation);
@@ -6934,11 +6956,12 @@ function strideGather(r,b,u,lead,tool){
   const coil=pick?.21:.47;
   const back=wind*(1-drive)*w,finish=Math.sin(Math.PI*lift)*w;
   const twist=w*(hand?.19*pull-.21*back:coil*(drive*1.6-.74))-ready*coil*.74;
+  const pride=hand&&r.campStride&&!morningPrevious?finish:0;
   const crouch=hand?.376*pull:(pick?.072:low?.13:.085)*reach+.043*hit*w;
-  const hip=.624-crouch+.018*back-.036*finish;
-  const lean=.022+(hand?.99*pull-.16*back:(pick?.26:low?.44:.32)*reach-.205*back)+.085*finish;
+  const hip=.624-crouch+.018*back-.036*finish+.072*pride;
+  const lean=.022+(hand?.99*pull-.16*back:(pick?.26:low?.44:.32)*reach-.205*back)+.085*finish-.32*pride;
   strideBody(r,hip,lean,twist,w*(.055-.096*reach)+ready*.055,.014-.052*reach,
-    -.145+w*(hand?.53:.19+.14*drive)+ready*.19,twist*.34);
+    -.145-.61*pride+w*(hand?.53:.19+.14*drive)+ready*.19,twist*.34);
   // A short weight transfer keeps the hand close to a distant pickup.
   pb.position.z=reach*Math.min(.31,Math.max(-.12,b.distance-(hand?.47:1.04)));
   r.pack.group.position.copy(r.torso.position);
@@ -6955,7 +6978,7 @@ function strideGather(r,b,u,lead,tool){
       l.bend(balance,balance-.42-.42*(w+ready),balance-.29-.47*(w+ready));
     }else if(hand){
       // Fold the elbow after grasping, drawing the find back to the chest.
-      const upper=.21-w*(.52+.20*pull)+.55*back-.31*finish,lower=upper-.42+w*(.31*pull-.88*lift);
+      const upper=.21-w*(.52+.20*pull)+.55*back-.31*finish-.91*pride,lower=upper-.42+w*(.31*pull-.88*lift);
       l.bend(upper,lower,lower+.13-.25*pull);
     }else{
       const high=pick?-2.67:-2.34;
@@ -26415,12 +26438,25 @@ function landingPeople(plan,place,blocks){
 function landingPose(b,u){
   const t=reduced?1:smooth(0,.27,u),raise=reduced?1:smooth(.14,.43,u)*(1-smooth(.83,1,u));
   pip.rotation.y=(1-t)*b.yaw;
-  if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
+  const r=PIP2.refs;
+  if(!morningPrevious&&!reduced&&r?.active){
+    // Squat, spring, tuck and absorb the landing while the prize stays up.
+    const prep=smooth(0,.15,u)*(1-smooth(.15,.26,u));
+    const jump=Math.sin(Math.PI*smooth(.22,.58,u));
+    const land=smooth(.52,.61,u)*(1-smooth(.61,.77,u));
+    const hip=.624-.17*prep-.135*land;
+    strideBody(r,hip,.022+.42*prep-.19*jump+.31*land,0,.1*jump,.014,
+      -.12+.3*prep-.48*raise+.26*land,.17*jump);
+    pb.position.y+=.31*jump;
+    for(const l of limbs)if(!l.arm)strideLeg(l,hip,l.s*(.042+.14*jump),.105*jump,.39*jump);
+    r.pack.group.position.copy(r.torso.position);
+    r.pack.group.rotation.copy(r.torso.rotation);
+  }else if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
   for(const l of limbs)if(l.arm){
     l.g.rotation.set(0,0,-l.s*(.18+2.35*raise));
     l.bend?.(-.17,-.28,-.16);
   }
-  if(!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
+  if(morningPrevious&&!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
   return raise;
 }
 
@@ -27649,6 +27685,125 @@ function dressCampPip({parts,bones,motion,skeleton}){
   };
   return true;
 }
+
+// First Morning acting beats. Phase, knee compression, lean, twist, gaze,
+// upper arm, forearm, prop pitch, prop yaw, free arm spread. Angles in radians.
+// Keep the cast and catch on the float's clock and the pour inside the splash.
+const morningKeys={
+  rock:[
+    [0,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18],
+    [.31,.085,-.18,-.46,-.36,-1.42,-1.92,-2.32,-1.62,.75],
+    [.54,0,-.34,-.53,-.42,-1.79,-2.26,-2.66,-1.87,1.08],
+    [.745,.205,.69,.32,.49,-1.15,-1.39,-1.12,.24,1.34],
+    [.81,.216,.74,.34,.51,-1.09,-1.32,-1.06,.24,1.15],
+    [.91,.085,.29,.12,.19,-.86,-1.51,-1.52,.07,.63],
+    [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
+  tree:[
+    [0,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18],
+    [.32,.09,-.17,-1.03,-.21,-.84,-1.75,-1.92,-1.46,1.02],
+    [.59,.14,.37,.45,.13,-1.42,-1.57,-1.64,.26,.92],
+    [.7,.15,.41,.69,.21,-1.35,-1.49,-1.51,.59,1.24],
+    [.86,.05,.14,.21,.03,-.88,-1.53,-1.82,.15,.54],
+    [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
+  dig:[
+    [0,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18],
+    [.22,.04,-.14,-.39,.17,-1.15,-1.94,-1.46,-.38,.67],
+    [.43,.22,.71,.29,.54,-.54,-.72,-.55,.18,.98],
+    [.56,.24,.8,.36,.49,-.48,-.62,-.69,.2,1.04],
+    [.76,.02,-.16,-.54,-.22,-1.32,-1.87,-1.67,-.87,1.21],
+    [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
+  pitch:[
+    [0,0,.02,0,-.14,.21,-.21,0,0,.18],
+    [.14,.18,.62,-.2,.46,-.63,-.82,0,0,-.12],
+    [.27,0,-.25,.04,-.51,-2.27,-2.61,0,0,.46],
+    [.36,.19,.63,.24,.48,-.74,-.95,0,0,.1],
+    [.52,.03,-.21,-.27,-.32,-1.72,-2.21,0,0,.61],
+    [.66,.17,.55,-.4,.42,-.8,-1.04,0,0,.04],
+    [.8,0,-.22,.16,-.46,-2.02,-2.42,0,0,.53],
+    [.9,.14,.45,.27,.39,-.91,-1.25,0,0,.09],
+    [1,0,.02,0,-.14,.21,-.21,0,0,.18]],
+  seed:[
+    [0,0,.02,0,-.14,.21,-.21,0,0,.18],
+    [.23,.12,.22,-.47,.36,-.14,-1.72,0,-.63,.32],
+    [.51,.19,.61,.18,.58,-1.02,-1.29,0,.08,.91],
+    [.72,.09,.38,.72,.39,-1.15,-1.43,0,.99,1.18],
+    [1,0,.02,0,-.14,.21,-.21,0,0,.18]],
+  fish:[
+    [0,0,.02,0,-.14,-.23,-1,.62,-.26,.18],
+    [.075,.09,-.19,-.46,-.32,-1.7,-2.62,-.84,1.08,.67],
+    [.225,.14,.48,.44,.28,-1.24,-1.45,1.26,.04,1.04],
+    [.34,.045,.13,.09,.16,-.63,-1.19,.93,0,.32],
+    [.66,.07,.25,.12,.33,-.74,-1.25,1.04,0,.25],
+    [.735,.15,.46,.24,.39,-1,-1.36,1.31,0,.5],
+    [.84,0,-.26,-.32,-.54,-1.52,-2.26,-.17,-1.02,1.65],
+    [.92,.05,-.09,-.14,-.42,-.97,-1.69,.13,-.29,1.26],
+    [1,0,.02,0,-.14,-.23,-1,.62,-.26,.18]],
+  grow:[
+    [0,0,.02,0,-.14,-.23,-1,0,-.26,.18],
+    [.14,.047,-.08,-.24,.15,-.62,-1.54,-.22,-.34,.42],
+    [.32,.17,.56,.27,.54,-1.42,-1.56,.72,.39,.98],
+    [.53,.13,.39,.09,.41,-1.24,-1.62,.58,.17,.72],
+    [.74,.17,.5,.24,.58,-1.4,-1.53,.81,.39,.92],
+    [.9,.04,.05,-.1,.19,-.48,-1.32,-.14,-.2,.46],
+    [1,0,.02,0,-.14,-.23,-1,0,-.26,.18]],
+  bug:[
+    [0,0,.02,0,-.14,-.23,-1,.62,-.26,.18],
+    [.26,.12,-.14,-.83,-.35,-1.38,-2.2,.49,-1.54,.81],
+    [.53,.17,.53,.26,.26,-1.13,-1.29,1.48,.05,1.26],
+    [.72,.13,.39,.88,.19,-.85,-1.33,1.57,1.14,1.02],
+    [.89,.02,-.11,.32,-.39,-1.09,-1.88,.65,.36,.78],
+    [1,0,.02,0,-.14,-.23,-1,.62,-.26,.18]],
+  // Two bites, a happy lean back and a big arms-up finish.
+  dinner:[
+    [0,0,.02,0,-.14,.21,-.21,0,0,.18],
+    [.14,.08,.23,.08,.31,-.8,-1.62,0,0,-.26],
+    [.26,.02,-.09,0,.17,-1.26,-2.61,0,0,-.33],
+    [.39,.09,.19,-.08,.38,-.74,-1.56,0,0,-.25],
+    [.53,.02,-.11,0,.14,-1.29,-2.65,0,0,-.34],
+    [.68,.07,.17,.07,.31,-.79,-1.63,0,0,-.28],
+    [.75,.16,.39,0,.35,-.32,-1.12,0,0,.28],
+    [.83,0,-.17,0,-.5,-.15,-.36,0,0,2.38],
+    [.93,.04,-.05,.12,-.31,-.1,-.38,0,0,2.12],
+    [1,0,.02,0,-.14,.21,-.21,0,0,.18]],
+  shake:[
+    [0,0,.02,0,-.14,.21,-.21,0,0,.18],
+    [.16,.08,.28,.05,-.45,-1.46,-1.82,0,0,.12],
+    [.29,.13,-.13,-.26,-.65,-1.03,-2.12,0,0,.21],
+    [.43,.095,.46,.18,-.34,-1.51,-1.64,0,0,.1],
+    [.57,.12,-.15,-.18,-.66,-1.1,-2.1,0,0,.2],
+    [.73,0,-.19,0,-.4,-.54,-.94,0,0,1.41],
+    [.91,.09,.27,.08,.54,.15,-.31,0,0,.63],
+    [1,0,.02,0,-.14,.21,-.21,0,0,.18]]
+};
+function morningAct(r,lead,tool,keys,u){
+  let i=1;
+  while(i<keys.length-1&&u>keys[i][0])i++;
+  const a=keys[i-1],b=keys[i],t=p2S(a[0],b[0],u);
+  const pose=morningChannels;
+  for(let j=1;j<a.length;j++)pose[j]=a[j]+(b[j]-a[j])*t;
+  const [,dip,lean,turn,nod,upper,lower,pitch,yaw,spread]=pose;
+  const hip=.624-dip,both=keys===morningKeys.shake||keys===morningKeys.dinner||keys===morningKeys.pitch;
+  const heavy=keys===morningKeys.rock||keys===morningKeys.tree||keys===morningKeys.dig;
+  const press=keys===morningKeys.dig?p2S(.08,.26,u)*(1-p2S(.26,.43,u)):0;
+  strideBody(r,hip,lean,turn,-turn*.14,.014+.062*turn,nod,turn*.38);
+  r.pack.group.position.copy(r.torso.position);
+  r.pack.group.rotation.copy(r.torso.rotation);
+  for(const l of limbs){
+    if(!l.arm){strideLeg(l,hip,l.s*.042+(l.s<0?.21*press:0),l.s<0?.16*press:0,0);continue;}
+    if(l===lead||both){
+      const flare=heavy?.14*Math.max(0,-yaw):keys===morningKeys.fish?.29*Math.max(0,-pitch+.6):0;
+      l.g.rotation.z=-l.s*(both?spread:.31+.24*Math.abs(yaw)+flare);
+      l.g.rotation.y=keys===morningKeys.grow?.59*p2S(0,.24,u)*(1-p2S(.78,1,u)):
+        yaw*(keys===morningKeys.rock?.81:.45);
+      l.bend(upper,lower,lower+.12);
+      if(!both&&tool)strideGrip(l,tool,upper,lower,lower+.12,pitch,yaw,heavy?(keys===morningKeys.tree?Math.PI/2:Math.PI):0,keys===morningKeys.grow?0:.36);
+    }else{
+      l.g.rotation.z=-l.s*spread;
+      l.bend(.21+turn,.21+turn-.48-dip,turn-.14);
+    }
+  }
+}
+const morningChannels=new Float32Array(10);
 // Leon's First Morning character review. Drag to turn the four rigs, tap to isolate one.
 function campModelPath(query,name){
   return (query.get('cast')==='previous'?'previous/':'')+name.toLowerCase()+'.glb';
@@ -28688,23 +28843,47 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     return b;
   }
+  // Local comparison for the original First Morning action timing.
+  function previousPose(b,u,k){
+    const n=b.n;
+    if(k==='bug'){
+      arm.bend(-.7,-1.23,-1.11);
+      strideGrip(arm,gear.net,-.7,-1.23,-1.11,.65+u,-1.25+2.5*smooth(.16,.76,u),0,.36);
+    }else if(k==='tree'||k==='rock'){
+      b.gather=n.tool;
+      strideGather(PIP2.refs,b,Math.min(1,u*2.45-(u>=.4082?1:0)),arm,gear[n.tool]);
+    }else if(k==='fish'||k==='grow'){
+      const tool=gear[n.tool],pour=k!=='fish'?smooth(.06,.32,u)*(1-smooth(.68,.94,u)):0;
+      arm.bend(-.7,-1.23,-1.11);
+      strideGrip(arm,tool,-.7,-1.23,-1.11,k==='fish'?(.26+.79*smooth(0,.19,u)-.8*smooth(.73,.92,u)):.8*pour,0,0,k==='fish'?.36:0);
+    }else{
+      b.gesture=['fossil','dig','fill'].includes(k)?'dig':['seed','sow'].includes(k)?'seed':k==='dinner'?'welcome':'cloth';
+      b.hit=b.time>b.impact;
+      strideWork(PIP2.refs,b,u,null,arm,b.gesture==='dig'?gear.shovel:null);
+    }
+  }
   function pose(b,u){
     const n=b.n,k=n.kind,model=n.model;
+    const strike=k==='tree'||k==='rock';
+    const contact=k==='rock'?.745:.59,stroke=u<.41?0:1,phase=u/.41-stroke;
     if(!reduced&&PIP2.refs?.active&&arm){
-      if(k==='bug'){
-        arm.bend(-.7,-1.23,-1.11);
-        strideGrip(arm,gear.net,-.7,-1.23,-1.11,.65+u,-1.25+2.5*smooth(.16,.76,u),0,.36);
-      }else if(k==='tree'||k==='rock'){
-        b.gather=n.tool;
-        strideGather(PIP2.refs,b,Math.min(1,u*2.45-(u>=.4082?1:0)),arm,gear[n.tool]);
-      }else if(k==='fish'||k==='grow'){
-        const tool=gear[n.tool],pour=k!=='fish'?smooth(.06,.32,u)*(1-smooth(.68,.94,u)):0;
-        arm.bend(-.7,-1.23,-1.11);
-        strideGrip(arm,tool,-.7,-1.23,-1.11,k==='fish'?(.26+.79*smooth(0,.19,u)-.8*smooth(.73,.92,u)):.8*pour,0,0,k==='fish'?.36:0);
+      if(morningPrevious){
+        previousPose(b,u,k);
+      }else if(strike){
+        morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],Math.min(1,phase));
+      }else if(k==='dig'||k==='fossil'||k==='fill'){
+        morningAct(PIP2.refs,arm,gear.shovel,morningKeys.dig,u);
+      }else if(k==='sow'||k==='seed'){
+        morningAct(PIP2.refs,arm,null,morningKeys.seed,u);
+      }else if(morningKeys[k]){
+        morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],u);
+      }else if(k==='apple'||k==='shell'){
+        b.gather='hand';b.contact=.6;
+        strideGather(PIP2.refs,b,u,arm,null);
       }else{
-        b.gesture=['fossil','dig','fill'].includes(k)?'dig':['seed','sow'].includes(k)?'seed':k==='dinner'?'welcome':'cloth';
+        b.gesture='cloth';
         b.hit=b.time>b.impact;
-        strideWork(PIP2.refs,b,u,null,arm,b.gesture==='dig'?gear.shovel:null);
+        strideWork(PIP2.refs,b,u,null,arm,null);
       }
     }
     if(k==='fish'){
@@ -28738,8 +28917,14 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       splash.position.copy(model.position);splash.position.y+=.21+.18*(1-b.time*4%1);
       splash.visible=u>.22&&u<.79;
     }
-    if(k==='tree'||k==='rock'){
-      if(!reduced)model.rotation.z=.068*Math.sin(29*u)*(1-smooth(.65,.85,u));
+    if(strike){
+      if(!morningPrevious&&phase>=contact&&b.struck!==stroke){
+        b.struck=stroke;brookSound(k==='rock'?'pick':'chop');
+      }
+      if(!reduced){
+        const beat=phase-contact;
+        model.rotation.z=morningPrevious?.068*Math.sin(29*u)*(1-smooth(.65,.85,u)):beat<0?0:.14*Math.sin(beat*18)*(1-smooth(0,.39,beat));
+      }
       if(k==='tree')model.rotation.z+=1.4*smooth(.67,1,u);
       if(u>.82)model.scale.setScalar(n.size*(1-smooth(.82,1,u)));
     }
@@ -28755,7 +28940,14 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
       b.meal.scale.setScalar(1-smooth(.29,.73,u));
-      b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
+      if(morningPrevious)b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
+      else if(!reduced&&arm?.chain&&PIP2.refs?.active){
+        // Keep the apple between the cupped mittens as Pip takes each bite.
+        const palm=b.meal.position;
+        arm.chain[2].localToWorld(palm.set(-.054,-.056,.003));
+        palm.x=pip.position.x;
+        palm.y-=.04*b.meal.scale.x;
+      }
     }
     if(u<1||(k==='fish'&&!b.caught))return false;
     if(k==='fire'){

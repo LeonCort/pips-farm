@@ -315,12 +315,25 @@ function landingPeople(plan,place,blocks){
 function landingPose(b,u){
   const t=reduced?1:smooth(0,.27,u),raise=reduced?1:smooth(.14,.43,u)*(1-smooth(.83,1,u));
   pip.rotation.y=(1-t)*b.yaw;
-  if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
+  const r=PIP2.refs;
+  if(!morningPrevious&&!reduced&&r?.active){
+    // Squat, spring, tuck and absorb the landing while the prize stays up.
+    const prep=smooth(0,.15,u)*(1-smooth(.15,.26,u));
+    const jump=Math.sin(Math.PI*smooth(.22,.58,u));
+    const land=smooth(.52,.61,u)*(1-smooth(.61,.77,u));
+    const hip=.624-.17*prep-.135*land;
+    strideBody(r,hip,.022+.42*prep-.19*jump+.31*land,0,.1*jump,.014,
+      -.12+.3*prep-.48*raise+.26*land,.17*jump);
+    pb.position.y+=.31*jump;
+    for(const l of limbs)if(!l.arm)strideLeg(l,hip,l.s*(.042+.14*jump),.105*jump,.39*jump);
+    r.pack.group.position.copy(r.torso.position);
+    r.pack.group.rotation.copy(r.torso.rotation);
+  }else if(pb.userData.head)pb.userData.head.rotation.set(-.12-.33*raise,0,0);
   for(const l of limbs)if(l.arm){
     l.g.rotation.set(0,0,-l.s*(.18+2.35*raise));
     l.bend?.(-.17,-.28,-.16);
   }
-  if(!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
+  if(morningPrevious&&!reduced)pb.position.y+=.13*Math.sin(Math.PI*smooth(.25,.55,u));
   return raise;
 }
 

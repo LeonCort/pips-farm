@@ -362,23 +362,47 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     return b;
   }
+  // Local comparison for the original First Morning action timing.
+  function previousPose(b,u,k){
+    const n=b.n;
+    if(k==='bug'){
+      arm.bend(-.7,-1.23,-1.11);
+      strideGrip(arm,gear.net,-.7,-1.23,-1.11,.65+u,-1.25+2.5*smooth(.16,.76,u),0,.36);
+    }else if(k==='tree'||k==='rock'){
+      b.gather=n.tool;
+      strideGather(PIP2.refs,b,Math.min(1,u*2.45-(u>=.4082?1:0)),arm,gear[n.tool]);
+    }else if(k==='fish'||k==='grow'){
+      const tool=gear[n.tool],pour=k!=='fish'?smooth(.06,.32,u)*(1-smooth(.68,.94,u)):0;
+      arm.bend(-.7,-1.23,-1.11);
+      strideGrip(arm,tool,-.7,-1.23,-1.11,k==='fish'?(.26+.79*smooth(0,.19,u)-.8*smooth(.73,.92,u)):.8*pour,0,0,k==='fish'?.36:0);
+    }else{
+      b.gesture=['fossil','dig','fill'].includes(k)?'dig':['seed','sow'].includes(k)?'seed':k==='dinner'?'welcome':'cloth';
+      b.hit=b.time>b.impact;
+      strideWork(PIP2.refs,b,u,null,arm,b.gesture==='dig'?gear.shovel:null);
+    }
+  }
   function pose(b,u){
     const n=b.n,k=n.kind,model=n.model;
+    const strike=k==='tree'||k==='rock';
+    const contact=k==='rock'?.745:.59,stroke=u<.41?0:1,phase=u/.41-stroke;
     if(!reduced&&PIP2.refs?.active&&arm){
-      if(k==='bug'){
-        arm.bend(-.7,-1.23,-1.11);
-        strideGrip(arm,gear.net,-.7,-1.23,-1.11,.65+u,-1.25+2.5*smooth(.16,.76,u),0,.36);
-      }else if(k==='tree'||k==='rock'){
-        b.gather=n.tool;
-        strideGather(PIP2.refs,b,Math.min(1,u*2.45-(u>=.4082?1:0)),arm,gear[n.tool]);
-      }else if(k==='fish'||k==='grow'){
-        const tool=gear[n.tool],pour=k!=='fish'?smooth(.06,.32,u)*(1-smooth(.68,.94,u)):0;
-        arm.bend(-.7,-1.23,-1.11);
-        strideGrip(arm,tool,-.7,-1.23,-1.11,k==='fish'?(.26+.79*smooth(0,.19,u)-.8*smooth(.73,.92,u)):.8*pour,0,0,k==='fish'?.36:0);
+      if(morningPrevious){
+        previousPose(b,u,k);
+      }else if(strike){
+        morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],Math.min(1,phase));
+      }else if(k==='dig'||k==='fossil'||k==='fill'){
+        morningAct(PIP2.refs,arm,gear.shovel,morningKeys.dig,u);
+      }else if(k==='sow'||k==='seed'){
+        morningAct(PIP2.refs,arm,null,morningKeys.seed,u);
+      }else if(morningKeys[k]){
+        morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],u);
+      }else if(k==='apple'||k==='shell'){
+        b.gather='hand';b.contact=.6;
+        strideGather(PIP2.refs,b,u,arm,null);
       }else{
-        b.gesture=['fossil','dig','fill'].includes(k)?'dig':['seed','sow'].includes(k)?'seed':k==='dinner'?'welcome':'cloth';
+        b.gesture='cloth';
         b.hit=b.time>b.impact;
-        strideWork(PIP2.refs,b,u,null,arm,b.gesture==='dig'?gear.shovel:null);
+        strideWork(PIP2.refs,b,u,null,arm,null);
       }
     }
     if(k==='fish'){
@@ -412,8 +436,14 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       splash.position.copy(model.position);splash.position.y+=.21+.18*(1-b.time*4%1);
       splash.visible=u>.22&&u<.79;
     }
-    if(k==='tree'||k==='rock'){
-      if(!reduced)model.rotation.z=.068*Math.sin(29*u)*(1-smooth(.65,.85,u));
+    if(strike){
+      if(!morningPrevious&&phase>=contact&&b.struck!==stroke){
+        b.struck=stroke;brookSound(k==='rock'?'pick':'chop');
+      }
+      if(!reduced){
+        const beat=phase-contact;
+        model.rotation.z=morningPrevious?.068*Math.sin(29*u)*(1-smooth(.65,.85,u)):beat<0?0:.14*Math.sin(beat*18)*(1-smooth(0,.39,beat));
+      }
       if(k==='tree')model.rotation.z+=1.4*smooth(.67,1,u);
       if(u>.82)model.scale.setScalar(n.size*(1-smooth(.82,1,u)));
     }
@@ -429,7 +459,14 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
       b.meal.scale.setScalar(1-smooth(.29,.73,u));
-      b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
+      if(morningPrevious)b.meal.position.y=pip.position.y+.93+.19*Math.sin(u*19);
+      else if(!reduced&&arm?.chain&&PIP2.refs?.active){
+        // Keep the apple between the cupped mittens as Pip takes each bite.
+        const palm=b.meal.position;
+        arm.chain[2].localToWorld(palm.set(-.054,-.056,.003));
+        palm.x=pip.position.x;
+        palm.y-=.04*b.meal.scale.x;
+      }
     }
     if(u<1||(k==='fish'&&!b.caught))return false;
     if(k==='fire'){

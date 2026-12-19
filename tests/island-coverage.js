@@ -548,6 +548,28 @@ if(plan.days){
  assert(Math.abs(contact.dot(shin.quaternion))>.99999);
  assert.equal(legPos.version,revision);
  runner.campStride(0,0,0);
+ // Sample between keys too. The tool must stay in the palm through twists
+ // and the jacket must take both shoulder sockets with it.
+ const leadArm=limbs.find(l=>l.arm&&l.g.position.x<0),prop=new T.Group();
+ leadArm.g.add(prop);
+ for(const [kind,keys] of Object.entries(morningKeys)){
+   assert.equal(keys[0][0],0);assert.equal(keys[keys.length-1][0],1);
+   keys.forEach((key,i)=>assert(key.length===10&&(!i||key[0]>keys[i-1][0])));
+   for(let frame=0;frame<=60;frame++){
+     morningAct(runner,leadArm,prop,keys,frame/60);
+     pb.updateWorldMatrix(true,true);
+     for(const l of limbs)if(l.arm){
+       const socket=runner.torso.localToWorld(new T.Vector3(-l.s*.211,1.042,0));
+       assert(socket.distanceTo(l.g.getWorldPosition(new T.Vector3()))<.001,kind+' shoulder');
+     }
+     if(['shake','dinner','pitch','seed'].includes(kind))continue;
+     const palm=leadArm.chain[2].localToWorld(new T.Vector3(-.054,-.056,.003));
+     const handle=prop.localToWorld(new T.Vector3(0,kind==='grow'?0:-.36,0));
+     assert(handle.distanceTo(palm)<.001,kind+' grip '+frame);
+   }
+ }
+ leadArm.g.remove(prop);
+ strideRun(runner,0,false,0,0,false);
  const painted=portrait.getObjectByName('Head');
  assert(painted.material.map && painted.geometry.attributes.uv);
  const bunny=plan.neighbours.west,duck=plan.neighbours.east;

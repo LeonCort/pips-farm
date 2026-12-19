@@ -155,6 +155,8 @@ the peaks switch relief. Add `&capture=1` for a frame download button. Changes b
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
 `?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
 
+For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
+
 ## Double Pass
 
 For substantial visual changes or when Leon requests it, follow [Double Pass](docs/DOUBLE-PASS.md).
