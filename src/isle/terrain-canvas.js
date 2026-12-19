@@ -473,3 +473,73 @@ function campHall(craft){
   }));
   return g;
 }
+
+// Shop displays for the First Morning workshop (docs/FIRST-HOUR.md, "Expand
+// the shop"). Each stand is built empty first, so the cleared floor reads as
+// room to grow. The stock arrives with the purchase, bundled at one price.
+// Stands face +z at the origin. The market module places and turns them.
+function campDisplay(craft,key){
+  const g=new T.Group(),v=(...a)=>new T.Vector3(...a);
+  const wood='#b97547',honey='#e8aa66',mint='#287e76',ink='#344556',paper='#fff1cb';
+  const part=build=>{const m=craft(build);g.add(m);return m;};
+  let stock=null;
+  if(key==='goods'){
+    // Two low steps by the kiosk. The plant and stool samples stand on top.
+    part((add,oval)=>{
+      const b=campJoinery(add),{disk}=houseKit(add,oval);
+      b(0,.11,0,1.5,.22,.8,wood);b(0,.235,0,1.56,.05,.86,honey);
+      b(-.36,.37,-.12,.7,.26,.5,mint);b(-.36,.515,-.12,.76,.045,.56,honey);
+      // The leaf coin from the counter marks everything here as for sale.
+      b(.62,.6,-.3,.05,.72,.05,ink,'metal');
+      disk(.62,1.02,-.3,.15,.035,'#ffdc61','brass');
+    });
+    return {g,stock,a:.8,b:.45,height:.55};
+  }
+  if(key==='light'){
+    part(add=>{
+      const b=campJoinery(add);
+      b(0,.2,0,1.24,.4,.62,wood);b(0,.42,0,1.3,.05,.68,honey);
+      b(0,.62,-.14,1.24,.36,.34,'#85482a');b(0,.82,-.14,1.3,.05,.4,honey);
+      b(0,.452,.12,1.1,.012,.3,mint,'cloth');b(0,.852,-.14,1.1,.012,.3,mint,'cloth');
+    });
+    stock=part((add,oval)=>{
+      const {disk}=houseKit(add,oval);
+      // One tall floor lamp and two table lamps, the same family as the one Pip takes home.
+      for(const [x,y,z,s] of [[-.34,.86,-.14,.62],[.32,.86,-.14,.5],[0,.46,.12,.44]]){
+        disk(x,y+.03*s,z,.25*s,.06*s,'#935434','wood');
+        disk(x,y+.5*s,z,.044*s,.9*s,'#c78c42','brass');
+        disk(x,y+1.06*s,z,.2*s,.36*s,'#ffd877','cloth',.32*s);
+      }
+    });
+    // Unlit glow cards stand in for bulbs. The daylight office keeps zero point lights.
+    for(const [x,y,z,s] of [[-.34,1.52,-.1,.9],[.32,1.4,-.1,.76],[0,.93,.16,.66]]){
+      const glow=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xffc467,depthWrite:false,
+        transparent:true,blending:T.AdditiveBlending,opacity:.5}));
+      glow.position.set(x,y,z);glow.scale.set(s,s,1);stock.add(glow);
+    }
+    return {g,stock,a:.68,b:.38,height:.9};
+  }
+  // Fishing wall: a pegboard with rods, a float line, the day's catch and a tackle box.
+  part(add=>{
+    const b=campJoinery(add);
+    b(0,1.05,-.2,1.5,1.9,.07,'#85482a');b(0,2.02,-.2,1.6,.09,.13,honey);
+    b(0,.2,.02,1.5,.4,.5,wood);b(0,.42,.02,1.56,.05,.56,honey);
+    for(const x of [-.5,0,.5])b(x,1.5,-.15,.3,.05,.06,ink,'metal');
+  });
+  stock=part((add,oval,limb)=>{
+    const b=campJoinery(add),{disk}=houseKit(add,oval);
+    // The golden rod stands in the middle, between two plain spares.
+    for(const [x,c,r] of [[-.5,'#ae6436',.022],[0,'#ffc533',.03],[.5,'#ae6436',.022]]){
+      limb(v(x,.46,-.1),v(x,1.98,-.13),r,r*.5,c,x?'wood':'brass');
+      disk(x,.62,-.07,.06,.07,ink,'metal');
+      limb(v(x,1.98,-.13),v(x+.12,1.2,-.08),.006,.006,paper,'cloth');
+      oval(x+.12,1.16,-.08,.04,.06,.04,'#ed5941','glaze');
+    }
+    b(-.26,.98,-.15,.36,.24,.03,paper);
+    oval(-.26,.98,-.12,.13,.065,.02,'#50bec7','glaze');
+    add(new T.TorusGeometry(.15,.018,6,18).translate(.27,.98,-.13),'#e96a47','metal');
+    b(.34,.56,.06,.5,.22,.3,mint,'metal',.05);b(.34,.69,.06,.52,.05,.32,'#f0ad43','metal',.03);
+    b(-.38,.5,.08,.34,.1,.26,paper,'cloth');
+  });
+  return {g,stock,a:.8,b:.36,height:.9};
+}

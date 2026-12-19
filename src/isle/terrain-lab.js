@@ -1190,6 +1190,10 @@ function terrainLab(asset) {
     held.clear();pointer=null;stopTour();wide=false;pressed(view,false);home();
     if(x!==undefined){p.set(x,at(x,z),z);goal.copy(p);focus.copy(p);q.set(x-.61,at(x-.61,z+.6),z+.6);}
   }):null;
+  if(yard?.resumeHere){
+    goal.copy(p);focus.copy(p);
+    q.set(p.x-.61,at(p.x-.61,p.z+.6),p.z+.6);
+  }
   const liveWeather=yard?.ui && !params.has('rain');
   if(liveWeather)state.wx.t=wxLen(state.wx.k);
   if(yard?.ui){
@@ -1656,6 +1660,7 @@ function terrainLab(asset) {
     }
     if(yard?.ui && gamePaused())return;
     if(yard?.ui?.dialog.open===true){held.clear();pointer=null;goal.copy(p);return;}
+    yard?.checkpoint?.(dt);
     if(yard?.visit){
       held.clear();pointer=null;tapSteps.length=0;goal.copy(yard.visit.out||p);
       if(['inside','settle'].includes(yard.visit.phase)&&yard.roomFrame(dt))return;

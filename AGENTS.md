@@ -80,6 +80,9 @@ any material API changes.
 ```bash
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
+node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
+node tests/first-hour-capture.js round1     # Playwright after build, PIPS_BROWSER=chrome for installed Chrome
+node tests/island-coverage.js ultra brook full mill opening landing days # First Morning chapters and favours
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
 node tests/island-coverage.js ultra river ford wide # ford/bridge/deep, normal/wide, low/full/ultra
 node tests/island-coverage.js ultra falls   # both levels, dry shelf, channel and bank (also low and full)

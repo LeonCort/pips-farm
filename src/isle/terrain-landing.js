@@ -187,7 +187,36 @@ function landingPeople(plan,place,blocks){
       const {key,g,block}=walker,pos=plan[key],base=plan.centres[key];
       const home=plan.homes.find(h=>h.owner===key);
       const stroll=!home&&!paused&&Math.hypot(pos[0]-p.x,pos[1]-p.z)>2.35;
-      if(home&&plan.help?.[key]){
+      // With days, friends walk to the place their story needs them instead
+      // of jumping there. Only jump while well out of sight.
+      let walked=null;
+      if(home&&plan.days){
+        const dest=plan.help?.[key]||[home.pos[0]+1.25,home.pos[1]+1.91];
+        const dx=dest[0]-pos[0],dz=dest[1]-pos[1],left=Math.hypot(dx,dz);
+        const seen=Math.hypot(pos[0]-p.x,pos[1]-p.z)<15||Math.hypot(dest[0]-p.x,dest[1]-p.z)<9&&left<9;
+        walked=0;
+        if(left>.05&&!seen)for(let i=0;i<2;i++)pos[i]=dest[i];
+        else if(left>.05&&!paused&&dt){
+          const step=Math.min(left,dt*2.7);
+          let nx=pos[0]+dx/left*step,nz=pos[1]+dz/left*step;
+          walker.stuck=walker.stuck||0;
+          // Slide around trees and tents. Pass through as a last resort.
+          if(walker.stuck<1.6)for(const b of blocks){
+            if(b===block)continue;
+            const u=nx-b[0],v=nz-b[1],d=Math.hypot(u,v)||.001,r=b[2]+.4;
+            if(d<r&&Math.hypot(dest[0]-b[0],dest[1]-b[1])>r){
+              nx=b[0]+u/d*r-v/d*step*.7;nz=b[1]+v/d*r+u/d*step*.7;
+            }
+          }
+          const closer=left-Math.hypot(dest[0]-nx,dest[1]-nz);
+          walker.stuck=closer<step*.2?walker.stuck+dt:Math.max(0,walker.stuck-dt*.3);
+          if(Math.hypot(nx-p.x,nz-p.z)>.95||Math.hypot(nx-p.x,nz-p.z)>Math.hypot(pos[0]-p.x,pos[1]-p.z)){
+            pos[0]=nx;pos[1]=nz;walked=step;
+          }
+        }else if(left<=.05)walker.stuck=0;
+        walker.walking=walked>0;
+        if(walked)g.rotation.y=Math.atan2(dx,dz);
+      }else if(home&&plan.help?.[key]){
         const dest=plan.help[key];
         for(let i=0;i<2;i++)pos[i]=dest[i]+.23*Math.sin(walker.phase+i*1.6);
         if(!paused)walker.phase+=dt*.85;
@@ -202,10 +231,11 @@ function landingPeople(plan,place,blocks){
       const travel=Math.hypot(pos[0]-g.position.x,pos[1]-g.position.z);
       block[0]=g.position.x=pos[0];block[1]=g.position.z=pos[1];
       g.position.y=.57;
-      g.step?.(stroll||plan.help?.[key]&&!paused?travel:null,dt);
+      g.step?.(walked!==null?walked||null:stroll||plan.help?.[key]&&!paused?travel:null,dt);
 
     }
   };
+  plan.walking=key=>!!walkers.find(w=>w.key===key)?.walking;
   return people;
 }
 

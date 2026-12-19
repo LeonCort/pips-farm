@@ -154,7 +154,10 @@ if(fit && process.argv[6]==='opening')C.location.search+='&start=home&practice=1
 if(fit && process.argv[6]==='run')C.location.search+='&start=home&practice=1&projection=stable&phase=3&spot=run';
 if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&projection=stable&phase='+process.argv[7];
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
-if(process.argv[8]==='days')C.location.search+='&days=1';
+if(process.argv[8]==='days'){
+ C.location.search+='&days=1';
+ if(process.env.PIPS_MORNING_FIXTURE)C.location.search=C.location.search.replace('&practice=1','');
+}
 if(fit) C.location.search+='&homes='+process.argv[4];
 const level = process.argv[2] || 'ultra';
 assert(['low', 'full', 'ultra'].includes(level), 'Expected low, full or ultra');
@@ -297,6 +300,7 @@ if(plan.days){
  };
  let homeHeight,turns=0;
  while(y.morning.wallet.day<12){
+   wait(24);
    const {stage,targets,wallet,market}=y.morning;
    if(stage.id==='work'){
      for(const site of targets){
@@ -318,27 +322,38 @@ if(plan.days){
      assert(y.visit&&pip.position.z>start+1.3,'walk onto the porch before exiting');
      wait(10);y.roomKey('s',false);assert(!y.visit);
    };
-   if(stage.actor==='host'&&plan.office){
-     office();market.speak();wait(4);market.dialog.ok();market.dialog.ok();
-     if(market.dialog)market.dialog.ok();
-     if(wallet.day===2&&!wallet.goldRod){
-       market.buy('plant');market.dialog.ok();market.buy('goldRod');market.dialog.ok();
-       assert(wallet.goldRod);
+   const {tale,bag}=y.morning;
+   if(y.morning.busy){wait(110);continue;}
+   if(stage.actor||targets[0]&&['west','east'].includes(targets[0].kind)){
+     if(!stage.auto){
+       const actor=tale.meeting()&&'${level}'==='low'?'east':stage.actor||targets[0].kind;
+       const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();
      }
-     exitRoom();
-   }else if(stage.actor){
-     const [x,z]=plan[stage.actor];viewAt(x,z+1);
-     chat();wait(41);
-     if(stage.lines.join('').includes('[5 wood]'))assert(y.morning.bubble.innerHTML.includes('token'));
+     wait(6);assert(y.morning.talking,'no conversation '+stage.id);
+     for(let i=0;i<3&&y.morning.talking;i++)tap();
+     wait(43);
    }else if(stage.id==='pitch'){
      const [x,z]=plan.sites[plan.homes.length];
      y.shortcut('t');viewAt(x,z+2.36);
      assert(y.morning.candidate.valid,'bad site '+x);
      tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
    }else if(stage.id==='rest'){
+     if(wallet.day===3||wallet.day===6){
+       office();
+       const key=wallet.day===3?'light':'goldRod',price=wallet.day===3?20:32;
+       const before=wallet.coins;
+       market.buy(key);market.dialog.ok();market.buy(key);
+       assert.equal(wallet.coins,before-price);
+       assert(market.goods.includes(key));
+       assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+       const saved=market.exportState();
+       exitRoom();assert(market.restoreState(saved));
+       assert.deepEqual(market.exportState(),saved);
+       assert(market.furniture.has('plant'));
+     }
      const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
      if(wallet.day===1){
-       assert.equal(wallet.coins,36);market.sleep();assert.equal(y.visit.phase,'inside');
+       assert.equal(wallet.coins,12);market.sleep();assert.equal(y.visit.phase,'inside');
        homeHeight=pipHeight();assert(homeHeight>.25&&homeHeight<.35);
        market.decorate('bed');market.confirm();
        assert.equal(market.furniture.get('bed').turn,0);
@@ -351,22 +366,16 @@ if(plan.days){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
      market.sleep();wait(55);assert(!y.visit);
-   }else if(stage.kind==='grow'){
-     viewAt(4,17);pip.rotation.y=Math.PI;
-     for(const key of ['4','4','4','8','5']){
-       if(y.morning.active!==y.morning.pack.tools[key-1])y.shortcut(key);
-       tap();assert(y.morning.busy,'soil '+key);wait(34);
-     }
-     assert(y.morning.errands.pits.some(q=>q.wet));
    }else if(targets[0]?.door){
-     office();y.roomKey('q',true);assert(market.dialog?.move);
+     office();market.buy('goldRod');assert(!wallet.goldRod);
+     market.buy('plant');market.dialog.ok();y.roomKey('q',true);assert(market.dialog?.move);
      y.roomKey('e',true);assert.equal(y.morning.active,stage.tool);
      market.dialog.ok();exitRoom();
    }else{
      assert(targets.length,'missing sites');
      const n=targets[0],[x,z]=n.pos;
      viewAt(x,z+.88);pip.rotation.y=Math.PI;
-     const tool=n.g?'blade':stage.tool;
+     const tool=n.g?'blade':n.tool;
      if(tool&&y.morning.active!==tool)y.shortcut(String(y.morning.pack.tools.indexOf(tool)+1));
      if(n.g&&plan.height(...n.pos)>.2){tap();wait(21);assert(plan.height(...n.pos)<.2,'drop '+n.pos);}
      if(n.kind==='bug'){p.x=n.pos[0];p.z=n.pos[1]+.5;}
@@ -376,10 +385,11 @@ if(plan.days){
        assert(Math.abs(pip.rotation.y-Math.atan2(n.water.x-p.x,n.water.z-p.z))<.01);
      }
      for(let j=0;j<125&&y.morning.busy;j++)lab.tick(.05);
-     assert(n.taken||n.done||n.kind==='apple','action '+n.kind);
+     assert(n.taken||n.done||n.kind==='apple'||n.kind==='fish'||n.pit,'action '+n.kind);
    }
  }
- assert.equal(y.morning.wallet.coins,217);
+ assert(y.morning.wallet.cleared);
+ assert(y.morning.wallet.goldRod);assert.equal(y.morning.wallet.coins,12+9*12-52);
  console.log('Days complete');
 }else if(plan.landing){
 
@@ -3162,3 +3172,7 @@ if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
   }
   fs.writeFileSync(process.env.PIPS_COTTAGE_FIXTURE,JSON.stringify({scale:model.root.scale.x,parts}));
 }
+
+// Use a real playthrough for the browser resume and daily offer review.
+if(process.argv[8]==='days'&&process.env.PIPS_MORNING_FIXTURE)
+  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v1'));

@@ -32,6 +32,7 @@ function morningDialogue(job,landing,bag){
 }
 
 function morningCard(button,card,art,names={}){
+  if(card.picture)return pictureCard(button,card,art);
   const {speaker,lines,item,count,progress,reward,hint,friend}=card;
   const amount=progress==null?count:progress+'/'+count;
   button.className='dialogue';
@@ -96,12 +97,12 @@ function morningCamera(p){
     if(!blend){shot=null;return;}
     const t=smooth(0,1,blend),{x,z,angle,span}=shot;
     const half=Math.tan(cam.fov*Math.PI/360);
-    const distance=Math.max(2.15,(span+1.18)/aspect)/(2*half);
+    const distance=Math.max(shot.talk.job.scene?2.75:2.15,(span+1.18)/aspect)/(2*half);
     const radius=Math.hypot(cam.position.x-x,cam.position.z-z);
     const yaw=Math.atan2(cam.position.x-x,cam.position.z-z);
     const r=radius+(distance-radius)*t,a=yaw+(angle-yaw)*t;
     target.set(0,0,-radius).applyQuaternion(cam.quaternion).add(cam.position);
-    eye.set(x,p.y+.57+.14*smooth(.8,1.3,aspect),z);
+    eye.set(x,p.y+(shot.talk.job.scene ? .89 : .57+.14*smooth(.8,1.3,aspect)),z);
     target.lerp(eye,t);
     cam.position.set(x+r*Math.sin(a),cam.position.y+(p.y+1.28+distance*.085-cam.position.y)*t,z+r*Math.cos(a));
     cam.lookAt(target);

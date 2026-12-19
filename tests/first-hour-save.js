@@ -1,0 +1,48 @@
+// Check resume, suspension mid-animation, and isolation from practice and campaign saves.
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const store=new Map(),events={};
+const doc={addEventListener(k,f){events[k]=f;}};
+const C=vm.createContext({window:doc,document:doc,localStorage:{
+  getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)
+}});
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-keepsake.js','utf8'),C);
+const state={wallet:{day:3,lesson:3,coins:20},position:[0,12],clock:10,colour:0,story:{step:1,hearth:{},offers:[]},bag:{wood:2},owned:['blade'],index:1,
+  homes:[{owner:'pip',pos:[0,16],colour:0}],drops:[],cuts:[],market:{},errands:{}};
+let restored=null,busy=false;
+const start=query=>C.morningJournal(new URLSearchParams(query),()=>busy?null:state,s=>restored=s);
+assert.equal(start('practice=1'),undefined);
+const tick=start('');
+tick(.76);
+assert.equal(store.size,1);
+busy=true;state.wallet.coins=0;events.pagehide();start('');
+assert.equal(restored.wallet.coins,20);
+busy=false;doc.hidden=true;events.visibilitychange();start('');
+assert.equal(restored.wallet.coins,0);
+restored=null;start('slot=2');assert.equal(restored,null);
+store.set('pips-first-morning-v1','{');start('');assert.equal(restored,null);
+state.homes[0].colour=99;assert(!C.morningValidSave(state));
+console.log('First Morning journal checks passed');
+
+// A delivery uses real inventory. Demonstrations use today's actions and
+// never take items, even if a player reloads with the reward card open.
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-days.js','utf8'),C);
+const wallet={lesson:2},bag={shell:3,fish:5},tools=new Set(['rod','can','shovel','seed','axe','pick']);
+const tale=C.islandTale(wallet,bag,tools);
+tale.advance();tale.advance();tale.dawn();
+assert.equal(wallet.lesson,2);assert.equal(tale.stage().actor,'east');
+wallet.lesson=4;tale.dawn();
+const [give,show]=tale.state.offers;
+assert.equal(give.kind,'shell');assert.equal(tale.claim(give),4);
+assert.equal(bag.shell,1);assert.equal(tale.claim(give),0);
+assert(!tale.offerReady(show));assert.notEqual(show.kind,'bug');
+tale.event(show.kind);
+assert(tale.offerReady(show));
+const loaded=C.islandTale(wallet,bag,tools);
+loaded.load(tale.state);
+assert.equal(loaded.claim(loaded.state.offers[0]),0);
+assert.equal(loaded.claim(loaded.state.offers[1]),8);
+assert.equal(bag.fish,5);
+loaded.dawn();const pinned=loaded.state.offers[0];
+loaded.dawn();assert.equal(loaded.state.offers[0],pinned);
+assert(loaded.swap(0));assert.notEqual(loaded.state.offers[0].kind,pinned.kind);
+console.log('First Morning favour checks passed');
