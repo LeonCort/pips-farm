@@ -356,6 +356,17 @@ if(plan.days){
        const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();
      }
      wait(6);assert(y.morning.talking,'no conversation '+stage.id);
+     if(stage.joke==='wobble'){
+       assert(plan.film&&y.dogTarget(),'the companion joins the first greeting');
+       // viewAt teleports Pip alone. Allow the pup to cross from the last test location.
+       const [tx,tz]=y.dogTarget(),q=dog.g.position;
+       assert(Math.hypot(tx-p.x,tz-p.z)<1);
+       for(let i=0;i<180&&Math.hypot(tx-q.x,tz-q.z)>.12;i++)wait(1);
+       assert(Math.hypot(tx-q.x,tz-q.z)<=.12,'dog reaches the greeting mark');
+       assert.deepEqual(islandFinishAudit(plan.booth).gaps,[]);
+       assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+       assert(cam.position.toArray().every(Number.isFinite));
+     }
      for(let i=0;i<8&&y.morning.talking;i++)tap();
      wait(43);
    }else if(stage.id==='pitch'){
