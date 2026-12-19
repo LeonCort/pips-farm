@@ -323,6 +323,7 @@ if(plan.days){
      assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
      assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
+     assert.deepEqual(islandFinishAudit(market.saleBasket()).gaps,[]);
    };
    const exitRoom=()=>{
      const start=pip.position.z;
@@ -417,6 +418,10 @@ if(plan.days){
      }
      assert.equal([...phases].join(','),'evening,night,morning');
      assert.equal(wallet.day,evening+1);
+     const tidy=y.morning.errands.find('scrap');
+     assert.equal(tidy.length,3);
+     for(const site of tidy)assert(reach(site.pos),'blocked cleanup '+site.pos);
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
      assert(plan.office,'mayor built workshop overnight');
      wait(32);assert.equal(y.visit?.owner,'pip','wake up in bed');
      assert.equal(y.visit.phase,'inside');

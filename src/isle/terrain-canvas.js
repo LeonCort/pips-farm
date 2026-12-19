@@ -449,7 +449,7 @@ function campCanvas(craft,key){
   const travel=d-campHome.d;
   let pan=0,depth=travel,orbit=0;
   const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
-  function draw(dt,edit,talking,guest,benchTime=-1){
+  function draw(dt,edit,talking,guest,benchTime=-1,handoff=null){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
     const a=innerWidth/innerHeight;
@@ -468,15 +468,17 @@ function campCanvas(craft,key){
     const t=smooth(0,1,orbit);
     if(!gfxLow)sun.position.set(1+t,7-3*t,3+t);
     if(orbit&&guest){
-      const angle=office?-.54:-.19,span=office?.88:.76;
+      const angle=office?-.54:-.19,span=handoff?.609:office?.88:.76;
       const dx=span*Math.cos(angle),dz=-span*Math.sin(angle);
       const cx=office?0:.24,cz=office?-.45:.42;
       const pose=smooth(0,.84,orbit);
       pip.position.set(x+(cx+dx-x)*pose,pip.position.y,z+(cz+dz-z)*pose);
       guest.position.x=resident[0]+(cx-dx-resident[0])*pose;
       guest.position.z=resident[1]+(cz-dz-resident[1])*pose;
-      pip.rotation.y=turnTo(yaw,angle-1.10,pose);
-      guest.rotation.y=turnTo(gYaw,angle+1.10,pose);
+      // Face across the basket so the near paws reach the same rim as the far ones.
+      const turnIn=handoff?1.49:1.10;
+      pip.rotation.y=turnTo(yaw,angle-turnIn,pose);
+      guest.rotation.y=turnTo(gYaw,angle+turnIn,pose);
       const from=Math.atan2(pan-cx,r*back+depth-cz);
       const turn=from+(angle-from)*t,dist=Math.max(2.83,(2*span+1.48)/a)/(2*f);
       const radius=Math.hypot(pan-cx,r*back+depth-cz)*(1-t)+dist*t;
@@ -495,6 +497,7 @@ function campCanvas(craft,key){
       camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
       camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
     }
+    if(handoff)handoff();
     camera.updateProjectionMatrix();
     lightRoom(orbit?guest:null);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
