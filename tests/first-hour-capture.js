@@ -6,6 +6,7 @@ const all=['outside','welcome','welcome-portrait','host','portrait','resume'];
 const allowed=all.concat(['bench-portrait','chat','morning','morning-portrait','fishing','grass','sleep','daily','daily-portrait','shop','shop-portrait','pip','west','east','pip-portrait','west-portrait','east-portrait','rain']);
 if(!label||!/^[a-z0-9_-]+$/i.test(label)||views.some(v=>!allowed.includes(v)))
   throw Error('Usage: node tests/first-hour-capture.js LABEL ['+allowed.join(' ')+']');
+const film=process.env.PIPS_FILM;
 const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1';
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
@@ -40,7 +41,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v1',raw),JSON.stringify(save));
       }
       const route=fixture||daily||id==='resume'?query.replace('practice=1&',''):query+(shop?'':outdoor?id==='rain'?'&rain=1':'':'&interior='+room);
-      await page.goto('http://localhost/test-isle.html?'+route);
+      await page.goto('http://localhost/test-isle.html?'+route+(film==='rain'?'&rain=1':''));
       await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
       if(daily)await page.evaluate(()=>{
         const {wallet,plan,market,tale}=__farmTest.terrain.yard.morning;
@@ -123,9 +124,21 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       if(id.startsWith('welcome')||id==='resume'){
         await page.locator('.speech.greet').click();
         await page.waitForFunction(()=>window.__farmTest.terrain.yard.morning.talking,null,{timeout:90000});
+        if(film&&id.startsWith('welcome'))for(const beat of [1,2]){
+          await page.waitForTimeout(620);
+          await page.screenshot({path:path.join(out,label+'-'+id+'-beat'+beat+'.png')});
+        }
         await page.waitForFunction(()=>document.querySelector('.dialogue.story:not(.writing)'),null,{timeout:90000});
         if(id.startsWith('welcome')){
           await page.screenshot({path:path.join(out,label+'-'+id+'-hello.png')});
+          if(film&&id==='welcome'){
+            // Use the live palette and weather at each clock preset.
+            for(const phase of ['dusk','night','dawn','day']){
+              await page.evaluate(()=>__farmTest.terrain.atmosphere.next());
+              await page.waitForTimeout(900);
+              await page.screenshot({path:path.join(out,label+'-'+phase+'.png')});
+            }
+          }
           await page.evaluate(()=>{
             const y=__farmTest.terrain.yard;
             for(let i=0;i<6&&!document.querySelector('.story.ask');i++){y.hold(true);y.hold(false);}
