@@ -69,14 +69,15 @@ if(new URLSearchParams(location.search).get('dog')!=='previous'){
     m.material=portrait;
     m.onBeforeRender=()=>{portrait.map.offset.x=DOG2.d.asleep||(!reduced&&morningBlink(time+1.17)<.48)?.5:0;};
   }
-  const previous=companionArt;
+  const previous=companionArt, oldProfile=new URLSearchParams(location.search).get('muzzle')==='previous';
   companionArt=function(d,meshes){
     if(d!==DOG2.d)return previous(d,meshes);
     const groups={body:[],head:[],tail:[],front:[],hind:[]},cream=new T.Color('#fff3db');
     for(const [part,coat,hex,name,points,index] of puppyData){
       const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.Float32BufferAttribute(points,3));
-      g.scale(.0005,.0005,.0005);g.setIndex(index);g.computeVertexNormals();
+      const prior=oldProfile&&name==='Mask';
+      g.setAttribute('position',new T.Float32BufferAttribute(prior?puppyPreviousMask[0]:points,3));
+      g.scale(.0005,.0005,.0005);g.setIndex(prior?puppyPreviousMask[1]:index);g.computeVertexNormals();
       p2Paint(g,(x,y,z,c)=>{
         c.set('#'+hex);
         if(name==='Mask')c.set('#fff');
