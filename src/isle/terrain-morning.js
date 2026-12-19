@@ -202,6 +202,7 @@ function morningGame(scene,m,blocks,control,bar){
     gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
   }
   const palm=new T.Vector3();
+  const awards=morningAwards(gear,arm,craft);
   function showRoll(raise,bob){
     const roll=rolls[colour];
     roll.visible=true;
@@ -219,10 +220,11 @@ function morningGame(scene,m,blocks,control,bar){
     roll.rotation.set(bob*.46,-1.14*(1-raise)-.43*raise,-bob*.32);
   }
   function carry(t,moving){
+    awards.hide();
     for(const roll of rolls)roll.visible=false;
     for(const k in gear)gear[k].visible=false;
     const tool=gear[active],bundle=landing&&active==='tent';
-    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||reviewing||talk)return;
+    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||recovery||reviewing||talk)return;
     const bob=moving&&!reduced?.11*Math.sin(t*11):0;
     if(bundle){
       arm.g.rotation.set(0,0,-.52);
@@ -497,7 +499,7 @@ function morningGame(scene,m,blocks,control,bar){
   function claim(offer){
     const coins=tale.claim(offer,bag);
     if(!coins)return;
-    earn(coins);brookSound('morning');
+    earn(coins);busy=morningReceipt('coin');brookSound('morning');
     view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, Pip! Här får du '+coins+' mynt.':'Precis vad jag behövde! Här får du '+coins+' mynt.',[offer.kind,'heart']);
     brief();
   }
@@ -507,12 +509,13 @@ function morningGame(scene,m,blocks,control,bar){
     for(const [k,count] of Object.entries(job.take||{}))bag[k]-=count;
     if(job.reward&&!owned.has(job.reward)){
       if(!inside){
-        busy={id:'receive',item:job.reward,yaw:pip.rotation.y,time:0,duration:reduced?.85:1.87};
+        busy=morningReceipt(job.reward);
         brookSound('morning');return;
       }
       equip(job.reward);
     }
     advance();brookSound('chirp');
+    if(job.pay&&!inside)busy=morningReceipt('coin');
   }
   // Set the scene for the current step. A friend who just worked beside Pip
   // stays on the spot for the handover instead of running off.
@@ -723,7 +726,7 @@ function morningGame(scene,m,blocks,control,bar){
       brookSound('chirp');return;
     }
     const gather=axe?'axe':n.g?'hand':null;
-    const duration=axe?1.14:gather?(landing?.48:.96):id==='light'?2.4:1.45;
+    const duration=axe?1.14:gather?(landing&&!morningPrevious?morningPickupTime:landing?.48:.96):id==='light'?2.4:1.45;
     busy={id,n,time:0,duration,distance:d,gather,contact:axe?.71:.6,low:true,
       gesture:'cloth',impact:duration*.36,beats:4,period:duration*.16};
   }
@@ -766,8 +769,13 @@ function morningGame(scene,m,blocks,control,bar){
     pip.rotation.y=Math.PI;
     busy={id:'enter',n,time:0,duration:reduced?.05:.54,from:p.clone()};
   }
+  // Let the player move or start the next action as soon as the item is theirs.
+  // Recovery is cosmetic and must never commit a second inventory change.
+  let recovery=null;
   function animate(dt){
-    const b=busy,id=b.id,u=Math.min(1,(b.time+=dt)/b.duration);
+    const b=busy,id=b.id,phase=Math.min(1,(b.time+=dt)/b.duration);
+    const pickup=id==='pickup'&&landing&&!morningPrevious;
+    const u=pickup?morningPickupPhase(phase):phase;
     if(id==='enter'){
       p.x=b.from.x+(b.n.pos[0]-b.from.x)*u;
       p.z=b.from.z+(b.n.pos[1]-.86-b.from.z)*u;
@@ -778,7 +786,13 @@ function morningGame(scene,m,blocks,control,bar){
       }
       return;
     }
-    if(id==='errand'){if(errands.pose(b,u))busy=null;return;}
+    if(id==='errand'){
+      if(errands.pose(b,u)){
+        if(b.gather==='hand'&&u<1)recovery=b;
+        busy=null;
+      }
+      return;
+    }
     if(id==='vault'){vault(b,u);return;}
     if(id==='receive'){
       const raise=landingPose(b,u);
@@ -788,10 +802,10 @@ function morningGame(scene,m,blocks,control,bar){
           arm.bend(-.12-.05*raise,-.65+.37*raise,-.54+.38*raise);
         }
         showRoll(raise,0);
-      }
+      }else if(u<1)awards.show(b.item,raise);
       if(u===1){
-        owned.add(b.item);active=b.item;
-        advance();quiet=.35;busy=null;
+        if(b.item!=='coin'){equip(b.item);advance();}
+        quiet=.35;busy=null;
       }
       return;
     }
@@ -806,6 +820,10 @@ function morningGame(scene,m,blocks,control,bar){
       return;
     }
     if(!b.hit&&u>=(b.gather?b.contact:.36)){
+      if(pickup){
+        if(!reduced&&PIP2.refs?.active&&arm)strideGather(PIP2.refs,b,u,arm,null);
+        finish(b);recovery=b;busy=null;return;
+      }
       b.hit=true;brookSound(b.n.bed?(id==='can'?'water':id==='shovel'?'dig':'pick'):b.gather==='axe'?'chop':b.gather?'lift':id==='pitch'?'fabric':'chirp');
     }
     if(!b.gift&&!reduced&&PIP2.refs?.active&&arm){
@@ -939,7 +957,7 @@ function morningGame(scene,m,blocks,control,bar){
     tentSlot.setAttribute('aria-keyshortcuts','T');
   }
   const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
-  const market=days?islandMarket({plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
+  const market=days?islandMarket({awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){
@@ -1135,17 +1153,17 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=stage(),n=localAction(targets());
     chart.hidden=pockets||reviewing||!!talk||!!busy||(!landing&&index===0);
-    prize.hidden=busy?.id!=='receive'||busy.item==='tent';
+    prize.hidden=busy?.id!=='receive'||!days||!gifts[busy.item];
     if(!prize.hidden){
-      point.set(p.x,p.y+2.42,p.z).project(cam);
+      point.set(p.x,p.y+2.87,p.z).project(cam);
       prize.style.left=(1+point.x)*innerWidth/2+'px';
       prize.style.top=Math.max(52,(1-point.y)*innerHeight/2)+'px';
       if(prize.dataset.item!==busy.item){
-        prize.dataset.item=busy.item;prize.innerHTML=pack.icons[busy.item]+(days?'<b class="prizeName">'+gifts[busy.item]+'</b>':'');
+        prize.dataset.item=busy.item;prize.innerHTML='<b class="prizeName">'+gifts[busy.item]+'</b>';
       }
     }
     packDraw(job);
-    action.hidden=reviewing||preview||pockets||!n||!!talk||chartOpen||busy?.id==='receive';
+    action.hidden=fieldMoves||reviewing||preview||pockets||!n||!!talk||chartOpen||busy?.id==='receive';
     const icon=!n?'':days&&people[n.kind]?pack.icons[stage().actor!==n.kind&&tale.offerReady(tale.offerFor(n.kind))?'hand':'talk']:pack.icons[n.kind]||icons[n.kind];
     if(action.dataset.icon!==icon){
       action.dataset.icon=icon;action.innerHTML=n?.kind==='vault'?poleIcon:icon;
@@ -1172,11 +1190,11 @@ function morningGame(scene,m,blocks,control,bar){
       ['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<3)||goalPerson;
     const actor=days?caller:plan.office&&job.actor==='host'?null:job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
-    bubble.hidden=reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&seaside&&view.shouting===actor)||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
+    bubble.hidden=fieldMoves&&!talk||reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&seaside&&view.shouting===actor)||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
     const goal=days?wanted?.pos:pos;
     if(guide){
       guide.hidden=true;
-      if(goal&&(days?distance(goal)>2.4:actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
+      if(!fieldMoves&&goal&&(days?distance(goal)>2.4:actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
         const dx=goal[0]-p.x,dz=goal[1]-p.z;
         // Leave the first approach to the canopy visible across the meadow.
         if(!fresh()||dz>=0||Math.abs(dx)>4){
@@ -1277,13 +1295,65 @@ function morningGame(scene,m,blocks,control,bar){
       }
     }
   });
+  // The field rehearsal uses the same actions, camera and inventory as play.
+  // Never move the player or grant equipment in a journal-backed world.
+  let fieldPup;
+  const fieldMoves=days&&query.get('practice')==='1'&&query.get('moves')==='1';
+  if(fieldMoves){
+    errands.start(stage());
+    const bank=errands.find('fish')[1],bug=errands.bugs[0];
+    const [x,z]=bank.pos;
+    const resetBank=()=>p.set(x-.72,at(x-.72,z+1.21),z+1.21);
+    resetBank();resumeHere=true;plan.mow(p.x,p.z,2.52);
+    fieldPup=[p.x-1.42,p.z-.14];
+    hud.classList.add('movePractice');
+    for(const key of ['net','rod','shovel'])equip(key);
+    const deck=document.createElement('section');
+    deck.className='pipDeck fieldMoves';
+    const row=document.createElement('nav');deck.append(row);document.body.append(deck);
+    for(const [kind,label] of [['dig','Gräv'],['fish','Fiska'],['bug','Fånga fjäril']]){
+      const button=document.createElement('button');
+      button.textContent=label;button.dataset.move=kind;row.append(button);
+      button.onclick=()=>{
+        if(busy||market.visit||preview||talk||reviewing||chartOpen||pockets)return;
+        let n;
+        if(kind==='fish'){
+          resetBank();
+          bank.done=false;bank.model.visible=bank.shadow.visible=true;
+          n=bank;
+        }else if(kind==='bug'){
+          bug.done=false;bug.model.visible=true;
+          bug.pos[0]=p.x+1;bug.pos[1]=p.z+.78;
+          bug.model.position.set(bug.pos[0],p.y+1.18,bug.pos[1]);
+          n=bug;
+        }else{
+          const patch=()=>{
+            for(const yaw of [.85,-.9,-.44,.38,0,1.58,-1.58]){
+              const target=errands.gardenAction('shovel',p,yaw);
+              if(target&&!target.pit?.planted)return target;
+            }
+          };
+          n=patch();
+          if(!n){resetBank();n=patch();}
+          if(!n)return;
+        }
+        active=n.tool;hold(true,n);hold(false);
+      };
+    }
+  }
   let interior=days&&query.get('practice')==='1'&&query.get('interior');
   function frame(dt,wide,t,moving){
     if(['pip','west','east','host'].includes(interior)){
-      if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
+      const demo=query.get('craft');
+      if(interior==='host'&&['rod','net'].includes(demo)){
+        bag.wood=4;bag.stone=3;wallet.lesson=3;
+        market.enter({owner:interior,pos:[p.x,p.z]});
+        market.visit.demo=demo;
+      }else if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
       else market.tour(interior);
       interior=null;return;
     }
+    if(fieldPup){fieldPup[0]=p.x-1.42;fieldPup[1]=p.z-.14;}
     beat=rehearsal?t%12:0;
     const walking=beat>=2&&beat<8;
     talk?.writer?.paint(dt);
@@ -1335,7 +1405,14 @@ function morningGame(scene,m,blocks,control,bar){
     plan.speaking=talk?.job.actor;
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
+    if(talk?.job.actor&&!moving)morningConversation(PIP2.refs,talk,dt,.76*sightline);
+    if(recovery&&(moving||busy||talk||preview||reviewing||pockets||chartOpen))recovery=null;
     carry(t,moving);
+    if(recovery){
+      const b=recovery,u=Math.min(1,(b.time+=dt)/b.duration);
+      if(u===1)recovery=null;
+      else if(!reduced&&PIP2.refs?.active&&arm)strideGather(PIP2.refs,b,morningPickupPhase(u),arm,null);
+    }
     if(reviewing)ponder(dt);
     if(busy)animate(dt);
     if(days&&moving&&!busy&&!reviewing&&!talk&&!preview&&!pockets&&Math.cos(pip.rotation.y)<-.45&&stage().id!=='pitch'){
@@ -1385,7 +1462,8 @@ function morningGame(scene,m,blocks,control,bar){
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
-    dogTarget:()=>talk?.pup,
+    dogTarget:()=>talk?.pup||fieldPup,
+    get pupAction(){return !morningPrevious&&(busy?.watch||busy?.id==='receive')?busy:null;},
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;

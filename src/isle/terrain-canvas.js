@@ -449,7 +449,7 @@ function campCanvas(craft,key){
   const travel=d-campHome.d;
   let pan=0,depth=travel,orbit=0;
   const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
-  function draw(dt,edit,talking,guest){
+  function draw(dt,edit,talking,guest,benchTime=-1){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
     const a=innerWidth/innerHeight;
@@ -486,6 +486,15 @@ function campCanvas(craft,key){
       camera.lookAt(pan+(cx-pan)*t,h+(.40+.23*narrow-h)*t,depth+(cz-depth)*t);
       camera.near=Math.max(.1,(radius-1.63)*smooth(.12,.72,orbit));
     }else camera.near=.1;
+    camera.fov=campLens.fov;
+    if(benchTime>=0){
+      // Stay on the mallet side, opening up for the overhead prize.
+      const turn=smooth(0,1.73,benchTime),pop=smooth(1.72,2.79,benchTime);
+      const angle=2.42+.46*turn-2.41*pop,radius=2.48-.34*turn+2.05*pop;
+      camera.position.set(x+Math.sin(angle)*radius,3.27-.32*turn+.22*pop,z+Math.cos(angle)*radius);
+      camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
+      camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
+    }
     camera.updateProjectionMatrix();
     lightRoom(orbit?guest:null);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.

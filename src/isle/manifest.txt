@@ -155,6 +155,7 @@ terrain-mayor.js
 terrain-neighbours.js
 terrain-pip.js
 terrain-lineup.js
+terrain-studio.js
 terrain-days.js
 terrain-outdoor.js
 terrain-errands.js
