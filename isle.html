@@ -936,6 +936,37 @@ body.morningMode #menuBtn{
 @media(max-width:600px),(max-height:490px){
   body.morningMode #menuBtn{top:calc(74px + env(safe-area-inset-top));width:46px;height:46px;padding:6px}
 }
+#morningMirror{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;border:0;padding:4vmin;overflow:auto;background:radial-gradient(circle,#fff8df 2px,transparent 3px) 0 0/24px 24px,#ffe6ae;color:#30595a;font:700 28px Fredoka,system-ui}
+#morningMirror[open]{display:grid;grid-template-columns:46% 50%;gap:4%;align-items:center}
+#morningMirror .mirror{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;min-height:0}
+#morningMirror .stand{margin-bottom:6px;width:100%;position:relative;touch-action:none;cursor:grab;overflow:hidden;border-radius:48%}
+#morningMirror #gl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#morningMirror label,#morningMirror section{border:4px solid #fffdf3;background:#fff7e2;border-radius:42px;padding:2vmin;box-shadow:0 6px #d4975266}
+#morningMirror label{display:flex;align-items:center;justify-content:center;padding:6px 16px}
+#morningMirror input{font:inherit;color:inherit;width:min(28vw,230px);background:none;border:none;text-align:center;user-select:text}
+#morningMirror section{width:min(100%,490px);box-sizing:border-box;justify-self:center}
+#morningMirror nav,#morningMirror footer,#morningMirror .choices>div{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(7px,1.5vmin,16px)}
+#morningMirror footer{grid-template-columns:1fr 2fr}
+#morningMirror button{position:relative;cursor:pointer;background:#ffdea0;color:inherit;border:0;border-radius:22px;font:inherit;min-width:0;padding:0;min-height:44px;height:clamp(44px,8vmin,70px);touch-action:manipulation}
+#morningMirror nav [aria-pressed=true],#morningMirror footer button:last-child{background:#16746b;color:white;box-shadow:0 4px #15544c}
+#morningMirror .choices{display:grid;gap:2vmin;margin:3vmin 0}
+#morningMirror .choices [aria-pressed=true]{outline:4px solid #16746b}
+#morningMirror .choices [aria-pressed=true]:after{content:'✓';position:absolute;right:-5px;top:-6px;background:#16746b;color:white;border-radius:50%;width:23px;font: bold 16px/23px system-ui}
+#morningMirror button:has(img){height:clamp(49px,14vmin,116px);background:#ffe6ae}
+#morningMirror img{height:100%;max-width:100%;object-fit:contain;vertical-align:top}
+@media(orientation:portrait){
+#morningMirror[open]{grid-template-columns:100%;grid-template-rows:minmax(220px,1fr) auto;gap:2vh}
+#morningMirror input{width:52vw}
+#morningMirror button:has(img){height:clamp(58px,10vh,104px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+#morningMirror{padding:8px;font-size:21px}
+#morningMirror .choices{margin:9px 0;gap:8px}
+#morningMirror section{border-radius:24px;padding:7px}
+}
+#morningMirror label:focus-within{outline:4px solid #16746b;outline-offset:2px}
+#morningMirror input:focus{outline:none}
+#morningMirror button svg{height:80%;max-width:90%;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -1317,7 +1348,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219223823">
+<meta name="app-ver" content="20261219230208">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -20036,7 +20067,12 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   el.addEventListener('pointerdown', (e) => { if (e.target === el) m2Close(); });
   M2.snd.addEventListener('click', () => { $('soundBtn').click(); M2.mode?.save(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
   M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); M2.mode?.save(); m2Draw(); });
-  ward.addEventListener('click', () => { m2Close(); openWardrobe(); });
+  ward.addEventListener('click', async () => {
+    if(!M2.mode?.creator){m2Close();openWardrobe();return;}
+    ward.disabled=true;
+    try{await M2.mode.creator();m2Close();}
+    finally{ward.disabled=false;}
+  });
   M2.home.addEventListener('click', () => m2Ask('home', () => { if(M2.mode)M2.mode.save();else save(); const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
   cog.addEventListener('click', () => { m2Close(); m2Page(true); });
 
@@ -28205,6 +28241,250 @@ function neighbourGLB(buffer,species){
   };
   return model;
 }
+// Leon's First Morning creator. Fit the actual travelling actor before the
+// stride controller takes ownership of its bones. No second WebGL context.
+
+const creatorSkin=['ffe1c6','ffcea7','efad7d','ce865d','a66448','754333'];
+const creatorHair=['352634','683a26','ae512c','e7a540','f9d782','be6799','8064ac','428c91'];
+const creatorEye=['75462d','378373','406bad','53386b'];
+function creatorClean(v){
+  return typeof v==='string'?Array.from(v.normalize().replace(/[^\p{L}\p{M} ’-]/gu,'').trim()).slice(0,12).join(''):'';
+}
+function creatorGeometry(data){
+  const [p,index]=data,g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  g.scale(.0001,.0001,.0001);g.setIndex(index);g.computeVertexNormals();
+  const uv=[],shade=[];
+  for(let i=0;i<p.length;i+=3){
+    const x=p[i]*.0001,y=p[i+1]*.0001,z=p[i+2]*.0001;
+    uv.push(.5+Math.atan2(x,z)/(2*Math.PI),y+.5);
+    const v=.76+.22*Math.min(1,Math.max(0,(y+.05)*2))+.035*Math.sin(x*118+y*16+z*79);
+    shade.push(v,v,v);
+  }
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setAttribute('color',new T.Float32BufferAttribute(shade,3));
+  return g;
+}
+function creatorLocks(){
+  const hair=new T.Mesh(new T.BufferGeometry(),islandTint('hair',{vertexColors:true}));
+  hair.castShadow=hair.receiveShadow=true;
+  return hair;
+}
+let creatorReopen=null;
+async function morningCreator(model,q,draft){
+  if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
+  const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+  if(draft)saved=draft;
+  const edit=!!draft||q.get('creator')==='1'||(!saved&&(!q.has('practice')||q.get('creator')==='auto')&&!q.has('interior'));
+  if(!edit&&!saved)return;
+  const look={name:creatorClean(saved?.name),cut:3,skin:1,hair:1,eye:0,freckles:0,lashes:0};
+  for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
+    if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<n)look[k]=saved[k];
+  const {parts,bones}=model,face=parts.get('Face').material.map;
+  const cuts=await (await fetch('assets/isle/hair.json')).json();
+  const hair=creatorLocks();
+  bones.Skull.add(hair);
+  const old=[...parts.values()].filter(o=>/^(Hair|Beanie|Pompom|Fringe)/.test(o.name));
+  const skin=parts.get('Ear.L').material;
+  const atlas=document.createElement('canvas'),ctx=atlas.getContext('2d',{willReadFrequently:true});
+  atlas.width=face.image.width;atlas.height=face.image.height;
+  const original=face.image;
+  const cheek=parts.get('Face').geometry.attributes,ao=cheek.color.array.slice();
+  const shapes=new Map();
+  function clearHatShadow(custom){
+    for(let i=0;i<cheek.position.count;i++){
+      const side=cheek.position.getZ(i)<.15||cheek.position.getY(i)>.185;
+      for(let j=3*i;j<3*i+3;j++)cheek.color.array[j]=custom&&side?.83+.17*ao[j]:ao[j];
+    }
+    cheek.color.needsUpdate=true;
+  }
+  // Preserve the artist's shadows, whites, brows and highlights in every
+  // expression. The four tiles share the same face coordinates (tools/pip.py).
+  function paint(){
+    const rgb=h=>h.match(/../g).map(s=>parseInt(s,16));
+    const tone=rgb(creatorSkin[look.skin]),iris=rgb(creatorEye[look.eye]);
+    const brow=rgb(creatorHair[look.cut?look.hair:1]);
+    skin.color.setRGB(tone[0]/255,tone[1]/206,tone[2]/167);
+    ctx.drawImage(original,0,0);
+    for(let row=0;row<2;row++)for(let col=0;col<2;col++){
+      const left=col*1024,top=row*512;
+      const tile=ctx.getImageData(left,top,1024,512),d=tile.data;
+      for(let y=0,i=0;y<512;y++)for(let x=0;x<1024;x++,i+=4){
+        const a=Math.abs(x-512),r=d[i],g=d[i+1],b=d[i+2];
+        if(a>41&&a<124&&y>176&&y<249&&r<131&&g<86){
+          for(let k=0;k<3;k++)d[i+k]=.46*d[i+k]+.39*brow[k];
+        }else if(a<52&&y>367&&r<160&&look.skin>=4){
+          d[i]*=.48;d[i+1]*=.52;d[i+2]*=.5;
+        }else if(r>165&&r>g+26&&!(a<40&&y>393&&g<150)){
+          const t=Math.min(1,(r-165)/50);
+          d[i]+=t*r*(tone[0]/255-1);d[i+1]+=t*g*(tone[1]/206-1);d[i+2]+=t*b*(tone[2]/167-1);
+        }else if(look.eye&&!(col&&!row)&&Math.abs(a-72)<32&&Math.abs(y-291)<52&&r<160&&r>58&&g>35){
+          const t=Math.min(1,(g-35)/48);
+          for(let k=0;k<3;k++)d[i+k]=d[i+k]*(1-t)+iris[k]*t;
+        }
+      }
+      ctx.putImageData(tile,left,top);
+      if(look.lashes){
+        ctx.strokeStyle='#492e2b';ctx.lineCap='round';ctx.lineWidth=5;
+        for(const s of [-1,1]){
+          const blink=col&&!row,cy=top+291+(row&&!col?9:0),cx=left+512+s*76;
+          for(let j=0;j<2;j++){
+            const x=cx+s*(blink?23+j*4:27+j*6),y=cy+(blink?2+j*4:(row&&!col?-27:-36)+j*12);
+            ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+s*9,y+1,x+s*14,y-10);ctx.stroke();
+          }
+        }
+      }
+      if(look.freckles){
+        ctx.fillStyle=look.skin>=4?'#ffd19bc9':'#8c4127ad';
+        for(const s of [-1,1])for(const [x,y] of [[104,351],[118,343],[128,356],[111,365]]){
+          ctx.beginPath();ctx.arc(left+512+s*x,top+y,3.8,0,Math.PI*2);ctx.fill();
+        }
+      }
+    }
+    face.image=atlas;face.needsUpdate=true;
+    for(const id of ['Hand.L','Hand.R'])parts.get(id).material.color.copy(skin.color);
+  }
+  function style(i){
+    for(const o of old)o.visible=!i;
+    clearHatShadow(!!i);hair.visible=!!i;
+    if(!i)return;
+    if(!shapes.has(i))shapes.set(i,creatorGeometry(cuts[i-1]));
+    hair.geometry=shapes.get(i);
+  }
+  function tint(){hair.material.color.set('#'+creatorHair[look.hair]);}
+  paint();tint();style(look.cut);
+  if(edit){
+    await creatorMirror(model,look,style,tint,paint);
+    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+  }
+  morningName=look.name||'Pip';
+  for(const [id,g] of shapes)if(id!==look.cut){g.dispose();shapes.delete(id);}
+  if(draft)return look;
+  // The travelling rig has already been split over stride's sockets by
+  // the time the pause sign opens. Pose a disposable copy for the mirror.
+  creatorReopen=async()=>{
+    const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();
+    const mirror=await loadCampModel(pipOutfit(bytes));
+    try{
+      const changed=await morningCreator(mirror,q,look);
+      Object.assign(look,changed);
+      paint();tint();style(look.cut);
+    }finally{
+      mirror.actor.traverse(o=>{
+        if(!o.isMesh)return;
+        o.geometry.dispose();o.material.dispose();
+      });
+      for(const image of mirror.images)image.texture.dispose();
+      mirror.skeleton.boneTexture?.dispose();
+    }
+  };
+}
+function creatorMirror({actor,motion,parts},look,style,tint,paint){
+  return new Promise(resolve=>{
+    const dlg=document.createElement('dialog');
+    dlg.id='morningMirror';
+    dlg.innerHTML='<div class="mirror"><div class="stand"></div><label><svg viewBox="0 0 32 32" width="30" height="30" fill="#ffca65" stroke="#30595a" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 28 6 19 22 3 29 10 13 26Z"/><path d="m6 19 7 7m5-19 7 7M4 28l4-1-3-3Z"/></svg><input maxlength="12" placeholder="Ditt namn" aria-label="Ditt namn" autocomplete="off" spellcheck="false"></label></div><section><nav></nav><div class="choices"></div><footer><button aria-label="Slumpa">⚄</button><button aria-label="Klar">✓</button></footer></section>';
+    dlg.className='islandMenu';
+    dlg.onkeydown=e=>e.stopPropagation();
+    document.body.appendChild(dlg);dlg.showModal();
+    dlg.oncancel=e=>e.preventDefault();
+    const get=s=>dlg.querySelector(s),stand=get('.stand'),input=get('input'),panel=get('.choices');
+    input.value=look.name;
+    const parent=canvas.parentNode,next=canvas.nextSibling,ratio=renderer.getPixelRatio(),curve=CURVE.u.strength.value;
+    CURVE.u.strength.value=0;
+    stand.appendChild(canvas);
+    renderer.setPixelRatio(1);
+    const scene=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,.1,20);
+    const sun=new T.DirectionalLight(0xfff4e3,.83),rim=new T.DirectionalLight(0xffdeb1,.65);
+    sun.position.set(-3,4,4);rim.position.set(1,2,-3);
+    scene.add(actor,sun,rim,new T.HemisphereLight(0xfff9ef,0xffdbcd,.76));
+    const contact=new T.Mesh(new T.PlaneGeometry(1.3,.74).rotateX(-Math.PI/2),
+      new T.MeshBasicMaterial({map:campTextiles().spot,color:0x9d5734,transparent:true,opacity:.52,depthWrite:false}));
+    scene.add(contact);
+    scene.background=new T.Color('#ffe6ae');
+    let angle=.2,tab=0,frame,drag=null;
+    function draw(w,h,zoom,y,turn){
+      const x=zoom*w/h;
+      lens.left=-x;lens.right=x;lens.top=zoom;lens.bottom=-zoom;lens.updateProjectionMatrix();
+      lens.position.set(0,y+.42,7);lens.lookAt(0,y,0);
+      if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
+      actor.rotation.y=turn;renderer.render(scene,lens);
+    }
+    function button(container,label,fn,selected){
+      const b=document.createElement('button');b.type='button';b.setAttribute('aria-label',label);
+      b.setAttribute('aria-pressed',String(selected));b.onclick=fn;container.appendChild(b);return b;
+    }
+    const icon=body=>'<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+body+'</svg>';
+    const cheeks=dots=>icon('<circle cx="24" cy="24" r="20" fill="#ffbf8b"/><path d="M16 19v3m16-3v3M19 30q5 6 10 0"/>'+(dots?'<path d="M10 26h.2m4 3h.2m1-4h.2M38 26h-.2m-4 3h-.2m-1-4h-.2" stroke="#984d35"/>':''));
+    const icons=[icon('<circle cx="12" cy="35" r="6"/><circle cx="36" cy="35" r="6"/><path d="M16 31 39 6 32 21M32 31 9 6 16 21"/>'),
+      icon('<circle cx="24" cy="24" r="20" fill="#dc895c"/><path d="M24 4a20 20 0 0 0 0 40" fill="#ffdea9" stroke="none"/><path d="M16 19v3m16-3v3M17 29q7 9 14 0"/>'),
+      icon('<path fill="#fffbed" d="M3 25Q23-7 45 25Q23 54 3 25Z"/><circle cx="24" cy="24" r="11" fill="#59b9ac"/><circle cx="24" cy="24" r="5" fill="#2c3b42"/><circle cx="21" cy="20" r="3" stroke="none" fill="white"/>')];
+    get('footer button').innerHTML=icon('<rect x="6" y="6" width="36" height="36" rx="9" fill="#fff9e7"/><path stroke-width="6" d="M16 16h.1M32 16h.1M24 24h.1M16 32h.1M32 32h.1"/>');
+    const titles=['Frisyr','Hudton','Ögon och fräknar'];
+    const names=['Mössa','Kort','Page','Två knutar','Lockar','Hästsvans'];
+    let picked=-1;
+    const eyeStyle=lash=>icon('<path d="M5 26Q22 1 43 26Q23 50 5 26Z" fill="#fffbed"/><circle cx="24" cy="25" r="9" fill="#73503e"/><circle cx="21" cy="22" r="3" fill="white" stroke="none"/>'+(lash?'<path d="M33 18q6 0 7-7m-2 11q5 1 7-5"/>':''));
+    function pictures(){return names.map((name,i)=>{
+      style(i);draw(144,144,.49,1.14,i===5?1.12:.35);
+      const img=new Image();img.src=canvas.toDataURL();img.alt='';return img;
+    });}
+    let thumbs=pictures();
+    style(look.cut);
+    function options(){
+      panel.replaceChildren();
+      [...get('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
+      function row(k,list,title,apply){
+        const r=document.createElement('div');panel.appendChild(r);
+        r.style.gridTemplateColumns='repeat('+(list.length===6?3:list.length===8?4:list.length)+',1fr)';
+        list.forEach((v,i)=>{
+          const b=button(r,k==='cut'?names[i]:title+' '+(i+1),()=>{look[k]=i;apply(i);picked=performance.now();
+            if(k==='hair'||k==='cut')paint();
+            if(!tab){thumbs=pictures();style(look.cut);}
+            options();},look[k]===i);
+          if(k==='cut')b.appendChild(v);
+          else if(k==='lashes')b.innerHTML=eyeStyle(i);
+          else if(k==='freckles')b.innerHTML=cheeks(i);
+          else b.style.background='#'+v;
+        });
+      }
+      if(!tab){
+        row('cut',thumbs,'',style);
+        if(look.cut)row('hair',creatorHair,'Hårfärg',tint);
+      }else if(tab===1)row('skin',creatorSkin,'Hudton',paint);
+      else{row('lashes',[false,true],'Ögonform',paint);row('eye',creatorEye,'Ögonfärg',paint);row('freckles',[false,true],'Fräknar',paint);}
+    }
+    icons.forEach((v,i)=>button(get('nav'),titles[i],()=>{tab=i;angle=0;if(!i){thumbs=pictures();style(look.cut);}options();},!i).innerHTML=v);
+    options();
+    stand.onpointerdown=e=>{drag=[e.clientX,angle];stand.setPointerCapture(e.pointerId);};
+    stand.onpointermove=e=>{if(drag)angle=drag[1]+(e.clientX-drag[0])*6/stand.clientWidth;};
+    stand.onlostpointercapture=()=>drag=null;
+    get('footer button').onclick=()=>{
+      for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))look[k]=Math.floor(Math.random()*n);
+      paint();tint();thumbs=pictures();style(look.cut);options();
+    };
+    get('footer button:last-child').onclick=()=>{
+      look.name=creatorClean(input.value);
+      cancelAnimationFrame(frame);actor.rotation.set(0,0,0);actor.position.y=0;scene.remove(actor);
+      parts.get('Face').material.map.offset.x=0;
+      parent.insertBefore(canvas,next);renderer.setPixelRatio(ratio);CURVE.u.strength.value=curve;resize();
+      contact.geometry.dispose();contact.material.dispose();dlg.close();dlg.remove();resolve();
+    };
+    function tick(now){
+      const t=now*.001;
+      const u=picked<0||reduced?1:Math.min(1,Math.max(0,(now-picked)/460));
+      actor.position.y=.044*Math.sin(Math.PI*u);
+      actor.rotation.z=.048*Math.sin(Math.PI*2*u)*(1-u);
+      motion.Idle.apply(t/motion.Idle.duration%1,1);
+      parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
+      const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
+      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(tab?.49:.88,.49*h/w),tab?1.124:.78,angle);
+      frame=requestAnimationFrame(tick);
+    }
+    tick(0);
+  });
+}
 // Pip's Blender meshes are authored at standing height. The stride rig works
 // in uncompressed units, including the tool sockets on the two wrists.
 function pipOutfit(buffer){
@@ -28947,6 +29227,7 @@ async function morningStudio(query){
   }
   draw(performance.now());$('boot')?.remove();
 }
+let morningName='Pip';
 // Three chapters and then ordinary mornings. The written design and the
 // reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
 // second grade. Every line is one card: first something fun, last the task
@@ -29302,7 +29583,7 @@ function islandTale(wallet,bag,owned){
 function islandDayArt(art,names){
   Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Frö',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
-  Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'});
+  Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:morningName,host:'Borgmästaren',west:'Rut',east:'Tage'});
   Object.assign(art,{
     bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
     lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
@@ -29358,8 +29639,8 @@ function islandDayArt(art,names){
 // Shared by the outdoor conversations and the mayor's workshop. Each line is
 // its own card. The pictures and the pay belong to the last one.
 function dayCard(job){
-  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:'Pip'};
-  return {speaker:job.title||names[job.actor]||'Brev',lines:job.lines,picture:{actor:job.face||job.actor||'mail',joke:job.joke,
+  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:morningName};
+  return {speaker:job.title||names[job.actor]||'Brev',lines:job.lines.map(line=>line.replace(/\bPip\b/g,morningName)),picture:{actor:job.face||job.actor||'mail',joke:job.joke,
     scene:job.scene||[],pay:job.pay,claim:job.claim&&job.ready?job.claim.slot?'Visa':'Ge':''}};
 }
 // Written conversations with pictures, and the outdoor status, for First
@@ -29459,9 +29740,11 @@ function storyCard(button,card,art){
   const {actor,scene,joke,pay,claim}=card.picture,lines=card.lines;
   let page=0,letters=[],elapsed=0,index=0,beat=0;
   button.dataset.voice=actor;
-  const ink=text=>text.split(/(\b(?:Pip|Rut|Tage)\b)/g).map((part,i)=>{
+  // The creator accepts letters, marks, spaces, apostrophes and hyphens only.
+  const speakers=new RegExp('((?:'+morningName+'|Rut|Tage)(?![\\p{L}\\p{M}]))','gu');
+  const ink=text=>text.split(speakers).map((part,i,all)=>{
     const run=Array.from(part,c=>'<i>'+c+'</i>').join('');
-    return i%2?'<strong>'+run+'</strong>':run;
+    return i%2&&!/[\p{L}\p{M}]$/u.test(all[i-1])?'<strong>'+run+'</strong>':run;
   }).join('');
   function paint(dt){
     elapsed+=dt;
@@ -31055,7 +31338,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const nightBeats=reduced?{evening:1,night:1.3,morning:1.7,wake:.5}:{evening:2.8,night:3.4,morning:3.8,wake:1.3};
   const nightHours={evening:[.585,.665],night:[.665,.975],morning:[.975,1.26]};
   const dawnHour=1.07,settleTime=reduced||morningPrevious?2.42:morningBedTime;
-  const cast={pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'};
+  const cast={get pip(){return morningName;},host:'Borgmästaren',west:'Rut',east:'Tage'};
   const pos=pip.position;
 
   // Local pictures in the backpack's ink style, for controls the pack has no art for.
@@ -31151,7 +31434,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Pip, otherwise something of their own and then guidance() for the day.
   function converse(owner){
     if(!visit||visit.tour||visit.owner!==owner||visit.phase!=='inside'||edit)return;
-    const job=chat?.(owner)||(stage()?.actor===owner?stage():{actor:owner,lines:[guidance?.()||stage()?.tip||'Hej Pip!'],tipOnly:true});
+    const job=chat?.(owner)||(stage()?.actor===owner?stage():{actor:owner,lines:[guidance?.()||stage()?.tip||'Hej '+morningName+'!'],tipOnly:true});
     const story=!job.tipOnly&&job===stage();
     menu(cast[owner]);
     // A conversation sits along the bottom edge, clear of both faces.
@@ -31176,7 +31459,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const pictures=sent?.html||(owner==='west'?face('west')+icon('book'):owner==='east'?face('east')+icon('spoon'):
       owner==='pip'&&!furniture.has('bed')?icon('bed')+icon('turn')+then+icon('put'):lead(stage()));
     const [from,...body]=text.split(' · ');
-    note('<span class="tentStamp">'+icon('mail')+'</span>'+pictures,body.join(' · ')||from,!body.length?'Brev':from.startsWith('Till ')?'Brev till Pip':'Brev från '+from);
+    note('<span class="tentStamp">'+icon('mail')+'</span>'+pictures,body.join(' · ')||from,!body.length?'Brev':from.startsWith('Till ')?'Brev till '+morningName:'Brev från '+from);
   }
   function finds(){
     const kinds=['fish','fossil','bug','shell'],count=k=>wallet.found?.[k]||0;
@@ -31505,7 +31788,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   const outdoors=()=>!!visit&&visit.phase in nightHours;
   function caption(phase){
-    const [picture,text]={evening:['dusk','God natt, Pip!'],night:['moon','Natten går. Alla sover …'],
+    const [picture,text]={evening:['dusk','God natt, '+morningName+'!'],night:['moon','Natten går. Alla sover …'],
       morning:['sun',visit.dawned?'En ny dag börjar!':'Solen går upp …']}[phase];
     const key=phase+visit.dawned;
     if(dream.dataset.key===key)return;
@@ -31883,7 +32166,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       pos.copy(visit.from);pip.rotation.set(0,Math.atan2(-pos.x,room.d-pos.z),0);
       veil.style.opacity=0;nav.hidden=false;last='';
       for(const tool of Object.values(gear))tool.visible=false;
-      toast(icon('sun'),'God morgon, Pip!');
+      toast(icon('sun'),'God morgon, '+morningName+'!');
     }
     const lying=visit.phase==='settle'||visit.phase==='wake';
     // Waking plays lying down backwards, back to where Pip stood.
@@ -31997,7 +32280,7 @@ function morningDialogue(job,landing,bag){
   const friends={west:'Kaninen',east:'Ankan'};
   if(job.id==='hello')return {
     speaker:landing?mayor:'Stickaren',item:'tent',count:1,
-    lines:landing?['Vi är framme, Pip! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
+    lines:landing?['Vi är framme, '+morningName+'! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
       ['Här är ditt tält!','Följ stigen till lägret.']
   };
   if(job.id==='help')return {
@@ -32008,7 +32291,7 @@ function morningDialogue(job,landing,bag){
   };
   if(job.id==='report')return job.reward?{
     speaker:mayor,item:job.reward,count:1,
-    lines:['Här får du en machete, Pip!','Skär ner det höga gräset så hittar du grenar och stenar.'],
+    lines:['Här får du en machete, '+morningName+'!','Skär ner det höga gräset så hittar du grenar och stenar.'],
     hint:'Prata med kaninen i väster.',friend:'🐰'
   }:{
     speaker:mayor,item:'tent',count:1,
@@ -32017,7 +32300,7 @@ function morningDialogue(job,landing,bag){
   };
   const [item,count]=Object.entries(job.cost)[0];
   const done=bag[item]>=count;
-  return {speaker:job.id==='trade'?'Snickaren':'Pip',item,count,progress:Math.min(bag[item],count),
+  return {speaker:job.id==='trade'?'Snickaren':morningName,item,count,progress:Math.min(bag[item],count),
     reward:job.reward,lines:job.id==='trade'?
       (done?['Tack för grenarna!','Här får du en yxa.']:['Samla '+count+' grenar åt mig.','Då får du en yxa.']):
       ['Jag behöver '+count+' stenar.','Sedan kan jag tända elden.']};
@@ -32613,7 +32896,7 @@ function morningGame(scene,m,blocks,control,bar){
   // 'Sender · text'. Letters change with the chapter and Pip's own letter
   // repeats the goal.
   function mail(owner){
-    if(owner==='pip')return 'Till Pip · '+guidance();
+    if(owner==='pip')return 'Till '+morningName+' · '+guidance();
     const late=wallet.lesson>2;
     return {west:'Rut · '+(late?'Jag är ute och läser. Ät gärna en kaka! Oj, det var visst den sista. Hälsningar Rut':
         'Jag läser under trädet. Kom gärna förbi! Ta med dina öron. Hälsningar Rut'),
@@ -32764,7 +33047,7 @@ function morningGame(scene,m,blocks,control,bar){
     const coins=tale.claim(offer,bag);
     if(!coins)return;
     earn(coins);busy=morningReceipt('coin');brookSound('morning');
-    view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, Pip! Här får du '+coins+' mynt.':'Precis vad jag behövde! Här får du '+coins+' mynt.',[offer.kind,'heart']);
+    view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, '+morningName+'! Här får du '+coins+' mynt.':'Precis vad jag behövde! Här får du '+coins+' mynt.',[offer.kind,'heart']);
     brief();
   }
   function complete(job,inside=true){
@@ -33499,7 +33782,7 @@ function morningGame(scene,m,blocks,control,bar){
         bubble.dataset.card='talk';
         talk.writer=morningCard(bubble,days?dayCard(talk.job):morningDialogue(talk.job,landing,bag),
           item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item],pack.names);
-        if(days)view.say(dayCard(talk.job).speaker+'. '+talk.job.lines.join(' '));
+        if(days)view.say(dayCard(talk.job).speaker+'. '+dayCard(talk.job).lines.join(' '));
       }
       return;
     }
@@ -35410,7 +35693,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   function inventory(){
     const {carry,stored}=campInventory(s);
     deposit.innerHTML=nearStore()?pic('packBtn')+' → '+pic('crate')+' Lägg allt i förrådet':dogLabel+' Skicka hem med hunden';
-    shelves.innerHTML='<h2>'+pic('packBtn')+' Ryggsäck</h2>'+shelf('Med Pip · '+load()+' / '+limit(),carry)+
+    shelves.innerHTML='<h2>'+pic('packBtn')+' Ryggsäck</h2>'+shelf('Med '+morningName+' · '+load()+' / '+limit(),carry)+
       (s.storage?shelf('I förrådet',stored):'<p>Bygg förrådet efter lägerelden.</p>')+
       '<p>'+(s.storage?'Byggen använder material från båda platserna.':'')+'</p>';
     deposit.hidden=!s.storage||!load();
@@ -38609,6 +38892,9 @@ async function rowanPreview(model){
     warning.textContent='GLB saknas · visar standardhuset';
     document.body.appendChild(warning);
   }
+  if(asset?.outfit&&new URLSearchParams(location.search).get("opening")==="landing"){
+    try{await morningCreator(asset.outfit,new URLSearchParams(location.search));}catch(e){console.error(e);}
+  }
   terrainLab(asset);
 }
 // Only the inspector moves the panels. The village keeps the original
@@ -40230,7 +40516,7 @@ function terrainLab(asset) {
     else { if(district){wide=false;pressed(view,false);if(!timeHold) atmosphere.rewind();} home(); tour=1; }
     pressed(play,tour>=0);
   });
-  const nearBtn=control('Nära Pip','<circle cx="13" cy="13" r="8"/><path d="M19 19L27 27M9 13H17M13 9V17"/>',()=>{
+  const nearBtn=control('Nära '+morningName,'<circle cx="13" cy="13" r="8"/><path d="M19 19L27 27M9 13H17M13 9V17"/>',()=>{
     close=wide||!close; wide=false; pressed(view,false);pressed(nearBtn,close);
   });
   pressed(nearBtn,close&&!wide);
@@ -40378,6 +40664,7 @@ function terrainLab(asset) {
     close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
+      creator:morningMenu?creatorReopen:null,
       name:morningMenu?'Första morgonen':'West Bay',
       omit:['draw','grass','pay','rfog','rcam','again'],
       pause(){

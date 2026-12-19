@@ -75,6 +75,9 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       assert.equal(u.searchParams.get('practice'),'1');
       assert(release);
       release();
+      assert.equal(u.searchParams.get('creator'),'auto');
+      await p.locator('#morningMirror input').fill('Ella');
+      await p.locator('#morningMirror footer button:last-child').click();
       await p.waitForFunction(()=>window.__farmTest?.terrain?.yard?.morning?.plan?.days,null,{timeout:90000});
       await p.locator('#boot').waitFor({state:'hidden'});
       assert.equal(await p.evaluate(()=>localStorage.getItem('pip-brook-homestead-v5-2')),'{"day":8}');

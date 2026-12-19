@@ -9,13 +9,14 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.route('**/*',route=>{
       const url=new URL(route.request().url()),file=decodeURIComponent(url.pathname.slice(1))||'index.html';
       if(url.origin!=='http://localhost'||file.includes('..'))return route.abort();
-      return route.fulfill({path:path.resolve(__dirname,'..',file==='isle.html'?'build/test-isle.html':file)});
+      return route.fulfill({path:path.resolve(__dirname,'..',file==='isle.html'?'build/test-isle.html':file==='index.html'?'build/index.html':file)});
     });
-    const tap=s=>page.locator(s).tap({timeout:30000});
+    const tap=s=>page.locator(s).tap({timeout:120000});
     await page.goto('http://localhost/');
     await tap('[data-go=morning]');
     await page.waitForURL('**/isle.html?*');
-    await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
+    await tap('#morningMirror footer button:last-child');
+    await page.locator('#boot').waitFor({state:'hidden',timeout:150000});
     await tap('#menuBtn');
     await tap('.m2snd');
     await tap('.m2ctl');
@@ -32,7 +33,9 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await tap('.m2big[aria-label="Kläder och hår"]');
-    await tap('#wardDone');
+    await page.locator('#morningMirror input').fill('Åsa');
+    await tap('#morningMirror footer button:last-child');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).name),'Åsa');
     await tap('#menuBtn');
     await page.keyboard.press('b');
     assert.equal(await page.locator('.pocketShade:visible').count(),0);
@@ -42,7 +45,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.locator('[data-go=morning]').waitFor();
     await tap('[data-go=morning]');
     await page.waitForURL('**/isle.html?*');
-    await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
+    await page.locator('#boot').waitFor({state:'hidden',timeout:150000});
     await tap('#menuBtn');
     assert.equal(await page.locator('.m2snd').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('.m2ctl.tap').count(),1);

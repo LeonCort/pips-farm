@@ -100,7 +100,12 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   el.addEventListener('pointerdown', (e) => { if (e.target === el) m2Close(); });
   M2.snd.addEventListener('click', () => { $('soundBtn').click(); M2.mode?.save(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
   M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); M2.mode?.save(); m2Draw(); });
-  ward.addEventListener('click', () => { m2Close(); openWardrobe(); });
+  ward.addEventListener('click', async () => {
+    if(!M2.mode?.creator){m2Close();openWardrobe();return;}
+    ward.disabled=true;
+    try{await M2.mode.creator();m2Close();}
+    finally{ward.disabled=false;}
+  });
   M2.home.addEventListener('click', () => m2Ask('home', () => { if(M2.mode)M2.mode.save();else save(); const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
   cog.addEventListener('click', () => { m2Close(); m2Page(true); });
 

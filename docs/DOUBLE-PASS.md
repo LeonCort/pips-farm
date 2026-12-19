@@ -114,3 +114,22 @@ landing route to compare the original framing, light and scenery.
 PIPS_FILM=clear node tests/first-hour-capture.js clear outside welcome welcome-portrait
 PIPS_FILM=rain node tests/first-hour-capture.js wet outside welcome
 ```
+
+### First Morning player creator
+
+Use the First Morning route above without an interior. Add `&creator=1` to edit
+the local player or `&creator=previous` to compare with the original Pip.
+The picker uses `creator=auto` for the first visit. The shirt on the pause sign
+reopens the mirror. Names and styles live separately from progress in
+`morning-look-v1-practice` or `morning-look-v1-<slot>`. No name goes into a URL.
+
+Rebuild the five cuts with `Blender -b --factory-startup --python-exit-code 1 --python tools/morning_hair.py`.
+Commit the resulting `assets/isle/hair.json` with its generator. Each cut uses
+the existing skull socket and one hair material. The face atlas depends on
+the four expression tiles and eye coordinates in `tools/pip.py`.
+
+After a local build run `node tests/creator.js baseline previous`, then
+`node tests/creator.js candidate lashes` and `node tests/creator.js wet lashes rain`.
+Check the actual name in the mayor's speech bubble, the nape in the outdoor
+view and the eye details in portrait. Use `node tests/morning-menu.js` to
+check editing from pause and returning through the picker.
