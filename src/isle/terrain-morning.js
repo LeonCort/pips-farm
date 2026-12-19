@@ -219,12 +219,21 @@ function morningGame(scene,m,blocks,control,bar){
     roll.position.y+=(2.21-palm.y)*raise;
     roll.rotation.set(bob*.46,-1.14*(1-raise)-.43*raise,-bob*.32);
   }
-  function carry(t,moving){
+  // The actual selection changes immediately. Only the visible prop waits
+  // until the mitten is behind the jacket, so an action can interrupt freely.
+  const carryFrame=new T.Quaternion(),wristDelta=new T.Quaternion(),carryAngles=new T.Euler(),carryRoll=-.31;
+  let swapTime=0,stowed=null,showTool=false;
+  function carry(t,moving,dt){
+    if(busy||recovery||reviewing||talk||preview||pockets||chartOpen)swapTime=0;
+    if(moving||!swapTime)showTool=false;
+    swapTime=Math.max(0,swapTime-dt);
+    const u=1-swapTime/.68,reach=smooth(0,.39,u)*(1-smooth(.51,1,u));
+    const key=u<.42?stowed:active;
     awards.hide();
     for(const roll of rolls)roll.visible=false;
     for(const k in gear)gear[k].visible=false;
-    const tool=gear[active],bundle=landing&&active==='tent';
-    if((!tool&&!bundle)||!arm||!PIP2.refs?.active||busy||recovery||reviewing||talk)return;
+    const tool=gear[key],bundle=landing&&key==='tent';
+    if((!tool&&!bundle&&!reach)||!arm||!PIP2.refs?.active||busy||recovery||reviewing||talk)return;
     const bob=moving&&!reduced?.11*Math.sin(t*11):0;
     if(bundle){
       arm.g.rotation.set(0,0,-.52);
@@ -232,11 +241,33 @@ function morningGame(scene,m,blocks,control,bar){
       showRoll(0,bob);return;
     }
     if(preview)return;
-    const upper=-.23+bob,lower=-1+bob;
-    arm.g.rotation.z=-.31;
+    // Lift the elbow forward and fold the forearm past the ear. Keep the
+    // mitten clear of the hat without swinging the whole arm sideways.
+    const lift=tool?smooth(.49,.74,u)*(1-smooth(.76,1,u)):0;
+    // Let the heavier can swing ahead of the cuff as the elbow comes down.
+    const swing=key==='can'?smooth(.55,.70,u)*(1-smooth(.73,.92,u)):0;
+    const upper=-.23+bob-3.16*reach-.29*lift+.52*swing;
+    const wristTurn=-3.10*reach-.34*lift+1.26*swing;
+    const lower=-1+bob+wristTurn;
+    arm.g.rotation.z=carryRoll+.59*reach-.09*lift;
+    // A small shoulder shrug lets the wrist clear the scarf at the top.
+    arm.g.position.y+=.078*reach;
+    const sway=arm.g.rotation.x;
+    arm.g.rotation.x*=1-reach;
     arm.bend(upper,lower,lower+.12);
-    const stick=active==='pole',can=active==='can';
-    strideGrip(arm,tool,upper,lower,lower+.12,can?0:stick?.35:(active==='rod'||active==='net')?.62+bob:-2.15+bob,-.26,0,stick?-.87:can?0:.36);
+    if(!tool||reach>.94)return;
+    const stick=key==='pole',can=key==='can';
+    const pitch=can?0:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
+    // Transfer the normal carry angle into the moving wrist's frame.
+    // The watering can hangs freely from its loop and keeps its own swing.
+    const follow=swapTime>0&&!can;
+    if(follow){
+      carryFrame.setFromEuler(carryAngles.set(sway,0,carryRoll,'XYZ')).invert();
+      carryFrame.premultiply(wristDelta.setFromEuler(carryAngles.set(wristTurn,0,0)));
+    }
+    strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,-.26-.34*swing,0,
+      stick?-.87:can?0:.36,follow?carryFrame:null);
+    if(swing)tool.rotateZ(-.78*swing*(1-smooth(.66,.75,u)));
   }
   let active=null;
   const distance=([x,z])=>Math.hypot(x-p.x,z-p.z);
@@ -1051,7 +1082,12 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function selectItem(k){
     if(!owned.has(k)||busy||reviewing||talk||chartOpen||preview)return;
+    // A touch can enter and choose a slot between two rendered frames.
+    if(pockets&&!reduced&&!morningOldAttention)pack.target(k);
+    showTool=pockets||showTool;
     closePack();
+    stowed=active;
+    swapTime=!reduced&&!morningOldAttention&&k!=='tent'&&active!=='tent'?.68:0;
     active=k===active&&k!=='tent'?null:k;
     if(k==='tent')beginPlacement();
     else brookSound('basket');
@@ -1351,6 +1387,12 @@ function morningGame(scene,m,blocks,control,bar){
   });
   // The field rehearsal uses the same actions, camera and inventory as play.
   // Never move the player or grant equipment in a journal-backed world.
+  // Save-free menu rehearsal for testing the full wheel on a touch screen.
+  if(days&&query.get('practice')==='1'&&query.get('tools')==='1'){
+    tale.state.step=2;
+    for(const key of pack.tools)if(key!=='tent')owned.add(key);
+    active='rod';
+  }
   let fieldPup;
   const fieldMoves=days&&query.get('practice')==='1'&&query.get('moves')==='1';
   if(fieldMoves){
@@ -1464,9 +1506,9 @@ function morningGame(scene,m,blocks,control,bar){
     plan.speaking=talk?.job.actor;
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
-    if(talk?.job.actor&&!moving)morningConversation(PIP2.refs,talk,dt,.76*sightline);
+    if(talk?.job.actor&&!moving&&(morningOldAttention||talk.pipSpeaking))morningConversation(PIP2.refs,talk,dt,.76*sightline);
     if(recovery&&(moving||busy||talk||preview||reviewing||pockets||chartOpen))recovery=null;
-    carry(t,moving);
+    carry(t,moving,dt);
     if(recovery){
       const b=recovery,u=Math.min(1,(b.time+=dt)/b.duration);
       if(u===1)recovery=null;
@@ -1515,6 +1557,41 @@ function morningGame(scene,m,blocks,control,bar){
       drops:drops.map(d=>({kind:d.kind,pos:d.pos,taken:!!d.taken}))}));
   }
   const camera=morningCamera(p,seaside&&plan.height,plan.film);
+  let focusTime=0,lookX=0,lookY=0,face=.5;
+  const localFace=new T.Vector3();
+  function menuView(dt,aspect){
+    camera(cam,talk,dt,aspect);
+    if(reduced||morningOldAttention||!PIP2.refs?.active)return;
+    const interrupted=busy||talk||reviewing||chartOpen||preview;
+    const presenting=showTool&&swapTime>.08&&!interrupted;
+    focusTime=clamp(focusTime+(pockets?dt/.42:presenting?0:-dt/(interrupted?.18:.36)),0,1);
+    if(!focusTime)return;
+    const w=smooth(0,1,focusTime),follow=1-Math.exp(-dt*13);
+    if(pockets||presenting&&swapTime>.56){
+      const aim=pack.target();
+      lookX+=(aim.x-lookX)*follow;lookY+=(aim.y-lookY)*follow;
+      face+=(aim.face-face)*follow;
+    }else if(presenting){
+      // Follow the reaching hand, then acknowledge the new tool.
+      const dip=Math.sin(Math.PI*smooth(.08,.25,swapTime));
+      lookX+=(-.58-lookX)*follow;
+      lookY+=(.33+.14*dip-lookY)*follow;
+    }
+    // Rotate the rig only. Digging and walking keep the player's heading.
+    const yaw=Math.atan2(cam.position.x-p.x,cam.position.z-p.z)-pip.rotation.y;
+    if(!interrupted){
+      pb.rotation.y=w*Math.atan2(Math.sin(yaw),Math.cos(yaw));
+      const head=PIP2.refs.hg.rotation;
+      head.y+=(lookX-head.y)*w;
+      head.x+=(-.28+lookY-head.x)*w;
+    }
+    // Reframe in camera space so the hat clears the grid on portrait phones.
+    cam.updateMatrixWorld();
+    localFace.set(p.x,p.y+1,p.z).applyMatrix4(cam.matrixWorldInverse);
+    const depth=-localFace.z*.81;
+    cam.translateZ(.19*localFace.z*w);
+    cam.translateY((localFace.y+(2*face-1)*depth*Math.tan(cam.fov*Math.PI/360))*w);
+  }
   return {resumeHere,checkpoint:journal||undefined,get fishingLift(){
       if(!days||active!=='rod'||talk)return 0;
       let nearest=8;
@@ -1523,7 +1600,7 @@ function morningGame(scene,m,blocks,control,bar){
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
     dogTarget:()=>talk?.pup||fieldPup,
     get pupAction(){return !morningPrevious&&(busy?.watch||busy?.id==='receive')?busy:null;},
-    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):camera(cam,talk,dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
+    frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):menuView(dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
     approaching=null;
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
