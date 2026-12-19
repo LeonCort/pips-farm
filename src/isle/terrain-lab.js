@@ -482,6 +482,18 @@ function terrainScene(meadow) {
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
+  const paramsForTerrain=new URLSearchParams(location.search);
+  if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
+    // r128 shadow draws bypass object callbacks. Leave the sun range in
+    // place and expose the camera range only during each colour draw.
+    ground.userData.splitTerrain=true;
+    ground.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
+      if(group?.eyeCount!=null){group.start=group.eyeStart;group.count=group.eyeCount;}
+    };
+    ground.onAfterRender=(renderer,scene,camera,geometry,material,group)=>{
+      if(group?.sunCount!=null){group.start=group.sunStart;group.count=group.sunCount;}
+    };
+  }
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   if(meadow.world?.large){
@@ -893,6 +905,54 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
     },next(){index=(index+1)%stops.length;state.clock=stops[index][2]*DAY;timeHold=true;}};
 }
 
+// Keep static beds in one draw per finish. Clusters follow the same curved
+// bounds as the ground. Only send new transforms when a cluster enters or
+// leaves the camera, including the return from a wide view.
+function terrainBedView(mesh){
+  const attr=mesh.instanceMatrix,cells=new Map();
+  // Placement and undo use stable indices even when only a subset is drawn.
+  // Refit after edits, including beds already cleared when the view starts.
+  const bed=mesh.plantSource={array:attr.array.slice(),count:mesh.count,dirty:true};
+  const all=bed.array;
+  const transform=new T.Matrix4(),bounds=new T.Box3();
+  mesh.geometry.computeBoundingBox();
+  let clusters;
+  function refit(){
+    cells.clear();
+    for(let i=0;i<bed.count;i++){
+      transform.fromArray(all,i*16);
+      const id=Math.floor(all[i*16+12]/5)*1024+Math.floor(all[i*16+14]/5);
+      let cell=cells.get(id);
+      if(!cell){cell={box:new T.Box3(),ids:[],seen:true};cells.set(id,cell);}
+      cell.box.union(bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform));
+      cell.ids.push(i*16);
+    }
+    clusters=Array.from(cells.values());
+    for(const c of clusters){c.lo=c.box.min.y;c.hi=c.box.max.y;}
+    bed.dirty=false;
+  }
+  attr.setUsage(T.DynamicDrawUsage);
+  return function select(frustum){
+    const o=CURVE.u.origin.value;
+    let dirty=bed.dirty;
+    if(dirty)refit();
+    for(const c of clusters){
+      const a=c.box.min,b=c.box.max;
+      a.y=c.lo-Math.max(curveDrop(a.x,a.z),curveDrop(a.x,b.z),curveDrop(b.x,a.z),curveDrop(b.x,b.z));
+      b.y=c.hi-curveDrop(clamp(o.x,a.x,b.x),clamp(o.z,a.z,b.z));
+      const seen=!frustum || frustum.intersectsBox(c.box);
+      if(seen!==c.seen){dirty=true;c.seen=seen;}
+    }
+    if(!dirty)return;
+    let n=0;
+    for(const c of clusters)if(c.seen)for(const i of c.ids){
+      for(let j=0;j<16;j++)attr.array[n++]=all[i+j];
+    }
+    mesh.count=n/16;
+    if(n){attr.updateRange.count=n;attr.needsUpdate=true;}
+  };
+}
+
 function terrainLab(asset) {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
@@ -952,7 +1012,7 @@ function terrainLab(asset) {
   }
   if(discovery && world?.retreat) world.retreat.install(discovery);
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
-  const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
+  const trackSun=world && !gfxLow ? sunTracker(light,ground.userData.splitTerrain && islandStableSun?20:light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
   const mapRadius=world && Math.ceil(Math.SQRT2*world.span)+6;
@@ -1479,7 +1539,10 @@ function terrainLab(asset) {
   if(leap) {leap.style.display='none';leap.className='ledgeJump';}
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
-  function drawScene(){
+  const beds=mobileIsland && params.get('terrainDraw')!=='previous'?
+    scene.children.filter(m=>m.userData.staticBed).map(terrainBedView):null;
+  function drawScene(dt,frustum){
+    if(beds)for(const select of beds)select(frustum);
     if(district && district.instances) return district.instances.draw(drawDistrict);
     if(district) return drawDistrict();
     drawWorld();

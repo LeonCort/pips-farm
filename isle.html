@@ -1308,7 +1308,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219220537">
+<meta name="app-ver" content="20261219221840">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -20442,7 +20442,8 @@ if(islandStableSun){
 // One render index per surface. Editable campaign triangles keep their live
 // attributes and height envelope. Fixed terrain can use tighter bounds and
 // indexed material groups. Neither path changes the raycast or simulation mesh.
-function islandTiles(source, fixed=false, yOffset=0) {
+function islandTiles(source, fixed=false, yOffset=0, split=false) {
+  split=split && source.groups.length>0;
   const pos=source.attributes.position, ids=source.index && source.index.array;
   const count=ids ? ids.length : pos.count, size=fixed?6:10;
   const groups=source.groups.length ? source.groups : [{start:0,count,materialIndex:0}];
@@ -20477,17 +20478,34 @@ function islandTiles(source, fixed=false, yOffset=0) {
     b.offsets=new Int32Array(groups.length).fill(-1);
     b.parts=b.parts.map(part=>new Index(part));
   }
-  return (frustum,shadow)=>{
-    const o=CURVE.u.origin.value;
-    let changed=false;
-    for(const b of tiles){
+  // Repack both passes together only when a required tile is missing.
+  // Reserve a little extra ground at each edge to absorb small camera turns.
+  const pad=split?new T.Box3():null;
+  function classify(b,frustum,shadow,o,margin){
       const {min:a,max:c}=b.box;
       // The farthest vertex bounds the drop. The nearest point bounds the crest.
       a.y=b.bottom-Math.max(curveDrop(a.x,a.z),curveDrop(c.x,a.z),curveDrop(a.x,c.z),curveDrop(c.x,c.z));
       c.y=b.top-curveDrop(clamp(o.x,a.x,c.x),clamp(o.z,a.z,c.z));
-      const visible=frustum.intersectsBox(b.box);
+      const visible=frustum.intersectsBox(margin?pad.copy(b.box).expandByScalar(margin):b.box);
       if(islandStableSun && shadow){a.y=b.bottom;c.y=b.top;}
-      const seen=visible || !!(shadow && shadow.intersectsBox(b.box));
+      const casts=shadow && shadow.intersectsBox(margin?pad.copy(b.box).expandByScalar(margin):b.box);
+      // Keep camera-only, shared and shadow-only tiles contiguous so each
+      // pass needs a single range per finish and shared triangles live once.
+      return split ? (visible?1:0)+(casts?2:0) : visible || !!casts;
+  }
+  return (frustum,shadow)=>{
+    const o=CURVE.u.origin.value;
+    let changed=false;
+    const margin=split && frustum.planes?.length ? .55 : 0;
+    if(margin){
+      let missing=false;
+      for(const b of tiles){
+        if(classify(b,frustum,shadow,o,0)&~b.seen){missing=true;break;}
+      }
+      if(!missing)return geo;
+    }
+    for(const b of tiles){
+      const seen=classify(b,frustum,shadow,o,margin);
       if(seen!==b.seen){b.seen=seen;changed=true;}
     }
     if(changed){
@@ -20497,17 +20515,28 @@ function islandTiles(source, fixed=false, yOffset=0) {
       if(index.updateRange.count>0){lo=index.updateRange.offset;hi=lo+index.updateRange.count;}
       for(let j=0;j<groups.length;j++){
         const start=n;
-        for(const b of tiles){
-          const part=b.parts[j];
-          if(!part)continue;
-          if(!b.seen){b.offsets[j]=-1;continue;}
-          if(b.offsets[j]!==n){
-            b.offsets[j]=n;index.array.set(part,n);
-            lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+        let firstShadow=start,endEye=start;
+        for(let band=split?1:0;band<=(split?3:0);band++){
+          const mask=band===2?3:band===3?2:band;
+          for(const b of tiles){
+            const part=b.parts[j];
+            if(!part)continue;
+            if(!b.seen){b.offsets[j]=-1;continue;}
+            if(split && b.seen!==mask)continue;
+            if(b.offsets[j]!==n){
+              b.offsets[j]=n;index.array.set(part,n);
+              lo=Math.min(lo,n);hi=n+part.length>hi?n+part.length:hi;
+            }
+            n+=part.length;
           }
-          n+=part.length;
+          if(band===1)firstShadow=n;
+          if(band===2)endEye=n;
         }
-        if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
+        if(split){
+          const group=geo.groups[j];
+          group.eyeStart=start;group.eyeCount=endEye-start;
+          group.start=group.sunStart=firstShadow;group.count=group.sunCount=n-firstShadow;
+        }else if(geo.groups.length){geo.groups[j].start=start;geo.groups[j].count=n-start;}
       }
       geo.setDrawRange(0,n);
       if(hi>lo){index.updateRange.offset=lo;index.updateRange.count=hi-lo;index.needsUpdate=true;}
@@ -20535,7 +20564,7 @@ function islandTilePass(meshes,draw,fixed=false){
         if(!fixed && (g.index || g.attributes.position.count<60000)) continue;
         if((!g.index || g.index.array instanceof Uint32Array) && !renderer.capabilities.isWebGL2 &&
            !renderer.extensions.has('OES_element_index_uint')) continue;
-        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y));
+        if(!tiles.has(g)) tiles.set(g,islandTiles(g,fixed,mesh.position.y,!!mesh.userData.splitTerrain));
         mesh.geometry=tiles.get(g)(frustum,mesh.castShadow?shadow:null);
       }
       draw(dt,frustum);
@@ -24607,7 +24636,7 @@ function terrainTerraces(discovery=false,world=null){
         if(wall(x,z)|| (world && !field.walkable(x,z,.85)) || (discovery && headwater(x,z)) || (x>0 && z<1 && z>front && Math.abs(x-2)<1.56) ||distance(x,z)<.96||at(x,z)<.75|| (x>-.5 && x<6 && z<front && z>-8)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.02,z,i*2,.76+.57*hash(i,3));
       }
-      scene.add(plants);
+      plants.userData.staticBed=true;scene.add(plants);
     }
     const flag=new T.Group();flag.position.set(5.25,at(5.25,-5.22),-5.22);
     const pole=new T.Mesh(new T.CylinderGeometry(.04,.068,2,8),islandTint('wood',{color:'#865536'}));
@@ -25918,7 +25947,7 @@ function terrainBrook(scale,expanded=false){
         if(inside(x,z,.32) || path(x,z)<.88 || bank(x,z)<.21 || !m.field.walkable(x,z,.85)) continue;
         woodlandPlace(plants,pose,x,at(x,z)-.015,z,a,1.06+.63*hash(j,7));
       }
-      scene.add(plants);
+      plants.userData.staticBed=true;scene.add(plants);
     }
     for(let j=0;j<96;j++){
       const x=-11+21*hash(j,36),s=j%2?1:-1;
@@ -27131,23 +27160,26 @@ function harbourTerrain(world){
       tree(x,z,510+i,(x< -14||z< -23)&&i%3!==0);
     }
     const pose=new T.Object3D(),beds=[];
+    function setPlant(plants,i,matrix){
+      const bed=plants.plantSource;
+      if(bed){matrix.toArray(bed.array,i*16);bed.dirty=true;}
+      else {plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;}
+    }
     plan.clearPlants=contains=>{
       const saved=[];
       for(const plants of beds){
-        const matrix=new T.Matrix4();
-        for(let i=0;i<plants.count;i++){
-          plants.getMatrixAt(i,matrix);
+        const matrix=new T.Matrix4(),bed=plants.plantSource;
+        for(let i=0;i<(bed||plants).count;i++){
+          if(bed)matrix.fromArray(bed.array,i*16);
+          else plants.getMatrixAt(i,matrix);
           if(contains(matrix.elements[12],matrix.elements[14])){
             saved.push([plants,i,matrix.clone()]);
-            matrix.elements[13]=-2;plants.setMatrixAt(i,matrix);
+            matrix.elements[13]=-2;setPlant(plants,i,matrix);
           }
         }
-        plants.instanceMatrix.needsUpdate=true;
       }
       return ()=>{
-        for(const [plants,i,matrix] of saved){
-          plants.setMatrixAt(i,matrix);plants.instanceMatrix.needsUpdate=true;
-        }
+        for(const [plants,i,matrix] of saved)setPlant(plants,i,matrix);
       };
     };
     // Loose drifts, with room for single flowers along the outside edge.
@@ -27169,7 +27201,7 @@ function harbourTerrain(world){
         if(open(x,z))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
       }
     });
-    beds.push(flowers);scene.add(flowers);
+    beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
     plan.plantSeason=s=>{for(const bed of beds)bed.visible=s!=='winter';};
     const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
@@ -27178,7 +27210,7 @@ function harbourTerrain(world){
       if(!open(x,z)||patches.some(([u,v])=>Math.hypot(x-u,z-v)<1))continue;
       woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
     }
-    beds.push(plants);scene.add(plants);
+    beds.push(plants);plants.userData.staticBed=true;scene.add(plants);
     for(let i=0;i<950;i++){
       const x=hash(i,13)*42-24,z=hash(i,77)*62-31,d=bank(x,z);
       if(edge(x,z)>-2||d<-.26||d>.54||plan.bare(x,z))continue;
@@ -39340,6 +39372,18 @@ function terrainScene(meadow) {
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
+  const paramsForTerrain=new URLSearchParams(location.search);
+  if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
+    // r128 shadow draws bypass object callbacks. Leave the sun range in
+    // place and expose the camera range only during each colour draw.
+    ground.userData.splitTerrain=true;
+    ground.onBeforeRender=(renderer,scene,camera,geometry,material,group)=>{
+      if(group?.eyeCount!=null){group.start=group.eyeStart;group.count=group.eyeCount;}
+    };
+    ground.onAfterRender=(renderer,scene,camera,geometry,material,group)=>{
+      if(group?.sunCount!=null){group.start=group.sunStart;group.count=group.sunCount;}
+    };
+  }
   const sea=new T.Mesh(valley?valley.sea():new T.PlaneGeometry(200,200,(meadow.reach || meadow.discovery || detailed)?160:1,(meadow.reach || meadow.discovery || detailed)?160:1).rotateX(-Math.PI/2),
     islandTint('water',{color:'#45bfd1'}));
   if(meadow.world?.large){
@@ -39751,6 +39795,54 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film){
     },next(){index=(index+1)%stops.length;state.clock=stops[index][2]*DAY;timeHold=true;}};
 }
 
+// Keep static beds in one draw per finish. Clusters follow the same curved
+// bounds as the ground. Only send new transforms when a cluster enters or
+// leaves the camera, including the return from a wide view.
+function terrainBedView(mesh){
+  const attr=mesh.instanceMatrix,cells=new Map();
+  // Placement and undo use stable indices even when only a subset is drawn.
+  // Refit after edits, including beds already cleared when the view starts.
+  const bed=mesh.plantSource={array:attr.array.slice(),count:mesh.count,dirty:true};
+  const all=bed.array;
+  const transform=new T.Matrix4(),bounds=new T.Box3();
+  mesh.geometry.computeBoundingBox();
+  let clusters;
+  function refit(){
+    cells.clear();
+    for(let i=0;i<bed.count;i++){
+      transform.fromArray(all,i*16);
+      const id=Math.floor(all[i*16+12]/5)*1024+Math.floor(all[i*16+14]/5);
+      let cell=cells.get(id);
+      if(!cell){cell={box:new T.Box3(),ids:[],seen:true};cells.set(id,cell);}
+      cell.box.union(bounds.copy(mesh.geometry.boundingBox).applyMatrix4(transform));
+      cell.ids.push(i*16);
+    }
+    clusters=Array.from(cells.values());
+    for(const c of clusters){c.lo=c.box.min.y;c.hi=c.box.max.y;}
+    bed.dirty=false;
+  }
+  attr.setUsage(T.DynamicDrawUsage);
+  return function select(frustum){
+    const o=CURVE.u.origin.value;
+    let dirty=bed.dirty;
+    if(dirty)refit();
+    for(const c of clusters){
+      const a=c.box.min,b=c.box.max;
+      a.y=c.lo-Math.max(curveDrop(a.x,a.z),curveDrop(a.x,b.z),curveDrop(b.x,a.z),curveDrop(b.x,b.z));
+      b.y=c.hi-curveDrop(clamp(o.x,a.x,b.x),clamp(o.z,a.z,b.z));
+      const seen=!frustum || frustum.intersectsBox(c.box);
+      if(seen!==c.seen){dirty=true;c.seen=seen;}
+    }
+    if(!dirty)return;
+    let n=0;
+    for(const c of clusters)if(c.seen)for(const i of c.ids){
+      for(let j=0;j<16;j++)attr.array[n++]=all[i+j];
+    }
+    mesh.count=n/16;
+    if(n){attr.updateRange.count=n;attr.needsUpdate=true;}
+  };
+}
+
 function terrainLab(asset) {
   const params=new URLSearchParams(location.search), flat=terrainMode==='flat';
   const lv=GFX_NAMES.indexOf(params.get('quality'));
@@ -39810,7 +39902,7 @@ function terrainLab(asset) {
   }
   if(discovery && world?.retreat) world.retreat.install(discovery);
   if(discovery) discovery.support=terrainSupport(discovery,obstacles);
-  const trackSun=world && !gfxLow ? sunTracker(light,light.shadow.camera.right) : null;
+  const trackSun=world && !gfxLow ? sunTracker(light,ground.userData.splitTerrain && islandStableSun?20:light.shadow.camera.right) : null;
   const sunlight=light.position.clone();
   const mapCentre=world && new T.Vector3(world.mid,2,world.mid);
   const mapRadius=world && Math.ceil(Math.SQRT2*world.span)+6;
@@ -40337,7 +40429,10 @@ function terrainLab(asset) {
   if(leap) {leap.style.display='none';leap.className='ledgeJump';}
   const hill=canyon?null:control('Höjdskillnader','<path d="M3 26L13 7L20 19L24 13L30 26ZM10 13L14 15L16 13"/>',()=>location.replace(labUrl()));
   if(hill) pressed(hill,!flat);
-  function drawScene(){
+  const beds=mobileIsland && params.get('terrainDraw')!=='previous'?
+    scene.children.filter(m=>m.userData.staticBed).map(terrainBedView):null;
+  function drawScene(dt,frustum){
+    if(beds)for(const select of beds)select(frustum);
     if(district && district.instances) return district.instances.draw(drawDistrict);
     if(district) return drawDistrict();
     drawWorld();
