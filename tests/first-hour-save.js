@@ -2,7 +2,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const store=new Map(),events={};
 const doc={addEventListener(k,f){events[k]=f;}};
-const C=vm.createContext({window:doc,document:doc,localStorage:{
+const C=vm.createContext({URLSearchParams,window:doc,document:doc,localStorage:{
   getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)
 }});
 vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-keepsake.js','utf8'),C);

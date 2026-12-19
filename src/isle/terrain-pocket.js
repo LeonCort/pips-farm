@@ -2,7 +2,7 @@
 // pitching the tent. Empty slots are room to grow, never locked buttons.
 function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
   const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed','net']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
-  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug']:[])];
+  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug','scrap']:[])];
   const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
@@ -15,7 +15,11 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
     stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
   };
-  if(days)islandDayArt(art,names);
+  if(days){
+    islandDayArt(art,names);
+    names.scrap='Ogräs och skräp';
+    art.scrap='<path fill="#8fc957" d="M27 29Q5 29 6 6Q25 6 27 29M27 29Q26 6 46 8Q46 25 27 29"/><path fill="#f78452" d="M31 12L49 17L43 36L25 31Z"/><path fill="#ffe5ae" d="M5 25H51L45 48H11Z"/><path stroke="#b87738" stroke-width="4" d="M17 33L19 42M28 33V42M39 33L37 42"/>';
+  }
   const fresh=days&&new URLSearchParams(location.search).get('ui')!=='previous';
   if(fresh)art.blade='<path d="M6 48Q9 32 4 22Q14 26 17 37Q18 19 29 13L24 45Z" fill="#99cc57"/><path d="M22 33Q50 28 45 4Q64 29 29 41Z" fill="#98cbd4"/><path d="M23 32L9 45Q6 51 14 53L30 40Z" fill="#e99a46"/><path d="M21 32L31 41" stroke="#ffd14f" stroke-width="4"/>';
   const icons={};
@@ -99,7 +103,26 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     point(start>=0&&owned.has(keys[start])?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
     if(fresh)(slots[cursor]?.hidden?exit:slots[cursor]).focus?.({preventScroll:true});
   }
-  return {tools,icons,names,slots,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  // Reuse the backpack layout and artwork without moving keyboard focus
+  // into the hidden outdoor HUD or changing the equipped tool.
+  function saleGrid(owned,bag){
+    const copy=panel.cloneNode(true);
+    copy.querySelector('.pocketClose').remove();
+    const items={};
+    copy.querySelectorAll('.pocketCell').forEach((cell,i)=>{
+      const k=keys[i],b=cell.querySelector('button');
+      cell.hidden=false;cell.classList.remove('pocketCursor');
+      if(!b)return;
+      b.hidden=!owned.has(k)&&!bag[k];
+      cell.style.order=b.hidden?2:1;
+      b.removeAttribute('aria-pressed');b.removeAttribute('data-number');
+      b.className='pocketItem';b.disabled=true;
+      b.innerHTML=(icons[k]||'')+(bag[k]?'<b>'+bag[k]+'</b>':'');
+      b.setAttribute('aria-label',names[k]);items[k]=b;
+    });
+    return {copy,items};
+  }
+  return {tools,icons,names,slots,saleGrid,show,navigate,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.
