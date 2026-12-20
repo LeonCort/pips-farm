@@ -82,6 +82,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 
 // A save-free playable example. Uses only existing actions, actors and art.
 const islandQuestSamples={
+  gathering:{steps:[],rules:[],gatherings:true},
   picnic:{
     steps:[
       {key:'picnic.invite',id:'speak',actor:'host',lines:islandOldVoices?['Vi ska ha picknick! Rut bakar en paj.','Skaka ett äppelträd och ta med två äpplen till Rut.']:['Jag har räknat oss alla. Fyra på picknick! Rut vill baka en paj.','Skaka ett äppelträd! Ge två äpplen till Rut i väster.'],scene:['2 apple','>','west'],tip:'Prata med borgmästaren på torget.'},
@@ -100,3 +101,45 @@ const islandChapterRules=[
   {id:'supper',on:'complete:feast',unlock:'supper'},
   {id:'cleared',on:'complete:breakRock',unlock:'cleared'}
 ];
+
+// Seasonal gatherings. Show a find to the mayor, then hear what a friend
+// noticed on a later visit. No bag reservation, expiry or second quest slot.
+const islandGatherings=[
+  {id:'springPath',season:'spring',item:'stone',
+    found:'Du har ju en sten! Prata med mig igen så får jag se.',
+    invite:'Vi gör en stig av stenar till vårfesten. Får jag se en sten?',
+    hint:'Klipp högt gräs och visa mig en sten.',
+    finish:'Så rund den är! Jag ritar av den. Den får bli första steget.',
+    friend:'west',memory:'Jag provade din stig, Pip. Ett kaninhopp mellan varje sten!'},
+  {id:'summerSea',season:'summer',item:'shell',
+    found:'En snäcka! Prata med mig igen så lyssnar vi tillsammans.',
+    invite:'Vi ska ha sommarkonsert. Jag vill bjuda in havet!',
+    hint:'Leta på stranden i söder. Visa mig en snäcka.',
+    finish:'Hör du? Havet övar redan. Håll snäckan mot örat!',
+    friend:'east',memory:'Minns du snäckan, Pip? Jag sjöng med havet. Havet behövde aldrig hämta andan!'},
+  {id:'autumnPrint',season:'autumn',item:'apple',
+    found:'Du har ju ett äpple! Prata med mig igen så tittar vi.',
+    invite:'Vi behöver en stämpel till höstfesten. Hur ser ett äpple ut undertill?',
+    hint:'Skaka ett äppelträd och visa mig ett äpple.',
+    finish:'En liten stjärna! Den ritar jag på alla inbjudningar.',
+    friend:'west',memory:'Jag vände på mitt äpple, Pip. Där var ju stjärnan från inbjudan!'},
+  {id:'winterBand',season:'winter',item:'wood',
+    found:'Du har en gren! Prata med mig igen så trummar vi.',
+    invite:'Snön är så tyst. Ska vi spela något för den?',
+    hint:'Klipp högt gräs och visa mig en gren. Vi kan trumma med den!',
+    finish:'Bom, bom, bom! Tack för lånet. Nu kan din gren hela låten.',
+    friend:'east',memory:'Jag provade din rytm i snön, Pip. Två steg och ett hopp!'}
+];
+function islandGatheringRules(rows){
+  const seasons=new Set();
+  return rows.map(g=>{
+    if(!['spring','summer','autumn','winter'].includes(g.season)||seasons.has(g.season)||
+      !['stone','shell','apple','wood'].includes(g.item)||!['west','east'].includes(g.friend)||
+      ![g.id,g.invite,g.hint,g.found,g.finish,g.memory].every(s=>typeof s==='string'&&s.trim()))
+      throw Error('Invalid gathering '+g.id);
+    seasons.add(g.season);
+    return {id:g.id,on:'complete:gathering.'+g.id};
+  });
+}
+const islandGatheringEvents=islandGatheringRules(islandGatherings);
+for(const g of islandGatherings)islandVoices[g.friend].memories[g.id]=g.memory;

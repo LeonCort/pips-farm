@@ -154,7 +154,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const next=()=>{
       if(dialog.writer.finish())return;
       close();
-      if(!story)return;
+      if(!story&&!job.gathering)return;
       complete(job);
       if(job.reward&&owned.has(job.reward))
         note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!',job.reward);

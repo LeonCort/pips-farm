@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220083933">
+<meta name="app-ver" content="20261220084251">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -31197,6 +31197,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 
 // A save-free playable example. Uses only existing actions, actors and art.
 const islandQuestSamples={
+  gathering:{steps:[],rules:[],gatherings:true},
   picnic:{
     steps:[
       {key:'picnic.invite',id:'speak',actor:'host',lines:islandOldVoices?['Vi ska ha picknick! Rut bakar en paj.','Skaka ett äppelträd och ta med två äpplen till Rut.']:['Jag har räknat oss alla. Fyra på picknick! Rut vill baka en paj.','Skaka ett äppelträd! Ge två äpplen till Rut i väster.'],scene:['2 apple','>','west'],tip:'Prata med borgmästaren på torget.'},
@@ -31215,6 +31216,48 @@ const islandChapterRules=[
   {id:'supper',on:'complete:feast',unlock:'supper'},
   {id:'cleared',on:'complete:breakRock',unlock:'cleared'}
 ];
+
+// Seasonal gatherings. Show a find to the mayor, then hear what a friend
+// noticed on a later visit. No bag reservation, expiry or second quest slot.
+const islandGatherings=[
+  {id:'springPath',season:'spring',item:'stone',
+    found:'Du har ju en sten! Prata med mig igen så får jag se.',
+    invite:'Vi gör en stig av stenar till vårfesten. Får jag se en sten?',
+    hint:'Klipp högt gräs och visa mig en sten.',
+    finish:'Så rund den är! Jag ritar av den. Den får bli första steget.',
+    friend:'west',memory:'Jag provade din stig, Pip. Ett kaninhopp mellan varje sten!'},
+  {id:'summerSea',season:'summer',item:'shell',
+    found:'En snäcka! Prata med mig igen så lyssnar vi tillsammans.',
+    invite:'Vi ska ha sommarkonsert. Jag vill bjuda in havet!',
+    hint:'Leta på stranden i söder. Visa mig en snäcka.',
+    finish:'Hör du? Havet övar redan. Håll snäckan mot örat!',
+    friend:'east',memory:'Minns du snäckan, Pip? Jag sjöng med havet. Havet behövde aldrig hämta andan!'},
+  {id:'autumnPrint',season:'autumn',item:'apple',
+    found:'Du har ju ett äpple! Prata med mig igen så tittar vi.',
+    invite:'Vi behöver en stämpel till höstfesten. Hur ser ett äpple ut undertill?',
+    hint:'Skaka ett äppelträd och visa mig ett äpple.',
+    finish:'En liten stjärna! Den ritar jag på alla inbjudningar.',
+    friend:'west',memory:'Jag vände på mitt äpple, Pip. Där var ju stjärnan från inbjudan!'},
+  {id:'winterBand',season:'winter',item:'wood',
+    found:'Du har en gren! Prata med mig igen så trummar vi.',
+    invite:'Snön är så tyst. Ska vi spela något för den?',
+    hint:'Klipp högt gräs och visa mig en gren. Vi kan trumma med den!',
+    finish:'Bom, bom, bom! Tack för lånet. Nu kan din gren hela låten.',
+    friend:'east',memory:'Jag provade din rytm i snön, Pip. Två steg och ett hopp!'}
+];
+function islandGatheringRules(rows){
+  const seasons=new Set();
+  return rows.map(g=>{
+    if(!['spring','summer','autumn','winter'].includes(g.season)||seasons.has(g.season)||
+      !['stone','shell','apple','wood'].includes(g.item)||!['west','east'].includes(g.friend)||
+      ![g.id,g.invite,g.hint,g.found,g.finish,g.memory].every(s=>typeof s==='string'&&s.trim()))
+      throw Error('Invalid gathering '+g.id);
+    seasons.add(g.season);
+    return {id:g.id,on:'complete:gathering.'+g.id};
+  });
+}
+const islandGatheringEvents=islandGatheringRules(islandGatherings);
+for(const g of islandGatherings)islandVoices[g.friend].memories[g.id]=g.memory;
 let morningName='Pip';
 // Three chapters and then ordinary mornings. The written design and the
 // reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
@@ -31470,7 +31513,30 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(meeting()&&book.meet[actor])state.lead=actor;
   }
   const objectives=islandStory(state,bag,hints);
-  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,sample?sample.rules:islandChapterRules);
+  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...islandGatheringEvents]);
+  function gathering(actor,season){
+    if(actor!=='host'||(sample?!sample.gatherings:wallet.lesson<4))return;
+    const g=islandGatherings.find(row=>state.gathering?row.id===state.gathering:row.season===season);
+    if(!g||state.receipts.includes(g.id))return;
+    const ready=!!state.gathering&&bag[g.item]>0;
+    // A second visit without the find still reaches normal guidance.
+    if(!ready&&state.gathering&&state.remindedDay===(wallet.day||1))return;
+    const lines=ready?[g.finish]:state.gathering?[g.hint]:[g.invite,bag[g.item]>0?g.found:g.hint];
+    return {actor,gathering:g.id,ready,lines,scene:[g.item,'eye'],
+      direction:{mode:'casual',moods:[ready?'happy':'curious','proud']}};
+  }
+  function settle(card,season){
+    const live=gathering(card.actor,season);
+    if(!live||live.gathering!==card.gathering||live.ready!==card.ready)return;
+    if(!live.ready){
+      state.gathering=live.gathering;
+      state.remindedDay=wallet.day||1;
+      return;
+    }
+    events.emit('complete:gathering.'+live.gathering);
+    delete state.remindedDay;
+    delete state.gathering;
+  }
   function canFinish(job){
     if(job!==stage()||!events.matches(job.when))return false;
     for(const k in job.take)if((bag[k]||0)<job.take[k])return false;
@@ -31576,12 +31642,15 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     }
     delete rest.key;
     if(!Array.isArray(rest.receipts))rest.receipts=[];
+    delete state.remindedDay;
+    delete state.gathering;
+    if(!islandGatherings.some(g=>g.id===rest.gathering&&!rest.receipts.includes(g.id)))delete rest.gathering;
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
   // The next comment from a resident, in the mood of the current chapter.
   const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
-  return {state,hints,load,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
+  return {state,hints,load,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
     meeting,
     offerFor:actor=>{
@@ -33583,7 +33652,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const next=()=>{
       if(dialog.writer.finish())return;
       close();
-      if(!story)return;
+      if(!story&&!job.gathering)return;
       complete(job);
       if(job.reward&&owned.has(job.reward))
         note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!',job.reward);
@@ -35160,6 +35229,8 @@ function morningGame(scene,m,blocks,control,bar){
   function chat(who){
     const job=stage();
     if(job.actor===who)return job;
+    const invitation=tale.gathering(who,season);
+    if(invitation)return invitation;
     const reply=tale.reply(who);
     if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
     const visit=tale.visit(who,who!=='host'&&!plan.homes.some(h=>h.owner===who),
@@ -35249,6 +35320,7 @@ function morningGame(scene,m,blocks,control,bar){
     brief();
   }
   function complete(job,inside=true){
+    if(job.gathering){tale.settle(job,season);return;}
     if(tale){
       if(!tale.canFinish(job))return;
     }else{

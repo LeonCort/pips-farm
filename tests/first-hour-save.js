@@ -74,3 +74,15 @@ loaded.dawn();const pinned=loaded.state.offers[0];
 loaded.dawn();assert.equal(loaded.state.offers[0],pinned);
 assert(loaded.swap(0));assert.notEqual(loaded.state.offers[0].kind,pinned.kind);
 console.log('First Morning favour checks passed');
+
+// An optional activity must leave the player's tracked work intact, even
+// when the untracked favour rotates and the journal is reopened.
+const overnight=C.islandTale(wallet,bag,tools);
+overnight.load(JSON.parse(JSON.stringify(loaded.save())));
+const tracked=overnight.state.offers[overnight.state.pin];
+const prior=JSON.stringify(tracked);
+overnight.dawn();
+assert.equal(JSON.stringify(overnight.state.offers[overnight.state.pin]),prior);
+assert.equal(overnight.stage().giver,tracked.actor);
+assert.equal(overnight.stage().kind,tracked.kind);
+assert.equal(overnight.state.offers.filter(o=>o.actor===tracked.actor).length,1);

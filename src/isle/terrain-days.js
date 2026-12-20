@@ -253,7 +253,30 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(meeting()&&book.meet[actor])state.lead=actor;
   }
   const objectives=islandStory(state,bag,hints);
-  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,sample?sample.rules:islandChapterRules);
+  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...islandGatheringEvents]);
+  function gathering(actor,season){
+    if(actor!=='host'||(sample?!sample.gatherings:wallet.lesson<4))return;
+    const g=islandGatherings.find(row=>state.gathering?row.id===state.gathering:row.season===season);
+    if(!g||state.receipts.includes(g.id))return;
+    const ready=!!state.gathering&&bag[g.item]>0;
+    // A second visit without the find still reaches normal guidance.
+    if(!ready&&state.gathering&&state.remindedDay===(wallet.day||1))return;
+    const lines=ready?[g.finish]:state.gathering?[g.hint]:[g.invite,bag[g.item]>0?g.found:g.hint];
+    return {actor,gathering:g.id,ready,lines,scene:[g.item,'eye'],
+      direction:{mode:'casual',moods:[ready?'happy':'curious','proud']}};
+  }
+  function settle(card,season){
+    const live=gathering(card.actor,season);
+    if(!live||live.gathering!==card.gathering||live.ready!==card.ready)return;
+    if(!live.ready){
+      state.gathering=live.gathering;
+      state.remindedDay=wallet.day||1;
+      return;
+    }
+    events.emit('complete:gathering.'+live.gathering);
+    delete state.remindedDay;
+    delete state.gathering;
+  }
   function canFinish(job){
     if(job!==stage()||!events.matches(job.when))return false;
     for(const k in job.take)if((bag[k]||0)<job.take[k])return false;
@@ -359,12 +382,15 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     }
     delete rest.key;
     if(!Array.isArray(rest.receipts))rest.receipts=[];
+    delete state.remindedDay;
+    delete state.gathering;
+    if(!islandGatherings.some(g=>g.id===rest.gathering&&!rest.receipts.includes(g.id)))delete rest.gathering;
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
   // The next comment from a resident, in the mood of the current chapter.
   const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
-  return {state,hints,load,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
+  return {state,hints,load,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
     meeting,
     offerFor:actor=>{

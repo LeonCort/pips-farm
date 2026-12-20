@@ -543,6 +543,8 @@ function morningGame(scene,m,blocks,control,bar){
   function chat(who){
     const job=stage();
     if(job.actor===who)return job;
+    const invitation=tale.gathering(who,season);
+    if(invitation)return invitation;
     const reply=tale.reply(who);
     if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
     const visit=tale.visit(who,who!=='host'&&!plan.homes.some(h=>h.owner===who),
@@ -632,6 +634,7 @@ function morningGame(scene,m,blocks,control,bar){
     brief();
   }
   function complete(job,inside=true){
+    if(job.gathering){tale.settle(job,season);return;}
     if(tale){
       if(!tale.canFinish(job))return;
     }else{
