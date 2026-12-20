@@ -391,6 +391,27 @@ if(plan.days){
    assert(Math.abs(m.field.at(-5,-15)-2.07)<.01&&Math.abs(m.field.at(0,-19)-3.57)<.01);
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
    if(plan.clearings){
+     if(plan.groves){
+       // Only test authored planting, before a player changes the landscape.
+       const defaults=grove.concat(pines);
+       for(const [i,{x,z}] of defaults.entries()){
+         for(const {x:u,z:v} of defaults.slice(0,i))
+           assert(Math.hypot(x-u,z-v)>=5,'crowded default crowns '+[x,z,u,v]);
+       }
+       for(const [x,z] of plan.trees){
+         for(const [u,v] of [...plan.wood,...plan.stone])
+           assert(Math.hypot(x-u,z-v)>2,'tree at pickup '+[x,z,u,v]);
+         for(const [u,v] of [[-14,8],[-8,12],[9,12.5],[11,-3]])
+           assert(z<v||z>v+5||Math.abs(x-u)>2.4,'foreground tree '+[x,z,u,v]);
+         for(const [u,v] of [plan.west,plan.east,...plan.sites])
+           assert(Math.hypot(x-u,z-v)>3,'crowded campsite '+[x,z,u,v]);
+       }
+       for(const [,,x,z] of plan.treeMoves)
+         assert(plan.trees.some(([u,v])=>x===u&&z===v),'lost saved tree '+[x,z]);
+       for(const d of y.morning.drops)assert(d.g.scale.x<1.5,'oversized '+d.kind);
+       for(const [x,z] of [[-13,-15],[1,-4],[-5,-2.5],[11,-3],[9,12.5],[-14,5],[19,7]])
+         assert(plan.height(x,z)<.2,'overgrown view '+[x,z]);
+     }
      // Both overlooks and the entire walk between them should work
      // without relying on a foreground tree disappearing over Pip.
      viewAt(-5,-2.5);
@@ -405,7 +426,7 @@ if(plan.days){
      const rushes=lab.scene.getObjectByName('Frosted rushes');
      const previous=zoneSeason;
      zoneSeason='winter';lab.tick(.05);
-     assert(rushes.visible&&rushes.count===14,'show only finds requiring a sweep under snow');
+     assert(rushes.visible&&rushes.count===14,'mark finds in tall grass under snow');
      assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
      zoneSeason=previous;lab.tick(.05);
      assert.equal(rushes.visible,previous==='winter');
@@ -428,9 +449,30 @@ if(plan.days){
    return (at(1.54)-at(0))/2;
  };
  if(plan.clearings&&other&&!plan.homes.length){
+   assert(!y.morning.backpack.hidden,'backpack visible on arrival');
+   y.morning.backpack.onclick();lab.tick(.05);
+   assert(y.morning.pockets&&!y.morning.owned.size,'open empty backpack before the mayor');
+   y.shortcut('escape');lab.tick(.05);
+   assert(!y.morning.pockets);
    const twig=y.morning.drops.find(d=>d.pos[0]===0&&d.pos[1]===19);
    viewAt(0,19.8);tap();wait(28);
    assert(twig.taken&&y.morning.bag.wood===1,'collect before the first conversation');
+   for(const kind of ['wood','stone']){
+     const d=y.morning.drops.find(d=>d.kind===kind&&!d.taken&&plan.height(...d.pos)>.4);
+     const height=plan.height(...d.pos),count=y.morning.bag[kind];
+     viewAt(d.pos[0],d.pos[1]+.88);tap();wait(28);
+     assert(d.taken&&y.morning.bag[kind]===count+1,'hand pickup in tall grass '+kind);
+     assert.equal(plan.height(...d.pos),height);
+   }
+   y.shortcut('b');lab.tick(.05);
+   assert(y.morning.pockets&&!y.morning.owned.size);
+   const {slots,tools}=y.morning.pack;
+   for(const [i,count] of [2,1].entries()){
+     const item=slots[tools.length+i];
+     assert(!item.hidden&&item.innerHTML.includes('<b>'+count+'</b>'),'early pickup count');
+   }
+   y.shortcut('b');lab.tick(.05);
+   assert(!y.morning.pockets);
    viewAt(...plan.spawn);
  }
  let homeHeight,turns=0,visited=false,checkedBank=false;
@@ -589,9 +631,9 @@ if(plan.days){
      assert(targets.length,'missing sites');
      const n=targets[0],[x,z]=n.pos;
      viewAt(x,z+.88);pip.rotation.y=Math.PI;
-     const tool=n.g?'blade':n.tool;
+     const tool=n.tool;
      if(tool&&y.morning.active!==tool)y.shortcut(String(y.morning.pack.tools.indexOf(tool)+1));
-     if(n.g&&plan.height(...n.pos)>.2){tap();wait(21);assert(plan.height(...n.pos)<.2,'drop '+n.pos);}
+     const grass=n.g&&plan.height(...n.pos);
      if(n.kind==='bug'){p.x=n.pos[0];p.z=n.pos[1]+.5;}
      tap();
      if(n.kind==='fish'){
@@ -599,6 +641,7 @@ if(plan.days){
        assert(Math.abs(pip.rotation.y-Math.atan2(n.water.x-p.x,n.water.z-p.z))<.01);
      }
      for(let j=0;j<125&&y.morning.busy;j++)lab.tick(.05);
+     if(n.g)assert.equal(plan.height(...n.pos),grass,'pickup must leave grass intact');
      assert(n.taken||n.done||n.kind==='apple'||n.kind==='fish'||n.pit,'action '+n.kind);
    }
  }

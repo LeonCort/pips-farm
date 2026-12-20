@@ -221,14 +221,14 @@ function harbourTerrain(world){
       planted.push([x,z]);
     }
     plan.trees.forEach(([x,z],i)=>tree(x,z,380+i));
-    if(ridge)for(const [x,z,id] of [[-7.9,-15.8,2],[-2.8,-20.4,1],[7.5,-19.6,4],[12,-15.1,3],[-13.8,-15.2,0]])
+    if(ridge)for(const [x,z,id] of [[-7.9,-15.8,2],[-2.8,-20.4,1],[7.5,-19.6,4],[12,-15.1,3],[plan.groves?-16.6:-13.8,-15.2,0]])
       tree(x,z,520+id,id%2===0);
     // Keep an open meadow around the two camps. Only the deep west woods
     // and the stand above the mill carry conifers.
     for(let i=0;i<(plan.landing?390:230);i++){
       const x=plan.landing?hash(i,52)*70-35:hash(i,52)*44-24,z=hash(i,39)*60-30;
       const grove=plan.landing?x< -27||z< -18:x< -12||z< -20;
-      if(ridge&&(planted.some(([a,b])=>Math.hypot(a-x,b-z)<3.6)||!field.walkable(x,z)||ridge.blocked(x,z)||ridge.brook(x,z)<.85||Math.abs(x)<1.5&&z>-20))continue;
+      if(ridge&&(planted.some(([a,b])=>plan.groves?Math.hypot(a-x,(b-z)*.81)<5.35:Math.hypot(a-x,b-z)<3.6)||!field.walkable(x,z)||ridge.blocked(x,z)||ridge.brook(x,z)<.85||Math.abs(x)<1.5&&z>-20))continue;
       if(!grove||bank(x,z)<1.2||edge(x,z)>-5||path(x,z)<2||
         plan.mill&&Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z)||
         planted.some(([u,v])=>Math.hypot(x-u,z-v)<2.75))continue;
@@ -262,18 +262,28 @@ function harbourTerrain(world){
     const open=(x,z)=>(!ridge||!ridge.blocked(x,z)&&Math.abs(x)>1.05&&Math.abs(x+5)>1.05||z> -2)&&bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
       !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&(!plan.mill||Math.hypot(x-plan.mill.x,z-plan.mill.z)>2);
     const patches=plan.festival?[[2.1,11.3],[-2.8,11.2],[1,12.3],[6.8,7.3],[-6.8,7.3]]:plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
-    for(let i=0;i<220;i++){
+    if(plan.groves){
+      // Low accents at the turns and in the shade, in pairs of uneven size.
+      patches.push([-5,17.4],[-5.8,18.3],[6.3,17.4],[7.3,17.8],[-13.5,12],[-14.5,12.4],
+        [13.7,10.7],[14.5,11.8],[-18,4.7],[-17.2,5.3],[22.4,4],[23.3,3.3],
+        [-8.8,6],[-9.5,7.2],[7.8,4.5],[8.6,4.2],[-7.6,-1],[-6.9,-1.7],[5.8,-2.5],[6.2,-1.7]);
+      // Follow the shoulders of the grass drifts, away from exposed finds.
+      for(const [x,z,w,h] of plan.beds)patches.push([x-.76*w,z+.52*h],[x+.87*w,z-.34*h]);
+    }
+    else for(let i=0;i<220;i++){
       const x=plan.landing?hash(i,432)*68-34:hash(i,432)*39-22,z=hash(i,533)*53-26;
       if(open(x,z)&&!patches.some(([u,v])=>Math.hypot(x-u,z-v)<2.6))patches.push([x,z]);
     }
+    const quiet=(x,z)=>plan.groves&&(plan.wear(x,z)>.25||
+      plan.wood.some(([u,v])=>Math.hypot(x-u,z-v)<1.36)||plan.stone.some(([u,v])=>Math.hypot(x-u,z-v)<1.36));
     const flowers=new T.InstancedMesh(woodlandPlant('flower',true),islandScatterFinish('petal',T.DoubleSide),patches.length*5);
     flowers.name='Wildflowers';flowers.count=0;flowers.receiveShadow=true;flowers.frustumCulled=false;
     patches.forEach(([u,v],i)=>{
-      const count=2+Math.floor(hash(i,78)*(gfxLow?2:4));
+      const count=plan.groves?3+i%3:2+Math.floor(hash(i,78)*(gfxLow?2:4));
       for(let j=0;j<count;j++){
         const k=i*7+j,a=2.4*j+hash(i,80)*6.28,d=.48*Math.sqrt(j);
         const x=u+d*Math.cos(a),z=v+d*Math.sin(a);
-        if(open(x,z)&&(!plan.clearings||z<0||plan.wear(x,z)<.8))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
+        if(open(x,z)&&!quiet(x,z)&&(!plan.clearings||z<0||plan.wear(x,z)<.8))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
       }
     });
     beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
@@ -306,9 +316,19 @@ function harbourTerrain(world){
         color.needsUpdate=true;
       }
     };
-    const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
+    const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),plan.groves?planted.length*3:90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
-    for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){
+    // Tiny groups on the far shoulder of trunks keep the camera side
+    // clear. Sample all banks directly instead of scattering over the centre.
+    if(plan.groves)planted.forEach(([u,v],i)=>{
+      const side=i%2?1:-1;
+      for(let j=0;j<3;j++){
+        const x=u+side*(.72+.35*j),z=v-.8+.34*j+.18*hash(i,j);
+        if(quiet(x,z)||!open(x,z)||patches.some(([a,b])=>Math.hypot(x-a,z-b)<.64))continue;
+        woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,i+j*2.4,1.35-.19*j);
+      }
+    });
+    else for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){
       const k=j+720,x=hash(k,7)*32-15,z=hash(k,23)*54-27;
       if(!open(x,z)||patches.some(([u,v])=>Math.hypot(x-u,z-v)<1))continue;
       woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));

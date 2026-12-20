@@ -108,7 +108,7 @@ const islandGatherings=[
   {id:'springPath',season:'spring',item:'stone',
     found:'Du har ju en sten! Prata med mig igen så får jag se.',
     invite:'Vi gör en stig av stenar till vårfesten. Får jag se en sten?',
-    hint:'Klipp högt gräs och visa mig en sten.',
+    hint:'Plocka upp en sten och visa mig den.',
     finish:'Så rund den är! Jag ritar av den. Den får bli första steget.',
     friend:'west',memory:'Jag provade din stig, Pip. Ett kaninhopp mellan varje sten!'},
   {id:'summerSea',season:'summer',item:'shell',
@@ -126,7 +126,7 @@ const islandGatherings=[
   {id:'winterBand',season:'winter',item:'wood',
     found:'Du har en gren! Prata med mig igen så trummar vi.',
     invite:'Snön är så tyst. Ska vi spela något för den?',
-    hint:'Klipp högt gräs och visa mig en gren. Vi kan trumma med den!',
+    hint:'Plocka upp en gren och visa mig den. Vi kan trumma med den!',
     finish:'Bom, bom, bom! Tack för lånet. Nu kan din gren hela låten.',
     friend:'east',memory:'Jag provade din rytm i snön, Pip. Två steg och ett hopp!'}
 ];

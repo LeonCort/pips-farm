@@ -772,6 +772,12 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
   for(const crown of crowns) targets.delete(crown);
   const accept=o=>targets.has(o);
   let snowReady=false;
+  const study=meadow.world?.yard?.study;
+  if(study?.groves)study.packSnow=spots=>{
+    study.findSpots=spots;
+    if(snowReady&&zoneSeason==='winter')snowMask();
+    else snowReady=false;
+  };
   function snowMask(){
     const {W,box,map,tex}=SNX,plan=meadow.world?.yard?.study;
     box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
@@ -795,6 +801,19 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       const shoulder=smooth(.38,1.18,meadow.distance(x,z));
       map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
         Math.round(255*river*coast*beach*bank*drift*(.23+.77*shoulder)) : 0;
+    }
+    // Pack the deep layer under small finds. Leave the snow colour and
+    // tracks intact, just as on the market path. Touch only nearby texels.
+    if(plan?.groves){
+      const dx=box.z/W,dz=box.w/W;
+      for(const [x,z] of plan.findSpots||[...plan.wood,...plan.stone]){
+        const u=(x-box.x)/dx-.5,v=(z-box.y)/dz-.5;
+        for(let i=Math.ceil(u-1.6/dx);i<=u+1.6/dx;i++)
+          for(let j=Math.ceil(v-1.6/dz);j<=v+1.6/dz;j++){
+            const k=4*(j*W+i)+1;
+            map[k]=Math.round(map[k]*(.15+.85*smooth(.52,1.6,Math.hypot((i-u)*dx,(j-v)*dz))));
+          }
+      }
     }
     tex.needsUpdate=true;snowReady=true;
   }

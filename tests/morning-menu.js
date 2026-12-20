@@ -20,6 +20,11 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await tap('#morningMirror nav [aria-label="Skor"]');
     await tap('#morningMirror [aria-label="Klar"]');
     await page.locator('#boot').waitFor({state:'hidden',timeout:150000});
+    await tap('button[aria-label="Ryggsäck"]');
+    await page.locator('.pocketShade:visible').waitFor();
+    assert.equal(await page.locator('.pocketItem:visible').count(),0);
+    assert.equal(await page.locator('.pocketCursor').count(),0);
+    await tap('.pocketClose');
     await tap('#menuBtn');
     await tap('.m2snd');
     await tap('.m2ctl');

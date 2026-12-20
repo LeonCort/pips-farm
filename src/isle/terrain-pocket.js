@@ -50,7 +50,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   const cells=[];
   function point(i){
     cells[cursor].classList.remove('pocketCursor');
-    dirty=true;cursor=i;cells[i].classList.add('pocketCursor');
+    dirty=true;cursor=i;
+    if(!fresh||!slots[i]?.hidden)cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
   const slots=Array.from({length:days?18:12},(_,i)=>{
