@@ -1462,7 +1462,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220073329">
+<meta name="app-ver" content="20261220081834">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -29473,7 +29473,7 @@ const guideStarter={
   legs:guideSets.map(s=>s.legs.id),
   shoes:guideSets.map(s=>s.shoes.id)
 };
-function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
+function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
   const nav=dlg.querySelector('nav'),panel=dlg.querySelector('.choices'),label=dlg.querySelector('label');
   const input=label.querySelector('input'),[back,next]=dlg.querySelectorAll('footer button');
   const steps=[
@@ -29508,7 +29508,8 @@ function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,
     style(look.cut);tint();paint();dress?.();
   }
   function show(i){
-    index=i;turn=.14;
+    index=i;turn=.14;picked=-1;
+    acting?.start('');
     const [key,title]=steps[i],wear=i>=clothing&&!setsOnly,end=i===steps.length-1||wear&&full;
     dlg.classList.toggle('wear',wear);
     dlg.classList.toggle('collection',wear&&full);
@@ -29533,6 +29534,10 @@ function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,
       const b=button(r,name,()=>{
         const selectedButton=change()||b;refresh();picked=performance.now();
         for(const child of r.children)child.setAttribute('aria-pressed',String(child===selectedButton));
+        if(wear&&acting){
+          const item=closetCatalog.find(entry=>entry.id===selectedButton.dataset.item);
+          acting.start(item?item.type:'off');
+        }
         if(!wear)tabs[2].hidden=!look.cut;
       },selected);
       return b;
@@ -29648,6 +29653,148 @@ function guidePaper(){
   }
   return {texture,resize};
 }
+// Leon's fitting-room reactions. Angles are local radians added to the
+// freshly sampled Blender idle. See docs/ANIMATION.md for the acting beats.
+function mirrorActing(bones,face,look){
+  const {Spine:body,Skull:head,Hips:hips}=bones;
+  const left=bones['Arm.L'],right=bones['Arm.R'],elbow=bones['Forearm.R'];
+  const thigh=bones['Thigh.R'],knee=bones['Shin.R'],foot=bones['Ankle.R'];
+  const support=bones['Thigh.L'],ankle=bones['Ankle.L'];
+  const joints=Object.values(bones),last=joints.map(b=>b.quaternion.clone());
+  const origin=new T.Vector3(),plant=new T.Vector3(),moved=new T.Vector3();
+  let action='',skirt=null,blend=false,oldSide=0,oldFront=0;
+  // Shear from the waistband so the hem follows the moving knee without
+  // pulling the top edge out of the shirt. Release it before gameplay.
+  function release(){
+    if(!skirt)return;
+    skirt.matrixAutoUpdate=true;
+    skirt.updateMatrix();
+    skirt=null;
+  }
+  function start(type){
+    blend=!!action&&!!type;
+    if(blend){
+      origin.copy(hips.position);
+      for(let i=0;i<joints.length;i++)last[i].copy(joints[i].quaternion);
+    }
+    oldSide=skirt?-skirt.matrix.elements[4]:0;
+    oldFront=skirt?-skirt.matrix.elements[6]:0;
+    release();
+    action=type;
+    if(type==='legs'||type==='shoes')skirt=hips.getObjectByName('closet-skirt');
+  }
+  // Sample the ankle in actor space, independent of the player's drag.
+  function pivot(out){
+    return out.copy(ankle.position).applyQuaternion(bones['Shin.L'].quaternion)
+      .add(bones['Shin.L'].position).applyQuaternion(support.quaternion).add(support.position);
+  }
+  function apply(ms){
+    if(!action)return false;
+    const t=ms/(action==='shoes'?1480:action==='legs'?1320:action==='coat'?1370:action==='specs'?1050:1190);
+    if(t>=1){release();action='';return false;}
+    const glance=smooth(0,.17,t)-smooth(.51,.72,t);
+    const show=smooth(.12,.37,t)-smooth(.68,.95,t);
+    const twist=smooth(.32,.54,t)-smooth(.55,.78,t);
+    const proud=smooth(.54,.73,t)-smooth(.76,1,t);
+    const brim=!!look.clothes.hat;
+    let side=0,front=0;
+    if(action==='shoes'){
+      // Roll onto the left foot. Counter-rotate its ankle and translate
+      // the hips by the exact displacement, keeping the sole planted.
+      const shift=smooth(.04,.23,t)-smooth(.78,1,t);
+      // Let the shoulders and head catch up as the shoe lands.
+      const land=smooth(.79,.88,t)-smooth(.88,1,t);
+      const nod=smooth(.83,.91,t)-smooth(.91,1,t);
+      body.rotation.x+=.12*land;
+      head.rotation.x+=.16*nod;
+      elbow.rotation.x-=.4*twist+.23*land;
+      pivot(plant);
+      side=.135*shift;front=.42*show;
+      support.rotation.z+=.205*shift;
+      ankle.rotation.z-=.205*shift;
+      hips.position.add(plant.sub(pivot(moved)));
+      body.rotation.x+=.18*glance-.08*proud;
+      body.rotation.z+=.08*shift;
+      head.rotation.x+=(brim?.205:.49)*glance-.13*proud;
+      head.rotation.y+=.32*glance;
+      // Keep the knee behind a rigid hem. Lead with the toe instead.
+      thigh.rotation.x-=(skirt?.55:1.13)*show;
+      thigh.rotation.z+=.2*shift+(skirt?.025:.03)*show;
+      foot.rotation.z-=.2*shift;
+      knee.rotation.x+=(skirt?.045:.79)*show;
+      foot.rotation.x+=.16*show-.32*twist;
+      foot.rotation.y+=.72*twist-.19*show;
+      left.rotation.z-=.44*shift;
+      right.rotation.z+=.43*show;
+    }else if(action==='legs'){
+      // Check the fit down one side, then show the opposite side.
+      head.rotation.x+=(brim?.25:.43)*glance-.14*proud;
+      head.rotation.y-=.36*glance;
+      body.rotation.y+=.54*show-.92*twist;
+      body.rotation.z+=.12*show-.2*twist;
+      left.rotation.z-=(skirt?.88:.5)*show;
+      right.rotation.z+=(skirt?.88:.35)*show;
+      side=.19*show+.055*(smooth(.5,.65,t)-smooth(.7,.82,t));
+      front=.19*twist;
+      thigh.rotation.z+=(skirt?.22:.35)*show;
+      thigh.rotation.x-=.33*twist;
+      knee.rotation.x+=.55*twist;
+      foot.rotation.y+=.36*show;
+    }else if(action==='hat'||action==='specs'){
+      const hat=action==='hat';
+      head.rotation.y+=(hat?.58:.35)*show-(hat?1.05:.64)*twist;
+      head.rotation.z+=(hat?.22:-.13)*show-.23*twist;
+      head.rotation.x+=(hat?.26:.15)*glance-.14*proud;
+      body.rotation.y+=.12*show-.22*twist;
+      // Lift from the shoulder first, then fold the forearm by the temple.
+      const reach=smooth(.07,.31,t)-smooth(.49,.74,t);
+      const fold=reach*(2-reach);
+      right.rotation.z+=(hat?1.57:1.37)*reach;
+      right.rotation.x-=.64*fold;
+      elbow.rotation.z+=1.06*fold;
+      elbow.rotation.x-=1.12*fold;
+    }else if(action==='off'){
+      head.rotation.y+=.24*show-.48*twist;
+      head.rotation.z+=.16*proud;
+      head.rotation.x+=.18*glance;
+    }else{
+      // Check a sleeve, spread a blouse, or open both arms for a jacket.
+      const coat=action==='coat',blouse=action==='blouse';
+      body.rotation.y+=(blouse?-.45:.25)*show+(blouse?.76:-.52)*twist;
+      head.rotation.x+=(brim?.2:.34)*glance-.17*proud;
+      head.rotation.y+=(blouse?-.28:.44)*glance;
+      head.rotation.z+=.14*proud;
+      right.rotation.z+=(coat?1.06:blouse?.68:.88)*show;
+      left.rotation.z-=(coat?1.06:blouse?.68:.22)*show;
+      if(blouse){
+        left.rotation.x-=.54*show;
+        bones['Forearm.L'].rotation.x-=.98*show;
+        right.rotation.z-=.47*show;
+        head.rotation.z-=.18*glance;
+      }
+      right.rotation.x-=.35*show;
+      elbow.rotation.x-=(coat?.17:.51)*show;
+    }
+    if(skirt){
+      const carry=blend?1-smooth(0,.15,t):0;
+      side+=(oldSide-side)*carry;front+=(oldFront-front)*carry;
+      skirt.matrixAutoUpdate=false;
+      skirt.matrix.set(1,-side,0,.08*side, 0,1,0,skirt.position.y, 0,-front,1,.08*front, 0,0,0,1);
+      skirt.matrixWorldNeedsUpdate=true;
+    }
+    if(blend){
+      const weight=1-smooth(0,.15,t);
+      hips.position.lerp(origin,weight);
+      for(let i=0;i<joints.length;i++)joints[i].quaternion.slerp(last[i],weight);
+      if(!weight)blend=false;
+    }
+    // A smile while looking, surprise, then a short closed-eye grin.
+    const wow=action!=='off'&&t>.42&&t<.6;
+    face.offset.set(wow||t>.71&&t<.8?.5:0,wow?.5:0);
+    return true;
+  }
+  return {start,apply};
+}
 // Leon's First Morning creator. Fit the actual travelling actor before the
 // stride controller takes ownership of its bones. No second WebGL context.
 
@@ -29681,10 +29828,12 @@ let creatorReopen=null,creatorDawn=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
+  const fitting=q.get('practice')==='1'&&q.get('fitting')==='1';
   let saved;
   try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+  if(fitting)saved={wardrobe:true,clothes:guideSets[0]};
   if(draft)saved=draft;
-  const edit=!!draft||q.get('creator')==='1'||(!saved&&(!q.has('practice')||q.get('creator')==='auto')&&!q.has('interior'));
+  const edit=fitting||!!draft||q.get('creator')==='1'||(!saved&&(!q.has('practice')||q.get('creator')==='auto')&&!q.has('interior'));
   if(!edit&&!saved)return;
   const look={name:creatorClean(saved?.name),cut:3,skin:1,hair:1,eye:0,freckles:0,lashes:0};
   for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
@@ -29776,7 +29925,7 @@ async function morningCreator(model,q,draft){
   if(edit){
     await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
     if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
-    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+    if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
   for(const [id,g] of shapes)if(id!==look.cut){g.dispose();shapes.delete(id);}
@@ -29786,7 +29935,7 @@ async function morningCreator(model,q,draft){
   creatorDawn=day=>{
     if(day<3||look.wardrobe)return;
     look.wardrobe=look.newCloset=true;announce();
-    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+    if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   };
   creatorReopen=async()=>{
     const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();
@@ -29806,7 +29955,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,setsOnly){
+function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,guided,setsOnly){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -29866,12 +30015,15 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,s
       if(worn)worn.visible=true;
       return images;
     }
+    const face=parts.get('Face').material.map;
+    const acting=guided&&!reduced&&new URLSearchParams(location.search).get('fittingMotion')!=='previous'
+      ?mirrorActing(bones,face,look):null;
     let guide;
-    if(guided)guide=guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,names,finish,
+    if(guided)guide=guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,names,finish,
       pose(){
         // A live blink or the selection hop must never stick in a portrait.
         actor.position.y=actor.rotation.z=0;
-        motion.Idle.apply(0,1);parts.get('Face').material.map.offset.x=0;
+        motion.Idle.apply(0,1);face.offset.set(0,0);
       }});
     else{
       let thumbs=pictures();
@@ -29925,27 +30077,31 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,s
     stand.onpointermove=e=>{if(drag){angle=drag[1]+(e.clientX-drag[0])*6/stand.clientWidth;if(guide)guide.turn=angle;}};
     stand.onlostpointercapture=()=>drag=null;
     function finish(){
+      acting?.start('');
       look.name=creatorClean(input.value);
       cancelAnimationFrame(frame);actor.rotation.set(0,0,0);actor.position.y=0;scene.remove(actor);
-      parts.get('Face').material.map.offset.x=0;
+      motion.Idle.apply(0,1);face.offset.set(0,0);
       parent.insertBefore(canvas,next);renderer.setPixelRatio(ratio);CURVE.u.strength.value=curve;resize();
       paper?.texture.dispose();contact.geometry.dispose();contact.material.dispose();dlg.close();dlg.remove();resolve();
     };
     function tick(now){
       if(guide){angle=guide.turn;picked=guide.picked;}
       const t=now*.001;
-      const u=picked<0||reduced?1:Math.min(1,Math.max(0,(now-picked)/460));
+      motion.Idle.apply(t/motion.Idle.duration%1,1);
+      face.offset.set(morningBlink(t)<.48?.5:0,0);
+      const elapsed=Math.max(0,now-picked);
+      const performing=acting?.apply(elapsed);
+      const u=picked<0||reduced||performing?1:Math.min(1,elapsed/460);
       actor.position.y=.044*Math.sin(Math.PI*u);
       actor.rotation.z=.048*Math.sin(Math.PI*2*u)*(1-u);
-      motion.Idle.apply(t/motion.Idle.duration%1,1);
-      parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
       const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
       const close=guide?guide.close:tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
       if(paper){paper.resize(Math.round(w*1.5),Math.round(h*1.5));scene.background=paper.texture;}
       // Accessory fitting needs a little more room above the brow for hats.
       const fit=guide&&dlg.dataset.step,hat=fit==='hat',eyes=fit==='specs';
       const zoom=eyes?.395:hat?.495:close?.53:.88;
-      const width=eyes?.465:hat?.5:guide&&close?.505:.51;
+      const room=acting&&dlg.classList.contains('wear');
+      const width=room&&(hat||eyes)?.545:eyes?.465:hat?.5:guide&&close?.505:room?(fit==='shoes'?.647:.69):.51;
       const center=eyes?1.1:hat?1.11:close?(guide?1.04:1.124):.78;
       draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(zoom,width*h/w),center,angle);
       scene.background=plain;
