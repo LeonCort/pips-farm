@@ -146,9 +146,17 @@ After the name, pick one of three tops, then bottoms, then shoes. Use
 morning a shirt bubble points to the pause button. Tap it and the starred
 shirt to browse all 15 designs per category. Hats, glasses and jackets
 each have a crossed-out first tile for wearing nothing in that slot.
-Tapping the worn piece again also removes it. Choosing no hat with
-the knitted cap hairstyle reveals the short cut. The face returns to
-character editing.
+Tapping the worn piece again also removes it. The original knitted beanie is
+an extra hat. Old beanie saves use short hair underneath, retaining any
+separately worn hat. Players can remove an existing hat before day three.
+The face returns to character editing. Hair and dye changes preserve headwear.
+
+Compare with `&hatHair=previous` for the shared liner. Run `node tests/hat-hair.js fits`
+after rebuilding for the three angles and two screen sizes. Add `icon` to
+rebuild the original knit thumbnail. The separate `assets/isle/hat-hair.json` stores
+four Blender fits per cut in sunhat, cap, beret and knit order.
+Use `node tests/creator.js knitDay lashes knit` and `node tests/creator.js sunRain lashes sunhat rain`
+to check the fitted hair on the travelling rig.
 The unlock stays with the look even when practice restarts. Saved clothes
 use the same IDs. Test the reward and pause flow with `node tests/morning-menu.js`.
 Run `node tests/guide.js` for compact layouts, legacy looks and cap navigation.
