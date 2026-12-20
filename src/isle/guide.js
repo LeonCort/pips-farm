@@ -10,7 +10,7 @@ const guideStarter={
   legs:guideSets.map(s=>s.legs.id),
   shoes:guideSets.map(s=>s.shoes.id)
 };
-function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
+function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
   const nav=dlg.querySelector('nav'),panel=dlg.querySelector('.choices'),label=dlg.querySelector('label');
   const input=label.querySelector('input'),[back,next]=dlg.querySelectorAll('footer button');
   const steps=[
@@ -45,7 +45,8 @@ function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,
     style(look.cut);tint();paint();dress?.();
   }
   function show(i){
-    index=i;turn=.14;
+    index=i;turn=.14;picked=-1;
+    acting?.start('');
     const [key,title]=steps[i],wear=i>=clothing&&!setsOnly,end=i===steps.length-1||wear&&full;
     dlg.classList.toggle('wear',wear);
     dlg.classList.toggle('collection',wear&&full);
@@ -70,6 +71,10 @@ function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,
       const b=button(r,name,()=>{
         const selectedButton=change()||b;refresh();picked=performance.now();
         for(const child of r.children)child.setAttribute('aria-pressed',String(child===selectedButton));
+        if(wear&&acting){
+          const item=closetCatalog.find(entry=>entry.id===selectedButton.dataset.item);
+          acting.start(item?item.type:'off');
+        }
         if(!wear)tabs[2].hidden=!look.cut;
       },selected);
       return b;
