@@ -226,8 +226,14 @@ function m2Page(on) {
     b.addEventListener('click', (e) => { e.stopPropagation(); gfxSet(i, true); M2.mode?.graphics(i); Snd.play('pop', { gain: 0.4, f: [420, 760, 980][i] }); if (i) Snd.play('sparkle', { gain: 0.3 }, 0.05); m2PageDraw(); }); return b; });
   const sep = document.createElement('div'); sep.className = 'm2sep'; const fill = document.createElement('div'); fill.className = 'm2fill';
   const ver = document.createElement('button'); ver.type = 'button'; ver.className = 'm2ver'; const mv = document.querySelector('meta[name="app-ver"]'); ver.textContent = 'Pips ö · version ' + (mv ? mv.content : '?');
-  ver.addEventListener('click', (e) => { e.stopPropagation(); if(M2.mode)return; const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
-    if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
+  ver.addEventListener('click', (e) => { e.stopPropagation(); if(M2.mode&&!M2.mode.travelLab)return; const now = performance.now(); M2.taps = now - M2.tapT < 600 ? M2.taps + 1 : 1; M2.tapT = now;
+    if(M2.mode&&M2.taps>=5){
+      M2.taps=0;
+      if(!inn.querySelector('.travelLab')){
+        const launch=document.createElement('button');launch.className='travelLab m2ver';
+        launch.textContent='DEV · Stav & stege';launch.onclick=M2.mode.travelLab;inn.insertBefore(launch,ver);
+      }
+    }else if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
   inn.append(hd, h('Grafik'), seg,
     row('fps', 'Bilder per sekund', tap('fpsBtn')), row('draw', 'Hur långt man ser', tap('drawBtn')), row('fx', 'Ljuseffekter', tap('fxQBtn')), row('grass', 'Gräs runt Pip', tap('grassBtn')),
     h('Spelet'), row('cam', 'Kamera', () => M2.mode?M2.mode.changeCamera():tap('camBtn')()), row('pay', 'Betala av sig själv', () => { autoPaySet(!UB.auto); Snd.play('pop', { gain: 0.35, f: UB.auto ? 760 : 480 }); }), row('rfog', 'Dimma över ny mark', () => riseOpt('fog')), row('rcam', 'Kameran backar vid ny mark', () => riseOpt('cam')), row('upd', 'Sök uppdatering', tap('updBtn')), row('log', 'Kopiera loggen', tap('logBtn')),

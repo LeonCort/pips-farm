@@ -1,7 +1,8 @@
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
-function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
+function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false,travel=false){
   const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed','net']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
+  if(travel)tools.push('pole','ladder');
   const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug','scrap']:[])];
   const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
@@ -21,6 +22,10 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   }
   const fresh=days&&new URLSearchParams(location.search).get('ui')!=='previous';
   if(fresh)art.blade='<path d="M6 48Q9 32 4 22Q14 26 17 37Q18 19 29 13L24 45Z" fill="#99cc57"/><path d="M22 33Q50 28 45 4Q64 29 29 41Z" fill="#98cbd4"/><path d="M23 32L9 45Q6 51 14 53L30 40Z" fill="#e99a46"/><path d="M21 32L31 41" stroke="#ffd14f" stroke-width="4"/>';
+  if(travel){
+    names.ladder='Stege';
+    art.ladder='<g transform="rotate(32 28 28)" stroke-width="7"><path d="M17 7V49M39 7V49M17 15H39M17 28H39M17 41H39" stroke="#874526"/><path d="M17 7V49M39 7V49M17 15H39M17 28H39M17 41H39" stroke="#ffba59" stroke-width="4"/><path d="M17 9V13M39 9V13" stroke="#26a799"/></g>';
+  }
   const icons={};
   for(const k in art)icons[k]='<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+art[k]+'</svg>';
   const shade=document.createElement('div');shade.className='pocketShade';shade.hidden=true;hud.appendChild(shade);
@@ -53,7 +58,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     if(!fresh||!slots[i]?.hidden)cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
-  const slots=Array.from({length:days?18:12},(_,i)=>{
+  const slots=Array.from({length:travel?keys.length:days?18:12},(_,i)=>{
     const k=keys[i],slot=document.createElement('div');grid.appendChild(slot);
     slot.className='pocketCell';cells.push(slot);
     if(!k){if(fresh)slot.style.order=2;return null;}
@@ -109,7 +114,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
       if(fresh)cells[i].style.order=item.hidden?2:1;
       if(item.hidden)return;
       item.dataset.number=i+1;
-      item.innerHTML=icons[k]+(fresh&&!item.disabled?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
+      item.innerHTML=icons[k]+(fresh&&!item.disabled&&i<9?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
       item.setAttribute('aria-label',names[k]+(count?' '+count:''));
       item.classList.toggle('pocketHint',k===needed);
       if(!item.disabled)item.setAttribute('aria-pressed',String(k===active));

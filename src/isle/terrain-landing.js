@@ -32,6 +32,9 @@ function landingIsland(lineup=false,days=false){
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   if(days&&!lineup&&new URLSearchParams(location.search).get('heights')!=='previous')
     plan.ridge=morningHeadwaters(plan);
+  const dev=new URLSearchParams(location.search);
+  plan.travel=!!plan.ridge&&dev.get('practice')==='1'&&dev.get('travel')==='1';
+  if(plan.travel)spawn.splice(0,2,-13,-4.2);
   plan.festival=!!plan.ridge&&morningFestival();
   if(plan.ridge&&new URLSearchParams(location.search).get('meadow')!=='previous'){
     // Keep tree identities for saved stumps and jobs. Frame the water from

@@ -166,6 +166,7 @@ if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&p
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(process.argv[8]==='days'){
  C.location.search+='&days=1';
+ if(process.argv[9]==='travel')C.location.search+='&travel=1';
  if(process.env.PIPS_MORNING_FIXTURE)C.location.search=C.location.search.replace('&practice=1','');
 }
 if(fit) C.location.search+='&homes='+process.argv[4];
@@ -184,6 +185,59 @@ const test = fit && process.argv[6]==='opening' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
 lab.tick(.02);
 const plan=y.morning.plan,other='${level}'==='full';
+if(plan.travel){
+ const m=lab.meadow;
+ const check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ const use=()=>{
+   y.hold(true);y.hold(false);assert(y.morning.busy);
+   for(let i=0;i<60&&y.morning.busy;i++){lab.tick(.05);if(i===12)check();}
+   assert(!y.morning.busy);
+ };
+ check();use();use();
+ assert.equal(y.morning.active,'pole');
+ assert(!y.checkpoint);
+ const probe=(key,x,z,a)=>morningCrossing(m,new T.Vector3(x,m.field.at(x,z),z),a,key);
+ // Sweep approaches along the winding bank and lower terrace, including
+ // oblique landings. Test the return from the actual assisted heading.
+ for(const key of ['pole','ladder']){
+   let count=0;
+   for(let x=-21;x<=19;x+=.5)for(let z=-20;z<0;z+=.2){
+     if(!Number.isFinite(m.support.step(p,x,z)))continue;
+     if(key==='pole'?m.bank(x,z)>1.55:Math.abs(plan.ridge.rim(x,z,0))>1.55)continue;
+     const n=probe(key,x,z,Math.PI);
+     if(!n)continue;
+     count++;
+     assert(probe(key,...n.pos,n.yaw+Math.PI),'no return from '+n.pos);
+   }
+   assert(count>250,'too few '+key+' crossings');
+ }
+ const strip=width=>({...m,bank:(x,z)=>Math.abs(z-width/2)-width/2,
+   field:{at:()=>.57},edge:()=>-10,support:{step:()=>.57,blocked:()=>false}});
+ const foot=new T.Vector3(0,.57,-1);
+ assert(morningCrossing(strip(4),foot,0,'pole'));
+ assert(!morningCrossing(strip(5.5),foot,0,'pole'));
+ const obstructed=strip(4);
+ obstructed.support.blocked=(p,x,z)=>z>4;
+ assert(!morningCrossing(obstructed,foot,0,'pole'));
+ assert(!probe('pole',0,14,0));
+ assert(!probe('pole',0,25,0));
+ assert(!probe('ladder',-13,-4.2,Math.PI));
+ assert(!probe('pole',-13,-11.8,Math.PI));
+ assert(!probe('ladder',-5,-11.8,Math.PI));
+ for(const [key,x,z,a] of [['pole',-13,-4.2,Math.PI],['pole',-20.9,6,-Math.PI/2],['ladder',-13,-11.8,Math.PI],['ladder',-7,-11.8,Math.PI]]){
+   const n=probe(key,x,z,a);
+   assert(n,'missing '+[key,x,z]);
+   assert(Number.isFinite(m.support.step(p,...n.pos)));
+   assert(probe(key,...n.pos,n.yaw+Math.PI),'stranded '+n.pos);
+ }
+ use();assert(!plan.startBank(p.x,p.z));
+ pip.rotation.y=0;use();assert(plan.startBank(p.x,p.z));
+ y.morning.pack.slots[y.morning.pack.tools.indexOf('ladder')].onclick();
+ p.set(-13,.57,-11.8);pip.rotation.y=Math.PI;lab.goal.copy(p);
+ use();assert(Math.abs(p.y-2.07)<.01);
+ pip.rotation.y=0;use();assert(Math.abs(p.y-.57)<.01);
+ check();return;
+}
 const choice=Number((plan.opening==='green')!==other);
 let travelTime=0;
 function go(x,z){

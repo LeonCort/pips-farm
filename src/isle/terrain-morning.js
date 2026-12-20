@@ -253,6 +253,7 @@ function morningGame(scene,m,blocks,control,bar){
   if(landing){
     gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
   }
+  const travel=plan.travel?morningTravel(scene,m,craft,gear,arm,place):null;
   const palm=new T.Vector3();
   const awards=morningAwards(gear,arm,craft,plan.festival);
   function showRoll(raise,bob){
@@ -309,7 +310,7 @@ function morningGame(scene,m,blocks,control,bar){
     arm.bend(upper,lower,lower+.12);
     if(!tool||reach>.94)return;
     const stick=key==='pole',can=key==='can';
-    const pitch=can?0:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
+    const pitch=can?0:key==='ladder'?.79:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
     // Transfer the normal carry angle into the moving wrist's frame.
     // The watering can hangs freely from its loop and keeps its own swing.
     const follow=swapTime>0&&!can;
@@ -318,7 +319,7 @@ function morningGame(scene,m,blocks,control,bar){
       carryFrame.premultiply(wristDelta.setFromEuler(carryAngles.set(wristTurn,0,0)));
     }
     strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,-.26-.34*swing,0,
-      stick?-.87:can?0:.36,follow?carryFrame:null);
+      stick?-.87:key==='ladder'||can?0:.36,follow?carryFrame:null);
     if(swing)tool.rotateZ(-.78*swing*(1-smooth(.66,.75,u)));
   }
   let active=null;
@@ -717,6 +718,7 @@ function morningGame(scene,m,blocks,control,bar){
   // The carpenter can ask for branches on the outward journey. There is
   // no need to visit twice just to accept a request, or collect in order.
   function localAction(list){
+    if(travel)return travel.aim(active,!!(busy||talk||pockets||chartOpen||preview));
     if(landing){
       const soil=errands?.gardenAction(active,p,pip.rotation.y);
       // A matching bed takes precedence over pickups, chat and tool hints.
@@ -840,6 +842,13 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const n=chosen||localAction(targets());
     if(!n)return;
+    if(n.pickTravel){
+      n.prop.visible=false;
+      busy={id:'receive',item:n.kind,yaw:pip.rotation.y,time:0,duration:reduced?.2:1.04,pickTravel:true};return;
+    }
+    if(n.crossing){
+      busy={id:'crossing',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:reduced?.38:n.kind==='pole'?1.46:1.96};return;
+    }
     const required=n.tool?n.tool:n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
     if(required&&active!==required){openPack(required);return;}
     if(n.kind==='vault'){
@@ -928,6 +937,11 @@ function morningGame(scene,m,blocks,control,bar){
       }
       return;
     }
+    if(id==='crossing'){
+      travel.pose(b,u);
+      if(u===1){busy=null;brookSound('grassStep');}
+      return;
+    }
     if(id==='vault'){vault(b,u);return;}
     if(id==='receive'){
       const raise=landingPose(b,u);
@@ -939,7 +953,11 @@ function morningGame(scene,m,blocks,control,bar){
         showRoll(raise,0);
       }else if(u<1)awards.show(b.item,raise);
       if(u===1){
-        if(b.item!=='coin'){equip(b.item);advance();}
+        if(b.item!=='coin'){
+          equip(b.item);
+          if(b.pickTravel)pip.rotation.y=b.yaw;
+          else advance();
+        }
         quiet=.35;busy=null;
       }
       return;
@@ -1017,6 +1035,7 @@ function morningGame(scene,m,blocks,control,bar){
 
   bar.classList.add('morningBar');
   const action=control('Håll inne','',()=>{});action.className='yardAction';
+  if(travel)bar.style.left='76%';
   action.onpointerdown=e=>{
     e.preventDefault();action.setPointerCapture(e.pointerId);
     hold(true);
@@ -1083,7 +1102,7 @@ function morningGame(scene,m,blocks,control,bar){
     </svg>`;
   }
   const tentSlot=hudButton('Placera tält',tentIcon(0),'tentSlot',beginPlacement);
-  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days);
+  const pack=morningPocket(hud,hudButton,tentIcon,selectItem,closePack,landing,days,plan.travel);
   if(seaside){
     chart.innerHTML=pack.icons.atlas;backpack.innerHTML=pack.icons.satchel;
     chart.setAttribute('aria-keyshortcuts','M');
@@ -1277,7 +1296,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(plan.lineup){hud.hidden=bar.hidden=true;return;}
     if(days){
       plan.dayMarks=targets().map(n=>n.pos);
-      const quietHud=reviewing||preview||pockets||!!talk||chartOpen;
+      const quietHud=plan.travel||reviewing||preview||pockets||!!talk||chartOpen;
       view.status(quietHud,stage().id==='favour'?favourScene():leadScene(),busy?'':guidance(),bag);
       if(payout?.launch&&(!busy||busy.time>=.68)){
         const launch=payout.launch;payout.launch=null;
@@ -1340,11 +1359,11 @@ function morningGame(scene,m,blocks,control,bar){
       ['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<3)||goalPerson;
     const actor=days?caller:plan.office&&job.actor==='host'?null:job?.actor||(job?.id==='pitch'&&story.includes(trade)&&(!accepted||ready(trade))?'smith':null);
     const pos=talk?.n.pos||(actor&&plan[actor]);
-    bubble.hidden=fieldMoves&&!talk||reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&seaside&&view.shouting===actor)||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
+    bubble.hidden=plan.travel||fieldMoves&&!talk||reviewing||preview||pockets||chartOpen||!!busy||!pos||(!talk&&seaside&&view.shouting===actor)||(!talk&&(quiet>0||distance(pos)>6&&!(days&&fresh())));
     const goal=days?wanted?.pos:pos;
     if(guide){
       guide.hidden=true;
-      if(!fieldMoves&&goal&&(days?distance(goal)>2.4:actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
+      if(!travel&&!fieldMoves&&goal&&(days?distance(goal)>2.4:actor||distance(goal)>2)&&!talk&&!busy&&!reviewing&&!preview&&!pockets&&!chartOpen){
         const dx=goal[0]-p.x,dz=goal[1]-p.z;
         // Leave the first approach to the canopy visible across the meadow.
         if(!fresh()||dz>=0||Math.abs(dx)>4){
@@ -1622,7 +1641,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     if(reviewing)ponder(dt);
     if(busy)animate(dt);
-    if(days&&moving&&!busy&&!reviewing&&!talk&&!preview&&!pockets&&Math.cos(pip.rotation.y)<-.45&&stage().id!=='pitch'){
+    if(days&&!travel&&moving&&!busy&&!reviewing&&!talk&&!preview&&!pockets&&Math.cos(pip.rotation.y)<-.45&&stage().id!=='pitch'){
       const n=doors().find(d=>Math.abs(p.x-d.pos[0])<.52&&Math.abs(p.z-d.pos[1])<.28);
       if(n&&(n.owner==='host'||stage().actor!==n.owner))enterDoor(n);
     }
@@ -1676,6 +1695,7 @@ function morningGame(scene,m,blocks,control,bar){
   const localFace=new T.Vector3();
   function menuView(dt,aspect){
     camera(cam,talk,dt,aspect);
+    travel?.frame(dt,busy);
     if(reduced||morningOldAttention||!PIP2.refs?.active)return;
     const interrupted=busy||talk||reviewing||chartOpen||preview;
     const presenting=showTool&&swapTime>.08&&!interrupted;
@@ -1713,6 +1733,7 @@ function morningGame(scene,m,blocks,control,bar){
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
+    get crossing(){return busy?.id==='crossing'?busy:null;},
     dogTarget:()=>talk?.pup||fieldPup,
     get pupAction(){return !morningPrevious&&(busy?.watch||busy?.id==='receive')?busy:null;},
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):menuView(dt,aspect),project:draw,hold,shortcut,dismissMap,tap(){
@@ -1720,6 +1741,6 @@ function morningGame(scene,m,blocks,control,bar){
     if(reviewing||dismissMap())return true;
     if(pockets){closePack();return true;}
     return !!talk;
-  },get speaker(){return talk?.job.actor?talk.n.pos:plan.film&&stage()?.joke==='wobble'&&!busy?plan.host:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
+  },get speaker(){return talk?.job.actor?talk.n.pos:plan.film&&stage()?.joke==='wobble'&&!busy?plan.host:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault'||busy?.id==='crossing';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault'&&busy.id!=='crossing';},get finishing(){return plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
     get morning(){return {wallet,errands,market,tale,hud:view,owned,colour,snapshot:snapshot(),stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

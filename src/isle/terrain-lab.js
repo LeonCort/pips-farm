@@ -1503,6 +1503,7 @@ function terrainLab(asset) {
     close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
+      travelLab:morningMenu?()=>location.assign(location.pathname+'?terrain=northwest&brook=1&mill=1&opening=landing&start=home&practice=1&projection=stable&days=1&season=summer&travel=1&nolog=1&quality='+GFX_NAMES[gfxLv]):null,
       creator:morningMenu?creatorReopen:null,
       name:morningMenu?'Första morgonen':'West Bay',
       omit:['draw','grass','pay','rfog','rcam','again'],
@@ -2046,9 +2047,10 @@ function terrainLab(asset) {
     if(clearing) clearing.frame(dt,wide || vista);
     if(pupStep)pupStep(dt,elapsed,!!yard?.building,yard?.speaker,!!(yard?.speaker&&restSpot&&world?.yard?.study?.film),yard?.pupAction);
     else dog.legs.forEach((leg,i)=>leg.rotation.x=gap>(restSpot?.12:1.12)&&!reduced?Math.sin(elapsed*15+i%2*Math.PI)*.45:0);
+    if(yard?.crossing)morningBound(yard.crossing);
     for(let i=0;i<2;i++){
       const v=i?q:p, m=shadows[i];
-      if(i)m.visible=pup.visible;
+      if(i)m.visible=pup.visible&&!(yard?.crossing?.bound>0&&yard.crossing.bound<1);
       else if(yard?.ui||asleep)m.visible=pip.visible;
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
