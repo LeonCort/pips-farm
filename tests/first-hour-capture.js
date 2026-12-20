@@ -32,7 +32,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       if(fixture){
         const save=JSON.parse(fs.readFileSync(path.join(root,'build/morning.json'+(id==='sleep'?'.bed':id==='fishing'?'':'.dawn'))));
         if(id==='bench-portrait'){
-          save.story.step=save.index=2;save.bag.wood=2;
+          save.story.key='fish';save.story.step=save.index=2;save.bag.wood=2;
         }
         if(id==='fishing'){
           save.position=[1,-3.95];save.active='rod';save.story.pin=1;

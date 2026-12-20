@@ -917,6 +917,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(visitor){
       visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
+      if(dialog?.writer?.mood)visitor.g.express?.(dialog.writer.mood,dialog.writer.age);
     }
     strideStep(dt,moving,false,false);
     const r=PIP2.refs;

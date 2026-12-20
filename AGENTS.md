@@ -95,6 +95,10 @@ node tests/morning-menu.js                 # First Morning edit from pause and r
 node tests/morning-ui.js                   # First Morning touch and keyboard after a local build, PIPS_BROWSER=chrome for installed Chrome
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
+node tests/story-system.js                 # objective progress, event counting and resident replies
+PIPS_MORNING_FIXTURE=build/morning.json node tests/island-coverage.js ultra brook full mill opening landing days
+node tests/narrative.js                    # campfire speaker changes after the fixture above
+node tests/quest-picnic.js                 # practice quest, real browser actions, skips walking
 node tests/first-hour-capture.js round1     # Playwright after build, PIPS_BROWSER=chrome for installed Chrome
 node tests/island-coverage.js ultra brook full mill opening landing days # First Morning chapters and favours
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes
@@ -340,3 +344,7 @@ loading until PR #89 fixed it.
 - Comments are in English and explain **why**, often quoting Leon with a date. Keep that habit: a new file starts
   with a header comment saying what it is and which request it answers.
 - Never touch `butik.html` or `three.min.js`.
+
+## Narrative and conversations
+
+Read [docs/NARRATIVE.md](docs/NARRATIVE.md) before changing player-facing writing. Include its Narrative Pass only for narrative, conversation or conversational quest changes. Unrelated technical, gameplay and visual work skips this pass.

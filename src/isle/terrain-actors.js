@@ -232,6 +232,7 @@ function morningActor(id){
   const phase=rabbit?2.1:duck?4.7:id==='mason'?3.2:.3;
   const tempo=rabbit?1.18:duck?1.05:.86;
   let speech=0,attention=0;
+  actor.express=(mood,age)=>islandGesture(head,right,mood,age);
   actor.perform=(dt,t,addressed,voice,sightline)=>{
     const u=t*tempo+phase;
     const breath=Math.sin(2.42*u+.24*Math.sin(u)),shift=Math.sin(u*1.17);

@@ -381,7 +381,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       const rut=key==='west';
       let kind=task;
       if(lesson===4)kind=tale.offerFor(key)?.kind;
-      if(dinner)kind='dinner';
+      if(dinner)kind=job.feast&&!islandOldVoices?null:'dinner';
       if(kind==='wood'||kind==='stone'){
         // Keep the guided find free. A friend gathers beside another patch.
         const patch=drops.filter(d=>d.kind===kind&&!d.taken).at(-1);
@@ -592,7 +592,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       // The fish hides for a moment, then the same shadow comes back.
       model.visible=n.shadow.visible=n.casting=false;n.rest=14;
     }
-    if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-3);}
+    if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-islandSupperCount);}
     if(k==='shake'){
       n.pos=[n.prop.position.x,n.prop.position.z];n.model=n.prop;n.kind='apple';n.falling=false;
       plan.mow(...n.pos,.87);brookSound('lift');return true;
