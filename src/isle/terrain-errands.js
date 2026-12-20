@@ -429,16 +429,17 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       if(angling){
+        b.fed=!!wallet.fed?.includes(n.pos[0]);
         const f=b.species=riverCatch(wallet,n.pos[0]);
         if(!catches[f.id]){
           const g=catches[f.id]=riverModel(craft,f);
           g.scale.setScalar(1.3+f.length*.006);g.visible=false;scene.add(g);
         }
         fish=catches[f.id];
-        b.fishing=riverCast(f,wallet.goldRod,wallet.fed===n.pos[0]);
+        b.fishing=riverCast(f,wallet.goldRod,b.fed);
         b.tip=v(0,0,0);b.yaw=pip.rotation.y;b.palm=v(0,0,0);b.fishing.species=f;
       }
-      if(wallet.fed===n.pos[0])b.duration*=.78;
+      if(b.fed)b.duration*=.78;
       b.from=n.shadow.position.clone();n.casting=true;
       b.watch=float.position;
     }
@@ -609,11 +610,15 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       return true;
     }
     if(k==='fish'){
-      if(b.species)riverRecord(wallet,b.species,Math.random(),wallet.fed===n.pos[0]);
+      if(b.species)riverRecord(wallet,b.species,Math.random(),b.fed);
       fish.visible=float.visible=string.visible=false;
       // The fish hides for a moment, then the same shadow comes back.
       model.visible=n.shadow.visible=n.casting=false;n.rest=b.fishing?4:14;
-      if(wallet.fed===n.pos[0]){delete wallet.fed;n.rest=2;}
+      if(b.fed){
+        wallet.fed=wallet.fed.filter(x=>x!==n.pos[0]);
+        if(!wallet.fed.length)delete wallet.fed;
+        n.rest=2;
+      }
     }
     if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-islandSupperCount);}
     if(k==='shake'){

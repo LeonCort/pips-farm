@@ -472,6 +472,8 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom>div.tentTalk:first-child:not(:empty){top:auto;bottom:max(12px,env(safe-area-inset-bottom));box-sizing:border-box;width:min(94vw,640px);max-height:46vh;padding:16px 20px 12px}
 /* Shop, bench and furniture: four things fit as two by two without scrolling. */
 .tentRoom>div.tentStore:first-child:not(:empty){top:max(8px,3vh);max-height:92vh;gap:8px;padding:14px 16px}
+.tentRoom .travelBench section button:last-child{grid-column:1/-1}
+.tentRoom .travelBench section button:last-child em{max-width:none}
 .tentRoom .tentStore .tentHead{justify-content:space-between;gap:8px}
 .tentRoom .tentStore .tentHead strong{margin-right:auto;font:600 clamp(21px,4.6vw,27px)/1.1 Fredoka,system-ui;color:#157c73}
 .tentRoom .tentStore .tentHead svg{width:38px}
@@ -959,3 +961,19 @@ body:has(.riverGuide[open]) #menuBtn,
 .brookUI.morning button.readyTool[data-key=bait]{overflow:visible}
 .readyTool[data-key=bait] b{position:absolute;right:-4px;bottom:-5px;padding:2px 5px;color:white;background:#755037;border:2px solid var(--paper);font:800 14px/1.1 system-ui;border-radius:20px}
 .brookUI .riverKit button[data-angler=cast].chooseRod{background:#ffedc3;box-shadow:none}
+
+/* The third bead marks the yield. Stop here to keep the tree standing. */
+.morningBar .yardAction .hitCount{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:20px;background:#fff9de;box-shadow:0 2px 4px #46270942}
+.hitCount i{width:9px;height:9px;border-radius:50%;background:#decbaa}
+.hitCount i.filled{background:#128479}
+.hitCount.paid i.yield{background:#ffcb45;box-shadow:0 0 0 2px #966124}
+.hitCount.paid i:not(.filled){opacity:.52}
+.hitCount .hitReward{position:absolute;bottom:calc(100% + 3px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:3px;padding:2px 9px 2px 4px;background:#fff9de;color:#18685c;border-radius:20px;box-shadow:0 2px 4px #46270942;font:700 19px/1 Fredoka,system-ui}
+.morningBar .yardAction .hitReward svg{width:30px;height:30px}
+.brookUI.morning.seaside button.trailMap.benchReady{background:#b4f7d1;border-color:#fffdf0;box-shadow:0 0 0 3px #148071,var(--lift)}
+.brookUI.morning.seaside button.trailMap.benchReady:after{transform:none;content:"✓";display:grid;place-items:center;position:absolute;inset:auto -6px -6px auto;width:20px;height:20px;border-radius:50%;background:#13786a;color:white;border:2px solid #fff9de;font:bold 16px/1 system-ui}
+.hitCount i.yield{width:12px;height:12px;box-shadow:0 0 0 2px #dc922e}
+@media(orientation:landscape) and (max-height:540px){
+  .tentRoom .tentStore.travelBench section{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tentRoom .travelBench section button:last-child{grid-column:auto}
+}

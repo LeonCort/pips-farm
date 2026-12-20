@@ -1,7 +1,9 @@
-// Leon's fishing prototype. One reusable feeding spot follows the paid throw.
-// The wallet remembers its bank until landing, even across a save or a walk away.
+// Leon's fishing prototype. Each bank keeps its own bait until a catch there.
 function morningAngling({openFishBook,arm,icons,hud,wallet,errands,scene,craft,cast,available,distance,baitReady,choose,restoreRod}){
   wallet.bait??=1;
+  // Older journals stored just one bank's x coordinate.
+  if(Number.isFinite(wallet.fed))wallet.fed=[wallet.fed];
+  const fed=n=>!!n&&!!wallet.fed?.includes(n.pos[0]);
   const tray=document.createElement('nav');
   tray.className='riverKit';tray.hidden=true;hud.append(tray);
   const reel=document.createElement('button');
@@ -30,7 +32,7 @@ function morningAngling({openFishBook,arm,icons,hud,wallet,errands,scene,craft,c
     b.onclick=()=>{if(key==='book'&&available()){fn();return;}if(bank&&available()&&distance(bank.pos)<1.6)fn(bank);};
     return b;
   }
-  let bank,flight=null,age=0,last=null;
+  let bank,flight=null;
   const buy=button('buy','Köp tre beten för två mynt',icons.coin+'2 › '+icons.bread+'3',()=>{
     if(wallet.coins<2)return;
     wallet.coins-=2;wallet.bait+=3;brookSound('basket');paint();
@@ -40,7 +42,7 @@ function morningAngling({openFishBook,arm,icons,hud,wallet,errands,scene,craft,c
   function use(n){
     if(!baitReady()||!available()||!bank||n!==bank)return false;
     if(flight)return true;
-    if(!wallet.bait||wallet.fed!=null){choose('rod');return true;}
+    if(!wallet.bait||fed(n)){choose('rod');return true;}
     flight={n,start:pip.position.clone(),time:0};
     pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
     paint();return true;
@@ -50,16 +52,16 @@ function morningAngling({openFishBook,arm,icons,hud,wallet,errands,scene,craft,c
   let equipped;
   function paint(){
     equipped=baitReady();
-    select.hidden=equipped;select.disabled=!wallet.bait||wallet.fed!=null;
+    select.hidden=equipped;select.disabled=!wallet.bait||fed(bank);
     select.lastChild.textContent=wallet.bait;
     toss.hidden=!equipped;
     rod.classList.toggle('chooseRod',equipped);
     rod.setAttribute('aria-label',equipped?'Välj fiskespö i ryggsäcken':'Fiska');
     guide.disabled=!!flight;
     buy.disabled=wallet.coins<2;
-    toss.disabled=!wallet.bait||!!flight||wallet.fed!=null;
+    toss.disabled=!wallet.bait||!!flight||fed(bank);
     toss.lastChild.textContent=wallet.bait-(flight?1:0);
-    rod.classList.toggle('feeding',wallet.fed!=null);
+    rod.classList.toggle('feeding',fed(bank));
     rod.disabled=!!flight;
   }
   const bread=craft((add,oval)=>{
@@ -72,16 +74,27 @@ function morningAngling({openFishBook,arm,icons,hud,wallet,errands,scene,craft,c
   const centre=craft((add,oval)=>{
     for(let i=0;i<3;i++)oval(.12*Math.sin(i*2),0,.12*Math.cos(i*2),.069,.048,.062,'#ffd166','crust');
   });
-  const crumbs=[centre.clone(),centre.clone(),centre],school=[];
-  const ripple=craft(add=>{
+  const pools=[];
+  let restore=wallet.fed?.length>0;
+  const target=craft(add=>{
     for(const r of [.49,.75])add(new T.TorusGeometry(r,.018,5,28).rotateX(-Math.PI/2),'#dcffff','glaze');
   });
-  const crown=craft((add,oval)=>{
+  const splash=craft((add,oval)=>{
     for(let i=0;i<11;i++)oval(.39*Math.sin(i*2.4),.09+.19*(i%3),.39*Math.cos(i*2.4),.041,.092,.041,'#edffff','glaze');
   });
-  const effects=[bread,ripple,crown,...crumbs];
-  for(const g of effects){scene.add(g);g.visible=false;}
-  let landed=false;
+  scene.add(bread);scene.add(target);bread.visible=target.visible=false;
+  // Share geometries across banks. Only build a school's meshes on its first use.
+  function feed(spot,age){
+    let pool=pools.find(p=>p.spot===spot);
+    if(!pool){
+      const school=[spot.shadow.clone(),spot.shadow.clone()];
+      const crumbs=[centre.clone(),centre.clone(),centre.clone()];
+      const crown=splash.clone(),ripple=target.clone(),effects=[crown,ripple,...school,...crumbs];
+      for(const g of effects){scene.add(g);g.visible=false;}
+      pool={spot,school,crumbs,crown,ripple,effects};pools.push(pool);
+    }
+    pool.age=age;
+  }
   // The water ring is a second touch target for the same bank action.
   riverFrame.throwing=()=>!!flight;
   riverFrame.use=use;
@@ -141,29 +154,34 @@ function morningAngling({openFishBook,arm,icons,hud,wallet,errands,scene,craft,c
       bread.visible=u<1;bread.position.copy(start).lerp(n.water,u);
       if(!reduced)bread.position.y+=4.4*u*(1-u);
       if(u===1){
-        if(!n.casting&&!n.done){landed=true;wallet.bait--;wallet.fed=n.pos[0];restoreRod();brookSound('water');}
+        if(!n.casting&&!n.done){
+          wallet.bait--;(wallet.fed??=[]).push(n.pos[0]);
+          feed(n,0);restoreRod();brookSound('water');
+        }
         flight=null;paint();
       }
     }
-    const spot=wallet.fed==null?null:errands.sites.find(n=>n.water&&n.pos[0]===wallet.fed);
-    if(spot!==last){
-      // A restored feeding spot has already splashed.
-      last=spot;age=landed?0:3;landed=false;paint();
-      if(!spot)for(const g of effects)g.visible=false;
+    target.visible=!!bank&&!fed(bank)&&baitReady()&&!flight;
+    if(target.visible){
+      target.position.copy(bank.water);target.position.y+=.055;
+      target.scale.setScalar(reduced?1.24:1.24+.07*Math.sin(4*t));
     }
-    if(!spot){
-      // Reuse the splash rings as a target while the loaf is ready.
-      ripple.visible=!!bank&&baitReady()&&!flight;
-      if(ripple.visible){
-        ripple.position.copy(bank.water);ripple.position.y+=.055;
-        ripple.scale.setScalar(reduced?1.24:1.24+.07*Math.sin(4*t));
+    // Sites can be created after the journal loads. Restored bait has already splashed.
+    if(restore&&errands.sites.some(n=>n.water)){
+      for(const n of errands.sites)if(n.water&&fed(n))feed(n,3);
+      restore=false;
+    }
+    for(const pool of pools){
+      const spot=pool.spot;
+      if(!fed(spot)){
+        if(pool.age!=null)for(const g of pool.effects)g.visible=false;
+        pool.age=null;continue;
       }
-      return;
+      animatePool(spot,pool,dt,t,spot.casting?fishing:null);
     }
-    if(!school.length)for(let i=0;i<2;i++){
-      const g=spot.shadow.clone();g.scale.setScalar(.81+i*.12);scene.add(g);school.push(g);effects.push(g);
-    }
-    age+=dt;
+  }
+  function animatePool(spot,pool,dt,t,fishing){
+    const {school,crumbs,crown,ripple}=pool,age=pool.age+=dt;
     const spread=reduced?1:smooth(0,.54,age),burst=age/.52;
     crown.visible=!reduced&&!gfxLow&&burst<1;
     if(crown.visible){

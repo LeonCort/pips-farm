@@ -173,7 +173,7 @@ function harbourTerrain(world){
   });
   const terrainWall=(x,z)=>ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
   // Keep the slopes dressed across the river even while travel is closed.
-  const wall=ridge?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
+  const wall=ridge&&!plan.travel?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
   const travel=(v,x,z)=>wall(x,z)?NaN:ridge?ridge.floor(x,z,field.at):field.at(x,z);
   const gold=new T.Color(ridge?'#ffe5ac':'#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){

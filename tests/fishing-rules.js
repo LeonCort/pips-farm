@@ -18,18 +18,43 @@ buttons.throw.onclick();assert(!tick.throwing());
 buttons.bait.onclick();tick(.01,0);assert(selected);
 buttons.throw.onclick();buttons.throw.onclick();
 tick(.2,0);assert.equal(wallet.bait,4);
-tick(.9,0);assert(!selected);assert.deepEqual(wallet,{coins:0,bait:3,fed:1});
+tick(.9,0);assert(!selected);assert.deepEqual(JSON.parse(JSON.stringify(wallet)),{coins:0,bait:3,fed:[1]});
 buttons.throw.onclick();tick(1,0);assert.equal(wallet.bait,3);
-const restored=context.morningAngling({...args,wallet:JSON.parse(JSON.stringify(wallet))});
+// A journal from the single-bank prototype must still attract fish at that bank.
+const legacy={...wallet,fed:1};
+const restored=context.morningAngling({...args,wallet:legacy});
+assert.deepEqual([...legacy.fed],[1]);
 restored(.1,0);assert(buttons.throw.disabled);assert(!buttons.cast.disabled);
 buttons.cast.onclick();assert(n.casting);
 console.log('Bait purchase, double tap, flight, bank restore and cast passed');
+// Walk to every other bank without fishing. Taps on a fed bank cost nothing.
+const sites=[-11,1,11].map(x=>({pos:[x,0],water:vector(),shadow:mesh()}));
+const bag={bait:4},models=[];
+let here;
+const frame=context.morningAngling({...args,wallet:bag,errands:{sites},scene:{add:g=>models.push(g)},distance:p=>p===here.pos?0:10});
+for(here of sites){
+  selected=true;frame(.1,0);
+  assert(!buttons.throw.disabled);
+  assert(frame.water({distanceSqToPoint:()=>0}));frame(1.1,1);
+  assert(buttons.throw.disabled);
+  selected=true;frame(.1,2);frame.use(here);frame(3,5);
+  assert(!frame.throwing());
+}
+assert.deepEqual([...bag.fed],[-11,1,11]);assert.equal(bag.bait,1);
+// Each settled bank has two extra shadows and a crumb. Clear just the middle one.
+assert.equal(models.filter(g=>g.visible).length,9);
+bag.fed.splice(1,1);here=sites[1];selected=false;frame(.1,6);
+assert.equal(models.filter(g=>g.visible).length,6);
+assert(!buttons.bait.disabled);
+selected=true;frame(.1,7);frame.use(here);frame(1.1,8);
+assert.equal(bag.bait,0);assert.deepEqual([...bag.fed],[-11,11,1]);
+console.log('Three independent banks, no duplicate spend and reuse passed');
 // Discovery fairness, records and JSON persistence are independent of the scene.
 const fish=vm.runInNewContext(fs.readFileSync('src/isle/terrain-fishbook.js','utf8')+';({riverCatch,riverRecord,riverSpecies})');
 for(const fed of [false,true]){
  let w={};
  for(const x of [-11,1,11]){
-   if(fed)w.fed=x;
+   if(fed)w.fed=[x];
    for(let i=0;i<60;i++){
      const f=fish.riverCatch(w,x);
      if(!i)assert.equal(f.marks,fed?2:0);

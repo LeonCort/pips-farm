@@ -166,6 +166,9 @@ if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&p
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(process.argv[8]==='days'){
  C.location.search+='&days=1';
+ if(process.argv[9]==='workshop')C.location.search+='&travel=1&workshop=1';
+ if(process.argv[9]==='incline')C.location.search+='&travel=1&incline=1';
+ if(process.argv[9]==='travel')C.location.search+='&travel=1';
  if(process.env.PIPS_MORNING_FIXTURE)C.location.search=C.location.search.replace('&practice=1','');
 }
 if(fit) C.location.search+='&homes='+process.argv[4];
@@ -184,6 +187,202 @@ const test = fit && process.argv[6]==='opening' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
 lab.tick(.02);
 const plan=y.morning.plan,other='${level}'==='full';
+if(plan.workshop){
+ const {harvest,bag,market,pack,owned,chart}=y.morning;
+ const tick=n=>{for(let i=0;i<n;i++)lab.tick(.05);};
+ const use=()=>{y.hold(true);y.hold(false);assert(y.morning.busy);tick(60);assert(!y.morning.busy);};
+ const select=k=>{pack.slots[pack.tools.indexOf(k)].onclick();tick(16);assert.equal(y.morning.active,k);};
+ const make=k=>{chart.onclick();market.craftTool(k);tick(120);market.leave();market.leave();tick(2);};
+ const tree=harvest.aim('axe'),rock=harvest.aim('pick');
+ assert(tree&&rock,'missing targets at '+p.toArray());
+ assert(!owned.has('pole')&&!owned.has('ladder')&&!owned.has('incline'));
+ make('pole');assert(!owned.has('pole'));
+ use();use();assert.equal(bag.timber,0);
+ select('pick');use();assert.equal(rock.hits,1);
+ select('axe');use();assert.equal(bag.timber,3);assert(!tree.tree.cut);
+ assert(lab.meadow.support.blocked(p,...tree.pos));
+ use();assert(tree.model.parent);use();
+ assert(tree.tree.cut&&!tree.model.parent&&!harvest.aim('axe'));
+ assert(!lab.meadow.support.blocked(p,...tree.pos));
+ select('pick');use();assert.equal(bag.granite,0);use();assert.equal(bag.granite,2);
+ assert(lab.meadow.support.blocked(p,...rock.pos));use();use();
+ assert(!rock.model.parent&&!harvest.aim('pick'));
+ assert(!lab.meadow.support.blocked(p,...rock.pos));
+ assert.equal(bag.granite,2);assert.equal(bag.timber,3);
+ make('pole');make('pole');assert(owned.has('pole'));assert.equal(bag.timber,2);
+ make('incline');assert(!owned.has('incline'));assert.equal(bag.granite,2);
+ make('ladder');assert(owned.has('ladder'));assert.equal(bag.timber,0);
+ p.set(-9,.57,-.1);lab.goal.copy(p);select('axe');use();use();use();
+ make('incline');assert(owned.has('incline'));assert.equal(bag.granite,0);assert.equal(bag.timber,0);
+ assert.equal(bag.wood,0);assert.equal(bag.stone,0);
+ const stand=z=>{p.set(-13,.57,z);pip.rotation.y=Math.PI;lab.goal.copy(p);};
+ select('pole');stand(-4.2);use();assert(!plan.startBank(p.x,p.z));
+ select('ladder');stand(-11.8);use();assert(Math.abs(p.y-2.07)<.01);
+ pip.rotation.y=0;use();assert(Math.abs(p.y-.57)<.01);
+ select('incline');stand(-10.17);use();assert(plan.inclineBuilt&&!owned.has('incline'));
+ bag.timber=3;bag.granite=2;make('incline');
+ assert(!owned.has('incline'));assert.equal(bag.timber,3);assert.equal(bag.granite,2);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ return;
+}
+if(plan.inclines){
+ const m=lab.meadow,check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ const use=()=>{y.hold(true);y.hold(false);for(let i=0;i<35&&y.morning.busy;i++)lab.tick(.05);};
+ assert(!y.checkpoint&&!m.incline);
+ assert(!morningInclineSite(m,-10,0)&&!morningInclineSite(m,-5,0));
+ assert(!morningInclineSite(m,NaN,0)&&!morningInclineSite(m,-13,3));
+ const site=morningInclineSite(m,-13,0);
+ assert(morningInclineSite(m,-14,0));
+ assert(!morningInclineSite({...m,support:{blocked:(v,x,z)=>x< -13.6}},-13,0));
+ assert(!morningInclineSite({...m,bank:(x,z)=>z> -11?0:1},-13,0));
+ assert(site);
+ let choices=0;
+ for(let a=-20;a<18;a+=.25)if(morningInclineSite(m,a,0))choices++;
+ assert(choices>8,'too few places for stairs');
+ const {x,z,base,foot,top}=site;
+ assert(!Number.isFinite(m.support.step(p,x,z)));
+ check();use();assert.equal(y.morning.active,'incline');
+ pip.rotation.y=0;use();assert(!m.incline&&y.morning.owned.has('incline'));
+ pip.rotation.y=Math.PI;
+ const here=p.clone();
+ p.set(-14,m.field.at(-14,-10),-10);lab.goal.copy(p);
+ use();assert(!m.incline&&y.morning.owned.has('incline'),'unsafe approach');
+ p.copy(here);lab.goal.copy(p);lab.tick(.05);check();
+ use();check();assert(m.incline&&!y.morning.owned.has('incline'));
+ assert.deepEqual(JSON.parse(localStorage.getItem('pips-practice-incline-v1')),{x,level:0});
+ const start=new T.Vector3(x,base,foot+.1),end=new T.Vector3(x,base+1.5,top-.12);
+ for(const [a,b] of [[start,end],[end,start]]){
+   assert(terrainRoute(a,b,m.anchors,[],m.support.step,m.support.layer));
+   const v=a.clone();
+   for(let i=1;i<=120;i++){
+     const w=a.z+(b.z-a.z)*i/120,h=m.support.step(v,x,w);
+     assert(Math.abs(h-v.y)<.1);v.set(x,h,w);
+   }
+   assert(Math.abs(v.y-b.y)<.01);
+ }
+ for(let i=0;i<8;i++){
+   const h=m.support.step(start,x,foot-(i+.5)*.24);
+   assert(Math.abs(h-base-(i+1)*.1875-.01)<.03,'tread height '+i);
+ }
+ const mid=new T.Vector3(x+.45,base+.75,foot-.96);
+ assert(!Number.isFinite(m.support.step(mid,x+.76,mid.z)));
+ for(const point of [end,start]){
+   lab.tapWalk(point);
+   for(let i=0;i<60;i++)lab.tick(.03);
+   assert(p.distanceTo(point)<.08,'walk to '+point.toArray()+' stopped at '+p.toArray());
+ }
+ for(const side of [-1,1]){
+   const u=x+side*.45;
+   p.set(u,base,foot+.1);lab.goal.copy(p);
+   for(const z of [foot-.24,foot-1.92])
+     assert(!Number.isFinite(m.support.step(p,x+side*.70,z)),'walked through post');
+   for(const dest of [end,start]){
+     lab.tapWalk(new T.Vector3(u,dest.y,dest.z));
+     for(let i=0;i<80;i++)lab.tick(.02);
+     assert(Math.abs(p.y-dest.y)<.03&&Math.abs(p.z-dest.z)<.06);
+   }
+ }
+ const count=m.anchors.length;use();assert.equal(m.anchors.length,count);
+ return;
+}
+if(plan.travel){
+ const m=lab.meadow;
+ const check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ const use=()=>{
+   y.hold(true);y.hold(false);assert(y.morning.busy);
+   const action=y.morning.busy;
+   let previousGrip;
+   const tool=name=>lab.scene.children.find(g=>g.visible&&g.name===name);
+   const step=action.n?.kind==='pole'?.01:.05;
+   for(let i=0;i<Math.ceil(action.duration/step)+1&&y.morning.busy;i++){
+     lab.tick(step);if(i===12)check();
+     if(!y.morning.busy||action.id!=='crossing')continue;
+     const u=action.time/action.duration;
+     if(action.n.kind==='pole'){
+       const shaft=tool('Vault shaft');
+       assert(shaft&&shaft.scale.y>=.84&&shaft.scale.y<=.84*1.061,'pole stretched at '+u);
+       if(u>=.18&&u<.855){
+         shaft.updateWorldMatrix(true,false);
+         const heights=[];
+         for(const l of limbs)if(l.arm){
+           l.chain[2].updateWorldMatrix(true,false);
+           const hand=shaft.worldToLocal(l.chain[2].localToWorld(new T.Vector3(-l.s*.054,-.056,.003)));
+           assert(Math.hypot(hand.x,hand.z)<.075&&hand.y>0&&hand.y<3.6,'missed grip '+[u,hand.x,hand.y,hand.z]);
+           heights.push(hand.y);
+         }
+         for(const [i,grip] of heights.entries()){
+           assert(grip>3&&(!previousGrip||Math.abs(grip-previousGrip[i])<.05),'sliding grip '+[u,grip]);
+         }
+         previousGrip=heights;
+         if(u>.3&&u<.44)assert(Math.abs(shaft.position.y-action.n.surface)<.1,'missed the water');
+         assert(Math.abs(heights[0]-heights[1])>.12,'mittens overlap');
+       }
+       const tip=shaft.position;
+       if(u>.46&&m.bank(tip.x,tip.z)>0)
+         assert(tip.y>m.field.at(tip.x,tip.z)+.35,'second plant on the bank '+u);
+       if(u>.68)assert(shaft.position.y>action.n.surface+.1,'tip stuck at landing');
+     }else{
+       const ladder=tool('Climbing ladder');
+       assert(ladder,'ladder lost before pickup');
+       if(u>.68&&u<.85)assert(Math.abs(ladder.scale.y-1)<.001,'packed before reaching');
+       if(u>.82)assert(Math.cos(pip.rotation.y-action.n.yaw)<-.98,'Pip must face the ladder');
+       if(u>.96)assert(action.packed&&ladder.scale.y<.65,'ladder not retrieved');
+     }
+   }
+   assert(!y.morning.busy);
+ };
+ check();use();use();
+ assert.equal(y.morning.active,'pole');
+ lab.tick(.05);
+ const carried=pip.getObjectByName('Carried vault shaft');
+ carried.updateWorldMatrix(true,false);
+ assert(Math.abs(new T.Vector3().setFromMatrixColumn(carried.matrixWorld,1).length()-.84)<.001);
+ assert(!y.checkpoint);
+ const probe=(key,x,z,a)=>morningCrossing(m,new T.Vector3(x,m.field.at(x,z),z),a,key);
+ // Sweep approaches along the winding bank and lower terrace, including
+ // oblique landings. Test the return from the actual assisted heading.
+ for(const key of ['pole','ladder']){
+   let count=0;
+   for(let x=-21;x<=19;x+=.5)for(let z=-20;z<0;z+=.2){
+     if(!Number.isFinite(m.support.step(p,x,z)))continue;
+     if(key==='pole'?m.bank(x,z)>1.55:Math.abs(plan.ridge.rim(x,z,0))>1.55)continue;
+     const n=probe(key,x,z,Math.PI);
+     if(!n)continue;
+     count++;
+     assert(probe(key,...n.pos,n.yaw+Math.PI),'no return from '+n.pos);
+   }
+   assert(count>250,'too few '+key+' crossings');
+ }
+ const strip=width=>({...m,bank:(x,z)=>Math.abs(z-width/2)-width/2,
+   field:{at:()=>.57},edge:()=>-10,support:{step:()=>.57,blocked:()=>false}});
+ const foot=new T.Vector3(0,.57,-1);
+ assert(morningCrossing(strip(4),foot,0,'pole'));
+ assert(!morningCrossing(strip(5.5),foot,0,'pole'));
+ const obstructed=strip(4);
+ obstructed.support.blocked=(p,x,z)=>z>4;
+ assert(!morningCrossing(obstructed,foot,0,'pole'));
+ assert(!probe('pole',0,14,0));
+ assert(!probe('pole',0,25,0));
+ assert(!probe('ladder',-13,-4.2,Math.PI));
+ assert(!probe('pole',-13,-11.8,Math.PI));
+ assert(!probe('ladder',-5,-11.8,Math.PI));
+ for(const [key,x,z,a] of [['pole',-13,-4.2,Math.PI],['pole',-20.9,6,-Math.PI/2],['ladder',-13,-11.8,Math.PI],['ladder',-7,-11.8,Math.PI]]){
+   const n=probe(key,x,z,a);
+   assert(n,'missing '+[key,x,z]);
+   assert(Number.isFinite(m.support.step(p,...n.pos)));
+   assert(probe(key,...n.pos,n.yaw+Math.PI),'stranded '+n.pos);
+ }
+ use();assert(!plan.startBank(p.x,p.z));
+ pip.rotation.y=0;use();assert(plan.startBank(p.x,p.z));
+ // A leftward vault changes the leading arm and exposes the grip in profile.
+ p.set(-20.9,m.field.at(-20.9,6),6);pip.rotation.y=-Math.PI/2;lab.goal.copy(p);
+ use();assert(p.x<-26);
+ y.morning.pack.slots[y.morning.pack.tools.indexOf('ladder')].onclick();
+ p.set(-13,.57,-11.8);pip.rotation.y=Math.PI;lab.goal.copy(p);
+ use();assert(Math.abs(p.y-2.07)<.01);
+ pip.rotation.y=0;use();assert(Math.abs(p.y-.57)<.01);
+ check();return;
+}
 const choice=Number((plan.opening==='green')!==other);
 let travelTime=0;
 function go(x,z){

@@ -34,14 +34,30 @@ const {chromium}=require('playwright'),assert=require('assert');
  await reload();
  assert.equal(await page.evaluate(()=>__farmTest.terrain.yard.morning.active),'bait');
  await tap('throw');
- await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v1')).wallet.fed===-11);
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v1')).wallet.fed?.includes(-11));
  await reload();
+ assert(await page.locator('[data-angler=bait]').isDisabled());
+ // Leave the first shoal untouched, feed another bank and reload with both active.
+ async function visit(x){
+   await page.evaluate(x=>{
+     const n=__farmTest.terrain.yard.morning.errands.sites.find(n=>n.water&&n.pos[0]===x);
+     __pip.position.set(x,__pip.position.y,n.pos[1]);__farmTest.terrain.goal.copy(__pip.position);
+   },x);
+   await page.waitForTimeout(500);
+ }
+ await visit(11);
+ await tap('bait');await page.locator('[data-item=bait]').click();await tap('throw');
+ await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v1')).wallet.fed?.length===2);
+ await reload();
+ const state=()=>page.evaluate(()=>__farmTest.terrain.yard.morning.wallet);
+ assert.deepEqual((await state()).fed,[-11,11]);
+ await visit(-11);
  assert(await page.locator('[data-angler=bait]').isDisabled());
  await tap('cast');
  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v1')).wallet.riverBook?.salmon?.count===1);
  await reload();
  const data=await page.evaluate(()=>__farmTest.terrain.yard.morning.wallet);
- assert.equal(data.coins,2);assert.equal(data.bait,3);assert.equal(data.fed,undefined);assert.equal(data.riverBook.salmon.count,1);
+ assert.equal(data.coins,2);assert.equal(data.bait,2);assert.deepEqual(data.fed,[11]);assert.equal(data.riverBook.salmon.count,1);
  await tap('book');assert(await page.locator('[data-fish=salmon][aria-pressed=true]').isVisible());
  assert.equal(await page.evaluate(()=>document.activeElement.dataset.fish),'salmon');
  await page.locator('[data-fish=perch]').click();
@@ -59,7 +75,14 @@ const {chromium}=require('playwright'),assert=require('assert');
  assert(await page.locator('#menuBtn').isVisible());
  assert(await slot.evaluate(el=>document.activeElement===el));
  assert.equal(await page.evaluate(()=>__farmTest.terrain.yard.morning.active),'rod');
- assert.deepEqual(errors,[]);console.log('Full quality journal restored fed spot and landed salmon on separate reloads');
+ await page.keyboard.press('Escape');
+ await visit(11);
+ assert(await page.locator('[data-angler=bait]').isDisabled());
+ await tap('cast');
+ await page.waitForFunction(()=>__farmTest.terrain.yard.morning.wallet.riverBook?.pike?.count===1);
+ assert.equal((await state()).fed,undefined);
+ assert.equal((await state()).bait,2);
+ assert.deepEqual(errors,[]);console.log('Two baited banks survived reload and each catch consumed only its own bait');
  await page.close();
  }catch(e){console.error(e);throw e}finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

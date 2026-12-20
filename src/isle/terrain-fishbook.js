@@ -14,7 +14,7 @@ const riverSpecies=[
 function riverCatch(wallet,x){
   const list=riverSpecies.filter(f=>f.bank===(x<0?0:x>1?2:1)),book=wallet.riverBook||{};
   // Give each bank three discoveries before repeats. Bread draws its largest visitor first.
-  if(wallet.fed===x)list.reverse();
+  if(wallet.fed?.includes(x))list.reverse();
   const count=f=>book[f.id]?.count||0;
   return list.reduce((a,b)=>count(b)<count(a)?b:a);
 }
