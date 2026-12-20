@@ -75,3 +75,44 @@ function islandStoryPick(lines,actor,p){
   const line=phase?.[actor]??phase?.any??fallback?.[actor]??fallback?.any;
   return typeof line==='function'?line(p):line;
 }
+
+// Phase 8A. Only the person asking can accept a delivery. Everyone else
+// points Pip to that person. The live bag supplies the count, even after spending.
+const islandDeliveryLines={
+  wood:{
+    intro:{west:'Jag har sparat lite bark till brasan.',east:'Jag övar på att låta som en brasa. Sprak, sprak!'},
+    giver:{
+      start:{west:'Kan du hitta {kvar} på marken?',east:'Plocka {kvar} från marken. En, två, tre!'},
+      partial:{west:'Har du känt på barken? Hittar du {kvar} till på marken?',east:'Knak! Där har vi första tonen. Leta efter {kvar} till på marken.'},
+      last:{west:'Två grenar kan jag lägga i kors. Hittar du {kvar} till på marken?',east:'Knak, knak … Jag saknar {kvar} till. Titta på marken!'},
+      ready:{west:'Tre grenar! Får jag dem till min brasa?',east:'Nu kan det spraka! Vill du ge mig grenarna?'}
+    },
+    friend:{
+      start:{west:'Undrar vilken gren som brinner längst. {vem} behöver {kvar}.',east:'Hör du hur det knakar? {vem} behöver {kvar}.',host:'Vi ska ha en brasa! {vem} behöver {kvar}.'},
+      partial:{west:'Känn på barken. {vem} behöver {kvar} till.',east:'Knacka takten med grenen! {vem} behöver {kvar} till.',host:'Jag räknar in den första! {vem} behöver {kvar} till.'},
+      last:{west:'En kort eller en lång? {vem} behöver bara {kvar} till.',east:'Bara ett knak kvar! {vem} behöver {kvar} till.',host:'Jag har räknat två. {vem} behöver {kvar} till.'},
+      ready:{west:'Vilken tror du tar eld först? Ge grenarna till {vem}.',east:'Tre grenar i takt! Ge dem till {vem}.',host:'Alla tre är med! Gå till {vem} med grenarna.'}
+    }
+  },
+  stone:{
+    intro:{west:'Jag läser samma rad om och om igen. Tältet fladdrar så!',east:'Mitt tält dansar fortfarande i vinden!'},
+    giver:{
+      start:{west:'Leta efter {kvar} på marken. Gärna platta!',east:'Hitta {kvar} på marken så får tältet vila.'},
+      last:{west:'Den passar i ena hörnet. Leta efter {kvar} till på marken.',east:'Ena hörnet står still! Hittar du {kvar} till på marken?'},
+      ready:{west:'Snart kan jag läsa i lugn och ro. Får jag stenarna?',east:'Nu får jag dansa i stället för tältet! Får jag stenarna?'}
+    },
+    friend:{
+      start:{west:'Ser du hur tältduken buktar? {vem} behöver {kvar}.',east:'Tältduken klappar i takt! {vem} behöver {kvar}.',host:'Vi får hålla kvar tälten! {vem} behöver {kvar}.'},
+      last:{west:'Den första stenen ser tung ut. {vem} behöver {kvar} till.',east:'Flapp, flapp! {vem} behöver {kvar} till.',host:'Ett hörn kvar att rädda! {vem} behöver {kvar} till.'},
+      ready:{west:'Ge stenarna till {vem}. Undrar om tältet blir tyst nu.',east:'Två stenar, två trumslag! Ge stenarna till {vem}.',host:'Båda stenarna är med! Ta dem till {vem}.'}
+    }
+  }
+};
+function islandDeliveryReply(actor,offer,p){
+  if(islandOldVoices||offer.slot!==0)return;
+  const role=actor===offer.actor?'giver':'friend',lines=islandDeliveryLines[offer.kind]?.[role];
+  const line=lines&&islandStoryPick(lines,actor,p);
+  if(!line)return;
+  const text=line.replace('{vem}',islandVoices[offer.actor].name).replace('{kvar}',islandStoryAmount(p));
+  return role==='friend'&&p.left?text+' '+p.where:text;
+}
