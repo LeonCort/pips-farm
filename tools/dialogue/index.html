@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Samtalsstudion · Pips ö</title>
+<link rel="stylesheet" href="studio.css">
+<main>
+<header><div><small>PIPS Ö　 /　 FÖRSTA MORGONEN</small><h1>Samtalsstudion</h1></div>
+<nav><button id="reset">Återställ</button><button id="share">Kopiera länk</button></nav></header>
+<form id="settings">
+<label>Situation<select id="scene">
+<option value="apples">Middag · äpplen</option><option value="five">Tänk om · fem äpplen</option>
+<option value="picnic">Picknick · paj</option><option value="walk">På väg till brasan</option>
+<option value="free">Småprat</option><option value="season">Årstidsfest</option>
+<option value="favour">Rut vill baka</option><option value="welcome">Första mötet på torget</option>
+</select></label>
+<label id="amount">Äpplen <output id="count"></output><input type="range" id="have" min="0" max="3" value="1"></label>
+<label id="event">Festbesök<select id="stage"><option value="invite">Inbjudan</option><option value="found">Fynd i väskan</option><option value="hint">Påminnelse</option><option value="finish">Visa fyndet</option><option value="later">Dagen efter</option></select></label>
+<label>Årstid<select id="season"><option value="summer">Sommar</option><option value="autumn">Höst</option><option value="winter">Vinter</option><option value="spring">Vår</option></select></label>
+<button type="button" id="toggle" aria-expanded="false" aria-controls="extra"></button>
+<div id="extra"><label>Väder<select id="weather"><option value="rain">Regn</option><option value="clear">Uppehåll</option></select></label>
+<label>Tid<select id="time"><option value="day">Dag</option><option value="evening">Kväll</option></select></label>
+<label>Minne<select id="memory"><option value="none">Inget valt</option><option value="supper">Middagen</option><option value="cleared">Stenblocket</option><option value="picnicPaid">Picknicken</option></select></label>
+<label>Spelarens namn<input id="name" value="Pip" maxlength="18" autocomplete="off"></label>
+</div></form>
+<section><div><h2 id="title"></h2><p id="note"></p></div><button id="next">Nästa besök →</button></section>
+<div id="cards" aria-live="polite"></div>
+<footer>Förhandsvisning · Inga sparfiler används. <span id="status" role="status"></span></footer>
+</main>
+<script src="../../src/isle/terrain-story.js"></script>
+<script src="../../src/isle/terrain-voices.js"></script>
+<script src="../../src/isle/terrain-quests.js"></script>
+<script src="../../src/isle/terrain-days.js"></script>
+<script src="studio.js"></script></html>

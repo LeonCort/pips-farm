@@ -38,7 +38,7 @@ function islandVisit(state,wallet,actor,homeless,context={}){
   function pick(id,text,mood,mode='casual'){
     recent.unshift(id);
     if(recent.length>3)recent.pop();
-    return {text,mood,mode};
+    return {id,text,mood,mode};
   }
   // The actual reward receipt is the source of truth, including on reload.
   for(const [id,line] of Object.entries(voice.memories)){
@@ -81,4 +81,39 @@ function islandGesture(head,arm,mood,time){
   if(mood==='happy'||mood==='excited')head.rotation.z+=.12*accent*Math.sin(6*u);
   if(arm&&mood==='excited')arm.rotation.x-=accent*.47;
   if(arm&&mood==='show')arm.rotation.x-=accent*(.95+.32*Math.sin(19*u));
+}
+
+// Shared by First Morning and the conversation simulator. The caller owns
+// the visit history and supplies spatial hints from its own world.
+function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favourScene,guidance,toolHint,homeless,rain,evening}){
+  const job=tale.stage();
+  if(job.actor===who)return job;
+  if(offer){
+    const ready=tale.offerReady(offer),have=tale.have(offer);
+    const tool=islandFavourTools[offer.kind],reminder=tale.reply(who,offer);
+    // Ready gifts travel toward the friend. A shown find gets an eye and
+    // stays with Pip.
+    return {actor:who,claim:offer,ready,pay:offer.pay,
+      lines:[tale.line(offer),ready?offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?':
+        (reminder||tale.how(offer))+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
+      scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
+  }
+  const invitation=tale.gathering(who,season);
+  if(invitation)return invitation;
+  const reply=tale.reply(who);
+  if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
+  const visit=tale.visit(who,homeless,{rain,evening});
+  const lines=[visit.text],scene=leadScene();
+  const direction={mode:visit.mode,moods:[visit.mood]};
+  if(who==='host'&&wallet.cleared){
+    const k=['light','goldRod'].find(k=>!market.goods.includes(k)),price=k==='light'?20:32;
+    if(k&&wallet.coins>=price)lines.push('Du har '+wallet.coins+' mynt! I Öboden kan du köpa en '+(k==='light'?'lampmonter med en egen lampa':'fiskemonter med ett guldspö')+' för '+price+' mynt.');
+  }
+  if(!islandOldVoices&&job.id==='free')return {actor:who,lines,direction,opening:visit.id,scene:[],tipOnly:true};
+  lines.push(reply?reply+(job.id==='favour'?toolHint(job):''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
+  return {actor:who,lines,direction,opening:visit.id,scene:scene.length?scene:favourScene(),tipOnly:true};
+}
+
+function islandHandoffHint(offer){
+  return 'Gå till '+islandVoices[offer.actor].name+' och '+(offer.slot?'berätta att du är klar.':'lämna det du har samlat.');
 }
