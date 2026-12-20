@@ -377,18 +377,46 @@ if(plan.days){
  const reach=flood(plan.spawn);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
  if(plan.ridge){
-   const closed=flood(plan.spawn,plan.ridge.span);
-   assert(!closed([0,-12])&&!closed([-31,0]),'no shortcut around the estuary');
-   assert(reach([-5,-11])&&reach([-5,-15])&&reach([0,-19]));
-   for(const [x,z] of [[-5,-12.8],[0,-17.6]]){
-     assert(!flood(plan.spawn,(a,b)=>Math.abs(a-x)<.6&&Math.abs(b-z)<.55)([x,z-1.1]),'ladder bypass');
+   // The falls and ladder terraces remain in view, but the river is
+   // closed all the way to both beaches, including for returning saves.
+   for(const pos of [[-5,-6],[-5,-9.6],[-5,-11],[-5,-15],[0,-19],[-31,0],[32,-20]]){
+     assert(!reach(pos)&&m.wall(...pos)&&!m.onDeck(...pos)&&!Number.isFinite(m.travel(p,...pos)),'open crossing '+pos);
    }
-   viewAt(-5,-2.5);
-   go(-5,-11);go(-5,-14);assert(Math.abs(p.y-2.07)<.01);
-   go(0,-16);go(0,-19);assert(Math.abs(p.y-3.57)<.01);
-   go(0,-16);go(-5,-14);go(-5,-11);go(-5,-2.5);
+   // Neighbours occupy their own collision discs. Check talking distance.
+   for(const [x,z] of [plan.west,plan.east])
+     assert([[1,0],[-1,0],[0,1],[0,-1]].some(([u,v])=>reach([x+u,z+v])));
+   for(const pos of [[-5,-2.5],...y.morning.errands.sites.filter(n=>n.kind==='fish').map(n=>n.pos)])
+     assert(reach(pos),'starting bank inaccessible '+pos);
+   assert(Math.abs(m.field.at(-5,-15)-2.07)<.01&&Math.abs(m.field.at(0,-19)-3.57)<.01);
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
-   console.log('Both ladders, return and closed routes passed');
+   if(plan.clearings){
+     // Both overlooks and the entire walk between them should work
+     // without relying on a foreground tree disappearing over Pip.
+     viewAt(-5,-2.5);
+     for(const [x,z] of [[1,-4],[-5,-2.5]]){
+       m.walkToCampMark(x,z);
+       for(let j=0;j<90&&Math.hypot(p.x-x,p.z-z)>.11;j++){
+         lab.tick(.05);
+         assert(!m.trees.some(t=>t.alpha<.99&&Math.abs(t.x)<5&&t.z>=-4),'central bank crown');
+       }
+       assert(Math.hypot(p.x-x,p.z-z)<.11,'walk between river views');
+     }
+     const rushes=lab.scene.getObjectByName('Frosted rushes');
+     const previous=zoneSeason;
+     zoneSeason='winter';lab.tick(.05);
+     assert(rushes.visible&&rushes.count===14,'show only finds requiring a sweep under snow');
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+     zoneSeason=previous;lab.tick(.05);
+     assert.equal(rushes.visible,previous==='winter');
+     const loose=kind=>plan[kind].filter(pos=>plan.height(...pos)<.2);
+     assert.equal(loose('wood').length,3);
+     assert.equal(loose('stone').length,1);
+     for(let z=11;z<=24;z+=.25)assert(plan.height(0,z)<.2,'clear arrival at '+z);
+     assert(plan.height(0,19)<.2,'first visible twig is loose');
+     for(const pos of [...plan.wood,...plan.stone])
+       assert(plan.height(...pos)===0||plan.height(...pos)>.4,'ambiguous pickup '+pos);
+   }
+   console.log('Starting bank, closed estuary and terrace vista passed');
    lab.home();
  }else assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
@@ -398,6 +426,12 @@ if(plan.days){
    const at=h=>pip.position.clone().add(new T.Vector3(0,h,0)).project(camera).y;
    return (at(1.54)-at(0))/2;
  };
+ if(plan.clearings&&other&&!plan.homes.length){
+   const twig=y.morning.drops.find(d=>d.pos[0]===0&&d.pos[1]===19);
+   viewAt(0,19.8);tap();wait(28);
+   assert(twig.taken&&y.morning.bag.wood===1,'collect before the first conversation');
+   viewAt(...plan.spawn);
+ }
  let homeHeight,turns=0,visited=false,checkedBank=false;
  // The headless world has no mirror. Observe the actual sleep-to-dawn handoff.
  const wardrobeDays=[];
