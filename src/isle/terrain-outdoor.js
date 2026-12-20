@@ -95,9 +95,11 @@ function storyCard(button,card,art){
   const {actor,scene,joke,pay,claim}=card.picture,lines=card.lines;
   let page=0,letters=[],elapsed=0,index=0,beat=0;
   button.dataset.voice=actor;
-  const ink=text=>text.split(/(\b(?:Pip|Rut|Tage)\b)/g).map((part,i)=>{
+  // The creator accepts letters, marks, spaces, apostrophes and hyphens only.
+  const speakers=new RegExp('((?:'+morningName+'|Rut|Tage)(?![\\p{L}\\p{M}]))','gu');
+  const ink=text=>text.split(speakers).map((part,i,all)=>{
     const run=Array.from(part,c=>'<i>'+c+'</i>').join('');
-    return i%2?'<strong>'+run+'</strong>':run;
+    return i%2&&!/[\p{L}\p{M}]$/u.test(all[i-1])?'<strong>'+run+'</strong>':run;
   }).join('');
   function paint(dt){
     elapsed+=dt;

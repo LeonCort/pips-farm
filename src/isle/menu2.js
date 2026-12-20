@@ -12,6 +12,13 @@ function m2Connect(mode){
   M2.mode=mode;
   for(const el of [$('menuBtn'),M2.el,M2.askEl,M2.pg,$('ward')])el.classList.add('islandMenu');
   $('menuBtn').setAttribute('aria-label','Paus');
+  // Part of the pause target so a tap on the gift leads to the marked shirt.
+  if(mode.creator){
+    const gift=document.createElement('span');
+    gift.className='closetGift';gift.setAttribute('aria-hidden','true');
+    gift.innerHTML=m2Svg('ward');
+    $('menuBtn').appendChild(gift);
+  }
   $('homeBtn').hidden=false;
   for(const key of mode.omit)M2P.rows[key].b.hidden=true;
   const version=M2.pg.querySelector('.m2ver');
@@ -93,14 +100,19 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   const el = document.createElement('div'); el.className = 'm2'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paus');
   const sign = document.createElement('div'); sign.className = 'm2sign';
   const play = m2Btn('m2play', 'play', 'Spela vidare'), row = document.createElement('div'), foot = document.createElement('div'); row.className = 'm2row'; foot.className = 'm2foot';
-  M2.snd = m2Btn('m2big m2snd', 'sound', 'Ljud'); M2.ctl = m2Btn('m2big m2ctl', 'ctrl', 'Styrning'); const ward = m2Btn('m2big', 'ward', 'Kläder och hår');
+  M2.snd = m2Btn('m2big m2snd', 'sound', 'Ljud'); M2.ctl = m2Btn('m2big m2ctl', 'ctrl', 'Styrning'); const ward = m2Btn('m2big m2ward', 'ward', 'Kläder och hår');
   M2.home = m2Btn('m2home', 'home', 'Välj spel'); const cog = m2Btn('m2cog', 'cog', 'Inställningar för vuxna');
   row.append(M2.snd, M2.ctl, ward); foot.append(cog, M2.home); sign.append(play, row, foot); el.appendChild(sign); document.body.appendChild(el); M2.el = el;
   play.addEventListener('click', () => { m2Close(); Snd.play('pop', { gain: 0.4, f: 900 }); });
   el.addEventListener('pointerdown', (e) => { if (e.target === el) m2Close(); });
   M2.snd.addEventListener('click', () => { $('soundBtn').click(); M2.mode?.save(); m2Draw(); if (state.sound) Snd.play('pop', { gain: 0.4, f: 800 }); });
   M2.ctl.addEventListener('click', () => { $('ctrlBtn').click(); M2.mode?.save(); m2Draw(); });
-  ward.addEventListener('click', () => { m2Close(); openWardrobe(); });
+  ward.addEventListener('click', async () => {
+    if(!M2.mode?.creator){m2Close();openWardrobe();return;}
+    ward.disabled=true;
+    try{await M2.mode.creator();m2Close();}
+    finally{ward.disabled=false;}
+  });
   M2.home.addEventListener('click', () => m2Ask('home', () => { if(M2.mode)M2.mode.save();else save(); const f = $('fade'); if (f) f.style.opacity = '1'; setTimeout(() => { location.href = $('homeBtn').href; }, 300); }));
   cog.addEventListener('click', () => { m2Close(); m2Page(true); });
 
