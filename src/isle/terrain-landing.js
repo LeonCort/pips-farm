@@ -33,6 +33,25 @@ function landingIsland(lineup=false,days=false){
   if(days&&!lineup&&new URLSearchParams(location.search).get('heights')!=='previous')
     plan.ridge=morningHeadwaters(plan);
   plan.festival=!!plan.ridge&&morningFestival();
+  if(plan.ridge&&new URLSearchParams(location.search).get('meadow')!=='previous'){
+    // Keep tree identities for saved stumps and jobs. Frame the water from
+    // both sides of the old crossing without moving either fishing spot.
+    sites[0]=[4.25,15.25];
+    plan.treeMoves=[[9,-1,7.3,-1],[-7,0,-9,-1.2],[-3,0,-20,0],[2,0,20,0],[12,0,14.8,-1.8],[8,6,6.9,3.3]];
+    for(const [a,b,x,z] of plan.treeMoves){
+      const tree=trees.find(t=>t[0]===a&&t[1]===b);
+      tree[0]=x;tree[1]=z;
+    }
+    const fork=[0,12.5],bends=[[-5,9.6],[-11,6.6],[5,9.6],[11,6.5]];
+    const [w1,w2,e1,e2]=bends;
+    plan.clearings={bends,loose:new Set([wood[9],wood[1],wood[4],stone[0]])};
+    // Keep the routes fixed when the neighbours walk away.
+    const [wx,wz]=west,[ex,ez]=east;
+    plan.wear=(x,z)=>1-smooth(.65,1.96,Math.min(
+      Math.abs(x-.48*Math.sin((z-12)*.54))+Math.max(0,11-z),
+      segD(x,z,...fork,...w1),segD(x,z,...w1,...w2),segD(x,z,...w2,wx,wz),
+      segD(x,z,...fork,...e1),segD(x,z,...e1,...e2),segD(x,z,...e2,ex,ez))+.14*Math.sin(x*3.1+z*2.7)+.09*Math.cos(z*5.2-x));
+  }
   if(plan.ridge){
     // A westward ray crosses the river an odd number of times on the
     // starting side. Use the same bends for movement and old save positions.
@@ -73,13 +92,27 @@ function landingGrass(plan){
   const tex=new T.DataTexture(data,n,n,T.RGBAFormat);
   tex.magFilter=tex.minFilter=T.LinearFilter;
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
+  // Authored pockets leave the walking field quiet. Both graphics paths
+  // sample this mask, and the existing journal replays cuts over it.
+  const pockets=[[-6,16,3.8,2.7],[8.2,16,2.8,2.65],[15.4,11.8,2.4,1.8],[-17,10,4,3.5],[22,12,4,3],
+    [-15,.2,5,2.6],[17,.5,4,3],[27,5,3.8,4],[-20,18,4,3],[14,17,3.5,3.1]];
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
     if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -10||z< -10&&Math.abs(x)<1.25))continue;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
-    // A soft track through the meadow. Leave the red gameplay mask intact.
     const k=4*(j*n+i);
+    if(plan.clearings&&plan.startBank(x,z)){
+      let wild=0;
+      for(const [u,v,w,h] of pockets){
+        if(Math.abs(x-u)>w*1.3||Math.abs(z-v)>h*1.3)continue;
+        wild=Math.max(wild,1-smooth(.52,1.1,((x-u)/w)**2+((z-v)/h)**2+.13*wave));
+      }
+      const wear=plan.wear(x,z);
+      data[k]=Math.round(235*wild*(1-wear));
+      data[k+1]=Math.round(66*(1-wild)+175*wear);
+      continue;
+    }
     data[k]=Math.round(235*smooth(-1.65,-.86,wave));
     if(plan.film&&z>plan.host[1]&&z<plan.spawn[1]+1){
       const u=(z-plan.host[1])/(plan.spawn[1]-plan.host[1]);
@@ -87,8 +120,22 @@ function landingGrass(plan){
       data[k+1]=Math.round(178*(1-smooth(.6,2.4,Math.abs(offset))));
     }
   }
-  for(const [x,z] of [...plan.wood,...plan.stone]){
-    // A lower tuft frames the tip of a branch or a stone. Keep the centre
+  for(const pos of [...plan.wood,...plan.stone]){
+    const [x,z]=pos;
+    if(plan.clearings){
+      // A low halo means pick up now. A parted tuft leaves the tip visible
+      // while keeping the foot of the find inside the sweepable patch.
+      const loose=plan.clearings.loose.has(pos);
+      for(let a=-5;a<5;a++)for(let b=-5;b<5;b++){
+        const k=pixel(x+a/4,z+b/4),d=(a+.5)**2+(b+.5)**2;
+        const rim=1-smooth(8,25,d);
+        const h=loose?0:128+107*smooth(1,8,d);
+        data[k]+=Math.round((h-data[k])*rim);
+        data[k+1]+=Math.round(((loose?210:72)-data[k+1])*rim);
+      }
+      continue;
+    }
+    // Previous layout. A lower tuft frames the tip of a branch or a stone. Keep the centre
     // above the cut threshold, so Pip still needs to sweep to collect it.
     for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){
       const k=pixel(x+a/4,z+b/4);
@@ -111,6 +158,13 @@ function landingGrass(plan){
     const across=(dx*sweep.z+dz*sweep.w)/radius;
     const forward=(dz*sweep.z-dx*sweep.w)/radius;
     return smooth(0,.52,edge.value-across*(1-.38*forward));
+  }
+  // Only cull roots in the permanent worn core. Tent previews also use
+  // green, so snapshot this once before they can touch the texture.
+  if(plan.clearings){
+    const worn=new Uint8Array(n*n);
+    for(let i=0;i<worn.length;i++)worn[i]=+(data[4*i+1]>215);
+    plan.worn=(x,z)=>worn[pixel(x,z)>>2];
   }
   plan.height=(x,z)=>data[pixel(x,z)]/255*(edge.value===-2?1:1-fall(x,z));
   plan.beginSweep=(x,z,yaw)=>{

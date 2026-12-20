@@ -2,6 +2,14 @@
 
 Read this first. The longer tour of the code and the design history is in [docs/HANDOVER.md](docs/HANDOVER.md).
 
+## Environment rule for every change
+
+Before planning and again at review, use [the Pips environment guide](docs/ENVIRONMENT.md).
+Name what a child can notice, understand and do from the play camera. Keep routes calm,
+make actions distinctive and leave space for the child to change the world. Spend detail
+where it helps recognition, emotion or discovery. Apply this across games, including
+changes to interaction rules. If the change has no player-facing effect, say so in review.
+
 ## What this repo is
 
 Three cozy 3D browser games for children on touch screens (iPad first, phones too), built on one shared
