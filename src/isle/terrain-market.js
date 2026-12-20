@@ -39,7 +39,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
   const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
-  const recipes={rod:{wood:2},net:{wood:1,stone:1}};
+  const recipes=islandRecipes;
   // Short shop names and one reason to want each thing.
   const shopWords={plant:['Blomkruka','Fin i ditt tält.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
   const benchWords={rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
@@ -618,7 +618,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
     const needs=['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
-    current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
+    const bought=!islandOldVoices&&job?.kind==='shop'&&goods.size>1;
+    current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'&&!bought?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
     // One written hint for the room, about the same thing the lead button shows.
     // The day's own instruction is guidance(), shared with the outdoor lead.
     const day=guidance?.()||job?.tip||'';
@@ -629,7 +630,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
         rested()?'Nu är du trött. Tryck på Sov och sov gott!':day||'Här bor du. Kom hit och sov när dagen är slut.'):
       owner==='host'?(job?.actor==='host'?'Borgmästaren vill prata med dig. Tryck på Prata!':
-        job?.kind==='shop'?'Tryck på Öboden och välj en sak till ditt tält.':made?'Nu kan du bygga '+(job.tool==='rod'?'ett fiskespö':'en håv')+'. Tryck på Bygg!':day||'Här kan du prata, bygga och handla.'):
+        bought?day:job?.kind==='shop'?'Tryck på Öboden och välj en sak till ditt tält.':made?'Nu kan du bygga '+(job.tool==='rod'?'ett fiskespö':'en håv')+'. Tryck på Bygg!':day||'Här kan du prata, bygga och handla.'):
       job?.actor===owner?cast[owner]+' vill prata med dig. Tryck på Prata!':cast[owner]+' är hemma. Tryck på Prata och säg hej!';
     const state=choices.map(c=>c.id).join()+'|'+current?.id+'|'+tip;
     if(state===last)return;

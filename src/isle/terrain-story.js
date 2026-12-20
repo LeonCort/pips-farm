@@ -116,3 +116,67 @@ function islandDeliveryReply(actor,offer,p){
   const text=line.replace('{vem}',islandVoices[offer.actor].name).replace('{kvar}',islandStoryAmount(p));
   return role==='friend'&&p.left?text+' '+p.where:text;
 }
+
+// Phase 8C. Resolve the next action from live supplies and sites on demand.
+// Directions stand alone on the HUD. Residents add their own observation.
+const islandRecipes={rod:{wood:2},net:{wood:1,stone:1}};
+const islandAdventure={
+  gather:['Plocka upp {antal} från marken.','Jag räknar åt oss!','Jag såg något i gräset.','Ett steg, två steg, böj på knäna!'],
+  fire:['Bygg brasan vid eldstaden på torget.','Nu har vi allt!','Jag undrar hur högt gnistorna når.','Dags för sprak och knaster!'],
+  rod:['Bygg ett fiskespö vid bänken i verkstaden på torget.','Alla delar är på plats!','Vilken gren böjer sig bäst?','Snart blir det napp!'],
+  net:['Bygg en håv vid bänken i verkstaden på torget.','Nu har vi delarna!','Tänk så lätt en vinge är.','Snart kan vi dansa med fjärilar!'],
+  fish:['Kasta med spöet där fisken simmar i ån norr om torget.','Vi har fisk i ån!','Såg du ringarna på vattnet?','Plums! Det var visst min fot.'],
+  fossil:['Gräv med spaden i en spricka i marken.','Vi kan hitta spår från förr!','Vad gömmer sig där nere?','Knack, knack! Är någon hemma?'],
+  dig:['Gräv en grop i gräset med spaden.','Här finns plats för fler blommor.','Jag undrar om det finns maskar här.','Jag stampar jorden mjuk!'],
+  sow:['Så ett frö i gropen.','Nu kan vi börja odla.','Vilken färg tror du det blir?','Jag kan sjunga för fröet!'],
+  grow:['Vattna fröet med kannan.','Snart blommar det på ön!','Ser du den lilla grodden?','Dropp, dropp! Jag håller takten.'],
+  bought:['Gå ut ur verkstaden.','Tack för besöket!','Vad valde du?','Jag vill höra vad du hittade!'],
+  shop:['Gå till Öboden i verkstaden och köp något till ditt tält.','Dags att göra det hemtrevligt!','Jag gillar att ha lite grönt vid sängen.','Jag skulle välja något att trumma på!'],
+  tree:['Ta yxan och hugg ner trädet med gult band.','Vi gör plats för ett nytt träd.','Jag vill räkna ringarna i stubben.','Hör du hur det knarrar?'],
+  seed:['Plantera ett frö där trädet stod.','Ett nytt träd för hela byn!','Tänk så liten en skog börjar.','Här ska fåglarna sjunga!'],
+  rock:['Slå sönder stenblocket med hackan.','Vi behöver en väg förbi.','Vad finns på andra sidan?','Jag vill höra ekot!'],
+  bug:['Fånga en fjäril på ängen med håven.','En liten gäst till torget!','Hur många färger ser du på vingarna?','Följ den där dansen!']
+};
+function islandNextAction(job,bag,hints,missing){
+  let key=job.kind,amount='';
+  const recipe=islandRecipes[job.tool];
+  const cost=key==='fire'?job.cost:recipe&&!hints.owns(job.tool)?recipe:null;
+  if(cost){
+    const parts=[];
+    for(const kind in cost){
+      const left=recipe?cost[kind]-(bag[kind]||0):missing(job,kind);
+      if(left>0)parts.push(islandStoryAmount({kind,left}));
+    }
+    key=parts.length?'gather':recipe?job.tool:'fire';
+    amount=parts.join(' och ');
+  }else if(['sow','grow','seed'].includes(key)&&hints.site)key=hints.site(key);
+  if(key==='shop'&&hints.shopped?.())key='bought';
+  const row=islandAdventure[key];
+  if(row)return {key,tip:row[0].replace('{antal}',amount),say:actor=>row[{host:1,west:2,east:3}[actor]]};
+}
+const islandWishLines={
+  apple:['Jag har smort pajformen.','Får jag äpplena till pajen?'],
+  shell:['Jag har ett öra ledigt!','Får jag snäckorna?'],
+  fish:['Jag har övat på en sång.','Får jag se fisken?'],
+  fossil:['Tänk att det låg där så länge!','Får jag se fossilet?'],
+  bug:[{west:'Jag har börjat räkna prickarna.',east:'Jag övar på fjärilsdansen!'},'Får jag se fjärilarna?'],
+  grow:['Jag vill se vilken färg det blev.','Vill du visa mig blomman?'],
+  seed:['Tänk när trädet blir stort!','Vill du visa mig var du planterade?'],
+  rock:[{west:'Vad fanns under stenen?',east:'Nu får mina tår plats!'},'Vill du visa mig vad du gjorde?']
+};
+function islandWishIntro(offer){
+  const intro=islandWishLines[offer.kind][0];
+  return typeof intro==='string'?intro:intro[offer.actor];
+}
+function islandWishReply(actor,offer,p,next){
+  const own=actor===offer.actor,name=islandVoices[offer.actor].name;
+  if(!p.left)return own?islandWishLines[p.kind][1]:
+    (actor==='host'?'Då är vi klara! ':actor==='west'?'Jag är också nyfiken! ':'Hurra! ')+(offer.slot?'Visa '+name+' vad du har gjort!':'Ge dem till '+name+'!');
+  if(islandStoryNouns[p.kind]){
+    const amount=islandStoryAmount(p)+(p.have?' till':'');
+    const verb={apple:'Plocka',shell:'Hämta',bug:'Fånga'}[p.kind];
+    const start=actor==='host'?name+' väntar på ':actor==='west'?'Jag tror att '+name+' saknar ':name+' vill ha ';
+    return (own?verb+' '+amount+' åt mig!':start+amount+'.')+' '+p.where;
+  }
+  return (own?'':next.say(actor)+' ')+next.tip+(own?'':' Visa sedan '+name+'!');
+}

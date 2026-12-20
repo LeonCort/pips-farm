@@ -49,6 +49,11 @@ function islandVisit(state,wallet,actor,homeless,context={},voices=islandVoices)
       return pick(id,line,'grateful','close');
     }
   }
+  const fair=state.gathering&&islandGatherings.find(g=>g.id===state.gathering);
+  if(fair?.during?.[actor]&&said[fair.id]!==day){
+    said[fair.id]=day;
+    return pick(fair.id,fair.during[actor],voice.mood);
+  }
   for(const key of ['rain','evening']){
     if(context[key]&&said[key]!==day&&!recent.includes(key)){
       said[key]=day;
@@ -93,8 +98,8 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
     const tool=islandFavourTools[offer.kind],reminder=tale.reply(who,offer);
     // Ready gifts travel toward the friend. A shown find gets an eye and
     // stays with Pip.
-    const voiced=!islandOldVoices&&!offer.slot&&islandDeliveryLines[offer.kind];
-    const intro=voiced&&have?voiced.intro[who]:tale.line(offer);
+    const voiced=!islandOldVoices&&(islandDeliveryLines[offer.kind]||islandWishLines[offer.kind]);
+    const intro=voiced&&have?(voiced.intro?.[who]||islandWishIntro(offer)):tale.line(offer);
     return {actor:who,claim:offer,ready,pay:offer.pay,
       lines:[intro,ready?reminder||(offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?'):
         (reminder||tale.how(offer))+(voiced?' Du får ':' Kom sedan tillbaka till mig, så får du ')+offer.pay+' mynt!'],
@@ -105,11 +110,11 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
   const side=tale.invitation(who);
   if(side)return side;
   // Indoor visits have no claim buttons. Keep delivery outside.
-  if(job.id==='favour'&&job.giver===who&&!islandOldVoices&&islandDeliveryLines[job.kind]){
+  if(job.id==='favour'&&job.giver===who&&!islandOldVoices&&(islandDeliveryLines[job.kind]||islandWishLines[job.kind])){
     const wish=tale.state.offers[tale.state.pin];
     return {actor:who,tipOnly:true,scene:favourScene(),lines:[
-      tale.have(wish)?islandDeliveryLines[job.kind].intro[who]:tale.line(wish),
-      tale.offerReady(wish)?'Vi ses utanför! Där kan du lämna dem till mig.':tale.reply(who)]};
+      tale.have(wish)?(islandDeliveryLines[job.kind]?.intro[who]||islandWishIntro(wish)):tale.line(wish),
+      tale.offerReady(wish)?(wish.slot?'Vi ses utanför! Visa mig där.':'Vi ses utanför! Där kan du lämna dem till mig.'):tale.reply(who)]};
   }
   const reply=tale.reply(who);
   if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
@@ -121,7 +126,9 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
     if(k&&wallet.coins>=price)lines.push('Du har '+wallet.coins+' mynt! I Öboden kan du köpa en '+(k==='light'?'lampmonter med en egen lampa':'fiskemonter med ett guldspö')+' för '+price+' mynt.');
   }
   if(!islandOldVoices&&job.id==='free')return {actor:who,lines,direction,opening:visit.id,scene:[],tipOnly:true};
-  lines.push(reply?reply+(job.id==='favour'?toolHint(job):''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
+  // A finished favour points to a friend, even if a fresh garden would need a shovel.
+  const needsTool=job.id==='favour'?!tale.offerReady(tale.state.offers[tale.state.pin]):job.id==='work'&&!islandOldVoices;
+  lines.push(reply?reply+(needsTool?toolHint?.(job)||'':''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
   return {actor:who,lines,direction,opening:visit.id,scene:scene.length?scene:favourScene(),tipOnly:true};
 }
 

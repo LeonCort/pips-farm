@@ -31,7 +31,7 @@ fs.mkdirSync(out,{recursive:true});
  for(const scene of ['welcome','walk','free','picnic','favour','season']){
    await select('scene',scene);
    if(scene==='picnic'||scene==='favour')await page.fill('#have','2');
-   if(scene==='favour')assert.match(await cards(),/Gå till Rut/);
+   if(scene==='favour')assert.match(await cards(),/Ge dem till Rut!/);
    if(scene==='welcome'||scene==='picnic'){
      const story=page.locator(scene==='welcome'?'article:last-child b':'article:first-child b');
      assert.deepEqual(await story.allTextContents(),Array.from({length:scene==='welcome'?3:2},(_,i)=>(i+1)+' · Berättelse'));
