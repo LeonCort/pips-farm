@@ -1048,7 +1048,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
-    wallet.day++;tale.dawn();
+    wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     errands.morning();brief();brookSound('morning');
   }}):null;
@@ -1377,7 +1377,7 @@ function morningGame(scene,m,blocks,control,bar){
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
-    market.restoreState(s.market);
+    market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     plan.walk(0,p,true);state.clock=s.clock;

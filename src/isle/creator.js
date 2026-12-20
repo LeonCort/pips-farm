@@ -27,7 +27,7 @@ function creatorLocks(){
   hair.castShadow=hair.receiveShadow=true;
   return hair;
 }
-let creatorReopen=null;
+let creatorReopen=null,creatorDawn=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
@@ -40,6 +40,14 @@ async function morningCreator(model,q,draft){
   for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
     if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<n)look[k]=saved[k];
   look.clothes=closetRead(saved?.clothes);
+  // Practice has no journal. Keep the earned wardrobe with this character
+  // so going back through the picker doesn't take the reward away.
+  look.wardrobe=!!saved?.wardrobe;
+  look.newCloset=look.wardrobe&&!!saved.newCloset;
+  const announce=()=>document.body.classList.toggle('newCloset',look.newCloset);
+  announce();
+  const guided=q.get('mirror')!=='previous';
+  if(!saved&&guided&&q.get('wardrobe')!=='previous')look.clothes=closetRead(guideSets[0]);
   const {parts,bones}=model,face=parts.get('Face').material.map;
   const cuts=await (await fetch('assets/isle/hair.json')).json();
   const hair=creatorLocks();
@@ -116,7 +124,8 @@ async function morningCreator(model,q,draft){
   const dress=wardrobe?closetFit(model,look,hair):null;
   paint();tint();style(look.cut);dress?.();
   if(edit){
-    await creatorMirror(model,look,style,tint,paint,dress);
+    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
+    if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
     try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
@@ -124,6 +133,11 @@ async function morningCreator(model,q,draft){
   if(draft)return look;
   // The travelling rig has already been split over stride's sockets by
   // the time the pause sign opens. Pose a disposable copy for the mirror.
+  creatorDawn=day=>{
+    if(day<3||look.wardrobe)return;
+    look.wardrobe=look.newCloset=true;announce();
+    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+  };
   creatorReopen=async()=>{
     const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();
     const mirror=await loadCampModel(pipOutfit(bytes));
@@ -142,7 +156,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts},look,style,tint,paint,dress){
+function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,setsOnly){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -164,7 +178,8 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress){
     const contact=new T.Mesh(new T.PlaneGeometry(1.3,.74).rotateX(-Math.PI/2),
       new T.MeshBasicMaterial({map:campTextiles().spot,color:0x9d5734,transparent:true,opacity:.52,depthWrite:false}));
     scene.add(contact);
-    scene.background=new T.Color('#ffe6ae');
+    const paper=guided?guidePaper():null,plain=new T.Color(guided?'#fffef3':'#ffe6ae');
+    scene.background=plain;
     let angle=.2,tab=0,frame,drag=null;
     function draw(w,h,zoom,y,turn){
       const x=zoom*w/h;
@@ -201,62 +216,73 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress){
       if(worn)worn.visible=true;
       return images;
     }
-    let thumbs=pictures();
-    style(look.cut);dress?.();
-    function options(){
-      dlg.classList.toggle('closet',tab===3);
-      dice.innerHTML=tab===3?icon('<path d="M21 11 8 24 21 37M8 24H40"/>'):diceIcon;
-      dice.setAttribute('aria-label',tab===3?'Tillbaka':'Slumpa');
-      if(dress)get('nav').style.gridTemplateColumns='repeat(4,1fr)';
-      panel.replaceChildren();
-      [...get('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
-      function row(k,list,title,apply){
-        const r=document.createElement('div');panel.appendChild(r);
-        r.style.gridTemplateColumns='repeat('+(list.length===6?3:list.length===8?4:list.length)+',1fr)';
-        list.forEach((v,i)=>{
-          const b=button(r,k==='cut'?names[i]:title+' '+(i+1),()=>{look[k]=i;apply(i);picked=performance.now();
-            if(k==='hair'||k==='cut')paint();
-            if(!tab){if(k==='cut')delete look.clothes.hat;thumbs=pictures();style(look.cut);}
-            dress?.();
-            options();},look[k]===i);
-          if(k==='cut')b.appendChild(v);
-          else if(k==='lashes')b.innerHTML=eyeStyle(i);
-          else if(k==='freckles')b.innerHTML=cheeks(i);
-          else b.style.background='#'+v;
-        });
+    let guide;
+    if(guided)guide=guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,names,finish,
+      pose(){
+        // A live blink or the selection hop must never stick in a portrait.
+        actor.position.y=actor.rotation.z=0;
+        motion.Idle.apply(0,1);parts.get('Face').material.map.offset.x=0;
+      }});
+    else{
+      let thumbs=pictures();
+      style(look.cut);dress?.();
+      function options(){
+        dlg.classList.toggle('closet',tab===3);
+        dice.innerHTML=tab===3?icon('<path d="M21 11 8 24 21 37M8 24H40"/>'):diceIcon;
+        dice.setAttribute('aria-label',tab===3?'Tillbaka':'Slumpa');
+        if(dress)get('nav').style.gridTemplateColumns='repeat(4,1fr)';
+        panel.replaceChildren();
+        [...get('nav').children].forEach((b,i)=>b.setAttribute('aria-pressed',String(tab===i)));
+        function row(k,list,title,apply){
+          const r=document.createElement('div');panel.appendChild(r);
+          r.style.gridTemplateColumns='repeat('+(list.length===6?3:list.length===8?4:list.length)+',1fr)';
+          list.forEach((v,i)=>{
+            const b=button(r,k==='cut'?names[i]:title+' '+(i+1),()=>{look[k]=i;apply(i);picked=performance.now();
+              if(k==='hair'||k==='cut')paint();
+              if(!tab){if(k==='cut')delete look.clothes.hat;thumbs=pictures();style(look.cut);}
+              dress?.();
+              options();},look[k]===i);
+            if(k==='cut')b.appendChild(v);
+            else if(k==='lashes')b.innerHTML=eyeStyle(i);
+            else if(k==='freckles')b.innerHTML=cheeks(i);
+            else b.style.background='#'+v;
+          });
+        }
+        if(tab===3){
+          closetPanel(panel,look,rack,button,changed=>{
+            if(changed){dress();picked=performance.now();}
+            options();
+          });
+        }else if(!tab){
+          row('cut',thumbs,'',style);
+          if(look.cut)row('hair',creatorHair,'Hårfärg',tint);
+        }else if(tab===1)row('skin',creatorSkin,'Hudton',paint);
+        else{row('lashes',[false,true],'Ögonform',paint);row('eye',creatorEye,'Ögonfärg',paint);row('freckles',[false,true],'Fräknar',paint);}
       }
-      if(tab===3){
-        closetPanel(panel,look,rack,button,changed=>{
-          if(changed){dress();picked=performance.now();}
-          options();
-        });
-      }else if(!tab){
-        row('cut',thumbs,'',style);
-        if(look.cut)row('hair',creatorHair,'Hårfärg',tint);
-      }else if(tab===1)row('skin',creatorSkin,'Hudton',paint);
-      else{row('lashes',[false,true],'Ögonform',paint);row('eye',creatorEye,'Ögonfärg',paint);row('freckles',[false,true],'Fräknar',paint);}
+      icons.forEach((v,i)=>button(get('nav'),titles[i],()=>{tab=i;rack.category=null;angle=0;if(!i){thumbs=pictures();style(look.cut);dress?.();}options();},!i).innerHTML=v);
+      options();
+      get('footer button').onclick=()=>{
+        if(tab===3){
+          if(!rack.category)tab=0;
+          rack.category=null;options();return;
+        }
+        for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))look[k]=Math.floor(Math.random()*n);
+        paint();tint();thumbs=pictures();style(look.cut);dress?.();options();
+      };
+      get('footer button:last-child').onclick=finish;
     }
-    icons.forEach((v,i)=>button(get('nav'),titles[i],()=>{tab=i;rack.category=null;angle=0;if(!i){thumbs=pictures();style(look.cut);dress?.();}options();},!i).innerHTML=v);
-    options();
-    stand.onpointerdown=e=>{drag=[e.clientX,angle];stand.setPointerCapture(e.pointerId);};
-    stand.onpointermove=e=>{if(drag)angle=drag[1]+(e.clientX-drag[0])*6/stand.clientWidth;};
+    stand.onpointerdown=e=>{drag=[e.clientX,guide?guide.turn:angle];stand.setPointerCapture(e.pointerId);};
+    stand.onpointermove=e=>{if(drag){angle=drag[1]+(e.clientX-drag[0])*6/stand.clientWidth;if(guide)guide.turn=angle;}};
     stand.onlostpointercapture=()=>drag=null;
-    get('footer button').onclick=()=>{
-      if(tab===3){
-        if(!rack.category)tab=0;
-        rack.category=null;options();return;
-      }
-      for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))look[k]=Math.floor(Math.random()*n);
-      paint();tint();thumbs=pictures();style(look.cut);dress?.();options();
-    };
-    get('footer button:last-child').onclick=()=>{
+    function finish(){
       look.name=creatorClean(input.value);
       cancelAnimationFrame(frame);actor.rotation.set(0,0,0);actor.position.y=0;scene.remove(actor);
       parts.get('Face').material.map.offset.x=0;
       parent.insertBefore(canvas,next);renderer.setPixelRatio(ratio);CURVE.u.strength.value=curve;resize();
-      contact.geometry.dispose();contact.material.dispose();dlg.close();dlg.remove();resolve();
+      paper?.texture.dispose();contact.geometry.dispose();contact.material.dispose();dlg.close();dlg.remove();resolve();
     };
     function tick(now){
+      if(guide){angle=guide.turn;picked=guide.picked;}
       const t=now*.001;
       const u=picked<0||reduced?1:Math.min(1,Math.max(0,(now-picked)/460));
       actor.position.y=.044*Math.sin(Math.PI*u);
@@ -264,8 +290,15 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress){
       motion.Idle.apply(t/motion.Idle.duration%1,1);
       parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
       const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
-      const close=tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
-      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(close?.53:.88,.51*h/w),close?1.124:.78,angle);
+      const close=guide?guide.close:tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
+      if(paper){paper.resize(Math.round(w*1.5),Math.round(h*1.5));scene.background=paper.texture;}
+      // Accessory fitting needs a little more room above the brow for hats.
+      const fit=guide&&dlg.dataset.step,hat=fit==='hat',eyes=fit==='specs';
+      const zoom=eyes?.395:hat?.495:close?.53:.88;
+      const width=eyes?.465:hat?.5:guide&&close?.505:.51;
+      const center=eyes?1.1:hat?1.11:close?(guide?1.04:1.124):.78;
+      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(zoom,width*h/w),center,angle);
+      scene.background=plain;
       frame=requestAnimationFrame(tick);
     }
     tick(0);

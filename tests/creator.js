@@ -22,20 +22,40 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await page.addInitScript(()=>window.__farmTest=1);
     const previous=process.argv.includes('previous'),rain=process.argv.includes('rain');
     page.setDefaultTimeout(90000);
-    await page.goto('http://localhost/test-isle.html?'+query+'&creator='+(previous?'previous':'1')+(rain?'&rain=1':''));
+    await page.goto('http://localhost/test-isle.html?'+query+'&creator='+(previous?'previous':'1')+(rain?'&rain=1':'')+(process.argv.includes('closet')?'&mirror=previous':''));
     page.on('pageerror',console.error);page.on('console',m=>{if(m.type()==='error')console.log(m.text())});
     const shot=id=>page.screenshot({path:path.join(root,'build/double-pass',process.argv[2]+'-'+id+'.png')});
     const tap=s=>page.locator('#morningMirror '+s).tap({timeout:90000});
     if(!previous){
       await page.locator('#morningMirror').waitFor({timeout:60000});
-      await page.locator('#morningMirror input').fill('Maja');
-      await shot('mirror');
-      await tap('[aria-label="Hårfärg 4"]');
-      await tap('[aria-label="Hudton"]');await tap('[aria-label="Hudton 3"]');
-      await tap('[aria-label="Ögon och fräknar"]');await tap('[aria-label="Fräknar 2"]');await tap('[aria-label="Ögonfärg 2"]');
-      if(process.argv.includes('lashes'))await tap('[aria-label="Ögonform 2"]');
-      await page.setViewportSize({width:390,height:844});await page.waitForTimeout(600);await shot('phone');
-      if(process.argv.includes('closet')){
+      if(!process.argv.includes('closet')){
+        const step=async(id,pick)=>{
+          assert.equal(await page.locator('#morningMirror').getAttribute('data-step'),id);
+          if(pick)await tap('[aria-label="'+pick+'"]');
+          await page.waitForTimeout(500);await shot(id);
+          if(id!=='shoes')await tap('[aria-label="Nästa"]');
+        };
+        await step('skin','Hudton 3');await step('cut','Två knutar');await step('hair','Hårfärg 4');
+        await step('eye','Ögon 2'+(process.argv.includes('lashes')?' med fransar':''));
+        await step('freckles','Fräknar 2');
+        await page.locator('#morningMirror input').fill('Maja');
+        await step('name');
+        assert.equal(await page.locator('#morningMirror .choices button').count(),3);
+        assert.equal(await page.locator('#morningMirror .pages').count(),0);
+        await tap('[aria-label="Huvtröja 1"]');
+        await tap('[aria-label="Tillbaka"]');
+        assert.equal(await page.locator('#morningMirror input').inputValue(),'Maja');
+        await tap('[aria-label="Nästa"]');
+        assert.equal(await page.locator('[aria-label="Huvtröja 1"]').getAttribute('aria-pressed'),'true');
+        await page.setViewportSize({width:390,height:844});await step('top','Peter Pan-krage 5');await step('legs','Veckad kjol 3');await step('shoes','Gummistövlar 2');
+      }else{
+        await page.locator('#morningMirror input').fill('Maja');
+        await shot('mirror');
+        await tap('[aria-label="Hårfärg 4"]');
+        await tap('[aria-label="Hudton"]');await tap('[aria-label="Hudton 3"]');
+        await tap('[aria-label="Ögon och fräknar"]');await tap('[aria-label="Fräknar 2"]');await tap('[aria-label="Ögonfärg 2"]');
+        if(process.argv.includes('lashes'))await tap('[aria-label="Ögonform 2"]');
+        await page.setViewportSize({width:390,height:844});await page.waitForTimeout(600);await shot('phone');
         await page.setViewportSize({width:1024,height:768});
         const choose=async(...labels)=>{for(const text of labels)await tap('[aria-label="'+text+'"]');};
         const snap=async id=>{await page.waitForTimeout(650);await shot(id);};
@@ -64,6 +84,11 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       const look=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')));
       assert.equal(look.name,'Maja');
       assert.equal(look.freckles,1);
+      if(!process.argv.includes('closet')){
+        assert.equal(look.clothes.blouse.id,'blouse-0-4');
+        assert.equal(look.clothes.legs.id,'legs-1-2');
+        assert.equal(look.clothes.shoes.id,'shoes-2-1');
+      }
       if(process.argv.includes('closet')){
         assert.equal(look.clothes.coat.id,'coat-0-3');
         assert.equal(look.clothes.blouse.id,'blouse-0-4');

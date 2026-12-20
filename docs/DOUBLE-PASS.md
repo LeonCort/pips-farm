@@ -136,10 +136,23 @@ check editing from pause and returning through the picker.
 
 ### First Morning wardrobe
 
-Add `&creator=1&wardrobe=1` to open the clothing categories directly.
-Use `&creator=1&wardrobe=previous` to compare with the creator before clothes.
-The seven categories each have five shelves of three complete designs.
-The player owns all pieces for now. Store only stable item IDs in the look.
+Use `&creator=1` to start the guided mirror. Compare with `&creator=1&mirror=previous`
+for the original free-selection UI. Add `&wardrobe=1` to that comparison URL
+to open the old 105-piece collection. Use `&mirror=previous&wardrobe=previous`
+with `&creator=1` for the older creator without clothes.
+
+After the name, pick one of three tops, then bottoms, then shoes. Use
+`&starter=previous` to compare with the three fixed sets. On the third
+morning a shirt bubble points to the pause button. Tap it and the starred
+shirt to browse all 15 designs per category. Hats, glasses and jackets
+each have a crossed-out first tile for wearing nothing in that slot.
+Tapping the worn piece again also removes it. Choosing no hat with
+the knitted cap hairstyle reveals the short cut. The face returns to
+character editing.
+The unlock stays with the look even when practice restarts. Saved clothes
+use the same IDs. Test the reward and pause flow with `node tests/morning-menu.js`.
+Run `node tests/guide.js` for compact layouts, legacy looks and cap navigation.
+The following catalog checks use the comparison route.
 Blouses and tops share a slot. The padded jacket closes over a shirt.
 Selecting another shirt opens that slot again. Removing a hat restores the haircut.
 
