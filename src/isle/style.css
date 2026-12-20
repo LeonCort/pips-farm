@@ -753,3 +753,64 @@ body.morningMode #menuBtn{
 }
 #morningMirror .sample{display:block;height:100%;margin:auto;aspect-ratio:1;max-width:100%;background-size:500% 300%;border-radius:16px}
 #morningMirror .rail [data-item]{background:#ffe6ae;overflow:visible}
+/* Guided mirror. A scalloped ribbon marks the current question. */
+#morningMirror.guided{background:#f8f6df;color:#594436;padding:3vmin;grid-template-columns:47% 50%;gap:3%;--sea:#008e83;--size:clamp(44px,6.1vw,76px)}
+#morningMirror.guided .mirror{grid-template-rows:100%;position:relative;isolation:isolate}
+
+#morningMirror.guided .stand{margin:0;border-radius:0}
+#morningMirror.guided section{width:min(100%,560px);min-width:0;grid-template-columns:100%;background:none;box-shadow:none;border:0;padding:0;display:grid;justify-items:center;align-content:space-between;height:min(78dvh,650px)}
+#morningMirror.guided nav{display:flex;gap:0;align-items:center;justify-content:center;isolation:isolate;position:relative}
+#morningMirror.guided nav:before{content:'';position:absolute;inset:16% 5%;background:#58ad5e;z-index:-1}
+#morningMirror.guided nav button{border-radius:49% 53% 55% 48%;width:var(--size);height:var(--size);background:#58ad5e;color:#c7efaa;box-shadow:none}
+#morningMirror.guided nav .done{color:#f3ffe0}
+#morningMirror.guided nav [aria-pressed=true]{color:white;background:#318f57;transform:scale(1.06);box-shadow:0 4px #227447,0 0 0 3px #f8f6df;z-index:1}
+#morningMirror.guided nav svg{height:66%}
+#morningMirror.guided .choices{margin:0;align-self:center;width:100%;justify-content:center}
+#morningMirror.guided .choices>div{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(12px,2.4vmin,30px)}
+#morningMirror.guided:is([data-step=skin],[data-step=cut],[data-step=sets]) .choices>div{grid-template-columns:repeat(3,1fr)}
+#morningMirror.guided[data-step=freckles] .choices>div{grid-template-columns:repeat(2,1fr)}
+#morningMirror.guided .choices button{background:#fffef3;width:clamp(50px,9vw,108px);height:auto;aspect-ratio:1;border-radius:54% 46% 52% 43%/43% 55% 45% 57%;box-shadow:0 4px #d8c99a,0 0 0 2px #dfd6ae}
+#morningMirror.guided .choices button:nth-child(even){border-radius:46% 55% 44% 51%/55% 47% 51% 44%}
+#morningMirror.guided:is([data-step=cut],[data-step=skin],[data-step=freckles]) .choices button{width:clamp(60px,11vw,136px)}
+#morningMirror.guided[data-step=sets] .choices button{width:clamp(78px,13vw,158px);aspect-ratio:3/5;border-radius:45% 47% 40% 43%/26% 32% 28% 30%}
+#morningMirror.guided .choices [aria-pressed=true]{outline:clamp(4px,.75vmin,7px) solid var(--sea);outline-offset:2px}
+#morningMirror.guided .choices [aria-pressed=true]:after{background:var(--sea);width:clamp(22px,4.6vmin,37px);height:auto;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(16px,3vmin,25px);right:-6%;top:-6%}
+#morningMirror.guided .choices img{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;mix-blend-mode:normal}
+#morningMirror.guided footer{display:flex;align-items:center;justify-content:center;gap:3vmin}
+#morningMirror.guided footer button{background:#e2ebc6;color:#428458;border-radius:45px;width:clamp(54px,9vmin,78px);height:clamp(48px,8vmin,72px)}
+#morningMirror.guided footer button:last-child{width:clamp(130px,26vmin,246px);background:var(--sea);color:white;box-shadow:0 5px #006a62}
+#morningMirror.guided label{width:90%;justify-self:center;background:#fffef5;border:3px dashed #76b480;box-shadow:0 0 0 6px #fffef5,0 6px 0 6px #ddd6b1;padding:2.4vmin 12px;box-sizing:border-box}
+#morningMirror.guided input{width:min(32vw,280px)}
+#morningMirror.guided button:active{scale:.95}
+@media(orientation:portrait){
+#morningMirror.guided[open]{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) min(48dvh,520px);gap:2vmin;--size:clamp(42px,12.5vw,74px)}
+#morningMirror.guided section{height:100%}
+#morningMirror.guided .choices button{width:min(18vw,12dvh,105px)}
+#morningMirror.guided:is([data-step=cut],[data-step=skin],[data-step=freckles]) .choices button{width:min(24vw,12dvh,132px)}
+#morningMirror.guided[data-step=sets] .choices button{width:min(26vw,15dvh,144px)}
+#morningMirror.guided input{width:64vw}
+}
+@media(orientation:landscape) and (max-height:540px){
+#morningMirror.guided{--size:min(6.3vw,13dvh)}
+#morningMirror.guided section{height:88dvh}
+#morningMirror.guided .choices button{width:min(9vw,18dvh)}
+#morningMirror.guided:is([data-step=cut],[data-step=skin],[data-step=freckles]) .choices button{width:min(11vw,22dvh)}
+#morningMirror.guided[data-step=sets] .choices button{width:min(13vw,29dvh)}
+}
+#morningMirror.guided:is([data-step=cut],[data-step=hair],[data-step=eye],[data-step=freckles]) .stand{mask-image:linear-gradient(black 80%,transparent 99%);-webkit-mask-image:linear-gradient(black 80%,transparent 99%)}
+#morningMirror.guided nav button[hidden],#morningMirror.guided footer button[hidden]{display:none}
+
+#morningMirror.guided:is([data-step=skin],[data-step=hair]) .choices button{border-radius:58% 42% 52% 48%/65% 47% 53% 35%;box-shadow:inset 0 -5px #5a392018, inset 0 4px #fff8de36}
+#morningMirror.guided:is([data-step=skin],[data-step=hair]) .choices button:nth-child(odd){border-radius:47% 53% 59% 41%/56% 43% 57% 44%}
+#morningMirror.guided[data-step=freckles] .choices button{width:min(17vw,160px)}
+#morningMirror.guided .choices button:focus-visible,#morningMirror.guided nav button:focus-visible{outline:3px dashed #765028;outline-offset:6px}
+@media(orientation:portrait){
+#morningMirror.guided[data-step=freckles] .choices button{width:min(36vw,20dvh)}
+}
+@media(max-width:350px){
+#morningMirror.guided nav [aria-pressed=true]{transform:none;box-shadow:0 3px #227447}
+}
+
+#morningMirror.guided[data-step=name] .choices{grid-template-columns:100%}
+#morningMirror.guided input{min-width:0}
+#morningMirror.guided label svg{flex:none}

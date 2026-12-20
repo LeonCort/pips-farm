@@ -62,7 +62,7 @@ const root=path.resolve(__dirname,'..'),dir=path.join(root,'build/double-pass');
       if(file.includes('..')||!/^(version.json|three.min.js|(assets|audio)\/.*)$/.test(file))return route.abort();
       return route.fulfill({path:path.join(root,file)});
     });
-    await page.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1&creator=1&wardrobe=1');
+    await page.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1&creator=1&mirror=previous&wardrobe=1');
     await page.waitForFunction(()=>window.fitting!==undefined,null,{timeout:90000});
     const snap=id=>page.screenshot({path:path.join(dir,process.argv[2]+'-'+id+'.png')});
     await snap('rack');

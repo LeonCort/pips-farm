@@ -15,7 +15,8 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.goto('http://localhost/');
     await tap('[data-go=morning]');
     await page.waitForURL('**/isle.html?*');
-    await tap('#morningMirror footer button:last-child');
+    await tap('#morningMirror [aria-label="Kläder"]');
+    await tap('#morningMirror [aria-label="Klar"]');
     await page.locator('#boot').waitFor({state:'hidden',timeout:150000});
     await tap('#menuBtn');
     await tap('.m2snd');
@@ -33,9 +34,10 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     await tap('.m2big[aria-label="Kläder och hår"]');
+    await tap('#morningMirror [aria-label="Namn"]');
     await page.locator('#morningMirror input').fill('Åsa');
     const garment=label=>tap('#morningMirror [aria-label="'+label+'"]');
-    for(const label of ['Kläder','Hattar','Basker 2','Tillbaka','Glasögon','Kattögon 2','Tillbaka','Byxor och kjolar','Klockkjol 2'])await garment(label);
+    await garment('Kläder');await garment('Klädsel 3');
     await tap('#morningMirror footer button:last-child');
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).name),'Åsa');
     await tap('#menuBtn');
@@ -50,14 +52,13 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await page.locator('#boot').waitFor({state:'hidden',timeout:150000});
     await tap('#menuBtn');
     await tap('.m2big[aria-label="Kläder och hår"]');
-    await garment('Kläder');await garment('Hattar');
-    for(const label of ['Basker 2'])
-      assert.equal(await page.locator('#morningMirror [aria-label="'+label+'"]').getAttribute('aria-pressed'),'true');
-    await garment('Ta av');await tap('#morningMirror footer button:last-child');
+    await garment('Kläder');
+    assert.equal(await page.locator('#morningMirror [aria-label="Klädsel 3"]').getAttribute('aria-pressed'),'true');
+    await garment('Klädsel 2');await garment('Klar');
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).clothes);
-    assert.equal(saved.hat,undefined);
-    assert.equal(saved.legs.id,'legs-2-1');
-    assert.equal(saved.specs.id,'specs-2-1');
+    assert.equal(saved.top,undefined);
+    assert.equal(saved.legs.id,'legs-1-2');
+    assert.equal(saved.blouse.id,'blouse-0-4');
     await tap('#menuBtn');
     assert.equal(await page.locator('.m2snd').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('.m2ctl.tap').count(),1);
