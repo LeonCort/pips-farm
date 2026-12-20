@@ -119,7 +119,11 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     // Check the blade direction in Pip's frame, independent of camera yaw.
     // The old grip followed the palm but always aimed the axe forward.
     const axe=await page.evaluate(()=>__farmTest.isle().run(`(()=>{
-      const lab=__farmTest.terrain,tool=TOOL.axe;
+      // First Morning adds the wrapped grip to a clone of the shared axe.
+      // Identify that exact head on the wrist, even while the tool is hidden.
+      const lab=__farmTest.terrain,head=TOOL.axe.children[0].geometry;
+      const tool=TOOL.axe.parent.children.find(g=>g!==TOOL.axe&&g.children[0]?.geometry===head);
+      if(!tool)throw Error('Missing First Morning axe on wrist');
       function sample(n){
         for(let i=0;i<n;i++)lab.tick(.05);
         const dir=new T.Vector3(0,-1,0).applyQuaternion(tool.quaternion).applyQuaternion(tool.parent.quaternion);
