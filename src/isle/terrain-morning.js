@@ -500,7 +500,7 @@ function morningGame(scene,m,blocks,control,bar){
     return days&&['rod','net'].includes(stage()?.tool)&&!owned.has(stage().tool);
   }
   function materials(){
-    return stage().tool==='net'?{wood:1,stone:1}:{wood:2};
+    return islandRecipes[stage().tool];
   }
   // What the fire still needs from the bag, beyond earlier deliveries.
   const missing=k=>tale.missing(stage(),k);
@@ -511,13 +511,14 @@ function morningGame(scene,m,blocks,control,bar){
       const cost=materials(),list=Object.entries(cost);
       return list.some(([k,n])=>bag[k]<n)?[...list.map(([k,n])=>Math.min(n,bag[k])+'/'+n+' '+k),'>',job.tool]:['canvas','>',job.tool];
     }
-    if(job.kind==='shop')return ['canvas','>','coin'];
+    if(job.kind==='shop')return !islandOldVoices&&tale.hints.shopped?.()?['door']:['canvas','>','coin'];
     if(job.id==='speak')return tale.meeting()?['west','east']:job.actor==='host'&&plan.office?['canvas','>','host']:[job.actor];
     if(job.id==='pitch')return ['tent'];
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
     if(job.replies||job.target&&job.source==='inventory'||job.kind==='apple')return islandDraftScene(tale,job);
+    if(!islandOldVoices&&['sow','grow','seed'].includes(job.kind))return {dig:['shovel','>','dig'],sow:['seed','>','dig'],grow:['can','>','flower'],tree:['axe','>','tree'],seed:['seed','>','tree']}[tale.hints.site(job.kind)];
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -527,6 +528,10 @@ function morningGame(scene,m,blocks,control,bar){
   // do now, with which tool and where. Residents repeat it on request.
   function guidance(){
     const job=stage();
+    if(!islandOldVoices&&job.id==='work'&&!job.replies&&!job.beat){
+      const action=tale.next(job);
+      if(action)return action.tip+toolHint(job);
+    }
     if(needsCraft()){
       const cost=materials(),net=job.tool==='net';
       if(!ready({cost}))return net?'Plocka upp en gren och en sten från marken.':'Plocka upp två grenar från marken.';
@@ -543,6 +548,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='favour'){
       const offer=tale.state.offers[tale.state.pin];
       if(tale.offerReady(offer))return islandHandoffHint(offer);
+      if(!islandOldVoices&&job.kind==='shell'&&tale.hints.beachEmpty?.())return tale.locationHint(job);
+      if(!islandOldVoices&&['grow','seed'].includes(job.kind))return tale.next(job).tip+toolHint(job);
     }else if(job.id!=='work')return job.tip;
     if(job.kind==='fire'&&missing('wood')<=0&&missing('stone')<=0)return 'Nu har du allt! Gå till eldstaden på torget och bygg brasan.';
     if((job.kind==='sow'||job.kind==='grow'&&job.id==='work')&&!errands.find(job.kind).length)return 'Gräv en ny grop i gräset med spaden. Så ett frö i den.';
@@ -552,7 +559,7 @@ function morningGame(scene,m,blocks,control,bar){
     // A favour like growing a flower changes tool along the way.
     // Mention the backpack once Pip is close enough to need it.
     const near=dayTargets(job).find(n=>distance(n.pos)<5);
-    const tool=job.kind==='grow'&&job.id==='favour'&&!errands.find('grow').length?'shovel':near?.tool;
+    const tool=(job.kind==='grow'||job.kind==='sow')&&!errands.find(job.kind).length?'shovel':near?.tool;
     return (tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
   }
   function chat(who,offer){
@@ -1126,6 +1133,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     errands.morning();brief();brookSound('morning');
   }}):null;
+  if(tale)tale.hints.beachEmpty=()=>!errands.sites.some(n=>n.kind==='shell'&&!n.done);
+  if(tale)tale.hints.site=k=>errands.find(k)[0]?.kind|| (k==='seed'?'tree':'dig');
   if(tale)tale.hints.shopped=()=>market.goods.length>1;
   const view=days?outdoorHud({balance,hud,pack,tale,wallet,art:k=>k==='tent'?tentIcon(colour):pack.icons[k],choose(act,slot){
     if(talk||busy||reviewing||preview)return;

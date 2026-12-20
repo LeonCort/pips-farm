@@ -323,11 +323,16 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     const job=stage();
     return job.id==='work'&&events.matches(job.when)&&objectives.have(job)>=job.count;
   }
+  function next(job=stage()){return islandNextAction(job,bag,hints,objectives.missing);}
+  function locationHint(f){
+    return f.kind==='shell'&&hints.beachEmpty?.()?'I morgon finns det nya snäckor på stranden i söder.':f.where;
+  }
   function reply(actor,offer){
     const job=stage();
     if(!offer&&job.id==='favour')offer=state.offers[state.pin];
     if(offer){
       const f=islandFavours[offer.slot].find(f=>f.kind===offer.kind);
+      if(!islandOldVoices&&islandWishLines[f.kind])return islandWishReply(actor,offer,{...objectives.progress(offer),where:locationHint(f)},next(offer));
       if(!f.where||!islandStoryNouns[offer.kind])return;
       const p={...objectives.progress(offer),where:f.where};
       return islandDeliveryReply(actor,offer,p)||islandStoryReply('favour',actor,p);
@@ -338,6 +343,10 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       return;
     }
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
+    if(!islandOldVoices&&job.id==='work'&&(job.kind==='shop'||!ready())){
+      const action=next(job);
+      if(action)return action.say(actor)+' '+action.tip;
+    }
   }
   function advance(job=stage()){
     if(state.side&&job===sideStage()){
@@ -459,7 +468,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   // The next comment from a resident, in the mood of the current chapter.
   const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,{...context,encore:!!sample},sample?.voices);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
-  return {state,hints,load,invitation,accept,reserve,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
+  return {state,hints,next,locationHint,load,invitation,accept,reserve,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){
       if(done(state.offers[slot]))return;
       state.pin=state.pin===slot?null:slot;

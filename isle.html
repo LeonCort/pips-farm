@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220140907">
+<meta name="app-ver" content="20261220141215">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -31132,6 +31132,70 @@ function islandDeliveryReply(actor,offer,p){
   const text=line.replace('{vem}',islandVoices[offer.actor].name).replace('{kvar}',islandStoryAmount(p));
   return role==='friend'&&p.left?text+' '+p.where:text;
 }
+
+// Phase 8C. Resolve the next action from live supplies and sites on demand.
+// Directions stand alone on the HUD. Residents add their own observation.
+const islandRecipes={rod:{wood:2},net:{wood:1,stone:1}};
+const islandAdventure={
+  gather:['Plocka upp {antal} från marken.','Jag räknar åt oss!','Jag såg något i gräset.','Ett steg, två steg, böj på knäna!'],
+  fire:['Bygg brasan vid eldstaden på torget.','Nu har vi allt!','Jag undrar hur högt gnistorna når.','Dags för sprak och knaster!'],
+  rod:['Bygg ett fiskespö vid bänken i verkstaden på torget.','Alla delar är på plats!','Vilken gren böjer sig bäst?','Snart blir det napp!'],
+  net:['Bygg en håv vid bänken i verkstaden på torget.','Nu har vi delarna!','Tänk så lätt en vinge är.','Snart kan vi dansa med fjärilar!'],
+  fish:['Kasta med spöet där fisken simmar i ån norr om torget.','Vi har fisk i ån!','Såg du ringarna på vattnet?','Plums! Det var visst min fot.'],
+  fossil:['Gräv med spaden i en spricka i marken.','Vi kan hitta spår från förr!','Vad gömmer sig där nere?','Knack, knack! Är någon hemma?'],
+  dig:['Gräv en grop i gräset med spaden.','Här finns plats för fler blommor.','Jag undrar om det finns maskar här.','Jag stampar jorden mjuk!'],
+  sow:['Så ett frö i gropen.','Nu kan vi börja odla.','Vilken färg tror du det blir?','Jag kan sjunga för fröet!'],
+  grow:['Vattna fröet med kannan.','Snart blommar det på ön!','Ser du den lilla grodden?','Dropp, dropp! Jag håller takten.'],
+  bought:['Gå ut ur verkstaden.','Tack för besöket!','Vad valde du?','Jag vill höra vad du hittade!'],
+  shop:['Gå till Öboden i verkstaden och köp något till ditt tält.','Dags att göra det hemtrevligt!','Jag gillar att ha lite grönt vid sängen.','Jag skulle välja något att trumma på!'],
+  tree:['Ta yxan och hugg ner trädet med gult band.','Vi gör plats för ett nytt träd.','Jag vill räkna ringarna i stubben.','Hör du hur det knarrar?'],
+  seed:['Plantera ett frö där trädet stod.','Ett nytt träd för hela byn!','Tänk så liten en skog börjar.','Här ska fåglarna sjunga!'],
+  rock:['Slå sönder stenblocket med hackan.','Vi behöver en väg förbi.','Vad finns på andra sidan?','Jag vill höra ekot!'],
+  bug:['Fånga en fjäril på ängen med håven.','En liten gäst till torget!','Hur många färger ser du på vingarna?','Följ den där dansen!']
+};
+function islandNextAction(job,bag,hints,missing){
+  let key=job.kind,amount='';
+  const recipe=islandRecipes[job.tool];
+  const cost=key==='fire'?job.cost:recipe&&!hints.owns(job.tool)?recipe:null;
+  if(cost){
+    const parts=[];
+    for(const kind in cost){
+      const left=recipe?cost[kind]-(bag[kind]||0):missing(job,kind);
+      if(left>0)parts.push(islandStoryAmount({kind,left}));
+    }
+    key=parts.length?'gather':recipe?job.tool:'fire';
+    amount=parts.join(' och ');
+  }else if(['sow','grow','seed'].includes(key)&&hints.site)key=hints.site(key);
+  if(key==='shop'&&hints.shopped?.())key='bought';
+  const row=islandAdventure[key];
+  if(row)return {key,tip:row[0].replace('{antal}',amount),say:actor=>row[{host:1,west:2,east:3}[actor]]};
+}
+const islandWishLines={
+  apple:['Jag har smort pajformen.','Får jag äpplena till pajen?'],
+  shell:['Jag har ett öra ledigt!','Får jag snäckorna?'],
+  fish:['Jag har övat på en sång.','Får jag se fisken?'],
+  fossil:['Tänk att det låg där så länge!','Får jag se fossilet?'],
+  bug:[{west:'Jag har börjat räkna prickarna.',east:'Jag övar på fjärilsdansen!'},'Får jag se fjärilarna?'],
+  grow:['Jag vill se vilken färg det blev.','Vill du visa mig blomman?'],
+  seed:['Tänk när trädet blir stort!','Vill du visa mig var du planterade?'],
+  rock:[{west:'Vad fanns under stenen?',east:'Nu får mina tår plats!'},'Vill du visa mig vad du gjorde?']
+};
+function islandWishIntro(offer){
+  const intro=islandWishLines[offer.kind][0];
+  return typeof intro==='string'?intro:intro[offer.actor];
+}
+function islandWishReply(actor,offer,p,next){
+  const own=actor===offer.actor,name=islandVoices[offer.actor].name;
+  if(!p.left)return own?islandWishLines[p.kind][1]:
+    (actor==='host'?'Då är vi klara! ':actor==='west'?'Jag är också nyfiken! ':'Hurra! ')+(offer.slot?'Visa '+name+' vad du har gjort!':'Ge dem till '+name+'!');
+  if(islandStoryNouns[p.kind]){
+    const amount=islandStoryAmount(p)+(p.have?' till':'');
+    const verb={apple:'Plocka',shell:'Hämta',bug:'Fånga'}[p.kind];
+    const start=actor==='host'?name+' väntar på ':actor==='west'?'Jag tror att '+name+' saknar ':name+' vill ha ';
+    return (own?verb+' '+amount+' åt mig!':start+amount+'.')+' '+p.where;
+  }
+  return (own?'':next.say(actor)+' ')+next.tip+(own?'':' Visa sedan '+name+'!');
+}
 // Leon's shared storybook voice. A resident's habits guide the performance,
 // while a specific moment can give any neighbour a different feeling.
 const islandVoices={
@@ -31183,6 +31247,11 @@ function islandVisit(state,wallet,actor,homeless,context={},voices=islandVoices)
       return pick(id,line,'grateful','close');
     }
   }
+  const fair=state.gathering&&islandGatherings.find(g=>g.id===state.gathering);
+  if(fair?.during?.[actor]&&said[fair.id]!==day){
+    said[fair.id]=day;
+    return pick(fair.id,fair.during[actor],voice.mood);
+  }
   for(const key of ['rain','evening']){
     if(context[key]&&said[key]!==day&&!recent.includes(key)){
       said[key]=day;
@@ -31227,8 +31296,8 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
     const tool=islandFavourTools[offer.kind],reminder=tale.reply(who,offer);
     // Ready gifts travel toward the friend. A shown find gets an eye and
     // stays with Pip.
-    const voiced=!islandOldVoices&&!offer.slot&&islandDeliveryLines[offer.kind];
-    const intro=voiced&&have?voiced.intro[who]:tale.line(offer);
+    const voiced=!islandOldVoices&&(islandDeliveryLines[offer.kind]||islandWishLines[offer.kind]);
+    const intro=voiced&&have?(voiced.intro?.[who]||islandWishIntro(offer)):tale.line(offer);
     return {actor:who,claim:offer,ready,pay:offer.pay,
       lines:[intro,ready?reminder||(offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?'):
         (reminder||tale.how(offer))+(voiced?' Du får ':' Kom sedan tillbaka till mig, så får du ')+offer.pay+' mynt!'],
@@ -31239,11 +31308,11 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
   const side=tale.invitation(who);
   if(side)return side;
   // Indoor visits have no claim buttons. Keep delivery outside.
-  if(job.id==='favour'&&job.giver===who&&!islandOldVoices&&islandDeliveryLines[job.kind]){
+  if(job.id==='favour'&&job.giver===who&&!islandOldVoices&&(islandDeliveryLines[job.kind]||islandWishLines[job.kind])){
     const wish=tale.state.offers[tale.state.pin];
     return {actor:who,tipOnly:true,scene:favourScene(),lines:[
-      tale.have(wish)?islandDeliveryLines[job.kind].intro[who]:tale.line(wish),
-      tale.offerReady(wish)?'Vi ses utanför! Där kan du lämna dem till mig.':tale.reply(who)]};
+      tale.have(wish)?(islandDeliveryLines[job.kind]?.intro[who]||islandWishIntro(wish)):tale.line(wish),
+      tale.offerReady(wish)?(wish.slot?'Vi ses utanför! Visa mig där.':'Vi ses utanför! Där kan du lämna dem till mig.'):tale.reply(who)]};
   }
   const reply=tale.reply(who);
   if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
@@ -31255,7 +31324,9 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
     if(k&&wallet.coins>=price)lines.push('Du har '+wallet.coins+' mynt! I Öboden kan du köpa en '+(k==='light'?'lampmonter med en egen lampa':'fiskemonter med ett guldspö')+' för '+price+' mynt.');
   }
   if(!islandOldVoices&&job.id==='free')return {actor:who,lines,direction,opening:visit.id,scene:[],tipOnly:true};
-  lines.push(reply?reply+(job.id==='favour'?toolHint(job):''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
+  // A finished favour points to a friend, even if a fresh garden would need a shovel.
+  const needsTool=job.id==='favour'?!tale.offerReady(tale.state.offers[tale.state.pin]):job.id==='work'&&!islandOldVoices;
+  lines.push(reply?reply+(needsTool?toolHint?.(job)||'':''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
   return {actor:who,lines,direction,opening:visit.id,scene:scene.length?scene:favourScene(),tipOnly:true};
 }
 
@@ -31363,6 +31434,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 
 // A save-free playable example. Uses only existing actions, actors and art.
 const islandQuestSamples={
+  shells:{steps:[],rules:[],delivery:{kind:'shell',actor:'west',have:1}},
   branches:{steps:[],rules:[],delivery:{kind:'wood',actor:'west',have:1}},
   gathering:{steps:[],rules:[],gatherings:true},
   side:{steps:[],rules:[],sidePreview:true},
@@ -31395,24 +31467,28 @@ const islandGatherings=[
     invite:'Vi gör en stig av stenar till vårfesten. Får jag se en sten?',
     hint:'Plocka upp en sten och visa mig den.',
     finish:'Så rund den är! Jag ritar av den. Den får bli första steget.',
+    during:{west:'Vilken sten passar bäst under en liten fot?',east:'Jag tänker hoppa hela stigen!'},
     friend:'west',memory:'Jag provade din stig, Pip. Ett kaninhopp mellan varje sten!'},
   {id:'summerSea',season:'summer',item:'shell',
     found:'En snäcka! Prata med mig igen så lyssnar vi tillsammans.',
     invite:'Vi ska ha sommarkonsert. Jag vill bjuda in havet!',
     hint:'Leta på stranden i söder. Visa mig en snäcka.',
     finish:'Hör du? Havet övar redan. Håll snäckan mot örat!',
+    during:{west:'Hur ryms hela havet i en snäcka?',east:'Jag sparar en vers åt havet!'},
     friend:'east',memory:'Minns du snäckan, Pip? Jag sjöng med havet. Havet behövde aldrig hämta andan!'},
   {id:'autumnPrint',season:'autumn',item:'apple',
     found:'Du har ju ett äpple! Prata med mig igen så tittar vi.',
     invite:'Vi behöver en stämpel till höstfesten. Hur ser ett äpple ut undertill?',
     hint:'Skaka ett äppelträd och visa mig ett äpple.',
     finish:'En liten stjärna! Den ritar jag på alla inbjudningar.',
+    during:{west:'Tänk om alla äpplen har samma mönster?',east:'Jag vill stämpla i takt!'},
     friend:'west',memory:'Jag vände på mitt äpple, Pip. Där var ju stjärnan från inbjudan!'},
   {id:'winterBand',season:'winter',item:'wood',
     found:'Du har en gren! Prata med mig igen så trummar vi.',
     invite:'Snön är så tyst. Ska vi spela något för den?',
     hint:'Plocka upp en gren och visa mig den. Vi kan trumma med den!',
     finish:'Bom, bom, bom! Tack för lånet. Nu kan din gren hela låten.',
+    during:{west:'Jag vill se hur snön dansar på grenen.',east:'Snön behöver en trummis!'},
     friend:'east',memory:'Jag provade din rytm i snön, Pip. Två steg och ett hopp!'}
 ];
 function islandGatheringRules(rows){
@@ -31849,11 +31925,16 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     const job=stage();
     return job.id==='work'&&events.matches(job.when)&&objectives.have(job)>=job.count;
   }
+  function next(job=stage()){return islandNextAction(job,bag,hints,objectives.missing);}
+  function locationHint(f){
+    return f.kind==='shell'&&hints.beachEmpty?.()?'I morgon finns det nya snäckor på stranden i söder.':f.where;
+  }
   function reply(actor,offer){
     const job=stage();
     if(!offer&&job.id==='favour')offer=state.offers[state.pin];
     if(offer){
       const f=islandFavours[offer.slot].find(f=>f.kind===offer.kind);
+      if(!islandOldVoices&&islandWishLines[f.kind])return islandWishReply(actor,offer,{...objectives.progress(offer),where:locationHint(f)},next(offer));
       if(!f.where||!islandStoryNouns[offer.kind])return;
       const p={...objectives.progress(offer),where:f.where};
       return islandDeliveryReply(actor,offer,p)||islandStoryReply('favour',actor,p);
@@ -31864,6 +31945,10 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       return;
     }
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
+    if(!islandOldVoices&&job.id==='work'&&(job.kind==='shop'||!ready())){
+      const action=next(job);
+      if(action)return action.say(actor)+' '+action.tip;
+    }
   }
   function advance(job=stage()){
     if(state.side&&job===sideStage()){
@@ -31985,7 +32070,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   // The next comment from a resident, in the mood of the current chapter.
   const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,{...context,encore:!!sample},sample?.voices);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
-  return {state,hints,load,invitation,accept,reserve,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
+  return {state,hints,next,locationHint,load,invitation,accept,reserve,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){
       if(done(state.offers[slot]))return;
       state.pin=state.pin===slot?null:slot;
@@ -33881,7 +33966,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
   const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
-  const recipes={rod:{wood:2},net:{wood:1,stone:1}};
+  const recipes=islandRecipes;
   // Short shop names and one reason to want each thing.
   const shopWords={plant:['Blomkruka','Fin i ditt tält.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
   const benchWords={rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
@@ -34460,7 +34545,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
     const needs=['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
-    current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
+    const bought=!islandOldVoices&&job?.kind==='shop'&&goods.size>1;
+    current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'&&!bought?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
     // One written hint for the room, about the same thing the lead button shows.
     // The day's own instruction is guidance(), shared with the outdoor lead.
     const day=guidance?.()||job?.tip||'';
@@ -34471,7 +34557,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
         rested()?'Nu är du trött. Tryck på Sov och sov gott!':day||'Här bor du. Kom hit och sov när dagen är slut.'):
       owner==='host'?(job?.actor==='host'?'Borgmästaren vill prata med dig. Tryck på Prata!':
-        job?.kind==='shop'?'Tryck på Öboden och välj en sak till ditt tält.':made?'Nu kan du bygga '+(job.tool==='rod'?'ett fiskespö':'en håv')+'. Tryck på Bygg!':day||'Här kan du prata, bygga och handla.'):
+        bought?day:job?.kind==='shop'?'Tryck på Öboden och välj en sak till ditt tält.':made?'Nu kan du bygga '+(job.tool==='rod'?'ett fiskespö':'en håv')+'. Tryck på Bygg!':day||'Här kan du prata, bygga och handla.'):
       job?.actor===owner?cast[owner]+' vill prata med dig. Tryck på Prata!':cast[owner]+' är hemma. Tryck på Prata och säg hej!';
     const state=choices.map(c=>c.id).join()+'|'+current?.id+'|'+tip;
     if(state===last)return;
@@ -35866,7 +35952,7 @@ function morningGame(scene,m,blocks,control,bar){
     return days&&['rod','net'].includes(stage()?.tool)&&!owned.has(stage().tool);
   }
   function materials(){
-    return stage().tool==='net'?{wood:1,stone:1}:{wood:2};
+    return islandRecipes[stage().tool];
   }
   // What the fire still needs from the bag, beyond earlier deliveries.
   const missing=k=>tale.missing(stage(),k);
@@ -35877,13 +35963,14 @@ function morningGame(scene,m,blocks,control,bar){
       const cost=materials(),list=Object.entries(cost);
       return list.some(([k,n])=>bag[k]<n)?[...list.map(([k,n])=>Math.min(n,bag[k])+'/'+n+' '+k),'>',job.tool]:['canvas','>',job.tool];
     }
-    if(job.kind==='shop')return ['canvas','>','coin'];
+    if(job.kind==='shop')return !islandOldVoices&&tale.hints.shopped?.()?['door']:['canvas','>','coin'];
     if(job.id==='speak')return tale.meeting()?['west','east']:job.actor==='host'&&plan.office?['canvas','>','host']:[job.actor];
     if(job.id==='pitch')return ['tent'];
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
     if(job.replies||job.target&&job.source==='inventory'||job.kind==='apple')return islandDraftScene(tale,job);
+    if(!islandOldVoices&&['sow','grow','seed'].includes(job.kind))return {dig:['shovel','>','dig'],sow:['seed','>','dig'],grow:['can','>','flower'],tree:['axe','>','tree'],seed:['seed','>','tree']}[tale.hints.site(job.kind)];
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -35893,6 +35980,10 @@ function morningGame(scene,m,blocks,control,bar){
   // do now, with which tool and where. Residents repeat it on request.
   function guidance(){
     const job=stage();
+    if(!islandOldVoices&&job.id==='work'&&!job.replies&&!job.beat){
+      const action=tale.next(job);
+      if(action)return action.tip+toolHint(job);
+    }
     if(needsCraft()){
       const cost=materials(),net=job.tool==='net';
       if(!ready({cost}))return net?'Plocka upp en gren och en sten från marken.':'Plocka upp två grenar från marken.';
@@ -35909,6 +36000,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='favour'){
       const offer=tale.state.offers[tale.state.pin];
       if(tale.offerReady(offer))return islandHandoffHint(offer);
+      if(!islandOldVoices&&job.kind==='shell'&&tale.hints.beachEmpty?.())return tale.locationHint(job);
+      if(!islandOldVoices&&['grow','seed'].includes(job.kind))return tale.next(job).tip+toolHint(job);
     }else if(job.id!=='work')return job.tip;
     if(job.kind==='fire'&&missing('wood')<=0&&missing('stone')<=0)return 'Nu har du allt! Gå till eldstaden på torget och bygg brasan.';
     if((job.kind==='sow'||job.kind==='grow'&&job.id==='work')&&!errands.find(job.kind).length)return 'Gräv en ny grop i gräset med spaden. Så ett frö i den.';
@@ -35918,7 +36011,7 @@ function morningGame(scene,m,blocks,control,bar){
     // A favour like growing a flower changes tool along the way.
     // Mention the backpack once Pip is close enough to need it.
     const near=dayTargets(job).find(n=>distance(n.pos)<5);
-    const tool=job.kind==='grow'&&job.id==='favour'&&!errands.find('grow').length?'shovel':near?.tool;
+    const tool=(job.kind==='grow'||job.kind==='sow')&&!errands.find(job.kind).length?'shovel':near?.tool;
     return (tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
   }
   function chat(who,offer){
@@ -36492,6 +36585,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     errands.morning();brief();brookSound('morning');
   }}):null;
+  if(tale)tale.hints.beachEmpty=()=>!errands.sites.some(n=>n.kind==='shell'&&!n.done);
+  if(tale)tale.hints.site=k=>errands.find(k)[0]?.kind|| (k==='seed'?'tree':'dig');
   if(tale)tale.hints.shopped=()=>market.goods.length>1;
   const view=days?outdoorHud({balance,hud,pack,tale,wallet,art:k=>k==='tent'?tentIcon(colour):pack.icons[k],choose(act,slot){
     if(talk||busy||reviewing||preview)return;

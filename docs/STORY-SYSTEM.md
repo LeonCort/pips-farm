@@ -88,3 +88,11 @@ After chapter three, finish or unpin the tracked favour and talk to the mayor in
 Register an ordered definition in islandSideQuests. Use permanent id, done receipt, steps and scoped rules. The first speak step invites the player. Follow it with conversations or inventory work immediately followed by a matching take conversation. The live bag selects collection or handoff. Only closing the handoff consumes items. Work rows do not emit completion events. Give the last spoken step an unconditional completion rule for done and award coins there only. Keep keys and receipts unique, and provide migrations before renaming. One side quest runs at a time. Practice picnic and the editor template use the same source steps. Imported drafts remain isolated.
 
 Use practice=1&quest=side on the First Morning days route for a quick outdoor replay without the journal. Run node tests/side-picnic.js with the completed build/morning.json fixture to check the real office and reloads at both screen sizes.
+
+### Adventure replies (8C)
+
+Use `islandAdventure` for a work action. Each row gives the short HUD instruction and an observation from the mayor, Rut and Tage in that order. The resolver reads current bag and hearth amounts, workshop recipes and available garden sites. It never credits a pickup. A chapter beat or a custom draft keeps its own copy.
+
+For a new daily wish, author the request in `islandFavours`, then add its in-progress opening and ready question in `islandWishLines`. Deliveries spend inventory only on confirmation. Show requests count actions and keep the find. Seasonal `during` lines are optional once per friend per day during an accepted gathering. The earned memory still comes later.
+
+Try `&practice=1&quest=shells` on the First Morning route for Rut with one of two shells. Run `node tests/story-system.js` and, with the morning journals from coverage, `node tests/adventure-voices.js after` for tablet and phone captures.
