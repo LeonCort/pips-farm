@@ -137,6 +137,7 @@ if(['district','brook'].includes(process.argv[3])){
    const file=fs.readFileSync(__dirname+'/../assets/isle/'+species+'.glb');
    C[species+'Bytes']=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
  }
+ C.creatorCuts=JSON.parse(fs.readFileSync(__dirname+'/../assets/isle/hair.json','utf8'));
  const outfit=fs.readFileSync(__dirname+'/../assets/isle/pip.glb');
  C.outfitBytes=outfit.buffer.slice(outfit.byteOffset,outfit.byteOffset+outfit.byteLength);
  const mayor=fs.readFileSync(__dirname+'/../assets/isle/mayor.glb');
@@ -309,6 +310,16 @@ function flood(origin,stop=null){
    }
  }
  return pos=>!!seen[cell(pos)];
+}
+if(plan.landing){
+ const locks=creatorLocks();
+ assert.equal(creatorCuts.length,5);
+ for(const cut of creatorCuts){
+   locks.geometry.dispose();locks.geometry=creatorGeometry(cut);
+   assert(locks.geometry.index.count>0);
+   assert.deepEqual(islandFinishAudit(locks).gaps,[]);
+ }
+ locks.geometry.dispose();locks.material.dispose();
 }
 if(plan.days){
  const reach=flood(plan.spawn);

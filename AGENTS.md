@@ -80,6 +80,8 @@ any material API changes.
 ```bash
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
+node tests/creator.js round1 lashes        # First Morning name, Blender cuts and greeting (add rain, or use previous for Pip)
+node tests/morning-menu.js                 # First Morning edit from pause and return through the picker
 node tests/morning-ui.js                   # First Morning touch and keyboard after a local build, PIPS_BROWSER=chrome for installed Chrome
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions

@@ -431,7 +431,7 @@ function morningGame(scene,m,blocks,control,bar){
   // 'Sender · text'. Letters change with the chapter and Pip's own letter
   // repeats the goal.
   function mail(owner){
-    if(owner==='pip')return 'Till Pip · '+guidance();
+    if(owner==='pip')return 'Till '+morningName+' · '+guidance();
     const late=wallet.lesson>2;
     return {west:'Rut · '+(late?'Jag är ute och läser. Ät gärna en kaka! Oj, det var visst den sista. Hälsningar Rut':
         'Jag läser under trädet. Kom gärna förbi! Ta med dina öron. Hälsningar Rut'),
@@ -582,7 +582,7 @@ function morningGame(scene,m,blocks,control,bar){
     const coins=tale.claim(offer,bag);
     if(!coins)return;
     earn(coins);busy=morningReceipt('coin');brookSound('morning');
-    view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, Pip! Här får du '+coins+' mynt.':'Precis vad jag behövde! Här får du '+coins+' mynt.',[offer.kind,'heart']);
+    view.shout(offer.actor,offer.slot?'Oj, så fint! Tack, '+morningName+'! Här får du '+coins+' mynt.':'Precis vad jag behövde! Här får du '+coins+' mynt.',[offer.kind,'heart']);
     brief();
   }
   function complete(job,inside=true){
@@ -1317,7 +1317,7 @@ function morningGame(scene,m,blocks,control,bar){
         bubble.dataset.card='talk';
         talk.writer=morningCard(bubble,days?dayCard(talk.job):morningDialogue(talk.job,landing,bag),
           item=>item==='tent'?tentIcon(colour):pack.icons[item]||icons[item],pack.names);
-        if(days)view.say(dayCard(talk.job).speaker+'. '+talk.job.lines.join(' '));
+        if(days)view.say(dayCard(talk.job).speaker+'. '+dayCard(talk.job).lines.join(' '));
       }
       return;
     }
