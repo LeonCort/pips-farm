@@ -31,10 +31,12 @@ let creatorReopen=null,creatorDawn=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
+  const fitting=q.get('practice')==='1'&&q.get('fitting')==='1';
   let saved;
   try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
+  if(fitting)saved={wardrobe:true,clothes:guideSets[0]};
   if(draft)saved=draft;
-  const edit=!!draft||q.get('creator')==='1'||(!saved&&(!q.has('practice')||q.get('creator')==='auto')&&!q.has('interior'));
+  const edit=fitting||!!draft||q.get('creator')==='1'||(!saved&&(!q.has('practice')||q.get('creator')==='auto')&&!q.has('interior'));
   if(!edit&&!saved)return;
   const look={name:creatorClean(saved?.name),cut:3,skin:1,hair:1,eye:0,freckles:0,lashes:0};
   for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
@@ -126,7 +128,7 @@ async function morningCreator(model,q,draft){
   if(edit){
     await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
     if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
-    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+    if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
   for(const [id,g] of shapes)if(id!==look.cut){g.dispose();shapes.delete(id);}
@@ -136,7 +138,7 @@ async function morningCreator(model,q,draft){
   creatorDawn=day=>{
     if(day<3||look.wardrobe)return;
     look.wardrobe=look.newCloset=true;announce();
-    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+    if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   };
   creatorReopen=async()=>{
     const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();
@@ -156,7 +158,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,setsOnly){
+function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,guided,setsOnly){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -216,12 +218,15 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,s
       if(worn)worn.visible=true;
       return images;
     }
+    const face=parts.get('Face').material.map;
+    const acting=guided&&!reduced&&new URLSearchParams(location.search).get('fittingMotion')!=='previous'
+      ?mirrorActing(bones,face,look):null;
     let guide;
-    if(guided)guide=guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,names,finish,
+    if(guided)guide=guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,names,finish,
       pose(){
         // A live blink or the selection hop must never stick in a portrait.
         actor.position.y=actor.rotation.z=0;
-        motion.Idle.apply(0,1);parts.get('Face').material.map.offset.x=0;
+        motion.Idle.apply(0,1);face.offset.set(0,0);
       }});
     else{
       let thumbs=pictures();
@@ -275,27 +280,31 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,s
     stand.onpointermove=e=>{if(drag){angle=drag[1]+(e.clientX-drag[0])*6/stand.clientWidth;if(guide)guide.turn=angle;}};
     stand.onlostpointercapture=()=>drag=null;
     function finish(){
+      acting?.start('');
       look.name=creatorClean(input.value);
       cancelAnimationFrame(frame);actor.rotation.set(0,0,0);actor.position.y=0;scene.remove(actor);
-      parts.get('Face').material.map.offset.x=0;
+      motion.Idle.apply(0,1);face.offset.set(0,0);
       parent.insertBefore(canvas,next);renderer.setPixelRatio(ratio);CURVE.u.strength.value=curve;resize();
       paper?.texture.dispose();contact.geometry.dispose();contact.material.dispose();dlg.close();dlg.remove();resolve();
     };
     function tick(now){
       if(guide){angle=guide.turn;picked=guide.picked;}
       const t=now*.001;
-      const u=picked<0||reduced?1:Math.min(1,Math.max(0,(now-picked)/460));
+      motion.Idle.apply(t/motion.Idle.duration%1,1);
+      face.offset.set(morningBlink(t)<.48?.5:0,0);
+      const elapsed=Math.max(0,now-picked);
+      const performing=acting?.apply(elapsed);
+      const u=picked<0||reduced||performing?1:Math.min(1,elapsed/460);
       actor.position.y=.044*Math.sin(Math.PI*u);
       actor.rotation.z=.048*Math.sin(Math.PI*2*u)*(1-u);
-      motion.Idle.apply(t/motion.Idle.duration%1,1);
-      parts.get('Face').material.map.offset.x=morningBlink(t)<.48?.5:0;
       const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
       const close=guide?guide.close:tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
       if(paper){paper.resize(Math.round(w*1.5),Math.round(h*1.5));scene.background=paper.texture;}
       // Accessory fitting needs a little more room above the brow for hats.
       const fit=guide&&dlg.dataset.step,hat=fit==='hat',eyes=fit==='specs';
       const zoom=eyes?.395:hat?.495:close?.53:.88;
-      const width=eyes?.465:hat?.5:guide&&close?.505:.51;
+      const room=acting&&dlg.classList.contains('wear');
+      const width=room&&(hat||eyes)?.545:eyes?.465:hat?.5:guide&&close?.505:room?(fit==='shoes'?.647:.69):.51;
       const center=eyes?1.1:hat?1.11:close?(guide?1.04:1.124):.78;
       draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(zoom,width*h/w),center,angle);
       scene.background=plain;
