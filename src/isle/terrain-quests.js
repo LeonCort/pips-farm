@@ -82,6 +82,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 
 // A save-free playable example. Uses only existing actions, actors and art.
 const islandQuestSamples={
+  branches:{steps:[],rules:[],delivery:{kind:'wood',actor:'west',have:1}},
   gathering:{steps:[],rules:[],gatherings:true},
   picnic:{
     steps:[
