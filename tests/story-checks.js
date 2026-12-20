@@ -6,7 +6,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
   const p=await browser.newPage({viewport:{width:1280,height:900}}),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.goto(require('url').pathToFileURL(path.resolve(__dirname,'../tools/dialogue/editor.html')).href);
-  const notes=p.locator('#notes button'),lines=p.locator('#fields textarea'),link=()=>p.getAttribute('#play','href');
+  const notes=p.locator('#notes button'),lines=p.locator('#fields > label textarea'),link=()=>p.getAttribute('#play','href');
   const shot=name=>p.screenshot({path:'build/double-pass/checks-after/'+name+'.png',fullPage:true});
   await shot('start');
   const draft=async()=>JSON.parse(decodeURIComponent(new URL(await link()).hash.slice(1)));

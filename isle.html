@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220093916">
+<meta name="app-ver" content="20261220114724">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -31070,6 +31070,9 @@ function islandStoryAmount(p){
 function islandStoryReply(beat,actor,p){
   const lines=islandReplies[beat];
   if(!lines)return;
+  return islandStoryPick(lines,actor,p);
+}
+function islandStoryPick(lines,actor,p){
   const phase=lines[p.phase],fallback=lines.any;
   const line=phase?.[actor]??phase?.any??fallback?.[actor]??fallback?.any;
   return typeof line==='function'?line(p):line;
@@ -31356,7 +31359,8 @@ function islandDraft(data){
   const person=v=>pick(v,['west','east','host']);
   const item=v=>pick(v,['apple','shell','stone','wood']);
   const number=(v,min,max)=>{check(Number.isInteger(v)&&v>=min&&v<=max,'Välj ett heltal mellan '+min+' och '+max+'.');return v;};
-  check(data?.version===1,'Okänd filversion.');
+  const phases=data?.phases;
+  check(data?.version===1||(data?.version===2&&data.type==='quest'&&phases),'Okänd filversion.');
   const pack={version:1,title:text(data.title,48),type:pick(data.type,['talk','quest','event'])};
   const sample={draft:true,steps:[],rules:[]};
   if(pack.type==='event'){
@@ -31387,16 +31391,33 @@ function islandDraft(data){
       const kind=pack.item=item(data.item),count=pack.count=number(data.count,1,islandDraftLimit(kind));
       const tip=pack.tip=text(data.tip),target=steps[at].actor;
       pack.replies={};
-      for(const who of ['west','east','host']){
-        const line=text(data.replies?.[who]);
+      const actors=['west','east','host'];
+      function reply(value){
+        const line=text(value);
         check(line.includes('{kvar}')&&!/[{}]/.test(line.replace('{kvar}','')),'Använd {kvar} en gång i varje ledtråd.');
-        pack.replies[who]=line;
+        return line;
+      }
+      for(const who of actors)pack.replies[who]=reply(data.replies?.[who]);
+      // Older editors must reject a draft containing variations instead of
+      // silently dropping them on autosave. Empty overrides retain v1.
+      if(phases!==undefined){
+        const group=o=>check(o&&typeof o==='object'&&!Array.isArray(o),'Ogiltig grupp med ledtrådar.');
+        group(phases);
+        for(const [phase,row] of Object.entries(phases)){
+          pick(phase,['start','partial','last']);group(row);
+          for(const [who,value] of Object.entries(row)){
+            person(who);
+            if(typeof value==='string'&&!value.trim())continue;
+            pack.version=2;
+            ((pack.phases??={})[phase]??={})[who]=reply(value);
+          }
+        }
       }
       pack.pay=number(data.pay,0,50);
       steps[at-1].scene=[count+' '+kind,'>',target];
       steps[at].take={[kind]:count};
       if(pack.pay)steps[steps.length-1].pay=pack.pay;
-      steps.splice(at,0,{id:'work',key:'draft.collect',kind,count,tip,target,source:'inventory',replies:pack.replies});
+      steps.splice(at,0,{id:'work',key:'draft.collect',kind,count,tip,target,source:'inventory',replies:{...pack.phases,any:pack.replies}});
     }
   }
   return {pack,sample};
@@ -31713,7 +31734,11 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       if(!f.where||!islandStoryNouns[offer.kind])return;
       return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
     }
-    if(job.replies)return job.replies[actor].replace('{kvar}',islandStoryAmount(objectives.progress(job)));
+    if(job.replies){
+      const p=objectives.progress(job);
+      if(p.phase!=='ready')return islandStoryPick(job.replies,actor,p).replace('{kvar}',islandStoryAmount(p));
+      return;
+    }
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
   }
   function advance(job=stage()){

@@ -28,7 +28,8 @@ function islandRehearse({pack:d,sample}){
         if(t.ready()||t.advance())return false;
         for(const who of Object.keys(d.replies)){
           const card=islandConversation(t,who,{wallet,leadScene:()=>islandDraftScene(t,job)});
-          const line=d.replies[who].replace('{kvar}',islandStoryAmount({kind:d.item,left:d.count-n}));
+          const phase=n===0?'start':n===d.count-1?'last':'partial';
+          const line=(d.phases?.[phase]?.[who]??d.replies[who]).replace('{kvar}',islandStoryAmount({kind:d.item,left:d.count-n}));
           if(!card.lines.includes(line))return false;
         }
       }
@@ -42,6 +43,11 @@ function islandRehearse({pack:d,sample}){
 
 // The editor holds typed controls even when fields are incomplete. Keep field
 // references only for this render. The compiler remains authoritative for import.
+const islandDraftPhases={
+  start:{label:'Inget hittat än',min:1,have:()=>0},
+  partial:{label:'En bit på väg',min:3,have:()=>1},
+  last:{label:'Ett kvar',min:2,have:n=>n-1}
+};
 function islandDraftNotes(d,people,stages){
   const errors=[],tips=[],seen=new Map();
   function inspect(obj,key,step,label,actor,goal=false){
@@ -50,8 +56,11 @@ function islandDraftNotes(d,people,stages){
     if(!line.trim())return add('Fyll i texten.',true);
     if(/[<>&\[\]\x00-\x1f]/.test(line)||line.length>(key==='title'?48:140))return add('Kontrollera längd och specialtecken.',true);
     if(key==='title')return;
-    if(obj===d.replies){
+    const phase=Object.keys(islandDraftPhases).find(k=>d.phases?.[k]===obj);
+    if(obj===d.replies||phase){
       if(!line.includes('{kvar}')||/[{}]/.test(line.replace('{kvar}','')))return add('Använd {kvar} exakt en gång.',true);
+      if(phase&&d.count<islandDraftPhases[phase].min)add('Visas inte med detta antal. Texten finns kvar.');
+      if(phase==='start'&&/\{kvar\} till\s*([.!?]|$)/i.test(line))add('Pip har inte hittat något än. Behövs ”till”?');
     }else if(line.includes('{kvar}'))add('Bara ledtrådar till personer kan använda {kvar}.');
     const words=line.toLowerCase().replace(/[^a-zåäö0-9]+/g,' ').trim();
     if(words&&seen.has(words))add('Samma ord som i '+seen.get(words)+'. Ge repliken en egen vinkel?');
@@ -88,6 +97,10 @@ function islandDraftNotes(d,people,stages){
       }
       inspect(d,'tip',d.after,'Vägledning',null,true);
       for(const who in people)inspect(d.replies,who,d.after,'Ledtråd · '+people[who],who);
+      for(const [phase,{label}] of Object.entries(islandDraftPhases)){
+        const row=d.phases?.[phase];
+        for(const who in people)if(row?.[who]?.trim())inspect(row,who,d.after,people[who]+' · '+label,who);
+      }
     }
   });
   return {errors,tips};

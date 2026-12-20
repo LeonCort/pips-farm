@@ -68,6 +68,9 @@ function islandStoryAmount(p){
 function islandStoryReply(beat,actor,p){
   const lines=islandReplies[beat];
   if(!lines)return;
+  return islandStoryPick(lines,actor,p);
+}
+function islandStoryPick(lines,actor,p){
   const phase=lines[p.phase],fallback=lines.any;
   const line=phase?.[actor]??phase?.any??fallback?.[actor]??fallback?.any;
   return typeof line==='function'?line(p):line;
