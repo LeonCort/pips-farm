@@ -370,18 +370,19 @@ if(plan.days){
  const reach=flood(plan.spawn);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
  if(plan.ridge){
-   const closed=flood(plan.spawn,plan.ridge.span);
-   assert(!closed([0,-12])&&!closed([-31,0]),'no shortcut around the estuary');
-   assert(reach([-5,-11])&&reach([-5,-15])&&reach([0,-19]));
-   for(const [x,z] of [[-5,-12.8],[0,-17.6]]){
-     assert(!flood(plan.spawn,(a,b)=>Math.abs(a-x)<.6&&Math.abs(b-z)<.55)([x,z-1.1]),'ladder bypass');
+   // The falls and ladder terraces remain in view, but the river is
+   // closed all the way to both beaches, including for returning saves.
+   for(const pos of [[-5,-6],[-5,-9.6],[-5,-11],[-5,-15],[0,-19],[-31,0],[32,-20]]){
+     assert(!reach(pos)&&m.wall(...pos)&&!m.onDeck(...pos)&&!Number.isFinite(m.travel(p,...pos)),'open crossing '+pos);
    }
-   viewAt(-5,-2.5);
-   go(-5,-11);go(-5,-14);assert(Math.abs(p.y-2.07)<.01);
-   go(0,-16);go(0,-19);assert(Math.abs(p.y-3.57)<.01);
-   go(0,-16);go(-5,-14);go(-5,-11);go(-5,-2.5);
+   // Neighbours occupy their own collision discs. Check talking distance.
+   for(const [x,z] of [plan.west,plan.east])
+     assert([[1,0],[-1,0],[0,1],[0,-1]].some(([u,v])=>reach([x+u,z+v])));
+   for(const pos of [[-5,-2.5],...y.morning.errands.sites.filter(n=>n.kind==='fish').map(n=>n.pos)])
+     assert(reach(pos),'starting bank inaccessible '+pos);
+   assert(Math.abs(m.field.at(-5,-15)-2.07)<.01&&Math.abs(m.field.at(0,-19)-3.57)<.01);
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
-   console.log('Both ladders, return and closed routes passed');
+   console.log('Starting bank, closed estuary and terrace vista passed');
    lab.home();
  }else assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};

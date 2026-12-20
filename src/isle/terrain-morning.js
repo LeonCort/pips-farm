@@ -22,7 +22,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
     const cells=new Int8Array(width*height),open=new Uint8Array(cells.length);
     for(let i=0;i<cells.length;i++){
       const x=(i%width-cx)/4,z=(Math.floor(i/width)-cz)/4,e=plan.edge(x,z);
-      cells[i]=plan.ridge?.span(x,z)?2:e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
+      cells[i]=e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
         plan.ridge&&plan.ridge.height(x,z)>.8?3+Number(plan.ridge.height(x,z)>2.25):
         plan.paths.some(line=>line.some(([u,v],idx)=>idx&&segD(x,z,...line[idx-1],u,v)<.52))?2:1;
     }

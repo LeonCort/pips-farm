@@ -1462,7 +1462,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220074957">
+<meta name="app-ver" content="20261220080844">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -26946,6 +26946,16 @@ function landingIsland(lineup=false,days=false){
     plan.ridge=morningHeadwaters(plan);
   plan.festival=!!plan.ridge&&morningFestival();
   if(plan.ridge){
+    // A westward ray crosses the river an odd number of times on the
+    // starting side. Use the same bends for movement and old save positions.
+    plan.startBank=(x,z)=>{
+      let inside=false;
+      for(let i=1;i<river.length;i++){
+        const [a,b]=river[i-1],[u,v]=river[i];
+        if((b>z)!==(v>z)&&a+(z-b)*(u-a)/(v-b)<x)inside=!inside;
+      }
+      return inside;
+    };
     // Wading shelf, then the original swimming threshold beyond the breakers.
     const deep=tide.depth;
     tide.depth=d=>.26+.26*smooth(0,.84,d)+(deep(d)-.52)*smooth(tide.shallows-.42,tide.shallows,d);
@@ -26977,7 +26987,7 @@ function landingGrass(plan){
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
-    if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -2||z< -10&&Math.abs(x)<1.25))continue;
+    if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -10||z< -10&&Math.abs(x)<1.25))continue;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
     // A soft track through the meadow. Leave the red gameplay mask intact.
@@ -27397,7 +27407,7 @@ function morningReceipt(item){
 // Leon, Dec 19. Two level meadows upstream of the original fishing bank.
 // The same rounded outlines drive the coloured cut, foot stops and ladders.
 function morningHeadwaters(plan){
-  const rise=terrainLevelY(2),base=.57,bridge=-5,clock={value:0};
+  const rise=terrainLevelY(2),base=.57,clock={value:0};
   const shelves=[[-2,-17.95,22,5.15],[-1,-19.8,14,2.2]];
   const falls=[-10,4],ladders=[-5,0];
   function rim(x,z,i){
@@ -27412,8 +27422,6 @@ function morningHeadwaters(plan){
     if(z> -8)return 0;
     return rise*(2-smooth(-.32,.32,rim(x,z,0))-smooth(-.32,.32,rim(x,z,1)))-(.43+.55*smooth(-11.8,-9,z))*(1-smooth(-.18,.24,brook(x,z)));
   }
-  const deckClear=(x,z)=>Math.abs(x-bridge)<1.22&&z>-9.84&&z< -2.35;
-  const span=(x,z)=>Math.abs(x-bridge)<.86&&z>=-9.4&&z<=-2.8;
   // The boots follow the ladder in front of the earth cut. Keep the
   // approach clear on both sides so a sideways step cannot leave midair.
   function rung(x,z){
@@ -27422,7 +27430,6 @@ function morningHeadwaters(plan){
     return Math.abs(x-ladders[i])<=.44&&d>=-.34&&d<=.91?i:-1;
   }
   function floor(x,z,at){
-    if(span(x,z))return .64;
     const i=rung(x,z);
     if(i<0)return at(x,z);
     const d=z-shelves[i][1]-shelves[i][3];
@@ -27474,15 +27481,6 @@ function morningHeadwaters(plan){
       }
       for(let j=0;j<6;j++)piece(box(1,.105,.15).translate(x,y+.15+j*.25,z+.51-j*.11),'#ffd184','wood');
     }
-    for(let j=0;j<17;j++){
-      const z=-9.3+j*.4;
-      piece(box(1.94,.135,.385).translate(bridge,base,z),j%3?'#d18b4d':'#e9ad63','wood');
-      if(j%4===0)for(const s of [-1,1]){
-        piece(cyl(.09,.12,.87,8).translate(bridge+s*.94,base+.08,z),'#854629','wood');
-        piece(cyl(.11,.11,.11,8).translate(bridge+s*.94,base+.43,z),'#ffce77','rope');
-      }
-    }
-    for(const s of [-1,1])piece(box(.095,.095,6.65).translate(bridge+s*.94,base+.34,-6.1),'#aa602f','wood');
     // One indexed water skin. Bake bank depth and flow coordinates once.
     const xyz=[],uv=[],rgb=[],idx=[],color=new T.Color();
     function strip(rows,cols,point){
@@ -27589,7 +27587,7 @@ function morningHeadwaters(plan){
     }
     const water=new T.Mesh(geo,mat);water.receiveShadow=true;scene.add(water);
   }
-  return {height,floor,pose,deckClear,span,blocked,paint,dress,brook,anchors:[[-5,-2.7],[-5,-9.6],[-5,-11.8],[-5,-13.6],[0,-16.6],[0,-18.4]],
+  return {height,floor,pose,blocked,paint,dress,brook,
     tick(p,q,t){clock.value=reduced?0:t;}};
 }
 // The grass clock supplies direction, elapsed time and weather strength.
@@ -27764,7 +27762,9 @@ function harbourTerrain(world){
     const land=ridge?.12+.45*(1-smooth(-4.73,-4.32,e))+ridge.height(x,z):.08+.49*(1-smooth(-5.3,-3.3,e));
     return -1.32+(land+1.32)*(1-smooth(-1.5,.1,e))*smooth(-.94,.52,d);
   });
-  const wall=(x,z)=>ridge?.span(x,z)?false:ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  const terrainWall=(x,z)=>ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  // Keep the slopes dressed across the river even while travel is closed.
+  const wall=ridge?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
   const travel=(v,x,z)=>wall(x,z)?NaN:ridge?ridge.floor(x,z,field.at):field.at(x,z);
   const gold=new T.Color(ridge?'#ffe5ac':'#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){
@@ -27905,11 +27905,10 @@ function harbourTerrain(world){
   }
   const points=(plan.landing?[plan.spawn,plan.host,...plan.sites]:plan.lane).map(([x,z])=>new T.Vector3(x,field.at(x,z),z));
   const anchors=(plan.landing?[plan.spawn,...plan.sites,[-8,10],[8,10],[-8,2],[8,2]]:plan.paths.flat()).map(([x,z])=>[x,z,field.at(x,z)]);
-  if(ridge)for(const [x,z] of ridge.anchors)anchors.push([x,z,travel(null,x,z)]);
   if(plan.landing)world.yard.wild=landingGrass(plan);
   const no=()=>false;
   return {world,terraces:true,discovery:true,hybrid:true,headwater:no,bank,field,points,edge,distance:path,
-    paint,wall,travel,below:no,passage:no,onDeck:ridge?.span||no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
+    paint,wall,terrainWall,travel,below:no,passage:no,onDeck:no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
     install(){},tick:ridge?.tick||no,sea,water:sea};
 }
 // First morning backpack. Stable slots double as number keys, even after
@@ -31642,7 +31641,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const x=Math.round((p.x+Math.sin(yaw)*.94)*4)/4,z=Math.round((p.z+Math.cos(yaw)*.94)*4)/4;
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
     if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
-    if((!plan.ridge||Math.abs(at(x,z)-p.y)<.2&&m.field.walkable(x,z)&&!plan.ridge.deckClear(x,z))&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
+    if((!plan.ridge||Math.abs(at(x,z)-p.y)<.2&&m.field.walkable(x,z))&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
       !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
@@ -34222,7 +34221,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
     const cells=new Int8Array(width*height),open=new Uint8Array(cells.length);
     for(let i=0;i<cells.length;i++){
       const x=(i%width-cx)/4,z=(Math.floor(i/width)-cz)/4,e=plan.edge(x,z);
-      cells[i]=plan.ridge?.span(x,z)?2:e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
+      cells[i]=e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
         plan.ridge&&plan.ridge.height(x,z)>.8?3+Number(plan.ridge.height(x,z)>2.25):
         plan.paths.some(line=>line.some(([u,v],idx)=>idx&&segD(x,z,...line[idx-1],u,v)<.52))?2:1;
     }
@@ -41094,8 +41093,8 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
-    if(meadow.world?.yard?.study?.ridge?.deckClear(x,z)||meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
-    if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
+    if(meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
+    if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || (meadow.terrainWall||meadow.wall)(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
     if(meadow.world?.brook?.mill && meadow.world.brook.inside(x,z,-.48)) continue;
@@ -41601,10 +41600,10 @@ function terrainScene(meadow) {
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
-      if(fieldPlan?.ridge?.deckClear(x,z)||fieldPlan?.bare(x,z))continue;
+      if(fieldPlan?.bare(x,z))continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
-      if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
+      if((comparison || meadow.reach || meadow.terraces) && (meadow.terrainWall||meadow.wall)(x,z)) continue;
       if(meadow.discovery && meadow.headwater(x,z)) continue;
       if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
       if(stream && stream.bank(x,z)<.15) continue;
