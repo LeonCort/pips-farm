@@ -174,6 +174,11 @@ On that route, `&festival=previous` restores the previous square, trees, ground,
 tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,
 `autumn` or `winter` with `&practice=1` to compare each fair without writing a save.
 
+Before animating First Morning, read [the acting rules](docs/ANIMATION.md).
+Use `&practice=1&fitting=1` for the save-free mirror rehearsal and
+`&fittingMotion=previous` for the old bounce. Run `node tests/mirror-acting.js`
+to check poses and interruptions. Repeat with `node tests/mirror-acting.js calm reduce` for reduced motion.
+
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 
 Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the
