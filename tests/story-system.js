@@ -193,3 +193,18 @@ for(const g of vm.runInContext('islandGatherings',C)){
 }
 assert.throws(()=>C.islandGatheringRules([{season:'moon'}]));
 console.log('Four seasonal gatherings, overnight progress and earned memories passed');
+
+// Simulator and game share the final conversation selection. A fresh tale
+// per speaker keeps the order of comparisons from changing the result.
+for(const who of ['west','east','host']){
+  const w={lesson:1,day:1},tale=C.islandTale(w,{apple:1},new Set());
+  tale.load({key:'apples',step:0});
+  const context={wallet:w,season:'summer',rain:true,evening:true,leadScene:()=>['apple']};
+  const first=C.islandConversation(tale,who,context);
+  assert.equal(first.opening,'rain');
+  assert.equal(first.lines[1],tale.reply(who));
+  assert.match(first.lines[1],/2 äpplen/);
+  assert.equal(C.islandConversation(tale,who,context).opening,'evening');
+  tale.load({key:'welcome',step:0});
+  assert.equal(C.islandConversation(tale,'host',context),tale.stage());
+}

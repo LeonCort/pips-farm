@@ -363,3 +363,7 @@ loading until PR #89 fixed it.
 ## Narrative and conversations
 
 Read [docs/NARRATIVE.md](docs/NARRATIVE.md) before changing player-facing writing. Include its Narrative Pass only for narrative, conversation or conversational quest changes. Unrelated technical, gameplay and visual work skips this pass.
+
+## Conversation simulator
+
+Open tools/dialogue/index.html for isolated Swedish conversation comparisons. Run node tests/dialogue-studio.js with Playwright for changes to this tool or the shared line selection. Keep the studio out of the game manifests.
