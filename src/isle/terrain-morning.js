@@ -22,7 +22,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
     const cells=new Int8Array(width*height),open=new Uint8Array(cells.length);
     for(let i=0;i<cells.length;i++){
       const x=(i%width-cx)/4,z=(Math.floor(i/width)-cz)/4,e=plan.edge(x,z);
-      cells[i]=plan.ridge?.span(x,z)?2:e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
+      cells[i]=e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
         plan.ridge&&plan.ridge.height(x,z)>.8?3+Number(plan.ridge.height(x,z)>2.25):
         plan.paths.some(line=>line.some(([u,v],idx)=>idx&&segD(x,z,...line[idx-1],u,v)<.52))?2:1;
     }
@@ -83,6 +83,40 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
   </svg>`;
 }
 
+// Snow hides ordinary grass. Keep a single batch of frost-tipped stems
+// around sweep-first finds, using the same cut mask as the action button.
+function morningRushes(scene,plan,drops,at){
+  const vertices=[],colors=[],indices=[],matrix=new T.Matrix4();
+  for(let i=0;i<32;i++){
+    const a=2.4*i,r=.28+.38*hash(i,8),x=r*Math.sin(a),z=r*Math.cos(a);
+    const h=(.46+.33*hash(i,9))*(z>0?.73:1),dx=.052*Math.cos(a),dz=-.052*Math.sin(a),k=vertices.length/3;
+    vertices.push(x-dx,0,z-dz,x+dx,0,z+dz,x*1.14-dx,h*.72,z*1.14-dz,x*1.14+dx,h*.72,z*1.14+dz,x*1.37,h,z*1.37);
+    colors.push(.19,.10,.04,.22,.14,.05,.68,.44,.17,.77,.53,.2,.96,.98,1);
+    indices.push(k,k+1,k+2,k+2,k+1,k+3,k+2,k+3,k+4);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);geo.computeVertexNormals();
+  const stems=new T.InstancedMesh(geo,islandScatterFinish('grass',T.DoubleSide),drops.length);
+  stems.name='Frosted rushes';stems.receiveShadow=true;stems.frustumCulled=false;
+  scene.add(stems);
+  let version=-1;
+  return (mask,reset=false)=>{
+    if(reset)version=-1;
+    stems.visible=zoneSeason==='winter';
+    if(!stems.visible||version===mask.version)return;
+    version=mask.version;
+    stems.count=0;
+    for(const d of drops){
+      const [x,z]=d.pos;
+      if(!d.taken&&plan.height(x,z)>.2)
+        stems.setMatrixAt(stems.count++,matrix.makeTranslation(x,at(x,z),z));
+    }
+    stems.instanceMatrix.needsUpdate=true;
+  };
+}
+
 function morningGame(scene,m,blocks,control,bar){
   const plan=m.world.yard.study,p=pip.position,at=m.field.at;
   const {craft,wood,stones,v}=brookResourceKit(!!plan.ridge),steps=brookFootsteps();
@@ -138,6 +172,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(days)g.scale.multiplyScalar(1.14);
     return {kind,pos,g};
   }));
+  const rushes=plan.clearings&&morningRushes(scene,plan,drops,at);
   const [gx,gz]=plan.gate||[];
   const log=landing?null:place(craft((add,oval,limb)=>{
     limb(v(-1.6,.33,0),v(1.6,.3,0),.33,.29);
@@ -711,6 +746,10 @@ function morningGame(scene,m,blocks,control,bar){
       if(drop)return drop;
       if(soil)return soil;
       if(!owned.has('blade')||p.y<.46)return null;
+      if(rushes&&zoneSeason==='winter'){
+        const tuft=drops.find(d=>!d.taken&&distance(d.pos)<1.23&&plan.height(...d.pos)>.2);
+        return tuft?{kind:'blade',pos:tuft.pos}:null;
+      }
       const x=p.x+Math.sin(pip.rotation.y)*.87,z=p.z+Math.cos(pip.rotation.y)*.87;
       if(plan.height(x,z)>.2||plan.height(p.x,p.z)>.2)return {kind:'blade',pos:[x,z]};
       return null;
@@ -1067,6 +1106,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
+    if(rushes)rushes(m.world.yard.wild,true);
     wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     errands.morning();brief();brookSound('morning');
@@ -1486,6 +1526,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   let interior=days&&query.get('practice')==='1'&&query.get('interior');
   function frame(dt,wide,t,moving){
+    if(rushes)rushes(m.world.yard.wild);
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');
       if(interior==='host'&&query.get('basket')==='demo'){
