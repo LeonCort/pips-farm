@@ -20,7 +20,7 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({recipeBook,wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -39,10 +39,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
   const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
-  const recipes=plan.workshop?travelRecipes:islandRecipes;
+  const recipes=recipeBook.costs;
   const materials=[...new Set(Object.values(recipes).flatMap(cost=>Object.keys(cost)))];
   const madeTool=k=>owned.has(k)||k==='incline'&&plan.inclineBuilt;
-  const affordable=k=>Object.entries(recipes[k]).every(([item,num])=>bag[item]>=num);
+  const affordable=k=>recipeBook.available(k)&&recipeBook.collection.inspect(k).ready;
   const canBuild=()=>Object.keys(recipes).some(k=>!madeTool(k)&&affordable(k));
   // Short shop names and one reason to want each thing.
   const shopWords={plant:['Blomkruka','Fin i ditt tält.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
@@ -88,8 +88,6 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const then='<span class="tentThen">'+svg(arrow)+'</span>';
   const names=k=>titles[k]||pack.names[k]||k;
   const coins=n=>icon('coin')+'<b>'+n+'</b>';
-  // Lesson 4 starts ordinary mornings. Older saves fall back on the calendar.
-  const lesson=()=>wallet.lesson??(wallet.day>1?4:1);
   const rested=()=>!!wallet.supper||stage()?.id==='rest';
 
   function clear(el){while(el.firstChild)el.removeChild(el.firstChild);el.innerHTML='';}
@@ -200,7 +198,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function craftTool(k){
     if(!Object.prototype.hasOwnProperty.call(recipes,k))return;
     const cost=recipes[k];
-    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||madeTool(k)||k==='rod'&&lesson()<2)return;
+    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||madeTool(k))return;
     if(!affordable(k))return;
     for(const [item,num] of Object.entries(cost))bag[item]-=num;
     equip(k);
@@ -376,7 +374,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         const cost=Object.entries(recipes[k]);
         why=benchWords[k];
         if(madeTool(k)){info=icon('ok')+'Klar';label+=', klar';off=true;}
-        else if(k==='rod'&&lesson()<2){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
+        else if(!recipeBook.available(k)){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
         else{
           info=cost.map(([item,num])=>'<span class="ingredient">'+icon(item)+'<b class="'+((bag[item]||0)<num?'short':'met')+'">'+Math.min(bag[item]||0,num)+'/'+num+'</b> '+counted(item,num)+'</span>').join(' ');
           label+=', '+cost.map(([item,num])=>(bag[item]||0)+' av '+num+' '+counted(item,num)).join(', ');
@@ -622,7 +620,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(!edit&&!visit.tour)add('mail',icon(seaside&&owner==='host'?'chest':'mail'),'Läs brev',()=>letter(owner),'','Brev');
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
-    const needs=!plan.workshop&&['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
+    const needs=!plan.workshop&&['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&recipeBook.available(job.tool);
     const bought=!islandOldVoices&&job?.kind==='shop'&&goods.size>1;
     current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'&&!bought?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
     // One written hint for the room, about the same thing the lead button shows.

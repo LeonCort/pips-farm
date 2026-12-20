@@ -161,7 +161,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     });
     return {copy,items};
   }
-  return {tools,icons,names,slots,fishSlot:slots[keys.indexOf('fish')],saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  return {panel,tools,icons,names,slots,fishSlot:slots[keys.indexOf('fish')],saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.

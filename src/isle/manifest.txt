@@ -181,6 +181,7 @@ terrain-keepsake.js
 terrain-harvest.js
 terrain-incline.js
 terrain-travel.js
+terrain-recipes.js
 terrain-morning.js
 terrain-yard.js
 terrain-housing.js
