@@ -138,6 +138,7 @@ if(['district','brook'].includes(process.argv[3])){
    const file=fs.readFileSync(__dirname+'/../assets/isle/'+species+'.glb');
    C[species+'Bytes']=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
  }
+ C.hatCuts=JSON.parse(fs.readFileSync(__dirname+'/../assets/isle/hat-hair.json','utf8'));
  C.creatorCuts=JSON.parse(fs.readFileSync(__dirname+'/../assets/isle/hair.json','utf8'));
  const outfit=fs.readFileSync(__dirname+'/../assets/isle/pip.glb');
  C.outfitBytes=outfit.buffer.slice(outfit.byteOffset,outfit.byteOffset+outfit.byteLength);
@@ -360,10 +361,16 @@ if(plan.landing){
  }
  const locks=creatorLocks();
  assert.equal(creatorCuts.length,5);
- for(const cut of creatorCuts){
-   locks.geometry.dispose();locks.geometry=creatorGeometry(cut);
-   assert(locks.geometry.index.count>0);
-   assert.deepEqual(islandFinishAudit(locks).gaps,[]);
+ assert.equal(closetItem({clothes:closetRead({hat:closetBeanie})},'hat'),closetBeanie);
+ assert.equal(hatCuts.length,5);
+ for(const [i,original] of creatorCuts.entries()){
+   assert.equal(hatCuts[i].length,4);
+   for(const cut of [original,...hatCuts[i]]){
+     locks.geometry.dispose();locks.geometry=creatorGeometry(cut);
+     assert(locks.geometry.index.count>0);
+     assert(locks.geometry.attributes.position.array.every(Number.isFinite));
+     assert.deepEqual(islandFinishAudit(locks).gaps,[]);
+   }
  }
  locks.geometry.dispose();locks.material.dispose();
 }

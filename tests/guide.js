@@ -18,7 +18,15 @@ const query='terrain=northwest&brook=1&mill=1&quality=low&nolog=1&start=home&pra
       const url=new URL(route.request().url()),file=decodeURIComponent(url.pathname.slice(1));
       if(url.origin!=='http://localhost'||file.includes('..')||
         !/^(test-isle\.html|version\.json|bondgard\.html|three\.min\.js|(assets|audio)\/.*)$/.test(file))return route.abort();
-      return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
+      if(file==='test-isle.html'){
+        // Keep this test in the mirror between saves. tests/creator.js
+        // covers the full island load, while this one reopens five times.
+        const html=require('fs').readFileSync(path.join(root,'build',file),'utf8');
+        const enter='await morningCreator(asset.outfit,new URLSearchParams(location.search));';
+        assert(html.includes(enter));
+        return route.fulfill({body:html.replace(enter,enter+'await new Promise(()=>{});'),contentType:'text/html'});
+      }
+      return route.fulfill({path:path.join(root,file)});
     });
 
     const key='morning-look-v1-practice';
@@ -46,17 +54,33 @@ const query='terrain=northwest&brook=1&mill=1&quality=low&nolog=1&start=home&pra
       assert.equal(await mirror.locator('.rack,.pages').count(),0);
       await tap('Tröjor');await tap('Tillbaka');
     }
-    await tap('Hudton');await tap('Hudton 5');await tap('Tröjor');await tap('Skor');await tap('Klar');
+    await tap('Hudton');await tap('Hudton 5');await tap('Tröjor');await tap('Skor');await tap('Hattar');await tap('Klar');
     await mirror.waitFor({state:'detached'});
     await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).skin===4,key,saveWait);
     assert.deepEqual(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).clothes,key),clothes);
     await page.reload();await mirror.waitFor({timeout:60000});
-    await tap('Frisyr');await tap('Mössa');await tap('Nästa');
+    await tap('Frisyr');
+    assert.equal(await mirror.locator('.choices button').count(),5);
+    await tap('Lockar');await tap('Nästa');
+    assert.equal(await mirror.getAttribute('data-step'),'hair');
+    await tap('Hårfärg 6');await tap('Nästa');
     assert.equal(await mirror.getAttribute('data-step'),'eye');
-    await tap('Tillbaka');assert.equal(await mirror.getAttribute('data-step'),'cut');
+    await tap('Tillbaka');assert.equal(await mirror.getAttribute('data-step'),'hair');
     await tap('Namn');await mirror.locator('input').fill('   ');await mirror.locator('input').press('Enter');
-    await tap('T-shirt 1');await tap('Skor');await tap('Klar');
+    await tap('T-shirt 1');await tap('Skor');await tap('Hattar');await tap('Klar');
     await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).name==='',key,saveWait);
+    const changed=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);
+    assert.deepEqual(changed.clothes.hat,clothes.hat);
+    assert.equal(changed.cut,4);assert.equal(changed.hair,5);
+    // Migrate the original beanie without unlocking the full closet.
+    await page.evaluate(k=>localStorage.setItem(k,JSON.stringify({name:'Ella',cut:0})),key);
+    await page.reload();await mirror.waitFor({timeout:60000});
+    await tap('Tröjor');await tap('Hattar');
+    assert.equal(await mirror.locator('[data-item]').count(),1);
+    assert.equal(await mirror.getByRole('button',{name:'Mössa'}).getAttribute('aria-pressed'),'true');
+    await tap('Klar');
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cut===1,key,saveWait);
+    assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).clothes.hat.id,key),'hat-3-0');
     // Load an earned collection on a fresh page. All prints are reachable
     // directly, and removing one accessory preserves the rest of the look.
     await page.addInitScript(({key,clothes})=>localStorage.setItem(key,
@@ -72,10 +96,10 @@ const query='terrain=northwest&brook=1&mill=1&quality=low&nolog=1&start=home&pra
         const r=item.getBoundingClientRect();
         return r.left>=0&&r.right<=innerWidth+1&&r.top>=0&&r.bottom<=innerHeight+1&&item.dataset.item;
       }));
-      assert.equal(visible.length,15);assert(visible.every(Boolean));
+      assert.equal(visible.length,category==='Hattar'?16:15);assert(visible.every(Boolean));
       visible.forEach(id=>ids.add(id));
     }
-    assert.equal(ids.size,105);
+    assert.equal(ids.size,106);
     const clear=async label=>{
       await tap(label);
       assert.equal(await mirror.locator('.nothing').getAttribute('aria-pressed'),'true');
@@ -93,10 +117,11 @@ const query='terrain=northwest&brook=1&mill=1&quality=low&nolog=1&start=home&pra
     assert.deepEqual(after.clothes,{legs:clothes.legs});
     await page.setViewportSize({width:1024,height:768});
     await page.reload();await mirror.waitFor({timeout:60000});
-    await tap('Ändra figur');await tap('Frisyr');await tap('Mössa');await tap('Tröjor');
-    await tap('Hattar');await clear('Ingen hatt');await tap('Klar');
-    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cut===1,key,saveWait);
+    await tap('Hattar');await tap('Mössa');await tap('Ändra figur');await tap('Frisyr');await tap('Två knutar');await tap('Tröjor');
+    await tap('Hattar');assert.equal(await mirror.getByRole('button',{name:'Mössa'}).getAttribute('aria-pressed'),'true');
+    await clear('Ingen hatt');await tap('Klar');
+    await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cut===3,key,saveWait);
     assert.deepEqual(errors,[]);
-    console.log('Compact layouts, legacy outfits, cap, blank name, 105 items and optional layers passed');
+    console.log('Compact layouts, legacy outfits, cap, blank name, 106 items and optional layers passed');
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

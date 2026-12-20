@@ -853,3 +853,12 @@ body.newCloset .closetGift{animation:closetPop .6s ease-out 2}
 @media(max-height:350px) and (orientation:landscape){
 #morningMirror.guided.optional section{height:94dvh}
 }
+/* One row for bare hair and the original knit, then one per hat shape. */
+#morningMirror.guided.hatFits .choices>div{grid-template-columns:repeat(5,1fr)}
+#morningMirror.guided.hatFits .choices button{width:min(7.5vw,13dvh,94px)}
+#morningMirror.guided.hatFits .nothing{grid-column:2}
+#morningMirror.guided.hatFits .choices button:nth-child(2){grid-column:4}
+#morningMirror.guided.hatFits .choices button:nth-child(3){grid-column:1}
+@media (orientation:portrait){
+#morningMirror.guided.hatFits .choices button{width:min(15.5vw,7.8dvh,88px)}
+}
