@@ -1081,6 +1081,15 @@ body.newCloset .closetGift{animation:closetPop .6s ease-out 2}
 @media(max-height:350px) and (orientation:landscape){
 #morningMirror.guided.optional section{height:94dvh}
 }
+/* One row for bare hair and the original knit, then one per hat shape. */
+#morningMirror.guided.hatFits .choices>div{grid-template-columns:repeat(5,1fr)}
+#morningMirror.guided.hatFits .choices button{width:min(7.5vw,13dvh,94px)}
+#morningMirror.guided.hatFits .nothing{grid-column:2}
+#morningMirror.guided.hatFits .choices button:nth-child(2){grid-column:4}
+#morningMirror.guided.hatFits .choices button:nth-child(3){grid-column:1}
+@media (orientation:portrait){
+#morningMirror.guided.hatFits .choices button{width:min(15.5vw,7.8dvh,88px)}
+}
 </style>
 </head>
 <body>
@@ -1462,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220082440">
+<meta name="app-ver" content="20261220083805">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -29264,14 +29273,18 @@ const closetCatalog=Object.keys(closetTypes).flatMap(type=>Array.from({length:15
   const cut=Math.floor(i/5),print=i%5,shelf=(print+cut*2)%5;
   return {id:type+'-'+cut+'-'+print,type,cut,print,shelf,color:'#'+closetFabric[type][(print+cut)%5]};
 }));
+// The original knit lives on the rig and has no print sheet.
+const closetBeanie={type:'hat',id:'hat-3-0',cut:3,print:0};
 function closetRead(data){
   const clothes={};
   for(const item of closetCatalog)if(data?.[item.type]?.id===item.id)clothes[item.type]={id:item.id};
+  if(data?.hat?.id===closetBeanie.id)clothes.hat={id:closetBeanie.id};
   if(clothes.blouse)delete clothes.top;
   return clothes;
 }
 function closetItem(look,type){
   const value=look.clothes[type];
+  if(type==='hat'&&value?.id===closetBeanie.id)return closetBeanie;
   return value&&closetCatalog.find(x=>x.type===type&&x.id===value.id);
 }
 function closetSelect(look,type,item){
@@ -29614,7 +29627,7 @@ function closetStride(piece,joint){
   const scale=joint.userData.closetScale||1;
   piece.scale.y=1/scale;piece.position.y/=scale;
 }
-function closetFit({bones,parts},look,hair){
+function closetFit({bones,parts},look,hair,fitHair){
   const jacket=parts.get('Jacket'),leg=parts.get('Leg.L'),jeans=parts.get('Jeans');
   const originals=[jacket,leg].map(o=>o.material.map.image);
   const accessories={},last={};
@@ -29750,7 +29763,8 @@ function closetFit({bones,parts},look,hair){
     else if(!coat&&baseLayer?.type==='top'&&baseLayer.cut===2)trim=baseLayer;
     attach('trim',trim,bones.Spine);
     attach('legs',legs?.cut?legs:null,bones.Hips);
-    attach('hat',hat,bones.Skull);attach('specs',get('specs'),bones.Skull);
+    attach('hat',hat===closetBeanie?null:hat,bones.Skull);attach('specs',get('specs'),bones.Skull);
+    if(fitHair){fitHair(look.cut,hat);return;}
     // Fitted liner clears the crown of the hat. Restore the exact previous
     // cut and dye when it comes off, including the original knitted cap.
     for(const [name,o] of parts)if(/^(Hair|Beanie|Pompom|Fringe)/.test(name))
@@ -29789,6 +29803,10 @@ function closetSample(b,entry){
   image.className='sample';
   image.style.backgroundImage='url(assets/isle/wardrobe/'+entry.type+'.webp)';
   image.style.backgroundPosition=entry.print*25+'% '+entry.cut*50+'%';
+  if(entry===closetBeanie){
+    image.style.backgroundImage='url(assets/isle/wardrobe/beanie.webp)';
+    image.style.backgroundSize='contain';
+  }
   b.appendChild(image);
 }
 // Browse a small rail at a time. Choosing a shelf never changes the outfit.
@@ -29831,7 +29849,7 @@ const guideStarter={
   legs:guideSets.map(s=>s.legs.id),
   shoes:guideSets.map(s=>s.shoes.id)
 };
-function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
+function guideMirror({dlg,look,setsOnly,fitted,acting,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
   const nav=dlg.querySelector('nav'),panel=dlg.querySelector('.choices'),label=dlg.querySelector('label');
   const input=label.querySelector('input'),[back,next]=dlg.querySelectorAll('footer button');
   const steps=[
@@ -29850,6 +29868,9 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
     steps.pop();
     for(const k of Object.keys(full?closetTypes:guideStarter))steps.push([k,closetTypes[k][0]]);
   }
+  const legacyHat=closetItem(look,'hat');
+  // Let a returning player remove a legacy hat before the wardrobe opens.
+  if(fitted&&!full&&!setsOnly&&look.clothes.hat)steps.push(['hat',closetTypes.hat[0]]);
   // Clothing has its own ribbon. Leave room for fingers even on a phone.
   dlg.classList.add('guided');label.remove();
   back.setAttribute('aria-label','Tillbaka');
@@ -29871,8 +29892,9 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
     const [key,title]=steps[i],wear=i>=clothing&&!setsOnly,end=i===steps.length-1||wear&&full;
     dlg.classList.toggle('wear',wear);
     dlg.classList.toggle('collection',wear&&full);
-    const empty=full&&({coat:'Ingen jacka',hat:'Ingen hatt',specs:'Inga glasögon'})[key];
+    const empty=(full||key==='hat')&&({coat:'Ingen jacka',hat:'Ingen hatt',specs:'Inga glasögon'})[key];
     dlg.classList.toggle('optional',!!empty);
+    dlg.classList.toggle('hatFits',key==='hat'&&full&&fitted);
     back.innerHTML=wear&&full?icon(steps[0][2]):arrow;
     back.setAttribute('aria-label',wear&&full?'Ändra figur':'Tillbaka');
     dlg.dataset.step=key;
@@ -29894,7 +29916,7 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
         for(const child of r.children)child.setAttribute('aria-pressed',String(child===selectedButton));
         if(wear&&acting){
           const item=closetCatalog.find(entry=>entry.id===selectedButton.dataset.item);
-          acting.start(item?item.type:'off');
+          acting.start(selectedButton.dataset.item===closetBeanie.id?'hat':item?item.type:'off');
         }
         if(!wear)tabs[2].hidden=!look.cut;
       },selected);
@@ -29914,7 +29936,8 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
       const worn=look.clothes;
       look.clothes={...worn};delete look.clothes.hat;dress?.();
       names.forEach((name,j)=>{
-        const b=choice(name,look.cut===j,()=>{look.cut=j;delete look.clothes.hat;});
+        if(fitted&&!j)return;
+        const b=choice(name,look.cut===j,()=>{look.cut=j;if(!fitted)delete look.clothes.hat;});
         style(j);portrait(b,168,168,.48,1.15,j===5?1.12:.25);
       });
       look.clothes=worn;style(look.cut);dress?.();
@@ -29934,7 +29957,8 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
       look.freckles=saved;paint();
     }else if(wear){
       const items=full?closetCatalog.filter(item=>item.type===key):
-        guideStarter[key].map(id=>closetCatalog.find(item=>item.id===id));
+        key==='hat'?[legacyHat]:guideStarter[key].map(id=>closetCatalog.find(item=>item.id===id));
+      if(key==='hat'&&full&&fitted)items.unshift(closetBeanie);
       let none;
       function clearLayer(){
         closetSelect(look,key,null);
@@ -29949,7 +29973,7 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
       }
       for(const item of items){
         const {type,cut,print}=item;
-        const b=choice(closetTypes[type][cut+1]+' '+(print+1),look.clothes[type]?.id===item.id,()=>{
+        const b=choice(item===closetBeanie?'Mössa':closetTypes[type][cut+1]+' '+(print+1),look.clothes[type]?.id===item.id,()=>{
           // Tapping a worn accessory again takes it off. A base outfit stays on.
           if(none&&look.clothes[type]?.id===item.id)return clearLayer();
           closetSelect(look,type,item);
@@ -30182,7 +30206,7 @@ function creatorLocks(){
   hair.castShadow=hair.receiveShadow=true;
   return hair;
 }
-let creatorReopen=null,creatorDawn=null;
+let creatorReopen=null,creatorDawn=null,creatorHatCuts=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
@@ -30206,7 +30230,18 @@ async function morningCreator(model,q,draft){
   const guided=q.get('mirror')!=='previous';
   if(!saved&&guided&&q.get('wardrobe')!=='previous')look.clothes=closetRead(guideSets[0]);
   const {parts,bones}=model,face=parts.get('Face').material.map;
+  const wardrobe=q.get('wardrobe')!=='previous';
+  const fitted=guided&&wardrobe&&q.get('hatHair')!=='previous';
+  // Old saves used cut zero for the knitted hat, even under another hat.
+  if(fitted&&!look.cut){
+    look.cut=1;
+    if(!look.clothes.hat)look.clothes.hat={id:closetBeanie.id};
+  }
   const cuts=await (await fetch('assets/isle/hair.json')).json();
+  // A new player pays only for the five bare styles. The mirror and
+  // travelling actor share the fitted data after the wardrobe opens.
+  if(fitted&&!creatorHatCuts&&(look.clothes.hat||edit&&look.wardrobe))
+    creatorHatCuts=await (await fetch('assets/isle/hat-hair.json')).json();
   const hair=creatorLocks();
   bones.Skull.add(hair);
   const old=[...parts.values()].filter(o=>/^(Hair|Beanie|Pompom|Fringe)/.test(o.name));
@@ -30269,24 +30304,24 @@ async function morningCreator(model,q,draft){
     face.image=atlas;face.needsUpdate=true;
     for(const id of ['Hand.L','Hand.R'])parts.get(id).material.color.copy(skin.color);
   }
-  function style(i){
-    for(const o of old)o.visible=!i;
+  function style(i,hat){
+    for(const o of old)o.visible=!i||hat===closetBeanie&&/^(Beanie|Pompom)/.test(o.name);
     clearHatShadow(!!i);hair.visible=!!i;
     if(!i)return;
-    if(!shapes.has(i))shapes.set(i,creatorGeometry(cuts[i-1]));
-    hair.geometry=shapes.get(i);
+    const key=hat?i+5*(hat.cut+1):i;
+    if(!shapes.has(key))shapes.set(key,creatorGeometry(hat?creatorHatCuts[i-1][hat.cut]:cuts[i-1]));
+    hair.geometry=shapes.get(key);
   }
   function tint(){hair.material.color.set('#'+creatorHair[look.hair]);}
-  const wardrobe=q.get('wardrobe')!=='previous';
-  const dress=wardrobe?closetFit(model,look,hair):null;
+  const dress=wardrobe?closetFit(model,look,hair,fitted?style:null):null;
   paint();tint();style(look.cut);dress?.();
   if(edit){
-    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
+    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous',fitted);
     if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
     if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
-  for(const [id,g] of shapes)if(id!==look.cut){g.dispose();shapes.delete(id);}
+  for(const [id,g] of shapes)if(g!==hair.geometry){g.dispose();shapes.delete(id);}
   if(draft)return look;
   // The travelling rig has already been split over stride's sockets by
   // the time the pause sign opens. Pose a disposable copy for the mirror.
@@ -30313,7 +30348,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,guided,setsOnly){
+function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,guided,setsOnly,fitted){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -30377,7 +30412,7 @@ function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,gu
     const acting=guided&&!reduced&&new URLSearchParams(location.search).get('fittingMotion')!=='previous'
       ?mirrorActing(bones,face,look):null;
     let guide;
-    if(guided)guide=guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,names,finish,
+    if(guided)guide=guideMirror({dlg,look,setsOnly,fitted,acting,style,tint,paint,dress,draw,button,icon,names,finish,
       pose(){
         // A live blink or the selection hop must never stick in a portrait.
         actor.position.y=actor.rotation.z=0;

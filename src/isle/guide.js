@@ -10,7 +10,7 @@ const guideStarter={
   legs:guideSets.map(s=>s.legs.id),
   shoes:guideSets.map(s=>s.shoes.id)
 };
-function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
+function guideMirror({dlg,look,setsOnly,fitted,acting,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
   const nav=dlg.querySelector('nav'),panel=dlg.querySelector('.choices'),label=dlg.querySelector('label');
   const input=label.querySelector('input'),[back,next]=dlg.querySelectorAll('footer button');
   const steps=[
@@ -29,6 +29,9 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
     steps.pop();
     for(const k of Object.keys(full?closetTypes:guideStarter))steps.push([k,closetTypes[k][0]]);
   }
+  const legacyHat=closetItem(look,'hat');
+  // Let a returning player remove a legacy hat before the wardrobe opens.
+  if(fitted&&!full&&!setsOnly&&look.clothes.hat)steps.push(['hat',closetTypes.hat[0]]);
   // Clothing has its own ribbon. Leave room for fingers even on a phone.
   dlg.classList.add('guided');label.remove();
   back.setAttribute('aria-label','Tillbaka');
@@ -50,8 +53,9 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
     const [key,title]=steps[i],wear=i>=clothing&&!setsOnly,end=i===steps.length-1||wear&&full;
     dlg.classList.toggle('wear',wear);
     dlg.classList.toggle('collection',wear&&full);
-    const empty=full&&({coat:'Ingen jacka',hat:'Ingen hatt',specs:'Inga glasögon'})[key];
+    const empty=(full||key==='hat')&&({coat:'Ingen jacka',hat:'Ingen hatt',specs:'Inga glasögon'})[key];
     dlg.classList.toggle('optional',!!empty);
+    dlg.classList.toggle('hatFits',key==='hat'&&full&&fitted);
     back.innerHTML=wear&&full?icon(steps[0][2]):arrow;
     back.setAttribute('aria-label',wear&&full?'Ändra figur':'Tillbaka');
     dlg.dataset.step=key;
@@ -73,7 +77,7 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
         for(const child of r.children)child.setAttribute('aria-pressed',String(child===selectedButton));
         if(wear&&acting){
           const item=closetCatalog.find(entry=>entry.id===selectedButton.dataset.item);
-          acting.start(item?item.type:'off');
+          acting.start(selectedButton.dataset.item===closetBeanie.id?'hat':item?item.type:'off');
         }
         if(!wear)tabs[2].hidden=!look.cut;
       },selected);
@@ -93,7 +97,8 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
       const worn=look.clothes;
       look.clothes={...worn};delete look.clothes.hat;dress?.();
       names.forEach((name,j)=>{
-        const b=choice(name,look.cut===j,()=>{look.cut=j;delete look.clothes.hat;});
+        if(fitted&&!j)return;
+        const b=choice(name,look.cut===j,()=>{look.cut=j;if(!fitted)delete look.clothes.hat;});
         style(j);portrait(b,168,168,.48,1.15,j===5?1.12:.25);
       });
       look.clothes=worn;style(look.cut);dress?.();
@@ -113,7 +118,8 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
       look.freckles=saved;paint();
     }else if(wear){
       const items=full?closetCatalog.filter(item=>item.type===key):
-        guideStarter[key].map(id=>closetCatalog.find(item=>item.id===id));
+        key==='hat'?[legacyHat]:guideStarter[key].map(id=>closetCatalog.find(item=>item.id===id));
+      if(key==='hat'&&full&&fitted)items.unshift(closetBeanie);
       let none;
       function clearLayer(){
         closetSelect(look,key,null);
@@ -128,7 +134,7 @@ function guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,butto
       }
       for(const item of items){
         const {type,cut,print}=item;
-        const b=choice(closetTypes[type][cut+1]+' '+(print+1),look.clothes[type]?.id===item.id,()=>{
+        const b=choice(item===closetBeanie?'Mössa':closetTypes[type][cut+1]+' '+(print+1),look.clothes[type]?.id===item.id,()=>{
           // Tapping a worn accessory again takes it off. A base outfit stays on.
           if(none&&look.clothes[type]?.id===item.id)return clearLayer();
           closetSelect(look,type,item);
