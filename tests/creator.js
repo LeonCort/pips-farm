@@ -19,7 +19,11 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
     });
 
-    await page.addInitScript(()=>window.__farmTest=1);
+    const hat=process.argv.includes('knit')?'hat-3-0':process.argv.includes('sunhat')?'hat-0-1':null;
+    await page.addInitScript(hat=>{
+      window.__farmTest=1;
+      if(hat)localStorage.setItem('morning-look-v1-practice',JSON.stringify({cut:5,clothes:{hat:{id:hat}}}));
+    },hat);
     const previous=process.argv.includes('previous'),rain=process.argv.includes('rain');
     page.setDefaultTimeout(90000);
     await page.goto('http://localhost/test-isle.html?'+query+'&creator='+(previous?'previous':'1')+(rain?'&rain=1':'')+(process.argv.includes('closet')?'&mirror=previous':''));
@@ -48,6 +52,11 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         await tap('[aria-label="Nästa"]');
         assert.equal(await page.locator('[aria-label="Huvtröja 1"]').getAttribute('aria-pressed'),'true');
         await page.setViewportSize({width:390,height:844});await step('top','Peter Pan-krage 5');await step('legs','Veckad kjol 3');await step('shoes','Gummistövlar 2');
+        if(hat){
+          await tap('[aria-label="Hattar"]');
+          assert.equal(await page.locator('#morningMirror [data-item="'+hat+'"]').getAttribute('aria-pressed'),'true');
+          await shot('hat');
+        }
       }else{
         await page.locator('#morningMirror input').fill('Maja');
         await shot('mirror');
@@ -84,6 +93,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       const look=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')));
       assert.equal(look.name,'Maja');
       assert.equal(look.freckles,1);
+      if(hat){assert.equal(look.clothes.hat.id,hat);assert.equal(look.cut,3);assert.equal(look.hair,3);}
       if(!process.argv.includes('closet')){
         assert.equal(look.clothes.blouse.id,'blouse-0-4');
         assert.equal(look.clothes.legs.id,'legs-1-2');

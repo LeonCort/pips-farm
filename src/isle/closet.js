@@ -24,14 +24,18 @@ const closetCatalog=Object.keys(closetTypes).flatMap(type=>Array.from({length:15
   const cut=Math.floor(i/5),print=i%5,shelf=(print+cut*2)%5;
   return {id:type+'-'+cut+'-'+print,type,cut,print,shelf,color:'#'+closetFabric[type][(print+cut)%5]};
 }));
+// The original knit lives on the rig and has no print sheet.
+const closetBeanie={type:'hat',id:'hat-3-0',cut:3,print:0};
 function closetRead(data){
   const clothes={};
   for(const item of closetCatalog)if(data?.[item.type]?.id===item.id)clothes[item.type]={id:item.id};
+  if(data?.hat?.id===closetBeanie.id)clothes.hat={id:closetBeanie.id};
   if(clothes.blouse)delete clothes.top;
   return clothes;
 }
 function closetItem(look,type){
   const value=look.clothes[type];
+  if(type==='hat'&&value?.id===closetBeanie.id)return closetBeanie;
   return value&&closetCatalog.find(x=>x.type===type&&x.id===value.id);
 }
 function closetSelect(look,type,item){
@@ -374,7 +378,7 @@ function closetStride(piece,joint){
   const scale=joint.userData.closetScale||1;
   piece.scale.y=1/scale;piece.position.y/=scale;
 }
-function closetFit({bones,parts},look,hair){
+function closetFit({bones,parts},look,hair,fitHair){
   const jacket=parts.get('Jacket'),leg=parts.get('Leg.L'),jeans=parts.get('Jeans');
   const originals=[jacket,leg].map(o=>o.material.map.image);
   const accessories={},last={};
@@ -510,7 +514,8 @@ function closetFit({bones,parts},look,hair){
     else if(!coat&&baseLayer?.type==='top'&&baseLayer.cut===2)trim=baseLayer;
     attach('trim',trim,bones.Spine);
     attach('legs',legs?.cut?legs:null,bones.Hips);
-    attach('hat',hat,bones.Skull);attach('specs',get('specs'),bones.Skull);
+    attach('hat',hat===closetBeanie?null:hat,bones.Skull);attach('specs',get('specs'),bones.Skull);
+    if(fitHair){fitHair(look.cut,hat);return;}
     // Fitted liner clears the crown of the hat. Restore the exact previous
     // cut and dye when it comes off, including the original knitted cap.
     for(const [name,o] of parts)if(/^(Hair|Beanie|Pompom|Fringe)/.test(name))
@@ -549,6 +554,10 @@ function closetSample(b,entry){
   image.className='sample';
   image.style.backgroundImage='url(assets/isle/wardrobe/'+entry.type+'.webp)';
   image.style.backgroundPosition=entry.print*25+'% '+entry.cut*50+'%';
+  if(entry===closetBeanie){
+    image.style.backgroundImage='url(assets/isle/wardrobe/beanie.webp)';
+    image.style.backgroundSize='contain';
+  }
   b.appendChild(image);
 }
 // Browse a small rail at a time. Choosing a shelf never changes the outfit.

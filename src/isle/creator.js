@@ -27,7 +27,7 @@ function creatorLocks(){
   hair.castShadow=hair.receiveShadow=true;
   return hair;
 }
-let creatorReopen=null,creatorDawn=null;
+let creatorReopen=null,creatorDawn=null,creatorHatCuts=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
@@ -51,7 +51,18 @@ async function morningCreator(model,q,draft){
   const guided=q.get('mirror')!=='previous';
   if(!saved&&guided&&q.get('wardrobe')!=='previous')look.clothes=closetRead(guideSets[0]);
   const {parts,bones}=model,face=parts.get('Face').material.map;
+  const wardrobe=q.get('wardrobe')!=='previous';
+  const fitted=guided&&wardrobe&&q.get('hatHair')!=='previous';
+  // Old saves used cut zero for the knitted hat, even under another hat.
+  if(fitted&&!look.cut){
+    look.cut=1;
+    if(!look.clothes.hat)look.clothes.hat={id:closetBeanie.id};
+  }
   const cuts=await (await fetch('assets/isle/hair.json')).json();
+  // A new player pays only for the five bare styles. The mirror and
+  // travelling actor share the fitted data after the wardrobe opens.
+  if(fitted&&!creatorHatCuts&&(look.clothes.hat||edit&&look.wardrobe))
+    creatorHatCuts=await (await fetch('assets/isle/hat-hair.json')).json();
   const hair=creatorLocks();
   bones.Skull.add(hair);
   const old=[...parts.values()].filter(o=>/^(Hair|Beanie|Pompom|Fringe)/.test(o.name));
@@ -114,24 +125,24 @@ async function morningCreator(model,q,draft){
     face.image=atlas;face.needsUpdate=true;
     for(const id of ['Hand.L','Hand.R'])parts.get(id).material.color.copy(skin.color);
   }
-  function style(i){
-    for(const o of old)o.visible=!i;
+  function style(i,hat){
+    for(const o of old)o.visible=!i||hat===closetBeanie&&/^(Beanie|Pompom)/.test(o.name);
     clearHatShadow(!!i);hair.visible=!!i;
     if(!i)return;
-    if(!shapes.has(i))shapes.set(i,creatorGeometry(cuts[i-1]));
-    hair.geometry=shapes.get(i);
+    const key=hat?i+5*(hat.cut+1):i;
+    if(!shapes.has(key))shapes.set(key,creatorGeometry(hat?creatorHatCuts[i-1][hat.cut]:cuts[i-1]));
+    hair.geometry=shapes.get(key);
   }
   function tint(){hair.material.color.set('#'+creatorHair[look.hair]);}
-  const wardrobe=q.get('wardrobe')!=='previous';
-  const dress=wardrobe?closetFit(model,look,hair):null;
+  const dress=wardrobe?closetFit(model,look,hair,fitted?style:null):null;
   paint();tint();style(look.cut);dress?.();
   if(edit){
-    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
+    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous',fitted);
     if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
     if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
-  for(const [id,g] of shapes)if(id!==look.cut){g.dispose();shapes.delete(id);}
+  for(const [id,g] of shapes)if(g!==hair.geometry){g.dispose();shapes.delete(id);}
   if(draft)return look;
   // The travelling rig has already been split over stride's sockets by
   // the time the pause sign opens. Pose a disposable copy for the mirror.
@@ -158,7 +169,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,guided,setsOnly){
+function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,guided,setsOnly,fitted){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -222,7 +233,7 @@ function creatorMirror({actor,motion,parts,bones},look,style,tint,paint,dress,gu
     const acting=guided&&!reduced&&new URLSearchParams(location.search).get('fittingMotion')!=='previous'
       ?mirrorActing(bones,face,look):null;
     let guide;
-    if(guided)guide=guideMirror({dlg,look,setsOnly,acting,style,tint,paint,dress,draw,button,icon,names,finish,
+    if(guided)guide=guideMirror({dlg,look,setsOnly,fitted,acting,style,tint,paint,dress,draw,button,icon,names,finish,
       pose(){
         // A live blink or the selection hop must never stick in a portrait.
         actor.position.y=actor.rotation.z=0;
