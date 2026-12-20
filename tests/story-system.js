@@ -318,3 +318,81 @@ console.log('Delivery voices, indoor guidance and one-time handoff passed');
   assert.equal(run.offerFor('west'),undefined);
   assert.equal(run.claim(wish),0);
 }
+
+// A side quest never replaces the chapter cursor, even for an older journal.
+{
+ const w={lesson:4,day:7,coins:12},bag={apple:2},owned=new Set(['rod','net','shovel']);
+ const open=()=>C.islandTale(w,bag,owned);
+ let run=open();
+ run.load({step:11,offers:[],receipts:[]});
+ const ask=()=>run.invitation('host');
+ run.event('apple');assert(!run.state.receipts.includes('basketFull'));
+ const apple={slot:0,kind:'apple',actor:'west',count:2,pay:4,done:false};
+ run.state.offers=[apple];assert(!ask());
+ assert.equal(run.claim(apple),4);
+ const wood={...apple,kind:'wood',count:3,done:false};
+ run.state.offers=[wood];run.pin(0);assert(!ask());run.pin(0);
+ const ctx={wallet:w,season:'summer',leadScene:()=>[],guidance:()=>''};
+ const greet=C.islandConversation(run,'host',ctx);
+ assert(greet.gathering);run.settle(greet,'summer');
+ const invite=C.islandConversation(run,'host',ctx);
+ assert(!run.state.side);assert(run.accept(invite));assert(!run.accept(invite));
+ assert.equal(run.stage().key,'picnic.pick');
+ bag.apple=2;run.event('apple');const hand=run.stage();
+ assert.equal(hand.key,'picnic.bake');assert.equal(run.reserve('apple'),2);
+ bag.apple=1;assert(!run.advance(hand));assert.equal(run.stage().key,'picnic.pick');
+ assert.match(run.reply('host'),/1 äpple/);
+ run.pin(0);assert.equal(run.stage().kind,'wood');
+ assert.equal(run.reserve('apple'),2);w.day++;run.dawn();
+ const saved=JSON.parse(JSON.stringify(run.save()));
+ run=open();run.load(saved);assert.equal(run.stage().kind,'wood');
+ run.pin(0);assert.equal(run.stage().key,'picnic.pick');
+ for(let i=0;i<8;i++){
+   run.swap(0);assert.notEqual(run.state.offers[0].kind,'apple');
+   const previous=run.state.offers[0];
+   w.day++;run.dawn();assert.notEqual(run.state.offers[0].kind,'apple');
+   assert.equal(run.state.pin,null);assert.notEqual(run.state.offers[0],previous);
+   assert.equal(run.stage().key,'picnic.pick');
+ }
+ const delivery=run.state.offers[0];
+ run.pin(0);bag[delivery.kind]=delivery.count;
+ assert.equal(run.claim(delivery),4);
+ assert.equal(run.state.pin,null);assert.equal(run.stage().key,'picnic.pick');
+ bag.shell=1;run.settle(run.gathering('host','summer'),'summer');
+ assert(run.state.receipts.includes('summerSea'));assert.equal(run.stage().key,'picnic.pick');
+ bag.apple=3;assert.equal(C.islandConversation(run,'west',{...ctx,offer:wood}),hand);
+ assert(run.advance(hand));assert(!run.advance(hand));assert.equal(bag.apple,1);
+ const baked=JSON.parse(JSON.stringify(run.save()));run=open();run.load(baked);
+ const song=run.stage();assert.equal(song.key,'picnic.sing');
+ assert(run.advance(song));assert(!run.advance(song));assert.equal(w.coins,18);
+ assert.equal(run.state.step,11);assert(!run.state.side);assert.equal(run.stage().id,'free');
+ assert.notEqual(run.visit('east').text,voices.east.memories.picnicPaid);
+ w.day++;run.dawn();assert.equal(run.visit('east').text,voices.east.memories.picnicPaid);
+ const completed=JSON.parse(JSON.stringify(run.save()));
+ run=open();run.load({...completed,side:baked.side});
+ assert(!run.state.side);assert(!ask());assert.equal(w.coins,18);
+ assert.notEqual(run.visit('east').text,voices.east.memories.picnicPaid);
+ run.load({...saved,side:{id:'gone',key:'picnic.pick'}});assert(!run.state.side);
+ assert(!C.islandTale({lesson:3},{},owned).invitation('host'));
+ assert(!C.islandTale({lesson:4},{},owned,picnic).invitation('host'));
+}
+console.log('Saved side quest, competing favours, overnight tracking and delayed memory passed');
+
+// A second definition exercises registration without adding a game-specific branch.
+{
+ const registry=vm.runInContext('islandSideQuests',C);
+ const q={id:'echo',done:'echoDone',steps:[
+   {key:'echo.ask',id:'speak',actor:'east',lines:['Hör du havet?']},
+   {key:'echo.find',id:'work',source:'inventory',kind:'shell',count:1,target:'east',tip:'Hitta en snäcka.'},
+   {key:'echo.give',id:'speak',actor:'east',take:{shell:1},lines:['Nu hör jag!']}
+ ],rules:[{id:'echoDone',on:'complete:echo.give',coins:2}]};
+ registry.push(q);
+ try{
+   const w={lesson:4,day:5,coins:0},bag={shell:1},run=C.islandTale(w,bag,new Set());
+   assert(run.accept(run.invitation('east')));
+   assert(!run.invitation('host'));assert.equal(run.stage().key,'echo.give');
+   assert(run.advance());assert.equal(w.coins,2);assert.equal(bag.shell,0);
+   assert(!run.invitation('east'));assert(run.invitation('host'));
+   q.steps[2].take.shell=2;assert.throws(()=>C.islandTale(w,bag,new Set()),/Invalid side step/);
+ }finally{registry.pop()}
+}

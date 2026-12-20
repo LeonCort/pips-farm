@@ -43,7 +43,7 @@ function islandVisit(state,wallet,actor,homeless,context={},voices=islandVoices)
   // The actual reward receipt is the source of truth, including on reload.
   for(const [id,line] of Object.entries(voice.memories)){
     // Practice has no dawn. Its encore is a reaction to the song just sung.
-    const later=id==='picnicPaid'||day>(state.earnedDay?.[id]??(id==='supper'?1:3));
+    const later=context.encore&&id==='picnicPaid'||day>(state.earnedDay?.[id]??(id==='supper'?1:3));
     if(later&&state.receipts.includes(id)&&!heard.includes(id)){
       heard.push(id);
       return pick(id,line,'grateful','close');
@@ -102,6 +102,8 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
   }
   const invitation=tale.gathering(who,season);
   if(invitation)return invitation;
+  const side=tale.invitation(who);
+  if(side)return side;
   // Indoor visits have no claim buttons. Keep delivery outside.
   if(job.id==='favour'&&job.giver===who&&!islandOldVoices&&islandDeliveryLines[job.kind]){
     const wish=tale.state.offers[tale.state.pin];

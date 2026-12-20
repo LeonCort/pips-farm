@@ -154,11 +154,12 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const next=()=>{
       if(dialog.writer.finish())return;
       close();
-      if(!story&&!job.gathering)return;
+      if(!story&&!job.gathering&&!job.sideInvite)return;
+      const coins=wallet.coins;
       complete(job);
       if(job.reward&&owned.has(job.reward))
         note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!',job.reward);
-      else if(job.pay)visit.reward=morningReceipt('coin');
+      else if(job.pay||wallet.coins>coins)visit.reward=morningReceipt('coin');
     };
     const card=button(rack,'',next);
     dialog.writer=morningCard(card,dayCard(job),icon,pack.names);
