@@ -62,3 +62,15 @@ Choose Skapa in the simulator or open [the editor](../tools/dialogue/editor.html
 - Händelse uses the mayor's seasonal invitation and one friend's later memory. The five stages preview the invitation, reminder, early pickup, finish and memory. In practice, the mayor looks at the find and returns it. The preview can simulate tomorrow without sleeping.
 
 Provspela på ön opens a snapshot in a new tab using practice=1 and quest=draft. The URL fragment contains the whole story. Treat the link like an exported file. Reopen after edits. Practice does not write the game journal. Publishing to the main story remains a separate reviewed code change. To replay a browser test draft run tests/story-editor.js first, then tests/quest-picnic.js --draft and tests/gathering.js --draft.
+
+### Phase 7C · Textkontroll
+
+Open Textkontroll above the timeline and choose a finding to jump to its field. Fix errors before saving, exporting or playing. Skrivtips are optional. The editor compares repeated wording across a draft, checks simple Swedish quantities and rewards, and flags a few possible voice slips. It can miss paraphrases or flag intentional echoes. Read the exchange aloud against [the voice guide](NARRATIVE.md) and decide what belongs.
+
+Only the open editor draft runs these checks. A disposable islandTale rehearses progression, including each unfinished inventory count, handoff and payout, or an invitation through the later memory. This checks story logic. Play the practice link to check movement, item placement and pacing. Run node tests/story-checks.js for the editor regression cases.
+
+### Phase 7D · Collection replies
+
+In Samla fynd keep a default line for each resident. Open Inget hittat än, En bit på väg or Ett kvar and fill only the voices you want to change. Focus a reachable variation to preview it. Use {kvar} once per line. Blank fields inherit the resident’s default. Leave room for smaller goals. A single item goes straight from start to handoff, and two items skip partial. Unreachable lines survive goal changes.
+
+The optional phases object maps start, partial and last to resident keys. The live bag determines which reply plays. The editor exports version 2 when variations exist so older editors reject the file safely. Removing all variations restores version 1. Run node tests/story-phases.js with the other editor checks.
