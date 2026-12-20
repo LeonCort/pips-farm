@@ -199,6 +199,11 @@ Use `&practice=1&fitting=1` for the save-free mirror rehearsal and
 `&fittingMotion=previous` for the old bounce. Run `node tests/mirror-acting.js`
 to check poses and interruptions. Repeat with `node tests/mirror-acting.js calm reduce` for reduced motion.
 
+For the [portable pole and ladder rehearsal](docs/PORTABLE-TRAVEL.md), add `&practice=1&travel=1`
+to the First Morning days route. Run `node tests/travel.js review` after a local build and
+`node tests/island-coverage.js ultra brook full mill opening landing days travel` after a root build.
+Keep the ordinary landing checks too. Those verify the far bank stays closed.
+
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 
 Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the
