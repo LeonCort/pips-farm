@@ -61,7 +61,10 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       await page.evaluate(()=>{window.liveRAF=requestAnimationFrame;window.requestAnimationFrame=cb=>{if(cb.name==="frameLab")window.resume=cb;else return window.liveRAF(cb)};});
       await page.waitForTimeout(300);
       await page.evaluate(()=>{const y=__farmTest.terrain.yard;y.hold(true);y.hold(false);});
-      for(const [name,u] of [['plant',.21],['high',.5],['release',.78],['end',1]]){
+      const climbing=prefix==='cliff'||prefix==='down';
+      const phases=climbing?[['high',.35],['step',.68],['turn',.755],['grip',.845],['lift',.925],['end',1]]:
+        [['plant',.21],['high',.5],['spring',.625],['release',.78],['settle',.94],['end',1]];
+      for(const [name,u] of phases){
         await page.evaluate(u=>{
           const l=__farmTest.terrain,b=l.yard.morning.busy;
           if(!b)throw Error('Missing action');
@@ -79,7 +82,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         assert.equal(await run('__farmTest.terrain.yard.morning.active'),key);
       }
     }
-    if(!baseline){
+    if(!baseline&&!process.env.TRAVEL_FRAMES){
       // Play a continuous out-and-back before sampling the individual poses.
       await act();await idle();
       assert(await run('!__farmTest.terrain.yard.morning.plan.startBank(pip.position.x,pip.position.z)'));

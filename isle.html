@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220133211">
+<meta name="app-ver" content="20261220140907">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -35102,16 +35102,21 @@ function morningTravel(scene,m,craft,gear,arm,place){
     for(const h of [.14,2.95,3.39])add(cyl(.064,.064,.24,10).translate(0,h,0),'#ef5533','cloth');
     for(const h of [.04,2.79,3.55])add(cyl(.069,.069,.073,10).translate(0,h,0),'#ffd15e','brass');
   });
-  const pickups=[];
+  // A full shaft is 3.6 units before scaling. Use the same length at rest,
+  // on the bank and in flight, with at most six percent give under load.
+  const poleScale=.84,pickups=[];
+
   for(const kind of ['ladder','pole']){
     const pole=kind==='pole',model=pole?shaft:ladder;
     const tool=gear[kind]=model.clone();
-    tool.visible=false;tool.scale.setScalar(pole?.67:.56);arm.g.add(tool);
+    if(pole){tool.children[0].rotation.x=Math.PI;tool.children[0].position.y=3.6;}
+    tool.visible=false;tool.scale.setScalar(pole?poleScale:.56);arm.g.add(tool);
     const pos=[plan.spawn[0]+(pole?1.39:.73),plan.spawn[1]-.12];
     const prop=place(tool.clone(),pos);prop.visible=true;prop.rotation.z=pole?-.24:.05;
     pickups.push({pickTravel:true,kind,pos,prop});
     scene.add(model);model.visible=false;
   }
+  shaft.name='Vault shaft';ladder.name='Climbing ladder';gear.pole.name='Carried vault shaft';
   // Bend a private copy only. Carried and awarded poles share the straight mesh.
   const mesh=shaft.children[0];mesh.geometry=mesh.geometry.clone();
   const attr=mesh.geometry.attributes.position,rest=attr.array.slice();
@@ -35129,10 +35134,12 @@ function morningTravel(scene,m,craft,gear,arm,place){
   // Wait for a deliberate aim. Pan only as far as needed, then pull back
   // if the phone is narrower than the distance between the two banks.
   const pan=new T.Vector3(),want=new T.Vector3(),projected=new T.Vector3();
-  let dwell=0;
+  let dwell=0,settle=0;
   function frame(dt,b){
     if(reduced)return;
     const crossing=b?.id==='crossing';
+    settle=crossing?.32:Math.max(0,settle-dt);
+    mark.scale.setScalar(1-smooth(0,.32,settle));
     dwell=mark.visible?dwell+dt:0;
     if(crossing){
       if(!b.pan)b.pan=pan.clone();
@@ -35163,8 +35170,48 @@ function morningTravel(scene,m,craft,gear,arm,place){
     return n;
   }
   const inverse=new T.Quaternion(),tip=new T.Vector3(),hand=new T.Vector3(),axis=new T.Vector3(),up=new T.Vector3(0,1,0);
-  function pose(b,u){
+  const centre=new T.Vector3(),half=new T.Vector3(),delta=new T.Vector3(),lower=new T.Vector3();
+  // Fit a short section of the shaft inside both arms' reach. Solve in
+  // rig coordinates, accounting for the different vertical bind scale.
+  function gripPair(lead,pivot,arc,weight,currentPhase,azimuth){
+    const other=lead.partner;
+    centre.addVectors(lead.g.position,other.g.position).multiplyScalar(.5);
+    centre.y+=.04+.095*arc;
+    centre.z+=.32;
+    pb.updateWorldMatrix(true,false);
+    pb.worldToLocal(lower.copy(pivot));
+    // Swing the water end forward around the wraps, keeping the same
+    // hand above the other on the shaft even as it returns to carry.
+    const angle=2.79*(1-smooth(0,.18,currentPhase)+smooth(.44,.83,currentPhase));
+    const swing=1-smooth(.11,.18,currentPhase)+smooth(.49,.61,currentPhase);
+    // Let the tip sweep over water before it arcs up onto the bank.
+    const sweep=azimuth*(smooth(.46,.56,currentPhase)-smooth(.61,.79,currentPhase));
+    lower.lerp(delta.set(Math.sin(sweep)*Math.sin(angle),-Math.cos(angle),Math.cos(sweep)*Math.sin(angle)).multiplyScalar(3).add(centre),swing);
+    for(let i=0;i<5;i++){
+      half.subVectors(centre,lower).normalize().multiplyScalar(.104);
+      for(let j=0;j<2;j++){
+        const l=j?other:lead;
+        delta.subVectors(centre,l.g.position).addScaledVector(half,l===lead?1:-1);
+        const length=delta.length();
+        if(length>.395)centre.addScaledVector(delta,.395/length-1);
+      }
+    }
+    hand.addVectors(centre,half);
+    lower.subVectors(centre,half);
+    if(weight<1){
+      hand.lerp(delta.set(-lead.s*.38,.86,.27),1-weight);
+      lower.lerp(delta.set(lead.s*.38,.69,.08),1-weight);
+    }
+    morningHands.reach(lead,hand);
+    morningHands.reach(other,lower);
+    lead.chain[2].updateWorldMatrix(true,false);
+    lead.chain[2].localToWorld(hand.set(-lead.s*.054,-.056,.003));
+  }
+  function pose(b,phase){
     const {n,start:s}=b,{dx,dz,d,h,cx,cz}=n,pole=n.kind==='pole',down=h<0;
+    // Reserve the last third for the turn and retrieval. The dog completes
+    // its bound before Pip steps back towards the edge.
+    const u=pole?phase:Math.min(1,phase/.68);
     const lead=dx<-.45?arm.partner:arm,side=lead===arm?1:-1;
     const r=PIP2.refs,live=r?.active&&arm.chain&&!morningPrevious;
     const t=smooth(.16,.86,u),arc=4*t*(1-t),plant=smooth(0,.19,u)-smooth(.77,1,u);
@@ -35172,35 +35219,39 @@ function morningTravel(scene,m,craft,gear,arm,place){
     const hip=.64-.15*dip;
     pip.rotation.y=n.yaw+(!pole&&down?Math.PI:0);
     if(pole){
-      p.set(s.x+dx*d*t,s.y+h*t+(reduced?0:1.55*arc),s.z+dz*d*t);
+      p.set(s.x+dx*d*t,s.y+h*t+(reduced?0:arc*(1.17+.28*smooth(.39,.61,u))),s.z+dz*d*t);
+      const offset=Math.min(.48,n.mid*.17);
+      const px=cx-dx*offset-side*.88*dz,pz=cz-dz*offset+side*.88*dx;
+      tip.set(px,n.surface-.06,pz);
+      const together=smooth(0,.14,u)-smooth(.855,.985,u);
+      pip.rotation.y-=side*(.14+.94*Math.abs(dz))*(smooth(0,.14,u)-smooth(.57,.84,u));
       if(live){
-        strideBody(r,hip,.36*dip-.24*arc,.29*arc,.1*arc,0,-.17*arc,.12);
+        strideBody(r,hip,.34*dip-.25*arc,0,.06*arc,0,-.17*arc,.16*side);
         for(const l of limbs)if(!l.arm)strideLeg(l,hip,l.s*(.04+.21*arc),.18*arc,.37*arc);
-        morningHands.reach(lead,hand.set(-.44*side,1.01+.19*arc,.27));
-        // The free mitten counterbalances the outside grip.
-        morningHands.reach(lead.partner,hand.set(side*(.49+.12*arc),.91+.08*arc,.18-.35*t));
-        lead.chain[2].updateWorldMatrix(true,false);
-        lead.chain[2].localToWorld(hand.set(-lead.s*.054,-.056,.003));
+        gripPair(lead,tip,arc,together,u,-side*(1.34-1.49*Math.abs(dz)));
       }else hand.set(p.x-.5*dz,p.y+1,p.z+.5*dx);
-      tip.set(cx-side*.94*dz,n.surface-.09,cz+side*.94*dx);
-      // Sweep the ferrule forward into the water, then trail it behind
-      // the landing. The submerged end stays fixed throughout the swing.
-      const release=smooth(.56,.8,u),loaded=smooth(.015,.18,u)*(1-release);
-      const turn=u<.5?1:-1;
-      tip.lerp(axis.set(hand.x+turn*dx*.44,hand.y-.56,hand.z+turn*dz*.44),1-loaded);
+      // Spring free as the shaft straightens. Once airborne the line
+      // between the two mittens guides the tip all the way to touchdown.
+      const loaded=smooth(.11,.18,u)*(1-smooth(.46,.55,u));
       axis.subVectors(hand,tip);
-      shaft.visible=u<1;shaft.position.copy(tip);const grip=.87+2.31*loaded;
-      shaft.scale.y=axis.length()/grip;
-      shaft.quaternion.setFromUnitVectors(up,axis.normalize());
-      axis.set(dx,0,dz).applyQuaternion(inverse.copy(shaft.quaternion).invert());
+      shaft.visible=u<1;
+      shaft.scale.y=poleScale+loaded*clamp(axis.length()/3.37-poleScale,0,poleScale*.06);
+      const grip=3.37-.64*(1-together);
+      if(live){
+        pb.localToWorld(lower.subVectors(centre,half));
+        axis.subVectors(hand,lower).normalize().lerp(delta.set(-dx*.34,-.94,-dz*.34),1-together*together*together);
+      }
+      shaft.position.copy(hand).addScaledVector(axis.normalize(),-grip*shaft.scale.y);
+      shaft.quaternion.setFromUnitVectors(up,axis);
+      axis.set(dx-.68*side*dz,0,dz+.68*side*dx).normalize().applyQuaternion(inverse.copy(shaft.quaternion).invert());
       for(let i=0;i<attr.count;i++){
-        const y=rest[i*3+1],bend=.34*arc*loaded*Math.sin(Math.PI*y/grip);
+        const y=rest[i*3+1],bend=.31*smooth(.16,.44,u)*(1-smooth(.5,.62,u))*Math.sin(Math.PI*Math.min(1,y/(grip-.26)));
         attr.setXYZ(i,rest[i*3]+bend*axis.x,y,rest[i*3+2]+bend*axis.z);
       }
       attr.needsUpdate=true;
       const k=smooth(.15,.7,u);
       splash.visible=k>0&&k<1;splash.scale.setScalar(.38+1.54*k);
-      splash.position.set(cx-side*.94*dz,n.surface+.115,cz+side*.94*dx);
+      splash.position.set(px,n.surface+.115,pz);
       splash.material.opacity=Math.sqrt(1-k);
       spray.visible=splash.visible&&!reduced;
       spray.position.copy(splash.position);
@@ -35219,16 +35270,47 @@ function morningTravel(scene,m,craft,gear,arm,place){
       const along=(n.mid-sign*(.94-.49*level))*approach;
       const dist=along+(d-along)*exit;
       p.set(s.x+dx*dist,base+1.5*level,s.z+dz*dist);
-      ladder.visible=u<1;ladder.position.set(cx-sign*dx*.61,base,cz-sign*dz*.61);
-      ladder.rotation.set(.31,n.yaw+(down?Math.PI:0),0,'YXZ');
-      ladder.scale.setScalar(.01+.99*(smooth(0,.17,u)-smooth(.84,1,u)));
+      const turn=smooth(.68,.81,phase),reach=smooth(.76,.85,phase)-smooth(.855,.965,phase);
+      const lift=smooth(.855,.985,phase);
+      // Step off facing away on either bank, then turn to face the rail.
+      // Coming down, turn out only after both boots clear the last rung.
+      pip.rotation.y=n.yaw+Math.PI*(turn+(down?1-smooth(.53,.68,phase):0));
+      const lean=down?.36:.86,stoop=hip-(down?.09:.24)*reach;
       if(live){
         const beat=reduced?0:Math.sin(level*5*Math.PI)*plant;
-        strideBody(r,hip,.14*plant,.12*beat,.075*beat,0,-.18*plant,0);
+        strideBody(r,stoop,.14*plant+lean*reach,.12*beat,.075*beat,0,
+          -.18*plant+.32*reach,.32*Math.sin(Math.PI*turn));
         for(const l of limbs){
-          if(l.arm)morningHands.reach(l,hand.set(-l.s*.32,1.09+.18*beat*l.s,.29));
-          else strideLeg(l,hip,.14*plant,.12*plant-.11*l.s*beat,0);
+          if(l.arm){
+            const hold=plant+reach;
+            morningHands.reach(l,hand.set(-l.s*.32,.66+.43*hold+.18*beat*l.s-.39*reach,
+              .07+.22*plant+.51*reach));
+          }else strideLeg(l,stoop,.14*plant,.12*plant-.11*l.s*beat,0);
         }
+      }
+      ladder.visible=phase<1;
+      ladder.rotation.set(.31,n.yaw+(down?Math.PI:0),0,'YXZ');
+      ladder.scale.setScalar((.01+.99*smooth(0,.17,u))*(1-.44*lift));
+      ladder.position.set(cx-sign*dx*.61,base,cz-sign*dz*.61);
+      if(phase>.76){
+        // Pivot around the rung within reach, so collecting from above
+        // pulls the ladder up over the lip instead of through the cliff.
+        const rung=down?.83:1.79;
+        tip.set(0,rung,0).applyQuaternion(ladder.quaternion).add(ladder.position);
+        if(live){
+          arm.chain[2].updateWorldMatrix(true,false);
+          arm.chain[2].localToWorld(hand.set(-arm.s*.054,-.056,.003));
+        }else hand.set(p.x+.32*dz,p.y+.72,p.z-.32*dx);
+        if(live){
+          const other=arm.partner.chain[2];
+          other.updateWorldMatrix(true,false);
+          other.localToWorld(lower.set(arm.s*.054,-.056,.003));
+          hand.lerp(lower,.5*(1-smooth(.855,.92,phase)));
+        }
+        tip.lerp(hand,smooth(.805,.86,phase));
+        ladder.rotation.set(-.31*sign+(.18+.31*sign)*lift,n.yaw+Math.PI-1.42*smooth(.855,.929,phase),0,'YXZ');
+        ladder.position.copy(tip).sub(axis.set(0,(rung+(.83-rung)*lift)*ladder.scale.y,0).applyQuaternion(ladder.quaternion));
+        if(!b.packed&&phase>=.855){b.packed=true;brookSound('basket');}
       }
     }
     if(!b.hit&&u>=.18){brookSound(pole?'water':'basket');b.hit=true;}
@@ -35255,7 +35337,16 @@ function morningTravel(scene,m,craft,gear,arm,place){
     dog.g.rotation.y=n.yaw;
     if(u===1)p.set(n.pos[0],at(...n.pos),n.pos[1]);
   }
-  return {aim,pose,frame};
+  // The mitten is inside a non-uniformly scaled rig. Measure the actual
+  // world shaft axis, then scale about the grip so the palm stays put.
+  function carryPole(tool){
+    tool.updateWorldMatrix(true,false);
+    const length=axis.setFromMatrixColumn(tool.matrixWorld,1).length();
+    const scale=tool.scale.y*poleScale/length;
+    tool.position.add(axis.set(0,.87*(tool.scale.y-scale),0).applyQuaternion(tool.quaternion));
+    tool.scale.y=scale;
+  }
+  return {aim,pose,frame,carryPole};
 }
 
 // Apply after normal gait has sampled the route so its planted stance
@@ -35585,7 +35676,7 @@ function morningGame(scene,m,blocks,control,bar){
     arm.bend(upper,lower,lower+.12);
     if(!tool||reach>.94)return;
     const stick=key==='pole',can=key==='can';
-    const pitch=can?0:key==='ladder'?.79:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
+    const pitch=can?0:key==='ladder'?.18:stick?.35:(key==='rod'||key==='net')?.62+bob:-2.15+bob;
     // Transfer the normal carry angle into the moving wrist's frame.
     // The watering can hangs freely from its loop and keeps its own swing.
     const follow=swapTime>0&&!can;
@@ -35593,8 +35684,9 @@ function morningGame(scene,m,blocks,control,bar){
       carryFrame.setFromEuler(carryAngles.set(sway,0,carryRoll,'XYZ')).invert();
       carryFrame.premultiply(wristDelta.setFromEuler(carryAngles.set(wristTurn,0,0)));
     }
-    strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,-.26-.34*swing,0,
-      stick?-.87:key==='ladder'||can?0:.36,follow?carryFrame:null);
+    strideGrip(arm,tool,upper,lower,lower+.12,can?.18*lift-.76*swing:pitch,key==='ladder'?-1.42:-.26-.34*swing,0,
+      stick?-.87:key==='ladder'?-.83:can?0:.36,follow?carryFrame:null);
+    if(stick&&travel)travel.carryPole(tool);
     if(swing)tool.rotateZ(-.78*swing*(1-smooth(.66,.75,u)));
   }
   let active=null;
@@ -36122,7 +36214,7 @@ function morningGame(scene,m,blocks,control,bar){
       busy={id:'receive',item:n.kind,yaw:pip.rotation.y,time:0,duration:reduced?.2:1.04,pickTravel:true};return;
     }
     if(n.crossing){
-      busy={id:'crossing',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:reduced?.38:n.kind==='pole'?1.46:1.96};return;
+      busy={id:'crossing',n,start:p.clone(),pup:dog.g.position.clone(),time:0,duration:reduced?.38:n.kind==='pole'?1.46:2.86};return;
     }
     const required=n.tool?n.tool:n.kind==='blade'?'blade':n.kind==='vault'?'pole':n.kind==='axe'||n.bed?n.kind:null;
     if(required&&active!==required){openPack(required);return;}

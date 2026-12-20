@@ -190,11 +190,53 @@ if(plan.travel){
  const check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  const use=()=>{
    y.hold(true);y.hold(false);assert(y.morning.busy);
-   for(let i=0;i<60&&y.morning.busy;i++){lab.tick(.05);if(i===12)check();}
+   const action=y.morning.busy;
+   let previousGrip;
+   const tool=name=>lab.scene.children.find(g=>g.visible&&g.name===name);
+   const step=action.n?.kind==='pole'?.01:.05;
+   for(let i=0;i<Math.ceil(action.duration/step)+1&&y.morning.busy;i++){
+     lab.tick(step);if(i===12)check();
+     if(!y.morning.busy||action.id!=='crossing')continue;
+     const u=action.time/action.duration;
+     if(action.n.kind==='pole'){
+       const shaft=tool('Vault shaft');
+       assert(shaft&&shaft.scale.y>=.84&&shaft.scale.y<=.84*1.061,'pole stretched at '+u);
+       if(u>=.18&&u<.855){
+         shaft.updateWorldMatrix(true,false);
+         const heights=[];
+         for(const l of limbs)if(l.arm){
+           l.chain[2].updateWorldMatrix(true,false);
+           const hand=shaft.worldToLocal(l.chain[2].localToWorld(new T.Vector3(-l.s*.054,-.056,.003)));
+           assert(Math.hypot(hand.x,hand.z)<.075&&hand.y>0&&hand.y<3.6,'missed grip '+[u,hand.x,hand.y,hand.z]);
+           heights.push(hand.y);
+         }
+         for(const [i,grip] of heights.entries()){
+           assert(grip>3&&(!previousGrip||Math.abs(grip-previousGrip[i])<.05),'sliding grip '+[u,grip]);
+         }
+         previousGrip=heights;
+         if(u>.3&&u<.44)assert(Math.abs(shaft.position.y-action.n.surface)<.1,'missed the water');
+         assert(Math.abs(heights[0]-heights[1])>.12,'mittens overlap');
+       }
+       const tip=shaft.position;
+       if(u>.46&&m.bank(tip.x,tip.z)>0)
+         assert(tip.y>m.field.at(tip.x,tip.z)+.35,'second plant on the bank '+u);
+       if(u>.68)assert(shaft.position.y>action.n.surface+.1,'tip stuck at landing');
+     }else{
+       const ladder=tool('Climbing ladder');
+       assert(ladder,'ladder lost before pickup');
+       if(u>.68&&u<.85)assert(Math.abs(ladder.scale.y-1)<.001,'packed before reaching');
+       if(u>.82)assert(Math.cos(pip.rotation.y-action.n.yaw)<-.98,'Pip must face the ladder');
+       if(u>.96)assert(action.packed&&ladder.scale.y<.65,'ladder not retrieved');
+     }
+   }
    assert(!y.morning.busy);
  };
  check();use();use();
  assert.equal(y.morning.active,'pole');
+ lab.tick(.05);
+ const carried=pip.getObjectByName('Carried vault shaft');
+ carried.updateWorldMatrix(true,false);
+ assert(Math.abs(new T.Vector3().setFromMatrixColumn(carried.matrixWorld,1).length()-.84)<.001);
  assert(!y.checkpoint);
  const probe=(key,x,z,a)=>morningCrossing(m,new T.Vector3(x,m.field.at(x,z),z),a,key);
  // Sweep approaches along the winding bank and lower terrace, including
@@ -232,6 +274,9 @@ if(plan.travel){
  }
  use();assert(!plan.startBank(p.x,p.z));
  pip.rotation.y=0;use();assert(plan.startBank(p.x,p.z));
+ // A leftward vault changes the leading arm and exposes the grip in profile.
+ p.set(-20.9,m.field.at(-20.9,6),6);pip.rotation.y=-Math.PI/2;lab.goal.copy(p);
+ use();assert(p.x<-26);
  y.morning.pack.slots[y.morning.pack.tools.indexOf('ladder')].onclick();
  p.set(-13,.57,-11.8);pip.rotation.y=Math.PI;lab.goal.copy(p);
  use();assert(Math.abs(p.y-2.07)<.01);
