@@ -266,25 +266,30 @@ function* basicsFillJob(A, fresh) {
     for (let t = 0; t < 90 && have < min; t++) { const sd = base + c++, x = A.cx + (hash(sd, 1) - 0.5) * 9.8, z = A.cz + (hash(sd, 2) - 0.5) * 9.8;
       if (t % 15 === 14) yield;
       if (!areaClear(x, z) || drawSdf(x, z) > -0.9 || inA.some((n) => Math.hypot(n.x - x, n.z - z) < 1.8)) continue;
-      const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } inA.push(nd); have++; yield; } }
+      const nd = makeNode(k, x, z, sd); nd.src = 'fill'; if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); } inA.push(nd); have++; yield; } }
+}
+/* the biome's random fill on a loose grid (src 'fill': the map editor may take these away and grow them again) */
+function* areaGridJob(A, fresh) {
+  const SP = 2.05, base = AREAS.indexOf(A) * 997; let c = 0, made = 0;
+  for (let gx = A.cx - 5.2; gx <= A.cx + 5.3; gx += SP) for (let gz = A.cz - 5.2; gz <= A.cz + 5.3; gz += SP) {
+    const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
+    if (Math.abs(x - A.cx) > 5.0 || Math.abs(z - A.cz) > 5.0 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9) || placeNear(A, x, z)) continue;
+    const n = Math.sin(x * 0.45 + base * 0.13) + Math.cos(z * 0.41 - base * 0.07), k = LAYOUT[A.biome](x, z, hash(sd, 3), n); if (!k) continue;
+    const nd = makeNode(k, x, z, sd); nd.src = 'fill'; if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); }
+    if (++made % 3 === 0) yield;
+  }
 }
 function areaFill(A, fresh) { jobRun(areaFillJob(A, fresh)); }
 /* the same as a job (jobs.js): it stops for a frame every few things, so a new area fills in over several frames instead of one long one */
 function* areaFillJob(A, fresh) {
   if (SHOW && SHOW_YARD[A.id]) return; /* the asset yard keeps these two areas as an empty lawn */
   if (A.secret) { if (SECRET_FILL[A.id]) SECRET_FILL[A.id](A, fresh); return; } /* a hidden world is laid by hand, piece by piece (secret.js) */
-  if (A.start) { START_NODES.forEach(([k, x, z], q) => makeNode(k, x, z, 50 + q)); yield* areaDecorJob(A); return; }
-  const SP = 2.05, base = AREAS.indexOf(A) * 997; let c = 0, made = 0;
-  for (let gx = A.cx - 5.2; gx <= A.cx + 5.3; gx += SP) for (let gz = A.cz - 5.2; gz <= A.cz + 5.3; gz += SP) {
-    const sd = base + c++, x = gx + (hash(sd, 1) - 0.5) * SP * 0.75, z = gz + (hash(sd, 2) - 0.5) * SP * 0.75;
-    if (Math.abs(x - A.cx) > 5.0 || Math.abs(z - A.cz) > 5.0 || !areaClear(x, z) || (A.holes && drawSdf(x, z) > -0.9)) continue;
-    const n = Math.sin(x * 0.45 + base * 0.13) + Math.cos(z * 0.41 - base * 0.07), k = LAYOUT[A.biome](x, z, hash(sd, 3), n); if (!k) continue;
-    const nd = makeNode(k, x, z, sd); if (fresh) { nd.pop = 0.001; nd.g.scale.setScalar(0.01); }
-    if (++made % 3 === 0) yield;
-  }
+  if (A.start) { if (!placeFill(A, fresh)) START_NODES.forEach(([k, x, z], q) => { makeNode(k, x, z, 50 + q).src = 'fill'; }); yield* areaDecorJob(A); return; } /* Leon's stamps replace the start list (place.js) */
+  const P = placeFill(A, fresh); /* Leon's stamps (place.js): 'hand' areas grow only those */
+  if (!P || P.mode !== 'hand') yield* areaGridJob(A, fresh);
   yield;
   for (const f of [findFill, tallFill, mesaFill, gardenFill, iceFill, marshFill, coralFill, emberFill]) { f(A, fresh); yield; }
-  yield* basicsFillJob(A, fresh);
+  if (!P || P.mode !== 'hand') yield* basicsFillJob(A, fresh);
   if (A.chest && !state.isle.chests[A.id]) { const c = chestAt(A); makeChest(c[0], c[1], A.chest, A.id); }
   if (A.ruin) makeRuin(A, fresh);
   if (A.stairs) stairsBuild(A, fresh);
