@@ -183,7 +183,7 @@ function brookInterface({rules,trade,bar,target,walk,at,action,sleep,control,hol
   function inventory(){
     const {carry,stored}=campInventory(s);
     deposit.innerHTML=nearStore()?pic('packBtn')+' → '+pic('crate')+' Lägg allt i förrådet':dogLabel+' Skicka hem med hunden';
-    shelves.innerHTML='<h2>'+pic('packBtn')+' Ryggsäck</h2>'+shelf('Med Pip · '+load()+' / '+limit(),carry)+
+    shelves.innerHTML='<h2>'+pic('packBtn')+' Ryggsäck</h2>'+shelf('Med '+morningName+' · '+load()+' / '+limit(),carry)+
       (s.storage?shelf('I förrådet',stored):'<p>Bygg förrådet efter lägerelden.</p>')+
       '<p>'+(s.storage?'Byggen använder material från båda platserna.':'')+'</p>';
     deposit.hidden=!s.storage||!load();

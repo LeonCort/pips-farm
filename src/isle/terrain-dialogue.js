@@ -5,7 +5,7 @@ function morningDialogue(job,landing,bag){
   const friends={west:'Kaninen',east:'Ankan'};
   if(job.id==='hello')return {
     speaker:landing?mayor:'Stickaren',item:'tent',count:1,
-    lines:landing?['Vi är framme, Pip! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
+    lines:landing?['Vi är framme, '+morningName+'! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
       ['Här är ditt tält!','Följ stigen till lägret.']
   };
   if(job.id==='help')return {
@@ -16,7 +16,7 @@ function morningDialogue(job,landing,bag){
   };
   if(job.id==='report')return job.reward?{
     speaker:mayor,item:job.reward,count:1,
-    lines:['Här får du en machete, Pip!','Skär ner det höga gräset så hittar du grenar och stenar.'],
+    lines:['Här får du en machete, '+morningName+'!','Skär ner det höga gräset så hittar du grenar och stenar.'],
     hint:'Prata med kaninen i väster.',friend:'🐰'
   }:{
     speaker:mayor,item:'tent',count:1,
@@ -25,7 +25,7 @@ function morningDialogue(job,landing,bag){
   };
   const [item,count]=Object.entries(job.cost)[0];
   const done=bag[item]>=count;
-  return {speaker:job.id==='trade'?'Snickaren':'Pip',item,count,progress:Math.min(bag[item],count),
+  return {speaker:job.id==='trade'?'Snickaren':morningName,item,count,progress:Math.min(bag[item],count),
     reward:job.reward,lines:job.id==='trade'?
       (done?['Tack för grenarna!','Här får du en yxa.']:['Samla '+count+' grenar åt mig.','Då får du en yxa.']):
       ['Jag behöver '+count+' stenar.','Sedan kan jag tända elden.']};
@@ -94,8 +94,16 @@ function morningCamera(p,grass,film){
       // Look over long grass during a conversation without mowing it or exposing pickups.
       const lift=grass?smooth(.18,.75,Math.max(grass(p.x,p.z),grass(...pos),grass(p.x+dx/2,p.z+dz/2))):0;
       const greeting=film&&talk.job.actor==='host'&&talk.job.joke==='wobble';
+      const mode=talk.solo?'casual':islandDirect(talk.job)?.mode;
       const limit=greeting?1.52:1.23;
-      shot={talk,lift,greeting,side,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle-(greeting?.12*side:0),-limit,limit),span:Math.hypot(dx,dz)};
+      shot={talk,lift,greeting,side,mode,x:p.x+dx/2,z:p.z+dz/2,angle:clamp(angle-(greeting?.12*side:0),-limit,limit),span:Math.hypot(dx,dz)};
+      if(talk.group){
+        const [bx,bz]=talk.group;
+        shot.x=(pos[0]+bx+p.x)/3;shot.z=(pos[1]+bz+p.z)/3;
+        // Look across the hearth so the near listener leaves a gap for the flame.
+        shot.angle=(p.x<shot.x?-1:1)*.44;shot.lift=.61;
+        shot.span=Math.max(pos[0],bx,p.x)-Math.min(pos[0],bx,p.x);
+      }
     }
     blend=reduced?+!!pos:clamp(blend+(pos?dt/.58:-dt/.38),0,1);
     if(!blend){shot=null;return;}
@@ -105,7 +113,7 @@ function morningCamera(p,grass,film){
       pip.rotation.y=Math.atan2(pos[0]-p.x,pos[1]-p.z)+shot.side*.48*t;
     }
     const half=Math.tan(cam.fov*Math.PI/360);
-    const distance=Math.max(shot.greeting?3.05:shot.talk.job.scene?2.75:2.15,(span+(shot.greeting?2.26:1.18))/aspect)/(2*half);
+    const distance=Math.max(shot.greeting?3.05:shot.mode==='group'?4.45:shot.mode==='close'?2.48:shot.mode==='casual'?3.18:shot.talk.job.scene?2.75:2.15,(span+(shot.mode==='group'?1.5:shot.greeting?2.26:1.18))/aspect)/(2*half);
     const radius=Math.hypot(cam.position.x-x,cam.position.z-z);
     const yaw=Math.atan2(cam.position.x-x,cam.position.z-z);
     const r=radius+(distance-radius)*t,a=yaw+(angle-yaw)*t;

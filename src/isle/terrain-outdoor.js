@@ -93,14 +93,17 @@ const outdoorPlain=text=>text.replace(/\s*\[[a-z]+\]/g,'');
 // false once everything is read.
 function storyCard(button,card,art){
   const {actor,scene,joke,pay,claim}=card.picture,lines=card.lines;
+  let speaker=actor,age=0;
   let page=0,letters=[],elapsed=0,index=0,beat=0;
   button.dataset.voice=actor;
-  const ink=text=>text.split(/(\b(?:Pip|Rut|Tage)\b)/g).map((part,i)=>{
+  // The creator accepts letters, marks, spaces, apostrophes and hyphens only.
+  const speakers=new RegExp('((?:'+morningName+'|Rut|Tage)(?![\\p{L}\\p{M}]))','gu');
+  const ink=text=>text.split(speakers).map((part,i,all)=>{
     const run=Array.from(part,c=>'<i>'+c+'</i>').join('');
-    return i%2?'<strong>'+run+'</strong>':run;
+    return i%2&&!/[\p{L}\p{M}]$/u.test(all[i-1])?'<strong>'+run+'</strong>':run;
   }).join('');
   function paint(dt){
-    elapsed+=dt;
+    age+=dt;elapsed+=dt;
     while(index<letters.length&&elapsed>=0){
       const letter=letters[index++];
       letter.style.visibility='visible';
@@ -111,10 +114,15 @@ function storyCard(button,card,art){
     button.classList.toggle('writing',index<letters.length);
   }
   function show(){
+    age=0;
+    speaker=card.direction?.speakers?.[page]||actor;
+    button.dataset.voice=speaker;
+    const name=card.direction?.speakers?islandVoices[speaker].name:card.speaker;
     const last=page===lines.length-1,text=lines[page];
+    const gag=card.direction?.speakers&&speaker==='east'&&text.includes('[fork]')?'fork':!page&&joke;
     const extra=pay?[...(scene.length?['>']:[]),'+'+pay+' coin']:[];
     button.className='dialogue story'+(last&&lines.length>1?' ask':'');
-    button.setAttribute('aria-label',card.speaker+'. '+outdoorPlain(text)+(last&&pay?' '+pay+' mynt.':'')+(last&&claim?' '+claim+'.':' Fortsätt.'));
+    button.setAttribute('aria-label',name+'. '+outdoorPlain(text)+(last&&pay&&!text.includes('mynt')?' '+pay+' mynt.':'')+(last&&claim?' '+claim+'.':' Fortsätt.'));
     // Split keeps the token names at the odd places.
     // Keep the spoken Swedish intact while pairing place names with the
     // same pictures that open them in the workshop.
@@ -128,8 +136,13 @@ function storyCard(button,card,art){
         return '<span style="white-space:nowrap"><i class="token">'+picture+'</i> '+ink(first)+'</span>'+ink(part.slice(first.length));
       }).join('');
     }
-    const html=text.split(/\[([a-z]+)\]/).map((part,i)=>i%2?'<i class="token">'+(art(part)||'')+'</i>':illustrated(part)).join('');
-    button.innerHTML='<span class="speaker">'+card.speaker+'</span><span class="storyRow"><span class="face'+(joke&&!page?' joke-'+joke:'')+'">'+(art(actor)||'')+'</span>'+
+    // Keep trailing punctuation with its picture at narrow line breaks.
+    const html=text.split(/(\[[a-z]+\][.!?,…]?)/).map((part,i)=>{
+      if(!(i%2))return illustrated(part);
+      const end=part.indexOf(']');
+      return '<span style="white-space:nowrap"><i class="token">'+(art(part.slice(1,end))||'')+'</i>'+ink(part.slice(end+1))+'</span>';
+    }).join('');
+    button.innerHTML='<span class="speaker">'+name+'</span><span class="storyRow"><span class="face'+(gag&&!reduced?' joke-'+gag:'')+'">'+(art(speaker)||'')+'</span>'+
       '<span class="line">'+html+'</span></span><span class="storyEnd"><span class="storyPictures">'+(last?outdoorScene([...scene,...extra],art):'')+'</span>'+
       '<span class="tick'+(last&&claim?' deal':'')+'">'+(last&&claim?claim:'')+(last?outdoorTick:outdoorGo)+'</span></span>';
     letters=button.querySelectorAll('i');elapsed=index=0;
@@ -138,7 +151,7 @@ function storyCard(button,card,art){
   button.style.left=button.style.top='';
   button.setAttribute('lang','sv');
   show();
-  return {paint,get reply(){return page===lines.length-1&&index===letters.length&&claim;},get beat(){return beat;},get speaking(){return index<letters.length&&elapsed>-.07;},finish(){
+  return {paint,get page(){return page;},get actor(){return speaker;},get mood(){return card.direction?.moods?.[page];},get age(){return age;},get reply(){return page===lines.length-1&&index===letters.length&&claim;},get beat(){return beat;},get speaking(){return index<letters.length&&elapsed>-.07;},finish(){
     if(index<letters.length){paint(Infinity);return true;}
     if(page<lines.length-1){page++;show();return true;}
     return false;

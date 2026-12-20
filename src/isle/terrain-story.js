@@ -36,19 +36,19 @@ const islandReplies={
   picnic:{any:{
     host:p=>'Plocka '+islandStoryAmount(p)+' för Ruts paj!',
     west:p=>'Jag har mjöl och smör. Jag saknar '+islandStoryAmount(p)+'!',
-    east:p=>'Kvack! Rut behöver '+islandStoryAmount(p)+' för sin paj.'
+    east:p=>'Jag sjunger medan du plockar! Rut behöver '+islandStoryAmount(p)+(p.have?' till.':'.')
   }},
   supperApples:{
     start:{
       host:p=>'Vi behöver '+islandStoryAmount(p)+' för middagen. Skaka ett äppelträd!',
-      west:p=>'Jag räknar på öronen! Skaka ett äppelträd och plocka '+islandStoryAmount(p)+'!',
-      east:p=>'Kvack! Skaka ett äppelträd och plocka '+islandStoryAmount(p)+'!'
+      west:p=>'Jag räknar! Skaka ett äppelträd och plocka '+islandStoryAmount(p)+'!',
+      east:p=>'Skaka ett äppelträd i takt! Plocka '+islandStoryAmount(p)+'!'
     },
     ready:{any:'Ta med äpplena till brasan på torget!'},
     any:{
       host:p=>'Vi behöver '+islandStoryAmount(p)+' till. Skaka ett äppelträd!',
-      west:p=>'Jag räknar på öronen! Plocka '+islandStoryAmount(p)+' till. Skaka ett äppelträd!',
-      east:p=>'Kvack! Skaka ett äppelträd och plocka '+islandStoryAmount(p)+' till!'
+      west:p=>'Jag räknar! Skaka ett äppelträd och plocka '+islandStoryAmount(p)+' till.',
+      east:p=>'Skaka ett äppelträd i takt! Plocka '+islandStoryAmount(p)+' till!'
     }
   },
   supperWalk:{any:{

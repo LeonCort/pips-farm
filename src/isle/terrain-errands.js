@@ -381,7 +381,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       const rut=key==='west';
       let kind=task;
       if(lesson===4)kind=tale.offerFor(key)?.kind;
-      if(dinner)kind='dinner';
+      if(dinner)kind=job.feast&&!islandOldVoices?null:'dinner';
       if(kind==='wood'||kind==='stone'){
         // Keep the guided find free. A friend gathers beside another patch.
         const patch=drops.filter(d=>d.kind===kind&&!d.taken).at(-1);

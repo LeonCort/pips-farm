@@ -110,6 +110,7 @@ const C = {
       this[k] = v;
       if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
         if(s.wallet.day===2&&s.story.step===0)
@@ -137,6 +138,7 @@ if(['district','brook'].includes(process.argv[3])){
    const file=fs.readFileSync(__dirname+'/../assets/isle/'+species+'.glb');
    C[species+'Bytes']=file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength);
  }
+ C.creatorCuts=JSON.parse(fs.readFileSync(__dirname+'/../assets/isle/hair.json','utf8'));
  const outfit=fs.readFileSync(__dirname+'/../assets/isle/pip.glb');
  C.outfitBytes=outfit.buffer.slice(outfit.byteOffset,outfit.byteOffset+outfit.byteLength);
  const mayor=fs.readFileSync(__dirname+'/../assets/isle/mayor.glb');
@@ -310,6 +312,61 @@ function flood(origin,stop=null){
  }
  return pos=>!!seen[cell(pos)];
 }
+if(plan.landing){
+ const rack=new T.Group();
+ assert.equal(new Set(closetCatalog.map(item=>item.id)).size,105);
+ for(const type of Object.keys(closetTypes)){
+   const items=closetCatalog.filter(item=>item.type===type);
+   assert.equal(items.length,15);
+   for(let page=0;page<5;page++)
+     assert.deepEqual(items.filter(x=>x.shelf===page).map(x=>x.cut),[0,1,2]);
+   for(const entry of items){
+     const {id,cut}=entry;
+     const look={clothes:{}};
+     closetSelect(look,type,entry);
+     look.clothes=closetRead(JSON.parse(JSON.stringify(look.clothes)));
+     const item=closetItem(look,type);
+     assert.equal(item.id,id);
+     if(type==='hat'||type==='specs')closetAccessory(type,item,rack);
+     if(type==='legs'&&cut)closetSkirt(item,rack);
+     if(type==='top'&&cut===2||type==='coat'&&cut===1||type==='blouse'&&cut<2)closetTrim(item,rack);
+   }
+ }
+ assert.deepEqual(closetRead({top:{id:'coat-0-0'},specs:{id:'missing'}}),{});
+ const outfits=new Set();
+ for(const a of guideStarter.top)for(const b of guideStarter.legs)for(const c of guideStarter.shoes){
+   const starter={clothes:closetRead(guideSets[0])};
+   for(const id of [a,b,c]){
+     const item=closetCatalog.find(x=>x.id===id);
+     closetSelect(starter,item.type,item);
+   }
+   const saved=closetRead(starter.clothes);
+   assert.equal(Object.keys(saved).length,3);
+   outfits.add(JSON.stringify(saved));
+ }
+ assert.equal(outfits.size,27);
+ const layered={clothes:{}};
+ for(const id of ['top-0-0','coat-2-2','blouse-0-4']){
+   const item=closetCatalog.find(x=>x.id===id);
+   closetSelect(layered,item.type,item);
+ }
+ assert.deepEqual(layered.clothes,{blouse:{id:'blouse-0-4'}});
+ assert.equal(rack.children.length,60);
+ assert.deepEqual(islandFinishAudit(rack).gaps,[]);
+ for(const m of rack.children){
+   assert(m.geometry.attributes.uv);
+   assert(m.geometry.attributes.position.array.every(Number.isFinite));
+   m.geometry.dispose();m.material.map?.dispose();m.material.dispose();
+ }
+ const locks=creatorLocks();
+ assert.equal(creatorCuts.length,5);
+ for(const cut of creatorCuts){
+   locks.geometry.dispose();locks.geometry=creatorGeometry(cut);
+   assert(locks.geometry.index.count>0);
+   assert.deepEqual(islandFinishAudit(locks).gaps,[]);
+ }
+ locks.geometry.dispose();locks.material.dispose();
+}
 if(plan.days){
  const reach=flood(plan.spawn);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
@@ -336,6 +393,9 @@ if(plan.days){
    return (at(1.54)-at(0))/2;
  };
  let homeHeight,turns=0,visited=false,checkedBank=false;
+ // The headless world has no mirror. Observe the actual sleep-to-dawn handoff.
+ const wardrobeDays=[];
+ creatorDawn=day=>wardrobeDays.push(day);
  assert(y.morning.drops.some(d=>d.g.visible&&plan.height(...d.pos)>.2),'finds peek out before mowing');
  while(y.morning.wallet.day<12){
    wait(24);
@@ -382,6 +442,7 @@ if(plan.days){
      for(let i=0;i<8&&market.dialog;i++)market.dialog.ok();
      exitRoom();
    }else if(stage.actor||targets[0]&&['west','east'].includes(targets[0].kind)){
+     if(stage.feast)assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
      if(!stage.auto){
        const actor=tale.meeting()&&'${level}'==='low'?'east':stage.actor||targets[0].kind;
        const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();
@@ -448,6 +509,8 @@ if(plan.days){
      }
      assert.equal([...phases].join(','),'evening,night,morning');
      assert.equal(wallet.day,evening+1);
+     assert.equal(wardrobeDays.at(-1),wallet.day);
+     assert.equal(wardrobeDays.length,evening);
      const tidy=y.morning.errands.find('scrap');
      assert.equal(tidy.length,3);
      for(const site of tidy)assert(reach(site.pos),'blocked cleanup '+site.pos);

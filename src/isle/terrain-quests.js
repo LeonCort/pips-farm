@@ -62,6 +62,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
     for(const rule of list){
       if(state.receipts.includes(rule.id)||!matches(rule.when))continue;
       state.receipts.push(rule.id);
+      (state.earnedDay??={})[rule.id]=wallet.day||1;
       if(rule.unlock)wallet[rule.unlock]=true;
       if(rule.coins)earn(rule.coins);
     }
@@ -83,10 +84,10 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 const islandQuestSamples={
   picnic:{
     steps:[
-      {key:'picnic.invite',id:'speak',actor:'host',lines:['Vi ska ha picknick! Rut bakar en paj.','Skaka ett äppelträd och ta med två äpplen till Rut.'],scene:['2 apple','>','west'],tip:'Prata med borgmästaren på torget.'},
+      {key:'picnic.invite',id:'speak',actor:'host',lines:islandOldVoices?['Vi ska ha picknick! Rut bakar en paj.','Skaka ett äppelträd och ta med två äpplen till Rut.']:['Jag har räknat oss alla. Fyra på picknick! Rut vill baka en paj.','Skaka ett äppelträd! Ge två äpplen till Rut i väster.'],scene:['2 apple','>','west'],tip:'Prata med borgmästaren på torget.'},
       {key:'picnic.pick',id:'work',source:'inventory',kind:'apple',count:2,target:'west',beat:'picnic',tip:'Skaka ett äppelträd och plocka två äpplen.'},
-      {key:'picnic.bake',id:'speak',actor:'west',take:{apple:2},lines:['Tack för äpplena! Nu kan jag baka.','Säg till Tage att pajen är klar!'],scene:['apple','>','east'],tip:'Ge Rut två äpplen i väster.'},
-      {key:'picnic.sing',id:'speak',actor:'east',when:{fact:'pieReady'},lines:['Kvack! Jag har skrivit en sång om paj.','Här får du sex mynt! Tack för hjälpen!'],scene:['6 coin'],tip:'Berätta för Tage i öster att pajen är klar.'}
+      {key:'picnic.bake',id:'speak',actor:'west',take:{apple:2},lines:islandOldVoices?['Tack för äpplena! Nu kan jag baka.','Säg till Tage att pajen är klar!']:['Två äpplen. Om jag skär dem i tunna skivor får alla smaka.','Tack, Pip! Hälsa Tage i öster att jag bakar paj.'],scene:['apple','>','east'],tip:'Ge Rut två äpplen i väster.'},
+      {key:'picnic.sing',id:'speak',actor:'east',when:{fact:'pieReady'},lines:islandOldVoices?['Kvack! Jag har skrivit en sång om paj.','Här får du sex mynt! Tack för hjälpen!']:['Då sjunger jag medan vi väntar. En bit åt dig, en bit åt mig …','Den sista versen är din, Pip. Tack! Här får du sex mynt.'],scene:['6 coin'],tip:'Berätta för Tage i öster att Rut bakar paj.'}
     ],
     rules:[
       {id:'basketFull',on:'action:apple',when:{items:{apple:2}}},

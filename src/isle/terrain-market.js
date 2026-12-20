@@ -50,7 +50,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const nightBeats=reduced?{evening:1,night:1.3,morning:1.7,wake:.5}:{evening:2.8,night:3.4,morning:3.8,wake:1.3};
   const nightHours={evening:[.585,.665],night:[.665,.975],morning:[.975,1.26]};
   const dawnHour=1.07,settleTime=reduced||morningPrevious?2.42:morningBedTime;
-  const cast={pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'};
+  const cast={get pip(){return morningName;},host:'Borgmästaren',west:'Rut',east:'Tage'};
   const pos=pip.position;
 
   // Local pictures in the backpack's ink style, for controls the pack has no art for.
@@ -146,7 +146,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Pip, otherwise something of their own and then guidance() for the day.
   function converse(owner){
     if(!visit||visit.tour||visit.owner!==owner||visit.phase!=='inside'||edit)return;
-    const job=chat?.(owner)||(stage()?.actor===owner?stage():{actor:owner,lines:[guidance?.()||stage()?.tip||'Hej Pip!'],tipOnly:true});
+    const job=chat?.(owner)||(stage()?.actor===owner?stage():{actor:owner,lines:[guidance?.()||stage()?.tip||'Hej '+morningName+'!'],tipOnly:true});
     const story=!job.tipOnly&&job===stage();
     menu(cast[owner]);
     // A conversation sits along the bottom edge, clear of both faces.
@@ -171,7 +171,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const pictures=sent?.html||(owner==='west'?face('west')+icon('book'):owner==='east'?face('east')+icon('spoon'):
       owner==='pip'&&!furniture.has('bed')?icon('bed')+icon('turn')+then+icon('put'):lead(stage()));
     const [from,...body]=text.split(' · ');
-    note('<span class="tentStamp">'+icon('mail')+'</span>'+pictures,body.join(' · ')||from,!body.length?'Brev':from.startsWith('Till ')?'Brev till Pip':'Brev från '+from);
+    note('<span class="tentStamp">'+icon('mail')+'</span>'+pictures,body.join(' · ')||from,!body.length?'Brev':from.startsWith('Till ')?'Brev till '+morningName:'Brev från '+from);
   }
   function finds(){
     const kinds=['fish','fossil','bug','shell'],count=k=>wallet.found?.[k]||0;
@@ -500,7 +500,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   const outdoors=()=>!!visit&&visit.phase in nightHours;
   function caption(phase){
-    const [picture,text]={evening:['dusk','God natt, Pip!'],night:['moon','Natten går. Alla sover …'],
+    const [picture,text]={evening:['dusk','God natt, '+morningName+'!'],night:['moon','Natten går. Alla sover …'],
       morning:['sun',visit.dawned?'En ny dag börjar!':'Solen går upp …']}[phase];
     const key=phase+visit.dawned;
     if(dream.dataset.key===key)return;
@@ -878,7 +878,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       pos.copy(visit.from);pip.rotation.set(0,Math.atan2(-pos.x,room.d-pos.z),0);
       veil.style.opacity=0;nav.hidden=false;last='';
       for(const tool of Object.values(gear))tool.visible=false;
-      toast(icon('sun'),'God morgon, Pip!');
+      toast(icon('sun'),'God morgon, '+morningName+'!');
     }
     const lying=visit.phase==='settle'||visit.phase==='wake';
     // Waking plays lying down backwards, back to where Pip stood.
@@ -917,6 +917,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(visitor){
       visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
+      if(dialog?.writer?.mood)visitor.g.express?.(dialog.writer.mood,dialog.writer.age);
     }
     strideStep(dt,moving,false,false);
     const r=PIP2.refs;

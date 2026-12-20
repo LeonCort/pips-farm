@@ -1,7 +1,7 @@
 // Leon's partial apple example and live First Morning interactions.
 const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
 const C=vm.createContext({URLSearchParams});
-for(const name of ['story','quests','days'])vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-'+name+'.js','utf8'),C);
+for(const name of ['story','voices','quests','days'])vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-'+name+'.js','utf8'),C);
 const wallet={lesson:1},bag={apple:1},t=C.islandTale(wallet,bag,new Set());
 t.state.step=11;
 const apples=t.stage();
@@ -110,3 +110,40 @@ assert(rewardWallet.supper);
 rewardRun.load({...rewardRun.save(),key:'feast'});
 rewardRun.advance();
 assert.equal(rewardWallet.coins,12);
+
+// Narrative Pass. Memory is a consequence of play, never a guess about it.
+const visitor=C.islandTale({lesson:1},{},new Set());
+const voices=vm.runInContext('islandVoices',C);
+assert.equal(visitor.visit('east',false,{rain:true}).text,voices.east.rain);
+assert.notEqual(visitor.visit('east',false,{rain:true}).text,voices.east.rain);
+assert.equal(visitor.visit('west',false,{evening:true}).text,voices.west.evening);
+visitor.load({v:2,key:'feast',step:13});
+const feast=visitor.stage();
+assert.equal(C.dayCard(feast).direction.speakers.join(','),'west,east,west,west');
+assert(!visitor.state.receipts.includes('supper'));
+visitor.advance();
+assert.notEqual(visitor.visit('host').text,voices.host.memories.supper);
+const recall=C.islandTale({lesson:2,day:2},{},new Set());
+recall.load(visitor.save());
+assert.equal(recall.visit('host').text,voices.host.memories.supper);
+const again=C.islandTale({lesson:2,day:2},{},new Set());
+again.load(recall.save());
+assert.notEqual(again.visit('host').text,voices.host.memories.supper);
+assert.equal(resumed.visit('east').text,voices.east.memories.picnicPaid);
+for(const [slot,offers] of vm.runInContext('islandFavours',C).entries())for(const f of offers){
+  const lines=f.actors.map(actor=>visitor.line({actor,slot,kind:f.kind}));
+  assert.equal(new Set(lines).size,f.actors.length,f.kind);
+  assert(lines.every(line=>line&&line.length<150));
+}
+const directions=vm.runInContext('islandDirections',C);
+for(const job of [feast,...picnic.steps.filter(s=>s.id==='speak')]){
+  const dir=directions[job.key];
+  assert.equal(dir.moods.length,job.lines.length);
+  assert(dir.moods.every(m=>['show','grateful','proud','excited','happy','calm','curious'].includes(m)));
+  if(dir.speakers)assert(dir.speakers.every(name=>voices[name])&&dir.speakers.length===job.lines.length);
+}
+console.log('Narrative memory, voices, weather and speaker cues passed');
+const wet=C.islandTale({lesson:4,day:7},{},new Set());
+const visits=Array.from({length:40},()=>wet.visit('east',false,{rain:true,evening:true}).text);
+for(const line of vm.runInContext('islandSmallTalk.east[4]',C))assert(visits.includes(line));
+for(const line of [voices.east.rain,voices.east.evening])assert.equal(visits.filter(x=>x===line).length,1);

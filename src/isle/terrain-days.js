@@ -1,3 +1,4 @@
+let morningName='Pip';
 // Three chapters and then ordinary mornings. The written design and the
 // reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
 // second grade. Every line is one card: first something fun, last the task
@@ -56,11 +57,15 @@ function islandChapters(hints){
         [islandSupperCount+' apple','>','fire'],{tip:'Brasan brinner! Prata med borgmästaren på torget.'})),
       step('apples',work('apple',islandSupperCount,'Skaka träden med röda äpplen. Plocka '+islandSupperCount+' äpplen från marken.',{source:'inventory',beat:'supperApples'})),
       step('dinner',work('dinner',1,'Ta med äpplena till brasan på torget. Där väntar dina vänner.',{beat:'supperWalk'})),
-      step('feast',say('west',['Jag tog med bröd. Borgmästaren tog med en filt. Tage tog med … en gaffel.',
+      step('feast',say('west',islandOldVoices?['Jag tog med bröd. Borgmästaren tog med en filt. Tage tog med … en gaffel.',
         'Tack för att du hjälpte oss alla, Pip! Här är tolv mynt [coin] från oss. Spara dem till i morgon!',
-        'Gå nu in i ditt tält. Ställ upp sängen [bed] där du vill ha den och sov gott!'],
-        ['tent','>','bed','>','rest'],{auto:true,feast:true,pay:12,joke:'fork',
-          after:{actor:'east',line:'Det är min bästa gaffel! Kvack!',scene:['fork']}}))
+        'Gå nu in i ditt tält. Ställ upp sängen [bed] där du vill ha den och sov gott!']:[
+          'Jag tog med bröd. Tage, vad har du med dig?',
+          'Min bästa gaffel [fork]! Jag tänkte att vi kunde dela på den.',
+          'Nu hörs bara elden. Tack för i kväll, Pip.',
+          'Här får du tolv mynt! Ställ fram sängen [bed] i ditt tält. Sov gott!'],
+        ['tent','>','bed','>','rest'],{auto:true,feast:true,pay:12,joke:islandOldVoices?'fork':null,
+          after:islandOldVoices&&{actor:'east',line:'Det är min bästa gaffel! Kvack!',scene:['fork']}}))
     ],
     2:[
       step('workshop',say('host',['God morgon, Pip! Titta, verkstaden är klar! Jag byggde hela natten. Taket sitter nästan rakt.',
@@ -177,23 +182,23 @@ const islandSmallTalk={
       'Jag är stolt över dig, Pip. Ön har aldrig varit så här fin!']
   },
   west:{
-    0:['Hej! Mina öron hör allt. Jag hörde när din båt kom. Och när du gäspade!'],
+    0:['Hej! Jag hörde när din båt kom. Och när du gäspade!', 'Jag undrar om det finns fler stigar under gräset.', 'Ska vi leta efter en riktigt bra läsplats?'],
     1:['Jag läser om en drake som är rädd för möss. Säg inte hur det slutar!',
       'Mitt ena öra sover. Det andra lyssnar på dig.',
-      'Jag har ställt böckerna i ordning. Först de roliga, sedan de jätteroliga.'],
+      'Vill du sitta här en stund? Det är så skönt i skuggan.'],
     2:['Vet du att snäckor bär sitt hus på ryggen? Tänk att slippa tälta!',
       'Jag letade efter mitt bokmärke hela morgonen. Det var en morot. Jag åt upp den.',
       'Tages sång fastnade i mitt huvud. Det finns bara ett ord i den!'],
     3:['Jag har läst att träd växer långsamt. Jag tar med en tjock bok.',
-      'När det blåser blir mina öron flaggor.',
+      'Degen växer när ingen tittar. Jag har försökt smygtitta.',
       'En myra läste över min axel i dag. Den ville inte vända blad.'],
-    4:['Jag har läst ut alla böcker. Nu läser jag dem baklänges.',
+    4:['Jag hittade ett spår i sanden. Sedan satte jag foten i det. Det passade precis.',
       'En fjäril satte sig på min bok. Hon tyckte om bilderna.',
       'Jag skriver en egen bok. Den handlar om någon med gul mössa!',
       'Lyssna! Hör du havet? Eller är det Tage som gurglar?']
   },
   east:{
-    0:['Kvack! Jag har sjungit för vågorna. De klappade!'],
+    0:['Jag har sjungit för vågorna. De klappade!', 'Jag kan hoppa på ett ben. Fast bara en gång.', 'Hör du vinden i gräset? Så börjar min nya sång.'],
     1:['Min sång har fått en vers till. Den går så här: kvack, kvack!',
       'Jag åt frukost, och sedan en frukost till. Man vet aldrig när det blir lunch.',
       'Mitt tält ekar så fint. Kvack! Hör du?'],
@@ -357,19 +362,16 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
   // The next comment from a resident, in the mood of the current chapter.
-  function chat(actor,homeless){
-    const list=islandSmallTalk[actor][homeless?0:wallet.lesson],i=state.chats[actor]||0;
-    state.chats[actor]=i+1;
-    return list[i%list.length];
-  }
-  return {state,hints,load,chat,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
+  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context);
+  const chat=(actor,homeless)=>visit(actor,homeless).text;
+  return {state,hints,load,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
     meeting,
     offerFor:actor=>{
       const mine=state.offers.filter(o=>!o.done&&o.actor===actor);
       return mine.find(offerReady)||mine[0];
     },
-    line:o=>islandFavours[o.slot].find(f=>f.kind===o.kind).line,
+    line:o=>(!islandOldVoices&&islandVoices[o.actor]?.asks?.[o.kind])||islandFavours[o.slot].find(f=>f.kind===o.kind).line,
     how:o=>islandFavours[o.slot].find(f=>f.kind===o.kind).how,
     get index(){return state.step;},get fresh(){return wallet.lesson===1&&state.step===0;}};
 }
@@ -377,7 +379,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
 function islandDayArt(art,names){
   Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Frö',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
-  Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'});
+  Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:morningName,host:'Borgmästaren',west:'Rut',east:'Tage'});
   Object.assign(art,{
     bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
     lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
@@ -433,7 +435,7 @@ function islandDayArt(art,names){
 // Shared by the outdoor conversations and the mayor's workshop. Each line is
 // its own card. The pictures and the pay belong to the last one.
 function dayCard(job){
-  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:'Pip'};
-  return {speaker:job.title||names[job.actor]||'Brev',lines:job.lines,picture:{actor:job.face||job.actor||'mail',joke:job.joke,
+  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:morningName};
+  return {direction:islandDirect(job),speaker:job.title||names[job.actor]||'Brev',lines:job.lines.map(line=>line.replace(/\bPip\b/g,morningName)),picture:{actor:job.face||job.actor||'mail',joke:job.joke,
     scene:job.scene||[],pay:job.pay,claim:job.claim&&job.ready?job.claim.slot?'Visa':'Ge':''}};
 }
