@@ -91,6 +91,7 @@ node tests/story-system.js                 # objective progress, event counting 
 PIPS_MORNING_FIXTURE=build/morning.json node tests/island-coverage.js ultra brook full mill opening landing days
 node tests/narrative.js                    # campfire speaker changes after the fixture above
 node tests/quest-picnic.js                 # practice quest, real browser actions, skips walking
+node tests/gathering.js                    # summer concert, preserved shell and later memory on tablet and phone
 node tests/first-hour-capture.js round1     # Playwright after build, PIPS_BROWSER=chrome for installed Chrome
 node tests/island-coverage.js ultra brook full mill opening landing days # First Morning chapters and favours
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes

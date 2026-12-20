@@ -147,3 +147,49 @@ const wet=C.islandTale({lesson:4,day:7},{},new Set());
 const visits=Array.from({length:40},()=>wet.visit('east',false,{rain:true,evening:true}).text);
 for(const line of vm.runInContext('islandSmallTalk.east[4]',C))assert(visits.includes(line));
 for(const line of [voices.east.rain,voices.east.evening])assert.equal(visits.filter(x=>x===line).length,1);
+
+// A gathering is an optional invitation. Only closing the final card records
+// it, and showing an item never takes it away from a tracked favour.
+for(const g of vm.runInContext('islandGatherings',C)){
+  const w={lesson:3,day:4,coins:7},items={},tools=new Set(['blade','rod','shovel','can','seed']);
+  const game=C.islandTale(w,items,tools);
+  assert(!game.gathering('host',g.season));
+  w.lesson=4;game.dawn();
+  assert(!game.gathering(g.friend,g.season));
+  items[g.item]=1;
+  assert.equal(game.gathering('host',g.season).lines[1],g.found);
+  items[g.item]=0;
+  const invite=game.gathering('host',g.season);
+  assert.equal(invite.gathering,g.id);
+  assert(!game.save().gathering);
+  game.settle(invite,g.season);
+  assert(!game.gathering('host',g.season));
+  const pinned=JSON.stringify(game.state.offers[game.state.pin]);
+  w.day++;game.dawn();
+  const next=C.islandTale(w,items,tools);
+  next.load(game.save());
+  assert.equal(JSON.stringify(next.state.offers[next.state.pin]),pinned);
+  const reminder=next.gathering('host','other');
+  assert.equal(reminder.lines[0],g.hint);
+  next.settle(reminder,'other');
+  items[g.item]=1;
+  const finish=next.gathering('host','other');
+  assert(finish.ready);
+  items[g.item]=0;next.settle(finish,'other');
+  assert(!next.state.receipts.includes(g.id));
+  items[g.item]=1;next.settle(finish,'other');next.settle(finish,'other');
+  assert.equal(items[g.item],1);assert.equal(w.coins,7);
+  assert.equal(next.state.receipts.filter(id=>id===g.id).length,1);
+  assert(!next.gathering('host',g.season));
+  assert.notEqual(next.chat(g.friend),g.memory);
+  w.day++;
+  assert.equal(next.chat(g.friend),g.memory);
+  const resumed=C.islandTale(w,items,tools);
+  resumed.load({...next.save(),gathering:g.id});
+  assert(!resumed.state.gathering);
+  assert.notEqual(resumed.chat(g.friend),g.memory);
+  resumed.load({...next.save(),gathering:'unknown'});
+  assert(!resumed.state.gathering);
+}
+assert.throws(()=>C.islandGatheringRules([{season:'moon'}]));
+console.log('Four seasonal gatherings, overnight progress and earned memories passed');
