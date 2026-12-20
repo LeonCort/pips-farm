@@ -175,6 +175,8 @@ terrain-canvas.js
 terrain-market.js
 terrain-dialogue.js
 terrain-keepsake.js
+terrain-harvest.js
+terrain-incline.js
 terrain-travel.js
 terrain-morning.js
 terrain-yard.js

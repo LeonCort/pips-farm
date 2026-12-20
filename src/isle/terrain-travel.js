@@ -80,10 +80,11 @@ function morningTravel(scene,m,craft,gear,arm,place){
     const tool=gear[kind]=model.clone();
     if(pole){tool.children[0].rotation.x=Math.PI;tool.children[0].position.y=3.6;}
     tool.visible=false;tool.scale.setScalar(pole?poleScale:.56);arm.g.add(tool);
+    scene.add(model);model.visible=false;
+    if(plan.workshop)continue;
     const pos=[plan.spawn[0]+(pole?1.39:.73),plan.spawn[1]-.12];
     const prop=place(tool.clone(),pos);prop.visible=true;prop.rotation.z=pole?-.24:.05;
     pickups.push({pickTravel:true,kind,pos,prop});
-    scene.add(model);model.visible=false;
   }
   shaft.name='Vault shaft';ladder.name='Climbing ladder';gear.pole.name='Carried vault shaft';
   // Bend a private copy only. Carried and awarded poles share the straight mesh.

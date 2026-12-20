@@ -231,7 +231,11 @@ function m2Page(on) {
       M2.taps=0;
       if(!inn.querySelector('.travelLab')){
         const launch=document.createElement('button');launch.className='travelLab m2ver';
-        launch.textContent='DEV · Stav & stege';launch.onclick=M2.mode.travelLab;inn.insertBefore(launch,ver);
+        launch.textContent='DEV · Stav & stege';launch.onclick=()=>M2.mode.travelLab();inn.insertBefore(launch,ver);
+        const stairs=launch.cloneNode(false);stairs.textContent='DEV · Trappa';
+        stairs.onclick=()=>M2.mode.travelLab(true);stairs.className='inclineLab m2ver';inn.insertBefore(stairs,ver);
+        const shop=launch.cloneNode(false);shop.textContent='DEV · Verkstad';
+        shop.onclick=()=>M2.mode.travelLab('workshop');shop.className='workshopLab m2ver';inn.insertBefore(shop,ver);
       }
     }else if (M2.taps >= 5) { M2.taps = 0; m2Dev(!devOn); Snd.play('pop', { gain: 0.4, f: devOn ? 900 : 500 }); if (devOn) m2Page(false); } });
   inn.append(hd, h('Grafik'), seg,

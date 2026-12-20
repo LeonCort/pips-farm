@@ -39,10 +39,14 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
   const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
-  const recipes=islandRecipes;
+  const recipes=plan.workshop?travelRecipes:islandRecipes;
+  const materials=[...new Set(Object.values(recipes).flatMap(cost=>Object.keys(cost)))];
+  const madeTool=k=>owned.has(k)||k==='incline'&&plan.inclineBuilt;
+  const affordable=k=>Object.entries(recipes[k]).every(([item,num])=>bag[item]>=num);
+  const canBuild=()=>Object.keys(recipes).some(k=>!madeTool(k)&&affordable(k));
   // Short shop names and one reason to want each thing.
   const shopWords={plant:['Blomkruka','Fin i ditt tält.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
-  const benchWords={rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
+  const benchWords={pole:'Hoppa över ån.',ladder:'Klättra upp och ner.',incline:'Bygg en trappa som står kvar.',rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
   const titles={bed:'Fältsäng',plant:'Blomkruka',stool:'Pall',light:'Golvlampa'};
   let room,visit,dialog,edit,visitor,pointer,target,clock=0,last='',current,flashTime=0;
   // Seconds for each part of the night, and the hours it covers (0 sunrise,
@@ -113,7 +117,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const p=document.createElement('p');p.className=cls;p.textContent=text;parent.appendChild(p);return p;
   }
   const word=text=>'<small>'+text+'</small>';
-  const singular={wood:'gren',stone:'sten',fish:'fisk',fossil:'fossil',bug:'fjäril',shell:'snäcka'};
+  const singular={timber:'stock',granite:'granitbit',wood:'gren',stone:'sten',fish:'fisk',fossil:'fossil',bug:'fjäril',shell:'snäcka'};
   const counted=(k,n)=>n===1?singular[k]:names(k).toLowerCase();
   const definite={bed:'sängen',plant:'blomkrukan',stool:'pallen',light:'lampan'};
   // A picture card with the same sentence written underneath and one tick.
@@ -194,9 +198,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   let bench;
   function craftTool(k){
+    if(!Object.prototype.hasOwnProperty.call(recipes,k))return;
     const cost=recipes[k];
-    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||owned.has(k)||k==='rod'&&lesson()<2)return;
-    if(!Object.entries(cost).every(([item,num])=>bag[item]>=num))return;
+    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||madeTool(k)||k==='rod'&&lesson()<2)return;
+    if(!affordable(k))return;
     for(const [item,num] of Object.entries(cost))bag[item]-=num;
     equip(k);
     if(reduced||morningPrevious||!PIP2.refs?.campStride)return crafted(k);
@@ -208,7 +213,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function crafted(k,shown=false){
     const cost=recipes[k];
     if(!shown)brookSound('morning');
-    note(Object.keys(cost).map(icon).join('')+then+icon(k),(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!',shown?null:k);
+    note(Object.keys(cost).map(icon).join('')+then+icon(k),plan.workshop?names(k)+' · '+benchWords[k]:(k==='rod'?'Ditt fiskespö är klart! ':'Din håv är klar! ')+(k==='rod'?'Kasta där fisken simmar.':'Fånga fjärilar med den.'),'Bra byggt!',shown?null:k);
   }
   // Inspect the item and its price before a second, deliberate tap spends coins.
   function checkout(k){
@@ -351,8 +356,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function store(mode){
     const build=mode==='craft',home=mode==='home';
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
-    rack.className='tentStore';
-    const head=strip(home?icon('furnish'):build?icon('bench')+['wood','stone'].map(k=>'<span class="tentCount">'+icon(k)+'<b>'+(bag[k]||0)+'</b>'+word(counted(k,bag[k]))+'</span>').join(''):
+    rack.className=build&&plan.workshop?'tentStore travelBench':'tentStore';
+    const head=strip(home?icon('furnish'):build?icon('bench')+materials.map(k=>'<span class="tentCount">'+icon(k)+'<b>'+(bag[k]||0)+'</b>'+(plan.workshop?'':word(counted(k,bag[k])))+'</span>').join(''):
       icon('stall')+'<span class="tentCount tentPurse">'+coins(wallet.coins)+word('mynt')+'</span>','tentStrip tentHead');
     // The room's name leads the row, written. The counts stay as pictures.
     head.removeAttribute('aria-hidden');
@@ -370,7 +375,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       }else if(build){
         const cost=Object.entries(recipes[k]);
         why=benchWords[k];
-        if(owned.has(k)){info=icon('ok')+'Klar';label+=', klar';off=true;}
+        if(madeTool(k)){info=icon('ok')+'Klar';label+=', klar';off=true;}
         else if(k==='rod'&&lesson()<2){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
         else{
           info=cost.map(([item,num])=>'<span class="ingredient">'+icon(item)+'<b class="'+((bag[item]||0)<num?'short':'met')+'">'+Math.min(bag[item]||0,num)+'/'+num+'</b> '+counted(item,num)+'</span>').join(' ');
@@ -617,7 +622,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(!edit&&!visit.tour)add('mail',icon(seaside&&owner==='host'?'chest':'mail'),'Läs brev',()=>letter(owner),'','Brev');
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
-    const needs=['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
+    const needs=!plan.workshop&&['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
     const bought=!islandOldVoices&&job?.kind==='shop'&&goods.size>1;
     current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'&&!bought?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
     // One written hint for the room, about the same thing the lead button shows.
@@ -984,7 +989,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
   }
-  return {saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }

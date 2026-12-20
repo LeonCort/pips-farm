@@ -1291,7 +1291,8 @@ function terrainLab(asset) {
     if(world?.yard){
       const [x,z]=world.yard.spawn;
       p.set(x,at(x,z),z);pip.rotation.y=Math.PI;
-      q.set(x-.72,at(x-.72,z+.52),z+.52);tail=count=0;
+      const pupZ=world.yard.study?.inclines?z-.08:z+.52;
+      q.set(x-.72,at(x-.72,pupZ),pupZ);tail=count=0;
     }
     if(world?.retreat && !world.yard){
       const deck=world.retreat;
@@ -1503,7 +1504,7 @@ function terrainLab(asset) {
     close=runSample||!!prefs.closeCamera;
     zoom=+close;
     m2Connect({
-      travelLab:morningMenu?()=>location.assign(location.pathname+'?terrain=northwest&brook=1&mill=1&opening=landing&start=home&practice=1&projection=stable&days=1&season=summer&travel=1&nolog=1&quality='+GFX_NAMES[gfxLv]):null,
+      travelLab:morningMenu?(incline=false)=>location.assign(location.pathname+'?terrain=northwest&brook=1&mill=1&opening=landing&start=home&practice=1&projection=stable&days=1&season=summer&travel=1&nolog=1&quality='+GFX_NAMES[gfxLv]+(incline==='workshop'?'&workshop=1':incline?'&incline=1':'')):null,
       creator:morningMenu?creatorReopen:null,
       name:morningMenu?'Första morgonen':'West Bay',
       omit:['draw','grass','pay','rfog','rcam','again'],
@@ -2055,7 +2056,7 @@ function terrainLab(asset) {
       m.position.copy(v);
       if(deckMap && deckMap.onDeck(v.x,v.z)){
         m.position.y=deckMap.deckY(v.z,v.x)+.022;
-        if(world && v.x>10) dir.set(deckMap.deckY(v.z,v.x-.12)-deckMap.deckY(v.z,v.x+.12),.24,0).normalize();
+        if(world && v.x>10 && !deckMap.onIncline?.(v.x,v.z)) dir.set(deckMap.deckY(v.z,v.x-.12)-deckMap.deckY(v.z,v.x+.12),.24,0).normalize();
         else dir.set(0,.24,deckMap.deckY(v.z-.12,v.x)-deckMap.deckY(v.z+.12,v.x)).normalize();
         m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);continue;
       }
