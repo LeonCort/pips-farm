@@ -68,14 +68,17 @@ function options(n,list,value){
   for(const [id,title] of Object.entries(list))n.add(new Option(title,id));
   n.value=String(value);
 }
+const controls=new WeakMap();
 function field(parent,title,obj,k,list){
   const label=node(parent,'label',title);
   const input=node(label,list&&typeof list==='object'?'select':list==='number'?'input':'textarea');
+  if(!controls.has(obj))controls.set(obj,new Map());
+  controls.get(obj).set(k,input);
   if(input.tagName==='SELECT')options(input,list,obj[k]);
   else{
     if(list==='number'){input.type='number';input.min=k==='pay'?0:1;input.max=k==='pay'?50:islandDraftLimit(obj.item);}
     else input.maxLength=140;
-    input.value=obj[k];
+    input.value=obj[k]??'';
   }
   input.oninput=()=>{
     obj[k]=list==='number'?input.valueAsNumber:input.value;
@@ -123,6 +126,19 @@ function draw(){
     field(box,'Vägledning',d,'tip');
     node(box,'p','Skriv {kvar} för antal och sak, till exempel ”2 äpplen”.');
     for(const who in people)field(box,people[who],d.replies,who);
+    node(box,'p','Variera ledtrådarna om du vill. Tomma rutor använder personens vanliga ledtråd.');
+    d.phases??={};
+    for(const [phase,rule] of Object.entries(islandDraftPhases)){
+      const row=d.phases[phase]??={},panel=node(box,'details');
+      panel.dataset.phase=phase;
+      node(panel,'summary',rule.label);
+      for(const who in people){
+        field(panel,people[who],row,who);
+        controls.get(row).get(who).onfocus=()=>{
+          if(d.count>=rule.min){have=rule.have(d.count);preview()}
+        };
+      }
+    }
     const label=node($('progress'),'label','I väskan'),range=node(label,'input');
     range.type='range';range.min=0;range.id='have';
     range.oninput=()=>{have=+range.value;preview()};
@@ -153,11 +169,40 @@ function draw(){
   }
   preview();
 }
+function checklist({errors,tips}){
+  const box=$('notes'),panel=$('checks');
+  panel.querySelector('summary').textContent='Textkontroll · '+(errors.length||tips.length?
+    errors.length+' fel · '+tips.length+' skrivtips':'Inga fel eller skrivtips');
+  panel.classList.toggle('blocked',!!errors.length);
+  box.replaceChildren();
+  for(const [list,title] of [[errors,'Åtgärda före provspelning'],[tips,'Skrivtips · du väljer själv']]){
+    if(!list.length)continue;
+    node(box,'h3',title);
+    for(const {obj,key,step:i,label,message} of list){
+      if(!obj){node(box,'p',message);continue}
+      button(box,label+' — '+message,()=>{
+        step=i;draw();
+        const field=key==='title'?$('title'):controls.get(obj).get(key);
+        const panel=field.closest('details');
+        if(panel)panel.open=true;
+        field.focus();field.scrollIntoView({block:'center'});
+      });
+    }
+  }
+}
 function preview(){
   const box=$('result');box.replaceChildren();$('play').removeAttribute('href');$('export').disabled=true;
   const d=current();
+  for(const panel of $('fields').querySelectorAll('details[data-phase]')){
+    const phase=panel.dataset.phase,rule=islandDraftPhases[phase];
+    const used=Object.values(d.phases[phase]).filter(s=>s.trim()).length;
+    panel.firstChild.textContent=rule.label+' · '+used+' av 3'+(d.count<rule.min?' · Kräver minst '+rule.min+' fynd':'');
+  }
+  const notes=islandDraftNotes(d,people,stages);
   try{
     compiled=islandDraft(d);
+    if(!islandRehearse(compiled))throw Error('Förloppet gick inte att spela klart.');
+    checklist(notes);
     const {pack,sample}=compiled,g=pack.event,season=g?.season||'summer';
     const wallet={lesson:1,day:2},bag={},t=islandTale(wallet,bag,new Set(),sample);
     function show(job){
@@ -188,19 +233,27 @@ function preview(){
           summary.dataset.item=pack.item;
           summary.innerHTML='<svg aria-hidden="true" viewBox="-3 -3 62 62" fill="none" stroke="#573d2e" stroke-width="3">'+art[pack.item]+'</svg>';
           summary.append(scene[0].split(' ')[0]+' → '+people[scene[2]]);
-          for(const who in people)show(islandConversation(t,who,{wallet,season,leadScene:()=>scene}));
+          const phase=t.progress(t.stage()).phase;
+          node(box,'p',islandDraftPhases[phase].label);
+          for(const who in people){
+            show(islandConversation(t,who,{wallet,season,leadScene:()=>scene}));
+            if(pack.phases)node(box,'small',pack.phases[phase]?.[who]?'Egen ledtråd':'Vanlig ledtråd');
+          }
         }
       }else show(t.stage());
     }
     const url=new URL('../../isle.html',location.href);
     url.search='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&days=1&quest=draft&season='+season;
     url.hash=encodeURIComponent(JSON.stringify(pack));
+    if(url.hash.length>80000)throw Error('Länken är för lång. Korta texten.');
     $('play').href=url.href;$('export').disabled=false;
     try{
       save(d,pack);
       $('status').textContent=warning+'Sparat lokalt';
     }catch{$('status').textContent='Ej sparat. Exportera en kopia.'}
   }catch(e){
+    if(!notes.errors.length)notes.errors.push({message:e.message});
+    checklist(notes);
     node(box,'p',e.message).className='error';$('status').textContent='Ändringarna är inte sparade';
   }
 }

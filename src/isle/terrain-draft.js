@@ -16,7 +16,8 @@ function islandDraft(data){
   const person=v=>pick(v,['west','east','host']);
   const item=v=>pick(v,['apple','shell','stone','wood']);
   const number=(v,min,max)=>{check(Number.isInteger(v)&&v>=min&&v<=max,'Välj ett heltal mellan '+min+' och '+max+'.');return v;};
-  check(data?.version===1,'Okänd filversion.');
+  const phases=data?.phases;
+  check(data?.version===1||(data?.version===2&&data.type==='quest'&&phases),'Okänd filversion.');
   const pack={version:1,title:text(data.title,48),type:pick(data.type,['talk','quest','event'])};
   const sample={draft:true,steps:[],rules:[]};
   if(pack.type==='event'){
@@ -47,16 +48,33 @@ function islandDraft(data){
       const kind=pack.item=item(data.item),count=pack.count=number(data.count,1,islandDraftLimit(kind));
       const tip=pack.tip=text(data.tip),target=steps[at].actor;
       pack.replies={};
-      for(const who of ['west','east','host']){
-        const line=text(data.replies?.[who]);
+      const actors=['west','east','host'];
+      function reply(value){
+        const line=text(value);
         check(line.includes('{kvar}')&&!/[{}]/.test(line.replace('{kvar}','')),'Använd {kvar} en gång i varje ledtråd.');
-        pack.replies[who]=line;
+        return line;
+      }
+      for(const who of actors)pack.replies[who]=reply(data.replies?.[who]);
+      // Older editors must reject a draft containing variations instead of
+      // silently dropping them on autosave. Empty overrides retain v1.
+      if(phases!==undefined){
+        const group=o=>check(o&&typeof o==='object'&&!Array.isArray(o),'Ogiltig grupp med ledtrådar.');
+        group(phases);
+        for(const [phase,row] of Object.entries(phases)){
+          pick(phase,['start','partial','last']);group(row);
+          for(const [who,value] of Object.entries(row)){
+            person(who);
+            if(typeof value==='string'&&!value.trim())continue;
+            pack.version=2;
+            ((pack.phases??={})[phase]??={})[who]=reply(value);
+          }
+        }
       }
       pack.pay=number(data.pay,0,50);
       steps[at-1].scene=[count+' '+kind,'>',target];
       steps[at].take={[kind]:count};
       if(pack.pay)steps[steps.length-1].pay=pack.pay;
-      steps.splice(at,0,{id:'work',key:'draft.collect',kind,count,tip,target,source:'inventory',replies:pack.replies});
+      steps.splice(at,0,{id:'work',key:'draft.collect',kind,count,tip,target,source:'inventory',replies:{...pack.phases,any:pack.replies}});
     }
   }
   return {pack,sample};
