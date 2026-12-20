@@ -213,7 +213,7 @@ function workAt(pos,d=.68){
 const m=lab.meadow;
 const grove=m.trees.filter(t=>t.g.name==='Cove linden'),pines=m.trees.filter(t=>t.g.name==='High pine');
 assert(grove.length>=plan.trees.length&&plan.trees.length>18);
-assert(pines.length&&pines.every(t=>t.x< -14||t.z< -23));
+assert(pines.length&&pines.every(t=>t.x< -14||t.z< -23||plan.ridge&&t.g.position.y>1.9));
 const crowns=new Set();
 for(const t of grove){
  const crown=t.g.children.find(o=>o.userData.y0!==undefined);
@@ -265,6 +265,22 @@ for(let i=0;i<blooms.count;i++){
 }
 plan.plantSeason('winter');assert(!blooms.visible);
 plan.plantSeason('summer');assert(blooms.visible);
+if(plan.festival){
+ const beds=new Set(),hues=new Set(),tree=grove[0].g.children[1];
+ const before=plan.booth.children.length;
+ for(let round=0;round<2;round++){
+   for(const s of ['spring','summer','autumn','winter']){
+     plan.plantSeason(s);
+     assert.equal(blooms.visible,s!=='winter');
+     if(blooms.visible)beds.add(blooms.geometry);
+     hues.add(tree.geometry.attributes.color.getX(0));
+     assert.deepEqual(islandFinishAudit(plan.booth).gaps,[]);
+   }
+   assert(plan.booth.children.length<=before+3,'reuse festival decorations');
+ }
+ assert.equal(beds.size,3);assert.equal(hues.size,4);
+ plan.plantSeason(season);
+}
 console.log('Grove',grove.length,pines.length,blooms.count);
 function viewAt(x,z){
  p.set(x,m.field.at(x,z),z);lab.focus.copy(p);lab.goal.copy(p);
@@ -281,7 +297,7 @@ for(const {x,z} of m.world.brook.lots){
  assert.equal(m.buildings.reveal.mix.value,0);
 }
 lab.home();
-function flood(origin){
+function flood(origin,stop=null){
  const f=m.field,w=f.nx+1,seen=new Uint8Array(f.values.length);
  const cell=([x,z])=>Math.round((z-f.z0)/f.step)*w+Math.round((x-f.x0)/f.step);
  const queue=[cell(origin)];seen[queue[0]]=1;
@@ -290,7 +306,7 @@ function flood(origin){
      const k=queue[i]+d;
      if(seen[k])continue;
      const x=f.x0+k%w*f.step,z=f.z0+Math.floor(k/w)*f.step;
-     if(!m.wall(x,z)&&!m.support.blocked(p,x,z)){seen[k]=1;queue.push(k);}
+     if(!(stop&&stop(x,z))&&!m.wall(x,z)&&!m.support.blocked(p,x,z)){seen[k]=1;queue.push(k);}
    }
  }
  return pos=>!!seen[cell(pos)];
@@ -341,7 +357,21 @@ if(plan.landing){
 if(plan.days){
  const reach=flood(plan.spawn);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
- assert(!reach([0,-12])&&!reach([-31,0]));
+ if(plan.ridge){
+   const closed=flood(plan.spawn,plan.ridge.span);
+   assert(!closed([0,-12])&&!closed([-31,0]),'no shortcut around the estuary');
+   assert(reach([-5,-11])&&reach([-5,-15])&&reach([0,-19]));
+   for(const [x,z] of [[-5,-12.8],[0,-17.6]]){
+     assert(!flood(plan.spawn,(a,b)=>Math.abs(a-x)<.6&&Math.abs(b-z)<.55)([x,z-1.1]),'ladder bypass');
+   }
+   viewAt(-5,-2.5);
+   go(-5,-11);go(-5,-14);assert(Math.abs(p.y-2.07)<.01);
+   go(0,-16);go(0,-19);assert(Math.abs(p.y-3.57)<.01);
+   go(0,-16);go(-5,-14);go(-5,-11);go(-5,-2.5);
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+   console.log('Both ladders, return and closed routes passed');
+   lab.home();
+ }else assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
  // Measure a standing Pip at the same point in the entrance animation.
  const pipHeight=()=>{
