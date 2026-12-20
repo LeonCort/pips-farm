@@ -68,9 +68,12 @@ function options(n,list,value){
   for(const [id,title] of Object.entries(list))n.add(new Option(title,id));
   n.value=String(value);
 }
+const controls=new WeakMap();
 function field(parent,title,obj,k,list){
   const label=node(parent,'label',title);
   const input=node(label,list&&typeof list==='object'?'select':list==='number'?'input':'textarea');
+  if(!controls.has(obj))controls.set(obj,new Map());
+  controls.get(obj).set(k,input);
   if(input.tagName==='SELECT')options(input,list,obj[k]);
   else{
     if(list==='number'){input.type='number';input.min=k==='pay'?0:1;input.max=k==='pay'?50:islandDraftLimit(obj.item);}
@@ -153,11 +156,33 @@ function draw(){
   }
   preview();
 }
+function checklist({errors,tips}){
+  const box=$('notes'),panel=$('checks');
+  panel.querySelector('summary').textContent='Textkontroll · '+(errors.length||tips.length?
+    errors.length+' fel · '+tips.length+' skrivtips':'Inga fel eller skrivtips');
+  panel.classList.toggle('blocked',!!errors.length);
+  box.replaceChildren();
+  for(const [list,title] of [[errors,'Åtgärda före provspelning'],[tips,'Skrivtips · du väljer själv']]){
+    if(!list.length)continue;
+    node(box,'h3',title);
+    for(const {obj,key,step:i,label,message} of list){
+      if(!obj){node(box,'p',message);continue}
+      button(box,label+' — '+message,()=>{
+        step=i;draw();
+        const field=key==='title'?$('title'):controls.get(obj).get(key);
+        field.focus();field.scrollIntoView({block:'center'});
+      });
+    }
+  }
+}
 function preview(){
   const box=$('result');box.replaceChildren();$('play').removeAttribute('href');$('export').disabled=true;
   const d=current();
+  const notes=islandDraftNotes(d,people,stages);
   try{
     compiled=islandDraft(d);
+    if(!islandRehearse(compiled))throw Error('Förloppet gick inte att spela klart.');
+    checklist(notes);
     const {pack,sample}=compiled,g=pack.event,season=g?.season||'summer';
     const wallet={lesson:1,day:2},bag={},t=islandTale(wallet,bag,new Set(),sample);
     function show(job){
@@ -195,12 +220,15 @@ function preview(){
     const url=new URL('../../isle.html',location.href);
     url.search='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&days=1&quest=draft&season='+season;
     url.hash=encodeURIComponent(JSON.stringify(pack));
+    if(url.hash.length>80000)throw Error('Länken är för lång. Korta texten.');
     $('play').href=url.href;$('export').disabled=false;
     try{
       save(d,pack);
       $('status').textContent=warning+'Sparat lokalt';
     }catch{$('status').textContent='Ej sparat. Exportera en kopia.'}
   }catch(e){
+    if(!notes.errors.length)notes.errors.push({message:e.message});
+    checklist(notes);
     node(box,'p',e.message).className='error';$('status').textContent='Ändringarna är inte sparade';
   }
 }
