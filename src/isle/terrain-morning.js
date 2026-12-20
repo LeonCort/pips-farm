@@ -203,7 +203,7 @@ function morningGame(scene,m,blocks,control,bar){
     gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
   }
   const palm=new T.Vector3();
-  const awards=morningAwards(gear,arm,craft);
+  const awards=morningAwards(gear,arm,craft,plan.festival);
   function showRoll(raise,bob){
     const roll=rolls[colour];
     roll.visible=true;
@@ -425,7 +425,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function doors(){
     const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:[x-1.19,z+1.57]}));
-    if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:[-1.85,6.04]});
+    if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:plan.post});
     return entries;
   }
   // 'Sender · text'. Letters change with the chapter and Pip's own letter

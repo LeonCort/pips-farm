@@ -1317,7 +1317,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261219230431">
+<meta name="app-ver" content="20261219233341">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -11812,7 +11812,7 @@ function woodlandBatch(geometry,material,capacity,name) {
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); sc.add(mesh);
   return mesh;
 }
-function woodlandPlant(type,meadow=false) {
+function woodlandPlant(type,meadow=false,bloom='summer') {
   const pieces=[];
   function leaf(x,y,z,length,width,a,tilt,col) {
     // Fold down the midrib. Render both sides in a single batch.
@@ -11855,8 +11855,10 @@ function woodlandPlant(type,meadow=false) {
       const top=type==='flower'?h+(meadow?.14+.036*j:.11):h;
       pieces.push(fac(new T.CylinderGeometry(.009,.012,top,4).translate(x,top/2,z),'#548438',j));
       if(type==='flower') {
-        const tint=meadow?['#fff8df','#8295ef','#fbd05b'][j]:j===1?'#b4a1f2':'#fff4d6';
-        for(let k=0;k<5;k++) leaf(x,top,z,meadow?.093:.068,meadow?.05:.03,k*1.257,.32,tint);
+        const cup=bloom==='spring',star=bloom==='autumn';
+        const tint=cup?['#ff6376','#ffccda','#ffec93'][j]:star?['#ef5321','#ffae28','#c574de'][j]:meadow?['#fff8df','#8295ef','#fbd05b'][j]:j===1?'#b4a1f2':'#fff4d6';
+        const petals=cup?4:star?6:5;
+        for(let k=0;k<petals;k++)leaf(x,top,z,cup?.145:star?.123:meadow?.093:.068,cup?.078:meadow?.05:.03,k*6.283/petals,cup?.86:star?.16:.32,tint);
         pieces.push(fac((meadow?new T.IcosahedronGeometry(.034,0):new T.SphereGeometry(.024,6,4)).translate(x,top+.015,z),'#fbb23a',j));
       }
     }
@@ -19569,7 +19571,12 @@ ISLAND.snowFx = true; ISLAND.paintSeason = (s) => (s === 'winter' ? 'summer' : s
 #ifdef STANDARD
 if (uSnow > 0.003) {
   vec3 snW = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
-  float snZ = texture2D(uSnowMap, (snW.xz - uSnowBox.xy) / uSnowBox.zw).r * uSnow;
+  vec4 snMask = texture2D(uSnowMap, (snW.xz - uSnowBox.xy) / uSnowBox.zw);
+  #ifdef PIPS_SWEPT_GROUND
+    float snZ = snMask.b * uSnow;
+  #else
+    float snZ = snMask.r * uSnow;
+  #endif
   if (snZ > 0.003) {
     vec3 snN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
     float snA = snNz(snW.xz * 0.8), snB = snNz(snW.xz * 4.7 + 7.0);
@@ -24261,6 +24268,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     }
     geo.setAttribute('beach',new T.BufferAttribute(shore,2));
   }
+  const stitch=!gfxLow&&meadow?.world?.yard?.study?.festival;
   const film=new Float32Array(layer.length*4);
   if(islandCoats){
     for(let i=0;i<layer.length;i++){
@@ -24273,7 +24281,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     if(!islandCoats) return islandScatterFinish(name);
     const m=islandSpecial(MAT.clone(),name);
     m.color.setScalar(1);
-    m.customProgramCacheKey=()=> 'hillside-bank'+(meadow?'-turf':'')+(beach?'-beach':'');
+    m.customProgramCacheKey=()=> 'hillside-bank'+(stitch?'-fair':'')+(meadow?'-turf':'')+(beach?'-beach':'');
     m.onBeforeCompile=sh=>{
       sh.uniforms.uRainFilm=islandFilm;
       const vary='varying vec4 vBank; varying vec3 vHill;\n';
@@ -24286,6 +24294,11 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           diffuseColor.rgb*=1.-uRainFilm.x*vBank.z${beach?'*(1.-vBeach.y)':''};
         `);
       if(!islandCinema) return;
+      if(stitch){
+        sh.uniforms.uStitch={value:fairGrain()};
+        sh.fragmentShader='uniform sampler2D uStitch;\n'+sh.fragmentShader;
+        if(!sh.fragmentShader.includes('#include <color_fragment>'))throw Error('Missing ground colour');
+      }
       sh.uniforms.uTurf=cinema.turf;
       sh.uniforms.uPigment=cinema.pigment;
       sh.fragmentShader=meadowSurface()+'uniform sampler2D uTurf;\n'+sh.fragmentShader
@@ -24294,6 +24307,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           vec3 wash=texture2D(uPigment,vHill.xz*.08).rgb;
           vec3 stroke=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).rgb;
           float tuft=stroke.r-.5;
+          ${stitch?'diffuseColor.rgb*=.5+texture2D(uStitch,vHill.xz*.19).rgb;':''}
           float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
           diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
           // Sample in the plane of the bank to keep grain round on steep cuts.
@@ -26538,6 +26552,207 @@ function neighbourTent(craft,colour){
   furnishTent(g,craft,false);
   return g;
 }
+// Leon's four First Morning fairs. The stage stays inside the existing tent
+// footprint. Only the cloth and the two baskets change when the season turns.
+function morningFestival(){
+  const q=new URLSearchParams(location.search);
+  return q.get('festival')!=='previous'&&q.get('heights')!=='previous';
+}
+const fairDays={
+  spring:['#ee7289','#fff1cb',['00100','10101','01110','00100','01010']],
+  summer:['#ffaf26','#fffbd7',['10101','01110','11011','01110','10101']],
+  autumn:['#cd4923','#ffcc57',['00100','01110','11111','01110','00100']],
+  winter:['#197792','#fffcec',['10101','01110','11111','01110','10101']]
+};
+function fairStage(plan,craft,house){
+  const deck=craft(add=>{
+    add(box(4.96,.21,3.04).translate(0,-.17,0),'#724335','boards');
+    for(let i=-5;i<=5;i++)
+      add(box(.451,.09,3.14).translate(i*.454,-.045,0),i%2?'#cd8343':'#e79c54','wood');
+    for(const s of [-1,1]){
+      add(box(.22,.26,.18).translate(s*2.26,-.14,1.52),'#995937','boards');
+      add(cyl(.046,.046,.026,8).rotateX(1.57).translate(s*2.26,-.11,1.62),'#ffbd50','brass');
+    }
+    if(plan.office){
+      add(box(1.84,.13,.48).translate(0,-.19,1.78),'#b57242','wood');
+      add(box(1.3,.02,.46).translate(0,-.115,1.78),'#bb5d40','cloth');
+    }
+  });
+  house.position.y+=.24;house.add(deck);
+  const fairs={};
+  plan.setFair=s=>{
+    if(!fairs[s]){
+      const [dye,thread,pattern]=fairDays[s];
+      fairs[s]=craft((add,oval,limb)=>{
+        for(const side of [-1,1]){
+          const x=side*1.83;
+          add(box(.54,.77,.045).translate(x,1.55,1.667),dye,'cloth');
+          for(let j=-2;j<=2;j++)add(box(.098,.09-.025*Math.abs(j),.046).translate(x+j*.105,1.15,1.667),thread,'cloth');
+          pattern.forEach((row,i)=>{
+            for(let j=0;j<5;j++)if(row[j]==='1')add(box(.078,.078,.018).translate(x+(j-2)*.078,1.55+(2-i)*.078,1.7),thread,'cloth');
+          });
+          const u=side*2.22;
+          add(cyl(.237,.18,.37,9).translate(u,.19,1.29),'#b56638','boards');
+          for(const y of [.09,.324])add(cyl(.19+y*.17,.19+y*.17,.049,9).translate(u,y,1.29),'#ffe2a1','rope');
+          for(let i=-1;i<=1;i++){
+            const a=u+i*.145,h=i?.48:.64;
+            if(s==='autumn'){
+              for(let j=0;j<5;j++)oval(a+.06*Math.cos(j*1.257),h,1.32+.06*Math.sin(j*1.257),.086,.12,.086,j%2?'#ff8b21':'#e35215','petal');
+              add(cyl(.022,.035,.1,5).translate(a,h+.13,1.32),'#50623b','wood');
+            }else if(s==='winter'){
+              add(cyl(.109,.17,.41,7).translate(a,h,1.32),'#176551','leaf');
+              add(cyl(.018,.138,.26,7).translate(a,h+.214,1.32),'#e1faff','petal');
+              oval(a,h,1.46,.065,.072,.062,'#e93136','petal');
+            }else{
+              limb(new T.Vector3(u,.3,1.3),new T.Vector3(a,h,1.44),.033,.02,'#458444','leaf');
+              for(let j=0;j<5;j++)oval(a+.084*Math.sin(j*1.257),h+.084*Math.cos(j*1.257),1.44,.069,.074,.05,i?dye:thread,'petal');
+              oval(a,h,1.485,.064,.064,.055,s==='spring'?'#ffb22b':'#9c4920','petal');
+            }
+          }
+        }
+      });
+      house.add(fairs[s]);
+    }
+    for(const key in fairs)fairs[key].visible=key===s;
+  };
+  plan.setFair(season);
+}
+
+// Bake the small cut stitches once. Mipmaps dissolve them before they shimmer.
+function fairGrain(){
+  if(fairGrain.map)return fairGrain.map;
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+  const c=canvas.getContext('2d');c.fillStyle='#808080';c.fillRect(0,0,128,128);
+  for(let i=0;i<670;i++){
+    const x=Math.floor(hash(i,302)*128),y=Math.floor(hash(i,412)*128);
+    c.fillStyle=['#a39680','#626976','#878f88','#b1a792'][i%4];
+    c.fillRect(x,y,1+i%3,1);
+    if(i%5===0)c.fillRect(x+1,y+1,2,1);
+  }
+  const map=new T.CanvasTexture(canvas);map.wrapS=map.wrapT=T.RepeatWrapping;
+  return fairGrain.map=map;
+}
+function fairWeave(c,wide){
+  c.save();
+  for(let y=0;y<1024;y+=64)for(let x=0;x<1024;x+=64){
+    c.fillStyle=(x+y)%128?'#763c2911':'#fff8c915';c.fillRect(x,y,64,64);
+    c.fillStyle='#ffeabe55';c.fillRect(x+24,y+31,16,3);c.fillRect(x+31,y+24,3,16);
+  }
+  c.translate(512,512);
+  for(let k=0;k<4;k++){
+    c.rotate(Math.PI/2);
+    c.fillStyle='#48283655';c.fillRect(-456,-459,912,46);
+    for(let x=-432;x<440;x+=48)for(let i=-2;i<=2;i++){
+      c.fillStyle=i?'#fff5cecc':'#ffe6b4aa';
+      c.fillRect(x+i*8,-438+(Math.abs(i)-1)*8,8,8);
+    }
+    if(wide)for(let x=-352;x<=352;x+=64){
+      c.fillStyle='#ffedb2c0';c.fillRect(x-9,-385,18,6);c.fillRect(x-3,-391,6,18);
+    }
+  }
+  c.restore();
+}
+
+// A single atlas for the stone apron, with a worn central lane and two
+// stitched bands. Leave soil between the outside stones and the meadow.
+function fairCourt(plan,place){
+  const [x,z]=plan.host,canvas=document.createElement('canvas');
+  canvas.width=canvas.height=gfxLow?512:1024;
+  const c=canvas.getContext('2d'),map=new T.CanvasTexture(canvas);
+  c.scale(canvas.width/1024,canvas.height/1024);
+  map.anisotropy=gfxLow?1:4;
+  const mat=islandTint('stone',{map,alphaTest:.45});
+  mat.defines={...mat.defines,PIPS_SWEPT_GROUND:1};
+  // Subdivide to follow the same world curvature as the terrain below.
+  const floor=place(new T.Mesh(new T.PlaneGeometry(12,6,30,15).rotateX(-Math.PI/2),mat),[x,z+.85]);
+  floor.position.y+=.012;floor.receiveShadow=true;floor.name='Fair paving';
+  // Bevels, chips and joints are painted once per season, never per frame.
+  function stone(u,v,w,h,dye,seed){
+    const r=4+hash(seed,12)*4;
+    c.beginPath();c.moveTo(u+r,v);c.lineTo(u+w-r,v+1);c.lineTo(u+w,v+r);
+    c.lineTo(u+w-1,v+h-r);c.lineTo(u+w-r,v+h);c.lineTo(u+r,v+h-1);
+    c.lineTo(u,v+h-r);c.lineTo(u+1,v+r);c.closePath();
+    c.fillStyle=dye;c.fill();
+    c.lineWidth=2;c.strokeStyle='#713b294a';c.stroke();
+    c.fillStyle='#ffefb566';c.fillRect(u+r,v+3,w-2*r,3);
+    for(let i=0;i<18;i++){
+      c.fillStyle=i%2?'#77382519':'#fff4c322';
+      c.fillRect(u+6+hash(i,seed+7)*(w-16),v+7+hash(seed,i)*(h-16),2+i%6,3+i%3);
+    }
+  }
+  let current;
+  plan.pave=s=>{
+    if(current===s)return;
+    current=s;
+    const [dye,thread,pattern]=fairDays[s];
+    c.clearRect(0,0,1024,1024);
+    for(let row=0;row<10;row++){
+      const y=86+row*85;
+      for(let j=-6;j<=6;j++){
+        const seed=17*row+j+6,u=512+82*j+(row%2?41:0);
+        if(Math.abs(u-512)>440||row>7&&Math.abs(u-512)>385||row===9&&Math.abs(u-512)>295)continue;
+        const path=Math.abs(u-512)<110,edge=row===8||Math.abs(u-512)>375;
+        if(!path&&!edge&&Math.abs(u-512)>310&&hash(seed,32)<.23)continue;
+        const palette=path?['#e3ac72','#e9b77d','#dd9e65']:edge?['#ba794c','#c68c5d','#cc9165']:['#cd9059','#d69c66','#d6995e'];
+        stone(u-39,y+hash(seed,81)*4,80,81,palette[seed%3],seed);
+        if(edge&&!path){
+          c.fillStyle='#fff0c399';c.fillRect(u-19,y+40,38,6);
+        }
+      }
+    }
+    for(const side of [-1,1]){
+      const a=512+side*208;
+      // Small paired inlays echo the hanging standards without indicating
+      // an extra destination between the player and the mayor.
+      pattern.forEach((row,i)=>{
+        for(let j=0;j<5;j++)if(row[j]==='1'){
+          c.fillStyle=i===2&&j===2?thread:dye;
+          c.fillRect(a+13*(j-2)-6,620+i*26,12,24);
+        }
+      });
+      for(let j=0;j<58;j++){
+        const u=512+side*(120+hash(j,41+side)*291),v=800+hash(j,76)*148-75*Math.sin(j*.33);
+        c.fillStyle=j%3?dye:thread;
+        c.fillRect(u,v,6,9);c.fillRect(u+4,v-5,5,8);
+      }
+    }
+    map.needsUpdate=true;
+    arrived=false;t=2;
+    if(shower)shower.visible=false;
+  };
+  let arrived=false,t=2;
+  const pose=new T.Object3D(),a=new T.Color(),b=new T.Color();
+  const shower=!reduced&&!gfxLow?place(new T.InstancedMesh(new T.PlaneGeometry(.105,.077),
+    new T.MeshBasicMaterial({side:T.DoubleSide}),32),[x,z]):null;
+  if(shower){shower.visible=false;shower.frustumCulled=false;}
+  plan.welcomeFair=(dt,p)=>{
+    if(islandCoats){
+      const wetness=islandFilm.value.x,profile=islandProfiles.stone;
+      mat.roughness=profile.rough-wetness*profile.gloss;
+      mat.color.setScalar(1-wetness*profile.absorb);
+    }
+    if(!shower)return;
+    if(!arrived&&Math.hypot(p.x-x,p.z-z)<5.4){
+      arrived=true;t=0;
+      const [dye,thread]=fairDays[current];
+      a.set(dye);b.set(thread);
+      for(let i=0;i<shower.count;i++)shower.setColorAt(i,i%3?a:b);
+      shower.instanceColor.needsUpdate=true;
+    }
+    if(t>=1.6)return;
+    t+=dt;
+    shower.visible=t<1.6;
+    for(let i=0;i<shower.count;i++){
+      const f=clamp((t-.24*hash(i,17))/1.34,0,1),side=i%2?1:-1;
+      pose.position.set(side*(2.18+f*(hash(i,48)*3.2-1.22)),.73*(1-f)+(4.3+hash(i,6)*3)*f*(1-f),-1.5+f*(1+4*hash(i,34)));
+      pose.rotation.set(f*9+i,i+f*5,side*7*f);
+      pose.scale.setScalar(smooth(0,.1,f)*(1-smooth(.74,1,f)));
+      pose.updateMatrix();shower.setMatrixAt(i,pose.matrix);
+    }
+    shower.instanceMatrix.needsUpdate=true;
+  };
+  plan.pave(season);
+}
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
 function landingFilm(){
@@ -26572,6 +26787,7 @@ function landingIsland(lineup=false,days=false){
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
   if(days&&!lineup&&new URLSearchParams(location.search).get('heights')!=='previous')
     plan.ridge=morningHeadwaters(plan);
+  plan.festival=!!plan.ridge&&morningFestival();
   if(plan.ridge){
     // Wading shelf, then the original swimming threshold beyond the breakers.
     const deep=tide.depth;
@@ -26729,11 +26945,13 @@ function landingSquare(plan,place,craft,v,blocks,m){
         add(new T.TorusGeometry(.05,.016,5,9).translate(x+.113,1.05,.85),'#fff2c9','ceramic');
       }
     }
-    limb(v(0,2.8,0),v(0,4.35,0),.052,.049);
-    add(box(1,.54,.06).translate(.52,3.98,0),'#ee7944','cloth');
-    oval(.45,3.98,.045,.155,.155,.025,'#fff2bf','cloth');
+    const flag=plan.festival?3.74:3.98;
+    limb(v(0,2.8,0),v(0,flag+.37,0),.052,.049);
+    add(box(1,.54,.06).translate(.52,flag,0),'#ee7944','cloth');
+    oval(.45,flag,.045,.155,.155,.025,'#fff2bf','cloth');
   });
   plan.booth=booth;place(booth,[x,z-2.85]);m.buildings.add(booth);
+  if(plan.festival){fairCourt(plan,place);fairStage(plan,craft,booth);}
   for(let i=-2;i<=2;i++)blocks.push([x+i,z-2.85,1.48]);
   const board=craft((add,oval,limb)=>{
     for(const s of [-1,1])limb(v(s*.83,0,0),v(s*.83,2,0),.087,.078);
@@ -26867,6 +27085,7 @@ function landingPeople(plan,place,blocks){
   });
   const follow=plan.days&&landingRoutes(plan,blocks,walkers);
   plan.walk=(dt,p,paused)=>{
+    plan.welcomeFair?.(dt,p);
     for(const walker of walkers){
       const {key,g,block}=walker,pos=plan[key],base=plan.centres[key];
       const home=plan.homes.find(h=>h.owner===key);
@@ -26943,10 +27162,14 @@ function landingMarkers(plan,job,X,Y,art){
 
 // One celebration in the workshop and outside. The award is independent of
 // the equipped tool so lifting it never changes the next working grip.
-function morningAwards(gear,arm,craft){
+function morningAwards(gear,arm,craft,fair=false){
   const models=new Map();
-  let shown=null;
-  function hide(){if(shown)shown.visible=false;shown=null;}
+  let shown=null,cheer=null;
+  function hide(){
+    if(shown)shown.visible=false;
+    if(cheer)cheer.visible=false;
+    shown=null;
+  }
   function show(item,raise,reveal=null,progress=0){
     if(!arm)return;
     const key=item==='goldRod'?'rod':item;
@@ -26988,6 +27211,26 @@ function morningAwards(gear,arm,craft){
       shown.rotation.z=.12+.12*jump-.07*settle;
     }
     shown.rotation.y=-.24*raise;
+    if(fair&&!reduced){
+      if(!cheer){
+        // A single burst of light, clear of the face and the raised tool.
+        const sparks=[];
+        for(const s of [-1,1])for(let i=0;i<3;i++){
+          const x=s*(.69-.17*i),y=.16+.18*i;
+          for(let j=-2;j<=2;j++){
+            const strip=new T.PlaneGeometry(.032,[.032,.094,.21][2-Math.abs(j)]);
+            sparks.push(fac(strip.translate(j*.032,0,0).rotateZ(.23*s).translate(x,y,0),i===1?'#fffbd5':'#ffd041'));
+          }
+        }
+        cheer=new T.Mesh(prJoin(sparks),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+        pip.add(cheer);
+      }
+      const f=reveal===null?raise:progress;
+      cheer.visible=f>.32&&f<.83;
+      cheer.position.copy(p);
+      cheer.scale.setScalar(.68+.56*smooth(.32,.68,f));
+      cheer.scale.y*=1-smooth(.71,.83,f);
+    }
   }
   return {hide,show};
 }
@@ -27258,9 +27501,9 @@ function harbourFoliage(source,pine){
 
 // Round, tapering bole and five buttress roots. Each fork carries a skirt
 // of foliage, with two offset tiers above it. Still two draws per tree.
-function harbourLinden(seed){
+function harbourLinden(seed,fair){
   const g=new T.Group(),wood=[],leaves=[],folds={light:[],pivots:[],axes:[]},phase=hash(seed,4)*6.283;
-  const spread=.56+.18*hash(seed,32),rise=.92+.18*hash(seed,33);
+  const spread=(fair?.69:.56)+.18*hash(seed,32),rise=(fair?.84:.92)+.18*hash(seed,33);
   const trunk=new T.CylinderGeometry(1,1,1,20,9,true),p=trunk.attributes.position;
   for(let i=0;i<p.count;i++){
     const t=p.getY(i)+.5,a=Math.atan2(p.getZ(i),p.getX(i));
@@ -27281,6 +27524,10 @@ function harbourLinden(seed){
     layeredCrown(leaves,.62*spread*Math.cos(a),2+.55*rise+.16*hash(seed,i),.62*spread*Math.sin(a),.68,seed+i+5,.9,folds);
   }
   layeredCrown(leaves,.21*Math.cos(phase),2+1.09*rise,.21*Math.sin(phase),.59,seed+8,.88,folds);
+  if(fair)for(let k=0;k<5;k++){
+    const a=phase+1.257*k;
+    wood.push(fac(new T.CylinderGeometry(.087,.15,.45,6).rotateZ(.97).translate(.38,.112,0).rotateY(a),'#a86633'));
+  }
   part(islandUV(prJoin(wood)),g).material=islandMaterial('wood');
   const base=['#81b64a','#70ac50','#8ebc50','#67a955'][seed%4],y0=1.36,y1=3.56;
   const crown=part(fac(mergeGeos(leaves),(x,y,z,k)=>leafY(base,y,y0,y1,k)),g);
@@ -27384,8 +27631,9 @@ function harbourTerrain(world){
     function tree(x,z,seed,pine=false){
       const id=pine?100+seed%3:seed%8;
       if(!models.has(id)){
-        const model=pine?propTree('pine',510+id,2):harbourLinden(380+id);
+        const model=pine?propTree('pine',510+id,2):harbourLinden(380+id,plan.festival);
         model.children[1].material=pine?pineMat:lindenMat;
+        if(plan.festival&&!pine)model.children[1].userData.keep=1;
         models.set(id,model);
       }
       const g=models.get(id).clone(),size=.91+.21*hash(seed,81);
@@ -27437,7 +27685,7 @@ function harbourTerrain(world){
     // Reuse the shoreline blooms and clear them with the same camp footprint.
     const open=(x,z)=>(!ridge||!ridge.blocked(x,z)&&Math.abs(x)>1.05&&Math.abs(x+5)>1.05||z> -2)&&bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
       !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&(!plan.mill||Math.hypot(x-plan.mill.x,z-plan.mill.z)>2);
-    const patches=plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
+    const patches=plan.festival?[[2.1,11.3],[-2.8,11.2],[1,12.3],[6.8,7.3],[-6.8,7.3]]:plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
     for(let i=0;i<220;i++){
       const x=plan.landing?hash(i,432)*68-34:hash(i,432)*39-22,z=hash(i,533)*53-26;
       if(open(x,z)&&!patches.some(([u,v])=>Math.hypot(x-u,z-v)<2.6))patches.push([x,z]);
@@ -27453,7 +27701,35 @@ function harbourTerrain(world){
       }
     });
     beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
-    plan.plantSeason=s=>{for(const bed of beds)bed.visible=s!=='winter';};
+    const blooms={summer:flowers.geometry};
+    plan.plantSeason=s=>{
+      for(const bed of beds)bed.visible=s!=='winter';
+      if(!plan.festival)return;
+      if(s!=='winter'){
+        if(!blooms[s])blooms[s]=woodlandPlant('flower',true,s);
+        flowers.geometry=blooms[s];
+      }
+      plan.setFair?.(s);plan.pave?.(s);
+      lindenMat.color.setScalar(1);
+      const palette={
+        spring:['#ffa0af','#94ca58','#ffbbcc','#77b94c'],
+        summer:['#6cad39','#479644','#8dbd37','#319252'],
+        autumn:['#ed652b','#f7a425','#d63724','#ff8832'],
+        winter:['#73a8a2','#558d81','#6f9298','#7ba295']
+      }[s];
+      for(const [id,tree] of models)if(id<8){
+        const crown=tree.children[1],fold=crown.geometry.attributes.leafFold;
+        const {position,color}=crown.geometry.attributes;
+        const base=new T.Color(palette[id%4]),tip=new T.Color(s==='winter'?'#f0fcff':s==='autumn'?'#ffd548':s==='spring'&&id%2===0?'#fff5ed':'#cff86a');
+        const c=new T.Color();
+        for(let i=0;i<position.count;i++){
+          const h=clamp((position.getY(i)-1.34)/2.25,0,1),t=fold.getY(i);
+          c.copy(base).lerp(tip,s==='winter'?smooth(.18,.84,h+t*.23):.26*h*h+(t>.84?.34:0)).multiplyScalar(.69+.32*h+.09*t);
+          color.setXYZ(i,c.r,c.g,c.b);
+        }
+        color.needsUpdate=true;
+      }
+    };
     const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
     for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){
@@ -29920,6 +30196,17 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   let savedScraps=null;
   const pits=[],bugs=[];
   const hollow=make(add=>{
+    if(plan.festival){
+      // A low lip with a shadowed inner bevel. Keep the centre open to seeds.
+      add(cyl(.35,.34,.018,12).translate(0,.022,0),'#341f25','soil');
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6,h=.025+.068*hash(j,941);
+        add(box(.211,h,.1+.063*hash(j,321)).rotateZ(.23*Math.cos(j*2.7)).translate(0,h*.5+.022,.392).rotateY(a),j%3?'#a96737':'#ce8446','soil');
+        add(box(.18,.058,.056).rotateX(.52).translate(0,.048,.322).rotateY(a),'#562c23','soil');
+        if(j%3)add(box(.068,.056,.073).translate(.06,.029,.49+.085*hash(j,49)).rotateY(a),'#ad6a3b','soil');
+      }
+      return;
+    }
     add(cyl(.397,.36,.025,24).translate(0,.027,0),'#513322','soil');
     add(new T.TorusGeometry(.396,.062,7,28).rotateX(1.57).translate(0,.042,0),'#a76b3d','soil');
   });
@@ -29971,7 +30258,23 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const clear=(u,w)=>Math.hypot(u-x,w-z)<.48;
     pits.push({pos,model:place(hollow.clone(),pos),restore:[plan.clearSite(x,z,clear),m.clearTurf?.(clear),plan.clearPlants(clear)]});
   }
-  const tools=morningToolKit(make,v,!!plan.ridge);
+  const crumbs=plan.festival&&!reduced?make(add=>{
+    for(let i=0;i<9;i++){
+      const r=.045+.051*hash(i,8);
+      add(box(r,r,r).rotateZ(i).translate(0,hash(i,23)*.23,.16+.28*hash(i,46)).rotateY(2.4*i),i%2?'#9e552d':'#edaa57','soil');
+    }
+  }):null;
+  if(crumbs){scene.add(crumbs);crumbs.visible=false;}
+  // The float and hoop supply the contact point. Keep the centre clear so
+  // a child can see what has landed, including in the top-down fishing view.
+  const spray=plan.festival&&!reduced?make(add=>{
+    for(let i=0;i<12;i++){
+      const r=i%2?.039:.062;
+      add(box(r,r*2,r).rotateZ(i).translate(0,.1+.26*hash(i,79),.29+.24*hash(i,27)).rotateY(i*2.4),i%3?'#fbffff':'#8de6ed','glaze');
+    }
+  }):null;
+  if(spray){scene.add(spray);spray.visible=false;}
+  const tools=morningToolKit(make,v,!!plan.ridge,plan.festival);
   Object.assign(gear,tools);
   for(const tool of Object.values(tools)){tool.visible=false;arm?.g.add(tool);}
   // Friends demonstrate the current activity but never change Pip's stock.
@@ -30090,7 +30393,9 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     // Fruit always returns to the same branch it fell from.
     const {x,z}=n.tree;
     n.kind='shake';n.model=n.tree.g;n.pos=[x,z];n.size=n.model.scale.x;n.done=false;
-    n.prop.position.set(x,at(x,z)+1.63,z+1.28);
+    n.reach=plan.festival?1.54*n.size:1.28;
+    n.prop.visible=true;
+    n.prop.position.set(x,at(x,z)+(plan.festival?1.39*n.size:1.63),z+n.reach);
   }
   function setup(){
     ready=true;
@@ -30270,6 +30575,15 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
   }
   function pose(b,u){
     const n=b.n,k=n.kind,model=n.model;
+    if(crumbs&&(k==='dig'||k==='fossil'||k==='fill')){
+      const f=clamp((u-.48)/.39,0,1);
+      crumbs.visible=f>0&&f<1;
+      if(crumbs.visible){
+        const [x,z]=n.pos;
+        crumbs.position.set(x,at(x,z)+1.88*f*(1-f),z);
+        crumbs.scale.setScalar((.54+f)*(1-smooth(.71,1,f)));
+      }
+    }
     const strike=k==='tree'||k==='rock';
     const contact=k==='rock'?.745:.59,stroke=k==='tree'&&u>=.41?1:0,phase=k==='rock'?u:u/.41-stroke;
     if(!reduced&&PIP2.refs?.active&&arm){
@@ -30322,6 +30636,15 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       }
       line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
     }
+    if(spray&&(k==='fish'||k==='bug')){
+      const fishing=k==='fish',f=clamp((u-(fishing?.73:.51))/.26,0,1);
+      spray.visible=f>0&&f<1;
+      if(spray.visible){
+        spray.position.copy(fishing?n.water:model.position);
+        spray.position.y+=f*(1-f)*(fishing?1.86:.55);
+        spray.scale.setScalar((fishing?1.48:1)*(.69+f)*(1-smooth(.6,1,f)));
+      }
+    }
     if(k==='fire'){
       const step=b.put.count*Math.min(1,u*1.18),full=b.was.wood+b.put.wood>=5&&b.was.stone+b.put.stone>=2;
       const rocks=Math.min(b.put.stone,Math.floor(step+.01)),sticks=Math.max(0,Math.floor(step+.01)-b.put.stone);
@@ -30351,8 +30674,9 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(k==='shake'){
       if(!reduced)model.rotation.z=.11*Math.sin(22*u)*(1-smooth(.54,.91,u));
       const t=smooth(.41,.89,u);
-      n.prop.position.y=at(...n.pos)+1.49-1.46*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
-      n.prop.position.z=n.pos[1]+1.28+.17*t;
+      const start=plan.festival?1.39*n.size:1.49;
+      n.prop.position.y=at(...n.pos)+start+(.03-start)*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
+      n.prop.position.z=n.pos[1]+n.reach+(1.45-n.reach)*t;
     }
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
@@ -30567,25 +30891,42 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
   const [x,z]=plan.host;
   const centre=[plan.booth.position.x,plan.booth.position.z];
   scene.remove(plan.booth);
-  m.buildings.add(place(campHall(craft),centre));
+  const hall=place(campHall(craft),centre);m.buildings.add(hall);
   people.host.visible=false;
   const i=blocks.findIndex(b=>b[0]===x&&b[1]===z&&b[2]===.45);
   if(i>=0)blocks.splice(i,1);
   plan.office=true;
+  if(plan.festival)fairStage(plan,craft,hall);
   plan.host=[centre[0],centre[1]+2.06];
-  place(campPost(craft),[centre[0]-1.85,centre[1]+1.89]);
+  plan.post=[centre[0]-(plan.festival?1.38:1.85),centre[1]+1.89];
+  place(campPost(craft),plan.post);
 }
 
 // The rehearsal room uses exactly the same grips and geometry as the island.
-function morningToolKit(make,v,detail=false){
+function morningToolKit(make,v,detail=false,fair=false){
+  function fieldTool(key){
+    if(!fair)return TOOL[key];
+    const g=TOOL[key].clone();
+    g.add(make((add,oval)=>{
+      grip(add,-.456);
+      add(cyl(.046,.052,.095,9).translate(0,-.806,0),'#176766','metal');
+      if(key==='shovel'){
+        oval(0,-.943,0,.052,.129,.125,'#438e99','metal');
+        oval(0,-1.02,0,.043,.063,.098,'#f5e1ab','brass');
+      }
+    }));
+    return g;
+  }
   function grip(add,y){
     if(!detail)return;
+    if(fair)for(let i=-1;i<=1;i++)add(cyl(.056,.057,.024,9).rotateZ(.18).translate(0,y+i*.069,0),'#ea6536','cloth');
     add(cyl(.052,.055,.26,9).translate(0,y,0),'#206866','leather');
     for(const dy of [-.13,.13])add(cyl(.058,.058,.032,10).translate(0,y+dy,0),'#ffbd50','brass');
   }
   return {
     net:make((add,oval,limb)=>{
       grip(add,-.34);
+      if(fair)for(let i=0;i<8;i++)add(box(.085,.084,.085).translate(0,.319,0).rotateZ(i*.785).translate(0,.97,0),i%2?'#ffcd53':'#318386','cloth');
       limb(v(0,-.5,0),v(0,.67,0),.034,.025,'#9b5832','wood');
       add(new T.TorusGeometry(.32,.035,8,24).translate(0,.97,0),'#ec6444','cloth');
       for(let j=-2;j<=2;j++){
@@ -30594,7 +30935,7 @@ function morningToolKit(make,v,detail=false){
         limb(v(-h,.97+a,0),v(h,.97+a,0),.009,.009,'#fff4cd','cloth');
       }
     }),
-    axe:TOOL.axe,pick:TOOL.pick,shovel:TOOL.shovel,
+    axe:fieldTool('axe'),pick:fieldTool('pick'),shovel:fieldTool('shovel'),
     can:make((add,oval,limb)=>{
       if(detail){
         add(cyl(.156,.156,.036,16).translate(0,-.124,0),'#ffb644','brass');
@@ -30607,6 +30948,15 @@ function morningToolKit(make,v,detail=false){
     }),
     rod:make((add,oval,limb)=>{
       grip(add,-.37);
+      if(fair){
+        for(let i=0;i<3;i++){
+          const y=.18+.39*i;
+          add(cyl(.043-i*.006,.046-i*.006,.174,9).translate(0,y,0),'#116a75','glaze');
+          add(cyl(.048-i*.006,.048-i*.006,.037,9).translate(0,y+.061,0),'#ffce54','brass');
+        }
+        for(let i=0;i<3;i++)add(new T.TorusGeometry(.041,.011,4,8).rotateX(1.57).translate(0,.29+i*.39,.057),'#ffbd50','brass');
+        add(cyl(.092,.092,.04,10).rotateX(1.57).translate(0,-.15,-.06),'#177978','metal');
+      }
       if(detail){
         for(let i=0;i<3;i++)add(cyl(.038-i*.006,.038-i*.006,.044,9).translate(0,.29+i*.39,0),'#bf4027','cloth');
         add(new T.TorusGeometry(.081,.019,6,14).translate(0,-.15,.048),'#225a60','metal');
@@ -30663,6 +31013,7 @@ function campTextiles(){
   }
   const floor=paint(gfxLow?512:1024,c=>{
     weave(c,true);
+    if(morningFestival())fairWeave(c,false);
     c.strokeStyle='#744b3955';c.lineWidth=7;c.strokeRect(26,26,972,972);
     c.setLineDash([8,5]);c.strokeStyle='#fff5dbb0';c.lineWidth=2;
     for(const i of [19,33])c.strokeRect(i,i,1024-i*2,1024-i*2);
@@ -30735,6 +31086,7 @@ function campTextiles(){
   });
   const tarp=paint(gfxLow?512:1024,c=>{
     weave(c);
+    if(morningFestival())fairWeave(c,true);
     for(const angle of [0,Math.PI/2]){
       c.save();c.translate(512,512);c.rotate(angle);
       for(const x of [-258,0,258]){
@@ -31199,7 +31551,7 @@ function campHall(craft){
     const peak=new T.Shape();peak.moveTo(-2.39,0);peak.lineTo(0,.94);peak.lineTo(2.39,0);
     add(new T.ShapeGeometry(peak).translate(0,1.94,1.39),'#317666','cloth');
     oval(0,2.29,1.55,.24,.24,.06,'#ffbf49','brass');
-    b(0,.014,1.4,1.33,.03,1.22,'#bb5d40','cloth');
+    b(0,.014,morningFestival()?1.17:1.4,1.33,.03,morningFestival()?.8:1.22,'#bb5d40','cloth');
   }));
   return g;
 }
@@ -32657,7 +33009,7 @@ function morningGame(scene,m,blocks,control,bar){
     gear.blade=landingBlade(craft);arm?.g.add(gear.blade);
   }
   const palm=new T.Vector3();
-  const awards=morningAwards(gear,arm,craft);
+  const awards=morningAwards(gear,arm,craft,plan.festival);
   function showRoll(raise,bob){
     const roll=rolls[colour];
     roll.visible=true;
@@ -32879,7 +33231,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function doors(){
     const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:[x-1.19,z+1.57]}));
-    if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:[-1.85,6.04]});
+    if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:plan.post});
     return entries;
   }
   // 'Sender · text'. Letters change with the chapter and Pip's own letter
@@ -39680,6 +40032,18 @@ function terrainScene(meadow) {
     new URLSearchParams(location.search).get('surfaces')!=='previous';
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
+  if(meadow.world?.yard?.study?.festival){
+    // Use the swept snow channel only on terrain. Comparison finishes can
+    // be shared with props, so keep the define local to this mesh.
+    // The old finish normally shares MAT, including its rain response.
+    const previous=!islandCoats&&MAT.clone();
+    if(previous)meadow.wetGround=previous;
+    ground.material=ground.material.map(source=>{
+      const mat=islandCoats?source:previous;
+      mat.defines={...source.defines,PIPS_SWEPT_GROUND:1};
+      return mat;
+    });
+  }
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const paramsForTerrain=new URLSearchParams(location.search);
   if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
@@ -39952,7 +40316,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
   const accept=o=>targets.has(o);
   let snowReady=false;
   function snowMask(){
-    const {W,box,map,tex}=SNX;
+    const {W,box,map,tex}=SNX,plan=meadow.world?.yard?.study;
     box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
     for(let j=0;j<W;j++) for(let i=0;i<W;i++){
       const x=box.x+(i+.5)*box.z/W,z=box.y+(j+.5)*box.w/W;
@@ -39963,12 +40327,17 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       const river=meadow.bank(x,z)<.35 ? smooth(water-.04,water+.08,y) : 1;
       const coast=shore>-5 ? smooth(meadow.sea,meadow.sea+.28,y) : 1;
       const trail=.62+.38*smooth(.28,.92,meadow.distance(x,z));
+      // The market is swept each morning. Keep a soft rim of packed snow,
+      // but remove the deep drift under crates, boots and the timber stage.
+      const edge=plan?.festival?plan.plaza(x,z)+.022*Math.sin(x*3+z*2)+.016*Math.cos(z*5-x):2;
+      const drift=smooth(.98,1.1,edge);
       const k=4*(j*W+i);
       map[k]=Math.round(255*river*coast*trail);
+      map[k+2]=Math.round(map[k]*(.32+.68*smooth(.77,1.04,edge)));
       const bank=smooth(.16,.68,meadow.bank(x,z)),beach=1-smooth(-2.2,-1.3,shore);
       const shoulder=smooth(.38,1.18,meadow.distance(x,z));
       map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
-        Math.round(255*river*coast*beach*bank*(.23+.77*shoulder)) : 0;
+        Math.round(255*river*coast*beach*bank*drift*(.23+.77*shoulder)) : 0;
     }
     tex.needsUpdate=true;snowReady=true;
   }
@@ -39997,6 +40366,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     surfaceMoisture(dt,!inside,season==='winter',raining(),state.wx.k);
     const film=!inside && !gfxLow ? wet : 0;
     if(film!==islandFilm.value.x || islandFilm.value.y!==+!gfxLow) islandWeather(film,!gfxLow);
+    if(meadow.wetGround)meadow.wetGround.roughness=MAT.roughness;
     SNX.u.uSnow.value=+(season==='winter' && !inside);
     SNX.mesh.visible=season==='winter' && out;
     if(SNX.mesh.visible){

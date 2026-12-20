@@ -147,6 +147,7 @@ terrain-brook.js
 terrain-tide.js
 terrain-clearing.js
 terrain-tents.js
+terrain-festival.js
 terrain-landing.js
 terrain-headwaters.js
 terrain-harbour.js

@@ -264,6 +264,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     }
     geo.setAttribute('beach',new T.BufferAttribute(shore,2));
   }
+  const stitch=!gfxLow&&meadow?.world?.yard?.study?.festival;
   const film=new Float32Array(layer.length*4);
   if(islandCoats){
     for(let i=0;i<layer.length;i++){
@@ -276,7 +277,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     if(!islandCoats) return islandScatterFinish(name);
     const m=islandSpecial(MAT.clone(),name);
     m.color.setScalar(1);
-    m.customProgramCacheKey=()=> 'hillside-bank'+(meadow?'-turf':'')+(beach?'-beach':'');
+    m.customProgramCacheKey=()=> 'hillside-bank'+(stitch?'-fair':'')+(meadow?'-turf':'')+(beach?'-beach':'');
     m.onBeforeCompile=sh=>{
       sh.uniforms.uRainFilm=islandFilm;
       const vary='varying vec4 vBank; varying vec3 vHill;\n';
@@ -289,6 +290,11 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           diffuseColor.rgb*=1.-uRainFilm.x*vBank.z${beach?'*(1.-vBeach.y)':''};
         `);
       if(!islandCinema) return;
+      if(stitch){
+        sh.uniforms.uStitch={value:fairGrain()};
+        sh.fragmentShader='uniform sampler2D uStitch;\n'+sh.fragmentShader;
+        if(!sh.fragmentShader.includes('#include <color_fragment>'))throw Error('Missing ground colour');
+      }
       sh.uniforms.uTurf=cinema.turf;
       sh.uniforms.uPigment=cinema.pigment;
       sh.fragmentShader=meadowSurface()+'uniform sampler2D uTurf;\n'+sh.fragmentShader
@@ -297,6 +303,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           vec3 wash=texture2D(uPigment,vHill.xz*.08).rgb;
           vec3 stroke=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).rgb;
           float tuft=stroke.r-.5;
+          ${stitch?'diffuseColor.rgb*=.5+texture2D(uStitch,vHill.xz*.19).rgb;':''}
           float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
           diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
           // Sample in the plane of the bank to keep grain round on steep cuts.

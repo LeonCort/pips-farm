@@ -264,6 +264,22 @@ for(let i=0;i<blooms.count;i++){
 }
 plan.plantSeason('winter');assert(!blooms.visible);
 plan.plantSeason('summer');assert(blooms.visible);
+if(plan.festival){
+ const beds=new Set(),hues=new Set(),tree=grove[0].g.children[1];
+ const before=plan.booth.children.length;
+ for(let round=0;round<2;round++){
+   for(const s of ['spring','summer','autumn','winter']){
+     plan.plantSeason(s);
+     assert.equal(blooms.visible,s!=='winter');
+     if(blooms.visible)beds.add(blooms.geometry);
+     hues.add(tree.geometry.attributes.color.getX(0));
+     assert.deepEqual(islandFinishAudit(plan.booth).gaps,[]);
+   }
+   assert(plan.booth.children.length<=before+3,'reuse festival decorations');
+ }
+ assert.equal(beds.size,3);assert.equal(hues.size,4);
+ plan.plantSeason(season);
+}
 console.log('Grove',grove.length,pines.length,blooms.count);
 function viewAt(x,z){
  p.set(x,m.field.at(x,z),z);lab.focus.copy(p);lab.goal.copy(p);

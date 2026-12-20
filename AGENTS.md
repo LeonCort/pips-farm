@@ -166,6 +166,10 @@ at the western fishing spot without touching a save. Walk east to the timber bri
 cross and follow the two ladders. The landing days coverage test checks the return
 trip and closes each crossing in turn to detect shortcuts.
 
+On that route, `&festival=previous` restores the previous square, trees, ground,
+tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,
+`autumn` or `winter` with `&practice=1` to compare each fair without writing a save.
+
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 
 Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the
