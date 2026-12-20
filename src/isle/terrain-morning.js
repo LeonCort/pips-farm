@@ -84,7 +84,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
 }
 
 // Snow hides ordinary grass. Keep a single batch of frost-tipped stems
-// around sweep-first finds, using the same cut mask as the action button.
+// around finds in long grass. Picking one leaves the grass mask intact.
 function morningRushes(scene,plan,drops,at){
   const vertices=[],colors=[],indices=[],matrix=new T.Matrix4();
   for(let i=0;i<32;i++){
@@ -111,7 +111,7 @@ function morningRushes(scene,plan,drops,at){
     for(const d of drops){
       const [x,z]=d.pos;
       if(!d.taken&&plan.height(x,z)>.2)
-        stems.setMatrixAt(stems.count++,matrix.makeTranslation(x,at(x,z),z));
+        stems.setMatrixAt(stems.count++,matrix.makeScale(1,plan.groves?.65:1,1).setPosition(x,at(x,z),z));
     }
     stems.instanceMatrix.needsUpdate=true;
   };
@@ -165,11 +165,24 @@ function morningGame(scene,m,blocks,control,bar){
   const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
   for(const roll of rolls){roll.visible=false;pip.add(roll);}
 
+  // Keep tiny finds readable on snow. The mixed coat is shared with the
+  // village, so only the pickup batch gets the dry snow uniform.
+  const exposed=new Map();
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
     g.rotation.y=i*1.74;g.scale.setScalar(plan.ridge?(kind==='wood'?1.72:1.45):kind==='wood'?1.48:1.25);
     if(landing)g.visible=!!days;
-    if(days)g.scale.multiplyScalar(1.14);
+    if(plan.groves){
+      g.scale.multiplyScalar(kind==='wood'?.67:.84);
+      const mesh=g.children[0],base=mesh.material;
+      if(!exposed.has(base)){
+        const coat=base.clone();
+        coat.onBeforeCompile=base.onBeforeCompile;coat.customProgramCacheKey=base.customProgramCacheKey;
+        coat.userData.noSnow=1;exposed.set(base,coat);
+      }
+      mesh.material=exposed.get(base);
+    }
+    else if(days)g.scale.multiplyScalar(1.14);
     return {kind,pos,g};
   }));
   const rushes=plan.clearings&&morningRushes(scene,plan,drops,at);
@@ -451,6 +464,7 @@ function morningGame(scene,m,blocks,control,bar){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
       }
+      plan.packSnow?.(drops.map(d=>d.pos));
       errands?.settle(footprint,camp.pos);
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       if(days)complete(stage(),false);else advance();brookSound('morning');plan.walk(0,p,true);return;
@@ -512,7 +526,7 @@ function morningGame(scene,m,blocks,control,bar){
     const job=stage();
     if(needsCraft()){
       const cost=materials(),net=job.tool==='net';
-      if(!ready({cost}))return net?'Samla en gren och en sten. De gömmer sig i det höga gräset.':'Samla två grenar. De gömmer sig i det höga gräset.';
+      if(!ready({cost}))return net?'Plocka upp en gren och en sten från marken.':'Plocka upp två grenar från marken.';
       return 'Gå in i verkstaden på torget. Bygg '+(net?'en håv':'ett fiskespö')+' vid bänken.';
     }
     if(tale.meeting())return 'Välj vem du vill hjälpa först. Rut är i väster och Tage är i öster.';
@@ -709,10 +723,7 @@ function morningGame(scene,m,blocks,control,bar){
       // the action button. Their own Prata bubble still starts a conversation.
       if(days){
         const find=list.find(n=>n.g&&!n.taken&&distance(n.pos)<1.23);
-        if(find){
-          if(plan.height(...find.pos)<.2)return find;
-          if(owned.has('blade'))return {kind:'blade',pos:find.pos};
-        }
+        if(find)return find;
       }
       // Everyone is always up for a chat, also while Pip carries a tent.
       const friend=days&&['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<=1.65);
@@ -731,14 +742,11 @@ function morningGame(scene,m,blocks,control,bar){
           .sort((a,b)=>(b.tool===active)-(a.tool===active)||distance(a.pos)-distance(b.pos))[0];
         if(near&&(!near.tool||near.tool===active||!soil))return near;
       }else if(friend)return person(friend);
-      const drop=drops.find(d=>!d.taken&&(days?plan.height(...d.pos)<.2:d.g.visible)&&distance(d.pos)<1.23);
+      const drop=drops.find(d=>!d.taken&&d.g.visible&&distance(d.pos)<1.23);
       if(drop)return drop;
       if(soil)return soil;
       if(!owned.has('blade')||p.y<.46)return null;
-      if(rushes&&zoneSeason==='winter'){
-        const tuft=drops.find(d=>!d.taken&&distance(d.pos)<1.23&&plan.height(...d.pos)>.2);
-        return tuft?{kind:'blade',pos:tuft.pos}:null;
-      }
+      if(rushes&&zoneSeason==='winter')return null;
       const x=p.x+Math.sin(pip.rotation.y)*.87,z=p.z+Math.cos(pip.rotation.y)*.87;
       if(plan.height(x,z)>.2||plan.height(p.x,p.z)>.2)return {kind:'blade',pos:[x,z]};
       return null;
@@ -765,7 +773,9 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=b.gift?trade:stage(),n=b.n;
     if(n.g){
-      n.g.visible=false;n.taken=true;bag[n.kind]++;tale?.event(n.kind);pickupFlight(n.kind);brookSound('basket');return;
+      n.g.visible=false;n.taken=true;
+      if(rushes)rushes(m.world.yard.wild,true);
+      bag[n.kind]++;tale?.event(n.kind);pickupFlight(n.kind);brookSound('basket');return;
     }
     if(job.cost){
       for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
@@ -1086,6 +1096,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
+    plan.packSnow?.(drops.map(d=>d.pos));
     if(rushes)rushes(m.world.yard.wild,true);
     wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
@@ -1114,9 +1125,12 @@ function morningGame(scene,m,blocks,control,bar){
     yes.onpointerenter=()=>answerChoice(false);noThanks.onpointerenter=()=>answerChoice(true);
   }
   if(days)timeHold=true;
+  // First Morning starts with an empty bag. The mayor grants the tent,
+  // while older rehearsals still introduce the bag with their first gift.
+  const packLocked=()=>!days&&fresh();
   function closePack(){pockets=false;pack.hide();}
   function openPack(needed,quick=false){
-    if(preview||reviewing||talk||chartOpen||fresh())return;
+    if(preview||reviewing||talk||chartOpen||packLocked())return;
     pockets=true;approaching=null;held=false;
     pack.show(owned,active,bag,colour,needed,seaside&&quick);
     brookSound('fabric');
@@ -1197,7 +1211,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function packDraw(job){
     projectThoughts();
-    const hidden=reviewing||!!talk||!!busy||chartOpen||fresh();
+    const hidden=reviewing||!!talk||!!busy||chartOpen||packLocked();
     backpack.hidden=hidden||preview||pockets;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -1243,7 +1257,7 @@ function morningGame(scene,m,blocks,control,bar){
       else if(preview)cancelPlacement();
       else if(pockets)closePack();
       else if(M2.mode)m2Open();
-    }else if(!talk&&!busy&&!chartOpen&&!fresh()){
+    }else if(!talk&&!busy&&!chartOpen&&!packLocked()){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
       if(/^[1-9]$/.test(k))selectItem(pack.tools[Number(k)-1]);
@@ -1441,6 +1455,7 @@ function morningGame(scene,m,blocks,control,bar){
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
+    plan.packSnow?.(drops.map(d=>d.pos));
     market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
