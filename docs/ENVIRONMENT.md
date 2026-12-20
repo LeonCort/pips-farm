@@ -21,8 +21,8 @@ An empty campsite may be the most valuable space on the island.
    material edges to connect things to the ground. Judge a tree in a grove and in front
    of the camera. Preserve the view when a player places a tent.
 2. **Level design and accessibility. What can I do here?** Make open routes, obstacles
-   and tool requirements legible through shape, placement and response. An exposed twig
-   should be collectible. A tuft holding one should visibly change after a sweep.
+   and tool requirements legible through shape, placement and response. Pick up visible twigs and stones
+   by hand even in tall grass. A sweep changes the grass independently.
    Make clearing a choice that lasts. Check without reading, without sound and without
    relying on colour alone. Keep touch forgiving and reduced motion useful.
 3. **Character and experience. Does the world notice me?** Protect faces, hands and the

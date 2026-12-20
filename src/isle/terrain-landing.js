@@ -42,6 +42,25 @@ function landingIsland(lineup=false,days=false){
       const tree=trees.find(t=>t[0]===a&&t[1]===b);
       tree[0]=x;tree[1]=z;
     }
+    if(new URLSearchParams(location.search).get('groves')!=='previous'){
+      // Stagger the skyline across the camera axis. The near trees frame
+      // neighbour approaches, leaving gaps behind the fishing spots.
+      plan.groves=true;
+      for(const [a,b,x,z] of [[-19,11,-12.6,18.3],[-17,0,-15,-2],
+        [-11,14,-21.2,11.6],[10,14,12.8,17.4],[14,9,14.4,10.4],[5,-3,31,6.6],
+        [7.3,-1,5.15,-3.1],[20,0,21.8,-1],[25,0,27.7,.3],[29,1,29,11.4],[28,14,27,17]]){
+        const tree=trees.find(t=>t[0]===a&&t[1]===b);
+        tree[0]=x;tree[1]=z;
+        const old=plan.treeMoves.find(t=>t[2]===a&&t[3]===b);
+        if(old){old[2]=x;old[3]=z;}
+        plan.treeMoves.push([a,b,x,z]);
+      }
+      // Shared by wild grass, ferns and blossom beds, only at construction.
+      plan.beds=[[-7.6,17,2.4,1.5],[-18,15,2.6,1.8],[-19,7,2,2.1],[-15,-.6,2.8,1.35],
+        [12.6,17,2.8,1.7],[22,15.8,2.1,2.1],[21.9,2.5,1.8,1.15],[26,7,2.8,2.3],[28,1,2.3,1.2],
+        [-30,7,1.6,2.5],[-30,-6,2,3],[-23,-15,2.6,2],[-16,-19,3.8,1.7],
+        [-8,-11,1.45,1.4],[8,-20,2.7,1.6],[15,-15,3.4,1.7],[24,-14,3,2],[29,-8,2,2]];
+    }
     const fork=[0,12.5],bends=[[-5,9.6],[-11,6.6],[5,9.6],[11,6.5]];
     const [w1,w2,e1,e2]=bends;
     plan.clearings={bends,loose:new Set([wood[9],wood[1],wood[4],stone[0]])};
@@ -94,7 +113,7 @@ function landingGrass(plan){
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
   // Authored pockets leave the walking field quiet. Both graphics paths
   // sample this mask, and the existing journal replays cuts over it.
-  const pockets=[[-6,16,3.8,2.7],[8.2,16,2.8,2.65],[15.4,11.8,2.4,1.8],[-17,10,4,3.5],[22,12,4,3],
+  const pockets=plan.beds||[[-6,16,3.8,2.7],[8.2,16,2.8,2.65],[15.4,11.8,2.4,1.8],[-17,10,4,3.5],[22,12,4,3],
     [-15,.2,5,2.6],[17,.5,4,3],[27,5,3.8,4],[-20,18,4,3],[14,17,3.5,3.1]];
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
@@ -102,13 +121,17 @@ function landingGrass(plan){
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
     const k=4*(j*n+i);
-    if(plan.clearings&&plan.startBank(x,z)){
+    if(plan.groves||plan.clearings&&plan.startBank(x,z)){
       let wild=0;
       for(const [u,v,w,h] of pockets){
         if(Math.abs(x-u)>w*1.3||Math.abs(z-v)>h*1.3)continue;
-        wild=Math.max(wild,1-smooth(.52,1.1,((x-u)/w)**2+((z-v)/h)**2+.13*wave));
+        const r=((x-u)/w)**2+((z-v)/h)**2+.13*wave;
+        // A high heart, a lower uneven skirt and a clipped edge use the
+        // same two-channel mask on the GPU and in the Low grass batch.
+        const drift=plan.groves?.56*(1-smooth(.12,.68,r))+.44*(1-smooth(.62,1.58,r)):1-smooth(.52,1.1,r);
+        wild=Math.max(wild,drift);
       }
-      const wear=plan.wear(x,z);
+      const wear=plan.startBank(x,z)?plan.wear(x,z):0;
       data[k]=Math.round(235*wild*(1-wear));
       data[k+1]=Math.round(66*(1-wild)+175*wear);
       continue;
@@ -129,9 +152,11 @@ function landingGrass(plan){
       for(let a=-5;a<5;a++)for(let b=-5;b<5;b++){
         const k=pixel(x+a/4,z+b/4),d=(a+.5)**2+(b+.5)**2;
         const rim=1-smooth(8,25,d);
-        const h=loose?0:128+107*smooth(1,8,d);
+        const h=loose?0:plan.groves?118+smooth(1,8,d)*(b>=0?18:82):128+107*smooth(1,8,d);
         data[k]+=Math.round((h-data[k])*rim);
-        data[k+1]+=Math.round(((loose?210:72)-data[k+1])*rim);
+        // Part the front of a tuft without exposing its sweepable root.
+        const trim=loose?210:plan.groves&&b>=0?145:72;
+        data[k+1]+=Math.round((trim-data[k+1])*rim);
       }
       continue;
     }

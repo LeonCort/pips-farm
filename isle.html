@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220084251">
+<meta name="app-ver" content="20261220090541">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -26964,6 +26964,25 @@ function landingIsland(lineup=false,days=false){
       const tree=trees.find(t=>t[0]===a&&t[1]===b);
       tree[0]=x;tree[1]=z;
     }
+    if(new URLSearchParams(location.search).get('groves')!=='previous'){
+      // Stagger the skyline across the camera axis. The near trees frame
+      // neighbour approaches, leaving gaps behind the fishing spots.
+      plan.groves=true;
+      for(const [a,b,x,z] of [[-19,11,-12.6,18.3],[-17,0,-15,-2],
+        [-11,14,-21.2,11.6],[10,14,12.8,17.4],[14,9,14.4,10.4],[5,-3,31,6.6],
+        [7.3,-1,5.15,-3.1],[20,0,21.8,-1],[25,0,27.7,.3],[29,1,29,11.4],[28,14,27,17]]){
+        const tree=trees.find(t=>t[0]===a&&t[1]===b);
+        tree[0]=x;tree[1]=z;
+        const old=plan.treeMoves.find(t=>t[2]===a&&t[3]===b);
+        if(old){old[2]=x;old[3]=z;}
+        plan.treeMoves.push([a,b,x,z]);
+      }
+      // Shared by wild grass, ferns and blossom beds, only at construction.
+      plan.beds=[[-7.6,17,2.4,1.5],[-18,15,2.6,1.8],[-19,7,2,2.1],[-15,-.6,2.8,1.35],
+        [12.6,17,2.8,1.7],[22,15.8,2.1,2.1],[21.9,2.5,1.8,1.15],[26,7,2.8,2.3],[28,1,2.3,1.2],
+        [-30,7,1.6,2.5],[-30,-6,2,3],[-23,-15,2.6,2],[-16,-19,3.8,1.7],
+        [-8,-11,1.45,1.4],[8,-20,2.7,1.6],[15,-15,3.4,1.7],[24,-14,3,2],[29,-8,2,2]];
+    }
     const fork=[0,12.5],bends=[[-5,9.6],[-11,6.6],[5,9.6],[11,6.5]];
     const [w1,w2,e1,e2]=bends;
     plan.clearings={bends,loose:new Set([wood[9],wood[1],wood[4],stone[0]])};
@@ -27016,7 +27035,7 @@ function landingGrass(plan){
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
   // Authored pockets leave the walking field quiet. Both graphics paths
   // sample this mask, and the existing journal replays cuts over it.
-  const pockets=[[-6,16,3.8,2.7],[8.2,16,2.8,2.65],[15.4,11.8,2.4,1.8],[-17,10,4,3.5],[22,12,4,3],
+  const pockets=plan.beds||[[-6,16,3.8,2.7],[8.2,16,2.8,2.65],[15.4,11.8,2.4,1.8],[-17,10,4,3.5],[22,12,4,3],
     [-15,.2,5,2.6],[17,.5,4,3],[27,5,3.8,4],[-20,18,4,3],[14,17,3.5,3.1]];
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
@@ -27024,13 +27043,17 @@ function landingGrass(plan){
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
     const k=4*(j*n+i);
-    if(plan.clearings&&plan.startBank(x,z)){
+    if(plan.groves||plan.clearings&&plan.startBank(x,z)){
       let wild=0;
       for(const [u,v,w,h] of pockets){
         if(Math.abs(x-u)>w*1.3||Math.abs(z-v)>h*1.3)continue;
-        wild=Math.max(wild,1-smooth(.52,1.1,((x-u)/w)**2+((z-v)/h)**2+.13*wave));
+        const r=((x-u)/w)**2+((z-v)/h)**2+.13*wave;
+        // A high heart, a lower uneven skirt and a clipped edge use the
+        // same two-channel mask on the GPU and in the Low grass batch.
+        const drift=plan.groves?.56*(1-smooth(.12,.68,r))+.44*(1-smooth(.62,1.58,r)):1-smooth(.52,1.1,r);
+        wild=Math.max(wild,drift);
       }
-      const wear=plan.wear(x,z);
+      const wear=plan.startBank(x,z)?plan.wear(x,z):0;
       data[k]=Math.round(235*wild*(1-wear));
       data[k+1]=Math.round(66*(1-wild)+175*wear);
       continue;
@@ -27051,9 +27074,11 @@ function landingGrass(plan){
       for(let a=-5;a<5;a++)for(let b=-5;b<5;b++){
         const k=pixel(x+a/4,z+b/4),d=(a+.5)**2+(b+.5)**2;
         const rim=1-smooth(8,25,d);
-        const h=loose?0:128+107*smooth(1,8,d);
+        const h=loose?0:plan.groves?118+smooth(1,8,d)*(b>=0?18:82):128+107*smooth(1,8,d);
         data[k]+=Math.round((h-data[k])*rim);
-        data[k+1]+=Math.round(((loose?210:72)-data[k+1])*rim);
+        // Part the front of a tuft without exposing its sweepable root.
+        const trim=loose?210:plan.groves&&b>=0?145:72;
+        data[k+1]+=Math.round((trim-data[k+1])*rim);
       }
       continue;
     }
@@ -27877,14 +27902,14 @@ function harbourTerrain(world){
       planted.push([x,z]);
     }
     plan.trees.forEach(([x,z],i)=>tree(x,z,380+i));
-    if(ridge)for(const [x,z,id] of [[-7.9,-15.8,2],[-2.8,-20.4,1],[7.5,-19.6,4],[12,-15.1,3],[-13.8,-15.2,0]])
+    if(ridge)for(const [x,z,id] of [[-7.9,-15.8,2],[-2.8,-20.4,1],[7.5,-19.6,4],[12,-15.1,3],[plan.groves?-16.6:-13.8,-15.2,0]])
       tree(x,z,520+id,id%2===0);
     // Keep an open meadow around the two camps. Only the deep west woods
     // and the stand above the mill carry conifers.
     for(let i=0;i<(plan.landing?390:230);i++){
       const x=plan.landing?hash(i,52)*70-35:hash(i,52)*44-24,z=hash(i,39)*60-30;
       const grove=plan.landing?x< -27||z< -18:x< -12||z< -20;
-      if(ridge&&(planted.some(([a,b])=>Math.hypot(a-x,b-z)<3.6)||!field.walkable(x,z)||ridge.blocked(x,z)||ridge.brook(x,z)<.85||Math.abs(x)<1.5&&z>-20))continue;
+      if(ridge&&(planted.some(([a,b])=>plan.groves?Math.hypot(a-x,(b-z)*.81)<5.35:Math.hypot(a-x,b-z)<3.6)||!field.walkable(x,z)||ridge.blocked(x,z)||ridge.brook(x,z)<.85||Math.abs(x)<1.5&&z>-20))continue;
       if(!grove||bank(x,z)<1.2||edge(x,z)>-5||path(x,z)<2||
         plan.mill&&Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z)||
         planted.some(([u,v])=>Math.hypot(x-u,z-v)<2.75))continue;
@@ -27918,18 +27943,28 @@ function harbourTerrain(world){
     const open=(x,z)=>(!ridge||!ridge.blocked(x,z)&&Math.abs(x)>1.05&&Math.abs(x+5)>1.05||z> -2)&&bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
       !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&(!plan.mill||Math.hypot(x-plan.mill.x,z-plan.mill.z)>2);
     const patches=plan.festival?[[2.1,11.3],[-2.8,11.2],[1,12.3],[6.8,7.3],[-6.8,7.3]]:plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
-    for(let i=0;i<220;i++){
+    if(plan.groves){
+      // Low accents at the turns and in the shade, in pairs of uneven size.
+      patches.push([-5,17.4],[-5.8,18.3],[6.3,17.4],[7.3,17.8],[-13.5,12],[-14.5,12.4],
+        [13.7,10.7],[14.5,11.8],[-18,4.7],[-17.2,5.3],[22.4,4],[23.3,3.3],
+        [-8.8,6],[-9.5,7.2],[7.8,4.5],[8.6,4.2],[-7.6,-1],[-6.9,-1.7],[5.8,-2.5],[6.2,-1.7]);
+      // Follow the shoulders of the grass drifts, away from exposed finds.
+      for(const [x,z,w,h] of plan.beds)patches.push([x-.76*w,z+.52*h],[x+.87*w,z-.34*h]);
+    }
+    else for(let i=0;i<220;i++){
       const x=plan.landing?hash(i,432)*68-34:hash(i,432)*39-22,z=hash(i,533)*53-26;
       if(open(x,z)&&!patches.some(([u,v])=>Math.hypot(x-u,z-v)<2.6))patches.push([x,z]);
     }
+    const quiet=(x,z)=>plan.groves&&(plan.wear(x,z)>.25||
+      plan.wood.some(([u,v])=>Math.hypot(x-u,z-v)<1.36)||plan.stone.some(([u,v])=>Math.hypot(x-u,z-v)<1.36));
     const flowers=new T.InstancedMesh(woodlandPlant('flower',true),islandScatterFinish('petal',T.DoubleSide),patches.length*5);
     flowers.name='Wildflowers';flowers.count=0;flowers.receiveShadow=true;flowers.frustumCulled=false;
     patches.forEach(([u,v],i)=>{
-      const count=2+Math.floor(hash(i,78)*(gfxLow?2:4));
+      const count=plan.groves?3+i%3:2+Math.floor(hash(i,78)*(gfxLow?2:4));
       for(let j=0;j<count;j++){
         const k=i*7+j,a=2.4*j+hash(i,80)*6.28,d=.48*Math.sqrt(j);
         const x=u+d*Math.cos(a),z=v+d*Math.sin(a);
-        if(open(x,z)&&(!plan.clearings||z<0||plan.wear(x,z)<.8))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
+        if(open(x,z)&&!quiet(x,z)&&(!plan.clearings||z<0||plan.wear(x,z)<.8))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
       }
     });
     beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
@@ -27962,9 +27997,19 @@ function harbourTerrain(world){
         color.needsUpdate=true;
       }
     };
-    const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),90);
+    const plants=new T.InstancedMesh(woodlandPlant('fern'),islandScatterFinish('leaf',T.DoubleSide),plan.groves?planted.length*3:90);
     plants.count=0;plants.frustumCulled=false;plants.receiveShadow=true;
-    for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){
+    // Tiny groups on the far shoulder of trunks keep the camera side
+    // clear. Sample all banks directly instead of scattering over the centre.
+    if(plan.groves)planted.forEach(([u,v],i)=>{
+      const side=i%2?1:-1;
+      for(let j=0;j<3;j++){
+        const x=u+side*(.72+.35*j),z=v-.8+.34*j+.18*hash(i,j);
+        if(quiet(x,z)||!open(x,z)||patches.some(([a,b])=>Math.hypot(x-a,z-b)<.64))continue;
+        woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,i+j*2.4,1.35-.19*j);
+      }
+    });
+    else for(let j=0;j<620&&plants.count<plants.instanceMatrix.count;j++){
       const k=j+720,x=hash(k,7)*32-15,z=hash(k,23)*54-27;
       if(!open(x,z)||patches.some(([u,v])=>Math.hypot(x-u,z-v)<1))continue;
       woodlandPlace(plants,pose,x,field.at(x,z)-.015,z,k,.97+.4*hash(k,6));
@@ -28038,7 +28083,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   const cells=[];
   function point(i){
     cells[cursor].classList.remove('pocketCursor');
-    dirty=true;cursor=i;cells[i].classList.add('pocketCursor');
+    dirty=true;cursor=i;
+    if(!fresh||!slots[i]?.hidden)cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
   const slots=Array.from({length:days?18:12},(_,i)=>{
@@ -31223,7 +31269,7 @@ const islandGatherings=[
   {id:'springPath',season:'spring',item:'stone',
     found:'Du har ju en sten! Prata med mig igen så får jag se.',
     invite:'Vi gör en stig av stenar till vårfesten. Får jag se en sten?',
-    hint:'Klipp högt gräs och visa mig en sten.',
+    hint:'Plocka upp en sten och visa mig den.',
     finish:'Så rund den är! Jag ritar av den. Den får bli första steget.',
     friend:'west',memory:'Jag provade din stig, Pip. Ett kaninhopp mellan varje sten!'},
   {id:'summerSea',season:'summer',item:'shell',
@@ -31241,7 +31287,7 @@ const islandGatherings=[
   {id:'winterBand',season:'winter',item:'wood',
     found:'Du har en gren! Prata med mig igen så trummar vi.',
     invite:'Snön är så tyst. Ska vi spela något för den?',
-    hint:'Klipp högt gräs och visa mig en gren. Vi kan trumma med den!',
+    hint:'Plocka upp en gren och visa mig den. Vi kan trumma med den!',
     finish:'Bom, bom, bom! Tack för lånet. Nu kan din gren hela låten.',
     friend:'east',memory:'Jag provade din rytm i snön, Pip. Två steg och ett hopp!'}
 ];
@@ -31303,13 +31349,13 @@ function islandChapters(hints){
         ['tent','>','host'],{reward:'tent',joke:'wobble',tip:'Gå fram till borgmästaren på torget och prata.'})),
       step('pitchHome',{id:'pitch',owner:'pip',tip:'Hitta en plats där du vill bo. Tryck på tältet för att sätta upp det.'}),
       step('blade',say('host',['Öns allra första hem! Jag måste skriva det i min bok. Var är min bok? Jaha, jag sitter på den.',
-        'Här får du en machete [blade]. Med den klipper du högt gräs. Där gömmer sig grenar och stenar!',
+        'Här får du en machete [blade]. Klipp gräset om du vill. Grenar och stenar kan du plocka upp direkt!',
         'Rut och Tage behöver också tält. Rut är i väster och Tage är i öster. Vem vill du hjälpa först?'],
         ['west','east'],{reward:'blade',tip:'Ditt tält är klart! Gå tillbaka till borgmästaren på torget.'})),
       route('meetFirst'),route('pitchFirst'),route('reportFirst'),route('meetSecond'),route('pitchSecond'),
       step('fireIntro',say('host',['Tre tält! Nu är vi nästan en stad. Vi saknar bara hus, gator och en glassbil.',
         'I kväll äter vi tillsammans på torget. Då behöver vi en varm brasa!',
-        'Klipp gräs med macheten [blade]. Samla fem grenar och två stenar. Lägg dem i eldstaden här på torget!'],
+        'Plocka upp fem grenar och två stenar. Lägg dem i eldstaden här på torget!'],
         ['5 wood','2 stone','>','fire'],{tip:'Alla har tält! Gå och berätta det för borgmästaren på torget.'})),
       step('fire',work('fire',1,'Lägg grenar och stenar i eldstaden på torget.',{source:'hearth',cost:{wood:5,stone:2}})),
       step('appleIntro',say('host',['Den brinner! Nu blir mina tassar varma. Och min ena strumpa. Oj, den var för nära!',
@@ -31411,9 +31457,9 @@ function islandChapters(hints){
 // line is the wish, how says what to do and where.
 const islandFavours=[
   [{kind:'apple',where:'Skaka ett äppelträd.',count:2,actors:['west'],line:'Jag bakar paj! Den smakar bara luft än så länge. Får jag två äpplen?',how:'Skaka ett äppelträd och plocka två äpplen.'},
-    {kind:'wood',where:'Klipp högt gräs.',count:3,actors:['east','west'],line:'Min brasa är så liten att den fryser. Har du tre grenar?',how:'Klipp högt gräs och plocka tre grenar.'},
+    {kind:'wood',where:'Leta på marken.',count:3,actors:['east','west'],line:'Min brasa är så liten att den fryser. Har du tre grenar?',how:'Plocka upp tre grenar.'},
     {kind:'shell',where:'Leta på stranden i söder.',count:2,actors:['west','east'],line:'Jag vill höra havet när jag ska sova. Får jag två snäckor? En till varje öra!',how:'Leta efter två snäckor på stranden i söder.'},
-    {kind:'stone',where:'Klipp högt gräs.',count:2,actors:['east','west'],line:'Mitt tält fladdrar! Det försöker nog flyga. Har du två stenar?',how:'Klipp högt gräs och plocka två stenar.'}],
+    {kind:'stone',where:'Leta på marken.',count:2,actors:['east','west'],line:'Mitt tält fladdrar! Det försöker nog flyga. Har du två stenar?',how:'Plocka upp två stenar.'}],
   [{kind:'fish',count:1,actors:['east'],needs:['rod'],line:'Jag vill sjunga för en fisk. Får jag se en som du har fångat i dag?',how:'Gå till ån och fånga en fisk med spöet.'},
     {kind:'fossil',count:1,actors:['west','east'],needs:['shovel'],line:'Vad gömmer sig i marken i dag? Får jag se ett fossil som du har grävt upp?',how:'Gräv med spaden där marken har en spricka.'},
     {kind:'bug',where:'Använd håven på ängen.',count:2,actors:['west','east'],needs:['net'],line:'Jag vill räkna prickar! Får jag se två fjärilar? Vi släpper dem sedan.',how:'Fånga två fjärilar på ängen med håven.'},
@@ -34502,7 +34548,7 @@ function morningDialogue(job,landing,bag){
   };
   if(job.id==='report')return job.reward?{
     speaker:mayor,item:job.reward,count:1,
-    lines:['Här får du en machete, '+morningName+'!','Skär ner det höga gräset så hittar du grenar och stenar.'],
+    lines:['Här får du en machete, '+morningName+'!','Klipp gräset om du vill. Grenar och stenar kan du plocka upp direkt!'],
     hint:'Prata med kaninen i väster.',friend:'🐰'
   }:{
     speaker:mayor,item:'tent',count:1,
@@ -34770,7 +34816,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
 }
 
 // Snow hides ordinary grass. Keep a single batch of frost-tipped stems
-// around sweep-first finds, using the same cut mask as the action button.
+// around finds in long grass. Picking one leaves the grass mask intact.
 function morningRushes(scene,plan,drops,at){
   const vertices=[],colors=[],indices=[],matrix=new T.Matrix4();
   for(let i=0;i<32;i++){
@@ -34797,7 +34843,7 @@ function morningRushes(scene,plan,drops,at){
     for(const d of drops){
       const [x,z]=d.pos;
       if(!d.taken&&plan.height(x,z)>.2)
-        stems.setMatrixAt(stems.count++,matrix.makeTranslation(x,at(x,z),z));
+        stems.setMatrixAt(stems.count++,matrix.makeScale(1,plan.groves?.65:1,1).setPosition(x,at(x,z),z));
     }
     stems.instanceMatrix.needsUpdate=true;
   };
@@ -34851,11 +34897,24 @@ function morningGame(scene,m,blocks,control,bar){
   const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
   for(const roll of rolls){roll.visible=false;pip.add(roll);}
 
+  // Keep tiny finds readable on snow. The mixed coat is shared with the
+  // village, so only the pickup batch gets the dry snow uniform.
+  const exposed=new Map();
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
     g.rotation.y=i*1.74;g.scale.setScalar(plan.ridge?(kind==='wood'?1.72:1.45):kind==='wood'?1.48:1.25);
     if(landing)g.visible=!!days;
-    if(days)g.scale.multiplyScalar(1.14);
+    if(plan.groves){
+      g.scale.multiplyScalar(kind==='wood'?.67:.84);
+      const mesh=g.children[0],base=mesh.material;
+      if(!exposed.has(base)){
+        const coat=base.clone();
+        coat.onBeforeCompile=base.onBeforeCompile;coat.customProgramCacheKey=base.customProgramCacheKey;
+        coat.userData.noSnow=1;exposed.set(base,coat);
+      }
+      mesh.material=exposed.get(base);
+    }
+    else if(days)g.scale.multiplyScalar(1.14);
     return {kind,pos,g};
   }));
   const rushes=plan.clearings&&morningRushes(scene,plan,drops,at);
@@ -35137,6 +35196,7 @@ function morningGame(scene,m,blocks,control,bar){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
       }
+      plan.packSnow?.(drops.map(d=>d.pos));
       errands?.settle(footprint,camp.pos);
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       if(days)complete(stage(),false);else advance();brookSound('morning');plan.walk(0,p,true);return;
@@ -35198,7 +35258,7 @@ function morningGame(scene,m,blocks,control,bar){
     const job=stage();
     if(needsCraft()){
       const cost=materials(),net=job.tool==='net';
-      if(!ready({cost}))return net?'Samla en gren och en sten. De gömmer sig i det höga gräset.':'Samla två grenar. De gömmer sig i det höga gräset.';
+      if(!ready({cost}))return net?'Plocka upp en gren och en sten från marken.':'Plocka upp två grenar från marken.';
       return 'Gå in i verkstaden på torget. Bygg '+(net?'en håv':'ett fiskespö')+' vid bänken.';
     }
     if(tale.meeting())return 'Välj vem du vill hjälpa först. Rut är i väster och Tage är i öster.';
@@ -35409,10 +35469,7 @@ function morningGame(scene,m,blocks,control,bar){
       // the action button. Their own Prata bubble still starts a conversation.
       if(days){
         const find=list.find(n=>n.g&&!n.taken&&distance(n.pos)<1.23);
-        if(find){
-          if(plan.height(...find.pos)<.2)return find;
-          if(owned.has('blade'))return {kind:'blade',pos:find.pos};
-        }
+        if(find)return find;
       }
       // Everyone is always up for a chat, also while Pip carries a tent.
       const friend=days&&['west','east','host'].find(k=>(k!=='host'||!plan.office)&&distance(plan[k])<=1.65);
@@ -35431,14 +35488,11 @@ function morningGame(scene,m,blocks,control,bar){
           .sort((a,b)=>(b.tool===active)-(a.tool===active)||distance(a.pos)-distance(b.pos))[0];
         if(near&&(!near.tool||near.tool===active||!soil))return near;
       }else if(friend)return person(friend);
-      const drop=drops.find(d=>!d.taken&&(days?plan.height(...d.pos)<.2:d.g.visible)&&distance(d.pos)<1.23);
+      const drop=drops.find(d=>!d.taken&&d.g.visible&&distance(d.pos)<1.23);
       if(drop)return drop;
       if(soil)return soil;
       if(!owned.has('blade')||p.y<.46)return null;
-      if(rushes&&zoneSeason==='winter'){
-        const tuft=drops.find(d=>!d.taken&&distance(d.pos)<1.23&&plan.height(...d.pos)>.2);
-        return tuft?{kind:'blade',pos:tuft.pos}:null;
-      }
+      if(rushes&&zoneSeason==='winter')return null;
       const x=p.x+Math.sin(pip.rotation.y)*.87,z=p.z+Math.cos(pip.rotation.y)*.87;
       if(plan.height(x,z)>.2||plan.height(p.x,p.z)>.2)return {kind:'blade',pos:[x,z]};
       return null;
@@ -35465,7 +35519,9 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=b.gift?trade:stage(),n=b.n;
     if(n.g){
-      n.g.visible=false;n.taken=true;bag[n.kind]++;tale?.event(n.kind);pickupFlight(n.kind);brookSound('basket');return;
+      n.g.visible=false;n.taken=true;
+      if(rushes)rushes(m.world.yard.wild,true);
+      bag[n.kind]++;tale?.event(n.kind);pickupFlight(n.kind);brookSound('basket');return;
     }
     if(job.cost){
       for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
@@ -35795,6 +35851,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
+    plan.packSnow?.(drops.map(d=>d.pos));
     if(rushes)rushes(m.world.yard.wild,true);
     wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
@@ -35823,9 +35880,12 @@ function morningGame(scene,m,blocks,control,bar){
     yes.onpointerenter=()=>answerChoice(false);noThanks.onpointerenter=()=>answerChoice(true);
   }
   if(days)timeHold=true;
+  // First Morning starts with an empty bag. The mayor grants the tent,
+  // while older rehearsals still introduce the bag with their first gift.
+  const packLocked=()=>!days&&fresh();
   function closePack(){pockets=false;pack.hide();}
   function openPack(needed,quick=false){
-    if(preview||reviewing||talk||chartOpen||fresh())return;
+    if(preview||reviewing||talk||chartOpen||packLocked())return;
     pockets=true;approaching=null;held=false;
     pack.show(owned,active,bag,colour,needed,seaside&&quick);
     brookSound('fabric');
@@ -35906,7 +35966,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function packDraw(job){
     projectThoughts();
-    const hidden=reviewing||!!talk||!!busy||chartOpen||fresh();
+    const hidden=reviewing||!!talk||!!busy||chartOpen||packLocked();
     backpack.hidden=hidden||preview||pockets;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -35952,7 +36012,7 @@ function morningGame(scene,m,blocks,control,bar){
       else if(preview)cancelPlacement();
       else if(pockets)closePack();
       else if(M2.mode)m2Open();
-    }else if(!talk&&!busy&&!chartOpen&&!fresh()){
+    }else if(!talk&&!busy&&!chartOpen&&!packLocked()){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
       if(/^[1-9]$/.test(k))selectItem(pack.tools[Number(k)-1]);
@@ -36150,6 +36210,7 @@ function morningGame(scene,m,blocks,control,bar){
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
+    plan.packSnow?.(drops.map(d=>d.pos));
     market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
@@ -42315,6 +42376,12 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
   for(const crown of crowns) targets.delete(crown);
   const accept=o=>targets.has(o);
   let snowReady=false;
+  const study=meadow.world?.yard?.study;
+  if(study?.groves)study.packSnow=spots=>{
+    study.findSpots=spots;
+    if(snowReady&&zoneSeason==='winter')snowMask();
+    else snowReady=false;
+  };
   function snowMask(){
     const {W,box,map,tex}=SNX,plan=meadow.world?.yard?.study;
     box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
@@ -42338,6 +42405,19 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       const shoulder=smooth(.38,1.18,meadow.distance(x,z));
       map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
         Math.round(255*river*coast*beach*bank*drift*(.23+.77*shoulder)) : 0;
+    }
+    // Pack the deep layer under small finds. Leave the snow colour and
+    // tracks intact, just as on the market path. Touch only nearby texels.
+    if(plan?.groves){
+      const dx=box.z/W,dz=box.w/W;
+      for(const [x,z] of plan.findSpots||[...plan.wood,...plan.stone]){
+        const u=(x-box.x)/dx-.5,v=(z-box.y)/dz-.5;
+        for(let i=Math.ceil(u-1.6/dx);i<=u+1.6/dx;i++)
+          for(let j=Math.ceil(v-1.6/dz);j<=v+1.6/dz;j++){
+            const k=4*(j*W+i)+1;
+            map[k]=Math.round(map[k]*(.15+.85*smooth(.52,1.6,Math.hypot((i-u)*dx,(j-v)*dz))));
+          }
+      }
     }
     tex.needsUpdate=true;snowReady=true;
   }
