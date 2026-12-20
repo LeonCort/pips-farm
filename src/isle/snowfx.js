@@ -26,7 +26,12 @@ ISLAND.snowFx = true; ISLAND.paintSeason = (s) => (s === 'winter' ? 'summer' : s
 #ifdef STANDARD
 if (uSnow > 0.003) {
   vec3 snW = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
-  float snZ = texture2D(uSnowMap, (snW.xz - uSnowBox.xy) / uSnowBox.zw).r * uSnow;
+  vec4 snMask = texture2D(uSnowMap, (snW.xz - uSnowBox.xy) / uSnowBox.zw);
+  #ifdef PIPS_SWEPT_GROUND
+    float snZ = snMask.b * uSnow;
+  #else
+    float snZ = snMask.r * uSnow;
+  #endif
   if (snZ > 0.003) {
     vec3 snN = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
     float snA = snNz(snW.xz * 0.8), snB = snNz(snW.xz * 4.7 + 7.0);
