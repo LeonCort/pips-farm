@@ -33,7 +33,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
           assert.equal(await page.locator('#morningMirror').getAttribute('data-step'),id);
           if(pick)await tap('[aria-label="'+pick+'"]');
           await page.waitForTimeout(500);await shot(id);
-          if(id!=='sets')await tap('[aria-label="Nästa"]');
+          if(id!=='shoes')await tap('[aria-label="Nästa"]');
         };
         await step('skin','Hudton 3');await step('cut','Två knutar');await step('hair','Hårfärg 4');
         await step('eye','Ögon 2'+(process.argv.includes('lashes')?' med fransar':''));
@@ -42,12 +42,12 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         await step('name');
         assert.equal(await page.locator('#morningMirror .choices button').count(),3);
         assert.equal(await page.locator('#morningMirror .pages').count(),0);
-        await tap('[aria-label="Klädsel 3"]');
+        await tap('[aria-label="Huvtröja 1"]');
         await tap('[aria-label="Tillbaka"]');
         assert.equal(await page.locator('#morningMirror input').inputValue(),'Maja');
         await tap('[aria-label="Nästa"]');
-        assert.equal(await page.locator('[aria-label="Klädsel 3"]').getAttribute('aria-pressed'),'true');
-        await page.setViewportSize({width:390,height:844});await step('sets','Klädsel 2');
+        assert.equal(await page.locator('[aria-label="Huvtröja 1"]').getAttribute('aria-pressed'),'true');
+        await page.setViewportSize({width:390,height:844});await step('top','Peter Pan-krage 5');await step('legs','Veckad kjol 3');await step('shoes','Gummistövlar 2');
       }else{
         await page.locator('#morningMirror input').fill('Maja');
         await shot('mirror');
@@ -87,7 +87,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       if(!process.argv.includes('closet')){
         assert.equal(look.clothes.blouse.id,'blouse-0-4');
         assert.equal(look.clothes.legs.id,'legs-1-2');
-        assert.equal(look.clothes.shoes.id,'shoes-0-4');
+        assert.equal(look.clothes.shoes.id,'shoes-2-1');
       }
       if(process.argv.includes('closet')){
         assert.equal(look.clothes.coat.id,'coat-0-3');

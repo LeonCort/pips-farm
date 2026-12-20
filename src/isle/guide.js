@@ -1,12 +1,16 @@
 // Leon's guided First Morning mirror. One decision per step, with the
-// whole choice visible. The 105-piece collection stays behind the old
-// comparison route until the story grants access to the wardrobe.
+// whole choice visible. Mix the starter pieces until the third morning.
 const guideSets=[
   ['top-0-0','legs-0-0','shoes-0-0'],
   ['blouse-0-4','legs-1-2','shoes-0-4'],
   ['top-2-0','legs-0-3','shoes-2-1']
 ].map(ids=>Object.fromEntries(ids.map(id=>[id.split('-')[0],{id}])));
-function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
+const guideStarter={
+  top:guideSets.map(s=>(s.top||s.blouse).id),
+  legs:guideSets.map(s=>s.legs.id),
+  shoes:guideSets.map(s=>s.shoes.id)
+};
+function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
   const nav=dlg.querySelector('nav'),panel=dlg.querySelector('.choices'),label=dlg.querySelector('label');
   const input=label.querySelector('input'),[back,next]=dlg.querySelectorAll('footer button');
   const steps=[
@@ -18,14 +22,22 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
     ['name','Namn','<path d="M7 39 10 28 33 5 43 15 20 38 7 39ZM28 10 38 20M10 28 20 38M27 40H42"/>'],
     ['sets','Kläder','<path d="M16 6Q24 20 32 6L45 13 40 24 34 21V42H14V21L8 24 3 13Z"/><path d="M21 21h6m-3-3v6"/>']
   ];
+  const full=look.wardrobe&&!setsOnly;
+  const clothing=steps.length-1;
   if(!dress)steps.pop();
+  else if(!setsOnly){
+    steps.pop();
+    for(const k of Object.keys(full?closetTypes:guideStarter))steps.push([k,closetTypes[k][0]]);
+  }
+  // Clothing has its own ribbon. Leave room for fingers even on a phone.
   dlg.classList.add('guided');label.remove();
   back.setAttribute('aria-label','Tillbaka');
-  back.innerHTML=icon('<path d="M25 11 12 24 25 37M13 24H39"/>');
+  const arrow=icon('<path d="M25 11 12 24 25 37M13 24H39"/>');
   let index=0,turn=.14,picked=-1;
   const tabs=steps.map(([key,title,path],i)=>{
     const b=button(nav,title,()=>show(i),false);
-    b.innerHTML=icon(path);return b;
+    b.innerHTML=path?icon(path):closetIcon(key,0,'currentColor');
+    return b;
   });
   const forward=icon('<path stroke-width="5" d="M20 11 33 24 20 37M32 24H7"/>');
   const check=icon('<path stroke-width="6" d="M7 25 19 37 41 11"/>');
@@ -34,12 +46,18 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
   }
   function show(i){
     index=i;turn=.14;
-    const [key,title]=steps[i],end=i===steps.length-1;
+    const [key,title]=steps[i],wear=i>=clothing&&!setsOnly,end=i===steps.length-1||wear&&full;
+    dlg.classList.toggle('wear',wear);
+    dlg.classList.toggle('collection',wear&&full);
+    const empty=full&&({coat:'Ingen jacka',hat:'Ingen hatt',specs:'Inga glasögon'})[key];
+    dlg.classList.toggle('optional',!!empty);
+    back.innerHTML=wear&&full?icon(steps[0][2]):arrow;
+    back.setAttribute('aria-label',wear&&full?'Ändra figur':'Tillbaka');
     dlg.dataset.step=key;
     panel.replaceChildren();
     panel.setAttribute('role','group');panel.setAttribute('aria-label',title);
     tabs.forEach((b,j)=>{
-      b.hidden=!look.cut&&steps[j][0]==='hair';
+      b.hidden=wear?j<clothing:(j>clothing||!look.cut&&steps[j][0]==='hair');
       b.setAttribute('aria-pressed',String(j===i));
       b.classList.toggle('done',j<i);
     });
@@ -50,9 +68,9 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
     const r=document.createElement('div');panel.appendChild(r);
     function choice(name,selected,change){
       const b=button(r,name,()=>{
-        change();refresh();picked=performance.now();
-        for(const child of r.children)child.setAttribute('aria-pressed',String(child===b));
-        tabs[2].hidden=!look.cut;
+        const selectedButton=change()||b;refresh();picked=performance.now();
+        for(const child of r.children)child.setAttribute('aria-pressed',String(child===selectedButton));
+        if(!wear)tabs[2].hidden=!look.cut;
       },selected);
       return b;
     }
@@ -88,6 +106,30 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
         look.freckles=j;paint();portrait(b,204,204,.245,1.02,.37);
       }
       look.freckles=saved;paint();
+    }else if(wear){
+      const items=full?closetCatalog.filter(item=>item.type===key):
+        guideStarter[key].map(id=>closetCatalog.find(item=>item.id===id));
+      let none;
+      function clearLayer(){
+        closetSelect(look,key,null);
+        // The knitted cap is a hairstyle. Reveal the short cut beneath it.
+        if(key==='hat'&&!look.cut)look.cut=1;
+        return none;
+      }
+      if(empty){
+        none=choice(empty,!look.clothes[key]&&(key!=='hat'||!!look.cut),clearLayer);
+        none.className='nothing';
+        none.innerHTML=closetIcon(key,0,'#afd1c2')+icon('<path stroke="#fffef3" stroke-width="9" d="M8 40 40 8"/><path stroke="#b94a36" stroke-width="5" d="M8 40 40 8"/>');
+      }
+      for(const item of items){
+        const {type,cut,print}=item;
+        const b=choice(closetTypes[type][cut+1]+' '+(print+1),look.clothes[type]?.id===item.id,()=>{
+          // Tapping a worn accessory again takes it off. A base outfit stays on.
+          if(none&&look.clothes[type]?.id===item.id)return clearLayer();
+          closetSelect(look,type,item);
+        });
+        closetSample(b,item);
+      }
     }else{
       const current=look.clothes;
       guideSets.forEach((set,j)=>{
@@ -100,6 +142,10 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
     }
   }
   function move(delta){
+    if(full&&index>=clothing){
+      if(delta>0)finish();else show(0);
+      return;
+    }
     let target=index+delta;
     if(!look.cut&&target===2)target+=delta;
     if(target===steps.length)finish();else if(target>=0)show(target);
@@ -107,9 +153,9 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
   back.onclick=()=>move(-1);next.onclick=()=>move(1);
   input.enterKeyHint='next';
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();move(1);}};
-  show(0);
+  show(full&&dress?clothing:0);
   return {get turn(){return turn;},set turn(a){turn=a;},get picked(){return picked;},
-    get close(){return index>0&&index<5;}};
+    get close(){return index>0&&index<5||steps[index][0]==='hat'||steps[index][0]==='specs';}};
 }
 
 // Draw the print behind the actor once per layout. Fading its edges to

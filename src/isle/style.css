@@ -814,3 +814,42 @@ body.morningMode #menuBtn{
 #morningMirror.guided[data-step=name] .choices{grid-template-columns:100%}
 #morningMirror.guided input{min-width:0}
 #morningMirror.guided label svg{flex:none}
+/* One ribbon at a time. The complete wardrobe uses the same fitted
+   photographs at a smaller size so every print is in view. */
+#morningMirror.wear nav button svg{height:68%}
+#morningMirror.guided.wear nav svg path{fill:none;stroke:currentColor;vector-effect:non-scaling-stroke;stroke-width:2.5}
+#morningMirror.guided.wear .choices>div{grid-template-columns:repeat(3,1fr)}
+#morningMirror.guided.wear .choices button{width:min(13vw,26dvh,154px);border-radius:39% 43% 40% 42%}
+#morningMirror.guided.collection .choices>div{grid-template-columns:repeat(5,1fr);gap:clamp(9px,1.8vmin,18px)}
+#morningMirror.guided.collection .choices button{width:min(7.7vw,15dvh,94px);border-radius:33%}
+#morningMirror.guided.collection .choices [aria-pressed=true]{outline-width:4px;outline-offset:0}
+#morningMirror.guided.collection .choices [aria-pressed=true]:after{top:-8px;right:-7px;width:clamp(16px,3vmin,25px);font-size:clamp(14px,2.4vmin,19px)}
+#morningMirror.guided.wear .sample{width:100%;height:auto;border-radius:inherit}
+@media(orientation:portrait){
+#morningMirror.guided.wear .choices button{width:min(26vw,19dvh,155px)}
+#morningMirror.guided.collection .choices button{width:min(16vw,8.4dvh,88px)}
+}
+#morningMirror.guided.wear .choices button{background:#f5fcf5;box-shadow:0 4px #c7d7b4,0 0 0 2px #d2e0bc}
+#morningMirror.guided.wear:is([data-step=hat],[data-step=specs]) .stand{mask-image:linear-gradient(black 80%,transparent 99%);-webkit-mask-image:linear-gradient(black 80%,transparent 99%)}
+body.newCloset .m2ward{position:relative}
+body.newCloset :is(#menuBtn,.m2ward):after{content:'✦';position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:25px;height:25px;border:2px solid #fff9db;border-radius:50%;background:#ffbc42;color:#783e22;font:20px/1 system-ui;pointer-events:none}
+.closetGift{display:none}
+body.newCloset #menuBtn:not([aria-expanded=true]) .closetGift{position:absolute;display:grid;place-items:center;right:calc(100% + 12px);height:105%;aspect-ratio:1.16;top:-3%;border-radius:49% 43% 46% 52%;background:#fff8df;box-shadow:0 4px #72533750}
+.closetGift:after{content:'';position:absolute;right:-5px;width:15px;height:15px;transform:rotate(45deg);background:#fff8df}
+#menuBtn .closetGift svg{width:80%;height:90%;transform:rotate(-9deg);z-index:1}
+@media(prefers-reduced-motion:no-preference){
+body.newCloset .closetGift{animation:closetPop .6s ease-out 2}
+@keyframes closetPop{50%{transform:translateY(-5px) rotate(6deg)}}
+}
+/* Give “nothing” the same hit area and selection state as any garment. */
+#morningMirror.guided.optional .choices>div{grid-template-columns:repeat(4,1fr);gap:clamp(7px,1.65vmin,14px)}
+#morningMirror.guided.optional .choices button{width:min(9vw,13dvh,102px)}
+#morningMirror.guided.optional .nothing{display:grid;place-items:center}
+#morningMirror.guided.optional .nothing svg{grid-area:1/1;width:84%;height:84%}
+@media(orientation:portrait){
+#morningMirror.guided.optional .choices button{width:min(19vw,7.8dvh,100px)}
+#morningMirror.guided.optional[open]{grid-template-rows:minmax(0,1fr) clamp(320px,53dvh,550px)}
+}
+@media(max-height:350px) and (orientation:landscape){
+#morningMirror.guided.optional section{height:94dvh}
+}

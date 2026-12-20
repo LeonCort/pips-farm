@@ -332,6 +332,18 @@ if(plan.landing){
    }
  }
  assert.deepEqual(closetRead({top:{id:'coat-0-0'},specs:{id:'missing'}}),{});
+ const outfits=new Set();
+ for(const a of guideStarter.top)for(const b of guideStarter.legs)for(const c of guideStarter.shoes){
+   const starter={clothes:closetRead(guideSets[0])};
+   for(const id of [a,b,c]){
+     const item=closetCatalog.find(x=>x.id===id);
+     closetSelect(starter,item.type,item);
+   }
+   const saved=closetRead(starter.clothes);
+   assert.equal(Object.keys(saved).length,3);
+   outfits.add(JSON.stringify(saved));
+ }
+ assert.equal(outfits.size,27);
  const layered={clothes:{}};
  for(const id of ['top-0-0','coat-2-2','blouse-0-4']){
    const item=closetCatalog.find(x=>x.id===id);
@@ -380,6 +392,9 @@ if(plan.days){
    return (at(1.54)-at(0))/2;
  };
  let homeHeight,turns=0,visited=false,checkedBank=false;
+ // The headless world has no mirror. Observe the actual sleep-to-dawn handoff.
+ const wardrobeDays=[];
+ creatorDawn=day=>wardrobeDays.push(day);
  assert(y.morning.drops.some(d=>d.g.visible&&plan.height(...d.pos)>.2),'finds peek out before mowing');
  while(y.morning.wallet.day<12){
    wait(24);
@@ -492,6 +507,8 @@ if(plan.days){
      }
      assert.equal([...phases].join(','),'evening,night,morning');
      assert.equal(wallet.day,evening+1);
+     assert.equal(wardrobeDays.at(-1),wallet.day);
+     assert.equal(wardrobeDays.length,evening);
      const tidy=y.morning.errands.find('scrap');
      assert.equal(tidy.length,3);
      for(const site of tidy)assert(reach(site.pos),'blocked cleanup '+site.pos);

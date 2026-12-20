@@ -543,6 +543,14 @@ function closetIcon(k,cut=0,color='#c65e49'){
   const details={top:['M18 7Q24 18 30 7','M16 6 24 23 32 6','M16 35 19 27H29L32 35Z'],blouse:['M14 9Q17 22 24 12Q31 22 34 9','M17 10 31 18V10L17 18Z','M11 36H37'],coat:['M19 7 24 24 29 7M24 24V42','M14 12H34M24 13V44M14 30H19M29 30H34','M13 18H35M13 27H35M13 36H35'],shoes:['M5 35H43M17 28 23 22','M6 36H42M10 18H21M10 24H21','M7 10H25M6 36H41'],legs:['M11 11H37','M17 16 13 37M24 16V37M31 16 35 37','M9 33Q24 39 39 33'],hat:['M12 24Q24 28 36 24','M25 29 37 25','M22 10 21 5'],specs:['M22 23H26','M21 23H27','M21 23H27']};
   return '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#394547" stroke-width="2.5" stroke-linejoin="round"><path fill="'+(k==='specs'?'#d1f6ef':color)+'" d="'+paths[k][cut]+'"/><path fill="none" stroke="'+(k==='specs'?color:'#fff6d8')+'" stroke-width="3" d="'+details[k][cut]+'"/></svg>';
 }
+function closetSample(b,entry){
+  b.dataset.item=entry.id;
+  const image=document.createElement('span');
+  image.className='sample';
+  image.style.backgroundImage='url(assets/isle/wardrobe/'+entry.type+'.webp)';
+  image.style.backgroundPosition=entry.print*25+'% '+entry.cut*50+'%';
+  b.appendChild(image);
+}
 // Browse a small rail at a time. Choosing a shelf never changes the outfit.
 function closetPanel(panel,look,rack,button,refresh){
   const {category,shelf}=rack,item=closetItem(look,category);
@@ -567,12 +575,7 @@ function closetPanel(panel,look,rack,button,refresh){
     if(entry.type!==category||entry.shelf!==shelf)continue;
     const label=closetTypes[category][entry.cut+1]+' '+(entry.print+1);
     const b=button(group,label,()=>{closetSelect(look,category,entry);refresh(true);},item===entry);
-    b.dataset.item=entry.id;
-    const image=document.createElement('span');
-    image.className='sample';
-    image.style.backgroundImage='url(assets/isle/wardrobe/'+category+'.webp)';
-    image.style.backgroundPosition=entry.print*25+'% '+entry.cut*50+'%';
-    b.appendChild(image);
+    closetSample(b,entry);
   }
   button(group,'Ta av',()=>{closetSelect(look,category,null);refresh(true);},!item).textContent='×';
 }

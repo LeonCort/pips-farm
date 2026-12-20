@@ -27,7 +27,7 @@ function creatorLocks(){
   hair.castShadow=hair.receiveShadow=true;
   return hair;
 }
-let creatorReopen=null;
+let creatorReopen=null,creatorDawn=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
@@ -40,6 +40,12 @@ async function morningCreator(model,q,draft){
   for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
     if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<n)look[k]=saved[k];
   look.clothes=closetRead(saved?.clothes);
+  // Practice has no journal. Keep the earned wardrobe with this character
+  // so going back through the picker doesn't take the reward away.
+  look.wardrobe=!!saved?.wardrobe;
+  look.newCloset=look.wardrobe&&!!saved.newCloset;
+  const announce=()=>document.body.classList.toggle('newCloset',look.newCloset);
+  announce();
   const guided=q.get('mirror')!=='previous';
   if(!saved&&guided&&q.get('wardrobe')!=='previous')look.clothes=closetRead(guideSets[0]);
   const {parts,bones}=model,face=parts.get('Face').material.map;
@@ -118,7 +124,8 @@ async function morningCreator(model,q,draft){
   const dress=wardrobe?closetFit(model,look,hair):null;
   paint();tint();style(look.cut);dress?.();
   if(edit){
-    await creatorMirror(model,look,style,tint,paint,dress,guided);
+    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
+    if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
     try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
@@ -126,6 +133,11 @@ async function morningCreator(model,q,draft){
   if(draft)return look;
   // The travelling rig has already been split over stride's sockets by
   // the time the pause sign opens. Pose a disposable copy for the mirror.
+  creatorDawn=day=>{
+    if(day<3||look.wardrobe)return;
+    look.wardrobe=look.newCloset=true;announce();
+    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+  };
   creatorReopen=async()=>{
     const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();
     const mirror=await loadCampModel(pipOutfit(bytes));
@@ -144,7 +156,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided){
+function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,setsOnly){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -205,7 +217,7 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided){
       return images;
     }
     let guide;
-    if(guided)guide=guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,names,finish,
+    if(guided)guide=guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,names,finish,
       pose(){
         // A live blink or the selection hop must never stick in a portrait.
         actor.position.y=actor.rotation.z=0;
@@ -280,7 +292,12 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided){
       const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
       const close=guide?guide.close:tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
       if(paper){paper.resize(Math.round(w*1.5),Math.round(h*1.5));scene.background=paper.texture;}
-      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(close?.53:.88,(guide&&close?.505:.51)*h/w),close?(guide?1.04:1.124):.78,angle);
+      // Accessory fitting needs a little more room above the brow for hats.
+      const fit=guide&&dlg.dataset.step,hat=fit==='hat',eyes=fit==='specs';
+      const zoom=eyes?.395:hat?.495:close?.53:.88;
+      const width=eyes?.465:hat?.5:guide&&close?.505:.51;
+      const center=eyes?1.1:hat?1.11:close?(guide?1.04:1.124):.78;
+      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(zoom,width*h/w),center,angle);
       scene.background=plain;
       frame=requestAnimationFrame(tick);
     }

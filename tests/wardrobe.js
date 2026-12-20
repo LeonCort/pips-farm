@@ -44,12 +44,16 @@ const root=path.resolve(__dirname,'..'),dir=path.join(root,'build/double-pass');
                   if(type==='legs'&&!item.cut&&o.name==='Jeans')return;
                   if(o.name.startsWith('Leg.')){
                     if(type==='shoes'){crop(o,v=>v>=[.75,.7,.574][item.cut]);return;}
-                    if(type==='legs'&&!item.cut){crop(o,v=>v<.73);return;}
+                    if(type==='legs'){crop(o,v=>v<.73&&(!item.cut||v>.24));return;}
                   }
                   if(o.material.visible){o.material.visible=false;hidden.push(o.material);}
                 });
                 const [z,c]=({hat:[.49,1.22],specs:[.318,1.04],shoes:[.25,.102],legs:[.35,.298]})[type]||[.416,.63];
+                // A cool, light backing keeps pale hats and yellow shoes distinct.
+                const background=scene.background;
+                scene.background=new T.Color('#f5fcf5');
                 draw(288,288,z,c,turn);
+                scene.background=background;
                 contact.visible=true;hidden.forEach(m=>m.visible=true);restore.forEach(fn=>fn());
               }else draw(416,368,zoom,y,turn);
               ctx.drawImage(canvas,w*item.print,h*item.cut,w,h);

@@ -79,6 +79,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       await p.locator('#morningMirror [aria-label="Namn"]').click();
       await p.locator('#morningMirror input').fill('Ella');
       await p.locator('#morningMirror [aria-label="Nästa"]').click();
+      await p.locator('#morningMirror nav [aria-label="Skor"]').click();
       await p.locator('#morningMirror [aria-label="Klar"]').click();
       await p.waitForFunction(()=>window.__farmTest?.terrain?.yard?.morning?.plan?.days,null,{timeout:90000});
       await p.locator('#boot').waitFor({state:'hidden'});

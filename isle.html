@@ -1042,6 +1042,45 @@ body.morningMode #menuBtn{
 #morningMirror.guided[data-step=name] .choices{grid-template-columns:100%}
 #morningMirror.guided input{min-width:0}
 #morningMirror.guided label svg{flex:none}
+/* One ribbon at a time. The complete wardrobe uses the same fitted
+   photographs at a smaller size so every print is in view. */
+#morningMirror.wear nav button svg{height:68%}
+#morningMirror.guided.wear nav svg path{fill:none;stroke:currentColor;vector-effect:non-scaling-stroke;stroke-width:2.5}
+#morningMirror.guided.wear .choices>div{grid-template-columns:repeat(3,1fr)}
+#morningMirror.guided.wear .choices button{width:min(13vw,26dvh,154px);border-radius:39% 43% 40% 42%}
+#morningMirror.guided.collection .choices>div{grid-template-columns:repeat(5,1fr);gap:clamp(9px,1.8vmin,18px)}
+#morningMirror.guided.collection .choices button{width:min(7.7vw,15dvh,94px);border-radius:33%}
+#morningMirror.guided.collection .choices [aria-pressed=true]{outline-width:4px;outline-offset:0}
+#morningMirror.guided.collection .choices [aria-pressed=true]:after{top:-8px;right:-7px;width:clamp(16px,3vmin,25px);font-size:clamp(14px,2.4vmin,19px)}
+#morningMirror.guided.wear .sample{width:100%;height:auto;border-radius:inherit}
+@media(orientation:portrait){
+#morningMirror.guided.wear .choices button{width:min(26vw,19dvh,155px)}
+#morningMirror.guided.collection .choices button{width:min(16vw,8.4dvh,88px)}
+}
+#morningMirror.guided.wear .choices button{background:#f5fcf5;box-shadow:0 4px #c7d7b4,0 0 0 2px #d2e0bc}
+#morningMirror.guided.wear:is([data-step=hat],[data-step=specs]) .stand{mask-image:linear-gradient(black 80%,transparent 99%);-webkit-mask-image:linear-gradient(black 80%,transparent 99%)}
+body.newCloset .m2ward{position:relative}
+body.newCloset :is(#menuBtn,.m2ward):after{content:'✦';position:absolute;top:-5px;right:-5px;display:grid;place-items:center;width:25px;height:25px;border:2px solid #fff9db;border-radius:50%;background:#ffbc42;color:#783e22;font:20px/1 system-ui;pointer-events:none}
+.closetGift{display:none}
+body.newCloset #menuBtn:not([aria-expanded=true]) .closetGift{position:absolute;display:grid;place-items:center;right:calc(100% + 12px);height:105%;aspect-ratio:1.16;top:-3%;border-radius:49% 43% 46% 52%;background:#fff8df;box-shadow:0 4px #72533750}
+.closetGift:after{content:'';position:absolute;right:-5px;width:15px;height:15px;transform:rotate(45deg);background:#fff8df}
+#menuBtn .closetGift svg{width:80%;height:90%;transform:rotate(-9deg);z-index:1}
+@media(prefers-reduced-motion:no-preference){
+body.newCloset .closetGift{animation:closetPop .6s ease-out 2}
+@keyframes closetPop{50%{transform:translateY(-5px) rotate(6deg)}}
+}
+/* Give “nothing” the same hit area and selection state as any garment. */
+#morningMirror.guided.optional .choices>div{grid-template-columns:repeat(4,1fr);gap:clamp(7px,1.65vmin,14px)}
+#morningMirror.guided.optional .choices button{width:min(9vw,13dvh,102px)}
+#morningMirror.guided.optional .nothing{display:grid;place-items:center}
+#morningMirror.guided.optional .nothing svg{grid-area:1/1;width:84%;height:84%}
+@media(orientation:portrait){
+#morningMirror.guided.optional .choices button{width:min(19vw,7.8dvh,100px)}
+#morningMirror.guided.optional[open]{grid-template-rows:minmax(0,1fr) clamp(320px,53dvh,550px)}
+}
+@media(max-height:350px) and (orientation:landscape){
+#morningMirror.guided.optional section{height:94dvh}
+}
 </style>
 </head>
 <body>
@@ -1423,7 +1462,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220065437">
+<meta name="app-ver" content="20261220071709">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -20061,6 +20100,13 @@ function m2Connect(mode){
   M2.mode=mode;
   for(const el of [$('menuBtn'),M2.el,M2.askEl,M2.pg,$('ward')])el.classList.add('islandMenu');
   $('menuBtn').setAttribute('aria-label','Paus');
+  // Part of the pause target so a tap on the gift leads to the marked shirt.
+  if(mode.creator){
+    const gift=document.createElement('span');
+    gift.className='closetGift';gift.setAttribute('aria-hidden','true');
+    gift.innerHTML=m2Svg('ward');
+    $('menuBtn').appendChild(gift);
+  }
   $('homeBtn').hidden=false;
   for(const key of mode.omit)M2P.rows[key].b.hidden=true;
   const version=M2.pg.querySelector('.m2ver');
@@ -20142,7 +20188,7 @@ function m2Dev(on) { setDev(on); document.body.classList.toggle('m2dev', on); if
   const el = document.createElement('div'); el.className = 'm2'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Paus');
   const sign = document.createElement('div'); sign.className = 'm2sign';
   const play = m2Btn('m2play', 'play', 'Spela vidare'), row = document.createElement('div'), foot = document.createElement('div'); row.className = 'm2row'; foot.className = 'm2foot';
-  M2.snd = m2Btn('m2big m2snd', 'sound', 'Ljud'); M2.ctl = m2Btn('m2big m2ctl', 'ctrl', 'Styrning'); const ward = m2Btn('m2big', 'ward', 'Kläder och hår');
+  M2.snd = m2Btn('m2big m2snd', 'sound', 'Ljud'); M2.ctl = m2Btn('m2big m2ctl', 'ctrl', 'Styrning'); const ward = m2Btn('m2big m2ward', 'ward', 'Kläder och hår');
   M2.home = m2Btn('m2home', 'home', 'Välj spel'); const cog = m2Btn('m2cog', 'cog', 'Inställningar för vuxna');
   row.append(M2.snd, M2.ctl, ward); foot.append(cog, M2.home); sign.append(play, row, foot); el.appendChild(sign); document.body.appendChild(el); M2.el = el;
   play.addEventListener('click', () => { m2Close(); Snd.play('pop', { gain: 0.4, f: 900 }); });
@@ -29375,6 +29421,14 @@ function closetIcon(k,cut=0,color='#c65e49'){
   const details={top:['M18 7Q24 18 30 7','M16 6 24 23 32 6','M16 35 19 27H29L32 35Z'],blouse:['M14 9Q17 22 24 12Q31 22 34 9','M17 10 31 18V10L17 18Z','M11 36H37'],coat:['M19 7 24 24 29 7M24 24V42','M14 12H34M24 13V44M14 30H19M29 30H34','M13 18H35M13 27H35M13 36H35'],shoes:['M5 35H43M17 28 23 22','M6 36H42M10 18H21M10 24H21','M7 10H25M6 36H41'],legs:['M11 11H37','M17 16 13 37M24 16V37M31 16 35 37','M9 33Q24 39 39 33'],hat:['M12 24Q24 28 36 24','M25 29 37 25','M22 10 21 5'],specs:['M22 23H26','M21 23H27','M21 23H27']};
   return '<svg viewBox="0 0 48 48" aria-hidden="true" stroke="#394547" stroke-width="2.5" stroke-linejoin="round"><path fill="'+(k==='specs'?'#d1f6ef':color)+'" d="'+paths[k][cut]+'"/><path fill="none" stroke="'+(k==='specs'?color:'#fff6d8')+'" stroke-width="3" d="'+details[k][cut]+'"/></svg>';
 }
+function closetSample(b,entry){
+  b.dataset.item=entry.id;
+  const image=document.createElement('span');
+  image.className='sample';
+  image.style.backgroundImage='url(assets/isle/wardrobe/'+entry.type+'.webp)';
+  image.style.backgroundPosition=entry.print*25+'% '+entry.cut*50+'%';
+  b.appendChild(image);
+}
 // Browse a small rail at a time. Choosing a shelf never changes the outfit.
 function closetPanel(panel,look,rack,button,refresh){
   const {category,shelf}=rack,item=closetItem(look,category);
@@ -29399,24 +29453,23 @@ function closetPanel(panel,look,rack,button,refresh){
     if(entry.type!==category||entry.shelf!==shelf)continue;
     const label=closetTypes[category][entry.cut+1]+' '+(entry.print+1);
     const b=button(group,label,()=>{closetSelect(look,category,entry);refresh(true);},item===entry);
-    b.dataset.item=entry.id;
-    const image=document.createElement('span');
-    image.className='sample';
-    image.style.backgroundImage='url(assets/isle/wardrobe/'+category+'.webp)';
-    image.style.backgroundPosition=entry.print*25+'% '+entry.cut*50+'%';
-    b.appendChild(image);
+    closetSample(b,entry);
   }
   button(group,'Ta av',()=>{closetSelect(look,category,null);refresh(true);},!item).textContent='×';
 }
 // Leon's guided First Morning mirror. One decision per step, with the
-// whole choice visible. The 105-piece collection stays behind the old
-// comparison route until the story grants access to the wardrobe.
+// whole choice visible. Mix the starter pieces until the third morning.
 const guideSets=[
   ['top-0-0','legs-0-0','shoes-0-0'],
   ['blouse-0-4','legs-1-2','shoes-0-4'],
   ['top-2-0','legs-0-3','shoes-2-1']
 ].map(ids=>Object.fromEntries(ids.map(id=>[id.split('-')[0],{id}])));
-function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
+const guideStarter={
+  top:guideSets.map(s=>(s.top||s.blouse).id),
+  legs:guideSets.map(s=>s.legs.id),
+  shoes:guideSets.map(s=>s.shoes.id)
+};
+function guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,pose,names,finish}){
   const nav=dlg.querySelector('nav'),panel=dlg.querySelector('.choices'),label=dlg.querySelector('label');
   const input=label.querySelector('input'),[back,next]=dlg.querySelectorAll('footer button');
   const steps=[
@@ -29428,14 +29481,22 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
     ['name','Namn','<path d="M7 39 10 28 33 5 43 15 20 38 7 39ZM28 10 38 20M10 28 20 38M27 40H42"/>'],
     ['sets','Kläder','<path d="M16 6Q24 20 32 6L45 13 40 24 34 21V42H14V21L8 24 3 13Z"/><path d="M21 21h6m-3-3v6"/>']
   ];
+  const full=look.wardrobe&&!setsOnly;
+  const clothing=steps.length-1;
   if(!dress)steps.pop();
+  else if(!setsOnly){
+    steps.pop();
+    for(const k of Object.keys(full?closetTypes:guideStarter))steps.push([k,closetTypes[k][0]]);
+  }
+  // Clothing has its own ribbon. Leave room for fingers even on a phone.
   dlg.classList.add('guided');label.remove();
   back.setAttribute('aria-label','Tillbaka');
-  back.innerHTML=icon('<path d="M25 11 12 24 25 37M13 24H39"/>');
+  const arrow=icon('<path d="M25 11 12 24 25 37M13 24H39"/>');
   let index=0,turn=.14,picked=-1;
   const tabs=steps.map(([key,title,path],i)=>{
     const b=button(nav,title,()=>show(i),false);
-    b.innerHTML=icon(path);return b;
+    b.innerHTML=path?icon(path):closetIcon(key,0,'currentColor');
+    return b;
   });
   const forward=icon('<path stroke-width="5" d="M20 11 33 24 20 37M32 24H7"/>');
   const check=icon('<path stroke-width="6" d="M7 25 19 37 41 11"/>');
@@ -29444,12 +29505,18 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
   }
   function show(i){
     index=i;turn=.14;
-    const [key,title]=steps[i],end=i===steps.length-1;
+    const [key,title]=steps[i],wear=i>=clothing&&!setsOnly,end=i===steps.length-1||wear&&full;
+    dlg.classList.toggle('wear',wear);
+    dlg.classList.toggle('collection',wear&&full);
+    const empty=full&&({coat:'Ingen jacka',hat:'Ingen hatt',specs:'Inga glasögon'})[key];
+    dlg.classList.toggle('optional',!!empty);
+    back.innerHTML=wear&&full?icon(steps[0][2]):arrow;
+    back.setAttribute('aria-label',wear&&full?'Ändra figur':'Tillbaka');
     dlg.dataset.step=key;
     panel.replaceChildren();
     panel.setAttribute('role','group');panel.setAttribute('aria-label',title);
     tabs.forEach((b,j)=>{
-      b.hidden=!look.cut&&steps[j][0]==='hair';
+      b.hidden=wear?j<clothing:(j>clothing||!look.cut&&steps[j][0]==='hair');
       b.setAttribute('aria-pressed',String(j===i));
       b.classList.toggle('done',j<i);
     });
@@ -29460,9 +29527,9 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
     const r=document.createElement('div');panel.appendChild(r);
     function choice(name,selected,change){
       const b=button(r,name,()=>{
-        change();refresh();picked=performance.now();
-        for(const child of r.children)child.setAttribute('aria-pressed',String(child===b));
-        tabs[2].hidden=!look.cut;
+        const selectedButton=change()||b;refresh();picked=performance.now();
+        for(const child of r.children)child.setAttribute('aria-pressed',String(child===selectedButton));
+        if(!wear)tabs[2].hidden=!look.cut;
       },selected);
       return b;
     }
@@ -29498,6 +29565,30 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
         look.freckles=j;paint();portrait(b,204,204,.245,1.02,.37);
       }
       look.freckles=saved;paint();
+    }else if(wear){
+      const items=full?closetCatalog.filter(item=>item.type===key):
+        guideStarter[key].map(id=>closetCatalog.find(item=>item.id===id));
+      let none;
+      function clearLayer(){
+        closetSelect(look,key,null);
+        // The knitted cap is a hairstyle. Reveal the short cut beneath it.
+        if(key==='hat'&&!look.cut)look.cut=1;
+        return none;
+      }
+      if(empty){
+        none=choice(empty,!look.clothes[key]&&(key!=='hat'||!!look.cut),clearLayer);
+        none.className='nothing';
+        none.innerHTML=closetIcon(key,0,'#afd1c2')+icon('<path stroke="#fffef3" stroke-width="9" d="M8 40 40 8"/><path stroke="#b94a36" stroke-width="5" d="M8 40 40 8"/>');
+      }
+      for(const item of items){
+        const {type,cut,print}=item;
+        const b=choice(closetTypes[type][cut+1]+' '+(print+1),look.clothes[type]?.id===item.id,()=>{
+          // Tapping a worn accessory again takes it off. A base outfit stays on.
+          if(none&&look.clothes[type]?.id===item.id)return clearLayer();
+          closetSelect(look,type,item);
+        });
+        closetSample(b,item);
+      }
     }else{
       const current=look.clothes;
       guideSets.forEach((set,j)=>{
@@ -29510,6 +29601,10 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
     }
   }
   function move(delta){
+    if(full&&index>=clothing){
+      if(delta>0)finish();else show(0);
+      return;
+    }
     let target=index+delta;
     if(!look.cut&&target===2)target+=delta;
     if(target===steps.length)finish();else if(target>=0)show(target);
@@ -29517,9 +29612,9 @@ function guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,pose,name
   back.onclick=()=>move(-1);next.onclick=()=>move(1);
   input.enterKeyHint='next';
   input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();move(1);}};
-  show(0);
+  show(full&&dress?clothing:0);
   return {get turn(){return turn;},set turn(a){turn=a;},get picked(){return picked;},
-    get close(){return index>0&&index<5;}};
+    get close(){return index>0&&index<5||steps[index][0]==='hat'||steps[index][0]==='specs';}};
 }
 
 // Draw the print behind the actor once per layout. Fading its edges to
@@ -29578,7 +29673,7 @@ function creatorLocks(){
   hair.castShadow=hair.receiveShadow=true;
   return hair;
 }
-let creatorReopen=null;
+let creatorReopen=null,creatorDawn=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
   const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
@@ -29591,6 +29686,12 @@ async function morningCreator(model,q,draft){
   for(const [k,n] of Object.entries({cut:6,skin:6,hair:8,eye:4,freckles:2,lashes:2}))
     if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<n)look[k]=saved[k];
   look.clothes=closetRead(saved?.clothes);
+  // Practice has no journal. Keep the earned wardrobe with this character
+  // so going back through the picker doesn't take the reward away.
+  look.wardrobe=!!saved?.wardrobe;
+  look.newCloset=look.wardrobe&&!!saved.newCloset;
+  const announce=()=>document.body.classList.toggle('newCloset',look.newCloset);
+  announce();
   const guided=q.get('mirror')!=='previous';
   if(!saved&&guided&&q.get('wardrobe')!=='previous')look.clothes=closetRead(guideSets[0]);
   const {parts,bones}=model,face=parts.get('Face').material.map;
@@ -29669,7 +29770,8 @@ async function morningCreator(model,q,draft){
   const dress=wardrobe?closetFit(model,look,hair):null;
   paint();tint();style(look.cut);dress?.();
   if(edit){
-    await creatorMirror(model,look,style,tint,paint,dress,guided);
+    await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous');
+    if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
     try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
@@ -29677,6 +29779,11 @@ async function morningCreator(model,q,draft){
   if(draft)return look;
   // The travelling rig has already been split over stride's sockets by
   // the time the pause sign opens. Pose a disposable copy for the mirror.
+  creatorDawn=day=>{
+    if(day<3||look.wardrobe)return;
+    look.wardrobe=look.newCloset=true;announce();
+    try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+  };
   creatorReopen=async()=>{
     const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();
     const mirror=await loadCampModel(pipOutfit(bytes));
@@ -29695,7 +29802,7 @@ async function morningCreator(model,q,draft){
     }
   };
 }
-function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided){
+function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided,setsOnly){
   return new Promise(resolve=>{
     const dlg=document.createElement('dialog');
     dlg.id='morningMirror';
@@ -29756,7 +29863,7 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided){
       return images;
     }
     let guide;
-    if(guided)guide=guideMirror({dlg,look,style,tint,paint,dress,draw,button,icon,names,finish,
+    if(guided)guide=guideMirror({dlg,look,setsOnly,style,tint,paint,dress,draw,button,icon,names,finish,
       pose(){
         // A live blink or the selection hop must never stick in a portrait.
         actor.position.y=actor.rotation.z=0;
@@ -29831,7 +29938,12 @@ function creatorMirror({actor,motion,parts},look,style,tint,paint,dress,guided){
       const w=Math.max(1,stand.clientWidth),h=Math.max(1,stand.clientHeight);
       const close=guide?guide.close:tab===1||tab===2||tab===3&&['hat','specs'].includes(rack.category);
       if(paper){paper.resize(Math.round(w*1.5),Math.round(h*1.5));scene.background=paper.texture;}
-      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(close?.53:.88,(guide&&close?.505:.51)*h/w),close?(guide?1.04:1.124):.78,angle);
+      // Accessory fitting needs a little more room above the brow for hats.
+      const fit=guide&&dlg.dataset.step,hat=fit==='hat',eyes=fit==='specs';
+      const zoom=eyes?.395:hat?.495:close?.53:.88;
+      const width=eyes?.465:hat?.5:guide&&close?.505:.51;
+      const center=eyes?1.1:hat?1.11:close?(guide?1.04:1.124):.78;
+      draw(Math.round(w*1.5),Math.round(h*1.5),Math.max(zoom,width*h/w),center,angle);
       scene.background=plain;
       frame=requestAnimationFrame(tick);
     }
@@ -34980,7 +35092,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
-    wallet.day++;tale.dawn();
+    wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     errands.morning();brief();brookSound('morning');
   }}):null;
@@ -35309,7 +35421,7 @@ function morningGame(scene,m,blocks,control,bar){
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
-    market.restoreState(s.market);
+    market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     plan.walk(0,p,true);state.clock=s.clock;

@@ -141,9 +141,16 @@ for the original free-selection UI. Add `&wardrobe=1` to that comparison URL
 to open the old 105-piece collection. Use `&mirror=previous&wardrobe=previous`
 with `&creator=1` for the older creator without clothes.
 
-The guided flow shows all three starter outfits together after the name.
-Changing a saved character preserves custom clothes until another set is chosen.
-The later story unlock is deferred. Keep the 105 designs and their stable IDs.
+After the name, pick one of three tops, then bottoms, then shoes. Use
+`&starter=previous` to compare with the three fixed sets. On the third
+morning a shirt bubble points to the pause button. Tap it and the starred
+shirt to browse all 15 designs per category. Hats, glasses and jackets
+each have a crossed-out first tile for wearing nothing in that slot.
+Tapping the worn piece again also removes it. Choosing no hat with
+the knitted cap hairstyle reveals the short cut. The face returns to
+character editing.
+The unlock stays with the look even when practice restarts. Saved clothes
+use the same IDs. Test the reward and pause flow with `node tests/morning-menu.js`.
 Run `node tests/guide.js` for compact layouts, legacy looks and cap navigation.
 The following catalog checks use the comparison route.
 Blouses and tops share a slot. The padded jacket closes over a shirt.
