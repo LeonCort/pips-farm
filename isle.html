@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220092019">
+<meta name="app-ver" content="20261220093916">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -28045,8 +28045,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     pick:handle+'<path d="M10 7Q41 1 50 42L35 24L28 25L27 19Z" fill="#89adbb"/><path d="M18 9Q38 11 45 30" stroke="#e2f5ef" fill="none"/>',
     shovel:handle+'<path d="M6 50Q1 32 15 26L30 41Q25 54 6 50Z" fill="#a5c4c6"/><path d="M10 43L19 34" stroke="#668892"/><path d="M32 17Q31 10 40 4L51 15Q45 24 38 23Z" fill="#ef8551"/><path d="M39 15L41 11L45 15L41 17Z" fill="#fff6d8"/>',
     can:'<path d="M17 25Q-1 16 6 33Q8 38 18 39M18 21Q19 -1 33 12L37 22" fill="none" stroke-width="5"/><path d="M32 36L47 20L51 25L36 45Z" fill="#62c6b8"/><path d="M13 21Q23 17 38 21V45Q24 51 13 45Z" fill="#4ab7ad"/><path d="M19 26V41" stroke="#a2eee1" stroke-width="4"/><path d="M43 20L48 15L55 24L49 28Z" fill="#ffd06a"/>',
-    wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
-    stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
+    ...islandFindArt
   };
   if(days){
     islandDayArt(art,names);
@@ -31104,8 +31103,8 @@ const islandDirections={
   feast:{mode:'group',speakers:['west','east','west','west'],moods:['happy','proud','grateful','calm']}
 };
 const islandOldVoices=typeof location!=='undefined'&&new URLSearchParams(location.search).get('voices')==='previous';
-function islandVisit(state,wallet,actor,homeless,context={}){
-  const voice=islandVoices[actor],list=islandSmallTalk[actor][homeless?0:wallet.lesson];
+function islandVisit(state,wallet,actor,homeless,context={},voices=islandVoices){
+  const voice=voices[actor],list=islandSmallTalk[actor][homeless?0:wallet.lesson];
   const i=state.chats[actor]||0;
   if(islandOldVoices){state.chats[actor]=i+1;return {text:list[i%list.length]};}
   const day=wallet.day||1;
@@ -31339,6 +31338,84 @@ function islandGatheringRules(rows){
 }
 const islandGatheringEvents=islandGatheringRules(islandGatherings);
 for(const g of islandGatherings)islandVoices[g.friend].memories[g.id]=g.memory;
+// Phase 7B. Compile only known data fields, never executable story source.
+// Each playtest owns its steps, voices and optional seasonal gathering.
+function islandDraftLimit(kind){return kind==='shell'?4:5;}
+function islandDraftScene(tale,job){
+  return [tale.have(job)+'/'+job.count+' '+job.kind,'>',job.target||'fire'];
+}
+function islandDraft(data){
+  const check=(ok,message)=>{if(!ok)throw Error(message);};
+  const text=(s,n=140)=>{
+    if(typeof s==='string')s=s.replace(/[ \t]*[\r\n]+[ \t]*/g,' ');
+    check(typeof s==='string'&&s.trim()&&s.length<=n&&!/[<>&\[\]\x00-\x1f]/.test(s),
+      'Skriv 1–'+n+' tecken utan taggar, hakparenteser eller &.');
+    return s.trim();
+  };
+  const pick=(v,list)=>{check(list.includes(v),'Okänt val.');return v;};
+  const person=v=>pick(v,['west','east','host']);
+  const item=v=>pick(v,['apple','shell','stone','wood']);
+  const number=(v,min,max)=>{check(Number.isInteger(v)&&v>=min&&v<=max,'Välj ett heltal mellan '+min+' och '+max+'.');return v;};
+  check(data?.version===1,'Okänd filversion.');
+  const pack={version:1,title:text(data.title,48),type:pick(data.type,['talk','quest','event'])};
+  const sample={draft:true,steps:[],rules:[]};
+  if(pack.type==='event'){
+    const g=data.event;
+    check(g,'Händelsen saknas.');
+    const row={id:'draftFest',season:pick(g.season,['summer','autumn','winter','spring']),item:item(g.item),friend:pick(g.friend,['west','east'])};
+    for(const k of ['invite','hint','found','finish','memory'])row[k]=text(g[k]);
+    pack.event=row;
+    sample.gatherings=true;
+    sample.fairs=[row];
+    sample.voices={...islandVoices};
+    const voice=islandVoices[row.friend];
+    sample.voices[row.friend]={...voice,memories:{...voice.memories,[row.id]:row.memory}};
+  }else{
+    check(Array.isArray(data.cards)&&data.cards.length>=1&&data.cards.length<=12,'Använd 1–12 samtal.');
+    pack.cards=data.cards.map(c=>{
+      check(Array.isArray(c?.lines)&&c.lines.length>=1&&c.lines.length<=5,'Använd 1–5 repliker per samtal.');
+      return {actor:person(c.actor),mood:pick(c.mood,['happy','curious','proud','excited','calm','grateful']),lines:c.lines.map(s=>text(s))};
+    });
+    const steps=sample.steps;
+    for(const [i,c] of pack.cards.entries()){
+      const name=islandVoices[c.actor].name;
+      steps.push({key:'draft.talk'+i,id:'speak',actor:c.actor,lines:c.lines,tip:'Prata med '+name+'.',
+        scene:pack.cards[i+1]? [pack.cards[i+1].actor]:[],direction:{mode:'casual',moods:c.lines.map(()=>c.mood)}});
+    }
+    if(pack.type==='quest'){
+      const at=pack.after=number(data.after,1,steps.length-1);
+      const kind=pack.item=item(data.item),count=pack.count=number(data.count,1,islandDraftLimit(kind));
+      const tip=pack.tip=text(data.tip),target=steps[at].actor;
+      pack.replies={};
+      for(const who of ['west','east','host']){
+        const line=text(data.replies?.[who]);
+        check(line.includes('{kvar}')&&!/[{}]/.test(line.replace('{kvar}','')),'Använd {kvar} en gång i varje ledtråd.');
+        pack.replies[who]=line;
+      }
+      pack.pay=number(data.pay,0,50);
+      steps[at-1].scene=[count+' '+kind,'>',target];
+      steps[at].take={[kind]:count};
+      if(pack.pay)steps[steps.length-1].pay=pack.pay;
+      steps.splice(at,0,{id:'work',key:'draft.collect',kind,count,tip,target,source:'inventory',replies:pack.replies});
+    }
+  }
+  return {pack,sample};
+}
+function islandDraftFromLink(hash){
+  try{
+    if(hash.length>80000)throw Error('För stor fil.');
+    return islandDraft(JSON.parse(decodeURIComponent(hash.slice(1)))).sample;
+  }catch(e){
+    // A bad practice link must never look like the ordinary opening chapter.
+    const dialog=document.createElement('dialog');
+    dialog.lang='sv';
+    dialog.style.cssText='display:block!important;visibility:visible!important;pointer-events:auto!important;box-sizing:border-box;position:fixed;inset:0;margin:auto;padding:24px;width:min(90vw,420px);height:fit-content;background:#fff9e9;color:#243f36;border:none;border-radius:20px;font:18px/1.5 system-ui';
+    dialog.innerHTML='<h2>Utkastet kunde inte öppnas</h2><p>Länken är skadad eller ofullständig.</p><a href="tools/dialogue/editor.html">Tillbaka till Berättarverkstan</a>';
+    dialog.oncancel=event=>event.preventDefault();
+    document.body.append(dialog);dialog.showModal();
+    return {draft:true,steps:[],rules:[]};
+  }
+}
 let morningName='Pip';
 // Three chapters and then ordinary mornings. The written design and the
 // reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
@@ -31594,10 +31671,11 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(meeting()&&book.meet[actor])state.lead=actor;
   }
   const objectives=islandStory(state,bag,hints);
-  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...islandGatheringEvents]);
+  const fairs=sample?.fairs||islandGatherings;
+  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...(sample?.fairs?islandGatheringRules(fairs):islandGatheringEvents)]);
   function gathering(actor,season){
     if(actor!=='host'||(sample?!sample.gatherings:wallet.lesson<4))return;
-    const g=islandGatherings.find(row=>state.gathering?row.id===state.gathering:row.season===season);
+    const g=fairs.find(row=>state.gathering?row.id===state.gathering:row.season===season);
     if(!g||state.receipts.includes(g.id))return;
     const ready=!!state.gathering&&bag[g.item]>0;
     // A second visit without the find still reaches normal guidance.
@@ -31635,6 +31713,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       if(!f.where||!islandStoryNouns[offer.kind])return;
       return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
     }
+    if(job.replies)return job.replies[actor].replace('{kvar}',islandStoryAmount(objectives.progress(job)));
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
   }
   function advance(job=stage()){
@@ -31670,6 +31749,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   }
   function dawn(){
     state.today={};
+    if(sample?.draft)return;
     if(wallet.lesson<4){
       if(state.step>=book[wallet.lesson].length){wallet.lesson++;state.step=0;state.seen={};}
       return;
@@ -31729,7 +31809,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
   // The next comment from a resident, in the mood of the current chapter.
-  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context);
+  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context,sample?.voices);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
   return {state,hints,load,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
@@ -31743,7 +31823,13 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     get index(){return state.step;},get fresh(){return wallet.lesson===1&&state.step===0;}};
 }
 
+// The pocket and writing desk use the same illustrations for loose finds.
+const islandFindArt={
+    wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
+    stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
+};
 function islandDayArt(art,names){
+  Object.assign(art,islandFindArt);
   Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Frö',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
   Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:morningName,host:'Borgmästaren',west:'Rut',east:'Tage'});
@@ -34890,7 +34976,8 @@ function morningGame(scene,m,blocks,control,bar){
   const days=plan.days,wallet={day:1,coins:0};
   const landing=plan.landing,story=days?[]:landing?landingStory():morningStory(),bag={wood:0,stone:0},owned=new Set();
   const query=new URLSearchParams(location.search);
-  const sample=query.get('practice')==='1'&&Object.prototype.hasOwnProperty.call(islandQuestSamples,query.get('quest'))?islandQuestSamples[query.get('quest')]:null;
+  const sample=query.get('practice')==='1'&&query.get('quest')==='draft'?islandDraftFromLink(location.hash):
+    query.get('practice')==='1'&&Object.prototype.hasOwnProperty.call(islandQuestSamples,query.get('quest'))?islandQuestSamples[query.get('quest')]:null;
   const tale=days?islandTale(wallet,bag,owned,sample,earn):null;
   const trade=story.find(job=>job.id==='trade');
   let talk=null,index=0,accepted=false,camp=null,colour=0,busy=null,held=false,hits=0;
@@ -35281,7 +35368,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
-    if(job.kind==='apple')return [tale.have(job)+'/'+job.count+' apple','>',job.target||'fire'];
+    if(job.replies||job.kind==='apple')return islandDraftScene(tale,job);
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -35457,6 +35544,7 @@ function morningGame(scene,m,blocks,control,bar){
         return ['wood','stone'].includes(job.kind)?gather(k=>k===job.kind):errands.find(job.kind);
       }
       case 'work':
+        if(job.kind==='wood'||job.kind==='stone')return gather(k=>k===job.kind);
         if(job.kind==='shop')return office();
         if(job.kind==='fire'&&(missing('wood')>0||missing('stone')>0))return gather(missing);
         return errands.find(job.kind);
