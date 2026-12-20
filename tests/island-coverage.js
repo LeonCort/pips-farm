@@ -312,6 +312,39 @@ function flood(origin,stop=null){
  return pos=>!!seen[cell(pos)];
 }
 if(plan.landing){
+ const rack=new T.Group();
+ assert.equal(new Set(closetCatalog.map(item=>item.id)).size,105);
+ for(const type of Object.keys(closetTypes)){
+   const items=closetCatalog.filter(item=>item.type===type);
+   assert.equal(items.length,15);
+   for(let page=0;page<5;page++)
+     assert.deepEqual(items.filter(x=>x.shelf===page).map(x=>x.cut),[0,1,2]);
+   for(const entry of items){
+     const {id,cut}=entry;
+     const look={clothes:{}};
+     closetSelect(look,type,entry);
+     look.clothes=closetRead(JSON.parse(JSON.stringify(look.clothes)));
+     const item=closetItem(look,type);
+     assert.equal(item.id,id);
+     if(type==='hat'||type==='specs')closetAccessory(type,item,rack);
+     if(type==='legs'&&cut)closetSkirt(item,rack);
+     if(type==='top'&&cut===2||type==='coat'&&cut===1||type==='blouse'&&cut<2)closetTrim(item,rack);
+   }
+ }
+ assert.deepEqual(closetRead({top:{id:'coat-0-0'},specs:{id:'missing'}}),{});
+ const layered={clothes:{}};
+ for(const id of ['top-0-0','coat-2-2','blouse-0-4']){
+   const item=closetCatalog.find(x=>x.id===id);
+   closetSelect(layered,item.type,item);
+ }
+ assert.deepEqual(layered.clothes,{blouse:{id:'blouse-0-4'}});
+ assert.equal(rack.children.length,60);
+ assert.deepEqual(islandFinishAudit(rack).gaps,[]);
+ for(const m of rack.children){
+   assert(m.geometry.attributes.uv);
+   assert(m.geometry.attributes.position.array.every(Number.isFinite));
+   m.geometry.dispose();m.material.map?.dispose();m.material.dispose();
+ }
  const locks=creatorLocks();
  assert.equal(creatorCuts.length,5);
  for(const cut of creatorCuts){

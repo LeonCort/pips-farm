@@ -739,3 +739,17 @@ body.morningMode #menuBtn{
 #morningMirror label:focus-within{outline:4px solid #16746b;outline-offset:2px}
 #morningMirror input:focus{outline:none}
 #morningMirror button svg{height:80%;max-width:90%;vertical-align:middle}
+#morningMirror.closet .choices>div{grid-template-columns:repeat(4,1fr);gap:clamp(8px,1.5vmin,16px)}
+#morningMirror.closet .choices button{height:clamp(54px,12vmin,96px);background:#ffedc8}
+#morningMirror.closet .choices>.pages{grid-template-columns:1fr 2fr 1fr;align-items:center}
+#morningMirror.closet .pages button{height:clamp(44px,7vmin,62px);font-size:36px}
+#morningMirror .pages span{display:flex;justify-content:center;align-items:center;gap:8px}
+#morningMirror .pages i{width:9px;height:9px;border-radius:50%;background:#dfc598}
+#morningMirror .pages .here{background:#16746b;transform:scale(1.35)}
+@media(max-height:420px),(max-width:425px){
+#morningMirror.closet section{padding:10px;border-width:2px;border-radius:24px}
+#morningMirror.closet button{border-radius:16px}
+#morningMirror.closet .choices{margin:12px 0;gap:10px}
+}
+#morningMirror .sample{display:block;height:100%;margin:auto;aspect-ratio:1;max-width:100%;background-size:500% 300%;border-radius:16px}
+#morningMirror .rail [data-item]{background:#ffe6ae;overflow:visible}
