@@ -48,6 +48,7 @@ function neighbourGLB(buffer,species){
     head.rotation.x+=.18*nod;
   };
   if(mayor)actor.basketHands=[bones['Wrist.L'],bones['Wrist.R']];
+  actor.express=(mood,age)=>islandGesture(head,bones['Arm.R'],mood,age);
   actor.perform=(dt,t,addressed,speaking,sightline)=>{
     if(actor.workProp)actor.workProp.visible=false;
     if(daisy)daisy.visible=true;
@@ -69,9 +70,10 @@ function neighbourGLB(buffer,species){
   };
   // Follow the animated wrist in actor space. The regular pose above
   // resets the shoulder and elbow before each new demonstration.
-  if(!mayor)actor.demonstrate=(prop,cycle,tilt,swing)=>{
+  if(!mayor)actor.demonstrate=(prop,cycle,tilt,swing,left=false)=>{
     if(daisy)daisy.visible=false;
-    const shoulder=bones['Arm.R'],elbow=bones['Forearm.R'],hand=bones['Wrist.R'];
+    const shoulder=left?bones['Arm.L']:bones['Arm.R'],elbow=left?bones['Forearm.L']:bones['Forearm.R'];
+    const hand=left?bones['Wrist.L']:bones['Wrist.R'];
     shoulder.rotation.x-=swing?1.32-.8*cycle:.54+.15*cycle;
     elbow.rotation.x-=.52;
     hand.getWorldPosition(prop.position);
