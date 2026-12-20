@@ -114,3 +114,52 @@ landing route to compare the original framing, light and scenery.
 PIPS_FILM=clear node tests/first-hour-capture.js clear outside welcome welcome-portrait
 PIPS_FILM=rain node tests/first-hour-capture.js wet outside welcome
 ```
+
+### First Morning player creator
+
+Use the First Morning route above without an interior. Add `&creator=1` to edit
+the local player or `&creator=previous` to compare with the original Pip.
+The picker uses `creator=auto` for the first visit. The shirt on the pause sign
+reopens the mirror. Names and styles live separately from progress in
+`morning-look-v1-practice` or `morning-look-v1-<slot>`. No name goes into a URL.
+
+Rebuild the five cuts with `Blender -b --factory-startup --python-exit-code 1 --python tools/morning_hair.py`.
+Commit the resulting `assets/isle/hair.json` with its generator. Each cut uses
+the existing skull socket and one hair material. The face atlas depends on
+the four expression tiles and eye coordinates in `tools/pip.py`.
+
+After a local build run `node tests/creator.js baseline previous`, then
+`node tests/creator.js candidate lashes` and `node tests/creator.js wet lashes rain`.
+Check the actual name in the mayor's speech bubble, the nape in the outdoor
+view and the eye details in portrait. Use `node tests/morning-menu.js` to
+check editing from pause and returning through the picker.
+
+### First Morning wardrobe
+
+Use `&creator=1` to start the guided mirror. Compare with `&creator=1&mirror=previous`
+for the original free-selection UI. Add `&wardrobe=1` to that comparison URL
+to open the old 105-piece collection. Use `&mirror=previous&wardrobe=previous`
+with `&creator=1` for the older creator without clothes.
+
+After the name, pick one of three tops, then bottoms, then shoes. Use
+`&starter=previous` to compare with the three fixed sets. On the third
+morning a shirt bubble points to the pause button. Tap it and the starred
+shirt to browse all 15 designs per category. Hats, glasses and jackets
+each have a crossed-out first tile for wearing nothing in that slot.
+Tapping the worn piece again also removes it. Choosing no hat with
+the knitted cap hairstyle reveals the short cut. The face returns to
+character editing.
+The unlock stays with the look even when practice restarts. Saved clothes
+use the same IDs. Test the reward and pause flow with `node tests/morning-menu.js`.
+Run `node tests/guide.js` for compact layouts, legacy looks and cap navigation.
+The following catalog checks use the comparison route.
+Blouses and tops share a slot. The padded jacket closes over a shirt.
+Selecting another shirt opens that slot again. Removing a hat restores the haircut.
+
+After rebuilding locally, run `node tests/wardrobe.js fitting icons` to generate
+the seven WebP product sheets from the live model and to capture every piece
+on the character. Commit the sheets with any tailoring or fabric change.
+Use `node tests/wardrobe.js side 1.1` for another viewing angle. Rows show
+cuts, columns show fabric variants. Inspect all seven sheets before approval.
+Run `node tests/creator.js fitted lashes closet` and repeat with a separate
+label and `rain` for the mirror, outdoor view and mayor's dialogue.

@@ -61,7 +61,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
       '<span class="view">'+modeArt(id)+'</span><strong>'+m[0]+'</strong><small>'+m[1]+'</small>'+
       (resume?'<b>▶ Fortsätt</b>':'')+'</a>';
   }
-  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
+  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&practice=1&creator=auto&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
   pick('bay','#westbay');
   pick('island','isle.html'+q);
   pick('farm','bondgard.html'+q);
