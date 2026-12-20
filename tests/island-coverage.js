@@ -110,6 +110,7 @@ const C = {
       this[k] = v;
       if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
         if(s.wallet.day===2&&s.story.step===0)
@@ -482,6 +483,7 @@ if(plan.days){
      for(let i=0;i<8&&market.dialog;i++)market.dialog.ok();
      exitRoom();
    }else if(stage.actor||targets[0]&&['west','east'].includes(targets[0].kind)){
+     if(stage.feast)assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
      if(!stage.auto){
        const actor=tale.meeting()&&'${level}'==='low'?'east':stage.actor||targets[0].kind;
        const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();

@@ -164,6 +164,9 @@ creator.js
 terrain-pip.js
 terrain-lineup.js
 terrain-studio.js
+terrain-story.js
+terrain-voices.js
+terrain-quests.js
 terrain-days.js
 terrain-outdoor.js
 terrain-errands.js

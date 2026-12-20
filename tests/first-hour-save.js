@@ -25,6 +25,9 @@ console.log('First Morning journal checks passed');
 
 // A delivery uses real inventory. Demonstrations use today's actions and
 // never take items, even if a player reloads with the reward card open.
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-story.js','utf8'),C);
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-voices.js','utf8'),C);
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-quests.js','utf8'),C);
 vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-days.js','utf8'),C);
 // Check both orders, including the report between visits.
 for(const [first,second] of [['west','east'],['east','west']]){
@@ -71,3 +74,15 @@ loaded.dawn();const pinned=loaded.state.offers[0];
 loaded.dawn();assert.equal(loaded.state.offers[0],pinned);
 assert(loaded.swap(0));assert.notEqual(loaded.state.offers[0].kind,pinned.kind);
 console.log('First Morning favour checks passed');
+
+// An optional activity must leave the player's tracked work intact, even
+// when the untracked favour rotates and the journal is reopened.
+const overnight=C.islandTale(wallet,bag,tools);
+overnight.load(JSON.parse(JSON.stringify(loaded.save())));
+const tracked=overnight.state.offers[overnight.state.pin];
+const prior=JSON.stringify(tracked);
+overnight.dawn();
+assert.equal(JSON.stringify(overnight.state.offers[overnight.state.pin]),prior);
+assert.equal(overnight.stage().giver,tracked.actor);
+assert.equal(overnight.stage().kind,tracked.kind);
+assert.equal(overnight.state.offers.filter(o=>o.actor===tracked.actor).length,1);
