@@ -1,3 +1,4 @@
+let morningName='Pip';
 // Three chapters and then ordinary mornings. The written design and the
 // reasons are in docs/FIRST-HOUR.md. Conversations are visible Swedish for
 // second grade. Every line is one card: first something fun, last the task
@@ -353,7 +354,7 @@ function islandTale(wallet,bag,owned){
 function islandDayArt(art,names){
   Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Frö',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
-  Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:'Pip',host:'Borgmästaren',west:'Rut',east:'Tage'});
+  Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:morningName,host:'Borgmästaren',west:'Rut',east:'Tage'});
   Object.assign(art,{
     bench:'<path d="M12 46L36 20" stroke="#674229" stroke-width="9"/><path d="M12 46L36 20" stroke="#da9153" stroke-width="5"/><path d="M26 10L40 4L52 18L44 30Z" fill="#91b5bd"/>',
     lens:'<circle cx="23" cy="22" r="15" fill="#c9eef0"/><path d="M34 33L49 49" stroke-width="8"/><path d="M15 20Q17 13 24 12" stroke="#ffffff" stroke-width="4"/>',
@@ -409,7 +410,7 @@ function islandDayArt(art,names){
 // Shared by the outdoor conversations and the mayor's workshop. Each line is
 // its own card. The pictures and the pay belong to the last one.
 function dayCard(job){
-  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:'Pip'};
-  return {speaker:job.title||names[job.actor]||'Brev',lines:job.lines,picture:{actor:job.face||job.actor||'mail',joke:job.joke,
+  const names={west:'Rut',east:'Tage',host:'Borgmästaren',pip:morningName};
+  return {speaker:job.title||names[job.actor]||'Brev',lines:job.lines.map(line=>line.replace(/\bPip\b/g,morningName)),picture:{actor:job.face||job.actor||'mail',joke:job.joke,
     scene:job.scene||[],pay:job.pay,claim:job.claim&&job.ready?job.claim.slot?'Visa':'Ge':''}};
 }

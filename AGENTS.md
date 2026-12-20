@@ -80,6 +80,10 @@ any material API changes.
 ```bash
 python3 tools/build.py                      # builds bondgard/zoo/isle/index.html + build/test-*.html (gitignored)
 python3 tools/check.py                      # compare active pages, test finishes and audit Ultra coverage
+node tests/creator.js round1 lashes        # First Morning name, Blender cuts and greeting (add rain, or use previous for Pip)
+node tests/guide.js                       # guided steps, legacy outfits and compact touch layouts
+node tests/wardrobe.js rail               # inspect 105 fitted pieces (add icons to rebuild the product sheets)
+node tests/morning-menu.js                 # First Morning edit from pause and return through the picker
 node tests/morning-ui.js                   # First Morning touch and keyboard after a local build, PIPS_BROWSER=chrome for installed Chrome
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
@@ -169,6 +173,11 @@ coverage checks both river mouths and access to the starting objectives.
 On that route, `&festival=previous` restores the previous square, trees, ground,
 tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,
 `autumn` or `winter` with `&practice=1` to compare each fair without writing a save.
+
+Before animating First Morning, read [the acting rules](docs/ANIMATION.md).
+Use `&practice=1&fitting=1` for the save-free mirror rehearsal and
+`&fittingMotion=previous` for the old bounce. Run `node tests/mirror-acting.js`
+to check poses and interruptions. Repeat with `node tests/mirror-acting.js calm reduce` for reduced motion.
 
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 

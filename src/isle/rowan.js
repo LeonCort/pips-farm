@@ -272,5 +272,8 @@ async function rowanPreview(model){
     warning.textContent='GLB saknas · visar standardhuset';
     document.body.appendChild(warning);
   }
+  if(asset?.outfit&&new URLSearchParams(location.search).get("opening")==="landing"){
+    try{await morningCreator(asset.outfit,new URLSearchParams(location.search));}catch(e){console.error(e);}
+  }
   terrainLab(asset);
 }

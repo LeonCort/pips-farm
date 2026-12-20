@@ -5,7 +5,7 @@ function morningDialogue(job,landing,bag){
   const friends={west:'Kaninen',east:'Ankan'};
   if(job.id==='hello')return {
     speaker:landing?mayor:'Stickaren',item:'tent',count:1,
-    lines:landing?['Vi är framme, Pip! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
+    lines:landing?['Vi är framme, '+morningName+'! Här är ditt tält.','Välj en plats där du vill bo. Kom tillbaka när tältet är uppe.']:
       ['Här är ditt tält!','Följ stigen till lägret.']
   };
   if(job.id==='help')return {
@@ -16,7 +16,7 @@ function morningDialogue(job,landing,bag){
   };
   if(job.id==='report')return job.reward?{
     speaker:mayor,item:job.reward,count:1,
-    lines:['Här får du en machete, Pip!','Skär ner det höga gräset så hittar du grenar och stenar.'],
+    lines:['Här får du en machete, '+morningName+'!','Skär ner det höga gräset så hittar du grenar och stenar.'],
     hint:'Prata med kaninen i väster.',friend:'🐰'
   }:{
     speaker:mayor,item:'tent',count:1,
@@ -25,7 +25,7 @@ function morningDialogue(job,landing,bag){
   };
   const [item,count]=Object.entries(job.cost)[0];
   const done=bag[item]>=count;
-  return {speaker:job.id==='trade'?'Snickaren':'Pip',item,count,progress:Math.min(bag[item],count),
+  return {speaker:job.id==='trade'?'Snickaren':morningName,item,count,progress:Math.min(bag[item],count),
     reward:job.reward,lines:job.id==='trade'?
       (done?['Tack för grenarna!','Här får du en yxa.']:['Samla '+count+' grenar åt mig.','Då får du en yxa.']):
       ['Jag behöver '+count+' stenar.','Sedan kan jag tända elden.']};
