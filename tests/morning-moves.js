@@ -39,6 +39,22 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     }
     assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
     assert.deepEqual(errors,[]);
+    // A wider canopy must not swallow a pickup or move its landing spot.
+    const orchard=await page.evaluate(()=>{
+      const e=window.__farmTest.terrain.yard.morning.errands;
+      const fruit=e.sites.filter(n=>n.kind==='shake');
+      const anchors=fruit.map(n=>n.prop.position.clone());
+      for(const n of fruit){
+        const b=e.begin(n);
+        for(const u of [.1,.45,.9,1])e.pose(b,u);
+        if(n.kind!=='apple'||Math.abs(n.pos[1]-n.tree.z-1.45)>.001)throw Error('Fruit landing');
+        e.pose(e.begin(n),1);
+        if(!n.done)throw Error('Fruit pickup');
+      }
+      e.morning();e.tick(.01,1);
+      return fruit.map((n,i)=>n.kind==='shake'&&n.prop.visible&&n.prop.position.distanceTo(anchors[i])<.001);
+    });
+    assert(orchard.length&&orchard.every(Boolean),'All apples should return to their branches');
     const workshop=query.replace('moves=1','interior=host&craft=net');
     await page.goto('http://localhost/test-isle.html?'+workshop);
     await page.locator('#boot').waitFor({state:'hidden',timeout:90000});

@@ -264,11 +264,12 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     }
     geo.setAttribute('beach',new T.BufferAttribute(shore,2));
   }
+  const stitch=!gfxLow&&meadow?.world?.yard?.study?.festival;
   const film=new Float32Array(layer.length*4);
   if(islandCoats){
     for(let i=0;i<layer.length;i++){
       const p=islandProfiles[names[layer[i]]];
-      film.set([p.rough,p.gloss,p.absorb,layer[i]===3?1:0],4*i);
+      film.set([p.rough,p.gloss,p.absorb,layer[i]===3||meadow?.world?.yard?.study?.ridge&&layer[i]===1&&geo.attributes.position.getY(i)>.6?1:0],4*i);
     }
     geo.setAttribute('bankFilm',new T.BufferAttribute(film,4));
   }
@@ -276,7 +277,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     if(!islandCoats) return islandScatterFinish(name);
     const m=islandSpecial(MAT.clone(),name);
     m.color.setScalar(1);
-    m.customProgramCacheKey=()=> 'hillside-bank'+(meadow?'-turf':'')+(beach?'-beach':'');
+    m.customProgramCacheKey=()=> 'hillside-bank'+(stitch?'-fair':'')+(meadow?'-turf':'')+(beach?'-beach':'');
     m.onBeforeCompile=sh=>{
       sh.uniforms.uRainFilm=islandFilm;
       const vary='varying vec4 vBank; varying vec3 vHill;\n';
@@ -289,6 +290,11 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           diffuseColor.rgb*=1.-uRainFilm.x*vBank.z${beach?'*(1.-vBeach.y)':''};
         `);
       if(!islandCinema) return;
+      if(stitch){
+        sh.uniforms.uStitch={value:fairGrain()};
+        sh.fragmentShader='uniform sampler2D uStitch;\n'+sh.fragmentShader;
+        if(!sh.fragmentShader.includes('#include <color_fragment>'))throw Error('Missing ground colour');
+      }
       sh.uniforms.uTurf=cinema.turf;
       sh.uniforms.uPigment=cinema.pigment;
       sh.fragmentShader=meadowSurface()+'uniform sampler2D uTurf;\n'+sh.fragmentShader
@@ -297,6 +303,7 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           vec3 wash=texture2D(uPigment,vHill.xz*.08).rgb;
           vec3 stroke=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).rgb;
           float tuft=stroke.r-.5;
+          ${stitch?'diffuseColor.rgb*=.5+texture2D(uStitch,vHill.xz*.19).rgb;':''}
           float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
           diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
           // Sample in the plane of the bank to keep grain round on steep cuts.
@@ -308,6 +315,13 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           float panel=fract(vHill.x*1.36+.19*sin(3.*vHill.x)+.14*grain.b+.035*vHill.y);
           float shade=1.09+.22*chips+.32*(grain.r-.5)+.105*bed
             -.16*(1.-smoothstep(.0,.09,bed))-.115*(1.-smoothstep(.0,.075,panel));
+          ${meadow?.world?.yard?.study?.ridge&&!gfxLow?`
+          // The turf casts a narrow shadow on the cut. Reuse the bank grain
+          // so the ledge follows the two level tops without another sampler.
+          float belowLip=mod(2.07-vHill.y+.07*(grain.g-.5)+.024*chips,1.5);
+          float cut=smoothstep(.6,.74,vHill.y)*(1.-smoothstep(3.47,3.55,vHill.y));
+          shade*=1.-cut*(.31*(1.-smoothstep(.06,.24,belowLip))+.09*(1.-smoothstep(.0,.11,panel)));
+          `:''}
           diffuseColor.rgb*=mix(vec3(1.),vec3(shade,shade*.97,shade*.91),vBank.w);
         `);
       if(!meadow) return;
@@ -328,10 +342,11 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           vec2 sandTilt=vec2(0.);
           {
             vec2 vGw=vHill.xz;
-            float vSandY=vHill.y-(${meadow.sea})-.45;
+            float vSandY=vHill.y-(${meadow.sea})-${meadow.world?.yard?.study?.ridge?'.21':'.45'};
             float sw=vBeach.y,lagS=sw,poolS=0.;
             vec4 sm=vec4(.25+.25*vBeach.x,sw,0.,1.);
             ${sandSurface()}
+            ${meadow.world?.yard?.study?.ridge?'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.81,.49),sw*(.19+.23*smoothstep(-.05,.14,vSandY)));':''}
           }`);
       sh.fragmentShader=islandPatch(sh.fragmentShader,nm,
         'normal=normalize(normal+mat3(viewMatrix)*vec3(sandTilt.x,0.,sandTilt.y));\n'+nm);
