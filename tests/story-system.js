@@ -163,6 +163,7 @@ for(const g of vm.runInContext('islandGatherings',C)){
   assert.equal(invite.gathering,g.id);
   assert(!game.save().gathering);
   game.settle(invite,g.season);
+  for(const actor of ['west','east']){assert.equal(game.chat(actor),g.during[actor]);assert.notEqual(game.chat(actor),g.during[actor]);}
   assert(!game.gathering('host',g.season));
   const pinned=JSON.stringify(game.state.offers[game.state.pin]);
   w.day++;game.dawn();
@@ -395,4 +396,72 @@ console.log('Saved side quest, competing favours, overnight tracking and delayed
    assert(!run.invitation('east'));assert(run.invitation('host'));
    q.steps[2].take.shell=2;assert.throws(()=>C.islandTale(w,bag,new Set()),/Invalid side step/);
  }finally{registry.pop()}
+}
+
+// Phase 8C. Re-evaluate the next action after spending or changing sites.
+{
+  const w={lesson:1},bag={wood:1},owned=new Set(),game=C.islandTale(w,bag,owned);
+  const book=C.islandChapters(game.hints);
+  for(const lesson of [1,2,3])for(const [step,j] of book[lesson].entries()){
+    if(j.id!=='work'||j.beat||!['fire','fish','fossil','sow','grow','shop','tree','seed','rock','bug'].includes(j.kind))continue;
+    w.lesson=lesson;game.state.step=step;
+    const replies=['host','west','east'].map(a=>game.reply(a));
+    assert.equal(new Set(replies).size,3);
+    for(const text of replies)assert.doesNotMatch(text,/undefined|[{}]|\b0\b/);
+    if(j.kind==='shop'){
+      assert(!game.advance());game.hints.shopped=()=>true;
+      assert.match(game.reply('host'),/Gå ut/);assert(game.advance());
+    }
+    if(j.kind==='fire'){
+      assert.match(replies[0],/4 grenar och 2 stenar/);
+      Object.assign(game.state.hearth,{wood:4,stone:2});
+      assert.match(game.reply('east'),/eldstaden/);
+      bag.wood=0;assert.match(game.reply('west'),/1 gren från/);bag.wood=1;
+    }
+    if(j.kind==='fish'||j.kind==='bug'){
+      assert.match(replies[1],j.kind==='fish'?/1 gren från/:/1 sten från/);
+      const full={...bag};Object.assign(bag,{wood:2,stone:1});
+      assert.match(game.reply('east'),/verkstaden/);
+      owned.add(j.tool);assert.match(game.reply('east'),j.kind==='fish'?/ån norr/:/ängen/);
+      Object.assign(bag,full,{stone:0});
+    }
+    if(j.kind==='grow')for(const [site,word] of [['dig',/Gräv/],['sow',/Så ett/],['grow',/Vattna/]]){
+      game.hints.site=()=>site;assert.match(game.reply('host'),word);delete game.hints.site;
+    }
+  }
+}
+for(const [slot,list] of vm.runInContext('islandFavours',C).entries())for(const f of list)for(const actor of f.actors){
+  const wallet={lesson:4},bag={},run=C.islandTale(wallet,bag,new Set(f.needs));
+  const offer={slot,kind:f.kind,actor,count:f.count,pay:slot?8:4,done:false,progress:0};
+  if(slot)run.state.offers.push({done:true});
+  run.state.offers[slot]=offer;run.state.pin=slot;
+  for(let n=0;n<=f.count;n++){
+    if(slot)offer.progress=n;
+    bag[f.kind]=slot?9:n;
+    for(const who of ['west','east','host']){
+      const text=run.reply(who);
+      assert(text);assert.doesNotMatch(text,/undefined|[{}]|\b0\b/);
+      if(f.count>1&&n<f.count)assert(text.includes(String(f.count-n)),text);
+      if(n===f.count&&actor!==who)assert(text.includes(voices[actor].name),text);
+    }
+    if(f.kind==='shell'&&n<f.count){
+      run.hints.beachEmpty=()=>true;assert.match(run.reply(actor),/I morgon/);
+      run.hints.beachEmpty=()=>false;assert.match(run.reply(actor),/Leta/);
+    }
+    assert.equal(run.offerReady(offer),n===f.count);
+  }
+  assert.equal(run.claim(offer),offer.pay);assert.equal(run.claim(offer),0);
+  assert.equal(bag[f.kind],slot?9:0);
+}
+console.log('Adventure actions and all daily wish handoffs passed');
+
+// A finished flower is a handoff, even with no remaining pits.
+for(const actor of ['west','east']){
+  const wallet={lesson:4},run=C.islandTale(wallet,{},new Set(['shovel','can','seed']));
+  run.state.offers=[{done:true},{slot:1,kind:'grow',actor,count:1,pay:8,progress:1,done:false}];
+  run.state.pin=1;
+  for(const who of ['west','east','host'].filter(w=>w!==actor)){
+    const card=C.islandConversation(run,who,{wallet,leadScene:()=>[],favourScene:()=>[],toolHint:()=>assert.fail('Tool prompt after watering')});
+    assert(card.lines.at(-1).includes('Visa '+voices[actor].name));
+  }
 }

@@ -99,6 +99,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 
 // A save-free playable example. Uses only existing actions, actors and art.
 const islandQuestSamples={
+  shells:{steps:[],rules:[],delivery:{kind:'shell',actor:'west',have:1}},
   branches:{steps:[],rules:[],delivery:{kind:'wood',actor:'west',have:1}},
   gathering:{steps:[],rules:[],gatherings:true},
   side:{steps:[],rules:[],sidePreview:true},
@@ -131,24 +132,28 @@ const islandGatherings=[
     invite:'Vi gör en stig av stenar till vårfesten. Får jag se en sten?',
     hint:'Plocka upp en sten och visa mig den.',
     finish:'Så rund den är! Jag ritar av den. Den får bli första steget.',
+    during:{west:'Vilken sten passar bäst under en liten fot?',east:'Jag tänker hoppa hela stigen!'},
     friend:'west',memory:'Jag provade din stig, Pip. Ett kaninhopp mellan varje sten!'},
   {id:'summerSea',season:'summer',item:'shell',
     found:'En snäcka! Prata med mig igen så lyssnar vi tillsammans.',
     invite:'Vi ska ha sommarkonsert. Jag vill bjuda in havet!',
     hint:'Leta på stranden i söder. Visa mig en snäcka.',
     finish:'Hör du? Havet övar redan. Håll snäckan mot örat!',
+    during:{west:'Hur ryms hela havet i en snäcka?',east:'Jag sparar en vers åt havet!'},
     friend:'east',memory:'Minns du snäckan, Pip? Jag sjöng med havet. Havet behövde aldrig hämta andan!'},
   {id:'autumnPrint',season:'autumn',item:'apple',
     found:'Du har ju ett äpple! Prata med mig igen så tittar vi.',
     invite:'Vi behöver en stämpel till höstfesten. Hur ser ett äpple ut undertill?',
     hint:'Skaka ett äppelträd och visa mig ett äpple.',
     finish:'En liten stjärna! Den ritar jag på alla inbjudningar.',
+    during:{west:'Tänk om alla äpplen har samma mönster?',east:'Jag vill stämpla i takt!'},
     friend:'west',memory:'Jag vände på mitt äpple, Pip. Där var ju stjärnan från inbjudan!'},
   {id:'winterBand',season:'winter',item:'wood',
     found:'Du har en gren! Prata med mig igen så trummar vi.',
     invite:'Snön är så tyst. Ska vi spela något för den?',
     hint:'Plocka upp en gren och visa mig den. Vi kan trumma med den!',
     finish:'Bom, bom, bom! Tack för lånet. Nu kan din gren hela låten.',
+    during:{west:'Jag vill se hur snön dansar på grenen.',east:'Snön behöver en trummis!'},
     friend:'east',memory:'Jag provade din rytm i snön, Pip. Två steg och ett hopp!'}
 ];
 function islandGatheringRules(rows){
