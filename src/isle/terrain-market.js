@@ -154,7 +154,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const next=()=>{
       if(dialog.writer.finish())return;
       close();
-      if(!story)return;
+      if(!story&&!job.gathering)return;
       complete(job);
       if(job.reward&&owned.has(job.reward))
         note(icon(job.reward)+then+icon('pack'),pack.names[job.reward]+' ligger i ryggsäcken!','En gåva!',job.reward);
@@ -917,6 +917,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(visitor){
       visitor.g.rotation.y=Math.atan2(pos.x-room.resident[0],pos.z-room.resident[1]);
       visitor.g.perform?.(dt,clock,!!dialog?.writer,dialog?.writer?.speaking?1:0,0);
+      if(dialog?.writer?.mood)visitor.g.express?.(dialog.writer.mood,dialog.writer.age);
     }
     strideStep(dt,moving,false,false);
     const r=PIP2.refs;

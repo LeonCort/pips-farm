@@ -110,6 +110,7 @@ const C = {
       this[k] = v;
       if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
         if(s.wallet.day===2&&s.story.step===0)
@@ -425,7 +426,7 @@ if(plan.days){
      const rushes=lab.scene.getObjectByName('Frosted rushes');
      const previous=zoneSeason;
      zoneSeason='winter';lab.tick(.05);
-     assert(rushes.visible&&rushes.count===14,'show only finds requiring a sweep under snow');
+     assert(rushes.visible&&rushes.count===14,'mark finds in tall grass under snow');
      assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
      zoneSeason=previous;lab.tick(.05);
      assert.equal(rushes.visible,previous==='winter');
@@ -451,6 +452,13 @@ if(plan.days){
    const twig=y.morning.drops.find(d=>d.pos[0]===0&&d.pos[1]===19);
    viewAt(0,19.8);tap();wait(28);
    assert(twig.taken&&y.morning.bag.wood===1,'collect before the first conversation');
+   for(const kind of ['wood','stone']){
+     const d=y.morning.drops.find(d=>d.kind===kind&&!d.taken&&plan.height(...d.pos)>.4);
+     const height=plan.height(...d.pos),count=y.morning.bag[kind];
+     viewAt(d.pos[0],d.pos[1]+.88);tap();wait(28);
+     assert(d.taken&&y.morning.bag[kind]===count+1,'hand pickup in tall grass '+kind);
+     assert.equal(plan.height(...d.pos),height);
+   }
    viewAt(...plan.spawn);
  }
  let homeHeight,turns=0,visited=false,checkedBank=false;
@@ -503,6 +511,7 @@ if(plan.days){
      for(let i=0;i<8&&market.dialog;i++)market.dialog.ok();
      exitRoom();
    }else if(stage.actor||targets[0]&&['west','east'].includes(targets[0].kind)){
+     if(stage.feast)assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
      if(!stage.auto){
        const actor=tale.meeting()&&'${level}'==='low'?'east':stage.actor||targets[0].kind;
        const [x,z]=plan[actor];viewAt(x,z+1);p.x=plan[actor][0];p.z=plan[actor][1]+1;lab.goal.copy(p);tap();
@@ -608,9 +617,9 @@ if(plan.days){
      assert(targets.length,'missing sites');
      const n=targets[0],[x,z]=n.pos;
      viewAt(x,z+.88);pip.rotation.y=Math.PI;
-     const tool=n.g?'blade':n.tool;
+     const tool=n.tool;
      if(tool&&y.morning.active!==tool)y.shortcut(String(y.morning.pack.tools.indexOf(tool)+1));
-     if(n.g&&plan.height(...n.pos)>.2){tap();wait(21);assert(plan.height(...n.pos)<.2,'drop '+n.pos);}
+     const grass=n.g&&plan.height(...n.pos);
      if(n.kind==='bug'){p.x=n.pos[0];p.z=n.pos[1]+.5;}
      tap();
      if(n.kind==='fish'){
@@ -618,6 +627,7 @@ if(plan.days){
        assert(Math.abs(pip.rotation.y-Math.atan2(n.water.x-p.x,n.water.z-p.z))<.01);
      }
      for(let j=0;j<125&&y.morning.busy;j++)lab.tick(.05);
+     if(n.g)assert.equal(plan.height(...n.pos),grass,'pickup must leave grass intact');
      assert(n.taken||n.done||n.kind==='apple'||n.kind==='fish'||n.pit,'action '+n.kind);
    }
  }
