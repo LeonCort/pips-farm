@@ -218,7 +218,7 @@ const islandSmallTalk={
 // Pure progress, without any scene objects. wallet.lesson is the chapter
 // (4 is ordinary mornings) and can trail behind wallet.day. Everything else
 // lives in state, a plain object that can be saved and assigned back.
-function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||0)+n){
+function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||0)+n,deliver=()=>{}){
   wallet.lesson??=1;
   const hints={owns:k=>owned.has(k)},book=islandChapters(hints),jobs=new Map();
   if(sample)book[1]=sample.steps;
@@ -295,6 +295,13 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     return {actor,gathering:g.id,ready,lines,scene:[g.item,'eye'],
       direction:{mode:'casual',moods:[ready?'happy':'curious','proud']}};
   }
+  // Listen at the same completion boundary as receipts. Route jobs may
+  // have a generic action ID but the chapter row always has a stable key.
+  function completed(key,job){
+    events.emit('complete:'+key);
+    deliver('quest',key);
+    if(job.actor)deliver('islander',job.actor);
+  }
   function settle(card,season){
     const live=gathering(card.actor,season);
     if(!live||live.gathering!==card.gathering||live.ready!==card.ready)return;
@@ -303,7 +310,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       state.remindedDay=wallet.day||1;
       return;
     }
-    events.emit('complete:gathering.'+live.gathering);
+    completed('gathering.'+live.gathering,live);
     delete state.remindedDay;
     delete state.gathering;
   }
@@ -311,7 +318,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(!job?.sideInvite||invitation(job.actor)!==job)return false;
     const {q}=sideSteps.get(job.key);
     state.side={id:q.id,key:q.steps[1].key};
-    events.emit('complete:'+job.key);
+    completed(job.key,job);
     return true;
   }
   function canFinish(job){
@@ -353,7 +360,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       if(job.id!=='speak'||!canFinish(job))return false;
       const {q,i}=sideSteps.get(job.key);
       for(const k in job.take)bag[k]-=job.take[k];
-      events.emit('complete:'+job.key);
+      completed(job.key,job);
       if(q.steps[i+1])state.side.key=q.steps[i+1].key;
       else delete state.side;
       return true;
@@ -363,7 +370,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(meeting())state.first=state.lead;
     for(const k in job.take)bag[k]-=job.take[k];
     if(job.pay)events.pay(row.key,job.pay);
-    events.emit('complete:'+row.key);
+    completed(row.key,job);
     state.step++;
     if(wallet.lesson===3&&state.step>=book[3].length){
       wallet.cleared=true;wallet.lesson=4;
@@ -427,7 +434,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   function claim(o){
     if(!state.offers.includes(o)||!offerReady(o))return 0;
     if(!o.slot)bag[o.kind]-=o.count;
-    o.done=true;
+    o.done=true;deliver('islander',o.actor);
     if(state.offers[state.pin]===o){
       const left=state.offers.findIndex(q=>!q.done);
       state.pin=state.side||left<0?null:left;
@@ -541,7 +548,8 @@ function islandDayArt(art,names){
     talk:'<path d="M28 6Q52 6 52 24Q52 42 28 42L14 51L16 39Q4 34 4 24Q4 6 28 6Z" fill="#fffdf0"/><path d="M17 24H17.2M28 24H28.2M39 24H39.2" stroke-width="7"/>',
     hand:'<path d="M4 38Q15 27 25 33H37Q42 34 38 39H27H41L50 32Q55 34 51 39L40 49H4Z" fill="#ffe1b8"/><path d="M28 4V22M20 15L28 23L36 15" stroke="#2c8b7c" stroke-width="5"/>'
   });
-  art.dig=art.shovel;art.sow=art.seed;art.goldRod=art.rod.replace('#ae6436','#ffc533');art.fill=art.shovel;art.canvas=art.door;art.grow=art.flower;
+  art.dig=art.shovel;art.sow=art.seed;art.reelRod=art.rod.replace('#ae6436','#147783')+'<circle cx="19" cy="38" r="7" fill="#ffd675"/>';
+  art.goldRod=art.reelRod.replace('#147783','#ffc533')+'<path d="M29 12L27 3L35 7L41 1L41 10Z" fill="#ffce39"/>';art.fill=art.shovel;art.canvas=art.door;art.grow=art.flower;
   art.dinner=art.apple;art.shake=art.tree;art.rest='<path d="M35 5A22 22 0 1 0 51 37Q18 41 35 5Z" fill="#ffda59"/>';
 }
 

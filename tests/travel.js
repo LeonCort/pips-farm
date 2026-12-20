@@ -8,7 +8,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
 (async()=>{
   const browser=await chromium.launch({channel:process.env.PIPS_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
   try{
-    const page=await browser.newPage({hasTouch:true,reducedMotion:label==='reduced'||label==='workshopReduced'?'reduce':'no-preference',viewport:{width:1024,height:768}});
+    const page=await browser.newPage({hasTouch:true,reducedMotion:label==='reduced'||label==='routesReduced'||label==='workshopReduced'?'reduce':'no-preference',viewport:{width:1024,height:768}});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
@@ -32,6 +32,42 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         };
       }
     });
+    if(label==='routes'||label==='routesReduced'){
+      await page.setViewportSize({width:390,height:844});
+      await page.goto('http://localhost/test-isle.html?'+query+'&travel=1&routes=1');
+      const loaded=()=>page.locator('#boot').waitFor({state:'hidden',timeout:120000});
+      await loaded();
+      const fitted=()=>page.evaluate(()=>__farmTest.terrain.yard.morning.routes.sites.filter(s=>s.model).map(s=>s.id));
+      assert.deepEqual(await fitted(),[]);
+      await page.evaluate(()=>{
+        localStorage.setItem('pips-first-morning-v1','untouched');
+        const lab=__farmTest.terrain;
+        for(const site of lab.yard.morning.routes.sites){
+          site.button.click();site.button.click();
+          const b=lab.yard.morning.busy;
+          for(const t of [.12,.28,.55,.9,1.01]){
+            b.time=b.duration*t-.001;lab.tick(.001);
+          }
+          if(lab.yard.morning.busy)throw Error('Incomplete route '+site.id);
+        }
+      });
+      const ids=['wood','vine','iron','gold'];
+      assert.deepEqual(await fitted(),ids);
+      await page.reload();await loaded();
+      assert.deepEqual(await fitted(),ids);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+      const climb=page.locator('.yardAction');
+      await climb.tap({timeout:30000});
+      assert(await page.evaluate(()=>{
+        const lab=__farmTest.terrain,b=lab.yard.morning.busy;
+        if(!b||b.fitting||b.n.fixed?.id!=='vine'||lab.yard.morning.active)return false;
+        b.time=b.duration;lab.tick(.001);
+        return lab.yard.morning.routes.aim()===b.n.fixed.down;
+      }));
+      assert.deepEqual(errors,[]);
+      console.log('Six crossings, four restored placements and empty-handed touch climb passed');
+      return;
+    }
     if(label==='menu'||label==='inclineMenu'||label==='workshopMenu'){
       await page.goto('http://localhost/test-isle.html?'+query.replace('&practice=1','')+'&creator=previous&travel=1&incline=1');
       await page.locator('#boot').waitFor({state:'hidden',timeout:90000});

@@ -633,8 +633,10 @@ function campDisplay(craft,key){
     const b=campJoinery(add),{disk}=houseKit(add,oval);
     // The golden rod stands in the middle, between two plain spares.
     for(const [x,c,r] of [[-.5,'#ae6436',.022],[0,'#ffc533',.03],[.5,'#ae6436',.022]]){
-      limb(v(x,.46,-.1),v(x,1.98,-.13),r,r*.5,c,x?'wood':'brass');
-      disk(x,.62,-.07,.06,.07,ink,'metal');
+      if(x){
+        limb(v(x,.46,-.1),v(x,1.98,-.13),r,r*.5,c,'wood');
+        disk(x,.62,-.07,.06,.07,ink,'metal');
+      }
       limb(v(x,1.98,-.13),v(x+.12,1.2,-.08),.006,.006,paper,'cloth');
       oval(x+.12,1.16,-.08,.04,.06,.04,'#ed5941','glaze');
     }
@@ -644,5 +646,7 @@ function campDisplay(craft,key){
     b(.34,.56,.06,.5,.22,.3,mint,'metal',.05);b(.34,.69,.06,.52,.05,.32,'#f0ad43','metal',.03);
     b(-.38,.5,.08,.34,.1,.26,paper,'cloth');
   });
+  const prize=morningRod(craft,v,'gold');
+  prize.scale.setScalar(.68);prize.position.set(0,.81,-.085);stock.add(prize);
   return {g,stock,a:.8,b:.36,height:.9};
 }

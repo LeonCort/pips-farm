@@ -1175,6 +1175,7 @@ function terrainLab(asset) {
     if(postcard) postcard.setAttribute('aria-pressed','false');
   }
   let pointer=null, wide=params.has('wide'), tour=-1, rain=params.has('rain');
+  let castPan=0;
   let close=canyon?params.get('camera')==='close':params.get('camera')!=='follow', lift=0, zoom=+close;
   if(valley || compare || terraces || reach) {close=false;zoom=0;}
   const fixed=!!reach || !!terraces || compare || params.get('camera')==='fixed';
@@ -2080,6 +2081,7 @@ function terrainLab(asset) {
       dir.set(at(v.x-.12,v.z)-at(v.x+.12,v.z),.24,at(v.x,v.z-.12)-at(v.x,v.z+.12)).normalize();
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
+    if(yard?.routePractice&&yard.crossing&&focus.distanceToSquared(yard.crossing.start)>4&&yard.crossing.time<=dt)focus.copy(yard.crossing.start);
     focus.lerp(p,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
@@ -2132,7 +2134,13 @@ function terrainLab(asset) {
       const up=canyon?(.4+d*Math.sin(rad))*(1-zoom*.41):(8.8-4.55*zoom)*k;
       const villageView=world?.brook?.mill;
       const millView=villageView?1-smooth(4,10,Math.hypot(p.x-villageView.x,p.z-villageView.z)):0;
-      const radius=Math.hypot(back,up)*(1+.12*!!villageView+.24*millView), pitch=Math.atan2(up,back);
+      const pan=(yard?.castOffset||0)*(1-smooth(.62,1.1,aspect));
+      castPan+=(pan-castPan)*(reduced?1:1-Math.exp(-dt*8));
+      // Show both the mitten and farthest plant in the practice garden.
+      const garden=yard?.gardenPractice,closeTool=yard?.gardenClose&&aspect<.85;
+      const portrait=yard?.magicPortrait||0;
+      const frameScale=yard?.magicPractice?Math.max(.78-.12*portrait,(.56-.19*portrait)/aspect):yard?.axePractice?Math.max(.76,.44/aspect):garden?Math.max(.74,(closeTool?.42:.64)/aspect):1;
+      const radius=Math.hypot(back,up)*frameScale*(1+.12*!!villageView+.24*millView+.15*Math.abs(castPan)), pitch=Math.atan2(up,back);
       // Protect the trail on both sides of Pip. Probe from the actual feet
       // (not the lagged focus) and leave headroom for the next walking step.
       let slope=0;
@@ -2165,9 +2173,9 @@ function terrainLab(asset) {
         // Clear a ridge immediately, then ease back down to avoid crest jitter.
         lift=Math.max(need,lift+(need-lift)*(1-Math.exp(-dt*3)));
       }
-      const angle=pitch+lift;
-      cam.position.set(focus.x+sx()*radius*Math.cos(angle),focus.y+radius*Math.sin(angle),focus.z+sz()*radius*Math.cos(angle));
-      const aim=canyon?rad-.08*zoom+lift-(houseTest?.075*houseTest.near(p):0):angle-(.186-.065*zoom);
+      const groveLift=yard?.axePractice?.23:0,angle=pitch+lift+groveLift;
+      cam.position.set(focus.x+castPan+(yard?.magicPractice?1.18-1.22*portrait:yard?.axePractice?.39:closeTool?.36:garden?1.12:0)+sx()*radius*Math.cos(angle),focus.y+radius*Math.sin(angle),focus.z+sz()*radius*Math.cos(angle));
+      const aim=(canyon?rad-.08*zoom+lift+groveLift-(houseTest?.075*houseTest.near(p):0):angle-(.186-.065*zoom))-(yard?.magicPractice?.049-.079*portrait:0);
       cam.lookAt(cam.position.x-sx()*radius*Math.cos(aim),cam.position.y-radius*Math.sin(aim),cam.position.z-sz()*radius*Math.cos(aim));
       scene.fog.near=18*k;scene.fog.far=41*k;
     }

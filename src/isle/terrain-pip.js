@@ -104,20 +104,22 @@ const morningKeys={
     [.81,.216,.74,.34,.51,-1.09,-1.32,-1.06,.24,1.15],
     [.91,.085,.29,.12,.19,-.86,-1.51,-1.52,.07,.63],
     [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
+  // Pip faces local +Z, so +X is his left. Coil on that side and
+  // plant before the shoulders unwind. The blade travels across the grain.
   tree:[
-    [0,.025,.06,0,.03,.06,-.13,.23,-1.92,.22,0,0],
-    [.24,.09,-.19,.64,-.22,.16,.08,.23,-2.36,1.27,0,.11],
-    [.36,.035,-.26,.82,-.26,.17,.16,.21,-2.55,1.45,0,.16],
-    [.59,.16,.49,-.25,.25,.02,-.09,.34,-1.38,.05,0,.16],
-    [.66,.17,.51,-.39,.26,-.04,-.105,.31,-1.35,-.18,0,.16],
-    [.78,.12,.27,-.49,.16,-.08,-.04,.26,-1.64,-.41,0,.16],
-    [1,.025,.06,0,.03,.06,-.13,.23,-1.92,.22,0,0]],
+    [0,.025,.06,0,.03,-.12,-.17,.23,-2.14,-.22,0,0],
+    [.11,.062,.105,.17,.04,.05,-.16,.31,-1.71,.32,0,.023],
+    [.355,.106,.045,1.15,.025,.37,-.062,.025,-1.83,2.58,0,.16],
+    [.59,.124,.28,-.24,.035,-.015,-.12,.375,-1.59,.55,0,.16],
+    [.665,.166,.345,-.65,.21,-.117,-.145,.32,-1.535,.52,0,.16],
+    [.803,.122,.215,-.57,.14,-.205,-.175,.235,-1.56,-.11,0,.151],
+    [1,.025,.06,0,.03,-.12,-.17,.23,-2.14,-.22,0,0]],
   dig:[
     [0,.02,.08,0,.14,0,-.15,.25,-1.47,.15,0,0],
     [.17,.03,-.21,.34,.22,.11,.11,.24,-1.23,.52,0,.11],
     [.28,0,-.13,.24,.31,.07,.16,.29,-.73,.26,0,.18],
-    [.43,.18,.61,-.08,.44,0,-.16,.27,-.67,.02,0,.18],
-    [.51,.19,.64,-.1,.42,0,-.15,.26,-.67,.02,0,.18],
+    [.43,.18,.61,-.08,.34,.055,-.16,.32,-.67,.02,0,.18],
+    [.51,.19,.64,-.1,.32,.055,-.15,.31,-.67,.02,0,.18],
     [.63,.20,.71,-.19,.33,-.04,-.24,.21,-.96,.07,0,.18],
     [.76,.02,-.17,.23,-.27,.1,.07,.31,-1.95,.49,0,.17],
     [.83,0,-.25,.51,-.47,.12,.15,.25,-2.36,.98,0,.16],
@@ -206,26 +208,34 @@ function morningAct(r,lead,tool,keys,u){
   const a=keys[i-1],b=keys[i],t=p2S(a[0],b[0],u);
   const pose=morningChannels;
   for(let j=1;j<a.length;j++)pose[j]=a[j]+(b[j]-a[j])*t;
+  // The head trails the shoulders, reaching peak speed at the bark.
+  if(keys===morningKeys.tree&&b[0]===.59){
+    const f=(u-a[0])/(b[0]-a[0]);
+    pose[9]=a[9]+(b[9]-a[9])*f*f;
+  }
   const [,dip,lean,turn,nod,upper,lower,pitch,yaw,spread]=pose;
   const hip=.624-dip,both=keys===morningKeys.shake||keys===morningKeys.dinner||keys===morningKeys.pitch;
   const dig=keys===morningKeys.dig,net=keys===morningKeys.bug,tree=keys===morningKeys.tree;
   const heavy=keys===morningKeys.rock||tree||dig;
   if(a.length===12&&lead.partner&&tool){
-    const step=pose[11],shift=step*(.14+.52*lean);
+    // Shift off the back foot before the hands come through. The planted
+    // foot stays fixed while the rear heel rolls up under the follow-through.
+    const drive=tree?smooth(.345,.565,u)*(1-smooth(.68,.92,u)):0;
+    const step=pose[11],shift=step*(.14+.52*lean)+.038*drive;
     const blink=dig?u>.397&&u<.484:net?u>.525&&u<.62:tree?u>.55&&u<.65:
       (u>.18&&u<.22||u>.745&&u<.79);
     const wow=dig?u>.715&&u<.91:net?u>.75&&u<.966:tree?false:
       (u>.62&&u<.702||u>.797&&u<.935);
     if(!reduced)r.expression?.(blink?1:wow?3:u>.055&&u<.8?2:0);
-    strideBody(r,hip,lean,turn,-turn*.17,.014+turn*.09,nod,turn*.42);
+    strideBody(r,hip,lean,turn,-turn*.17,.014+turn*.09,nod,turn*(tree?.17:.42));
     pb.position.z=shift*pb.scale.z;
-    morningHands(lead,lead.partner,tool,keys,pose);
+    morningHands(lead,lead.partner,tool,keys,pose,u);
     // Counter the hip translation at the ankles so the planted foot stays put.
     const lift=dig?.155:net?.22:.13,span=dig?.18:net?.2:tree?.16:.17;
     for(const l of limbs)if(!l.arm){
       const front=l.s<0;
       strideLeg(l,hip,l.s*.042+(front?step:-step*.28)-shift,
-        front?lift*Math.sin(Math.PI*Math.min(1,step/span)):0,0);
+        front?lift*Math.sin(Math.PI*Math.min(1,step/span)):0,front?0:.26*drive);
     }
     r.pack.group.position.copy(r.torso.position);r.pack.group.rotation.copy(r.torso.rotation);
     return;
@@ -280,12 +290,15 @@ const morningHands=(()=>{
     local.subVectors(point,l.g.position).sub(elbow).normalize().applyQuaternion(q.copy(l.g.quaternion).invert());
     b.quaternion.setFromUnitVectors(fore.normalize(),local);
   }
-  const paired=(lead,other,tool,keys,pose)=>{
+  const paired=(lead,other,tool,keys,pose,u)=>{
     const heavy=keys===morningKeys.tree||keys===morningKeys.dig;
     tool.rotation.set(pose[8],pose[9],pose[10],'YXZ');
-    // The shovel spans local Z. Turn its lip across the furrow so
-    // both corners touch together. The axe cuts toward the other hand.
-    if(heavy)tool.rotateY(keys===morningKeys.tree?-Math.PI/2:Math.PI/2);
+    // Roll the cutting edge from the carry grip to local -X for the
+    // left-to-right pass, then lower it only after it clears the trunk.
+    if(keys===morningKeys.tree){
+      const roll=smooth(0,.19,u)*(1-smooth(.8,1,u));
+      tool.rotateY(tool.userData.axe?Math.PI+roll*Math.PI/2:-Math.PI/2);
+    }else if(heavy)tool.rotateY(Math.PI/2);
     axis.set(0,heavy?-1:1,0).applyQuaternion(tool.quaternion);
     half.copy(axis).multiplyScalar(.068);
     centre.addVectors(lead.g.position,other.g.position).multiplyScalar(.5);
@@ -299,7 +312,8 @@ const morningHands=(()=>{
     solve(lead,target.copy(centre).sub(half));
     solve(other,target.copy(centre).add(half));
     tool.quaternion.premultiply(q.copy(lead.g.quaternion).invert());
-    tool.position.set(0,.36*tool.scale.y,0).applyQuaternion(tool.quaternion)
+    const grip=tool.userData.axe?.36-.068*smooth(.4,.59,u)*(1-smooth(.66,.84,u)):.36;
+    tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion)
       .add(local.copy(centre).sub(half).sub(lead.g.position).applyQuaternion(q));
     tool.visible=true;
   };
