@@ -390,6 +390,27 @@ if(plan.days){
    assert(Math.abs(m.field.at(-5,-15)-2.07)<.01&&Math.abs(m.field.at(0,-19)-3.57)<.01);
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
    if(plan.clearings){
+     if(plan.groves){
+       // Only test authored planting, before a player changes the landscape.
+       const defaults=grove.concat(pines);
+       for(const [i,{x,z}] of defaults.entries()){
+         for(const {x:u,z:v} of defaults.slice(0,i))
+           assert(Math.hypot(x-u,z-v)>=5,'crowded default crowns '+[x,z,u,v]);
+       }
+       for(const [x,z] of plan.trees){
+         for(const [u,v] of [...plan.wood,...plan.stone])
+           assert(Math.hypot(x-u,z-v)>2,'tree at pickup '+[x,z,u,v]);
+         for(const [u,v] of [[-14,8],[-8,12],[9,12.5],[11,-3]])
+           assert(z<v||z>v+5||Math.abs(x-u)>2.4,'foreground tree '+[x,z,u,v]);
+         for(const [u,v] of [plan.west,plan.east,...plan.sites])
+           assert(Math.hypot(x-u,z-v)>3,'crowded campsite '+[x,z,u,v]);
+       }
+       for(const [,,x,z] of plan.treeMoves)
+         assert(plan.trees.some(([u,v])=>x===u&&z===v),'lost saved tree '+[x,z]);
+       for(const d of y.morning.drops)assert(d.g.scale.x<1.5,'oversized '+d.kind);
+       for(const [x,z] of [[-13,-15],[1,-4],[-5,-2.5],[11,-3],[9,12.5],[-14,5],[19,7]])
+         assert(plan.height(x,z)<.2,'overgrown view '+[x,z]);
+     }
      // Both overlooks and the entire walk between them should work
      // without relying on a foreground tree disappearing over Pip.
      viewAt(-5,-2.5);

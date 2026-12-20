@@ -111,7 +111,7 @@ function morningRushes(scene,plan,drops,at){
     for(const d of drops){
       const [x,z]=d.pos;
       if(!d.taken&&plan.height(x,z)>.2)
-        stems.setMatrixAt(stems.count++,matrix.makeTranslation(x,at(x,z),z));
+        stems.setMatrixAt(stems.count++,matrix.makeScale(1,plan.groves?.65:1,1).setPosition(x,at(x,z),z));
     }
     stems.instanceMatrix.needsUpdate=true;
   };
@@ -163,11 +163,24 @@ function morningGame(scene,m,blocks,control,bar){
   const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
   for(const roll of rolls){roll.visible=false;pip.add(roll);}
 
+  // Keep tiny finds readable on snow. The mixed coat is shared with the
+  // village, so only the pickup batch gets the dry snow uniform.
+  const exposed=new Map();
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
     g.rotation.y=i*1.74;g.scale.setScalar(plan.ridge?(kind==='wood'?1.72:1.45):kind==='wood'?1.48:1.25);
     if(landing)g.visible=!!days;
-    if(days)g.scale.multiplyScalar(1.14);
+    if(plan.groves){
+      g.scale.multiplyScalar(.84);
+      const mesh=g.children[0],base=mesh.material;
+      if(!exposed.has(base)){
+        const coat=base.clone();
+        coat.onBeforeCompile=base.onBeforeCompile;coat.customProgramCacheKey=base.customProgramCacheKey;
+        coat.userData.noSnow=1;exposed.set(base,coat);
+      }
+      mesh.material=exposed.get(base);
+    }
+    else if(days)g.scale.multiplyScalar(1.14);
     return {kind,pos,g};
   }));
   const rushes=plan.clearings&&morningRushes(scene,plan,drops,at);
@@ -449,6 +462,7 @@ function morningGame(scene,m,blocks,control,bar){
         if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
         d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
       }
+      plan.packSnow?.(drops.map(d=>d.pos));
       errands?.settle(footprint,camp.pos);
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       if(days)complete(stage(),false);else advance();brookSound('morning');plan.walk(0,p,true);return;
@@ -1087,6 +1101,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
+    plan.packSnow?.(drops.map(d=>d.pos));
     if(rushes)rushes(m.world.yard.wild,true);
     wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
@@ -1417,6 +1432,7 @@ function morningGame(scene,m,blocks,control,bar){
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
+    plan.packSnow?.(drops.map(d=>d.pos));
     market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
