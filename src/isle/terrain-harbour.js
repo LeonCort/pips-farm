@@ -153,6 +153,7 @@ function harbourIsland(params,scale){
 
 function harbourTerrain(world){
   const {edge,bank,path}=world,plan=world.yard.study,sea=-.26;
+  const ridge=plan.ridge;
   // Flat turf, then one soft step down to the sand. The sea itself fills
   // the estuary, so it remains continuous even at the two outlets.
   const field=terrainField(...(plan.landing?[-46,-36,460,360]:[-26,-36,260,360]),.2,(x,z)=>{
@@ -162,20 +163,26 @@ function harbourTerrain(world){
       if(Number.isFinite(shelf))return shelf;
       return -world.tide.depth(e+.8);
     }
-    const land=.08+.49*(1-smooth(-5.3,-3.3,e));
+    const land=ridge?.12+.45*(1-smooth(-4.73,-4.32,e))+ridge.height(x,z):.08+.49*(1-smooth(-5.3,-3.3,e));
     return -1.32+(land+1.32)*(1-smooth(-1.5,.1,e))*smooth(-.94,.52,d);
   });
-  const wall=(x,z)=>world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
-  const travel=(v,x,z)=>wall(x,z)?NaN:field.at(x,z);
-  const gold=new T.Color('#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
+  const wall=(x,z)=>ridge?.span(x,z)?false:ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  const travel=(v,x,z)=>wall(x,z)?NaN:ridge?ridge.floor(x,z,field.at):field.at(x,z);
+  const gold=new T.Color(ridge?'#ffe5ac':'#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){
     const d=bank(x,z),sand=smooth(-4.86,-3.86,e+.08*n);
     const trail=plan.landing?1-smooth(.95,1.04,plan.plaza(x,z)+.02*n):1-smooth(.39,.89,path(x,z)+.08*Math.sin(z*3+x)+.09*n);
     c.set('#87bc52').multiplyScalar(.98+.055*Math.sin(x*1.41+z)+.065*Math.cos(z*1.3-x*.4))
       .lerp(earth,trail).lerp(gold,sand).lerp(rim,(1-sand)*(1-smooth(.05,.46,d))).multiplyScalar(.91+.14*n);
+    if(ridge&&e> -4.66&&e< -4.32&&d>.52){
+      c.set('#eda85e').multiplyScalar(.92+.12*n);
+      return 1;
+    }
+    if(ridge?.paint(c,x,z,n))return 1;
     return sand>.5?2:d<.22||trail>.5?1:0;
   }
   function dress(scene,piece,place){
+    ridge?.dress(scene,piece);
     // Share geometry across rotations and sizes. Register the prototypes
     // once for seasonal repainting, while every tree can fade independently.
     const models=new Map(),planted=[];
@@ -196,11 +203,14 @@ function harbourTerrain(world){
       planted.push([x,z]);
     }
     plan.trees.forEach(([x,z],i)=>tree(x,z,380+i));
+    if(ridge)for(const [x,z,id] of [[-7.9,-15.8,2],[-2.8,-20.4,1],[7.5,-19.6,4],[12,-15.1,3],[-13.8,-15.2,0]])
+      tree(x,z,520+id,id%2===0);
     // Keep an open meadow around the two camps. Only the deep west woods
     // and the stand above the mill carry conifers.
     for(let i=0;i<(plan.landing?390:230);i++){
       const x=plan.landing?hash(i,52)*70-35:hash(i,52)*44-24,z=hash(i,39)*60-30;
       const grove=plan.landing?x< -27||z< -18:x< -12||z< -20;
+      if(ridge&&(planted.some(([a,b])=>Math.hypot(a-x,b-z)<3.6)||!field.walkable(x,z)||ridge.blocked(x,z)||ridge.brook(x,z)<.85||Math.abs(x)<1.5&&z>-20))continue;
       if(!grove||bank(x,z)<1.2||edge(x,z)>-5||path(x,z)<2||
         plan.mill&&Math.hypot(x-plan.mill.x,z-plan.mill.z)<4||plan.bare(x,z)||
         planted.some(([u,v])=>Math.hypot(x-u,z-v)<2.75))continue;
@@ -231,7 +241,7 @@ function harbourTerrain(world){
     };
     // Loose drifts, with room for single flowers along the outside edge.
     // Reuse the shoreline blooms and clear them with the same camp footprint.
-    const open=(x,z)=>bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
+    const open=(x,z)=>(!ridge||!ridge.blocked(x,z)&&Math.abs(x)>1.05&&Math.abs(x+5)>1.05||z> -2)&&bank(x,z)>.85&&edge(x,z)<-4.95&&path(x,z)>1.04&&!plan.bare(x,z)&&
       !planted.some(([u,v])=>Math.hypot(u-x,v-z)<.86)&&(!plan.mill||Math.hypot(x-plan.mill.x,z-plan.mill.z)>2);
     const patches=plan.landing?[]:[[5.65,22.5],[.62,24.6],[8.6,17],[5.3,18.3],[2.5,12],[3.5,10.8],[5.9,6.1],[6.4,4],[1.8,-2.5],[10,-5],[3,-19]];
     for(let i=0;i<220;i++){
@@ -260,6 +270,7 @@ function harbourTerrain(world){
     beds.push(plants);plants.userData.staticBed=true;scene.add(plants);
     for(let i=0;i<950;i++){
       const x=hash(i,13)*42-24,z=hash(i,77)*62-31,d=bank(x,z);
+      if(ridge&&(ridge.brook(x,z)<1.76||d<.16))continue;
       if(edge(x,z)>-2||d<-.26||d>.54||plan.bare(x,z))continue;
       const r=.1+.18*hash(i,62);
       piece(stoneForm(r,1200+i,true).scale(1,.75,1).translate(x,Math.max(-.35,field.at(x,z)),z),'#a2967d','stone');
@@ -267,9 +278,10 @@ function harbourTerrain(world){
   }
   const points=(plan.landing?[plan.spawn,plan.host,...plan.sites]:plan.lane).map(([x,z])=>new T.Vector3(x,field.at(x,z),z));
   const anchors=(plan.landing?[plan.spawn,...plan.sites,[-8,10],[8,10],[-8,2],[8,2]]:plan.paths.flat()).map(([x,z])=>[x,z,field.at(x,z)]);
+  if(ridge)for(const [x,z] of ridge.anchors)anchors.push([x,z,travel(null,x,z)]);
   if(plan.landing)world.yard.wild=landingGrass(plan);
   const no=()=>false;
   return {world,terraces:true,discovery:true,hybrid:true,headwater:no,bank,field,points,edge,distance:path,
-    paint,wall,travel,below:no,passage:no,onDeck:no,anchors,locked:[],deck:{visible:false},dress,
-    install(){},tick(){},sea,water:sea};
+    paint,wall,travel,below:no,passage:no,onDeck:ridge?.span||no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
+    install(){},tick:ridge?.tick||no,sea,water:sea};
 }

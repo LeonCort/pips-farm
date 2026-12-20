@@ -22,7 +22,8 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
     const cells=new Int8Array(width*height),open=new Uint8Array(cells.length);
     for(let i=0;i<cells.length;i++){
       const x=(i%width-cx)/4,z=(Math.floor(i/width)-cz)/4,e=plan.edge(x,z);
-      cells[i]=e>-.8||plan.bank(x,z)<0?-1:e>-4?0:
+      cells[i]=plan.ridge?.span(x,z)?2:e>-.8||plan.bank(x,z)<0||plan.ridge?.brook(x,z)<0?-1:e>-4?0:
+        plan.ridge&&plan.ridge.height(x,z)>.8?3+Number(plan.ridge.height(x,z)>2.25):
         plan.paths.some(line=>line.some(([u,v],idx)=>idx&&segD(x,z,...line[idx-1],u,v)<.52))?2:1;
     }
     const queue=[Math.round(Y(plan.spawn[1]))*width+Math.round(X(plan.spawn[0]))];
@@ -31,7 +32,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
       const next=queue[i]+d;
       if(cells[next]>=0&&!open[next]){open[next]=1;queue.push(next);}
     }
-    const paths=['','','',''];
+    const paths=['','','','','',''];
     for(let j=0;j<height;j++){
       let start=0,last=-1,shade=-1;
       for(let i=0;i<=width;i++){
@@ -43,12 +44,12 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
         if(k>=0&&!open[key]){
           if(shade<0)shade=i;
         }else if(shade>=0){
-          paths[3]+=`M${shade} ${j}h${i-shade}`;shade=-1;
+          paths[5]+=`M${shade} ${j}h${i-shade}`;shade=-1;
         }
       }
     }
     plan.shade=paths.pop();
-    plan.chart=paths.map((d,i)=>`<path d="${d}" stroke="${['#ffe2a0','#98c86b','#ffefbc'][i]}" stroke-width="1.25"/>`).join('');
+    plan.chart=paths.map((d,i)=>`<path d="${d}" stroke="${['#ffe2a0','#98c86b','#ffefbc','#72ad55','#528e48'][i]}" stroke-width="1.25"/>`).join('');
   }
   if(plan.landing)return `<svg viewBox="0 0 328 240" width="328" style="max-height:55vh" aria-hidden="true">
     <rect width="328" height="240" rx="18" fill="#63bfc5"/>${art?'<g style="filter:blur(.55px)">':''}${plan.chart}
@@ -84,7 +85,7 @@ function morningChart(plan,p,camp,job,pole=false,art=null){
 
 function morningGame(scene,m,blocks,control,bar){
   const plan=m.world.yard.study,p=pip.position,at=m.field.at;
-  const {craft,wood,stones,v}=brookResourceKit(),steps=brookFootsteps();
+  const {craft,wood,stones,v}=brookResourceKit(!!plan.ridge),steps=brookFootsteps();
   const days=plan.days,wallet={day:1,coins:0};
   const landing=plan.landing,story=days?[]:landing?landingStory():morningStory(),bag={wood:0,stone:0},owned=new Set();
   const tale=days?islandTale(wallet,bag,owned):null;
@@ -130,7 +131,7 @@ function morningGame(scene,m,blocks,control,bar){
 
   const drops=['wood','stone'].flatMap(kind=>plan[kind].map((pos,i)=>{
     const g=place(kind==='wood'?wood(false):stones(),pos);
-    g.rotation.y=i*1.74;g.scale.setScalar(kind==='wood'?1.48:1.25);
+    g.rotation.y=i*1.74;g.scale.setScalar(plan.ridge?(kind==='wood'?1.72:1.45):kind==='wood'?1.48:1.25);
     if(landing)g.visible=!!days;
     if(days)g.scale.multiplyScalar(1.14);
     return {kind,pos,g};
@@ -317,6 +318,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(days&&[[...errands.centre,1.7],[0,7.6,1.9],[0,4.2,2.9],...errands.sites.filter(n=>n.water).map(n=>[...n.pos,.8])].some(k=>overlaps(...k)))return false;
     if(drops.some(d=>d.g.visible&&(!days||plan.height(...d.pos)<.2)&&overlaps(...d.pos,.62)))return false;
     if(landing){
+      if(plan.ridge&&z< -8)return false;
       if(plan.edge(x,z)>-6.9||plan.bank(x,z)<2.6)return false;
       if(plan.homes.some(h=>Math.abs(h.pos[0]-x)<3.95&&Math.abs(h.pos[1]-z)<4.2))return false;
       return !Object.entries(plan.centres).some(([k,pos])=>!plan.homes.some(h=>h.owner===k)&&overlaps(...pos,1.65));
@@ -1382,7 +1384,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(s.position){
       const [x,z]=s.position;
       if(Number.isFinite(x)&&Number.isFinite(z)&&plan.edge(x,z)<0&&!m.wall(x,z)){
-        p.set(x,at(x,z),z);resumeHere=true;
+        p.set(x,m.travel(p,x,z),z);resumeHere=true;
       }
     }
   });

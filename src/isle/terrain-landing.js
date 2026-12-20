@@ -30,6 +30,13 @@ function landingIsland(lineup=false,days=false){
   }
   const plan={days,film:days&&!lineup&&landingFilm(),landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
+  if(days&&!lineup&&new URLSearchParams(location.search).get('heights')!=='previous')
+    plan.ridge=morningHeadwaters(plan);
+  if(plan.ridge){
+    // Wading shelf, then the original swimming threshold beyond the breakers.
+    const deep=tide.depth;
+    tide.depth=d=>.26+.26*smooth(0,.84,d)+(deep(d)-.52)*smooth(tide.shallows-.42,tide.shallows,d);
+  }
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
     bank,edge,path:()=>100,shore:(x,z)=>smooth(-5,-3,edge(x,z)),surface:()=>-.26,shallows:()=>0};
@@ -57,6 +64,7 @@ function landingGrass(plan){
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
+    if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -2||z< -10&&Math.abs(x)<1.25))continue;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
     // A soft track through the meadow. Leave the red gameplay mask intact.
@@ -77,7 +85,7 @@ function landingGrass(plan){
       // Leave a shallow dip on the camera side of the object. The green
       // channel trims the base lawn independently of the wild blade mask.
       const d=(a+.5)**2+(b-.4)**2;
-      data[k]=Math.round(54+186*smooth(5,15,d));
+      data[k]=Math.round(54+186*smooth(plan.ridge?9:5,plan.ridge?23:15,d));
       data[k+1]=Math.round(163*(1-smooth(2,10,d)));
     }
   }
