@@ -25,6 +25,8 @@ console.log('First Morning journal checks passed');
 
 // A delivery uses real inventory. Demonstrations use today's actions and
 // never take items, even if a player reloads with the reward card open.
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-story.js','utf8'),C);
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-quests.js','utf8'),C);
 vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-days.js','utf8'),C);
 // Check both orders, including the report between visits.
 for(const [first,second] of [['west','east'],['east','west']]){

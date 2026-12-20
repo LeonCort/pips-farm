@@ -591,7 +591,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       // The fish hides for a moment, then the same shadow comes back.
       model.visible=n.shadow.visible=n.casting=false;n.rest=14;
     }
-    if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-3);}
+    if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-islandSupperCount);}
     if(k==='shake'){
       n.pos=[n.prop.position.x,n.prop.position.z];n.model=n.prop;n.kind='apple';
       plan.mow(...n.pos,.87);brookSound('lift');return true;

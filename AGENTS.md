@@ -83,6 +83,8 @@ python3 tools/check.py                      # compare active pages, test finishe
 node tests/morning-ui.js                   # First Morning touch and keyboard after a local build, PIPS_BROWSER=chrome for installed Chrome
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
+node tests/story-system.js                 # objective progress, event counting and resident replies
+node tests/quest-picnic.js                 # practice quest, real browser actions, skips walking
 node tests/first-hour-capture.js round1     # Playwright after build, PIPS_BROWSER=chrome for installed Chrome
 node tests/island-coverage.js ultra brook full mill opening landing days # First Morning chapters and favours
 node tests/island-finishes.js               # inheritance, mixed geometry, wet response and comparison modes

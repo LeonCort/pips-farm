@@ -199,7 +199,7 @@ function outdoorHud({hud,pack,tale,wallet,balance,art,choose}){
       // A thank-you needs the room on a narrow screen.
       show(row,!o||!!shout&&innerWidth<600);
       if(!o)return;
-      const have=o.done?o.count:Math.min(o.count,o.slot?o.progress:bag[o.kind]||0),ready=tale.offerReady(o),pinned=tale.state.pin===slot&&!o.done;
+      const have=o.done?o.count:tale.have(o),ready=tale.offerReady(o),pinned=tale.state.pin===slot&&!o.done;
       set(card,[o.kind,o.actor,have,ready,o.done,pinned].join(),
         '<span>'+pack.icons[o.actor]+'</span><span>'+pack.icons[o.kind]+'</span><span>'+have+'/'+o.count+'</span>'+
         (o.done?'<span class="go">'+outdoorTick+'</span>':'<span class="go">'+outdoorGo+'</span><span>'+pack.icons.coin+'</span><span>'+o.pay+'</span>'),

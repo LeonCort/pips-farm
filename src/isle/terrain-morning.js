@@ -88,7 +88,9 @@ function morningGame(scene,m,blocks,control,bar){
   const {craft,wood,stones,v}=brookResourceKit(!!plan.ridge),steps=brookFootsteps();
   const days=plan.days,wallet={day:1,coins:0};
   const landing=plan.landing,story=days?[]:landing?landingStory():morningStory(),bag={wood:0,stone:0},owned=new Set();
-  const tale=days?islandTale(wallet,bag,owned):null;
+  const query=new URLSearchParams(location.search);
+  const sample=query.get('practice')==='1'&&Object.prototype.hasOwnProperty.call(islandQuestSamples,query.get('quest'))?islandQuestSamples[query.get('quest')]:null;
+  const tale=days?islandTale(wallet,bag,owned,sample,earn):null;
   const trade=story.find(job=>job.id==='trade');
   let talk=null,index=0,accepted=false,camp=null,colour=0,busy=null,held=false,hits=0;
   const stage=()=>tale?tale.stage():story[index];
@@ -449,7 +451,7 @@ function morningGame(scene,m,blocks,control,bar){
     return stage().tool==='net'?{wood:1,stone:1}:{wood:2};
   }
   // What the fire still needs from the bag, beyond earlier deliveries.
-  const missing=k=>stage().cost[k]-tale.state.hearth[k]-bag[k];
+  const missing=k=>tale.missing(stage(),k);
   // The single next step as pictures. Counts are only for things to gather.
   function leadScene(){
     const job=stage();
@@ -463,7 +465,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
-    if(job.kind==='apple')return [(bag.apple||0)+'/3 apple','>','fire'];
+    if(job.kind==='apple')return [tale.have(job)+'/'+job.count+' apple','>',job.target||'fire'];
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -492,23 +494,28 @@ function morningGame(scene,m,blocks,control,bar){
     }else if(job.id!=='work')return job.tip;
     if(job.kind==='fire'&&missing('wood')<=0&&missing('stone')<=0)return 'Nu har du allt! Gå till eldstaden på torget och bygg brasan.';
     if((job.kind==='sow'||job.kind==='grow'&&job.id==='work')&&!errands.find(job.kind).length)return 'Gräv en ny grop i gräset med spaden. Så ett frö i den.';
+    return job.tip+toolHint(job);
+  }
+  function toolHint(job){
     // A favour like growing a flower changes tool along the way.
     // Mention the backpack once Pip is close enough to need it.
     const near=dayTargets(job).find(n=>distance(n.pos)<5);
     const tool=job.kind==='grow'&&job.id==='favour'&&!errands.find('grow').length?'shovel':near?.tool;
-    return job.tip+(tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
+    return (tool&&owned.has(tool)&&active!==tool?' Välj '+toolNames[tool]+' i ryggsäcken.':'');
   }
   // What a resident says when Pip visits without an errand there: something
   // of their own first, then help with whatever Pip is doing.
   function chat(who){
     const job=stage();
     if(job.actor===who)return job;
+    const reply=tale.reply(who);
+    if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
     const lines=[tale.chat(who,who!=='host'&&!plan.homes.some(h=>h.owner===who))],scene=leadScene();
     if(who==='host'&&wallet.cleared){
       const k=['light','goldRod'].find(k=>!market.goods.includes(k)),price=k==='light'?20:32;
       if(k&&wallet.coins>=price)lines.push('Du har '+wallet.coins+' mynt! I Öboden kan du köpa en '+(k==='light'?'lampmonter med en egen lampa':'fiskemonter med ett guldspö')+' för '+price+' mynt.');
     }
-    lines.push(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance());
+    lines.push(reply?reply+(job.id==='favour'?toolHint(job):''):(job.id==='free'||job.id==='rest'&&wallet.lesson>=4?'I dag kan du göra precis vad du vill. '+guidance():guidance()));
     return {actor:who,lines,scene:scene.length?scene:favourScene(),tipOnly:true};
   }
   // Favour steps can change tool midway, such as dig, sow and water.
@@ -586,9 +593,14 @@ function morningGame(scene,m,blocks,control,bar){
     brief();
   }
   function complete(job,inside=true){
-    if(job!==stage())return;
-    if(job.pay)earn(job.pay);
-    for(const [k,count] of Object.entries(job.take||{}))bag[k]-=count;
+    if(tale){
+      if(!tale.canFinish(job))return;
+    }else{
+      // The picture-only landing shares this handoff but has no chapter engine.
+      if(job!==stage())return;
+      if(job.pay)earn(job.pay);
+      for(const [k,count] of Object.entries(job.take||{}))bag[k]-=count;
+    }
     if(job.reward&&!owned.has(job.reward)){
       if(!inside){
         busy=morningReceipt(job.reward);
@@ -721,7 +733,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const job=b.gift?trade:stage(),n=b.n;
     if(n.g){
-      n.g.visible=false;n.taken=true;bag[n.kind]++;pickupFlight(n.kind);brookSound('basket');return;
+      n.g.visible=false;n.taken=true;bag[n.kind]++;tale?.event(n.kind);pickupFlight(n.kind);brookSound('basket');return;
     }
     if(job.cost){
       for(const k of Object.keys(job.cost))bag[k]-=job.cost[k];
@@ -823,13 +835,13 @@ function morningGame(scene,m,blocks,control,bar){
       if(job.reward==='tent')colour={host:0,west:2,east:4}[who];
       next=job;
     }else if(offer){
-      const ready=tale.offerReady(offer),have=offer.slot?offer.progress:Math.min(offer.count,bag[offer.kind]||0);
-      const tool=islandFavourTools[offer.kind];
+      const ready=tale.offerReady(offer),have=tale.have(offer);
+      const tool=islandFavourTools[offer.kind],reminder=tale.reply(who,offer);
       // Ready gifts travel toward the friend. A shown find gets an eye and
       // stays with Pip.
       next={actor:who,claim:offer,ready,pay:offer.pay,
         lines:[tale.line(offer),ready?offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?':
-          tale.how(offer)+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
+          (reminder||tale.how(offer))+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
         scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
     }else next=chat(who);
     talk={job:next,n:{...n,pos:n.pos.slice()}};
@@ -1349,7 +1361,7 @@ function morningGame(scene,m,blocks,control,bar){
   const rehearsal=plan.lineup&&!reduced&&new URLSearchParams(location.search).get('motion')==='1';
   let beat=0;
   if(rehearsal)PIP2.refs.rehearse=()=>beat<2||beat>=8?0:beat<5?1.39:3.58;
-  const query=new URLSearchParams(location.search);
+
   let resumeHere=false;
   // Only permanent strokes are recorded. Cancelling a tent restores its turf.
   const cuts=[];
@@ -1358,7 +1370,7 @@ function morningGame(scene,m,blocks,control,bar){
     // A night is one step. Never resume halfway through it in the dark.
     if(market.visit&&market.visit.phase!=='inside')return;
     const pos=market.visit?.out||p;
-    return {wallet,index:tale.index,story:tale.state,bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
+    return {wallet,index:tale.index,story:tale.save(),bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
       homes:plan.homes,office:!!plan.office,position:[pos.x,pos.z],
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
       errands:errands.exportState(),market:market.exportState()};
@@ -1490,7 +1502,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       const cheering=view?.shouting===key;
       // Wave to a newcomer until the tent is up. Otherwise look at the work.
-      const waving=days&&key!=='host'&&!addressed&&stage().id!=='pitch'&&wallet.lesson===1&&tale.state.step>2&&tale.state.step<8&&!plan.homes.some(h=>h.owner===key);
+      const waving=days&&key!=='host'&&!addressed&&stage().id!=='pitch'&&tale.visiting()&&!plan.homes.some(h=>h.owner===key);
       const look=!addressed&&!cheering&&distance([a.x,a.z])>2.6&&plan.look?.[key];
       if(look){
         actor.rotation.y=Math.atan2(look[0]-a.x,look[1]-a.z);
@@ -1555,7 +1567,7 @@ function morningGame(scene,m,blocks,control,bar){
   // half a handoff. Outdoor props come from errands.exportState().
   function snapshot(){
     if(!days||busy||talk||preview||reviewing||market.visit)return null;
-    return JSON.parse(JSON.stringify({wallet,bag,owned:[...owned],active,colour,index:tale.index,story:tale.state,
+    return JSON.parse(JSON.stringify({wallet,bag,owned:[...owned],active,colour,index:tale.index,story:tale.save(),
       homes:plan.homes,office:!!plan.office,errands:errands.exportState(),
       drops:drops.map(d=>({kind:d.kind,pos:d.pos,taken:!!d.taken}))}));
   }

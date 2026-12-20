@@ -1,0 +1,30 @@
+# First Morning story plan
+
+A quest owns the sequence of actions. An objective describes what counts. A conversation reads that progress when it opens. Only gameplay actions may spend items, advance a chapter or award a reward.
+
+1. Keep the existing chapter order, live job objects, daily offers and v2 saves. Route inventory, events, fire deposits and shopping through shared objective rules. Keep readiness cheap in the frame loop.
+2. Resolve a resident's closing card by authored beat, progress phase and speaker. Allow a whole exchange or just a changed ending. Preserve the current guidance when no line matches. Direct story dialogue and handoffs still take precedence.
+3. Prove the design with the dinner apples, the return to the fire and repeatable favours. Compare a partial pickup in both screen orientations. Test spending, showing, reload, event isolation and fallback.
+4. Migrate further chapters as their writing changes. Keep stable keys and add migrations before removing steps. Keep the separate campaign and picture-only modes independent.
+
+## Authoring a step
+
+In terrain-days.js, give a work step a count, a source and an optional beat. For example, the dinner gathering step uses `{source:'inventory',beat:'supperApples'}`. Inventory reads the live bag. The default source counts chapter events from `tale.event(kind)`. Set `event` to listen for a different action. Shop and hearth read world state. Daily show requests track matching events independently of the bag. Giving spends items only at claim.
+
+In terrain-story.js add the beat to islandReplies. Choose a phase (start, partial, last, ready or any), then a speaker (west, east, host or any). Phase takes precedence over speaker. A fresh one-item task starts at start. Use a string for an ending, a function of the progress snapshot for a count, or an array of lines for a scripted resident exchange. Keep daily favour reminders single strings because confirmation and payment are separate. Missing replies keep the existing directions. Add a noun pair and a short location hint for new counted favours.
+
+Run node tests/story-system.js and node tests/first-hour-save.js. Check old saves, both friends, early collection and a repeated claim. The five-apple example is a test fixture. The playable dinner retains its original three apples.
+
+## Named chapters and events
+
+Each chapter row in terrain-days.js has a permanent step key. Keep it when editing or moving a row in its chapter. The five route keys resolve the two possible friend orders. The journal stores both key and numeric position. Old numeric saves use the frozen islandLegacySteps list after the original v1 conversion. Never reorder that list. A removed or renamed key needs an explicit migration. A save at rest stays at the end of the chapter, so players who finished it skip newly appended steps. Use an explicit migration if those players should see new content. Daily offers keep their original slot, owner and progress.
+
+### Add a practice quest
+
+Copy the picnic definition in terrain-quests.js under a new name. Run the First Morning route with `practice=1&quest=picnic` to play without touching the journal. Only registered samples run. Normal chapters use the same job objects and event dispatcher.
+
+- Use speak with actor, lines, scene and tip for conversations. Add take to spend held items when the conversation finishes. Use pay for a one-time coin receipt with a reward animation, or reward for the existing tool presentation.
+- Use work with kind, count and source for objectives. The kind must have a world interaction and map target. A new mechanic still needs to provide those. A beat selects optional character replies. An apple objective can name a target for its picture cue.
+- Add a rule with a unique id and on set to `action:apple` or `complete:picnic.bake`. Actions count before rules run. Completion rules see inventory after delivery. Matching rules run in declaration order, once per save. They can grant coins, unlock supper or cleared, or just record their id as a fact.
+- An optional when combines owns (one tool), fact (one rule id), items (minimum held quantities) and events (minimum chapter counts). Conditions gate completion. Ensure they are reachable before promising a reward. Use separate steps for ordered tasks. A new action producer calls tale.event(kind) once at successful contact.
+- Use node tests/story-system.js to simulate the chapter cursors, repeated payment, and save restoration. Run node tests/quest-picnic.js after a local test build to exercise the browser actions. It positions Pip near each target and skips walking. Captures appear in build/double-pass.
