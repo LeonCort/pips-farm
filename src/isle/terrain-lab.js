@@ -1784,9 +1784,11 @@ function terrainLab(asset) {
     }
     if(e.type==='pointerup'||e.type==='pointercancel'||e.type==='lostpointercapture') {
       if(e.type==='pointerup' && (Math.hypot(pointer.dx,pointer.dz)<9 || (hasMenu && !dragMode()))){
+        if(yard?.reelTap?.()){pointer=null;return;}
         const r=canvas.getBoundingClientRect();
         ndc.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);
         ray.setFromCamera(ndc,cam);
+        if(yard?.baitTap?.(ray.ray)){pointer=null;return;}
         // A floor tap always stays on the lower trail, even through faded planks.
         const highHit=inland && (valley.above(p) || p.y>1.8) && ray.intersectObject(inland.high.mesh)[0];
         const deck=highHit || (footbridge?ray.intersectObject(footbridge)[0]:crossing && (span.above(p) || p.y>4) && ray.intersectObject(crossing.mesh)[0]);
@@ -1835,6 +1837,7 @@ function terrainLab(asset) {
   for(const name of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])
     wrap.addEventListener(name,touch,true);
   function key(e) {
+    if(e.type==="keydown"&&document.querySelector(".riverGuide[open]"))return;
     const k=e.key.toLowerCase();
     if(hasMenu && (gamePaused()||dressing))return;
     const menuOpen=yard?.inventoryOpen||yard?.choosing;

@@ -864,6 +864,103 @@ body.newCloset .closetGift{animation:closetPop .6s ease-out 2}
 @media (orientation:portrait){
 #morningMirror.guided.hatFits .choices button{width:min(15.5vw,7.8dvh,88px)}
 }
+.riverKit{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;display:flex;gap:7px;background:#64432f;padding:6px;border-radius:32px;box-shadow:0 4px 8px #452a1e44}
+.riverKit[hidden]{display:none}
+.brookUI .riverKit button{position:static;transform:none;width:auto;height:auto;border:2px solid #fff9db;border-radius:26px;background:#ffedc3;min-height:50px;min-width:52px;padding:4px 11px;font-size:19px}
+.brookUI .riverKit button[data-angler=cast]{background:#79dbc6;font-size:26px}
+.riverKit button:disabled{opacity:.55}
+.brookUI .riverKit button{display:inline-flex;align-items:center;justify-content:center;gap:3px;padding:3px 8px}
+.riverKit button svg{width:30px;height:30px}
+.riverKit button[data-angler=buy] svg{width:23px}
+.brookUI .riverKit button[data-angler=throw]{background:#ffd163}
+.riverKit button[data-angler=throw] svg+svg{width:21px}
+.brookUI .riverKit button.feeding{background:#75e8b3;box-shadow:0 0 0 3px #ffd65a}
+.brookUI .riverKit button[data-angler=book]{background:#abdfef;padding:3px}
+@media(max-width:365px){.brookUI .riverKit button{padding:2px 4px;gap:1px}.riverKit{gap:4px}}
+.riverKit.riverRest button:not([data-angler=book]){display:none}
+.riverGuide button:focus-visible{outline:3px solid #09645f;outline-offset:1px}
+.brookUI .riverKit button[data-angler=book]{position:relative}
+.riverKit button[data-angler=book] svg+svg{position:absolute;top:-16px;right:-5px;width:32px;height:24px;padding:1px;background:#fff2cf;border-radius:20px;border:2px solid #764529}
+/* The field guide shares the backpack's paper, touch targets and selection ink. */
+.riverGuide{position:fixed;inset:0;box-sizing:border-box;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:max(18px,env(safe-area-inset-top),5vh) 0 16px;border:0;background:transparent;color:var(--ink);font:inherit;pointer-events:auto}
+.riverGuide::backdrop{background:linear-gradient(#17393266,#20363118)}
+.brookUI.morning .riverPage{animation:none;--cell:clamp(54px,min(14vw,12vh),88px);width:max-content;margin:auto;display:flex;align-items:center;gap:calc(.48 * var(--cell));padding:calc(.57 * var(--cell)) calc(.72 * var(--cell)) calc(.67 * var(--cell))}
+.brookUI.morning .riverPage .pocketGrid{--cols:3;gap:4px}
+.brookUI.morning .riverPage .pocketGrid .pocketCell:nth-child(n){transform:none}
+.brookUI.morning .riverPage .pocketClose{top:8%;right:3%}
+.brookUI.morning .riverPage .pocketItem svg{width:93%;height:93%}
+.riverGuide .pocketCell button.missing svg{opacity:.85}
+.riverPlate{position:relative;display:grid;justify-items:center;align-content:center;width:calc(var(--cell)*2.65);gap:4px;font-size:clamp(16px,2.4vmin,22px)}
+.riverPlate :is(header,.riverStats,span,.riverWhere){display:flex;align-items:center;justify-content:center;gap:6px}
+.riverPlate :is(header,span) svg{width:1.55em;height:1.55em}
+.riverPlate .riverStats span,.riverPlate header{border-radius:24px;padding:1px 9px;background:#ffedaf}
+.riverSpecimen{position:relative;width:100%;height:calc(var(--cell)*1.56);display:grid;place-items:center}
+.riverSpecimen svg{position:absolute;width:100%;height:100%;filter:drop-shadow(0 3px #71412921)}
+.riverWhere{min-height:44px}
+.riverWhere svg.riverMap{width:clamp(72px,11vw,104px)}
+.riverWhere span{font-size:16px;gap:2px}
+.riverWhere span svg:last-child{width:35px;height:35px}
+@media(orientation:portrait){
+  .brookUI.morning .riverPage{--cell:clamp(52px,min(22vw,11.3vh),94px);flex-direction:column;gap:12px;padding:calc(var(--cell)*.76) calc(var(--cell)*.55) calc(var(--cell)*.87)}
+  .riverPlate{width:calc(var(--cell)*3);grid-template-columns:1fr 1fr}
+  .riverSpecimen{grid-column:1;grid-row:1/4;width:100%;height:100%;position:relative}
+  .riverSpecimen svg{width:110%}
+  .riverWhere{grid-column:1/-1}
+  .riverWhere svg.riverMap{width:104px}
+  .riverStats{flex-direction:column}
+}
+@media(max-height:460px) and (orientation:landscape){
+ .brookUI.morning .riverPage{--cell:clamp(50px,16vh,68px);padding-block:32px 38px}
+ .riverPlate{width:calc(3.3 * var(--cell));gap:1px}
+}
+/* Only the top page is visible. Keep the pack's focus and equipped tool intact underneath. */
+body:has(.riverGuide[open]) #menuBtn,
+.brookUI:has(> .riverGuide[open]) > :not(.riverGuide){visibility:hidden!important}
+.brookUI.morning .riverPage .pocketItem b{z-index:2;right:-2px;bottom:-1px}
+.brookUI.morning .riverPage .pocketItem{overflow:visible}
+.brookUI.morning .riverGuide .pocketCell.pocketCursor:after{z-index:-1}
+.brookUI.morning .riverGuide .pocketCell.pocketCursor{isolation:isolate}
+.brookUI.morning .riverGuide .pocketCell.pocketCursor:before{display:none}
+.brookUI.morning .riverGuide .pocketItem.missing:before{display:none}
+.brookUI.morning button.riverReel{bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;border:4px solid #fff9df;background:#ffdd65;border-radius:38px;box-shadow:0 0 0 4px #198679,0 8px 0 #805332;padding:5px 13px}
+.riverReel svg{width:53px;height:53px}
+.riverReel svg+svg{width:34px}
+@media(prefers-reduced-motion:no-preference){
+ .riverReel svg+svg{animation:riverTug .65s ease-in-out infinite alternate}
+ @keyframes riverTug{from{transform:translateY(4px)}to{transform:translateY(-5px)}}
+}
+.brookUI.morning button.riverPrize{display:flex;align-items:center;gap:6px;left:50%;bottom:max(100px,env(safe-area-inset-bottom));transform:translateX(-50%);border-radius:36px;border:3px solid #fffef1;background:var(--paper);box-shadow:var(--lift);padding:1px 14px 1px 5px;font-size:23px}
+.riverPrize svg{width:30px;height:30px}
+.riverPrize svg:first-child{width:58px;height:54px}
+@media (prefers-reduced-motion:no-preference){.riverPrize{animation:pipThink .22s ease-out}}
+
+.riverReveal{position:absolute;left:50%;transform:translateX(-50%);bottom:max(5%,env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;border-radius:60px;padding:2px 24px 2px 4px;background:var(--paper);border:3px solid #fffef1;box-shadow:var(--lift);pointer-events:none;font-size:clamp(23px,4.4vmin,34px)}
+.riverReveal svg{display:block;width:clamp(53px,14vh,100px);aspect-ratio:1}
+@media (prefers-reduced-motion:no-preference){.riverReveal{animation:pipThink .22s ease-out}}
+.riverReveal[hidden]{display:none}
+.riverReveal strong,.riverPrize strong{font-weight:700}
+.riverPrize strong{margin-right:5px}
+@media(max-width:365px){.brookUI.morning button.riverPrize{font-size:19px;gap:3px;padding-right:9px}}
+@media(max-height:440px){.riverReveal{bottom:4%;font-size:21px;padding:0 16px 0 2px}.riverReveal svg{width:48px}}
+/* A short landscape screen has no space for a second row over Pip. */
+@media(max-height:440px) and (min-width:540px){
+ .brookUI.morning button.riverPrize{top:max(9px,env(safe-area-inset-top));bottom:auto;left:46%;font-size:18px;gap:4px;padding-right:10px}
+ .riverPrize svg{width:24px;height:24px}
+ .riverPrize svg:first-child{width:45px;height:42px}
+}
+@media(max-height:440px) and (max-width:640px) and (orientation:landscape){
+ .brookUI.morning button.riverPrize{top:auto;bottom:96px;left:max(8px,env(safe-area-inset-left));transform:none;font-size:17px;gap:3px;padding-right:8px}
+ .riverPrize svg{width:23px;height:23px}
+ .riverPrize svg:first-child{width:42px;height:40px}
+}
+/* A consumable has a quantity even while the selection ring is on it. */
+.brookUI.morning button.pocketItem[data-item=bait]{overflow:visible}
+.brookUI.morning .pocketItem[data-item=bait] b{z-index:2;right:-2px;bottom:-1px}
+.brookUI.morning .pocketCell:has(>[data-item=bait]){isolation:isolate}
+.brookUI.morning .pocketCell.pocketCursor:has(>[data-item=bait]):after{z-index:-1}
+.brookUI.morning button.readyTool[data-key=bait]{overflow:visible}
+.readyTool[data-key=bait] b{position:absolute;right:-4px;bottom:-5px;padding:2px 5px;color:white;background:#755037;border:2px solid var(--paper);font:800 14px/1.1 system-ui;border-radius:20px}
+.brookUI .riverKit button[data-angler=cast].chooseRod{background:#ffedc3;box-shadow:none}
 
 /* The third bead marks the yield. Stop here to keep the tree standing. */
 .morningBar .yardAction .hitCount{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:20px;background:#fff9de;box-shadow:0 2px 4px #46270942}

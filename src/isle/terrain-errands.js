@@ -1,7 +1,7 @@
 // Things to do outdoors. Fish, shells, apples and butterflies are always out
 // there, with or without a request. Story and favour sites join them when
 // needed. The map, hints and interaction radius use these same positions.
-function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}){
+function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}){
   const at=m.field.at,centre=[-2.25,8.05],sites=[],holes=[],growing=[];
   const given=tale.state.hearth;
   let dinner=false,ready=false,round=0;
@@ -14,7 +14,8 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     oval(0,0,0,.116,.14,.116,'#ff5532','petal');
     oval(0,.06,0,.12,.036,.12,'#fff5ce','cloth');
   });
-  const fish=make((add,oval)=>{
+  const catches={};
+  let fish=make((add,oval)=>{
     if(plan.ridge){
       oval(-.04,.105,0,.105,.069,.029,'#ef7437','petal');
       for(const s of [-1,1]){
@@ -427,6 +428,18 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell','scrap'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
+      if(angling){
+        b.fed=!!wallet.fed?.includes(n.pos[0]);
+        const f=b.species=riverCatch(wallet,n.pos[0]);
+        if(!catches[f.id]){
+          const g=catches[f.id]=riverModel(craft,f);
+          g.scale.setScalar(1.3+f.length*.006);g.visible=false;scene.add(g);
+        }
+        fish=catches[f.id];
+        b.fishing=riverCast(f,wallet.goldRod,b.fed);
+        b.tip=v(0,0,0);b.yaw=pip.rotation.y;b.palm=v(0,0,0);b.fishing.species=f;
+      }
+      if(b.fed)b.duration*=.78;
       b.from=n.shadow.position.clone();n.casting=true;
       b.watch=float.position;
     }
@@ -477,7 +490,11 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     const strike=k==='tree'||k==='rock';
     const contact=k==='rock'?.745:.59,stroke=k==='tree'&&u>=.41?1:0,phase=k==='rock'?u:u/.41-stroke;
-    if(!reduced&&PIP2.refs?.active&&arm){
+    if(reduced&&b.fishing&&arm){
+      // Carry hides every tool during an errand. Keep a static grip so the
+      // line has a visible anchor without replaying the cast or swing.
+      strideGrip(arm,gear.rod,0,0,0,.78,-.60,0);
+    }else if(!reduced&&PIP2.refs?.active&&arm){
       if(morningPrevious){
         previousPose(b,u,k);
       }else if(strike){
@@ -489,7 +506,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       }else if(k==='dinner'&&arm.chain){
         morningEat(PIP2.refs,arm,b.meal,u);
       }else if(morningKeys[k]){
-        morningAct(PIP2.refs,arm,gear[n.tool],morningKeys[k],u);
+        morningAct(PIP2.refs,arm,gear[n.tool],b.fishing&&u>.785?riverLanding:morningKeys[k],u);
       }else if(k==='apple'||k==='shell'||k==='scrap'){
         b.gather='hand';b.contact=.6;
         strideGather(PIP2.refs,b,morningPickupPhase(u),arm,null);
@@ -508,7 +525,12 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       model.position.y+=.13*Math.sin(Math.PI*smooth(.1,.5,u));
       if(u===1)n.netting=false;
     }
-    if(k==='fish'){
+    if(b.fishing){
+      gear.rod.updateWorldMatrix(true,false);
+      gear.rod.localToWorld(b.tip.set(0,1.14,0));
+      riverLift(b,u,fish,float,string,b.tip,string.geometry.attributes.position);
+      if(u>=.858)riverPresent(b,u,fish,gear.rod,string);
+    }else if(k==='fish'){
       const cast=smooth(.08,.26,u),lift=smooth(.73,1,u);
       gear.rod.updateWorldMatrix(true,false);
       const tip=gear.rod.localToWorld(v(0,1.14,0)),line=string.geometry.attributes.position;
@@ -528,7 +550,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       line.setXYZ(0,tip.x,tip.y,tip.z);line.setXYZ(1,float.position.x,float.position.y,float.position.z);line.needsUpdate=true;
     }
     if(spray&&(k==='fish'||k==='bug')){
-      const fishing=k==='fish',f=clamp((u-(fishing?.73:.51))/.26,0,1);
+      const fishing=k==='fish',f=b.fishing?clamp((u-.754)/.079,0,1):clamp((u-(fishing?.73:.51))/.26,0,1);
       spray.visible=f>0&&f<1;
       if(spray.visible){
         spray.position.copy(fishing?n.water:model.position);
@@ -588,9 +610,15 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       return true;
     }
     if(k==='fish'){
+      if(b.species)riverRecord(wallet,b.species,Math.random(),b.fed);
       fish.visible=float.visible=string.visible=false;
       // The fish hides for a moment, then the same shadow comes back.
-      model.visible=n.shadow.visible=n.casting=false;n.rest=14;
+      model.visible=n.shadow.visible=n.casting=false;n.rest=b.fishing?4:14;
+      if(b.fed){
+        wallet.fed=wallet.fed.filter(x=>x!==n.pos[0]);
+        if(!wallet.fed.length)delete wallet.fed;
+        n.rest=2;
+      }
     }
     if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-islandSupperCount);}
     if(k==='shake'){

@@ -574,6 +574,12 @@ if(plan.landing){
  locks.geometry.dispose();locks.material.dispose();
 }
 if(plan.days){
+ // Catches are built lazily, so the ordinary story run misses most species.
+ const fishKit=brookResourceKit(!!plan.ridge);
+ for(const species of riverSpecies){
+   const catchModel=riverModel(fishKit.craft,species);
+   assert.deepEqual(islandFinishAudit(catchModel).gaps,[],species.id);
+ }
  const reach=flood(plan.spawn);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
  if(plan.ridge){
