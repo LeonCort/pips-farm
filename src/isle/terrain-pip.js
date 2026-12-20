@@ -193,6 +193,13 @@ const morningKeys={
     [.91,.09,.27,.08,.54,.15,-.31,0,0,.63],
     [1,0,.02,0,-.14,.21,-.21,0,0,.18]]
 };
+// The river catch holds the lift, then goes straight to rest. Replaying
+// the old airborne swing here would whip the rod sideways through the fish.
+const riverLanding=(()=>{
+  const keys=morningKeys.fish,i=keys.findIndex(k=>k[0]>.785);
+  const a=keys[i-1],b=keys[i],t=p2S(a[0],b[0],.785);
+  return [[.968,...a.slice(1).map((v,j)=>v+(b[j+1]-v)*t)],keys[keys.length-1]];
+})();
 function morningAct(r,lead,tool,keys,u){
   let i=1;
   while(i<keys.length-1&&u>keys[i][0])i++;
