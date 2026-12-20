@@ -216,6 +216,22 @@ vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-draft.js','utf8'
  const data={type:'quest',title:'Tre vänner',version:1,cards,after:2,item:'apple',count:5,pay:9,tip:'Hitta äpplen.',
    replies:{west:'Jag saknar {kvar}.',east:'Sjung för {kvar}!',host:'Vi behöver {kvar}.'}};
  const compile=x=>C.islandDraft(JSON.parse(JSON.stringify(x))).sample;
+ // Phase 7D. Lock the existing phase boundaries and legacy replies before
+ // adding variations. The bag can shrink while a collection is active.
+ for(const [count,phases] of [[1,['start']],[2,['start','last']],[5,['start','partial','partial','partial','last']]]){
+   const bag={},draft={...data,count},run=C.islandTale({},bag,new Set(),compile(draft));
+   run.advance();run.advance();
+   for(const have of [...phases.keys(),0]){
+     bag.apple=have;
+     assert.equal(run.progress(run.stage()).phase,phases[have]);
+     const left=count-have;
+     for(const [actor,line] of Object.entries(data.replies))
+       assert.equal(run.reply(actor),line.replace('{kvar}',left+(left===1?' äpple':' äpplen')));
+   }
+   bag.apple=count;
+   assert.equal(run.progress(run.stage()).phase,'ready');
+   assert(run.advance());assert.equal(run.stage().actor,'west');
+ }
  for(const item of ['apple','wood','stone','shell']){
    const count=item==='shell'?4:5,w={coins:0},inventory={[item]:count-2},run=C.islandTale(w,inventory,new Set(),compile({...data,item,count}));
    run.advance();run.advance();
@@ -225,6 +241,20 @@ vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-draft.js','utf8'
    inventory[item]=count;run.advance();run.advance();run.advance();
    assert.equal(w.coins,9);assert.equal(inventory[item],0);run.dawn();assert.equal(run.stage().id,'free');
  }
+ const phases={start:{west:'Start {kvar}'},partial:{west:'Mitt {kvar}'},last:{host:'Slut {kvar}'}};
+ for(const count of [1,2,5]){
+   const bag={},run=C.islandTale({},bag,new Set(),compile({...data,version:2,count,phases}));
+   run.advance();run.advance();
+   for(let n=0;n<count;n++){
+     bag.apple=n;
+     assert.equal(run.reply('west').split(' ')[0],!n?'Start':n===count-1?'Jag':'Mitt');
+     assert.equal(run.reply('host').split(' ')[0],n&&n===count-1?'Slut':'Vi');
+   }
+   bag.apple=count;
+   assert.equal(run.reply('west'),undefined);
+ }
+ for(const bad of [{ready:{}},{start:{other:'{kvar}'}},{last:{west:'{kvar}{kvar}'}},{partial:{host:'Hej'}},null,[]])
+   assert.throws(()=>compile({...data,phases:bad}));
  for(const change of [{version:2},{item:'shell'},{item:'coin'},{count:-1},{after:3},{pay:999},{tip:'<b>'},{replies:{}},{cards:[]}]){
    assert.throws(()=>compile({...data,...change}));
  }

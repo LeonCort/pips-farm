@@ -295,7 +295,11 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       if(!f.where||!islandStoryNouns[offer.kind])return;
       return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
     }
-    if(job.replies)return job.replies[actor].replace('{kvar}',islandStoryAmount(objectives.progress(job)));
+    if(job.replies){
+      const p=objectives.progress(job);
+      if(p.phase!=='ready')return islandStoryPick(job.replies,actor,p).replace('{kvar}',islandStoryAmount(p));
+      return;
+    }
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
   }
   function advance(job=stage()){

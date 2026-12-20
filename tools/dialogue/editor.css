@@ -42,3 +42,5 @@ footer{padding:16px 0}#status{color:#205a4b}
 #notes button{display:block;white-space:normal;width:100%;text-align:left;margin:6px 0;background:#fffdf6;overflow-wrap:anywhere}
 #notes button:hover,#notes button:focus-visible{background:#fff1c8}
 #notes>:last-child{margin-bottom:16px}
+#fields details{border-top:1px solid #cedbd1;padding:4px 0}
+#fields summary{padding:12px 0;cursor:pointer;font-weight:650;color:#205a4b}
