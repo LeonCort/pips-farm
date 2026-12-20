@@ -563,6 +563,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
       b.find.visible=u>.44;b.find.position.y=at(...n.pos)+.22+1.25*Math.sin(Math.PI*smooth(.44,1,u));
     }
     if(k==='shake'){
+      if(plan.clearings){n.falling=true;n.prop.scale.setScalar(1.25);}
       if(!reduced)model.rotation.z=.11*Math.sin(22*u)*(1-smooth(.54,.91,u));
       const t=smooth(.41,.89,u);
       const start=plan.festival?1.39*n.size:1.49;
@@ -593,7 +594,7 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     }
     if(k==='dinner'){scene.remove(b.meal);bag.apple=Math.max(0,(bag.apple||0)-3);}
     if(k==='shake'){
-      n.pos=[n.prop.position.x,n.prop.position.z];n.model=n.prop;n.kind='apple';
+      n.pos=[n.prop.position.x,n.prop.position.z];n.model=n.prop;n.kind='apple';n.falling=false;
       plan.mow(...n.pos,.87);brookSound('lift');return true;
     }
     if(k==='tree'){
@@ -684,7 +685,11 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
     if(!data)return;
     if(!ready)setup();
     const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
-    const treeAt=pos=>m.trees.find(t=>same([t.x,t.z],pos));
+    const treeAt=pos=>{
+      const moved=plan.treeMoves?.find(t=>same(t,pos));
+      const target=moved?moved.slice(2):pos;
+      return m.trees.find(t=>same([t.x,t.z],target));
+    };
     round=data.round||0;
     sites.filter(n=>n.kind==='shell').forEach((n,i)=>{n.done=!!data.shells?.[i];n.prop.visible=!n.done;});
     bugs.forEach((n,i)=>{n.done=!!data.bugs?.[i];n.model.visible=!n.done;});
@@ -768,7 +773,11 @@ function islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,dr
         n.done=false;n.model.visible=n.shadow.visible=true;
       }
       // Fruit hides with its tree while a tent preview covers the trunk.
-      if(n.kind==='shake')n.prop.visible=!n.done&&n.tree.g.visible&&!n.tree.cut;
+      if(n.kind==='shake'){
+        n.prop.visible=!n.done&&n.tree.g.visible&&!n.tree.cut;
+        // Keep the action available even when the camera hides the fruit.
+        if(plan.clearings&&!n.falling)n.prop.scale.setScalar(1.25*smooth(.06,.68,n.tree.alpha));
+      }
     }
   }
   return {wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,

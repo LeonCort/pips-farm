@@ -273,6 +273,7 @@ function terrainGrass(scene,meadow,layer,col) {
       const pixel=128*Math.floor((z+16)*4)+Math.floor((x-16)*4);
       if(!yard.wild.image.data[pixel*4])return false;
     }
+    if(yard?.study?.worn?.(x,z))return false;
     roots.setXYZW(k,col.getX(n),col.getY(n),col.getZ(n),f.at(x,z)-.018);
     return true;
   }
@@ -660,7 +661,7 @@ function terrainScene(meadow) {
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
-      if(fieldPlan?.bare(x,z))continue;
+      if(fieldPlan?.bare(x,z)||fieldPlan?.worn?.(x,z))continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
       if((comparison || meadow.reach || meadow.terraces) && (meadow.terrainWall||meadow.wall)(x,z)) continue;
