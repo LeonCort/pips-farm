@@ -42,10 +42,24 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     // A wider canopy must not swallow a pickup or move its landing spot.
     const orchard=await page.evaluate(()=>{
       const e=window.__farmTest.terrain.yard.morning.errands;
+      // Old saves identify trees by coordinates. Preserve a fallen apple
+      // at its landing spot while migrating the branch it grows back on.
+      const saved=e.exportState();
+      const legacy={...saved,apples:[{tree:[8,6],pos:[8,7.45],down:true,done:false}]};
+      e.restoreState(legacy);
+      const old=e.exportState().apples[0];
+      if(!old?.down||old.pos[1]!==7.45||old.tree[0]!==6.9||old.tree[1]!==3.3)
+        throw Error('Orchard save migration');
+      e.restoreState(saved);
       const fruit=e.sites.filter(n=>n.kind==='shake');
       const anchors=fruit.map(n=>n.prop.position.clone());
       for(const n of fruit){
+        n.tree.alpha=0;e.tick(.01,1);
+        if(n.prop.scale.x!==0||!e.find('apple').includes(n))throw Error('Hidden crown should keep its action');
         const b=e.begin(n);
+        e.pose(b,.05);e.tick(.01,1);
+        if(n.prop.scale.x!==1.25)throw Error('Invisible falling apple');
+        n.tree.alpha=1;
         for(const u of [.1,.45,.9,1])e.pose(b,u);
         if(n.kind!=='apple'||Math.abs(n.pos[1]-n.tree.z-1.45)>.001)throw Error('Fruit landing');
         e.pose(e.begin(n),1);

@@ -167,10 +167,13 @@ function harbourTerrain(world){
       if(Number.isFinite(shelf))return shelf;
       return -world.tide.depth(e+.8);
     }
-    const land=ridge?.12+.45*(1-smooth(-4.73,-4.32,e))+ridge.height(x,z):.08+.49*(1-smooth(-5.3,-3.3,e));
+    const lip=plan.clearings?smooth(-5.04,-4.02,e):smooth(-4.73,-4.32,e);
+    const land=ridge?.12+.45*(1-lip)+ridge.height(x,z):.08+.49*(1-smooth(-5.3,-3.3,e));
     return -1.32+(land+1.32)*(1-smooth(-1.5,.1,e))*smooth(-.94,.52,d);
   });
-  const wall=(x,z)=>ridge?.span(x,z)?false:ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  const terrainWall=(x,z)=>ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  // Keep the slopes dressed across the river even while travel is closed.
+  const wall=ridge?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
   const travel=(v,x,z)=>wall(x,z)?NaN:ridge?ridge.floor(x,z,field.at):field.at(x,z);
   const gold=new T.Color(ridge?'#ffe5ac':'#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){
@@ -178,7 +181,17 @@ function harbourTerrain(world){
     const trail=plan.landing?1-smooth(.95,1.04,plan.plaza(x,z)+.02*n):1-smooth(.39,.89,path(x,z)+.08*Math.sin(z*3+x)+.09*n);
     c.set('#87bc52').multiplyScalar(.98+.055*Math.sin(x*1.41+z)+.065*Math.cos(z*1.3-x*.4))
       .lerp(earth,trail).lerp(gold,sand).lerp(rim,(1-sand)*(1-smooth(.05,.46,d))).multiplyScalar(.91+.14*n);
-    if(ridge&&e> -4.66&&e< -4.32&&d>.52){
+    if(plan.clearings&&z>0&&e< -4.86&&d>.52&&trail===0){
+      const wear=plan.wear(x,z);
+      // Broken patches of straw at the fork, baked once into turf and roots.
+      const grit=.82+.13*Math.sin(5*x+3*z)+.12*n;
+      c.lerp(gold,(.78-.43*smooth(12.5,15,z))*wear*grit);
+    }
+    if(plan.clearings&&e> -5.32&&e< -3.72&&d>.52){
+      const lip=e+.07*Math.sin(3*x+z)+.035*n;
+      c.lerp(earth,.58*smooth(-5.28,-4.62,lip)*(1-smooth(-4.62,-3.78,lip)));
+      if(e> -4.81)return 2;
+    }else if(ridge&&e> -4.66&&e< -4.32&&d>.52){
       c.set('#eda85e').multiplyScalar(.92+.12*n);
       return 1;
     }
@@ -260,7 +273,7 @@ function harbourTerrain(world){
       for(let j=0;j<count;j++){
         const k=i*7+j,a=2.4*j+hash(i,80)*6.28,d=.48*Math.sqrt(j);
         const x=u+d*Math.cos(a),z=v+d*Math.sin(a);
-        if(open(x,z))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
+        if(open(x,z)&&(!plan.clearings||z<0||plan.wear(x,z)<.8))woodlandPlace(flowers,pose,x,field.at(x,z)-.014,z,a,1.02+.47*hash(k,63));
       }
     });
     beds.push(flowers);flowers.userData.staticBed=true;scene.add(flowers);
@@ -310,11 +323,10 @@ function harbourTerrain(world){
     }
   }
   const points=(plan.landing?[plan.spawn,plan.host,...plan.sites]:plan.lane).map(([x,z])=>new T.Vector3(x,field.at(x,z),z));
-  const anchors=(plan.landing?[plan.spawn,...plan.sites,[-8,10],[8,10],[-8,2],[8,2]]:plan.paths.flat()).map(([x,z])=>[x,z,field.at(x,z)]);
-  if(ridge)for(const [x,z] of ridge.anchors)anchors.push([x,z,travel(null,x,z)]);
+  const anchors=(plan.landing?[plan.spawn,...plan.sites,...(plan.clearings?.bends||[]),[-8,10],[8,10],[-8,2],[8,2]]:plan.paths.flat()).map(([x,z])=>[x,z,field.at(x,z)]);
   if(plan.landing)world.yard.wild=landingGrass(plan);
   const no=()=>false;
   return {world,terraces:true,discovery:true,hybrid:true,headwater:no,bank,field,points,edge,distance:path,
-    paint,wall,travel,below:no,passage:no,onDeck:ridge?.span||no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
+    paint,wall,terrainWall,travel,below:no,passage:no,onDeck:no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
     install(){},tick:ridge?.tick||no,sea,water:sea};
 }
