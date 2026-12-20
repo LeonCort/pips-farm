@@ -167,6 +167,16 @@ pieces; `src/isle/wake.js` runs it (twigs/pebbles tutorial, camp, crude tools, f
 auto work there: a tool bar (hands/axe/hammer, keys 1-3, Q) and one contextual action (button or Space). It does not
 use the area grid, the main save or Codex's terrain test maps; keep the northwest lab map for engine work.
 
+For First Morning, use `&heights=previous` on the landing route with `days=1` to compare
+the original coast, flat north bank, river and pickups. Add `&practice=1&moves=1` to start
+at the western fishing spot without touching a save. Walk east to the timber bridge,
+cross and follow the two ladders. The landing days coverage test checks the return
+trip and closes each crossing in turn to detect shortcuts.
+
+On that route, `&festival=previous` restores the previous square, trees, ground,
+tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,
+`autumn` or `winter` with `&practice=1` to compare each fair without writing a save.
+
 For First Morning, append `&acting=previous` to compare the original action poses and tool grips.
 
 Open `isle.html?terrain=northwest&opening=landing&animations=all&nolog=1` for the

@@ -161,7 +161,7 @@ function brookClearing(scene,m,blocks,asset,control,bar,clearWater){
 }
 
 // The two previews share geometry, never progression.
-function brookResourceKit(){
+function brookResourceKit(detail=false){
   const up=new T.Vector3(0,1,0),bark='#915130',cut='#ffcf80';
   function craft(build){
     const parts=[],root=new T.Group();
@@ -207,6 +207,13 @@ function brookResourceKit(){
       limb(v(.09,r+.02,0),v(w,r,-.09),r,r*.68);
       limb(v(-.14,r,.045),v(w*.45,r+.09,.31),r*.78,r*.4);
       limb(v(-w-.025,r,.15),v(-w,r,.15),r,r,cut,'wood');
+      if(detail&&!big){
+        limb(v(.09,.06,.02),v(.26,.205,-.16),.046,.03);
+        limb(v(.26,.205,-.16),v(.275,.22,-.17),.03,.026,cut,'wood');
+        limb(v(-w-.03,r,.15),v(-w-.025,r,.15),.026,.026,'#ba6e39','wood');
+        oval(.34,.235,-.17,.145,.043,.072,'#b9d947','leaf',.35);
+        oval(.22,.234,-.25,.061,.034,.115,'#6fa934','leaf',.68);
+      }
       if(big) limb(v(.21,r,0),v(.52,.23,-.33),.065,.043);
       oval(w*.47,r+.11,.29,.135,.041,.067,'#9cc844','leaf',-.65);
       oval(w*.49,r+.14,.36,.065,.044,.124,'#60a443','leaf',.72);
@@ -214,6 +221,11 @@ function brookResourceKit(){
   }
   function stones(){
     return craft((add,oval)=>{
+      if(detail){
+        oval(-.11,.206,.04,.135,.079,.095,'#cfdddf','stone',.38);
+        oval(-.17,.195,.11,.103,.042,.08,'#859942','leaf');
+        oval(.08,.069,.19,.066,.052,.054,'#d79654','stone');
+      }
       oval(-.08,.105,.04,.22,.145,.165,'#a1a7ad','stone',.38);
       oval(.2,.07,-.1,.145,.093,.13,'#c7c1ad','stone');
       oval(.19,.035,.15,.082,.064,.091,'#687a88','stone');

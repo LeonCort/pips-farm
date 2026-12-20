@@ -30,6 +30,14 @@ function landingIsland(lineup=false,days=false){
   }
   const plan={days,film:days&&!lineup&&landingFilm(),landing:true,lineup,opening:'landing',spawn,host,west,east,plaza,bare,bank,edge,trees,wood,stone,sites,
     paths:[],lane:[],signs:[],landings:[],homes:[],centres:{west:west.slice(),east:east.slice()}};
+  if(days&&!lineup&&new URLSearchParams(location.search).get('heights')!=='previous')
+    plan.ridge=morningHeadwaters(plan);
+  plan.festival=!!plan.ridge&&morningFestival();
+  if(plan.ridge){
+    // Wading shelf, then the original swimming threshold beyond the breakers.
+    const deep=tide.depth;
+    tide.depth=d=>.26+.26*smooth(0,.84,d)+(deep(d)-.52)*smooth(tide.shallows-.42,tide.shallows,d);
+  }
   const brook={lots:[],starts:{home:spawn,tide:[0,-22]},main:[],lane:[],links:[],inside:bare};
   return {harbour:true,brook,tide,yard:{study:plan,spawn,previous:false},mid:0,span:46,lo:-46,hi:46,large:true,
     bank,edge,path:()=>100,shore:(x,z)=>smooth(-5,-3,edge(x,z)),surface:()=>-.26,shallows:()=>0};
@@ -57,6 +65,7 @@ function landingGrass(plan){
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
+    if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -2||z< -10&&Math.abs(x)<1.25))continue;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
     // A soft track through the meadow. Leave the red gameplay mask intact.
@@ -77,7 +86,7 @@ function landingGrass(plan){
       // Leave a shallow dip on the camera side of the object. The green
       // channel trims the base lawn independently of the wild blade mask.
       const d=(a+.5)**2+(b-.4)**2;
-      data[k]=Math.round(54+186*smooth(5,15,d));
+      data[k]=Math.round(54+186*smooth(plan.ridge?9:5,plan.ridge?23:15,d));
       data[k+1]=Math.round(163*(1-smooth(2,10,d)));
     }
   }
@@ -181,11 +190,13 @@ function landingSquare(plan,place,craft,v,blocks,m){
         add(new T.TorusGeometry(.05,.016,5,9).translate(x+.113,1.05,.85),'#fff2c9','ceramic');
       }
     }
-    limb(v(0,2.8,0),v(0,4.35,0),.052,.049);
-    add(box(1,.54,.06).translate(.52,3.98,0),'#ee7944','cloth');
-    oval(.45,3.98,.045,.155,.155,.025,'#fff2bf','cloth');
+    const flag=plan.festival?3.74:3.98;
+    limb(v(0,2.8,0),v(0,flag+.37,0),.052,.049);
+    add(box(1,.54,.06).translate(.52,flag,0),'#ee7944','cloth');
+    oval(.45,flag,.045,.155,.155,.025,'#fff2bf','cloth');
   });
   plan.booth=booth;place(booth,[x,z-2.85]);m.buildings.add(booth);
+  if(plan.festival){fairCourt(plan,place);fairStage(plan,craft,booth);}
   for(let i=-2;i<=2;i++)blocks.push([x+i,z-2.85,1.48]);
   const board=craft((add,oval,limb)=>{
     for(const s of [-1,1])limb(v(s*.83,0,0),v(s*.83,2,0),.087,.078);
@@ -319,6 +330,7 @@ function landingPeople(plan,place,blocks){
   });
   const follow=plan.days&&landingRoutes(plan,blocks,walkers);
   plan.walk=(dt,p,paused)=>{
+    plan.welcomeFair?.(dt,p);
     for(const walker of walkers){
       const {key,g,block}=walker,pos=plan[key],base=plan.centres[key];
       const home=plan.homes.find(h=>h.owner===key);
@@ -395,10 +407,14 @@ function landingMarkers(plan,job,X,Y,art){
 
 // One celebration in the workshop and outside. The award is independent of
 // the equipped tool so lifting it never changes the next working grip.
-function morningAwards(gear,arm,craft){
+function morningAwards(gear,arm,craft,fair=false){
   const models=new Map();
-  let shown=null;
-  function hide(){if(shown)shown.visible=false;shown=null;}
+  let shown=null,cheer=null;
+  function hide(){
+    if(shown)shown.visible=false;
+    if(cheer)cheer.visible=false;
+    shown=null;
+  }
   function show(item,raise,reveal=null,progress=0){
     if(!arm)return;
     const key=item==='goldRod'?'rod':item;
@@ -440,6 +456,26 @@ function morningAwards(gear,arm,craft){
       shown.rotation.z=.12+.12*jump-.07*settle;
     }
     shown.rotation.y=-.24*raise;
+    if(fair&&!reduced){
+      if(!cheer){
+        // A single burst of light, clear of the face and the raised tool.
+        const sparks=[];
+        for(const s of [-1,1])for(let i=0;i<3;i++){
+          const x=s*(.69-.17*i),y=.16+.18*i;
+          for(let j=-2;j<=2;j++){
+            const strip=new T.PlaneGeometry(.032,[.032,.094,.21][2-Math.abs(j)]);
+            sparks.push(fac(strip.translate(j*.032,0,0).rotateZ(.23*s).translate(x,y,0),i===1?'#fffbd5':'#ffd041'));
+          }
+        }
+        cheer=new T.Mesh(prJoin(sparks),new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}));
+        pip.add(cheer);
+      }
+      const f=reveal===null?raise:progress;
+      cheer.visible=f>.32&&f<.83;
+      cheer.position.copy(p);
+      cheer.scale.setScalar(.68+.56*smooth(.32,.68,f));
+      cheer.scale.y*=1-smooth(.71,.83,f);
+    }
   }
   return {hide,show};
 }

@@ -153,7 +153,7 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
-    if(meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
+    if(meadow.world?.yard?.study?.ridge?.deckClear(x,z)||meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
     if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
@@ -360,9 +360,9 @@ function terrainOcean(mesh,meadow){
   const uniforms={uShore:{value:map},uSeaT:{value:0},uSeaAmp:{value:1},uSeaChop:{value:0},
     uSeaLag:{value:0},uSeaHole:{value:new T.Vector4()},uSeaFoam:{value:1},uSeaSpec:{value:1}};
   const m=mesh.material;
-  const clear=meadow.world?.tide?.clear;
+  const clear=meadow.world?.tide?.clear,coast=!!meadow.world?.yard?.study?.ridge;
   if(clear) m.transparent=true;
-  m.customProgramCacheKey=()=> clear?'terrainGlassShelf':'terrainReef';
+  m.customProgramCacheKey=()=> coast?'morningShelf':clear?'terrainGlassShelf':'terrainReef';
   m.onBeforeCompile=(sh,r)=>{
     water.material.onBeforeCompile(sh,r);
     if(!sh.uniforms.uShore || !sh.uniforms.uSeaT) throw Error('Campaign waves unavailable');
@@ -383,6 +383,13 @@ function terrainOcean(mesh,meadow){
       /* ripples:`);
     if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97',
       'diffuseColor.a=mix(diffuseColor.a,1.,foam); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.97');
+    if(clear&&coast)sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
+      float wash=1.-smoothstep(.05,.17,abs(d-.23-.12*w1-.08*w2));
+      float shoal=1.-smoothstep(2.6,4.15,d);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.23,.88,.84)+.11*lace,.61*shoal);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,1.,.98),wash*.85);
+      diffuseColor.a=max(diffuseColor.a,.67*shoal+.32*wash);
+      /* ripples:`);
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
       float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);
@@ -481,6 +488,18 @@ function terrainScene(meadow) {
     new URLSearchParams(location.search).get('surfaces')!=='previous';
   const names=['grass','soil','sand','stone'];
   const ground=new T.Mesh(geo,meadow.hybrid?terrainHillsideMaterials(geo,layer,names,detailed?meadow:null):names.map(k=>(comparison || meadow.river) && k==='grass'?terrainMeadowFinish(false):islandScatterFinish(k)));
+  if(meadow.world?.yard?.study?.festival){
+    // Use the swept snow channel only on terrain. Comparison finishes can
+    // be shared with props, so keep the define local to this mesh.
+    // The old finish normally shares MAT, including its rain response.
+    const previous=!islandCoats&&MAT.clone();
+    if(previous)meadow.wetGround=previous;
+    ground.material=ground.material.map(source=>{
+      const mat=islandCoats?source:previous;
+      mat.defines={...source.defines,PIPS_SWEPT_GROUND:1};
+      return mat;
+    });
+  }
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
   const paramsForTerrain=new URLSearchParams(location.search);
   if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
@@ -641,7 +660,7 @@ function terrainScene(meadow) {
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
-      if(meadow.world?.yard?.study?.bare(x,z))continue;
+      if(fieldPlan?.ridge?.deckClear(x,z)||fieldPlan?.bare(x,z))continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
       if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
@@ -753,7 +772,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
   const accept=o=>targets.has(o);
   let snowReady=false;
   function snowMask(){
-    const {W,box,map,tex}=SNX;
+    const {W,box,map,tex}=SNX,plan=meadow.world?.yard?.study;
     box.set(f.x0,f.z0,f.nx*f.step,f.nz*f.step);
     for(let j=0;j<W;j++) for(let i=0;i<W;i++){
       const x=box.x+(i+.5)*box.z/W,z=box.y+(j+.5)*box.w/W;
@@ -764,12 +783,17 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       const river=meadow.bank(x,z)<.35 ? smooth(water-.04,water+.08,y) : 1;
       const coast=shore>-5 ? smooth(meadow.sea,meadow.sea+.28,y) : 1;
       const trail=.62+.38*smooth(.28,.92,meadow.distance(x,z));
+      // The market is swept each morning. Keep a soft rim of packed snow,
+      // but remove the deep drift under crates, boots and the timber stage.
+      const edge=plan?.festival?plan.plaza(x,z)+.022*Math.sin(x*3+z*2)+.016*Math.cos(z*5-x):2;
+      const drift=smooth(.98,1.1,edge);
       const k=4*(j*W+i);
       map[k]=Math.round(255*river*coast*trail);
+      map[k+2]=Math.round(map[k]*(.32+.68*smooth(.77,1.04,edge)));
       const bank=smooth(.16,.68,meadow.bank(x,z)),beach=1-smooth(-2.2,-1.3,shore);
       const shoulder=smooth(.38,1.18,meadow.distance(x,z));
       map[k+1]=f.walkable(x,z,.8) && !meadow.headwater(x,z) ?
-        Math.round(255*river*coast*beach*bank*(.23+.77*shoulder)) : 0;
+        Math.round(255*river*coast*beach*bank*drift*(.23+.77*shoulder)) : 0;
     }
     tex.needsUpdate=true;snowReady=true;
   }
@@ -798,6 +822,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     surfaceMoisture(dt,!inside,season==='winter',raining(),state.wx.k);
     const film=!inside && !gfxLow ? wet : 0;
     if(film!==islandFilm.value.x || islandFilm.value.y!==+!gfxLow) islandWeather(film,!gfxLow);
+    if(meadow.wetGround)meadow.wetGround.roughness=MAT.roughness;
     SNX.u.uSnow.value=+(season==='winter' && !inside);
     SNX.mesh.visible=season==='winter' && out;
     if(SNX.mesh.visible){
@@ -1992,6 +2017,7 @@ function terrainLab(asset) {
     if(yard){
       const visiting=!!yard.visit;
       yard.frame(dt,wide || vista,elapsed,moving);
+      if(!yard.finishing&&!yard.visit)world?.yard?.study?.ridge?.pose(p);
       if(yard.visit?.out&&!asleep){goal.copy(yard.visit.out);return;}
       if(visiting)goal.copy(p);
       if(yard.vaulting){goal.copy(p);count=tail=0;}
