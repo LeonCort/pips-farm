@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220085856">
+<meta name="app-ver" content="20261220090541">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -28083,7 +28083,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   const cells=[];
   function point(i){
     cells[cursor].classList.remove('pocketCursor');
-    dirty=true;cursor=i;cells[i].classList.add('pocketCursor');
+    dirty=true;cursor=i;
+    if(!fresh||!slots[i]?.hidden)cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
   const slots=Array.from({length:days?18:12},(_,i)=>{
@@ -35879,9 +35880,12 @@ function morningGame(scene,m,blocks,control,bar){
     yes.onpointerenter=()=>answerChoice(false);noThanks.onpointerenter=()=>answerChoice(true);
   }
   if(days)timeHold=true;
+  // First Morning starts with an empty bag. The mayor grants the tent,
+  // while older rehearsals still introduce the bag with their first gift.
+  const packLocked=()=>!days&&fresh();
   function closePack(){pockets=false;pack.hide();}
   function openPack(needed,quick=false){
-    if(preview||reviewing||talk||chartOpen||fresh())return;
+    if(preview||reviewing||talk||chartOpen||packLocked())return;
     pockets=true;approaching=null;held=false;
     pack.show(owned,active,bag,colour,needed,seaside&&quick);
     brookSound('fabric');
@@ -35962,7 +35966,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function packDraw(job){
     projectThoughts();
-    const hidden=reviewing||!!talk||!!busy||chartOpen||fresh();
+    const hidden=reviewing||!!talk||!!busy||chartOpen||packLocked();
     backpack.hidden=hidden||preview||pockets;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -36008,7 +36012,7 @@ function morningGame(scene,m,blocks,control,bar){
       else if(preview)cancelPlacement();
       else if(pockets)closePack();
       else if(M2.mode)m2Open();
-    }else if(!talk&&!busy&&!chartOpen&&!fresh()){
+    }else if(!talk&&!busy&&!chartOpen&&!packLocked()){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
       if(/^[1-9]$/.test(k))selectItem(pack.tools[Number(k)-1]);

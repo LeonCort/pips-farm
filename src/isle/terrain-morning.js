@@ -1148,9 +1148,12 @@ function morningGame(scene,m,blocks,control,bar){
     yes.onpointerenter=()=>answerChoice(false);noThanks.onpointerenter=()=>answerChoice(true);
   }
   if(days)timeHold=true;
+  // First Morning starts with an empty bag. The mayor grants the tent,
+  // while older rehearsals still introduce the bag with their first gift.
+  const packLocked=()=>!days&&fresh();
   function closePack(){pockets=false;pack.hide();}
   function openPack(needed,quick=false){
-    if(preview||reviewing||talk||chartOpen||fresh())return;
+    if(preview||reviewing||talk||chartOpen||packLocked())return;
     pockets=true;approaching=null;held=false;
     pack.show(owned,active,bag,colour,needed,seaside&&quick);
     brookSound('fabric');
@@ -1231,7 +1234,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function packDraw(job){
     projectThoughts();
-    const hidden=reviewing||!!talk||!!busy||chartOpen||fresh();
+    const hidden=reviewing||!!talk||!!busy||chartOpen||packLocked();
     backpack.hidden=hidden||preview||pockets;
     backpack.setAttribute('aria-expanded',String(pockets));
     tentSlot.hidden=hidden||preview||pockets||job?.id!=='pitch';
@@ -1277,7 +1280,7 @@ function morningGame(scene,m,blocks,control,bar){
       else if(preview)cancelPlacement();
       else if(pockets)closePack();
       else if(M2.mode)m2Open();
-    }else if(!talk&&!busy&&!chartOpen&&!fresh()){
+    }else if(!talk&&!busy&&!chartOpen&&!packLocked()){
       if((k==='b'||k==='q')&&!preview)backpack.onclick();
       if(k==='t')selectItem('tent');
       if(/^[1-9]$/.test(k))selectItem(pack.tools[Number(k)-1]);

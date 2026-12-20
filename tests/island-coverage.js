@@ -449,6 +449,11 @@ if(plan.days){
    return (at(1.54)-at(0))/2;
  };
  if(plan.clearings&&other&&!plan.homes.length){
+   assert(!y.morning.backpack.hidden,'backpack visible on arrival');
+   y.morning.backpack.onclick();lab.tick(.05);
+   assert(y.morning.pockets&&!y.morning.owned.size,'open empty backpack before the mayor');
+   y.shortcut('escape');lab.tick(.05);
+   assert(!y.morning.pockets);
    const twig=y.morning.drops.find(d=>d.pos[0]===0&&d.pos[1]===19);
    viewAt(0,19.8);tap();wait(28);
    assert(twig.taken&&y.morning.bag.wood===1,'collect before the first conversation');
@@ -459,6 +464,15 @@ if(plan.days){
      assert(d.taken&&y.morning.bag[kind]===count+1,'hand pickup in tall grass '+kind);
      assert.equal(plan.height(...d.pos),height);
    }
+   y.shortcut('b');lab.tick(.05);
+   assert(y.morning.pockets&&!y.morning.owned.size);
+   const {slots,tools}=y.morning.pack;
+   for(const [i,count] of [2,1].entries()){
+     const item=slots[tools.length+i];
+     assert(!item.hidden&&item.innerHTML.includes('<b>'+count+'</b>'),'early pickup count');
+   }
+   y.shortcut('b');lab.tick(.05);
+   assert(!y.morning.pockets);
    viewAt(...plan.spawn);
  }
  let homeHeight,turns=0,visited=false,checkedBank=false;
