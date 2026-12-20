@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="sv"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Berättarverkstan · Pips ö</title>
+<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="editor.css">
+<main>
+<header><div><small>PIPS Ö　 /　 SAMTALSSTUDION</small><h1>Berättarverkstan</h1></div>
+<nav><a href="index.html">Simulator</a><button id="load">Importera</button><input id="file" type="file" accept=".json" hidden><button id="export">Exportera JSON</button></nav></header>
+<div id="bar"><label>Utkast<select id="library"></select></label><label>Utgå från<select id="kind"><option value="quest">Uppdrag · picknick</option><option value="talk">Samtal · välkommen</option><option value="event">Händelse · årstidsfest</option></select></label>
+<button id="create">+ Nytt</button><button id="copy">Duplicera</button><button id="delete">Ta bort</button></div>
+<div class="workspace"><aside><label>Titel<input id="title" maxlength="48"></label><h3>Förlopp</h3><div id="steps"></div><button id="add">+ Samtal</button></aside>
+<div><button id="previewJump">Visa förhandsvisning ↓</button><div id="fields"></div></div>
+<div class="watch"><button id="editJump">↑ Tillbaka till texten</button><small>FÖRHANDSVISNING</small><div id="progress"></div><div id="result" aria-live="polite"></div><a id="play" target="_blank" rel="noopener">▶　Provspela på ön</a><p>Öppnar en separat övning. Inget sparas i spelet.</p></div></div>
+<footer><span id="status" role="status"></span> · Exportera en kopia innan du byter webbläsare. <a href="../../docs/NARRATIVE.md">Skrivguide</a></footer>
+</main>
+<script src="../../src/isle/terrain-story.js"></script><script src="../../src/isle/terrain-voices.js"></script>
+<script src="../../src/isle/terrain-quests.js"></script><script src="../../src/isle/terrain-draft.js"></script><script src="../../src/isle/terrain-days.js"></script>
+<script src="editor.js"></script></html>

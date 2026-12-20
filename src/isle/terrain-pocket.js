@@ -12,8 +12,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     pick:handle+'<path d="M10 7Q41 1 50 42L35 24L28 25L27 19Z" fill="#89adbb"/><path d="M18 9Q38 11 45 30" stroke="#e2f5ef" fill="none"/>',
     shovel:handle+'<path d="M6 50Q1 32 15 26L30 41Q25 54 6 50Z" fill="#a5c4c6"/><path d="M10 43L19 34" stroke="#668892"/><path d="M32 17Q31 10 40 4L51 15Q45 24 38 23Z" fill="#ef8551"/><path d="M39 15L41 11L45 15L41 17Z" fill="#fff6d8"/>',
     can:'<path d="M17 25Q-1 16 6 33Q8 38 18 39M18 21Q19 -1 33 12L37 22" fill="none" stroke-width="5"/><path d="M32 36L47 20L51 25L36 45Z" fill="#62c6b8"/><path d="M13 21Q23 17 38 21V45Q24 51 13 45Z" fill="#4ab7ad"/><path d="M19 26V41" stroke="#a2eee1" stroke-width="4"/><path d="M43 20L48 15L55 24L49 28Z" fill="#ffd06a"/>',
-    wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
-    stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
+    ...islandFindArt
   };
   if(days){
     islandDayArt(art,names);

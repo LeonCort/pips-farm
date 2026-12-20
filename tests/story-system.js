@@ -208,3 +208,33 @@ for(const who of ['west','east','host']){
   tale.load({key:'welcome',step:0});
   assert.equal(C.islandConversation(tale,'host',context),tale.stage());
 }
+
+// Authored stories are data, isolated per practice run.
+vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-draft.js','utf8'),C);
+{
+ const cards=['east','host','west'].map(actor=>({actor,lines:['Hej, Pip!'],mood:'happy'}));
+ const data={type:'quest',title:'Tre vänner',version:1,cards,after:2,item:'apple',count:5,pay:9,tip:'Hitta äpplen.',
+   replies:{west:'Jag saknar {kvar}.',east:'Sjung för {kvar}!',host:'Vi behöver {kvar}.'}};
+ const compile=x=>C.islandDraft(JSON.parse(JSON.stringify(x))).sample;
+ for(const item of ['apple','wood','stone','shell']){
+   const count=item==='shell'?4:5,w={coins:0},inventory={[item]:count-2},run=C.islandTale(w,inventory,new Set(),compile({...data,item,count}));
+   run.advance();run.advance();
+   assert.match(run.reply('west'),/Jag saknar 2 /);
+   assert.equal(run.advance(),false);
+   assert.equal(C.islandDraftScene(run,run.stage())[0],(count-2)+'/'+count+' '+item);
+   inventory[item]=count;run.advance();run.advance();run.advance();
+   assert.equal(w.coins,9);assert.equal(inventory[item],0);run.dawn();assert.equal(run.stage().id,'free');
+ }
+ for(const change of [{version:2},{item:'shell'},{item:'coin'},{count:-1},{after:3},{pay:999},{tip:'<b>'},{replies:{}},{cards:[]}]){
+   assert.throws(()=>compile({...data,...change}));
+ }
+ const base=vm.runInContext('islandGatherings[0]',C);
+ const e={...base,memory:'Titta på vår stig!'};
+ const w={day:1},game=C.islandTale(w,{[e.item]:1},new Set(),compile({version:1,title:'Stigen',type:'event',event:e}));
+ for(let i=0;i<2;i++)game.settle(game.gathering('host',e.season),e.season);
+ assert.notEqual(game.chat(e.friend),e.memory);
+ w.day++;game.dawn();assert.equal(game.chat(e.friend),e.memory);
+ assert.notEqual(game.chat(e.friend),e.memory);
+ assert.equal(vm.runInContext('islandVoices.west.memories.draftFest',C),undefined);
+}
+console.log('Story editor compilation, handoffs, memories and isolation passed');

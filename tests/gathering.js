@@ -1,7 +1,8 @@
 // Summer concert. Skip walking, use actual shell pickup and card taps.
 const {chromium}=require('playwright'),path=require('path'),fs=require('fs');
 const root=path.resolve(__dirname,'..'),out=path.join(root,'build/double-pass');
-const label='gathering';
+const draft=process.argv.includes('--draft'),label=draft?'author/event':'gathering';
+const link=draft?new URL(fs.readFileSync(path.join(out,'author/event.txt'),'utf8')):null;
 const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&practice=1&projection=stable&opening=landing&season=summer&days=1';
 (async()=>{
   fs.mkdirSync(out,{recursive:true});
@@ -22,7 +23,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
       });
       await page.addInitScript(()=>window.__farmTest=1);
-      await page.goto('http://localhost/test-isle.html?'+query+'&quest=gathering');
+      await page.goto('http://localhost/test-isle.html'+(link?link.search+link.hash:'?'+query+'&quest=gathering'));
       await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
       const wait=()=>page.waitForFunction(()=>!__farmTest.terrain.yard.morning.busy);
       const action=async (actor,beat)=>{
@@ -49,7 +50,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
           if(await card.evaluate(el=>el.classList.contains('writing')))await tap();
           await page.waitForTimeout(900);
           await card.waitFor({state:'visible'});
-          const expected={invite:'sommarkonsert',hint:'stranden',finish:'övar redan',memory:'Minns du snäckan'};
+          const expected={invite:'sommarkonsert',hint:'stranden',finish:'övar redan',memory:draft?'vågorna än':'Minns du snäckan'};
           require('node:assert/strict').ok((await card.getAttribute('aria-label')).includes(expected[part]));
           await page.screenshot({path:path.join(out,label+'-'+device+'-'+part+'.png')});
           await tap();
@@ -60,9 +61,16 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       await action('pick');
       await action('host','finish');
       const result=await page.evaluate(()=>{const m=__farmTest.terrain.yard.morning;return [m.bag.shell,m.wallet.coins,m.tale.state.receipts]});
-      require('node:assert/strict').deepEqual(result,[1,0,['summerSea']]);
+      require('node:assert/strict').deepEqual(result,[1,0,[draft?'draftFest':'summerSea']]);
       await page.evaluate(()=>{const m=__farmTest.terrain.yard.morning;m.wallet.day=2});
       await action('east','memory');
+      if(draft){
+        await page.goto('http://localhost/test-isle.html?'+query+'&quest=draft&broken=1#%7B');
+        await page.locator('dialog[open] a[href="tools/dialogue/editor.html"]').waitFor({timeout:90000});
+        if(errors.length)throw Error(errors.join());
+        await page.close();
+        continue;
+      }
       await page.goto('http://localhost/test-isle.html?'+query+'&quest=gathering&interior=host&visit=1');
       await page.waitForFunction(()=>window.__farmTest?.terrain?.yard?.visit?.phase==='inside',null,{timeout:100000});
       for(const ready of [false,true]){

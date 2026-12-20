@@ -52,3 +52,13 @@ Open [Samtalsstudion](../tools/dialogue/index.html) directly in Chrome or visit 
 Choose a situation, then move the apple slider. “Tänk om” uses a temporary five-apple goal. The regular supper goal remains three. At the target, the preview advances to the handoff. “Nästa besök” repeats the conversation for each resident in isolation. It remembers spoken lines and closes invitations but does not pay rewards, move Pip or turn in favours. Changing a control returns to the first visit. “Kopiera länk” includes the displayed name and settings in the URL fragment. Use a fictional name.
 
 These are controlled text previews. Memories can be combined with earlier chapters for writing experiments. Season applies to the gathering scenario. Choose “Dagen efter” for a friend's callback. The other scenarios isolate the selected beat without other daily offers. The preview assumes no nearby tool target or shop suggestion. It omits pictograms, animation and spatial prompts. Verify staging and fit in the game.
+
+## Berättarverkstan
+
+Choose Skapa in the simulator or open [the editor](../tools/dialogue/editor.html) on the same origin as the game. Nytt creates a copy of a template. Duplicera copies the selected draft. Work in Swedish and follow NARRATIVE.md. Valid drafts autosave to separate browser records under pips-studio-v1:. Export JSON to keep a portable copy. Import adds a validated copy. Invalid edits are not saved and disable play and export until fixed.
+
+- Samtal is an ordered set of 1–12 visits, each with a resident, expression and 1–5 cards. Pip becomes the player's name.
+- Uppdrag adds one collection objective between visits. Choose its position, item and amount (up to four shells or five other finds), write guidance and one line per resident containing {kvar} once. The phrase includes the noun. At 3/5 apples this becomes “2 äpplen”. The next speaker takes the items. The last visit can award coins once. Check any names, items and amounts in authored sentences after changing settings.
+- Händelse uses the mayor's seasonal invitation and one friend's later memory. The five stages preview the invitation, reminder, early pickup, finish and memory. In practice, the mayor looks at the find and returns it. The preview can simulate tomorrow without sleeping.
+
+Provspela på ön opens a snapshot in a new tab using practice=1 and quest=draft. The URL fragment contains the whole story. Treat the link like an exported file. Reopen after edits. Practice does not write the game journal. Publishing to the main story remains a separate reviewed code change. To replay a browser test draft run tests/story-editor.js first, then tests/quest-picnic.js --draft and tests/gathering.js --draft.
