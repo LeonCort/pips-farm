@@ -34,3 +34,11 @@ footer{padding:16px 0}#status{color:#205a4b}
 #steps{gap:8px}
 
 #fields>button{margin:0 8px 8px 0}
+#checks{background:#dceae0;border-radius:16px;margin:-8px 0 16px}
+#checks.blocked{background:#ffe5d4;color:#79351f}
+#checks summary{cursor:pointer;padding:13px 18px;font-weight:700}
+#notes{max-height:36vh;overflow:auto;padding:0 16px}
+#notes h3{margin:6px 0}
+#notes button{display:block;white-space:normal;width:100%;text-align:left;margin:6px 0;background:#fffdf6;overflow-wrap:anywhere}
+#notes button:hover,#notes button:focus-visible{background:#fff1c8}
+#notes>:last-child{margin-bottom:16px}
