@@ -153,8 +153,8 @@ function terrainGrass(scene,meadow,layer,col) {
   for(let i=0;i<layer.length;i++){
     if(layer[i]!==0 || col.getY(i)-col.getX(i)<.07) continue;
     const x=f.x0+i%stride*f.step,z=f.z0+Math.floor(i/stride)*f.step;
-    if(meadow.world?.yard?.study?.ridge?.deckClear(x,z)||meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
-    if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || meadow.wall(x,z) ||
+    if(meadow.world?.yard?.study?.bare(x,z) || meadow.world?.retreat?.bare(x,z) || meadow.world?.yard?.previous && meadow.world.yard.bare(x,z)) continue;
+    if(meadow.edge(x,z)>-2 || meadow.distance(x,z)<.69 || (meadow.terrainWall||meadow.wall)(x,z) ||
        meadow.headwater(x,z) || !f.walkable(x,z,.72)) continue;
     if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
     if(meadow.world?.brook?.mill && meadow.world.brook.inside(x,z,-.48)) continue;
@@ -660,10 +660,10 @@ function terrainScene(meadow) {
       const far=meadow.world && i%3;
       const x=far?hash(i,11)*2*meadow.world.span+meadow.world.lo:hash(i,11)*36-18,z=far?hash(i,13)*2*meadow.world.span+meadow.world.lo:hash(i,13)*32-16;
       if(meadow.world && meadow.world.village && meadow.world.village.inside(x,z)) continue;
-      if(fieldPlan?.ridge?.deckClear(x,z)||fieldPlan?.bare(x,z))continue;
+      if(fieldPlan?.bare(x,z))continue;
       if(meadow.world && (!f.walkable(x,z,.85) || meadow.world.shore(x,z)>.18 || meadow.world.bank(x,z)<.27)) continue;
       if(valley && (valley.cave.ramp(x,z) || valley.radius(x,z)<1.08 || (z< -4.42 && valley.cave.edge(x,z)<1.37))) continue;
-      if((comparison || meadow.reach || meadow.terraces) && meadow.wall(x,z)) continue;
+      if((comparison || meadow.reach || meadow.terraces) && (meadow.terrainWall||meadow.wall)(x,z)) continue;
       if(meadow.discovery && meadow.headwater(x,z)) continue;
       if(meadow.terraces && !meadow.world && (z>9.2 || (z<5.4 && f.at(x,z)<1.96))) continue;
       if(stream && stream.bank(x,z)<.15) continue;

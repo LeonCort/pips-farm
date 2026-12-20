@@ -162,9 +162,9 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 For First Morning, use `&heights=previous` on the landing route with `days=1` to compare
 the original coast, flat north bank, river and pickups. Add `&practice=1&moves=1` to start
-at the western fishing spot without touching a save. Walk east to the timber bridge,
-cross and follow the two ladders. The landing days coverage test checks the return
-trip and closes each crossing in turn to detect shortcuts.
+at the western fishing spot without touching a save. The river closes the starting area.
+The falls and ladder terraces remain visible from the fishing bank. Landing days
+coverage checks both river mouths and access to the starting objectives.
 
 On that route, `&festival=previous` restores the previous square, trees, ground,
 tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,

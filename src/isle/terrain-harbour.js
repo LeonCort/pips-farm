@@ -170,7 +170,9 @@ function harbourTerrain(world){
     const land=ridge?.12+.45*(1-smooth(-4.73,-4.32,e))+ridge.height(x,z):.08+.49*(1-smooth(-5.3,-3.3,e));
     return -1.32+(land+1.32)*(1-smooth(-1.5,.1,e))*smooth(-.94,.52,d);
   });
-  const wall=(x,z)=>ridge?.span(x,z)?false:ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  const terrainWall=(x,z)=>ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
+  // Keep the slopes dressed across the river even while travel is closed.
+  const wall=ridge?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
   const travel=(v,x,z)=>wall(x,z)?NaN:ridge?ridge.floor(x,z,field.at):field.at(x,z);
   const gold=new T.Color(ridge?'#ffe5ac':'#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){
@@ -311,10 +313,9 @@ function harbourTerrain(world){
   }
   const points=(plan.landing?[plan.spawn,plan.host,...plan.sites]:plan.lane).map(([x,z])=>new T.Vector3(x,field.at(x,z),z));
   const anchors=(plan.landing?[plan.spawn,...plan.sites,[-8,10],[8,10],[-8,2],[8,2]]:plan.paths.flat()).map(([x,z])=>[x,z,field.at(x,z)]);
-  if(ridge)for(const [x,z] of ridge.anchors)anchors.push([x,z,travel(null,x,z)]);
   if(plan.landing)world.yard.wild=landingGrass(plan);
   const no=()=>false;
   return {world,terraces:true,discovery:true,hybrid:true,headwater:no,bank,field,points,edge,distance:path,
-    paint,wall,travel,below:no,passage:no,onDeck:ridge?.span||no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
+    paint,wall,terrainWall,travel,below:no,passage:no,onDeck:no,deckY:()=>.64,anchors,locked:[],deck:{visible:false},dress,
     install(){},tick:ridge?.tick||no,sea,water:sea};
 }

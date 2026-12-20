@@ -34,6 +34,16 @@ function landingIsland(lineup=false,days=false){
     plan.ridge=morningHeadwaters(plan);
   plan.festival=!!plan.ridge&&morningFestival();
   if(plan.ridge){
+    // A westward ray crosses the river an odd number of times on the
+    // starting side. Use the same bends for movement and old save positions.
+    plan.startBank=(x,z)=>{
+      let inside=false;
+      for(let i=1;i<river.length;i++){
+        const [a,b]=river[i-1],[u,v]=river[i];
+        if((b>z)!==(v>z)&&a+(z-b)*(u-a)/(v-b)<x)inside=!inside;
+      }
+      return inside;
+    };
     // Wading shelf, then the original swimming threshold beyond the breakers.
     const deep=tide.depth;
     tide.depth=d=>.26+.26*smooth(0,.84,d)+(deep(d)-.52)*smooth(tide.shallows-.42,tide.shallows,d);
@@ -65,7 +75,7 @@ function landingGrass(plan){
   const pixel=(x,z)=>4*(Math.floor((z+48)*4)*n+Math.floor((x+48)*4));
   for(let j=76;j<308;j++)for(let i=36;i<348;i++){
     const x=(i+.5)/4-48,z=(j+.5)/4-48;
-    if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -2||z< -10&&Math.abs(x)<1.25))continue;
+    if(plan.ridge&&(plan.ridge.blocked(x,z)||Math.abs(x+5)<1.4&&z< -10||z< -10&&Math.abs(x)<1.25))continue;
     if(plan.edge(x,z)>-4.9||plan.bank(x,z)<.85||plan.bare(x,z))continue;
     const wave=Math.sin(x*.52+z*.27)+Math.cos(z*.73-x*.23);
     // A soft track through the meadow. Leave the red gameplay mask intact.
