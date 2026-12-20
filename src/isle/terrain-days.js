@@ -222,7 +222,9 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   wallet.lesson??=1;
   const hints={owns:k=>owned.has(k)},book=islandChapters(hints),jobs=new Map();
   if(sample)book[1]=sample.steps;
-  islandQuestBook(book);
+  const sides=sample&&!sample.sidePreview?[]:islandSideQuests;
+  if(sample?.sidePreview)wallet.lesson=4;
+  islandQuestBook(book,sides);
   const state={v:2,receipts:[],step:0,first:null,lead:'west',seen:{},today:{},hearth:{wood:0,stone:0},offers:[],pin:null,last:[],turn:0,used:{},chats:{}};
   const other=k=>k==='west'?'east':'west';
   const done=offer=>!offer||offer.done;
@@ -234,11 +236,38 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     }
     return jobs.get(key);
   }
+  // The saved key stays on collection until the actual handoff. Spending
+  // or finding items changes the visible step, never a permanent receipt.
+  const sideSteps=new Map(),sideItems=new Map();
+  for(const q of sides){
+    const items=new Set();
+    sideItems.set(q.id,items);
+    q.steps.forEach((s,i)=>{
+      sideSteps.set(s.key,{q,i,invite:i===0?{...s,sideInvite:true}:null});
+      if(s.id==='work')items.add(s.kind);
+    });
+  }
+  function sideStage(){
+    if(!state.side)return;
+    const {q,i}=sideSteps.get(state.side.key),s=q.steps[i];
+    return s.id==='work'&&objectives.have(s)>=s.count?q.steps[i+1]:s;
+  }
+  function reserve(kind){
+    const job=sideStage();
+    return job?.take?.[kind]??(job?.kind===kind?job.count:0);
+  }
+  function invitation(actor){
+    if(wallet.lesson<4||state.side||!done(state.offers[state.pin]))return;
+    const q=sides.find(q=>q.steps[0].actor===actor&&events.matches(q.steps[0].when)&&!state.receipts.includes(q.done)&&
+      !state.offers.some(o=>!done(o)&&!o.slot&&sideItems.get(q.id).has(o.kind)));
+    return q&&sideSteps.get(q.steps[0].key).invite;
+  }
   function stage(){
     const {step,first,lead,offers,pin}=state;
     if(wallet.lesson>=4){
+      if(state.side&&done(offers[pin]))return sideStage();
       if(!done(offers[pin]))return favour(offers[pin]);
-      return offers.every(done)?book.rest:book.free;
+      return !sample?.sidePreview&&offers.every(done)?book.rest:book.free;
     }
     const row=book[wallet.lesson][step];
     if(!row)return sample?book.free:book.rest;
@@ -254,7 +283,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   }
   const objectives=islandStory(state,bag,hints);
   const fairs=sample?.fairs||islandGatherings;
-  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...(sample?.fairs?islandGatheringRules(fairs):islandGatheringEvents)]);
+  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...sides.flatMap(q=>q.rules.map(r=>({...r,quest:q.id}))),...(sample?.fairs?islandGatheringRules(fairs):islandGatheringEvents)]);
   function gathering(actor,season){
     if(actor!=='host'||(sample?!sample.gatherings:wallet.lesson<4))return;
     const g=fairs.find(row=>state.gathering?row.id===state.gathering:row.season===season);
@@ -277,6 +306,13 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     events.emit('complete:gathering.'+live.gathering);
     delete state.remindedDay;
     delete state.gathering;
+  }
+  function accept(job){
+    if(!job?.sideInvite||invitation(job.actor)!==job)return false;
+    const {q}=sideSteps.get(job.key);
+    state.side={id:q.id,key:q.steps[1].key};
+    events.emit('complete:'+job.key);
+    return true;
   }
   function canFinish(job){
     if(job!==stage()||!events.matches(job.when))return false;
@@ -304,6 +340,15 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
   }
   function advance(job=stage()){
+    if(state.side&&job===sideStage()){
+      if(job.id!=='speak'||!canFinish(job))return false;
+      const {q,i}=sideSteps.get(job.key);
+      for(const k in job.take)bag[k]-=job.take[k];
+      events.emit('complete:'+job.key);
+      if(q.steps[i+1])state.side.key=q.steps[i+1].key;
+      else delete state.side;
+      return true;
+    }
     const row=current();
     if(!row||!canFinish(job)||(job.id==='work'&&!ready()))return false;
     if(meeting())state.first=state.lead;
@@ -331,7 +376,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     state.pin=0;
   }
   function roll(slot,actor,avoid){
-    const able=islandFavours[slot].filter(f=>(f.needs||[]).every(k=>owned.has(k))&&(!actor||f.actors.includes(actor)));
+    const able=islandFavours[slot].filter(f=>(slot||!sideItems.get(state.side?.id)?.has(f.kind))&&(f.needs||[]).every(k=>owned.has(k))&&(!actor||f.actors.includes(actor)));
     const fresh=able.filter(f=>!avoid.includes(f.kind)&&!state.last.includes(f.kind));
     const list=fresh.length?fresh:able.filter(f=>!avoid.includes(f.kind));
     if(!list.length)return null;
@@ -345,7 +390,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   function dawn(){
     state.today={};
     // Practice deliveries lack the tools needed to roll a second daily offer.
-    if(sample?.draft||sample?.delivery)return;
+    if(sample?.draft||sample?.delivery||sample?.sidePreview)return;
     if(wallet.lesson<4){
       if(state.step>=book[wallet.lesson].length){wallet.lesson++;state.step=0;state.seen={};}
       return;
@@ -360,7 +405,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       const friend=next[1-slot];
       next[slot]=roll(slot,friend?other(friend.actor):null,friend?[friend.kind]:[]);
     }
-    state.offers=next;state.pin=keep?keep.slot:0;
+    state.offers=next;state.pin=keep?keep.slot:state.side?null:0;
   }
   function swap(slot){
     const old=state.offers[slot];
@@ -376,7 +421,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     o.done=true;
     if(state.offers[state.pin]===o){
       const left=state.offers.findIndex(q=>!q.done);
-      state.pin=left<0?null:left;
+      state.pin=state.side||left<0?null:left;
     }
     return o.pay;
   }
@@ -399,16 +444,26 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     }
     delete rest.key;
     if(!Array.isArray(rest.receipts))rest.receipts=[];
+    delete state.side;
+    delete state.earnedDay;
+    delete state.recalled;
+    const entry=sideSteps.get(rest.side?.key);
+    if(wallet.lesson<4||!entry||!entry.i||entry.q.id!==rest.side.id||rest.receipts.includes(entry.q.done))delete rest.side;
+    else if(entry.q.steps[entry.i].when&&!rest.receipts.includes(entry.q.steps[entry.i].when.fact))delete rest.side;
+    else if(entry.q.steps[entry.i-1].id==='work')rest.side.key=entry.q.steps[entry.i-1].key;
     delete state.remindedDay;
     delete state.gathering;
     if(!islandGatherings.some(g=>g.id===rest.gathering&&!rest.receipts.includes(g.id)))delete rest.gathering;
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
   // The next comment from a resident, in the mood of the current chapter.
-  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context,sample?.voices);
+  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,{...context,encore:!!sample},sample?.voices);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
-  return {state,hints,load,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
-    pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
+  return {state,hints,load,invitation,accept,reserve,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
+    pin(slot){
+      if(done(state.offers[slot]))return;
+      state.pin=state.pin===slot?null:slot;
+    },
     meeting,
     offerFor:actor=>{
       const mine=state.offers.filter(o=>!o.done&&o.actor===actor);

@@ -515,7 +515,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
-    if(job.replies||job.kind==='apple')return islandDraftScene(tale,job);
+    if(job.replies||job.target&&job.source==='inventory'||job.kind==='apple')return islandDraftScene(tale,job);
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -636,6 +636,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function complete(job,inside=true){
     if(job.gathering){tale.settle(job,season);return;}
+    if(tale?.accept(job)){brief();return;}
     if(tale){
       if(!tale.canFinish(job))return;
     }else{
@@ -651,8 +652,9 @@ function morningGame(scene,m,blocks,control,bar){
       }
       equip(job.reward);
     }
+    const coins=wallet.coins;
     advance();brookSound('chirp');
-    if(job.pay&&!inside)busy=morningReceipt('coin');
+    if((job.pay||wallet.coins>coins)&&!inside)busy=morningReceipt('coin');
   }
   // Set the scene for the current step. A friend who just worked beside Pip
   // stays on the spot for the handover instead of running off.
@@ -1090,7 +1092,7 @@ function morningGame(scene,m,blocks,control,bar){
     tentSlot.setAttribute('aria-keyshortcuts','T');
   }
   const errands=days?islandErrands({scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
-  const market=days?islandMarket({wares:errands.wares,basketMode,earn,reserve:k=>Math.max(stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
+  const market=days?islandMarket({wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){

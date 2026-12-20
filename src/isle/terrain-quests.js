@@ -16,10 +16,10 @@ function islandQuestCondition(when){
     throw Error('Invalid quest condition '+key);
   }
 }
-function islandQuestBook(book){
+function islandQuestBook(book,sides=[]){
   const ids=new Set();
-  for(const lesson of [1,2,3]){
-    for(const job of book[lesson]){
+  for(const steps of [book[1],book[2],book[3],...sides.map(q=>q.steps)]){
+    for(const job of steps){
       if(!job.key||ids.has(job.key))throw Error('Missing or duplicate quest step '+job.key);
       ids.add(job.key);
       islandQuestCondition(job.when);
@@ -29,6 +29,22 @@ function islandQuestBook(book){
       if(job.id==='speak'&&!['host','west','east'].includes(job.actor))throw Error('Unknown speaker '+job.key);
       if(job.take&&Object.values(job.take).some(n=>!Number.isSafeInteger(n)||n<1))throw Error('Invalid cost '+job.key);
       if(job.pay!==undefined&&(!Number.isSafeInteger(job.pay)||job.pay<1))throw Error('Invalid reward '+job.key);
+    }
+  }
+  const names=new Set();
+  for(const q of sides){
+    const steps=q.steps,last=steps.at(-1);
+    if(!q.id||names.has(q.id)||steps.length<2||steps[0].id!=='speak'||last.id!=='speak'||
+      !q.rules.some(r=>r.id===q.done&&r.on==='complete:'+last.key&&!r.when))
+      throw Error('Invalid side quest '+q.id);
+    names.add(q.id);
+    for(const [i,s] of steps.entries()){
+      const hand=steps[i+1];
+      if(s.pay||!['speak','work'].includes(s.id)||s.take&&steps[i-1]?.id!=='work'||
+        s.id==='speak'&&(!s.lines?.length||s.when&&(!s.when.fact||Object.keys(s.when).length!==1))||
+        s.id==='work'&&
+        (s.when||!['apple','shell','wood','stone'].includes(s.kind)||s.source!=='inventory'||hand?.id!=='speak'||hand.take?.[s.kind]!==s.count||Object.keys(hand.take).length!==1||hand.actor!==s.target))
+        throw Error('Invalid side step '+s.key);
     }
   }
   return book;
@@ -60,6 +76,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
     const list=listeners.get(name);
     if(!list)return;
     for(const rule of list){
+      if(rule.quest&&state.side?.id!==rule.quest)continue;
       if(state.receipts.includes(rule.id)||!matches(rule.when))continue;
       state.receipts.push(rule.id);
       (state.earnedDay??={})[rule.id]=wallet.day||1;
@@ -84,20 +101,23 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 const islandQuestSamples={
   branches:{steps:[],rules:[],delivery:{kind:'wood',actor:'west',have:1}},
   gathering:{steps:[],rules:[],gatherings:true},
-  picnic:{
+  side:{steps:[],rules:[],sidePreview:true},
+  picnic:{id:'picnic',done:'picnicPaid',
     steps:[
-      {key:'picnic.invite',id:'speak',actor:'host',lines:islandOldVoices?['Vi ska ha picknick! Rut bakar en paj.','Skaka ett äppelträd och ta med två äpplen till Rut.']:['Jag har räknat oss alla. Fyra på picknick! Rut vill baka en paj.','Skaka ett äppelträd! Ge två äpplen till Rut i väster.'],scene:['2 apple','>','west'],tip:'Prata med borgmästaren på torget.'},
+      {key:'picnic.invite',id:'speak',actor:'host',lines:islandOldVoices?['Vi ska ha picknick! Rut bakar en paj.','Skaka ett äppelträd och ta med två äpplen till Rut.']:['Jag har räknat oss alla. Fyra på picknick! Rut vill baka en paj.','Skaka ett äppelträd! Ge två äpplen till Rut.'],scene:['2 apple','>','west'],tip:'Prata med borgmästaren på torget.'},
       {key:'picnic.pick',id:'work',source:'inventory',kind:'apple',count:2,target:'west',beat:'picnic',tip:'Skaka ett äppelträd och plocka två äpplen.'},
-      {key:'picnic.bake',id:'speak',actor:'west',take:{apple:2},lines:islandOldVoices?['Tack för äpplena! Nu kan jag baka.','Säg till Tage att pajen är klar!']:['Två äpplen. Om jag skär dem i tunna skivor får alla smaka.','Tack, Pip! Hälsa Tage i öster att jag bakar paj.'],scene:['apple','>','east'],tip:'Ge Rut två äpplen i väster.'},
-      {key:'picnic.sing',id:'speak',actor:'east',when:{fact:'pieReady'},lines:islandOldVoices?['Kvack! Jag har skrivit en sång om paj.','Här får du sex mynt! Tack för hjälpen!']:['Då sjunger jag medan vi väntar. En bit åt dig, en bit åt mig …','Den sista versen är din, Pip. Tack! Här får du sex mynt.'],scene:['6 coin'],tip:'Berätta för Tage i öster att Rut bakar paj.'}
+      {key:'picnic.bake',id:'speak',actor:'west',take:{apple:2},lines:islandOldVoices?['Tack för äpplena! Nu kan jag baka.','Säg till Tage att pajen är klar!']:['Två äpplen. Om jag skär dem i tunna skivor får alla smaka.','Tack, Pip! Hälsa Tage att jag bakar paj.'],scene:['apple','>','east'],tip:'Ge Rut två äpplen.'},
+      {key:'picnic.sing',id:'speak',actor:'east',when:{fact:'pieReady'},lines:islandOldVoices?['Kvack! Jag har skrivit en sång om paj.','Här får du sex mynt! Tack för hjälpen!']:['Då sjunger jag medan vi väntar. En bit åt dig, en bit åt mig …','Den sista versen är din, Pip. Tack! Här får du sex mynt.'],scene:['6 coin'],tip:'Berätta för Tage att Rut bakar paj.'}
     ],
     rules:[
       {id:'basketFull',on:'action:apple',when:{items:{apple:2}}},
       {id:'pieReady',on:'complete:picnic.bake'},
-      {id:'picnicPaid',on:'complete:picnic.sing',when:{fact:'pieReady'},coins:6}
+      {id:'picnicPaid',on:'complete:picnic.sing',coins:6}
     ]
   }
 };
+// Practice, simulator, authoring template and saved game share the same rows.
+const islandSideQuests=[islandQuestSamples.picnic];
 const islandChapterRules=[
   {id:'supper',on:'complete:feast',unlock:'supper'},
   {id:'cleared',on:'complete:breakRock',unlock:'cleared'}
