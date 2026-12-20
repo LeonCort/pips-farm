@@ -98,7 +98,7 @@ const islandDeliveryLines={
     intro:{west:'Jag läser samma rad om och om igen. Tältet fladdrar så!',east:'Mitt tält dansar fortfarande i vinden!'},
     giver:{
       start:{west:'Leta efter {kvar} på marken. Gärna platta!',east:'Hitta {kvar} på marken så får tältet vila.'},
-      last:{west:'Den passar i ena hörnet. Leta efter {kvar} till på marken.',east:'Ena hörnet står still! Hittar du {kvar} till på marken?'},
+      last:{west:'Den passar i ena hörnet. Leta efter {kvar} till på marken.',east:'Den kan hålla ena hörnet! Hittar du {kvar} till på marken?'},
       ready:{west:'Snart kan jag läsa i lugn och ro. Får jag stenarna?',east:'Nu får jag dansa i stället för tältet! Får jag stenarna?'}
     },
     friend:{
@@ -171,7 +171,7 @@ function islandWishIntro(offer){
 function islandWishReply(actor,offer,p,next){
   const own=actor===offer.actor,name=islandVoices[offer.actor].name;
   if(!p.left)return own?islandWishLines[p.kind][1]:
-    (actor==='host'?'Då är vi klara! ':actor==='west'?'Jag är också nyfiken! ':'Hurra! ')+(offer.slot?'Visa '+name+' vad du har gjort!':'Ge dem till '+name+'!');
+    (actor==='host'?'Då är vi klara! ':actor==='west'?'Jag är också nyfiken! ':'Hurra! ')+(offer.slot?'Visa '+name+' vad du har gjort!':'Ge '+({apple:'äpplena',shell:'snäckorna'})[p.kind]+' till '+name+'!');
   if(islandStoryNouns[p.kind]){
     const amount=islandStoryAmount(p)+(p.have?' till':'');
     const verb={apple:'Plocka',shell:'Hämta',bug:'Fånga'}[p.kind];

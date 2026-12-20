@@ -46,3 +46,11 @@ Let one gesture support the line. Leave hands and faces readable, keep the last 
 Run only when changing narrative content, character voice, dialogue selection or delivery, or the conversational parts of a quest. A new counter, reward calculation, unrelated animation, layout change or typo fix alone does not trigger it. This is a focused part of the applicable review, never a separate gate for unrelated changes.
 
 Read the changed lines aloud. Hide speaker names and identify the voices. Check whether each speaker can also surprise us. Try the first visit, repeat, partial progress, handoff and return after saving. Check that memories are true, help remains available, and gestures, pictures and labels agree with the words. Review on phone and tablet when presentation changes. Record concrete findings and untested states. See STORY-SYSTEM.md for implementation.
+
+### Reviewing changes to First Morning
+
+Run `node tools/narrative-review.js` from the checkout after fetching main. It compares the working tree with the branch point against origin/main. Use `--base <ref>` for another target. The pull request workflow runs this comparison for changes to the four story modules or the comparison itself. Open the Actions summary to see changed exchanges with their speakers and cues. A minus marks the old exchange and a plus marks the new one.
+
+This comparison screens for changes. The Narrative Pass above still applies only to actual narrative work. Skip it for unchanged conversations or a typo alone. For changed scenes give both reviewers the same output. Read each exchange in order. Is it true at this stage? Does the child know what to do and for whom? Does the reply sound like this friend? Record the scene key, the line and any suggested rewrite. Wording changes alone do not fail the comparison.
+
+The sample covers chapter visits, daily wishes, picnic steps, seasonal gatherings and memories with simulated world facts. It cannot see every combination or judge tone. Check changes to letters, runtime hints, proximity, layout and gestures in play even if the comparison is silent. Review new characters and chapters in full and add their scenarios to the rehearsal.
