@@ -2,6 +2,14 @@
 
 Read this first. The longer tour of the code and the design history is in [docs/HANDOVER.md](docs/HANDOVER.md).
 
+## Environment rule for every change
+
+Before planning and again at review, use [the Pips environment guide](docs/ENVIRONMENT.md).
+Name what a child can notice, understand and do from the play camera. Keep routes calm,
+make actions distinctive and leave space for the child to change the world. Spend detail
+where it helps recognition, emotion or discovery. Apply this across games, including
+changes to interaction rules. If the change has no player-facing effect, say so in review.
+
 ## What this repo is
 
 Three cozy 3D browser games for children on touch screens (iPad first, phones too), built on one shared
@@ -168,9 +176,9 @@ Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unl
 
 For First Morning, use `&heights=previous` on the landing route with `days=1` to compare
 the original coast, flat north bank, river and pickups. Add `&practice=1&moves=1` to start
-at the western fishing spot without touching a save. Walk east to the timber bridge,
-cross and follow the two ladders. The landing days coverage test checks the return
-trip and closes each crossing in turn to detect shortcuts.
+at the western fishing spot without touching a save. The river closes the starting area.
+The falls and ladder terraces remain visible from the fishing bank. Landing days
+coverage checks both river mouths and access to the starting objectives.
 
 On that route, `&festival=previous` restores the previous square, trees, ground,
 tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,

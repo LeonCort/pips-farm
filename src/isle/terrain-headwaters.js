@@ -1,7 +1,7 @@
 // Leon, Dec 19. Two level meadows upstream of the original fishing bank.
 // The same rounded outlines drive the coloured cut, foot stops and ladders.
 function morningHeadwaters(plan){
-  const rise=terrainLevelY(2),base=.57,bridge=-5,clock={value:0};
+  const rise=terrainLevelY(2),base=.57,clock={value:0};
   const shelves=[[-2,-17.95,22,5.15],[-1,-19.8,14,2.2]];
   const falls=[-10,4],ladders=[-5,0];
   function rim(x,z,i){
@@ -16,8 +16,6 @@ function morningHeadwaters(plan){
     if(z> -8)return 0;
     return rise*(2-smooth(-.32,.32,rim(x,z,0))-smooth(-.32,.32,rim(x,z,1)))-(.43+.55*smooth(-11.8,-9,z))*(1-smooth(-.18,.24,brook(x,z)));
   }
-  const deckClear=(x,z)=>Math.abs(x-bridge)<1.22&&z>-9.84&&z< -2.35;
-  const span=(x,z)=>Math.abs(x-bridge)<.86&&z>=-9.4&&z<=-2.8;
   // The boots follow the ladder in front of the earth cut. Keep the
   // approach clear on both sides so a sideways step cannot leave midair.
   function rung(x,z){
@@ -26,7 +24,6 @@ function morningHeadwaters(plan){
     return Math.abs(x-ladders[i])<=.44&&d>=-.34&&d<=.91?i:-1;
   }
   function floor(x,z,at){
-    if(span(x,z))return .64;
     const i=rung(x,z);
     if(i<0)return at(x,z);
     const d=z-shelves[i][1]-shelves[i][3];
@@ -78,15 +75,6 @@ function morningHeadwaters(plan){
       }
       for(let j=0;j<6;j++)piece(box(1,.105,.15).translate(x,y+.15+j*.25,z+.51-j*.11),'#ffd184','wood');
     }
-    for(let j=0;j<17;j++){
-      const z=-9.3+j*.4;
-      piece(box(1.94,.135,.385).translate(bridge,base,z),j%3?'#d18b4d':'#e9ad63','wood');
-      if(j%4===0)for(const s of [-1,1]){
-        piece(cyl(.09,.12,.87,8).translate(bridge+s*.94,base+.08,z),'#854629','wood');
-        piece(cyl(.11,.11,.11,8).translate(bridge+s*.94,base+.43,z),'#ffce77','rope');
-      }
-    }
-    for(const s of [-1,1])piece(box(.095,.095,6.65).translate(bridge+s*.94,base+.34,-6.1),'#aa602f','wood');
     // One indexed water skin. Bake bank depth and flow coordinates once.
     const xyz=[],uv=[],rgb=[],idx=[],color=new T.Color();
     function strip(rows,cols,point){
@@ -193,6 +181,6 @@ function morningHeadwaters(plan){
     }
     const water=new T.Mesh(geo,mat);water.receiveShadow=true;scene.add(water);
   }
-  return {height,floor,pose,deckClear,span,blocked,paint,dress,brook,anchors:[[-5,-2.7],[-5,-9.6],[-5,-11.8],[-5,-13.6],[0,-16.6],[0,-18.4]],
+  return {height,floor,pose,blocked,paint,dress,brook,
     tick(p,q,t){clock.value=reduced?0:t;}};
 }
