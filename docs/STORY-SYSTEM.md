@@ -74,3 +74,9 @@ Only the open editor draft runs these checks. A disposable islandTale rehearses 
 In Samla fynd keep a default line for each resident. Open Inget hittat än, En bit på väg or Ett kvar and fill only the voices you want to change. Focus a reachable variation to preview it. Use {kvar} once per line. Blank fields inherit the resident’s default. Leave room for smaller goals. A single item goes straight from start to handoff, and two items skip partial. Unreachable lines survive goal changes.
 
 The optional phases object maps start, partial and last to resident keys. The live bag determines which reply plays. The editor exports version 2 when variations exist so older editors reject the file safely. Removing all variations restores version 1. Run node tests/story-phases.js with the other editor checks.
+
+### Phase 8A · Daily deliveries
+
+Use an existing ground delivery with a noun pair and location hint. Add its kind to islandDeliveryLines in terrain-story.js. Give each requester an intro for repeat visits, then write giver and friend lines by reachable phase and speaker. Use {vem} for the recipient and {kvar} for the live remaining amount. Friends automatically add the location while collecting. Keep the final giver line a question. Only outdoor confirmation spends items. A resident with a separate active request or seasonal invitation keeps that priority.
+
+For a quick comparison use practice=1&quest=branches on the First Morning landing route with days=1. Rut needs three branches and Pip has one. Talk to all three residents, then gather two more and return to Rut. For the saved route generate build/morning.json using the AGENTS.md fixture command and run node tests/favour-voices.js after a local build.

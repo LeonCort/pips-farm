@@ -293,7 +293,8 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(offer){
       const f=islandFavours[offer.slot].find(f=>f.kind===offer.kind);
       if(!f.where||!islandStoryNouns[offer.kind])return;
-      return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
+      const p={...objectives.progress(offer),where:f.where};
+      return islandDeliveryReply(actor,offer,p)||islandStoryReply('favour',actor,p);
     }
     if(job.replies){
       const p=objectives.progress(job);
@@ -321,6 +322,14 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     return {slot,kind:f.kind,count:f.count,actor,pay:slot?8:4,done:false,
       progress:slot?Math.min(f.count,state.today[f.kind]||0):0};
   }
+  // Registered practice samples only. Use the normal delivery and claim path.
+  if(sample?.delivery){
+    const {kind,actor,have}=sample.delivery;
+    wallet.lesson=4;
+    bag[kind]=have;
+    state.offers=[offer(0,islandFavours[0].find(f=>f.kind===kind),actor)];
+    state.pin=0;
+  }
   function roll(slot,actor,avoid){
     const able=islandFavours[slot].filter(f=>(f.needs||[]).every(k=>owned.has(k))&&(!actor||f.actors.includes(actor)));
     const fresh=able.filter(f=>!avoid.includes(f.kind)&&!state.last.includes(f.kind));
@@ -335,7 +344,8 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   }
   function dawn(){
     state.today={};
-    if(sample?.draft)return;
+    // Practice deliveries lack the tools needed to roll a second daily offer.
+    if(sample?.draft||sample?.delivery)return;
     if(wallet.lesson<4){
       if(state.step>=book[wallet.lesson].length){wallet.lesson++;state.step=0;state.seen={};}
       return;
