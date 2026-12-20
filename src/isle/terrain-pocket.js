@@ -1,9 +1,12 @@
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
-function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
+const morningPocketPaper='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
+function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false,angling=false){
   const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed','net']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
   const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug','scrap']:[])];
-  const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
+  // Use the last spare pocket without shifting tool hotkeys or sale slots.
+  if(angling)keys.push('bait');
+  const names={bait:'Fiskbete',blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
     blade:'<path d="M17 33L42 6Q52 16 42 27L25 40Z" fill="#accdd0"/><path d="M26 35L41 23Q46 18 43 12" stroke="#f6fffe" stroke-width="4"/><path d="M6 45L17 32L25 40L12 52Z" fill="#ba6940"/><path d="M15 31L26 42" stroke="#ebac42" stroke-width="5"/>',
@@ -16,6 +19,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   };
   if(days){
     islandDayArt(art,names);
+    if(angling)art.bait=art.bread;
     names.scrap='Ogräs och skräp';
     art.scrap='<path fill="#8fc957" d="M27 29Q5 29 6 6Q25 6 27 29M27 29Q26 6 46 8Q46 25 27 29"/><path fill="#f78452" d="M31 12L49 17L43 36L25 31Z"/><path fill="#ffe5ae" d="M5 25H51L45 48H11Z"/><path stroke="#b87738" stroke-width="4" d="M17 33L19 42M28 33V42M39 33L37 42"/>';
   }
@@ -27,7 +31,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   shade.onclick=e=>{if(e.target===shade)close();};
   const panel=document.createElement('div');panel.className='pocketPanel';shade.appendChild(panel);
   panel.setAttribute('role','group');panel.setAttribute('aria-label','Ryggsäck');
-  panel.innerHTML='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
+  panel.innerHTML=morningPocketPaper;
   const grid=document.createElement('div');grid.className='pocketGrid';panel.appendChild(grid);
   const exit=button('Stäng ryggsäcken','✕','pocketClose',close);panel.appendChild(exit);
   let cursor=0,ring=[],dirty=true,width,height;
@@ -58,7 +62,8 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     slot.className='pocketCell';cells.push(slot);
     if(!k){if(fresh)slot.style.order=2;return null;}
     const item=button(names[k],'','pocketItem',()=>choose(k));slot.appendChild(item);
-    item.disabled=!tools.includes(k);
+    item.disabled=!tools.includes(k)&&k!=='bait';
+    if(k==='bait')item.dataset.item=k;
     item.onfocus=item.onpointerenter=()=>point(i);
     return item;
   });
@@ -88,8 +93,9 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     return true;
   }
   grid.tabIndex=-1;
-  function show(owned,active,bag,colour,needed,quick=false){
+  function show(owned,active,bag,colour,needed,quick=false,bait=0){
     ring=quick?tools.map((k,i)=>owned.has(k)?i:-1).filter(i=>i>=0):[];
+    if(quick&&angling&&bait)ring.push(keys.indexOf('bait'));
     if(ring.length<2)ring=[];
     shade.classList.toggle('wheel',!!ring.length);
     cells.forEach((cell,i)=>{
@@ -103,19 +109,20 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     icons.tent=tentIcon(colour);
     shade.hidden=false;
     keys.forEach((k,i)=>{
-      const item=slots[i],count=bag[k]||0;
+      const item=slots[i],count=k==='bait'?bait:bag[k]||0;
       item.hidden=!owned.has(k)&&!count;
       // Pack visible items to the left while retaining their permanent number bindings.
       if(fresh)cells[i].style.order=item.hidden?2:1;
       if(item.hidden)return;
-      item.dataset.number=i+1;
-      item.innerHTML=icons[k]+(fresh&&!item.disabled?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
+      // The guide is clickable, but only tools have number shortcuts.
+      if(tools.includes(k))item.dataset.number=i+1;
+      item.innerHTML=icons[k]+(fresh&&tools.includes(k)?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
       item.setAttribute('aria-label',names[k]+(count?' '+count:''));
       item.classList.toggle('pocketHint',k===needed);
       if(!item.disabled)item.setAttribute('aria-pressed',String(k===active));
     });
     const start=keys.indexOf(needed||active);
-    point(start>=0&&owned.has(keys[start])?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
+    point(start>=0&&(owned.has(keys[start])||keys[start]==='bait'&&bait)?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
     if(fresh)(slots[cursor]?.hidden?exit:slots[cursor]).focus?.({preventScroll:true});
   }
   // Reuse the backpack layout and artwork without moving keyboard focus
@@ -137,7 +144,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     });
     return {copy,items};
   }
-  return {tools,icons,names,slots,saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  return {tools,icons,names,slots,fishSlot:slots[keys.indexOf('fish')],saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.
