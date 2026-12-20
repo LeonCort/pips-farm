@@ -253,10 +253,11 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(meeting()&&book.meet[actor])state.lead=actor;
   }
   const objectives=islandStory(state,bag,hints);
-  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...islandGatheringEvents]);
+  const fairs=sample?.fairs||islandGatherings;
+  const events=islandQuestEvents(state,bag,owned,wallet,objectives.record,earn,[...(sample?sample.rules:islandChapterRules),...(sample?.fairs?islandGatheringRules(fairs):islandGatheringEvents)]);
   function gathering(actor,season){
     if(actor!=='host'||(sample?!sample.gatherings:wallet.lesson<4))return;
-    const g=islandGatherings.find(row=>state.gathering?row.id===state.gathering:row.season===season);
+    const g=fairs.find(row=>state.gathering?row.id===state.gathering:row.season===season);
     if(!g||state.receipts.includes(g.id))return;
     const ready=!!state.gathering&&bag[g.item]>0;
     // A second visit without the find still reaches normal guidance.
@@ -294,6 +295,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
       if(!f.where||!islandStoryNouns[offer.kind])return;
       return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
     }
+    if(job.replies)return job.replies[actor].replace('{kvar}',islandStoryAmount(objectives.progress(job)));
     if(job.beat)return islandStoryReply(job.beat,actor,objectives.progress(job));
   }
   function advance(job=stage()){
@@ -329,6 +331,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   }
   function dawn(){
     state.today={};
+    if(sample?.draft)return;
     if(wallet.lesson<4){
       if(state.step>=book[wallet.lesson].length){wallet.lesson++;state.step=0;state.seen={};}
       return;
@@ -388,7 +391,7 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     Object.assign(state,rest);Object.assign(state.hearth,hearth);
   }
   // The next comment from a resident, in the mood of the current chapter.
-  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context);
+  const visit=(actor,homeless,context)=>islandVisit(state,wallet,actor,homeless,context,sample?.voices);
   const chat=(actor,homeless)=>visit(actor,homeless).text;
   return {state,hints,load,gathering,settle,chat,visit,stage,choose,ready,advance,canFinish,event:events.action,save:()=>({...state,key:current()?.key||stage().id}),visiting:()=>current()?.id==='route',reply,progress:objectives.progress,have:objectives.have,missing:objectives.missing,dawn,swap,claim,offerReady,
     pin(slot){if(!done(state.offers[slot]))state.pin=state.pin===slot?null:slot;},
@@ -402,7 +405,13 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     get index(){return state.step;},get fresh(){return wallet.lesson===1&&state.step===0;}};
 }
 
+// The pocket and writing desk use the same illustrations for loose finds.
+const islandFindArt={
+    wood:'<path d="M7 43L44 20M22 33L17 17" stroke-width="8"/><path d="M7 43L44 20M22 33L17 17" stroke="#c5894a" stroke-width="4"/><path d="M29 25Q26 4 46 7Q44 23 29 25Z" fill="#87c955"/>',
+    stone:'<path d="M5 36L13 18L32 10L48 23L51 37L33 45L14 44Z" fill="#849aaa"/><path d="M13 18L32 10L45 22L24 28Z" fill="#cadbdb"/><path d="M24 28L33 45" fill="none"/>'
+};
 function islandDayArt(art,names){
+  Object.assign(art,islandFindArt);
   Object.assign(names,{rod:'Fiskespö',fish:'Fiskar',apple:'Äpplen',fossil:'Fossil',flower:'Blommor',tree:'Träd',rock:'Stenblock',seed:'Frö',shell:'Snäckor',coin:'Mynt',fire:'Brasa',dinner:'Middag',rest:'Sov',shake:'Skaka'});
   Object.assign(names,{canvas:'Samlingstält',net:'Håv',bug:'Fjärilar',grow:'Blomma',fill:'Fyll igen',door:'Gå in',mail:'Läs brev',bed:'Fältsäng'});
   Object.assign(names,{dig:'Gräv en grop',sow:'Så ett frö',light:'Lampa',pip:morningName,host:'Borgmästaren',west:'Rut',east:'Tage'});

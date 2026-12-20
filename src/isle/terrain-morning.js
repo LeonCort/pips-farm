@@ -123,7 +123,8 @@ function morningGame(scene,m,blocks,control,bar){
   const days=plan.days,wallet={day:1,coins:0};
   const landing=plan.landing,story=days?[]:landing?landingStory():morningStory(),bag={wood:0,stone:0},owned=new Set();
   const query=new URLSearchParams(location.search);
-  const sample=query.get('practice')==='1'&&Object.prototype.hasOwnProperty.call(islandQuestSamples,query.get('quest'))?islandQuestSamples[query.get('quest')]:null;
+  const sample=query.get('practice')==='1'&&query.get('quest')==='draft'?islandDraftFromLink(location.hash):
+    query.get('practice')==='1'&&Object.prototype.hasOwnProperty.call(islandQuestSamples,query.get('quest'))?islandQuestSamples[query.get('quest')]:null;
   const tale=days?islandTale(wallet,bag,owned,sample,earn):null;
   const trade=story.find(job=>job.id==='trade');
   let talk=null,index=0,accepted=false,camp=null,colour=0,busy=null,held=false,hits=0;
@@ -514,7 +515,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
-    if(job.kind==='apple')return [tale.have(job)+'/'+job.count+' apple','>',job.target||'fire'];
+    if(job.replies||job.kind==='apple')return islandDraftScene(tale,job);
     if(job.kind==='dinner')return ['apple','>','fire'];
     return [...(job.tool?[job.tool,'>']:[]),job.kind==='seed'?'tree':job.kind==='sow'?'dig':job.kind==='grow'?'flower':job.kind];
   }
@@ -690,6 +691,7 @@ function morningGame(scene,m,blocks,control,bar){
         return ['wood','stone'].includes(job.kind)?gather(k=>k===job.kind):errands.find(job.kind);
       }
       case 'work':
+        if(job.kind==='wood'||job.kind==='stone')return gather(k=>k===job.kind);
         if(job.kind==='shop')return office();
         if(job.kind==='fire'&&(missing('wood')>0||missing('stone')>0))return gather(missing);
         return errands.find(job.kind);

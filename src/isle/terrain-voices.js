@@ -27,8 +27,8 @@ const islandDirections={
   feast:{mode:'group',speakers:['west','east','west','west'],moods:['happy','proud','grateful','calm']}
 };
 const islandOldVoices=typeof location!=='undefined'&&new URLSearchParams(location.search).get('voices')==='previous';
-function islandVisit(state,wallet,actor,homeless,context={}){
-  const voice=islandVoices[actor],list=islandSmallTalk[actor][homeless?0:wallet.lesson];
+function islandVisit(state,wallet,actor,homeless,context={},voices=islandVoices){
+  const voice=voices[actor],list=islandSmallTalk[actor][homeless?0:wallet.lesson];
   const i=state.chats[actor]||0;
   if(islandOldVoices){state.chats[actor]=i+1;return {text:list[i%list.length]};}
   const day=wallet.day||1;

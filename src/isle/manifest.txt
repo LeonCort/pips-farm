@@ -170,6 +170,7 @@ terrain-studio.js
 terrain-story.js
 terrain-voices.js
 terrain-quests.js
+terrain-draft.js
 terrain-days.js
 terrain-outdoor.js
 terrain-errands.js

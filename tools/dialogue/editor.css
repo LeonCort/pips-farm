@@ -1,0 +1,36 @@
+a{color:#205a4b;font-weight:650}nav,#bar,.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#bar{background:#1f493f;color:white;padding:18px;border-radius:20px;margin:22px 0;align-items:end}
+#bar label{flex:1 1 190px}#bar button{color:#205a4b}
+.workspace{display:grid;grid-template-columns:22% 1fr 32%;gap:16px;align-items:start}
+.workspace>div,aside{min-width:0;background:#fffdf6;padding:20px;border-radius:20px}
+.workspace .watch{background:#dceae0;position:sticky;top:14px}
+#steps button,#add{width:100%;margin:4px 0;text-align:left;overflow-wrap:anywhere}
+#steps [aria-current=true],#play,#export{background:#205a4b;color:white}
+#fields label,aside label,#progress label{display:block;margin:10px 0}
+#fields p,.watch>p{font-size:14px;margin:10px 0}
+textarea{width:100%;display:block;min-height:84px;resize:vertical;font:16px/1.45 system-ui;color:#203e37;background:white;border:1px solid #becdc3;border-radius:10px;padding:10px;margin-top:4px}
+.row label{flex:1 1 100px}.row button{padding:7px 10px;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+#play{display:block;padding:13px;border-radius:14px;text-decoration:none;text-align:center;margin-top:15px}
+#play:not([href]){opacity:.45}
+#result p{font-size:17px;margin:9px 0;padding:13px}
+#result h3{display:flex;align-items:center;font-size:23px;gap:8px;margin-top:12px}
+#result svg{width:42px;height:42px}
+#result .error{background:#ffe0cc;color:#812d13}
+footer{padding:16px 0}#status{color:#205a4b}
+@media(max-width:980px){.workspace{grid-template-columns:1fr 1fr}aside{grid-column:1/-1}#steps{display:flex;overflow:auto}#steps button{width:auto;white-space:nowrap}#add{width:auto}nav{justify-content:start}}
+@media(max-width:680px){.workspace{display:block}.workspace>div,aside{margin-bottom:10px;padding:14px}#bar button,nav button{font-size:14px;padding:8px}#bar{padding:13px}#bar label{flex-basis:100%}.workspace .watch{position:static}}
+[hidden]{display:none!important}
+#result p{background:#fffef8;border-radius:4px 15px 15px 15px;overflow-wrap:anywhere}
+#previewJump,#editJump{display:none}
+#fields textarea:focus{border-color:#205a4b}
+@media(max-width:680px){
+ #previewJump,#editJump{display:block;width:100%;margin:8px 0}
+ #bar{display:grid;grid-template-columns:repeat(3,1fr)}
+ #bar label{grid-column:1/-1}
+ #bar button{padding-inline:3px}
+ #fields,.watch{scroll-margin:10px}
+}
+#steps{gap:8px}
+
+#fields>button{margin:0 8px 8px 0}
