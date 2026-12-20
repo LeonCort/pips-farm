@@ -1471,7 +1471,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220114724">
+<meta name="app-ver" content="20261220122926">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -31077,6 +31077,47 @@ function islandStoryPick(lines,actor,p){
   const line=phase?.[actor]??phase?.any??fallback?.[actor]??fallback?.any;
   return typeof line==='function'?line(p):line;
 }
+
+// Phase 8A. Only the person asking can accept a delivery. Everyone else
+// points Pip to that person. The live bag supplies the count, even after spending.
+const islandDeliveryLines={
+  wood:{
+    intro:{west:'Jag har sparat lite bark till brasan.',east:'Jag övar på att låta som en brasa. Sprak, sprak!'},
+    giver:{
+      start:{west:'Kan du hitta {kvar} på marken?',east:'Plocka {kvar} från marken. En, två, tre!'},
+      partial:{west:'Har du känt på barken? Hittar du {kvar} till på marken?',east:'Knak! Där har vi första tonen. Leta efter {kvar} till på marken.'},
+      last:{west:'Två grenar kan jag lägga i kors. Hittar du {kvar} till på marken?',east:'Knak, knak … Jag saknar {kvar} till. Titta på marken!'},
+      ready:{west:'Tre grenar! Får jag dem till min brasa?',east:'Nu kan det spraka! Vill du ge mig grenarna?'}
+    },
+    friend:{
+      start:{west:'Undrar vilken gren som brinner längst. {vem} behöver {kvar}.',east:'Hör du hur det knakar? {vem} behöver {kvar}.',host:'Vi ska ha en brasa! {vem} behöver {kvar}.'},
+      partial:{west:'Känn på barken. {vem} behöver {kvar} till.',east:'Knacka takten med grenen! {vem} behöver {kvar} till.',host:'Jag räknar in den första! {vem} behöver {kvar} till.'},
+      last:{west:'En kort eller en lång? {vem} behöver bara {kvar} till.',east:'Bara ett knak kvar! {vem} behöver {kvar} till.',host:'Jag har räknat två. {vem} behöver {kvar} till.'},
+      ready:{west:'Vilken tror du tar eld först? Ge grenarna till {vem}.',east:'Tre grenar i takt! Ge dem till {vem}.',host:'Alla tre är med! Gå till {vem} med grenarna.'}
+    }
+  },
+  stone:{
+    intro:{west:'Jag läser samma rad om och om igen. Tältet fladdrar så!',east:'Mitt tält dansar fortfarande i vinden!'},
+    giver:{
+      start:{west:'Leta efter {kvar} på marken. Gärna platta!',east:'Hitta {kvar} på marken så får tältet vila.'},
+      last:{west:'Den passar i ena hörnet. Leta efter {kvar} till på marken.',east:'Ena hörnet står still! Hittar du {kvar} till på marken?'},
+      ready:{west:'Snart kan jag läsa i lugn och ro. Får jag stenarna?',east:'Nu får jag dansa i stället för tältet! Får jag stenarna?'}
+    },
+    friend:{
+      start:{west:'Ser du hur tältduken buktar? {vem} behöver {kvar}.',east:'Tältduken klappar i takt! {vem} behöver {kvar}.',host:'Vi får hålla kvar tälten! {vem} behöver {kvar}.'},
+      last:{west:'Den första stenen ser tung ut. {vem} behöver {kvar} till.',east:'Flapp, flapp! {vem} behöver {kvar} till.',host:'Ett hörn kvar att rädda! {vem} behöver {kvar} till.'},
+      ready:{west:'Ge stenarna till {vem}. Undrar om tältet blir tyst nu.',east:'Två stenar, två trumslag! Ge stenarna till {vem}.',host:'Båda stenarna är med! Ta dem till {vem}.'}
+    }
+  }
+};
+function islandDeliveryReply(actor,offer,p){
+  if(islandOldVoices||offer.slot!==0)return;
+  const role=actor===offer.actor?'giver':'friend',lines=islandDeliveryLines[offer.kind]?.[role];
+  const line=lines&&islandStoryPick(lines,actor,p);
+  if(!line)return;
+  const text=line.replace('{vem}',islandVoices[offer.actor].name).replace('{kvar}',islandStoryAmount(p));
+  return role==='friend'&&p.left?text+' '+p.where:text;
+}
 // Leon's shared storybook voice. A resident's habits guide the performance,
 // while a specific moment can give any neighbour a different feeling.
 const islandVoices={
@@ -31172,13 +31213,22 @@ function islandConversation(tale,who,{wallet,season,offer,market,leadScene,favou
     const tool=islandFavourTools[offer.kind],reminder=tale.reply(who,offer);
     // Ready gifts travel toward the friend. A shown find gets an eye and
     // stays with Pip.
+    const voiced=!islandOldVoices&&!offer.slot&&islandDeliveryLines[offer.kind];
+    const intro=voiced&&have?voiced.intro[who]:tale.line(offer);
     return {actor:who,claim:offer,ready,pay:offer.pay,
-      lines:[tale.line(offer),ready?offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?':
-        (reminder||tale.how(offer))+' Kom sedan tillbaka till mig, så får du '+offer.pay+' mynt!'],
+      lines:[intro,ready?reminder||(offer.slot?'Du är ju redan klar! Vill du visa mig?':'Du har ju allt med dig! Vill du ge det till mig?'):
+        (reminder||tale.how(offer))+(voiced?' Du får ':' Kom sedan tillbaka till mig, så får du ')+offer.pay+' mynt!'],
       scene:offer.slot?[tool,have+'/'+offer.count+' '+offer.kind,'eye']:[ready?offer.count+' '+offer.kind:have+'/'+offer.count+' '+offer.kind,'>','hand']};
   }
   const invitation=tale.gathering(who,season);
   if(invitation)return invitation;
+  // Indoor visits have no claim buttons. Keep delivery outside.
+  if(job.id==='favour'&&job.giver===who&&!islandOldVoices&&islandDeliveryLines[job.kind]){
+    const wish=tale.state.offers[tale.state.pin];
+    return {actor:who,tipOnly:true,scene:favourScene(),lines:[
+      tale.have(wish)?islandDeliveryLines[job.kind].intro[who]:tale.line(wish),
+      tale.offerReady(wish)?'Vi ses utanför! Där kan du lämna dem till mig.':tale.reply(who)]};
+  }
   const reply=tale.reply(who);
   if(Array.isArray(reply))return {actor:who,lines:reply.slice(),scene:leadScene(),tipOnly:true};
   const visit=tale.visit(who,homeless,{rain,evening});
@@ -31280,6 +31330,7 @@ function islandQuestEvents(state,bag,owned,wallet,record,earn,rules){
 
 // A save-free playable example. Uses only existing actions, actors and art.
 const islandQuestSamples={
+  branches:{steps:[],rules:[],delivery:{kind:'wood',actor:'west',have:1}},
   gathering:{steps:[],rules:[],gatherings:true},
   picnic:{
     steps:[
@@ -31732,7 +31783,8 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     if(offer){
       const f=islandFavours[offer.slot].find(f=>f.kind===offer.kind);
       if(!f.where||!islandStoryNouns[offer.kind])return;
-      return islandStoryReply('favour',actor,{...objectives.progress(offer),where:f.where});
+      const p={...objectives.progress(offer),where:f.where};
+      return islandDeliveryReply(actor,offer,p)||islandStoryReply('favour',actor,p);
     }
     if(job.replies){
       const p=objectives.progress(job);
@@ -31760,6 +31812,14 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
     return {slot,kind:f.kind,count:f.count,actor,pay:slot?8:4,done:false,
       progress:slot?Math.min(f.count,state.today[f.kind]||0):0};
   }
+  // Registered practice samples only. Use the normal delivery and claim path.
+  if(sample?.delivery){
+    const {kind,actor,have}=sample.delivery;
+    wallet.lesson=4;
+    bag[kind]=have;
+    state.offers=[offer(0,islandFavours[0].find(f=>f.kind===kind),actor)];
+    state.pin=0;
+  }
   function roll(slot,actor,avoid){
     const able=islandFavours[slot].filter(f=>(f.needs||[]).every(k=>owned.has(k))&&(!actor||f.actors.includes(actor)));
     const fresh=able.filter(f=>!avoid.includes(f.kind)&&!state.last.includes(f.kind));
@@ -31774,7 +31834,8 @@ function islandTale(wallet,bag,owned,sample,earn=n=>wallet.coins=(wallet.coins||
   }
   function dawn(){
     state.today={};
-    if(sample?.draft)return;
+    // Practice deliveries lack the tools needed to roll a second daily offer.
+    if(sample?.draft||sample?.delivery)return;
     if(wallet.lesson<4){
       if(state.step>=book[wallet.lesson].length){wallet.lesson++;state.step=0;state.seen={};}
       return;

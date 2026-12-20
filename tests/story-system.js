@@ -268,3 +268,53 @@ vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-draft.js','utf8'
  assert.equal(vm.runInContext('islandVoices.west.memories.draftFest',C),undefined);
 }
 console.log('Story editor compilation, handoffs, memories and isolation passed');
+
+// Phase 8A. Same delivery contract for both wishes, both givers and all listeners.
+for(const [kind,count,nouns] of [['wood',3,['gren','grenar']],['stone',2,['sten','stenar']]]){
+  for(const actor of ['west','east']){
+    const wallet={lesson:4,day:9},bag={},run=C.islandTale(wallet,bag,new Set());
+    const offer={slot:0,kind,count,actor,pay:4,done:false,progress:0};
+    run.state.offers=[offer];run.state.pin=0;
+    const context={wallet,leadScene:()=>[],favourScene:()=>[],toolHint:()=>'',guidance:()=>'fallback'};
+    const name=actor==='west'?'Rut':'Tage';
+    for(const n of [0,...Array.from({length:count},(_,i)=>i+1),1,0,count]){
+      bag[kind]=n;
+      const lines=new Set(),left=count-n;
+      for(const who of ['west','east','host']){
+        const card=C.islandConversation(run,who,{...context,offer:run.offerFor(who)});
+        const line=card.lines.at(-1);
+        assert.doesNotMatch(line,/undefined|[{}]|0 (gren|sten)|fallback/);
+        if(left)assert(line.includes(left+' '+nouns[left===1?0:1]),line);
+        if(who===actor){
+          assert.equal(card.claim,offer);assert.equal(card.ready,!left);
+          if(left)assert.match(line,/4 mynt/);
+          const inside=C.islandConversation(run,who,context);
+          assert.equal(inside.claim,undefined);
+          if(!left)assert.match(inside.lines.at(-1),/utanför/);
+        }else assert(line.includes(name),line);
+        lines.add(line);
+      }
+      assert.equal(lines.size,3);assert.equal(bag[kind],n);assert(!offer.done);
+    }
+    assert.equal(run.claim(offer),4);assert.equal(run.claim(offer),0);
+    assert.equal(bag[kind],0);
+    const restored=C.islandTale(wallet,bag,new Set());
+    restored.load(run.save());assert.equal(restored.claim(restored.state.offers[0]),0);
+  }
+}
+console.log('Delivery voices, indoor guidance and one-time handoff passed');
+
+// A practice delivery stays isolated even if a future route permits sleep.
+{
+  const bag={},sample=vm.runInContext('islandQuestSamples.branches',C);
+  const run=C.islandTale({},bag,new Set(),sample);
+  const wish=run.offerFor('west');
+  run.dawn();
+  assert.equal(run.offerFor('west'),wish);
+  assert.match(run.reply('west'),/2 grenar/);
+  bag.wood=3;
+  assert.equal(run.claim(wish),4);
+  run.dawn();
+  assert.equal(run.offerFor('west'),undefined);
+  assert.equal(run.claim(wish),0);
+}
