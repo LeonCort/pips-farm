@@ -184,6 +184,7 @@ terrain-home-sound.js
 terrain-decor.js
 terrain-home.js
 terrain-rooms.js
+terrain-cottage-models.js
 terrain-cottage.js
 terrain-market.js
 terrain-dialogue.js

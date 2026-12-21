@@ -1994,7 +1994,7 @@ function terrainLab(asset) {
     const plan=yard?.morning?.plan,home=plan?.homes.find(h=>h.owner===owner);
     if(!home)return 0;
     const [x,z]=home.pos,y=at(x,z),post=plan.posts?.[owner];
-    const house=owner==='pip'&&plan.pipShelter?.name==='Pip cottage',wide=house?2.5:1.65,top=house?3.7:2.6;
+    const house=owner==='pip'&&plan.pipShelter?.name==='Pip cottage',wide=house?2.5:1.65,top=house?4.2:2.6;
     const tall=Math.tan(cam.fov*Math.PI/360),across=tall*cam.aspect;
     let back=0;
     const fit=(u,h,v)=>{

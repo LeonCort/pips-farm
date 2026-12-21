@@ -11,8 +11,8 @@ const hmStyles=[
   ['roof',2,'Tak',['#d15b3b','#387e84','#655b98']],
   ['mailbox',2,'Brevlåda',['#bd3c35','#459588','#4273a8']],
   ['door',3,'Dörr',['','#467b92','#aa4537']],
-  ['siding',4,'Fasad',['#f3d091','#b7d5bb','#e7b5a3']],
-  ['style',4,'Husstil',['#ffdfaa','#814531']],
+  ['siding',4,'Fasad',['#ffefcf','#b7d5bb','#e7b5a3']],
+  ['style',4,'Husstil',['#c17a42','#6f3d2c']],
   ['side',5,'Flytta lådan',['left','right']]
 ];
 function hmStyleOptions(s,key){

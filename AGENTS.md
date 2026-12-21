@@ -100,6 +100,7 @@ node tests/home-sound.js                   # First Morning piano, metronome, tap
 node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
+node tests/home-projects.js                # First Morning cottage: loan, storage, and every upgrade must change the silhouette (no browser)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
 node tests/story-system.js                 # objective progress, event counting and resident replies
@@ -147,6 +148,9 @@ node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island fe
 node tests/radio.js | logsend.js | compare.js            # farm checks
 python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
 ```
+
+Pip's cottage is modelled in Blender, one piece per paid step: `tools/home_stages.py` writes
+`src/isle/terrain-cottage-models.js` (run line at the top of the script). `?cottage=previous` shows the earlier house.
 
 The material tests run in Node with the bundled Three.js. Browser tests run Chromium with SwiftShader (`--use-gl=swiftshader`), take 10–90 s each, and drive the game through a test
 hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the island
