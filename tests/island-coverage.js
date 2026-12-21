@@ -108,7 +108,7 @@ const C = {
     },
     setItem(k, v) {
       this[k] = v;
-      if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
+      if(k==='pips-first-morning-v2'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
         if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
@@ -781,9 +781,22 @@ if(plan.days){
        assert.equal(market.furniture.get('bed').turn,0);
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
+       const simpleRoom=market.exportState();
+       for(const id of ['mat','table','mug','mug2']){
+         market.decorate(id);market.confirm();assert(market.furniture.has(id),id);
+       }
+       assert.equal(market.furniture.get('mug').on,'table');
+       const fixed=JSON.stringify(market.exportState());
+       market.decorate('table');market.adjust(.25,0,1);
+       assert.equal(JSON.stringify(market.exportState()),fixed);
+       market.confirm(true);assert.equal(JSON.stringify(market.exportState()),fixed);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
-       exitRoom();viewAt(x,z);tap();wait(30);
+       exitRoom();
+       const decorated=market.exportState();assert(market.restoreState(decorated));
+       assert.deepEqual(market.exportState(),decorated);
+       assert(market.restoreState(simpleRoom));
+       viewAt(x,z);tap();wait(30);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
@@ -863,6 +876,48 @@ if(plan.days){
    assert(Math.abs(homeHeight-pipHeight())<.01,'guest tent camera scale');
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    y.morning.market.leave();assert(!y.visit);
+ }
+ // Keep fixture exports at the original tent. Exercise an ordered home on
+ // the real overnight transition in the regular coverage run.
+ if(!process.env.PIPS_MORNING_FIXTURE){
+   const {market,wallet}=y.morning,save=market.exportState(),coins=wallet.coins;
+   save.house.order={to:1,day:wallet.day+1};
+   assert(market.restoreState(JSON.parse(JSON.stringify(save))));
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(30);
+   market.sleep();wait(480);
+   const built=market.exportState();
+   assert.equal(built.house.level,1);assert.equal(built.house.balance,24);
+   assert.equal(wallet.coins,coins);assert.deepEqual(built.furniture,save.furniture);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+   market.key('arrowdown',true);market.key('arrowdown',false);assert(!market.dialog);
+   market.key('q',true);assert(market.dialog);market.leave();
+   market.decorate('light');market.confirm();wait(2);
+   assert(market.furniture.has('light'));
+   if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
+   market.leave();
+   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4'];
+   market.restoreState(built);market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['table',...built.house.decor]){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   assert.equal(market.furniture.get('reading#2').on,'table');
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   market.leave();
+   const main=plan.homes.find(h=>h.owner==='pip');
+   for(let level=2;level<=7;level++){
+     const house={level,balance:0,floor:1,wall:2,roof:2,mailbox:2};
+     if(level>=3)house.door=2;
+     if(level>=4){house.siding=2;house.style=1;}
+     if(level>=5)house.side=1;
+     market.restoreState({...save,house});market.enter(main);wait(25);
+     assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+     assert.equal(plan.pipPost[0],main.pos[0]+(level>=5?1.19:-1.19));
+     market.leave();
+   }
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  }
  console.log('Days complete');
 }else if(plan.landing){
@@ -3741,4 +3796,4 @@ if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
 
 // Use a real playthrough for the browser resume and daily offer review.
 if(process.argv[8]==='days'&&process.env.PIPS_MORNING_FIXTURE)
-  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v1'));
+  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v2'));

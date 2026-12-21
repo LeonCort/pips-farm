@@ -34,7 +34,7 @@ function islandChapters(hints){
   const step=(key,job)=>Object.assign(job,{key});
   const route=key=>({id:'route',key});
   return {meet,pitch,report,
-    rest:{id:'rest',tip:'Gå in i ditt tält och sov när du vill.'},
+    rest:{id:'rest',tip:'Gå hem och sov när du vill.'},
     free:{id:'free',tip:'Utforska ön precis som du vill. Dina vänner finns vid sina tält.'},
     1:[
       step('welcome',say('host',['Välkommen till ön, Pip! Oj, vad det gungar. Nä, det är nog mina ben!',

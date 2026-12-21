@@ -27,7 +27,9 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
       });
       await page.addInitScript(()=>window.__farmTest=1);
-      if(daily)await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v1',raw),
+      // A new child names Pip first. Resume tests the journal after that step.
+      if(id==='resume')await page.addInitScript(()=>localStorage.setItem('morning-look-v2-1',JSON.stringify({name:'Liv'})));
+      if(daily)await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v2',raw),
         fs.readFileSync(path.join(root,'build/morning.json'),'utf8'));
       if(fixture){
         const save=JSON.parse(fs.readFileSync(path.join(root,'build/morning.json'+(id==='sleep'?'.bed':id==='fishing'?'':'.dawn'))));
@@ -38,7 +40,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
           save.position=[1,-3.95];save.active='rod';save.story.pin=1;
           save.story.offers[1]={slot:1,kind:'fish',count:1,actor:'east',pay:8,done:false,progress:0};
         }
-        await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v1',raw),JSON.stringify(save));
+        await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v2',raw),JSON.stringify(save));
       }
       const route=fixture||daily||id==='resume'?query.replace('practice=1&',''):query+(shop?'':outdoor?id==='rain'?'&rain=1':'':'&interior='+room);
       await page.goto('http://localhost/test-isle.html?'+route+(film==='rain'?'&rain=1':''));
@@ -167,7 +169,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         await page.locator('.pitchChoice.accept').click();
         await page.locator('.thought.yes').click({timeout:90000});
         await page.waitForFunction(()=>window.__farmTest.terrain.yard.morning.plan.homes.length===1);
-        await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v1')).homes.length===1);
+        await page.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v2')).homes.length===1);
         await page.reload();
         await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
         await page.waitForFunction(()=>window.__farmTest.terrain?.yard.morning.plan.homes[0]?.owner==='pip');

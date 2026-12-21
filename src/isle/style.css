@@ -977,3 +977,123 @@ body:has(.riverGuide[open]) #menuBtn,
   .tentRoom .tentStore.travelBench section{grid-template-columns:repeat(3,minmax(0,1fr))}
   .tentRoom .travelBench section button:last-child{grid-column:auto}
 }
+/* Keep the settings sign clear while placing in a narrow tent. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom.hmInside .tentHint{max-width:min(560px,calc(100vw - 146px));left:calc(50% - 55px)}
+  .tentRoom.hmInside>div.tentEdit:last-child{gap:4px;width:100%;left:0;transform:none;display:grid;grid-template-columns:repeat(4,64px);justify-items:center}
+  .tentRoom.hmInside>div.tentEdit:last-child button{width:62px;min-width:0;height:62px;padding:3px}
+  .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){grid-column:span 2;width:98px}
+}
+/* The glyph and label must fit together even as the shared menu type scales. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:29px;height:29px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px;line-height:1}
+}
+@media(min-width:600px) and (orientation:portrait){
+  .tentRoom.hmInside>div.tentEdit:last-child{grid-template-columns:repeat(4,80px);gap:10px;bottom:max(18px,env(safe-area-inset-bottom))}
+  .tentRoom.hmInside>div.tentEdit:last-child button{width:78px;height:76px}
+  .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){width:136px}
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:36px;height:36px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:15px}
+}
+/* A landscape phone has room beside the tent for the hint, but little below. */
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom.hmInside .tentHint{left:max(10px,env(safe-area-inset-left));top:12px;bottom:auto;transform:none;max-width:calc((100vw - 83vh)/2 - 20px);padding:8px;font-size:15px}
+  .tentRoom.hmInside>div.tentEdit:last-child{display:flex;left:50%;transform:translateX(-50%);width:100%;gap:6px;bottom:max(7px,env(safe-area-inset-bottom))}
+  .tentRoom.hmInside>div.tentEdit:last-child button,.tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){width:66px;height:62px;min-width:0;padding:2px}
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:30px;height:30px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px}
+}
+.tentRoom .hmDecor button{min-width:48px;min-height:48px;padding:4px 8px}
+.tentRoom .hmDecor i{display:block;width:21px;height:24px;border:2px solid #8a4b30;border-radius:6px;box-shadow:inset 4px 0 #fff6}
+.tentRoom.hmInside .tentStore>button{min-height:48px}
+@media(max-width:380px){.tentRoom .hmDecor button{padding:3px}.tentRoom .hmDecor button small{font-size:14px}}
+.tentRoom .hmAccept > svg:last-of-type path{stroke:#fff8df}
+@media(min-width:700px){
+  .tentRoom .tentStore:has(.hmDecor) section{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.tentRoom.hmInside .tentFlash.hmWelcome{top:auto;bottom:15%;width:max-content;max-width:86vw}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom.hmInside>div.tentStore:has(.hmDecor):first-child:not(:empty){grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;height:96vh}
+  .tentRoom .tentStore:has(.hmDecor) section{grid-auto-rows:max-content;align-content:start;overflow-y:auto;touch-action:pan-y;padding:4px}
+  .tentRoom.hmInside .tentFlash.hmWelcome{bottom:31%;left:auto;right:8px;transform:none;width:20vw}
+}
+/* The first-morning greeting temporarily occupies the tablet hint line. */
+@media(min-height:521px) and (orientation:landscape){
+  .tentRoom.hmInside:has(.hmWelcome:not([hidden])) .tentHint{visibility:hidden}
+}
+.tentRoom .hmDecor{flex-wrap:wrap}
+.tentRoom .hmCatalog .tentStrip svg{width:36px}
+@media(max-width:540px){
+  .tentRoom .hmDecor{gap:3px}
+  .tentRoom .hmDecor button{margin:0;padding:3px;flex-direction:column;min-width:44px}
+  .tentRoom .hmDecor button small{font-size:13px}
+  .tentRoom .hmDecor i{height:20px}
+}
+/* Keep undo and exit beside the room, even after collecting many items. */
+.tentRoom.hmInside>div.hmShelf:first-child:not(:empty){
+  display:flex;flex-direction:column;overflow:hidden;align-items:stretch;box-sizing:border-box
+}
+.tentRoom.hmInside .hmShelf>section{min-height:0;overflow-y:auto;grid-auto-rows:max-content;align-content:start;touch-action:pan-y;padding:5px}
+.tentRoom.hmInside .hmShelf>:not(section){flex-shrink:0;align-self:center}
+.tentRoom.hmInside .hmShelf>.tentHead{align-self:stretch}
+.tentRoom.hmInside .hmShelf>button{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto}
+.tentRoom.hmInside .hmShelf>button svg{width:30px}
+
+@media(max-width:540px){
+  .tentRoom.hmInside .hmShelf>.hmDecor{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));align-self:stretch;padding-inline:0}
+  .tentRoom.hmInside .hmDecor button{width:100%;padding-inline:1px}
+}
+
+.tentRoom.hmInside .tentFlash.hmSwitch{left:12px;top:15%;transform:none;padding:5px 10px}
+.tentRoom.hmInside .hmSwitch svg{width:32px;height:32px}
+@media(orientation:portrait){
+  .tentRoom.hmInside .tentFlash.hmSwitch{top:auto;bottom:9%}
+}
+/* Leave the upper-left corner for the bedtime hint on short phones. */
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom.hmInside .tentFlash.hmSwitch{top:42%;left:max(12px,env(safe-area-inset-left))}
+}
+/* Room arrows follow the doorway in world space, outside the toolbar flow. */
+.tentRoom.hmInside>div.sill:last-child button.hmPassage{
+  position:fixed;transform:translate(-50%,-50%);z-index:2;min-width:46px;width:46px;height:46px;
+  padding:4px;border-radius:50%;background:#ffdf89;margin:0;pointer-events:auto
+}
+.tentRoom.hmInside>div.sill:last-child button.hmPassage svg{width:29px;height:29px}
+.tentRoom .hmFacade i{display:block;width:52px;height:32px;border:3px solid #925735;border-radius:10px;box-shadow:inset 4px 4px #fff3}
+@media(max-height:500px) and (orientation:landscape) and (max-width:759px){
+  .tentRoom.hmInside>div.sill:last-child{top:auto;bottom:max(7px,env(safe-area-inset-bottom));justify-content:flex-start;gap:6px;padding:0 10px;box-sizing:border-box}
+  .tentRoom.hmInside>div.sill:last-child button{min-width:58px;padding:3px 6px}
+  .tentRoom.hmInside>div.sill:last-child button svg{width:32px;height:32px}
+  .tentRoom.hmInside>div.sill:last-child button[aria-keyshortcuts]{margin-left:auto}
+}
+
+.tentRoom .hmFacade .marketExtras button:last-child svg{filter:brightness(0) invert(1)}
+@media(min-width:760px) and (orientation:landscape){
+  .tentRoom.hmInside>div.sill:last-child button[aria-keyshortcuts]{margin-left:auto}
+}
+/* The canvas is a WebGL readback with its origin at bottom left. */
+.tentRoom .hmFacade canvas{display:block;width:100%;height:clamp(142px,31vh,270px);object-fit:contain;transform:scaleY(-1);border-radius:26px;background:radial-gradient(ellipse 30% 7% at 50% 20%,#53713d80 42%,transparent),linear-gradient(#a2ce79 21%,#cde999 23%,#fff5ce 23%,#a4e1ee 90%)}
+.tentRoom .hmFacade section{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tentRoom .hmFacade section button>svg{width:36px;height:36px}
+.tentRoom .hmFacade section button strong{font-size:clamp(14px,4vw,19px)}
+@media(max-height:680px){
+  .tentRoom .hmFacade section small{display:none}
+  .tentRoom .hmFacade section button{padding:4px 1px}
+  .tentRoom .hmFacade section button>svg,.tentRoom .hmFacade i{height:25px;width:36px;box-sizing:border-box}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom>div.hmFacade:first-child:not(:empty){grid-template-columns:37% 1fr;align-items:center}
+  .tentRoom .hmFacade .tentTitle,.tentRoom .hmFacade .marketExtras{grid-column:1/-1}
+  .tentRoom .hmFacade canvas{height:min(48vh,194px)}
+  .tentRoom .hmFacade section button strong{font-size:14px}
+}
+
+.tentRoom .tentStrip.hmStorageCard{flex-wrap:nowrap;gap:4px}
+.tentRoom .tentStrip.hmStorageCard svg{width:clamp(35px,10vw,62px)}
+.tentRoom .hmShelf>section button{position:relative}
+.tentRoom .hmCount{position:absolute;top:7px;right:8px;padding:1px 7px;border-radius:10px;background:#fff8df;color:#4d3427;font-size:14px;white-space:nowrap}
+/* The cog and its wardrobe reminder cover the far corner of a wide floor.
+   They return as soon as the piece is placed or cancelled. */
+body:has(.tentRoom:not([hidden]) .tentEdit) #menuBtn{visibility:hidden}
+.tentRoom .hmBuyStore>svg:first-child path{stroke:#fff8df}

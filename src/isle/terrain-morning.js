@@ -459,8 +459,9 @@ function morningGame(scene,m,blocks,control,bar){
     const [x,z]=camp.pos;
     if(landing){
       const owner=stage().owner;
+      if(owner==='pip')plan.pipShelter=g;
       plan.homes.push({owner,pos:camp.pos,colour});
-      if(days)place(campPost(craft),[x-1.19,z+1.57]);
+      if(days)hmPlacePost(plan,owner,craft,place,x,z);
       m.buildings.add(g);
       for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
       plan.mow(x,z,2.4);
@@ -479,7 +480,7 @@ function morningGame(scene,m,blocks,control,bar){
     finish({n:{pos:camp.pos}});
   }
   function doors(){
-    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:[x-1.19,z+1.57]}));
+    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:owner==='pip'&&plan.pipPost||[x-1.19,z+1.57]}));
     if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:plan.post});
     return entries;
   }
@@ -544,7 +545,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest'){
       const spare=market.goods.some(k=>k!=='bed'&&k!=='goldRod'&&!market.furniture.has(k));
       if(!market.furniture.has('bed'))return 'Gå in i ditt tält. Ställ upp sängen och sov.';
-      return spare?'Ställ din nya sak i ditt tält. Sov sedan när du vill.':job.tip;
+      return spare?'Ställ din nya sak hemma. Sov sedan när du vill.':job.tip;
     }
     if(job.id==='favour'){
       const offer=tale.state.offers[tale.state.pin];
@@ -1527,7 +1528,7 @@ function morningGame(scene,m,blocks,control,bar){
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
       errands:errands.exportState(),market:market.exportState()};
   },s=>{
-    if(s.drops.length!==drops.length)return;
+    if(s.drops.length!==drops.length)return false;
     // The chapter in the wallet decides how an older story step is read.
     Object.assign(wallet,s.wallet,{flash:0});tale.load(s.story);Object.assign(bag,s.bag);
     for(const k of s.owned)owned.add(k);
@@ -1620,6 +1621,7 @@ function morningGame(scene,m,blocks,control,bar){
     cast:n=>{hold(true,n);hold(false);}
   }):null;
   function frame(dt,wide,t,moving){
+    if(plan.cottageGlow)plan.cottageGlow.visible=dayFrac()>.68||dayFrac()<.04;
     if(rushes)rushes(m.world.yard.wild);
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');

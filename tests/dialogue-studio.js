@@ -12,7 +12,7 @@ fs.mkdirSync(out,{recursive:true});
    if(url.origin!=='http://localhost'||!/^\/(tools\/dialogue|src\/isle)\/[\w.-]+$/.test(url.pathname))return route.abort();
    return route.fulfill({path:path.join(root,url.pathname)});
  });
- await page.addInitScript(()=>localStorage.setItem('pips-first-morning-v1','untouched'));
+ await page.addInitScript(()=>localStorage.setItem('pips-first-morning-v2','untouched'));
  await page.goto('http://localhost/tools/dialogue/index.html');
  const cards=()=>page.innerText('#cards'),select=(id,value)=>page.selectOption('#'+id,value);
  const shot=name=>page.screenshot({path:out+'/'+name+'.png',fullPage:true});
@@ -55,7 +55,7 @@ fs.mkdirSync(out,{recursive:true});
  assert.doesNotMatch(await cards(),/REGN/);
  await page.click('#toggle');
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);
- assert.deepEqual(await page.evaluate(()=>Object.entries(localStorage)),[['pips-first-morning-v1','untouched']]);
+ assert.deepEqual(await page.evaluate(()=>Object.entries(localStorage)),[['pips-first-morning-v2','untouched']]);
  assert.deepEqual(errors,[]);
  console.log('Conversation simulator passed');
  }finally{await browser.close()}

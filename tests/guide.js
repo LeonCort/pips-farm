@@ -29,7 +29,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=low&nolog=1&start=home&pra
       return route.fulfill({path:path.join(root,file)});
     });
 
-    const key='morning-look-v1-practice';
+    const key='morning-look-v2-practice';
     const clothes={hat:{id:'hat-1-3'},specs:{id:'specs-2-2'},coat:{id:'coat-1-2'},legs:{id:'legs-1-1'}};
     await page.addInitScript(({key,clothes})=>{
       if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({name:'Ella',cut:5,clothes}));
