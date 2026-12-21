@@ -175,6 +175,8 @@ terrain-fishbook.js
 terrain-reel.js
 terrain-angling.js
 terrain-canvas.js
+terrain-home-models.js
+terrain-home.js
 terrain-market.js
 terrain-dialogue.js
 terrain-keepsake.js

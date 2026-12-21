@@ -71,6 +71,23 @@ function morningValidSave(s){
     !['shells','bugs'].every(k=>list(e[k],v=>typeof v==='boolean'))||
     !list(m.goods,k=>typeof k==='string')||
     !list(m.furniture,o=>typeof o?.key==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.z)&&count(o.turn)))return false;
+  for(const k of ['seen','today','chats','used'])if(s.story[k]!==undefined&&!items(s.story[k]))return false;
+  if(s.story.pin!=null&&(!count(s.story.pin)||!s.story.offers?.[s.story.pin]))return false;
+  if(s.wallet.riverBook!==undefined&&!record(s.wallet.riverBook))return false;
+  if(Array.isArray(m.furniture)){
+    const ids=new Map(m.furniture.map(o=>[o.key,o]));
+    if(ids.size!==m.furniture.length)return false;
+    const occupied=new Set();
+    for(const o of m.furniture){
+      if(o.turn>3)return false;
+      if(o.on!==undefined){
+        const parent=ids.get(o.on);
+        if(!parent||parent.key!=='table'||!['plant','mug','mug2'].includes(o.key)||
+          occupied.has(o.on)||parent.x!==o.x||parent.z!==o.z)return false;
+        occupied.add(o.on);
+      }
+    }
+  }
   if(![1,2,3,4].includes(s.wallet?.lesson)||!point(s.position)||!Number.isFinite(s.clock)||
     !count(s.colour)||s.colour>5||!count(s.story?.step)||!items(s.story.hearth)||
     !Array.isArray(s.story.offers)||!s.story.offers.every(o=>o&&count(o.slot)&&islandFavours[o.slot]?.some(f=>f.kind===o.kind)))return false;

@@ -781,9 +781,22 @@ if(plan.days){
        assert.equal(market.furniture.get('bed').turn,0);
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
+       const simpleRoom=market.exportState();
+       for(const id of ['mat','table','mug','mug2']){
+         market.decorate(id);market.confirm();assert(market.furniture.has(id),id);
+       }
+       assert.equal(market.furniture.get('mug').on,'table');
+       const fixed=JSON.stringify(market.exportState());
+       market.decorate('table');market.adjust(.25,0,1);
+       assert.equal(JSON.stringify(market.exportState()),fixed);
+       market.confirm(true);assert.equal(JSON.stringify(market.exportState()),fixed);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
-       exitRoom();viewAt(x,z);tap();wait(30);
+       exitRoom();
+       const decorated=market.exportState();assert(market.restoreState(decorated));
+       assert.deepEqual(market.exportState(),decorated);
+       assert(market.restoreState(simpleRoom));
+       viewAt(x,z);tap();wait(30);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }

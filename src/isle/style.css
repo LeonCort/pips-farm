@@ -977,3 +977,30 @@ body:has(.riverGuide[open]) #menuBtn,
   .tentRoom .tentStore.travelBench section{grid-template-columns:repeat(3,minmax(0,1fr))}
   .tentRoom .travelBench section button:last-child{grid-column:auto}
 }
+/* Keep the settings sign clear while placing in a narrow tent. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom.hmInside .tentHint{max-width:min(560px,calc(100vw - 106px));left:calc(50% - 25px)}
+  .tentRoom.hmInside>div.tentEdit:last-child{gap:4px;width:100%;left:0;transform:none;display:grid;grid-template-columns:repeat(4,64px);justify-items:center}
+  .tentRoom.hmInside>div.tentEdit:last-child button{width:62px;min-width:0;height:62px;padding:3px}
+  .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){grid-column:span 2;width:98px}
+}
+/* The glyph and label must fit together even as the shared menu type scales. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:29px;height:29px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px;line-height:1}
+}
+@media(min-width:600px) and (orientation:portrait){
+  .tentRoom.hmInside>div.tentEdit:last-child{grid-template-columns:repeat(4,80px);gap:10px;bottom:max(18px,env(safe-area-inset-bottom))}
+  .tentRoom.hmInside>div.tentEdit:last-child button{width:78px;height:76px}
+  .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){width:136px}
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:36px;height:36px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:15px}
+}
+/* A landscape phone has room beside the tent for the hint, but little below. */
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom.hmInside .tentHint{left:max(10px,env(safe-area-inset-left));top:12px;bottom:auto;transform:none;max-width:calc((100vw - 83vh)/2 - 20px);padding:8px;font-size:15px}
+  .tentRoom.hmInside>div.tentEdit:last-child{display:flex;left:50%;transform:translateX(-50%);width:100%;gap:6px;bottom:max(7px,env(safe-area-inset-bottom))}
+  .tentRoom.hmInside>div.tentEdit:last-child button,.tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){width:66px;height:62px;min-width:0;padding:2px}
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:30px;height:30px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px}
+}

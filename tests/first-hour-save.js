@@ -120,3 +120,13 @@ assert.equal(store.get(key),mainRecord);
 assert.equal(start('interior=pip'),undefined);
 assert.equal(start('lineup=all'),undefined);
 console.log('First Morning quota recovery and slot isolation passed');
+const damagedKey=key+'-3';
+store.set(damagedKey,'{');
+C.localStorage.setItem=()=>{throw Error('quota');};
+assert.equal(start('slot=3'),undefined);
+assert.equal(store.get(damagedKey),'{');
+C.localStorage.setItem=write;
+for(const patch of [{pin:3},{seen:null},{today:'day'},{chats:null}]){
+  assert(!C.morningValidSave({...state,story:{...state.story,...patch}}));
+}
+assert(!C.morningValidSave({...state,wallet:{...state.wallet,riverBook:1}}));

@@ -155,9 +155,9 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     // Keep the groundsheet's square hem out of the round rug.
     const coords=inner.attributes.uv;
     for(let i=0;i<coords.count;i++)coords.setXY(i,.14+.72*coords.getX(i),.14+.72*coords.getY(i));
-    surface(g.rotateX(-Math.PI/2).translate(0,.012,.28),maps.rug,'#ffedcb');
+    surface(g.rotateX(-Math.PI/2).translate(0,.012,.28),maps.rug,'#ffedcb').userData.hmRound=true;
     surface(inner.rotateX(-Math.PI/2).translate(0,.016,.28),maps.floor,
-      {pip:'#399289',west:'#9b4357',east:'#355e89'}[key]);
+      {pip:'#399289',west:'#9b4357',east:'#355e89'}[key]).userData.hmRound=true;
   }else{
     surface(new T.PlaneGeometry(1.42,.74).translate(1.26,1.86,-d+.105),maps.chart,'#ffffff');
     surface(new T.PlaneGeometry(7.43,5.36).rotateX(-Math.PI/2).translate(0,.018,.036),maps.tarp,'#76acd6');
@@ -187,17 +187,29 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     mat.makeScale(a,1,b).setPosition(x,.042,z);
     shade.setMatrixAt(shade.count++,mat);
   }
-  return guest=>{
+  return (guest,edit)=>{
     shade.count=0;
     lamp?.update();
-    for(const o of obstacles){
+    // A held object still owns its saved position until confirmation.
+    // Draw only the moving shadow, keeping collision and save state intact.
+    const preview=edit?.home&&!edit.rug&&!edit.on;
+    for(let i=0;i<obstacles.length+(preview?1:0);i++){
+      const o=obstacles[i]||edit;
+      if(o.home&&o.mesh.visible===false)continue;
       if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
+      if(o.home&&hmKinds[hmKind(o.key)].small){
+        // The child's one-tile grab area is much wider than a cup's foot.
+        const width=o.key==='plant'?.87:.65;
+        contact(o.x,o.z,width,width);contact(o.x,o.z,width*.66,width*.66);continue;
+      }
+      if(o.home&&o.key==='table')for(const s of [-1,1])for(const t of [-1,1])
+        contact(o.x+s*.315,o.z+t*.315,.38,.38);
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
       if(o.key==='bed')for(const s of [-1,1])for(const t of [-1,1]){
-        contact(o.x+s*(o.turn%2?.76:.5),o.z+t*(o.turn%2?.5:.76),.49,.32);
+        contact(o.x+s*(o.turn%2?.76:(o.home?.445:.5)),o.z+t*(o.turn%2?(o.home?.445:.5):.76),.49,.32);
       }
     }
     if(guest){
@@ -449,7 +461,8 @@ function campCanvas(craft,key){
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
-  let pan=0,depth=travel,orbit=0;
+  let pan=0,depth=travel,orbit=0,overview=0;
+  const fullTent=key==='pip'&&!(new URLSearchParams(location.search).get('home')==='previous'&&new URLSearchParams(location.search).has('practice'));
   const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
   function draw(dt,edit,talking,guest,benchTime=-1,handoff=null){
     // Pan only into the floor space beyond the starter room. On narrow
@@ -499,9 +512,20 @@ function campCanvas(craft,key){
       camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
       camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
     }
+    if(fullTent){
+      // Frame the near corners in portrait. Only ease on release, so the first
+      // touch in the editor is always projected through the fixed edit lens.
+      overview=edit?.home?1:reduced?0:Math.max(0,overview-dt/.38);
+      const mix=smooth(0,1,overview),rest=Math.max(r,(w+.14)/(a*f)+back*d);
+      const tight=1-smooth(.6,1.05,a),focus=pan*(1-tight)*(1-mix);
+      const dist=Math.max(3.2,2.85/a)/f;
+      const cy=h*(1-mix),cz=depth*(1-tight)*(1-mix)+.45*mix;
+      camera.position.set(focus,cy+rest*up*(1-mix)+dist*.84*mix,cz+rest*back*(1-mix)+dist*.55*mix);
+      camera.lookAt(focus,cy,cz);
+    }
     if(handoff)handoff();
     camera.updateProjectionMatrix();
-    lightRoom(orbit?guest:null);
+    lightRoom(orbit?guest:null,edit);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;
@@ -513,7 +537,7 @@ function campCanvas(craft,key){
       }
     }
   }
-  return {scene,camera,draw,resetView(){orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,camera,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){
