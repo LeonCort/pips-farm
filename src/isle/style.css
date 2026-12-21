@@ -979,7 +979,7 @@ body:has(.riverGuide[open]) #menuBtn,
 }
 /* Keep the settings sign clear while placing in a narrow tent. */
 @media(max-width:759px),(orientation:portrait){
-  .tentRoom.hmInside .tentHint{max-width:min(560px,calc(100vw - 106px));left:calc(50% - 25px)}
+  .tentRoom.hmInside .tentHint{max-width:min(560px,calc(100vw - 146px));left:calc(50% - 55px)}
   .tentRoom.hmInside>div.tentEdit:last-child{gap:4px;width:100%;left:0;transform:none;display:grid;grid-template-columns:repeat(4,64px);justify-items:center}
   .tentRoom.hmInside>div.tentEdit:last-child button{width:62px;min-width:0;height:62px;padding:3px}
   .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){grid-column:span 2;width:98px}
@@ -1021,4 +1021,36 @@ body:has(.riverGuide[open]) #menuBtn,
 /* The first-morning greeting temporarily occupies the tablet hint line. */
 @media(min-height:521px) and (orientation:landscape){
   .tentRoom.hmInside:has(.hmWelcome:not([hidden])) .tentHint{visibility:hidden}
+}
+.tentRoom .hmDecor{flex-wrap:wrap}
+.tentRoom .hmCatalog .tentStrip svg{width:36px}
+@media(max-width:540px){
+  .tentRoom .hmDecor{gap:3px}
+  .tentRoom .hmDecor button{margin:0;padding:3px;flex-direction:column;min-width:44px}
+  .tentRoom .hmDecor button small{font-size:13px}
+  .tentRoom .hmDecor i{height:20px}
+}
+/* Keep undo and exit beside the room, even after collecting many items. */
+.tentRoom.hmInside>div.hmShelf:first-child:not(:empty){
+  display:flex;flex-direction:column;overflow:hidden;align-items:stretch;box-sizing:border-box
+}
+.tentRoom.hmInside .hmShelf>section{min-height:0;overflow-y:auto;grid-auto-rows:max-content;align-content:start;touch-action:pan-y;padding:5px}
+.tentRoom.hmInside .hmShelf>:not(section){flex-shrink:0;align-self:center}
+.tentRoom.hmInside .hmShelf>.tentHead{align-self:stretch}
+.tentRoom.hmInside .hmShelf>button{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto}
+.tentRoom.hmInside .hmShelf>button svg{width:30px}
+
+@media(max-width:540px){
+  .tentRoom.hmInside .hmShelf>.hmDecor{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));align-self:stretch;padding-inline:0}
+  .tentRoom.hmInside .hmDecor button{width:100%;padding-inline:1px}
+}
+
+.tentRoom.hmInside .tentFlash.hmSwitch{left:12px;top:15%;transform:none;padding:5px 10px}
+.tentRoom.hmInside .hmSwitch svg{width:32px;height:32px}
+@media(orientation:portrait){
+  .tentRoom.hmInside .tentFlash.hmSwitch{top:auto;bottom:9%}
+}
+/* Leave the upper-left corner for the bedtime hint on short phones. */
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom.hmInside .tentFlash.hmSwitch{top:42%;left:max(12px,env(safe-area-inset-left))}
 }

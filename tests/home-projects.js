@@ -1,7 +1,7 @@
 // Cottage loan, overnight cutover, storage and expanded-grid regressions.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('../three.min.js'),ctx=vm.createContext({T});
-vm.runInContext(['cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
+vm.runInContext(['decor','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
   '\nhmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});',ctx);
 let s=ctx.hmHouse(),w={day:5,coins:7,lesson:3};
 const act=a=>ctx.hmProject(s,w,a);

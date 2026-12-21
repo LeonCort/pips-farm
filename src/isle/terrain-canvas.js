@@ -197,7 +197,7 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     lamp?.update();
     // A held object still owns its saved position until confirmation.
     // Draw only the moving shadow, keeping collision and save state intact.
-    const preview=edit?.home&&!edit.rug&&!edit.on;
+    const preview=edit?.home&&hmSolid(edit);
     for(let i=0;i<obstacles.length+(preview?1:0);i++){
       const o=obstacles[i]||edit;
       if(o.home&&o.mesh.visible===false)continue;
@@ -472,6 +472,8 @@ function campCanvas(craft,key,house){
   let pan=0,depth=travel,orbit=0,overview=0;
   const fullTent=key==='pip'&&!(new URLSearchParams(location.search).get('home')==='previous'&&new URLSearchParams(location.search).has('practice'));
   const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
+  // A wall has its own vertical work plane. The front is normally cut away.
+  let wallLens,activeCamera=camera;
   function draw(dt,edit,talking,guest,benchTime=-1,handoff=null){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
@@ -541,7 +543,15 @@ function campCanvas(craft,key,house){
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;
-    try{renderer.render(scene,camera);}
+    activeCamera=camera;
+    if(edit?.wall){
+      const span=Math.max(2.42,(w+.36)/a),angle=edit.turn*Math.PI/2;
+      wallLens??=new T.OrthographicCamera();
+      Object.assign(wallLens,{left:-span*a,right:span*a,top:span,bottom:-span,near:d-.55,far:d+.6});
+      wallLens.position.set(0,1.12,0);wallLens.rotation.set(0,angle,0);wallLens.updateProjectionMatrix();
+      activeCamera=wallLens;
+    }
+    try{renderer.render(scene,activeCamera);}
     finally{
       if(orbit&&guest){
         pip.position.set(x,pip.position.y,z);pip.rotation.y=yaw;
@@ -549,7 +559,7 @@ function campCanvas(craft,key,house){
       }
     }
   }
-  return {scene,camera,tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,get camera(){return activeCamera;},tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){

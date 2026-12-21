@@ -78,11 +78,23 @@ function morningValidSave(s){
     const ids=new Map(m.furniture.map(o=>[o.key,o]));
     if(ids.size!==m.furniture.length)return false;
     const occupied=new Set();
+    if(m.packed!==undefined){
+      if(!m.house?.level||!Array.isArray(m.packed))return false;
+      const owned=new Set(hmStock(m.house,m.goods||[])),seen=new Set();
+      for(const o of m.packed){
+        if(!owned.has(o?.key)||!owned.has(o.on)||!count(o.turn)||o.turn>3||
+          !hmKinds[hmKind(o.key)]?.small||!hmKinds[hmKind(o.on)]?.top||
+          ids.has(o.key)||ids.has(o.on)||seen.has(o.key)||occupied.has(o.on))return false;
+        seen.add(o.key);occupied.add(o.on);
+      }
+    }
     for(const o of m.furniture){
-      if(o.turn>3)return false;
+      if(o.turn>3||o.off!==undefined&&typeof o.off!=='boolean')return false;
+      if(o.key.includes('#')&&!m.house?.decor?.includes(o.key))return false;
+      if(m.house&&(!Object.hasOwn(hmKinds,hmKind(o.key))||hmKinds[hmKind(o.key)].wall&&o.turn===2))return false;
       if(o.on!==undefined){
         const parent=ids.get(o.on);
-        if(!parent||parent.key!=='table'||!['plant','mug','mug2'].includes(o.key)||
+        if(!parent||parent.key.split('#')[0]!=='table'||!['plant','mug','mug2','reading'].includes(o.key.split('#')[0])||
           occupied.has(o.on)||parent.x!==o.x||parent.z!==o.z)return false;
         occupied.add(o.on);
       }

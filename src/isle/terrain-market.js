@@ -65,6 +65,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const svg=inner=>'<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+inner+'</svg>';
   const arrow='<path d="M10 28H44M30 13L45 28L30 43" stroke-width="7"/>';
   const art={
+    velvet:'<path d="M14 26L11 48M42 26L45 48M28 27V43" stroke-width="6"/><ellipse cx="28" cy="24" rx="22" ry="12" fill="#fdaf56"/><ellipse cx="28" cy="19" rx="22" ry="12" fill="#db495e"/><path d="M17 18H39" stroke-dasharray="2 7" stroke="#ffe0a2"/>',
+    tide:'<circle cx="28" cy="28" r="24" fill="#177974"/><circle cx="28" cy="28" r="19" fill="#fff3c6" stroke="#edb642" stroke-width="4"/><path d="M28 15V28L38 33" stroke-width="4"/>',
+    reading:'<ellipse cx="28" cy="46" rx="12" ry="4" fill="#f3b84f"/><circle cx="28" cy="37" r="10" fill="#299c9b"/><path fill="#ffc34c" d="M17 7H39L48 29H8Z"/><path d="M22 11L19 24" stroke="#fff4c4" stroke-width="4"/>',
+    pendant:'<path d="M20 5H36M28 5V24" stroke-width="5"/><circle cx="28" cy="39" r="10" fill="#ffdf78"/><path fill="#249d8a" d="M6 36L21 19H35L50 36Z"/><path d="M8 36H48" stroke="#ee9c3e" stroke-width="4"/>',
     cottage:'<path fill="#ffe5ae" d="M8 24L28 6L48 24V50H8Z"/><path d="M4 26L28 4L52 26" stroke="#df6947" stroke-width="7"/><path fill="#399187" d="M20 50V29H36V50Z"/><circle cx="28" cy="19" r="5" fill="#ffb940"/>',
     mat:'<path fill="#d6924a" d="M4 38L17 11H39L52 38Z"/><path fill="#fff1bc" d="M17 28L28 17L39 28L28 35Z"/><path d="M9 39v5m8-5v5m8-5v5m8-5v5m8-5v5m7-5v5"/>',
     table:'<path d="M12 21L11 46M44 21L45 46" stroke-width="6"/><path fill="#31958b" d="M9 18H47V33H9Z"/><ellipse cx="28" cy="17" rx="23" ry="9" fill="#edb870"/><circle cx="28" cy="29" r="2" fill="#ffdb74"/>',
@@ -93,10 +97,26 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     fast:'<path d="M6 16H24M3 28H20M6 40H24" stroke-width="5" stroke="#2c877b"/><path d="M26 28Q34 14 46 24L53 19V37L46 32Q34 42 26 28Z" fill="#50bec7"/>'
   };
   art.mug2=art.mug;
-  const icon=k=>pack.icons[k]||(art[k]?svg(art[k]):'');
+  const icon=id=>{const k=String(id).split('#')[0];return pack.icons[k]||(art[k]?svg(art[k]):'');};
   const face=owner=>owner==='pip'?icon('door'):icon(owner||'mail');
   const then='<span class="tentThen">'+svg(arrow)+'</span>';
-  const names=k=>titles[k]||pack.names[k]||k;
+  // Serial IDs identify purchases. Display numbers count only matching pieces.
+  const copyNames=new Map();
+  function labelCopies(stock){
+    const counts=new Map();
+    copyNames.clear();
+    for(const id of stock){
+      const k=hmKind(id);
+      counts.set(k,(counts.get(k)||0)+1);
+    }
+    const seen=new Map();
+    for(const id of stock){
+      const k=hmKind(id),n=(seen.get(k)||0)+1;
+      seen.set(k,n);
+      if(id.includes('#'))copyNames.set(id,hmCatalog[k].name+(counts.get(k)>1?' '+n:''));
+    }
+  }
+  const names=k=>copyNames.get(k)||titles[k]||pack.names[k]||k;
   const coins=n=>icon('coin')+'<b>'+n+'</b>';
   // Lesson 4 starts ordinary mornings. Older saves fall back on the calendar.
   const lesson=()=>wallet.lesson??(wallet.day>1?4:1);
@@ -141,7 +161,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   // A passing badge for results that must never block walking or the exit.
   function toast(html,label){
-    flash.classList.remove('hmWelcome');flash.innerHTML=html+'<span>'+label+'</span>';
+    flash.classList.remove('hmWelcome','hmSwitch');flash.innerHTML=html+'<span>'+label+'</span>';
     flash.hidden=false;flashTime=3.2;
   }
   // The current goal as pictures: who to see, or what to gather with which tool.
@@ -199,7 +219,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   function buy(k){
     if(visit?.owner!=='host'||!shop[k]||goods.has(k)||blocked(k)||wallet.coins<shop[k][1])return;
-    wallet.coins-=shop[k][1];goods.add(k);
+    if(house.level&&k!=='goldRod'&&hmStock(house,goods).length-furniture.size>=hmStages[house.level].slots)
+      return note(icon('shelf'),'Förvaringen är full.');
+    homeEditor?.clear();wallet.coins-=shop[k][1];goods.add(k);
     if(k==='goldRod')wallet.goldRod=true;
     showcase();brookSound('basket');
     if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!',k);
@@ -391,10 +413,52 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     dialog.move=()=>select(selected===back&&!yes.disabled?yes:back);
     dialog.ok=()=>selected.click();dialog.back=back.onclick;
   }
+  function decorShop(build,confirm){
+    const from=()=>store(build?'craft':'shop'),title=build?'Bygg möbler':'Köp möbler';
+    const reason={full:'Förvaringen är full.',short:'Samla mer först.',reserved:'Spara till uppdraget.',coins:'Spara fler mynt.'};
+    const acquire=(k,commit)=>hmAcquire(house,goods,furniture,wallet,bag,reserve,k,commit);
+    const price=k=>build?Object.entries(hmCatalog[k].cost).map(([m,n])=>icon(m)+'<b>'+n+'</b>').join(' '):coins(hmCatalog[k].price);
+    menu(title);words(confirm?hmCatalog[confirm].name:title,'tentTitle');
+    const choices=[];
+    if(confirm){
+      strip(icon(confirm)+then+price(confirm),'tentStrip tentCard');
+      const row=strip('','marketExtras');row.removeAttribute('aria-hidden');
+      choices.push(button(row,icon('no')+word('Tillbaka'),()=>decorShop(build),'Tillbaka'));
+      const yes=button(row,icon('ok')+word(build?'Bygg':'Köp'),()=>{
+        if(!yes.isConnected)return;
+        const fail=acquire(confirm,true);
+        if(fail)return note(icon('lock'),reason[fail]);
+        homeEditor.clear();brookSound(build?'fabric':'basket');
+        note(icon(confirm)+then+icon('shelf'),'Finns hemma under Möblera.',hmCatalog[confirm].name);
+      },(build?'Bygg ':'Köp ')+hmCatalog[confirm].name);
+      yes.className='hmAccept';choices.push(yes);
+    }else{
+      rack.className='tentStore hmCatalog';
+      strip(build?['wood','stone'].map(m=>icon(m)+'<b>'+Math.max(0,(bag[m]||0)-reserve(m))+'</b>').join(' '):coins(wallet.coins));
+      const grid=document.createElement('section');rack.appendChild(grid);
+      for(const [k,item] of Object.entries(hmCatalog)){
+        if(!!item.cost!==build)continue;
+        const fail=acquire(k,false);
+        const tile=button(grid,icon(k)+'<strong>'+item.name+'</strong><small>'+price(k)+'</small>'+(fail?'<em>'+reason[fail]+'</em>':''),()=>decorShop(build,k),item.name);
+        tile.disabled=!!fail;choices.push(tile);
+      }
+      choices.push(button(rack,icon('no')+word('Tillbaka'),from,'Tillbaka'));
+      choices.at(-1).className='tentOk';
+    }
+    let i=choices.findIndex(b=>!b.disabled);
+    const mark=()=>{choices.forEach((b,n)=>b.classList.toggle('campSelected',i===n));choices[i].scrollIntoView?.({block:'nearest'});};
+    dialog.move=step=>{
+      i=(i+(confirm?Math.sign(step):step)+choices.length)%choices.length;
+      while(choices[i].disabled)i=(i+Math.sign(step)+choices.length)%choices.length;
+      mark();
+    };
+    dialog.back=confirm?()=>decorShop(build):from;dialog.ok=()=>choices[i].click();mark();
+  }
   function store(mode){
     flash.hidden=true;flashTime=0;
     const build=mode==='craft',packUp=mode==='pack',home=mode==='home'||packUp;
-    const stock=[...goods,...hmKit].filter(k=>k!=='goldRod'),used=stock.length-furniture.size;
+    const stock=hmStock(house,goods),used=stock.length-furniture.size;
+    if(home)labelCopies(stock);
     const capacity=hmStages[house.level].slots;
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
     rack.className=build&&plan.workshop?'tentStore travelBench':'tentStore';
@@ -407,17 +471,18 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const grid=document.createElement('section');rack.appendChild(grid);
     const buttons=[],rows=[];
     if(home&&capacity){
+      rack.classList.add("hmShelf");
       const line=strip('','marketExtras hmDecor');line.removeAttribute('aria-hidden');rack.insertBefore(line,grid);
       const add=(html,fn,label)=>buttons.push(button(line,html,fn,label));
       add(icon(packUp?'furnish':'shelf')+word(used+'/'+capacity),()=>store(packUp?'home':'pack'),packUp?'Möblera igen':'Förvaring');
-      for(const [k,colors,title] of [['wall',hmWalls,'Tapet'],['floor',hmFloors,'Golv']])
-        add('<i style="background:'+colors[(house[k]+1)%colors.length]+'"></i>'+word(title),()=>{house[k]=(house[k]+1)%colors.length;room.refresh();close();},title);
+      for(const [k,colors,title] of [['wall',hmWalls,'Tapet'],['accent',hmWalls,'Fond'],['floor',hmFloors,'Golv']])
+        add('<i style="background:'+colors[((house[k]??house.wall)+1)%colors.length]+'"></i>'+word(title),()=>{house[k]=((house[k]??house.wall)+1)%colors.length;room.refresh();close();},title);
       add(icon(house.dim?'sun':'light'),()=>{house.dim=!house.dim;close();},'Byt ljus');
-      rows.push([0,1,2,3]);
+      rows.push([0,1,2,3,4]);
     }
     const columns=home&&capacity&&innerWidth>=700?3:2;
     let first=-1,row=null;
-    for(const k of home?(homeEditor?[...goods,...hmKit]:goods):Object.keys(build?recipes:shop)){
+    for(const k of home?(homeEditor?stock:goods):Object.keys(build?recipes:shop)){
       if(home&&(k==='goldRod'||packUp&&(!furniture.has(k)||k==='bed')))continue;
       let html=icon(k),info,label=names(k),off=false,name=names(k),why='';
       if(home){
@@ -459,6 +524,13 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       row.push(buttons.length);
       buttons.push(tile);
     }
+    if(!home&&house.level){
+      const line=strip('','marketExtras');line.removeAttribute('aria-hidden');
+      const title=build?'Bygg möbler':'Köp möbler';
+      rows.push([buttons.length]);buttons.push(button(line,icon(build?'table':'velvet')+word(title),()=>decorShop(build),title));
+      rack.insertBefore(line,grid);
+      rows.unshift(rows.pop());
+    }
     if(packUp&&!row)words('Allt utom sängen är undanlagt.');
     if(!build&&!home&&basketMode&&wallet.day>=2){
       const line=document.createElement('div');line.className='marketExtras';rack.appendChild(line);
@@ -490,6 +562,13 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     dialog.move=step=>{
       if(Math.abs(step)===1)index=(index+step+buttons.length)%buttons.length;
       else{
+        // Short landscape screens and rotation can change the number of columns.
+        if(home&&capacity&&grid.children.length){
+          const cols=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+          const cells=Array.from(grid.children,b=>buttons.indexOf(b)),lines=[];
+          for(let n=0;n<cells.length;n+=cols)lines.push(cells.slice(n,n+cols));
+          rows.splice(1,rows.findIndex(r=>r[0]>cells.at(-1))-1,...lines);
+        }
         const r=rows.findIndex(list=>list.includes(index)),col=rows[r].indexOf(index);
         const line=rows[(r+Math.sign(step)+rows.length)%rows.length];
         index=line[Math.min(col,line.length-1)];
@@ -521,7 +600,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       !overlap(pos.x,pos.z,.25,.25,o)&&!room.obstacles.some(b=>overlap(o.x,o.z,o.a,o.b,b));
   }
   function decorate(k){
-    if(visit?.owner!=='pip'||visit.tour||(!goods.has(k)&&!(homeEditor&&hmKit.includes(k)))||k==='goldRod'||edit)return;
+    if(visit?.owner!=='pip'||visit.seat||visit.tour||(!goods.has(k)&&!(homeEditor&&(hmKit.includes(k)||house.decor?.includes(k))))||k==='goldRod'||edit)return;
     close();keys.clear();pointer=target=null;
     if(homeEditor){flash.hidden=true;flashTime=0;edit=homeEditor.begin(k,room);last='';return;}
     const old=furniture.get(k);
@@ -572,7 +651,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   // From here until Pip stands up again nothing answers: no keys, taps or exit.
   function sleep(){
-    if(visit?.owner!=='pip'||visit.tour||visit.phase!=='inside'||visit.woke||!rested()||!furniture.has('bed')||dialog||edit)return;
+    if(visit?.owner!=='pip'||visit.seat||visit.tour||visit.phase!=='inside'||visit.woke||!rested()||!furniture.has('bed')||dialog||edit)return;
     keys.clear();pointer=target=null;
     visit.phase='settle';visit.time=0;visit.from=pos.clone();visit.dawned=false;
     nav.hidden=hint.hidden=flash.hidden=true;flashTime=0;last='';
@@ -688,9 +767,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       const fits=valid(edit);
       add('left',icon('left'),'Flytta åt vänster',()=>adjust(-.25),'','');add('up',icon('up'),'Flytta bakåt',()=>adjust(0,-.25),'','');
       add('down',icon('down'),'Flytta framåt',()=>adjust(0,.25),'','');add('right',icon('right'),'Flytta åt höger',()=>adjust(.25),'','');
-      add('turn',icon('turn'),'Vrid ett kvarts varv',()=>adjust(0,0,1),'','Vrid');
+      add('turn',icon('turn'),edit.wall?'Nästa vägg':'Vrid ett kvarts varv',()=>adjust(0,0,1),'',edit.wall?'Vägg':'Vrid');
       add('ok'+fits,icon(fits?'ok':'lock'),fits?'Placera här':'Får inte plats här, flytta lite',()=>confirm(),fits?'tentYes':'tentBad','Klar');
       add('no',icon('no'),'Avbryt',()=>confirm(true),'','Avbryt');
+    }else if(visit.seat){
+      add('stand',icon('up'),'Res dig',stand,'','Res dig');
     }else if(owner==='host'){
       add('talk',icon('talk'),'Prata med borgmästaren',speak,'','Prata');add('craft',icon('bench'),'Tillverka verktyg',()=>store('craft'),'','Bygg');
       add('shop',icon(seaside?'kiosk':'stall'),'Öboden',()=>store('shop'),'','Öboden');add('finds',icon('lens'),'Fynd på ön',finds,'','Fynd');
@@ -699,7 +780,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       if(furniture.has('bed'))add('home',icon('furnish'),'Möblera',()=>store('home'));
       else add('bed',icon('bed')+icon('put'),'Placera fältsäng',()=>decorate('bed'),'','Ställ ut sängen');
     }else add('talk',icon('talk'),'Prata med '+cast[owner],()=>converse(owner),'','Prata');
-    if(!edit&&!visit.tour)add('mail',icon(seaside&&owner==='host'?'chest':'mail'),'Läs brev',()=>letter(owner),'','Brev');
+    if(!visit.seat&&!edit&&!visit.tour)add('mail',icon(seaside&&owner==='host'?'chest':'mail'),'Läs brev',()=>letter(owner),'','Brev');
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
     const needs=!plan.workshop&&['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
@@ -709,8 +790,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     // The day's own instruction is guidance(), shared with the outdoor lead.
     const day=guidance?.()||job?.tip||'';
     const made=needs&&Object.entries(recipes[job.tool]).every(([k,n])=>bag[k]>=n);
-    const tip=visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
-      edit?(valid(edit)?'Flytta '+definite[edit.key]+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
+    const tip=visit.seat?'Tryck för att resa dig.':visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
+      edit?(valid(edit)?'Flytta '+(definite[edit.key]||hmCatalog[hmKind(edit.key)]?.object||'saken')+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
       owner==='pip'?(!furniture.has('bed')?'Ställ ut din säng. Sedan kan du sova här.':
         visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
         rested()?'Nu är du trött. Tryck på Sov och sov gott!':day||'Här bor du. Kom hit och sov när dagen är slut.'):
@@ -790,7 +871,36 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     panel.classList.remove('tentAsleep');veil.style.opacity=0;dream.hidden=true;
     panel.hidden=false;hud.hidden=bar.hidden=true;flash.hidden=true;flashTime=0;close();options();
   }
+  // Borrow the chair only for the pose. Stand up on the last known safe
+  // patch of floor rather than trying to walk out of a solid footprint.
+  function stand(){
+    if(!visit?.seat)return;
+    pos.copy(visit.seat.from);pip.rotation.y=visit.seat.yaw;
+    visit.seat=null;last='';target=null;
+  }
+  function interact(o){
+    const type=hmKind(o.key);
+    if(type==='velvet'||type==='stool'){
+      visit.seat={from:pos.clone(),yaw:pip.rotation.y};
+      pos.set(o.x+.186*Math.sin(o.mesh.rotation.y),.04,o.z+.186*Math.cos(o.mesh.rotation.y));
+      pip.rotation.y=o.turn*Math.PI/2;
+      keys.clear();target=null;pointer=null;last='';brookSound('fabric');
+    }else if(type==='pendant'||type==='reading'){
+      o.off=!o.off;brookSound('fabric');target=null;pointer=null;
+      toast(icon(o.off?'moon':'sun'),o.off?'Släckt':'Tänd');flash.classList.add('hmSwitch');flashTime=1.1;
+    }
+  }
+  function useDecor(){
+    for(const o of furniture.values()){
+      if(!o.mesh.visible||!['velvet','stool','reading','pendant'].includes(hmKind(o.key)))continue;
+      const h=o.mesh.position.y,a=.45;
+      hitBox.min.set(o.x-a,h-.11,o.z-a);hitBox.max.set(o.x+a,h+.66,o.z+a);
+      if(ray.ray.intersectsBox(hitBox)){interact(o);return true;}
+    }
+    return false;
+  }
   function leave(){
+    stand();
     if(!visit||visit.phase!=='inside')return;
     if(dialog){close();return;}
     if(edit){confirm(true);return;}
@@ -810,6 +920,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function key(k,down){
     if(!down){keys.delete(k);return;}
     if(!visit||visit.phase!=='inside')return;
+    if(visit.seat){stand();return;}
     if(k==='escape'){if(dialog?.back)dialog.back();else leave();return;}
     if(dialog?.move){
       const step={a:-1,d:1,w:-2,s:2,arrowleft:-1,arrowright:1,arrowup:-2,arrowdown:2}[k];
@@ -865,8 +976,15 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const hitBox=new T.Box3();
   let grab;
   function point(e){
+    if(visit.seat){stand();pointer=null;return;}
     ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},room.camera);
-    const t=ray.ray.intersectPlane(floor,new T.Vector3());
+    if(!edit&&visit.owner==='pip'&&house.level&&!visit.entry&&e.type==='pointerdown'&&useDecor())return;
+    let t;
+    if(edit?.wall){
+      t=ray.ray.origin.clone().applyAxisAngle(hmAxis,-edit.turn*Math.PI/2);
+      t.z=1.375-t.y;
+    }else if(edit?.ceiling)t=ray.ray.intersectPlane(new T.Plane(hmAxis,-2.16),new T.Vector3());
+    else t=ray.ray.intersectPlane(floor,new T.Vector3());
     if(!t)return;
     if(!roomPins&&!visit.tour&&e.type==='pointerdown'&&['west','east'].includes(visit.owner)){
       // A tap on the neighbour starts a chat.
@@ -1004,7 +1122,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         visit.entry=false;
         if(visit.demo&&!dialog)craftTool(visit.demo);
       }
-    }else if(!dialog&&!edit){
+    }else if(!visit.seat&&!dialog&&!edit){
       const axis=(a,b)=>Number(keys.has(a)||keys.has(b));
       let dx=axis('d','arrowright')-axis('a','arrowleft'),dz=axis('s','arrowdown')-axis('w','arrowup');
       if(dx||dz)target=null;
@@ -1028,7 +1146,14 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const r=PIP2.refs;
     if(r?.campStride&&!reduced&&!morningPrevious){
       r.expression(morningBlink(clock+1.63)<.48?1:0);
-      if(lying)morningBedPose(r,u,waking);
+      if(visit.seat){
+        strideBody(r,.79,.095,0,0,0,-.045,0);
+        r.pack.group.position.copy(r.torso.position);r.pack.group.rotation.copy(r.torso.rotation);
+        for(const l of limbs){
+          if(l.arm){l.g.rotation.z=-l.s*.18;l.bend(-.37,-.84,-.73);}
+          else l.bend(-1.54,-.22,-.23);
+        }
+      }else if(lying)morningBedPose(r,u,waking);
       else if(dialog?.writer&&visitor){
         pip.rotation.y=Math.atan2(room.resident[0]-pos.x,room.resident[1]-pos.z);
         morningConversation(r,dialog,dt,0);
@@ -1043,6 +1168,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         visit.reward=null;
       }else awards.show(b.item,landingPose(b,b.time/b.duration));
     }
+    if(visit.owner==='pip'&&house.level)hmTickDecor(room,furniture,edit,house.dim);
     options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
     pinActions();
     return true;
@@ -1050,7 +1176,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Plain JSON for the landing save: what Pip bought, where it stands and
   // which displays changed the workshop. Coins stay with the wallet's owner.
   function exportState(){
-    return {v:1,house:{...house},goods:[...goods],
+    const packed=homeEditor?.packed;
+    return {v:1,...(packed?.length?{packed}:{}),house:{...house,...(house.decor?{decor:[...house.decor]}:{})},goods:[...goods],
       furniture:homeEditor?homeEditor.snapshot():[...furniture.values()].map(({key,x,z,turn})=>({key,x,z,turn})),
       upgrades:{light:goods.has('light'),goldRod:goods.has('goldRod')||!!wallet.goldRod}};
   }
@@ -1067,8 +1194,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     wallet.goldRod=goods.has('goldRod');
     // Rebuild Pip's room on the next visit, portable lantern included.
     furniture.clear();delete rooms.pip;
-    house=hmHouse(data.house);hmExterior(plan,craft,house);
-    if(homeEditor)homeEditor.restore((Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key))),hmStages[house.level].size);
+    house=hmHouse(data.house);if(house.decor)house.decor=[...house.decor];hmExterior(plan,craft,house);
+    if(homeEditor)homeEditor.restore((Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),hmStages[house.level].size,data.packed);
     else for(const item of Array.isArray(data.furniture)?data.furniture:[]){
       const k=item?.key;
       if(!goods.has(k)||k==='goldRod'||furniture.has(k)||!Number.isFinite(item.x)||!Number.isFinite(item.z))continue;

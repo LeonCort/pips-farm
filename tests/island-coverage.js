@@ -896,6 +896,15 @@ if(plan.days){
    assert(market.furniture.has('light'));
    if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
    market.leave();
+   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4'];
+   market.restoreState(built);market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['table',...built.house.decor]){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   assert.equal(market.furniture.get('reading#2').on,'table');
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   market.leave();
  }
  console.log('Days complete');
 }else if(plan.landing){

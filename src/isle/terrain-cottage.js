@@ -10,7 +10,7 @@ function hmHouse(data={}){
 }
 function hmHouseValid(s){
   if(!s||!Number.isInteger(s.level)||!hmStages[s.level])return false;
-  return Number.isInteger(s.balance)&&s.balance>=0&&s.balance<=hmStages[s.level].price&&
+  return hmDecorValid(s)&&Number.isInteger(s.balance)&&s.balance>=0&&s.balance<=hmStages[s.level].price&&
     Number.isInteger(s.wall)&&!!hmWalls[s.wall]&&Number.isInteger(s.floor)&&!!hmFloors[s.floor]&&
     (s.dim===undefined||typeof s.dim==='boolean')&&(!s.order||(!s.balance&&s.order.to===s.level+1&&
       !!hmStages[s.order.to]&&Number.isSafeInteger(s.order.day)&&s.order.day>0));
@@ -114,12 +114,12 @@ function hmInterior(scene,craft,w,d,house){
   }));
   let old='',skin;
   return ()=>{
-    const id=house.wall+'-'+house.floor;
+    const id=house.wall+'-'+house.floor+'-'+house.accent;
     if(id===old)return;old=id;
     if(skin){scene.remove(skin);skin.traverse(o=>o.geometry?.dispose());}
     skin=craft((add,oval)=>{
       const {board:b}=houseKit(add,oval);
-      b(0,1.85,-d,2*w,2,.055,hmWalls[house.wall],'cloth');
+      b(0,1.85,-d,2*w,2,.055,hmWalls[house.accent??house.wall],'cloth');
       for(const a of [-1,1])b(a*(w-.07),1.84,0,.025,1.94,d*2,hmWalls[house.wall],'cloth');
       for(const a of [-1,1])for(let z=-d+.24;z<d;z+=.39){
         b(a*(w-.089),1.85,z,.009,1.92,.027,'#fff0c8','cloth');
