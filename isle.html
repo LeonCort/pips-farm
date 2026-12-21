@@ -1836,7 +1836,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221202900">
+<meta name="app-ver" content="20261221205714">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -34834,7 +34834,7 @@ function campWorkshop(add,oval,limb,obstacle){
 function campCanvas(craft,key,house,wing=false){
   const tiles=house?hmWidth(wing,house.level):4,depthTiles=wing?6:tiles;
   const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:depthTiles*hmStep+.12}:office?campOffice:campHome;
-  const porch={half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
+  const porch=hmPorch(wing);
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -34946,7 +34946,7 @@ function campCanvas(craft,key,house,wing=false){
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
-  const doors=house&&!wing?hmDoors(house.level,tiles):[];
+  const doors=house?hmDoors(house.level,tiles,wing):[];
   if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
   const daylight=house?hmDaylight(scene,w,d,house,wing):null;
   const refresh=house?hmInterior(scene,craft,w,d,house,doors,wing):null;refresh?.();
@@ -35048,7 +35048,7 @@ function campCanvas(craft,key,house,wing=false){
       }
     }
   }
-  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing,house?.level),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 // The furniture of the first tents. The bed takes the colours of its owner.
@@ -36381,6 +36381,12 @@ function hmSide(room){return room.w-.42;}
 function hmInside(room,x,z){
   return Math.abs(x)<hmSide(room)&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<room.porch.half-.23);
 }
+// Where Pip stands on the way in: by the only door, or at the open front.
+const hmWayOut=room=>room.doors?.find(d=>!d.id);
+function hmEntry(room){
+  const out=hmWayOut(room);
+  return out?{x:out.x*.9,z:out.z}:{x:0,z:room.d-.65};
+}
 // Connect the actual player position to a reachable cell by either pair of
 // straight walking moves. Test the whole swept body, including off-grid props.
 function hmConnect(list,room,x,z,p){
@@ -36404,7 +36410,8 @@ function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   const doors=(room.doors||[]).map(d=>d.landing||d);let reached=0;
   // Steps are solid. Reach their landing without brushing the way upstairs.
   list=list.concat((room.doors||[]).flatMap(d=>d.block||[]));
-  const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
+  const out=hmWayOut(room),start=out?Math.floor(out.z/hmStep+d)*size+Math.floor(out.x/hmStep+w):(2*d-1)*size+w;
+  const queue=[start];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
     const c=n%size,r=Math.floor(n/size),x=Math.max(-side,Math.min(side,(c-w+.5)*hmStep)),z=(r-d+.5)*hmStep;
@@ -36544,9 +36551,9 @@ function hmBuild(craft,key){
   return hmActs[key]?.build?.(craft,mesh)||mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
-function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
+function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles,side=0){
   const maps=hmMarks.maps??={};
-  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
+  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"")+(side||"");if(maps[id])return maps[id];
   function paint(size,draw){
     const c=document.createElement('canvas');c.width=c.height=size;
     const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
@@ -36564,6 +36571,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
     }
     if(wall||ceiling)return;
     // A stitched runner with two footprints marks the reserved entrance.
+    if(side){g.translate(tiles*128,depth*128);g.rotate(side===3?-Math.PI/2:Math.PI/2);g.translate(-tiles*128,-depth*128);}
     g.translate((tiles-4)*128,(depth-4)*256);
     g.globalAlpha=.15;g.fillRect(384,768,256,256);
     g.globalAlpha=.8;
@@ -36611,7 +36619,7 @@ function hmEditor(craft,items,position){
     grid.rotation.set(0,0,0);plate.rotation.set(0,0,0);
     grid.position.set(0,.045,0);
     grid.material.color.set(room.tiles>4&&room.gridDark?.()?0x38222a:0xffe6a1);
-    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles).grid;
+    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles,hmWayOut(room)?.turn).grid;
     grid.scale.set((room.tiles||4)/4,1,(room.depthTiles||room.tiles||4)/4);
     room.scene.add(grid,plate);
   }
@@ -36680,7 +36688,7 @@ function hmEditor(craft,items,position){
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
-    else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    else valid=!(room.porch.half&&o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
     valid&&=!others.some(v=>hmClash(o,v,room));
     checked=o;pose(o,room);
@@ -36773,7 +36781,7 @@ function hmEditor(craft,items,position){
       const change=history.pop();packed=change.packed;reset(change.before,room);
       // Pip may have walked onto the old footprint since the move.
       if(!hmRoute(room.obstacles,position,room)||room.obstacles.some(o=>hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24}))){
-        position.x=0;position.z=room.d-.4;
+        const at=hmEntry(room);position.x=at.x;position.z=hmWayOut(room)?at.z:room.d-.4;
       }
     }};
 }
@@ -36808,9 +36816,13 @@ function hmWingValid(s){
     (o.accent===undefined||Number.isInteger(o.accent)&&!!hmWalls[o.accent]));
 }
 function hmWidth(id,level){return !id?hmStages[level].size:id==='loft'||id==='cellar'?10:6;}
-function hmDoors(level,tiles){
-  const reach=tiles*hmStep-.825;
-  return hmWings.filter(w=>level>=w.level).map(w=>{
+// The rooms to the left and right lie beside the main one. Their only door is on
+// the wall they share with it. It has no id: that is the way home.
+const hmBesideMain=id=>id==='left'||id==='right';
+function hmDoors(level,tiles,wing){
+  const reach=tiles*hmStep-.825,own=hmWings.find(w=>w.id===wing);
+  const list=!wing?hmWings.filter(w=>level>=w.level):hmBesideMain(wing)?[{...own,id:'',name:'Stora rummet',turn:4-own.turn}]:[];
+  return list.map(w=>{
     const sign=w.turn===1?-1:w.turn===3?1:0;
     // The reserved bay holds the steps and, behind them, one clear half-tile
     // row. That landing is the walking goal and where Pip steps off again.
@@ -36826,9 +36838,16 @@ function hmDoors(level,tiles){
 // One list places the window art, its daylight and the wall space to keep free.
 // Every new pane stays inside the area the first windows already kept free, so
 // no placed clock can end up behind one.
-function hmWindows(w,wing){
+// A room behind the back wall leaves no view there, so its windows go.
+const hmRear=hmWings.find(w=>w.id==='rear').level;
+function hmWindows(w,wing,level=0){
+  if(!wing&&level>=hmRear)return [];
   const size=wing==='cellar'?{y:2.42,a:.5,b:.27}:{y:1.8,a:.77,b:.84};
   return [-1,1].map(s=>({x:s*w*.6,...size}));
+}
+// The open front, for a room that is entered from there.
+function hmPorch(wing){
+  return hmBesideMain(wing)?{half:0,length:0,exit:9,rise:0}:{half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
 }
 // Brushing past the steps is not a wish to climb them. A tap has to land on
 // them. Keys have to push straight in, or forward and toward the stair's side.
@@ -36972,23 +36991,25 @@ function hmDoorArt(craft,room){
       });
       stair.position.set(door.solid.x,0,door.solid.z);room.scene.add(stair);continue;
     }
+    // A pair of panelled doors, as between two rooms. Planks, a porthole or a
+    // doorstep would say that it leads outside.
     const frame=craft((add,oval)=>{
-      const {board:b}=houseKit(add,oval),z=-room.d+.21;
-      b(0,1.07,z,1.83,2.14,.11,'#4c302d');
-      for(let i=-3;i<=3;i++)b(i*.228,1.03,z+.07,.219,2.04,.06,door.ink);
+      const {board:b}=houseKit(add,oval),z=-room.d+.14,cream='#ffe8bb',wood='#e3b27a',light='#f2cb98';
+      b(0,1.05,z,1.74,2.1,.06,'#6d4632');
+      b(0,.016,z+.09,1.74,.032,.16,'#a4673f');
       for(const s of [-1,1]){
-        b(s*.91,1.13,z+.09,.15,2.26,.14,'#ffe5ae');
-        b(s*.9,.14,z+.12,.21,.28,.18,'#935134');
-        b(0,1.02+s*.72,z+.13,1.57,.097,.06,'#774732');
+        b(s*.415,1.05,z+.05,.8,2.04,.07,wood,'sandedWood');
+        for(const [y,h] of [[1.62,.68],[.99,.36],[.43,.54]]){
+          b(s*.415,y,z+.085,.56,h,.03,'#c48e58','sandedWood');
+          b(s*.415,y,z+.1,.48,h-.09,.036,light,'sandedWood');
+        }
+        // One coloured tile per leaf tells the rooms apart.
+        b(s*.415,1.62,z+.123,.2,.2,.02,door.ink,'satinEnamel',.785);
+        oval(s*.09,1.02,z+.135,.048,.048,.045,'#ffb74c','brass');
+        b(s*.93,1.1,z+.05,.17,2.2,.12,cream);
       }
-      b(0,2.21,z+.1,2.05,.17,.17,'#ffe5ae');
-      b(0,2.34,z+.09,2.17,.1,.22,'#86452a');
-      b(0,.044,z+.19,1.85,.074,.44,'#c38b50');
-      oval(.54,.91,z+.22,.094,.094,.08,'#ffb74c','brass');
-      oval(0,1.4,z+.14,.3,.3,.04,'#ffd989','brass');
-      oval(0,1.4,z+.17,.236,.236,.038,'#8dccd5','glass');
-      b(0,1.4,z+.22,.036,.46,.03,'#fff0c8');
-      b(0,1.4,z+.22,.46,.036,.03,'#fff0c8');
+      b(0,2.25,z+.05,2.05,.17,.12,cream);
+      b(0,2.35,z+.06,2.14,.045,.16,'#e9c48c');
     });
     frame.rotation.y=door.turn*Math.PI/2;room.scene.add(frame);
   }
@@ -36996,17 +37017,17 @@ function hmDoorArt(craft,room){
 // Expand by replaying the committed groups against the new room. Keep every
 // unaffected placement. If a packed layout walls off a door, reserve a central
 // path and retry. Each expansion adds more slots than this floor can displace.
-function hmReflow(data,level,bedFirst=false){
-  const tiles=hmStages[level].size,doors=hmDoors(level,tiles);
-  const room={tiles,doors,w:tiles*hmStep+.08,d:tiles*hmStep+.12,porch:{half:1.04}};
-  const entry={x:0,z:room.d-.5};
+function hmReflow(data,level,bedFirst=false,wing=''){
+  const tiles=hmWidth(wing,level),doors=hmDoors(level,tiles,wing),w=tiles*hmStep+.08;
+  const room={tiles,doors,w,d:tiles*hmStep+.12,porch:hmPorch(wing),windows:hmWindows(w,wing,level)};
+  const entry=room.porch.half?{x:0,z:room.d-.5}:hmEntry(room);
   const source=data.filter(o=>!o.on).map(o=>hmSnap({...o},o.x,o.z,tiles,tiles));
   // Beds choose first, and the child's own first bed before any other.
   const rank=o=>hmIsBed(o)?o.key in hmFirst?2:1:0;
   const floor=source.filter(hmSolid).sort((a,b)=>rank(b)-rank(a));
   let placed=[],pending=[],packed=[];
   function clear(o){
-    return !(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    return !(room.porch.half&&o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !doors.some(d=>hmOverlap(o,d))&&!placed.some(v=>hmSolid(v)&&hmOverlap(v,o));
   }
   for(const o of floor)(!bedFirst&&clear(o)?placed:pending).push(o);
@@ -37032,7 +37053,7 @@ function hmReflow(data,level,bedFirst=false){
       hmWallFits(p,room)&&!placed.some(v=>hmClash(p,v,room)||v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
       !placed.some(v=>hmClash(p,v,room))&&clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
     if(match)placed.push(match);
-    else if(hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
+    else if(!wing&&hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
     else packed.push(...data.filter(v=>v.on===o.key));
   }
   // Slide a rug off a new opening. With no free floor left it goes to storage.
@@ -37067,6 +37088,18 @@ function hmPlanIcon(level){
     if(level===min)map+='<path stroke-linecap="round" d="M'+(x+w/2-6)+' '+(y+w/2)+'h12m-6 -6v12"/>';
   }
   return map+'<path d="M42 70h12" stroke-width="5" stroke-linecap="round"/></svg>';
+}
+// Homes from before the side doors keep everything. What stands in the new way
+// in, or hangs on its wall, moves over. Without a free spot it goes to storage.
+function hmFitSides(list,packed,level){
+  for(const {id} of hmWings.filter(w=>hmBesideMain(w.id)&&level>=w.level)){
+    const mine=list.filter(o=>o.room===id);
+    if(!mine.length)continue;
+    const plan=hmReflow(mine.map(({room,...o})=>o),level,false,id);
+    if(!plan.moved)continue;
+    list=list.filter(o=>o.room!==id).concat(plan.pieces.map(o=>({...o,room:id})));packed=packed.concat(plan.packed);
+  }
+  return [list,packed];
 }
 // First Morning home projects. The mayor advances the cottage at dawn.
 // Keep payment, order and appearance inside the existing journal transaction.
@@ -37172,7 +37205,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
       b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cellar?'#7a4a30':cream);
       b(a*w,1.38,d,.18,2.8,.15,oak);
     }
-    for(const {x,y} of hmWindows(w,wing)){
+    for(const {x,y} of hmWindows(w,wing,house.level)){
       if(cellar){
         // A slit under the beam, set deep in a pale stone surround.
         for(const s of [-1,1]){
@@ -37210,8 +37243,9 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
     }
     if(loft)hmAttic(add,b,w,d);
     if(loft||cellar)hmArrival(add,oval,b,d,loft);
-    else b(0,-.045,d+.73,2.08,.085,1.49,oak);
-    for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
+    else if(!hmBesideMain(wing))b(0,-.045,d+.73,2.08,.085,1.49,oak,'driftwood');
+    if(hmBesideMain(wing))b(0,.023,d,w*2,.07,.095,cream);
+    else for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
   }));
   let old='',skin;
   return ()=>{
@@ -37236,7 +37270,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
         const z=-d+(j+.5)*size,cut=(j%3-1)*w*.55;
         for(const [x1,x2] of [[-w,cut],[cut,w]])
           for(const [l,r,n,f] of hmAround(x1+.006,x2-.006,z-size/2+.006,z+size/2-.006,hole))
-            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'boards');
+            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'driftwood');
       }
     });
     scene.add(skin);
@@ -37263,8 +37297,9 @@ function hmDaylight(scene,w,d,house,wing){
       g.arc(60+x*8,60+y*8,48,(x?y?0:-.5:y?.5:1)*Math.PI,(x?y?.5:0:y?1:1.5)*Math.PI);g.fill();
     }
   }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
-  const view=new T.CanvasTexture(sky),windows=[],pools=[];
-  for(const {x,y} of hmWindows(w,wing)){
+  const panes=hmWindows(w,wing,house.level),view=new T.CanvasTexture(sky),windows=[],pools=[];
+  if(!panes.length)return ()=>{};
+  for(const {x,y} of panes){
     const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
       .translate(x,y,-d+.167);
     const uv=pane.attributes.uv;
@@ -37933,10 +37968,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     loadRoom(id,layout(),homeEditor.packed);
     room=rooms[id||'pip']??=campCanvas(craft,'pip',homeFinish(),id);
     room.scene.add(pip);room.furnished=true;homeEditor.sync(room);room.resetView();
-    if(id)pos.set(0,.04,room.d-.65);
+    const out=hmWayOut(room);
+    if(id){const at=hmEntry(room);pos.set(at.x,.04,at.z);}
     else if(door.landing)pos.set(door.landing.x,.04,door.landing.z);
     else pos.set(door.x*.9,.04,door.z*.9);
-    pip.rotation.y=id?Math.PI:Math.atan2(-door.x,-door.z);
+    pip.rotation.y=id?out?Math.atan2(-out.x,-out.z):Math.PI:Math.atan2(-door.x,-door.z);
     panel.setAttribute('aria-label',id?door.name:'Stora rummet');
     // A key still held from the last room must be released before it walks
     // here, or its repeats would carry Pip straight back.
@@ -39161,7 +39197,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     furniture.clear();delete rooms.pip;
     for(const w of hmWings)delete rooms[w.id];
     house=hmHouse(data.house);if(house.rooms)house.rooms=JSON.parse(JSON.stringify(house.rooms));if(house.decor)house.decor=[...house.decor];hmExterior(plan,craft,house);
-    if(homeEditor)loadRoom('',(Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),data.packed||[]);
+    if(homeEditor)loadRoom('',...hmFitSides((Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),data.packed||[],house.level));
     else for(const item of Array.isArray(data.furniture)?data.furniture:[]){
       const k=item?.key;
       if(!goods.has(k)||k==='goldRod'||furniture.has(k)||!Number.isFinite(item.x)||!Number.isFinite(item.z))continue;

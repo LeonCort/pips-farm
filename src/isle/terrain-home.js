@@ -82,6 +82,12 @@ function hmSide(room){return room.w-.42;}
 function hmInside(room,x,z){
   return Math.abs(x)<hmSide(room)&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<room.porch.half-.23);
 }
+// Where Pip stands on the way in: by the only door, or at the open front.
+const hmWayOut=room=>room.doors?.find(d=>!d.id);
+function hmEntry(room){
+  const out=hmWayOut(room);
+  return out?{x:out.x*.9,z:out.z}:{x:0,z:room.d-.65};
+}
 // Connect the actual player position to a reachable cell by either pair of
 // straight walking moves. Test the whole swept body, including off-grid props.
 function hmConnect(list,room,x,z,p){
@@ -105,7 +111,8 @@ function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   const doors=(room.doors||[]).map(d=>d.landing||d);let reached=0;
   // Steps are solid. Reach their landing without brushing the way upstairs.
   list=list.concat((room.doors||[]).flatMap(d=>d.block||[]));
-  const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
+  const out=hmWayOut(room),start=out?Math.floor(out.z/hmStep+d)*size+Math.floor(out.x/hmStep+w):(2*d-1)*size+w;
+  const queue=[start];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
     const c=n%size,r=Math.floor(n/size),x=Math.max(-side,Math.min(side,(c-w+.5)*hmStep)),z=(r-d+.5)*hmStep;
@@ -245,9 +252,9 @@ function hmBuild(craft,key){
   return hmActs[key]?.build?.(craft,mesh)||mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
-function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
+function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles,side=0){
   const maps=hmMarks.maps??={};
-  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
+  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"")+(side||"");if(maps[id])return maps[id];
   function paint(size,draw){
     const c=document.createElement('canvas');c.width=c.height=size;
     const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
@@ -265,6 +272,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
     }
     if(wall||ceiling)return;
     // A stitched runner with two footprints marks the reserved entrance.
+    if(side){g.translate(tiles*128,depth*128);g.rotate(side===3?-Math.PI/2:Math.PI/2);g.translate(-tiles*128,-depth*128);}
     g.translate((tiles-4)*128,(depth-4)*256);
     g.globalAlpha=.15;g.fillRect(384,768,256,256);
     g.globalAlpha=.8;
@@ -312,7 +320,7 @@ function hmEditor(craft,items,position){
     grid.rotation.set(0,0,0);plate.rotation.set(0,0,0);
     grid.position.set(0,.045,0);
     grid.material.color.set(room.tiles>4&&room.gridDark?.()?0x38222a:0xffe6a1);
-    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles).grid;
+    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles,hmWayOut(room)?.turn).grid;
     grid.scale.set((room.tiles||4)/4,1,(room.depthTiles||room.tiles||4)/4);
     room.scene.add(grid,plate);
   }
@@ -381,7 +389,7 @@ function hmEditor(craft,items,position){
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
-    else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    else valid=!(room.porch.half&&o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
     valid&&=!others.some(v=>hmClash(o,v,room));
     checked=o;pose(o,room);
@@ -474,7 +482,7 @@ function hmEditor(craft,items,position){
       const change=history.pop();packed=change.packed;reset(change.before,room);
       // Pip may have walked onto the old footprint since the move.
       if(!hmRoute(room.obstacles,position,room)||room.obstacles.some(o=>hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24}))){
-        position.x=0;position.z=room.d-.4;
+        const at=hmEntry(room);position.x=at.x;position.z=hmWayOut(room)?at.z:room.d-.4;
       }
     }};
 }

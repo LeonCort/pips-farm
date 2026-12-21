@@ -224,7 +224,7 @@ async function run(b,view,part){
     assert.equal(await load(2,[tv('tv#4',0,0)]),true);
     // Builders who open a wall move the set to a free one. Nothing goes missing.
     for(const level of [3,4,5,6,7])for(const [x,turn] of [[0,0],[0,1],[0,3]]){
-      const [kept,fits]=await game('(()=>{const data='+JSON.stringify([{key:'bed',x:1.1,z:1.1,turn:0},tv('tv#4',x,turn)])+',level='+level+',size=hmStages[level].size,o=hmReflow(data,level).pieces.find(o=>o.key==="tv#4");return [!!o,!!o&&hmWallFits(hmSnap({...o},o.x,o.z,size,size),{tiles:size,w:size*hmStep+.08,doors:hmDoors(level,size)})];})()');
+      const [kept,fits]=await game('(()=>{const data='+JSON.stringify([{key:'bed',x:1.1,z:1.1,turn:0},tv('tv#4',x,turn)])+',level='+level+',size=hmStages[level].size,o=hmReflow(data,level).pieces.find(o=>o.key==="tv#4");return [!!o,!!o&&hmWallFits(hmSnap({...o},o.x,o.z,size,size),{tiles:size,w:size*hmStep+.08,windows:hmWindows(size*hmStep+.08,"",level),doors:hmDoors(level,size)})];})()');
       assert(kept&&fits,'level '+level+' wall '+turn);
     }
     assert.equal(await load(5,[tv('tv#4',2.2,3),tv('tv#6',-2.2,1)]),true,'beside the doors');

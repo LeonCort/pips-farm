@@ -29,9 +29,13 @@ function hmWingValid(s){
     (o.accent===undefined||Number.isInteger(o.accent)&&!!hmWalls[o.accent]));
 }
 function hmWidth(id,level){return !id?hmStages[level].size:id==='loft'||id==='cellar'?10:6;}
-function hmDoors(level,tiles){
-  const reach=tiles*hmStep-.825;
-  return hmWings.filter(w=>level>=w.level).map(w=>{
+// The rooms to the left and right lie beside the main one. Their only door is on
+// the wall they share with it. It has no id: that is the way home.
+const hmBesideMain=id=>id==='left'||id==='right';
+function hmDoors(level,tiles,wing){
+  const reach=tiles*hmStep-.825,own=hmWings.find(w=>w.id===wing);
+  const list=!wing?hmWings.filter(w=>level>=w.level):hmBesideMain(wing)?[{...own,id:'',name:'Stora rummet',turn:4-own.turn}]:[];
+  return list.map(w=>{
     const sign=w.turn===1?-1:w.turn===3?1:0;
     // The reserved bay holds the steps and, behind them, one clear half-tile
     // row. That landing is the walking goal and where Pip steps off again.
@@ -47,9 +51,16 @@ function hmDoors(level,tiles){
 // One list places the window art, its daylight and the wall space to keep free.
 // Every new pane stays inside the area the first windows already kept free, so
 // no placed clock can end up behind one.
-function hmWindows(w,wing){
+// A room behind the back wall leaves no view there, so its windows go.
+const hmRear=hmWings.find(w=>w.id==='rear').level;
+function hmWindows(w,wing,level=0){
+  if(!wing&&level>=hmRear)return [];
   const size=wing==='cellar'?{y:2.42,a:.5,b:.27}:{y:1.8,a:.77,b:.84};
   return [-1,1].map(s=>({x:s*w*.6,...size}));
+}
+// The open front, for a room that is entered from there.
+function hmPorch(wing){
+  return hmBesideMain(wing)?{half:0,length:0,exit:9,rise:0}:{half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
 }
 // Brushing past the steps is not a wish to climb them. A tap has to land on
 // them. Keys have to push straight in, or forward and toward the stair's side.
@@ -193,23 +204,25 @@ function hmDoorArt(craft,room){
       });
       stair.position.set(door.solid.x,0,door.solid.z);room.scene.add(stair);continue;
     }
+    // A pair of panelled doors, as between two rooms. Planks, a porthole or a
+    // doorstep would say that it leads outside.
     const frame=craft((add,oval)=>{
-      const {board:b}=houseKit(add,oval),z=-room.d+.21;
-      b(0,1.07,z,1.83,2.14,.11,'#4c302d');
-      for(let i=-3;i<=3;i++)b(i*.228,1.03,z+.07,.219,2.04,.06,door.ink);
+      const {board:b}=houseKit(add,oval),z=-room.d+.14,cream='#ffe8bb',wood='#e3b27a',light='#f2cb98';
+      b(0,1.05,z,1.74,2.1,.06,'#6d4632');
+      b(0,.016,z+.09,1.74,.032,.16,'#a4673f');
       for(const s of [-1,1]){
-        b(s*.91,1.13,z+.09,.15,2.26,.14,'#ffe5ae');
-        b(s*.9,.14,z+.12,.21,.28,.18,'#935134');
-        b(0,1.02+s*.72,z+.13,1.57,.097,.06,'#774732');
+        b(s*.415,1.05,z+.05,.8,2.04,.07,wood,'sandedWood');
+        for(const [y,h] of [[1.62,.68],[.99,.36],[.43,.54]]){
+          b(s*.415,y,z+.085,.56,h,.03,'#c48e58','sandedWood');
+          b(s*.415,y,z+.1,.48,h-.09,.036,light,'sandedWood');
+        }
+        // One coloured tile per leaf tells the rooms apart.
+        b(s*.415,1.62,z+.123,.2,.2,.02,door.ink,'satinEnamel',.785);
+        oval(s*.09,1.02,z+.135,.048,.048,.045,'#ffb74c','brass');
+        b(s*.93,1.1,z+.05,.17,2.2,.12,cream);
       }
-      b(0,2.21,z+.1,2.05,.17,.17,'#ffe5ae');
-      b(0,2.34,z+.09,2.17,.1,.22,'#86452a');
-      b(0,.044,z+.19,1.85,.074,.44,'#c38b50');
-      oval(.54,.91,z+.22,.094,.094,.08,'#ffb74c','brass');
-      oval(0,1.4,z+.14,.3,.3,.04,'#ffd989','brass');
-      oval(0,1.4,z+.17,.236,.236,.038,'#8dccd5','glass');
-      b(0,1.4,z+.22,.036,.46,.03,'#fff0c8');
-      b(0,1.4,z+.22,.46,.036,.03,'#fff0c8');
+      b(0,2.25,z+.05,2.05,.17,.12,cream);
+      b(0,2.35,z+.06,2.14,.045,.16,'#e9c48c');
     });
     frame.rotation.y=door.turn*Math.PI/2;room.scene.add(frame);
   }
@@ -217,17 +230,17 @@ function hmDoorArt(craft,room){
 // Expand by replaying the committed groups against the new room. Keep every
 // unaffected placement. If a packed layout walls off a door, reserve a central
 // path and retry. Each expansion adds more slots than this floor can displace.
-function hmReflow(data,level,bedFirst=false){
-  const tiles=hmStages[level].size,doors=hmDoors(level,tiles);
-  const room={tiles,doors,w:tiles*hmStep+.08,d:tiles*hmStep+.12,porch:{half:1.04}};
-  const entry={x:0,z:room.d-.5};
+function hmReflow(data,level,bedFirst=false,wing=''){
+  const tiles=hmWidth(wing,level),doors=hmDoors(level,tiles,wing),w=tiles*hmStep+.08;
+  const room={tiles,doors,w,d:tiles*hmStep+.12,porch:hmPorch(wing),windows:hmWindows(w,wing,level)};
+  const entry=room.porch.half?{x:0,z:room.d-.5}:hmEntry(room);
   const source=data.filter(o=>!o.on).map(o=>hmSnap({...o},o.x,o.z,tiles,tiles));
   // Beds choose first, and the child's own first bed before any other.
   const rank=o=>hmIsBed(o)?o.key in hmFirst?2:1:0;
   const floor=source.filter(hmSolid).sort((a,b)=>rank(b)-rank(a));
   let placed=[],pending=[],packed=[];
   function clear(o){
-    return !(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    return !(room.porch.half&&o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !doors.some(d=>hmOverlap(o,d))&&!placed.some(v=>hmSolid(v)&&hmOverlap(v,o));
   }
   for(const o of floor)(!bedFirst&&clear(o)?placed:pending).push(o);
@@ -253,7 +266,7 @@ function hmReflow(data,level,bedFirst=false){
       hmWallFits(p,room)&&!placed.some(v=>hmClash(p,v,room)||v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
       !placed.some(v=>hmClash(p,v,room))&&clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
     if(match)placed.push(match);
-    else if(hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
+    else if(!wing&&hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
     else packed.push(...data.filter(v=>v.on===o.key));
   }
   // Slide a rug off a new opening. With no free floor left it goes to storage.
@@ -288,4 +301,16 @@ function hmPlanIcon(level){
     if(level===min)map+='<path stroke-linecap="round" d="M'+(x+w/2-6)+' '+(y+w/2)+'h12m-6 -6v12"/>';
   }
   return map+'<path d="M42 70h12" stroke-width="5" stroke-linecap="round"/></svg>';
+}
+// Homes from before the side doors keep everything. What stands in the new way
+// in, or hangs on its wall, moves over. Without a free spot it goes to storage.
+function hmFitSides(list,packed,level){
+  for(const {id} of hmWings.filter(w=>hmBesideMain(w.id)&&level>=w.level)){
+    const mine=list.filter(o=>o.room===id);
+    if(!mine.length)continue;
+    const plan=hmReflow(mine.map(({room,...o})=>o),level,false,id);
+    if(!plan.moved)continue;
+    list=list.filter(o=>o.room!==id).concat(plan.pieces.map(o=>({...o,room:id})));packed=packed.concat(plan.packed);
+  }
+  return [list,packed];
 }

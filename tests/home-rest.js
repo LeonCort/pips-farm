@@ -16,15 +16,16 @@ let seed=Number(process.argv[2]||7);
 const rnd=()=>{seed=seed*1664525+1013904223>>>0;return seed/4294967296;},pick=a=>a[Math.floor(rnd()*a.length)];
 const base=JSON.parse(fs.readFileSync('build/morning.json'));delete base.story.pin;base.story.offers=[];
 const near=(a,b)=>Math.abs(a-b)<1e-9;
-const makeRoom=(level,id='')=>{
+// `old` is a side room as it was before it got a door of its own.
+const makeRoom=(level,id='',old=false)=>{
   const tiles=c.hmWidth(id,level),depth=id?6:tiles;
-  return {tiles,depthTiles:depth,w:tiles*.55+.08,d:depth*.55+.12,porch:{half:1.04},wing:id,windows:c.hmWindows(tiles*.55+.08,id),
-    doors:id?[]:c.hmDoors(level,tiles),scene:new T.Scene(),obstacles:[]};
+  return {tiles,depthTiles:depth,w:tiles*.55+.08,d:depth*.55+.12,porch:old?{half:1.04}:c.hmPorch(id),wing:id,windows:c.hmWindows(tiles*.55+.08,id,level),
+    doors:old?[]:c.hmDoors(level,tiles,id),scene:new T.Scene(),obstacles:[]};
 };
 const save=(level,decor,furniture,packed,rooms)=>{
   const s=JSON.parse(JSON.stringify(base));
   s.market.goods=['bed','plant','stool','light'];
-  s.market.house={level,balance:0,wall:0,floor:0,decor,...(rooms?{rooms}:{})};
+  s.market.house={level,balance:0,wall:0,floor:0,decor,...(level===7?{storage:6}:{}),...(rooms?{rooms}:{})};
   s.market.furniture=furniture;s.market.packed=packed;
   return JSON.parse(JSON.stringify(s));
 };
@@ -82,7 +83,7 @@ function check(level,decor,e,room,items,position,label){
 const homes=Number(process.argv[3]||110);
 for(let n=0;n<homes;n++){
   const level=1+n%7,wing=level>2&&rnd()<.35?pick(['rear','left','right','loft','cellar'].filter((_,i)=>level>=3+i)):'';
-  const room=makeRoom(level,wing),items=new Map(),position={x:0,z:room.d-.65};
+  const room=makeRoom(level,wing),items=new Map(),position={...c.hmEntry(room)};
   const e=c.hmEditor(null,items,position),decor=[];
   const own=['bed','plant','stool','light','mat','table','mug','mug2'];
   for(let i=0;i<26;i++)decor.push(pick(['bed','quilt','quilt','sofa','sofa','monstera','smallMat','velvet','table','reading','plant','mug','mug','pendant','tide','cafe','cafe','shelf','shelf','screen','mat','piano','metronome','tape','tv',...Object.keys(c.catalog)])+'#'+(i+1));
@@ -116,6 +117,56 @@ for(let n=0;n<homes;n++){
 }
 if(homes>99)assert(counts.slots>50&&counts.packed>50&&counts.turned===15,JSON.stringify(counts));
 console.log('Random homes always pass the save check, and every reachable seat has a clear way',JSON.stringify(counts));
+// Side rooms saved before they had a door of their own were entered from the
+// front. Whatever stands in the new way in moves over or goes to storage.
+{
+  const sum={rooms:0,moved:0,stored:0,onDoor:0,packedTops:0};
+  const own=o=>[o.key,o.x.toFixed(3),o.z.toFixed(3),o.turn].join(),json=o=>JSON.parse(JSON.stringify(o));
+  for(let n=0;n<(homes>99?160:40);n++){
+    const id=n%2?'left':'right',tight=n%8>5,level=tight?7:(id==='left'?4:5)+n%3,room=makeRoom(level,id,true),items=new Map(),e=c.hmEditor(null,items,{x:0,z:room.d-.65});
+    e.restore([],room.tiles,[],room.depthTiles);e.sync(room);
+    const decor=[],door=c.hmDoors(level,6,id)[0];
+    // Every fourth room is packed as tightly as the editor allows.
+    for(let i=0;i<(tight?44:22);i++)decor.push((tight&&i%2?pick(['table','velvet','shelf','mug','tide']):pick(['sofa','velvet','velvet','table','cafe','shelf','mug','reading','plant','monstera','smallMat','mat','tide','tide','screen','tv','piano','bookcase','pendant','quilt','tape'].filter(k=>c.kinds[k])))+'#'+(i+1));
+    for(const [i,key] of decor.entries()){
+      const o=e.begin(key,room);
+      // Half of the pieces go for the wall and floor where the door will be.
+      if(!o.on)for(const t of [0,1])if(i%2){e.adjust(o,room,0,0,o.wall&&t<1&&o.turn!==door.turn?(door.turn-o.turn+4)%4:0);e.adjust(o,room,door.x,door.z+(i%3-1)*.55);}
+        else e.adjust(o,room,(rnd()*2-1)*room.w,(rnd()*2-1)*room.d);
+      if(tight&&!e.valid(o))for(let k=0;k<144&&!e.valid(o);k++)e.adjust(o,room,((k%12)-5.5)*.55-o.x,(Math.floor(k/12)-5.5)*.55-o.z);
+      e.finish(o,room,!e.valid(o));
+    }
+    const was=json(e.snapshot()).map(o=>({...o,room:id})),stored=json(e.packed),rest={key:'bed',x:-1.1,z:-1.1,turn:0};
+    const label='old '+id+' room '+n;
+    sum.onDoor+=was.some(o=>c.hmOverlap(c.hmSnap({...o},o.x,o.z,6,6),door));
+    const [list,packed]=c.hmFitSides([rest,...was],stored,level),now=json(list).filter(o=>o.room===id);
+    assert.deepEqual(json(list[0]),rest,label+' touched the main room');
+    assert(c.morningValidSave(save(level,decor,json(list),json(packed).map(({key,on,turn,slot})=>({key,on,turn,...(slot?{slot}:{})})),{[id]:{wall:0,floor:0,dim:false}})),label+' cannot be saved');
+    const next=makeRoom(level,id),here=new Map(),at={...c.hmEntry(next)},f=c.hmEditor(null,here,at);
+    f.restore(now,6,json(packed),6);f.sync(next);
+    // Nothing invented, nothing doubled, and every mug still knows its table.
+    const seen=[...now,...packed].map(o=>o.key);assert.equal(new Set(seen).size,seen.length,label+' doubled a piece');
+    for(const o of was){
+      const got=now.find(v=>v.key===o.key),box=packed.find(v=>v.key===o.key);
+      if(!got){sum.stored++;if(o.on){sum.packedTops++;assert(box&&box.on===o.on,label+' lost '+o.key);assert(!now.some(v=>v.key===o.on));}}
+      else{assert.equal(got.on,o.on);assert.equal(got.off,o.off);if(own(got)!==own(o))sum.moved++;}
+    }
+    for(const o of here.values()){
+      if(o.wall)assert(c.hmWallFits(o,next),label+' hangs '+o.key+' over the door or a window');
+      else if(!o.on&&!o.rug&&!o.ceiling)assert(!c.hmOverlap(o,door),label+' leaves '+o.key+' in the door');
+      assert(!o.ceiling||own(was.find(v=>v.key===o.key))===own(o));
+    }
+    assert(c.hmInside(next,at.x,at.z)&&!c.hmThresholds(next).concat(next.obstacles).some(v=>Math.abs(at.x-v.x)<v.a+.2298&&Math.abs(at.z-v.z)<v.b+.2298&&!v.door),label+' starts inside something');
+    assert(c.hmRoute(next.obstacles,at,next),label+' shuts Pip in');
+    check(level,decor,f,next,here,at,label);
+    // The next visit finds the room as it was left.
+    const again=c.hmFitSides(json(list),json(packed),level);
+    assert.deepEqual(json(again),json([list,packed]),label+' moved again');
+    sum.rooms++;
+  }
+  assert(sum.onDoor>10&&sum.moved>10&&(homes<100||sum.stored>5),JSON.stringify(sum));
+  console.log('Side rooms from before their own door keep everything, and the way in is free',JSON.stringify(sum));
+}
 // Damaged places on a table are refused, never repaired by guesswork.
 {
   const decor=['cafe#1','mug#2','mug#3'],at=(slot,x,z,on='cafe#1')=>({key:'mug#'+(slot===undefined?2:3),x,z,turn:0,on,...(slot===undefined?{}:{slot})});

@@ -422,10 +422,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     loadRoom(id,layout(),homeEditor.packed);
     room=rooms[id||'pip']??=campCanvas(craft,'pip',homeFinish(),id);
     room.scene.add(pip);room.furnished=true;homeEditor.sync(room);room.resetView();
-    if(id)pos.set(0,.04,room.d-.65);
+    const out=hmWayOut(room);
+    if(id){const at=hmEntry(room);pos.set(at.x,.04,at.z);}
     else if(door.landing)pos.set(door.landing.x,.04,door.landing.z);
     else pos.set(door.x*.9,.04,door.z*.9);
-    pip.rotation.y=id?Math.PI:Math.atan2(-door.x,-door.z);
+    pip.rotation.y=id?out?Math.atan2(-out.x,-out.z):Math.PI:Math.atan2(-door.x,-door.z);
     panel.setAttribute('aria-label',id?door.name:'Stora rummet');
     // A key still held from the last room must be released before it walks
     // here, or its repeats would carry Pip straight back.
@@ -1650,7 +1651,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     furniture.clear();delete rooms.pip;
     for(const w of hmWings)delete rooms[w.id];
     house=hmHouse(data.house);if(house.rooms)house.rooms=JSON.parse(JSON.stringify(house.rooms));if(house.decor)house.decor=[...house.decor];hmExterior(plan,craft,house);
-    if(homeEditor)loadRoom('',(Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),data.packed||[]);
+    if(homeEditor)loadRoom('',...hmFitSides((Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),data.packed||[],house.level));
     else for(const item of Array.isArray(data.furniture)?data.furniture:[]){
       const k=item?.key;
       if(!goods.has(k)||k==='goldRod'||furniture.has(k)||!Number.isFinite(item.x)||!Number.isFinite(item.z))continue;

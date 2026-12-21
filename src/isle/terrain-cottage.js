@@ -102,7 +102,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
       b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cellar?'#7a4a30':cream);
       b(a*w,1.38,d,.18,2.8,.15,oak);
     }
-    for(const {x,y} of hmWindows(w,wing)){
+    for(const {x,y} of hmWindows(w,wing,house.level)){
       if(cellar){
         // A slit under the beam, set deep in a pale stone surround.
         for(const s of [-1,1]){
@@ -140,8 +140,9 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
     }
     if(loft)hmAttic(add,b,w,d);
     if(loft||cellar)hmArrival(add,oval,b,d,loft);
-    else b(0,-.045,d+.73,2.08,.085,1.49,oak);
-    for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
+    else if(!hmBesideMain(wing))b(0,-.045,d+.73,2.08,.085,1.49,oak,'driftwood');
+    if(hmBesideMain(wing))b(0,.023,d,w*2,.07,.095,cream);
+    else for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
   }));
   let old='',skin;
   return ()=>{
@@ -166,7 +167,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
         const z=-d+(j+.5)*size,cut=(j%3-1)*w*.55;
         for(const [x1,x2] of [[-w,cut],[cut,w]])
           for(const [l,r,n,f] of hmAround(x1+.006,x2-.006,z-size/2+.006,z+size/2-.006,hole))
-            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'boards');
+            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'driftwood');
       }
     });
     scene.add(skin);
@@ -193,8 +194,9 @@ function hmDaylight(scene,w,d,house,wing){
       g.arc(60+x*8,60+y*8,48,(x?y?0:-.5:y?.5:1)*Math.PI,(x?y?.5:0:y?1:1.5)*Math.PI);g.fill();
     }
   }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
-  const view=new T.CanvasTexture(sky),windows=[],pools=[];
-  for(const {x,y} of hmWindows(w,wing)){
+  const panes=hmWindows(w,wing,house.level),view=new T.CanvasTexture(sky),windows=[],pools=[];
+  if(!panes.length)return ()=>{};
+  for(const {x,y} of panes){
     const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
       .translate(x,y,-d+.167);
     const uv=pane.attributes.uv;

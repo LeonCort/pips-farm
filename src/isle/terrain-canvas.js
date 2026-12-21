@@ -357,7 +357,7 @@ function campWorkshop(add,oval,limb,obstacle){
 function campCanvas(craft,key,house,wing=false){
   const tiles=house?hmWidth(wing,house.level):4,depthTiles=wing?6:tiles;
   const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:depthTiles*hmStep+.12}:office?campOffice:campHome;
-  const porch={half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
+  const porch=hmPorch(wing);
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -469,7 +469,7 @@ function campCanvas(craft,key,house,wing=false){
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
-  const doors=house&&!wing?hmDoors(house.level,tiles):[];
+  const doors=house?hmDoors(house.level,tiles,wing):[];
   if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
   const daylight=house?hmDaylight(scene,w,d,house,wing):null;
   const refresh=house?hmInterior(scene,craft,w,d,house,doors,wing):null;refresh?.();
@@ -571,7 +571,7 @@ function campCanvas(craft,key,house,wing=false){
       }
     }
   }
-  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing,house?.level),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 // The furniture of the first tents. The bed takes the colours of its owner.

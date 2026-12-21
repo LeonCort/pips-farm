@@ -21,7 +21,7 @@ function rules(){
   const {g}=c,kinds=[...new Set([...Object.keys(g.kinds),...Object.keys(g.catalog)])];
   const makeRoom=level=>{
     const tiles=g.stages[level].size;
-    return {tiles,depthTiles:tiles,w:tiles*.55+.08,d:tiles*.55+.12,porch:{half:1.04},doors:c.hmDoors(level,tiles),scene:new T.Scene(),obstacles:[]};
+    return {tiles,depthTiles:tiles,w:tiles*.55+.08,d:tiles*.55+.12,porch:c.hmPorch(''),windows:c.hmWindows(tiles*.55+.08,'',level),doors:c.hmDoors(level,tiles),scene:new T.Scene(),obstacles:[]};
   };
   const bed={key:'bed',x:-1.1,z:-1.1,turn:0};
   const setup=(level,pieces)=>{

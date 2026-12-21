@@ -97,6 +97,7 @@ node tests/first-hour-path.js              # Tage navigates around the workshop 
 node tests/home-rest.js                    # First Morning furniture core: random homes against the save check, tabletop places, ways to every seat and bed
 node tests/home-use.js                     # First Morning furniture by touch: tap or drag, sofa, beds, lamps, getting up (tablet, phone, Low)
 node tests/home-sound.js                   # First Morning piano, metronome, tape player and screen: what is really heard, when it stops, muted, on every wall (tablet, phone, Low)
+node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
@@ -233,6 +234,10 @@ Keys are saved in children's homes: never rename or remove one.
 What only one piece has goes in a fifth table, `hmActs` in `src/isle/terrain-home-sound.js`: moving parts
 (`build`, `pose`), its own `tunes` or `song`, and what its screen shows (`paint`). Without an entry a piece
 takes the tunes of its `use` from `hmUses` and stands still while it plays.
+
+Rooms follow from data too: `hmWings`, `hmDoors`, `hmPorch` and `hmWindows` in `src/isle/terrain-rooms.js`. Every door
+between two rooms sits on the wall they share, on both sides of it. Only the front of the house looks like a way
+outdoors, and a wall with a room behind it has no window. Floors under furniture use the calm `driftwood` finish.
 
 **Pick the lane.** Look at what the change touches, and take the slowest lane that fits.
 
