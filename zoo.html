@@ -609,7 +609,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221173052">
+<meta name="app-ver" content="20261221211812">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -972,7 +972,8 @@ const ITEM_H = { fish: 0.16 }; /* height of each thing Pip carries in the basket
 const Snd = {
   ctx: null, k: null, base: 0, out: null, until: 0, last: {},
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    /* 'interrupted' is what Safari calls it after a phone call or a locked screen */
+    if (this.ctx) { if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return; }
     try { const A = window.AudioContext || window.webkitAudioContext; this.ctx = new A(); this.out = this.ctx.createGain(); this.out.gain.value = state.sound ? 1 : 0; this.out.connect(this.ctx.destination); this.k = window.SOUND.kit(this.ctx, { dest: this.out }); this.base = this.ctx.currentTime; } catch (e) { this.ctx = null; this.k = null; }
   },
   set(on) { if (this.out) this.out.gain.value = on ? 1 : 0; },

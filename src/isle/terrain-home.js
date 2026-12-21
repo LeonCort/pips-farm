@@ -5,15 +5,44 @@ const hmKit=['mat','table','mug','mug2'];
 // top holds small pieces, one per place in slots (offsets in metres before the
 // piece is turned, one centred place when left out). use names what a tap does.
 // seats are where Pip sits, tall is how high a tap or the button should reach.
+// face turns the seat by quarters, for a stool that looks along the piece.
+// row fixes the height of a wall piece, swing turns it out from a side wall, and
+// high is how far up a floor piece reaches, when that is above Pip's head.
+// lamp is the light of a lamp: which part of the model glows, in which colour,
+// and the height and size of its halo. hands are the hands of a clock: name,
+// length, width and depth. slim narrows the model to fit its footprint.
+// foot is the contact shadow of a small piece, feet those of four legs (offset
+// along and across, then size). instead names what the first such piece takes
+// the place of: the portable lantern, or the round rug painted on the floor.
+// Moving parts and tunes of a single piece are in hmActs, terrain-home-sound.js.
 const hmKinds={
-  bed:{w:2,d:4,bed:true,use:'rest',tall:.7},plant:{small:true},light:{},stool:{use:'sit',seats:[[0,.186]],tall:.6},
-  velvet:{use:'sit',seats:[[0,.186]],tall:.66},reading:{small:true,use:'lamp'},pendant:{ceiling:true,use:'lamp'},tide:{wall:true},
-  table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true},
-  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
-  monstera:{},smallMat:{rug:true,w:3,d:3}
+  bed:{w:2,d:4,bed:true,use:'rest',tall:.7,slim:.89,feet:[.5,.76,.49,.32]},
+  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},
+  stool:{use:'sit',seats:[[0,.186]],tall:.6},
+  velvet:{use:'sit',seats:[[0,.186]],tall:.66},
+  sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
+  bookcase:{w:4,d:2},
+  mat:{rug:true,w:4,d:4,instead:'rug'},
+  smallMat:{rug:true,w:3,d:3},
+  plant:{small:true,foot:.87},
+  monstera:{},
+  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},
+  metronome:{small:true,use:'beat'},
+  tape:{small:true,use:'tape'},
+  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
+  table:{top:.58,feet:[.315,.315,.38,.38]},
+  mug:{small:true},
+  light:{instead:'lantern'},
+  reading:{small:true,use:'lamp',lamp:{part:'cloth',glow:0xffa238,halo:[.47,1.18]}},
+  pendant:{ceiling:true,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[-.12,1.39]}},
+  tide:{wall:true,hands:[['hour',.18,.047,.142],['minute',.26,.029,.153]]}
 };
+// Where the pieces of a first home are offered, before the child moves them.
+const hmStart={bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}};
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
+// Only the first piece counts, never a numbered copy.
+function hmInstead(list,what){for(const o of list)if(hmKinds[o.key]?.instead===what)return o;}
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
 function hmTurned(o,x,z){
@@ -39,7 +68,7 @@ function hmSnap(o,x,z,w=4,d=4){
   if(k.wall)d=2.5;
   const a=(odd?k.d:k.w)||2,b=(odd?k.w:k.d)||2;
   o.gx=Math.max(-w,Math.min(w-a,Math.round(x/hmStep-a/2)));
-  o.gz=Math.max(-d,Math.min(d-b,Math.round(z/hmStep-b/2+d)-d));
+  o.gz=k.row??Math.max(-d,Math.min(d-b,Math.round(z/hmStep-b/2+d)-d));
   o.a=a*hmStep/2;o.b=b*hmStep/2;
   o.x=(o.gx+a/2)*hmStep;o.z=(o.gz+b/2)*hmStep;
   o.rug=!!k.rug;o.wall=!!k.wall;o.ceiling=!!k.ceiling;
@@ -52,6 +81,12 @@ function hmOverHole(o,doors){return !!doors?.some(d=>d.stairs<0&&hmOverlap(o,d.s
 function hmSide(room){return room.w-.42;}
 function hmInside(room,x,z){
   return Math.abs(x)<hmSide(room)&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<room.porch.half-.23);
+}
+// Where Pip stands on the way in: by the only door, or at the open front.
+const hmWayOut=room=>room.doors?.find(d=>!d.id);
+function hmEntry(room){
+  const out=hmWayOut(room);
+  return out?{x:out.x*.9,z:out.z}:{x:0,z:room.d-.65};
 }
 // Connect the actual player position to a reachable cell by either pair of
 // straight walking moves. Test the whole swept body, including off-grid props.
@@ -76,7 +111,8 @@ function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   const doors=(room.doors||[]).map(d=>d.landing||d);let reached=0;
   // Steps are solid. Reach their landing without brushing the way upstairs.
   list=list.concat((room.doors||[]).flatMap(d=>d.block||[]));
-  const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
+  const out=hmWayOut(room),start=out?Math.floor(out.z/hmStep+d)*size+Math.floor(out.x/hmStep+w):(2*d-1)*size+w;
+  const queue=[start];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
     const c=n%size,r=Math.floor(n/size),x=Math.max(-side,Math.min(side,(c-w+.5)*hmStep)),z=(r-d+.5)*hmStep;
@@ -116,6 +152,8 @@ function hmBeside(o,x,z,seat){
   const p=hmTurned({x:0,z:0,turn:(4-o.turn)%4},x-o.x,z-o.z),k=hmKinds[hmKind(o.key)];
   const end=o.turn%2?o.a:o.b,side=Math.abs(p.z)<end;
   if(k.bed)return side?0:p.z>0?1.4:4;
+  // Up on the piano stool from its own end, or from beside it. Never across.
+  if(k.face)return side?p.x<0?Math.abs(p.z)*.5:undefined:p.x<-.2?.5+Math.abs(p.x-k.seats[seat][0]):undefined;
   return Math.abs(p.x-k.seats[seat][0])*1.5+(side?1.5:p.z>0?0:4);
 }
 // The short way round the furniture to a spot beside o, or null.
@@ -161,49 +199,62 @@ function hmPath(solid,room,from,o,seat=0){
   return path;
 }
 // Walking through a door changes room. Keep a walk to a chair out of there.
+// The solid part is just narrow enough for a body in the first grid column
+// beside the door, so hmPath finds the same ways as hmRoute. The opening that
+// changes room is a little narrower still: walking past never leads through.
+const hmDoorHalf=.59;
+function hmAtDoor(d,x,z){
+  const [along,out]=d.turn?[z,Math.sign(d.x)*x-Math.abs(d.x)-.31]:[x,d.z-.39-z];
+  return !d.stairs&&out>0&&Math.abs(along)<hmDoorHalf+.22;
+}
 function hmThresholds(room){
   return (room.doors||[]).filter(d=>!d.stairs).map(d=>{
     const wall=d.turn?room.w:room.d,near=d.turn?Math.abs(d.x)+.31:-d.z+.39;
     const mid=(wall+1+near)/2,half=(wall+1-near)/2-.23;
-    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:.61}:{x:0,z:-mid,a:.61,b:half};
+    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:hmDoorHalf}:{x:0,z:-mid,a:hmDoorHalf,b:half};
   });
 }
-function hmBuild(craft,key){
-  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
-  const parts=hmModels[hmKind(key)];
-  if(!parts)return campFurnishing(craft,key);
-  const lamp=key==='reading'||key==='pendant',reading=key==='reading';
-  const build=shade=>craft(add=>{
+// Where the picture of a piece is drawn. Every source works with every property.
+function hmDraw(key,owner){
+  const parts=hmModels[key],art=hmRestArt[key]||hmSoundArt[key];
+  if(art)return art;
+  if(!parts)return (add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner);
+  return add=>{
     for(const [color,coat,vertices,indices] of parts){
-      if((lamp&&coat===(reading?'cloth':'glass'))!==shade)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
       g.setIndex(indices);g.scale(.001,.001,.001);add(g,color,coat);
     }
+  };
+}
+const hmFurnishing=(craft,key,owner='pip')=>craft(hmDraw(key,owner));
+function hmBuild(craft,key){
+  const {lamp,hands}=hmKinds[key],draw=hmDraw(key,'pip');
+  // The part that glows is a mesh of its own. The finish is the last argument.
+  const build=shade=>craft((...pens)=>{
+    draw(...pens.map((pen,i)=>!lamp?pen:(...a)=>{if((a[[2,7,5][i]]===lamp.part)===shade)pen(...a);}));
   });
   const mesh=build(false);
-  if(key==='tide'){
-    for(const [name,l,w,z] of [['hour',.18,.047,.142],['minute',.26,.029,.153]]){
-      const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
-      hand.name=name;mesh.add(hand);
-    }
+  for(const [name,l,w,z] of hands||[]){
+    const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
+    hand.name=name;mesh.add(hand);
   }
   if(lamp){
     // Share both shade materials across copies. Switch visibility per instance.
-    const shade=build(true),bright=shade.clone();
+    const shade=build(true),bright=shade.clone(),[y,size]=lamp.halo;
     shade.name='unlit';bright.name='lit';
-    const warm=islandTint(reading?'cloth':'glass',{vertexColors:true,emissive:reading?0xffa238:0xffdc83});
+    const warm=islandTint(lamp.part,{vertexColors:true,emissive:lamp.glow});
     bright.traverse(o=>{if(o.isMesh)o.material=warm;});
     const glow=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xffb450,opacity:.26,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.name='halo';glow.position.set(0,reading?.47:-.12,.19);glow.scale.setScalar(reading?1.18:1.39);
+    glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
   }
-  return mesh;
+  return hmActs[key]?.build?.(craft,mesh)||mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
-function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
+function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles,side=0){
   const maps=hmMarks.maps??={};
-  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
+  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"")+(side||"");if(maps[id])return maps[id];
   function paint(size,draw){
     const c=document.createElement('canvas');c.width=c.height=size;
     const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
@@ -221,6 +272,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
     }
     if(wall||ceiling)return;
     // A stitched runner with two footprints marks the reserved entrance.
+    if(side){g.translate(tiles*128,depth*128);g.rotate(side===3?-Math.PI/2:Math.PI/2);g.translate(-tiles*128,-depth*128);}
     g.translate((tiles-4)*128,(depth-4)*256);
     g.globalAlpha=.15;g.fillRect(384,768,256,256);
     g.globalAlpha=.8;
@@ -252,7 +304,7 @@ function hmEditor(craft,items,position){
     const kind=hmKind(key);
     if(!templates.has(kind)){
       const mesh=hmBuild(craft,kind);
-      if(kind==='bed')mesh.scale.x=.89;
+      if(hmKinds[kind].slim)mesh.scale.x=hmKinds[kind].slim;
       templates.set(kind,mesh);
     }
     return templates.get(kind).clone();
@@ -268,7 +320,7 @@ function hmEditor(craft,items,position){
     grid.rotation.set(0,0,0);plate.rotation.set(0,0,0);
     grid.position.set(0,.045,0);
     grid.material.color.set(room.tiles>4&&room.gridDark?.()?0x38222a:0xffe6a1);
-    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles).grid;
+    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles,hmWayOut(room)?.turn).grid;
     grid.scale.set((room.tiles||4)/4,1,(room.depthTiles||room.tiles||4)/4);
     room.scene.add(grid,plate);
   }
@@ -277,6 +329,7 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       o.mesh.position.set(o.x,1.375-o.z,-distance).applyAxisAngle(hmAxis,angle);
+      if(hmKinds[hmKind(o.key)].swing)hmSwing(o);
       return;
     }
     o.mesh.position.set(o.x,o.ceiling?2.16:o.on?hmKinds[hmKind(o.on)].top:0,o.z);
@@ -284,15 +337,15 @@ function hmEditor(craft,items,position){
   function sync(room){
     room.poolsDirty=true;
     for(let i=room.obstacles.length-1;i>=0;i--)if(room.obstacles[i].home)room.obstacles.splice(i,1);
-    const lantern=room.obstacles.find(o=>o.portable);
+    const lantern=room.obstacles.find(o=>o.portable),placed=hmInstead(items.values(),'lantern');
     if(room.tiles>4)portable=null;else if(lantern)portable=lantern;
-    if(items.has('light')&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
-    if(!items.has('light')&&!lantern&&portable)room.obstacles.push(portable);
+    if(placed&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
+    if(!placed&&!lantern&&portable)room.obstacles.push(portable);
     for(const o of items.values()){
       room.scene.add(o.mesh);pose(o,room);
       if(!o.rug&&!o.on&&!o.wall&&!o.ceiling)room.obstacles.push(o);
     }
-    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!items.has('mat');});
+    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!hmInstead(items.values(),'rug');});
   }
   function snapshot(){
     return [...items.values()].map(({key,gx,gz,x,z,turn,on,off,slot})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{}),...(on&&slot?{slot}:{})}));
@@ -302,7 +355,7 @@ function hmEditor(craft,items,position){
     items.clear();
     const fresh=o=>({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,slot:o.slot,mesh:model(o.key)});
     // Keep the saved order, but wait for every table before setting it.
-    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,tiles,depth));
+    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth));
     for(const o of items.values())if(o.on){
       const parent=items.get(o.on);
       // A piece whose table is gone goes back on the shelf.
@@ -331,13 +384,14 @@ function hmEditor(craft,items,position){
     }
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
-    if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
+    if(lamp&&!hmInstead([o,...items.values()],'lantern'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
-    else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    else valid=!(room.porch.half&&o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
+    valid&&=!others.some(v=>hmClash(o,v,room));
     checked=o;pose(o,room);
     for(const child of held){
       const p=hmSlotPos(o,child.slot);child.mesh.position.set(p.x,hmKinds[hmKind(o.key)].top,p.z);
@@ -378,7 +432,7 @@ function hmEditor(craft,items,position){
     room.scene.add(o.mesh);mark(room);
     const tops=[...items.values()].filter(t=>hmSlots(t.key).length);
     const free=t=>[...items.values()].filter(v=>v.on===t.key).length<hmSlots(t.key).length;
-    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||({bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}}[key])||
+    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||hmStart[key]||
       ((hmKinds[hmKind(key)].small||hmKinds[hmKind(key)].ceiling)&&tops.find(t=>!hmKinds[hmKind(key)].small||free(t)))||{x:1.1,z:0};
     if(!adjust(o,room,start.x,start.z)&&!old){
       const wall=hmKinds[hmKind(key)].wall,tiles=room.tiles||4,candidates=[];
@@ -428,7 +482,7 @@ function hmEditor(craft,items,position){
       const change=history.pop();packed=change.packed;reset(change.before,room);
       // Pip may have walked onto the old footprint since the move.
       if(!hmRoute(room.obstacles,position,room)||room.obstacles.some(o=>hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24}))){
-        position.x=0;position.z=room.d-.4;
+        const at=hmEntry(room);position.x=at.x;position.z=hmWayOut(room)?at.z:room.d-.4;
       }
     }};
 }

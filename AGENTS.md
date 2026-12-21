@@ -96,6 +96,9 @@ node tests/morning-ui.js                   # First Morning touch and keyboard af
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/home-rest.js                    # First Morning furniture core: random homes against the save check, tabletop places, ways to every seat and bed
 node tests/home-use.js                     # First Morning furniture by touch: tap or drag, sofa, beds, lamps, getting up (tablet, phone, Low)
+node tests/home-sound.js                   # First Morning piano, metronome, tape player and screen: what is really heard, when it stops, muted, on every wall (tablet, phone, Low)
+node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
+node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
@@ -219,6 +222,47 @@ Replace `moves=1` with `interior=host&craft=net` or `interior=host&craft=rod` to
 Run `node tests/morning-moves.js` for the riverbank, workshop and save isolation checks.
 Use `craft` for the workshop, `dinner` for the one-handed meal, `picnic` for the seated study, `cheer` for the preserved gesture, `sleep` for bedtime or `talk` for replies.
 Run `node tests/morning-studio.js` after building to exercise all 19 clips on touch screens.
+
+## Adding furniture
+
+A piece of First Morning furniture is four entries under one key:
+
+| What | Where |
+|---|---|
+| Size, layer and behaviour | `hmKinds` in `src/isle/terrain-home.js`. The comment above it explains every property |
+| Name, price or recipe, first house level | `hmCatalog` in `src/isle/terrain-decor.js` |
+| Picture | `hmIcons` in the same file |
+| Model, turn 0 facing the open front | `hmRestArt` in `src/isle/terrain-home-rest.js` |
+
+The shop, the bench, storage, placement, saving and shadows follow from the data. Never write a check for
+one key in shared code. If a piece needs something new, add a property to `hmKinds` that any piece can use.
+Keys are saved in children's homes: never rename or remove one.
+
+What only one piece has goes in a fifth table, `hmActs` in `src/isle/terrain-home-sound.js`: moving parts
+(`build`, `pose`), its own `tunes` or `song`, and what its screen shows (`paint`). Without an entry a piece
+takes the tunes of its `use` from `hmUses` and stands still while it plays.
+
+Rooms follow from data too: `hmWings`, `hmDoors`, `hmPorch` and `hmWindows` in `src/isle/terrain-rooms.js`. Every door
+between two rooms sits on the wall they share, on both sides of it. Only the front of the house looks like a way
+outdoors, and a wall with a room behind it has no window. Floors under furniture use the calm `driftwood` finish.
+
+**Pick the lane.** Look at what the change touches, and take the slowest lane that fits.
+
+1. **Design only.** The change adds entries in the four tables and nothing else. Free to use: `w`, `d`, `small`,
+   `rug`, `wall`, `ceiling`, `top`, `tall`, `row`, `high`, `slim`, `foot`, `feet`, `lamp`, `hands`, `bed`, `berth`, `seats`,
+   and `use` as `sit`, `rest`, `lamp`, `beat` or `tape`.
+   Run the furniture contract (`tests/home-furniture.js`), `tools/check.py`, `smoke.js` for the island on Low,
+   Full and Ultra, and take frames from all four sides, in a furnished room on tablet and phone, and on Low.
+   Several pieces can share one PR and one review.
+2. **Known behaviour with its own motion, tune or picture.** Lane 1 plus an entry in `hmActs`. That includes every
+   `use:'tv'` (it needs a `picture` part), `swing` (a `swing` part), and `use:'piano'` with `face`, where the keys must
+   lie where Pip's hands reach: .3 in front of the hips and .77 above the floor. Everything in lane 1, plus a test for
+   that piece that shows it start, stop and stay still when idle. For sound, also run `tests/home-sound.js`.
+3. **A new ability or another save format.** A new `use`, property, layer or way to be placed, `slots` or `instead`,
+   anything new in the save, or any edit to shared home code. The full process: Double Pass, tests for the ability and the full suite.
+
+The diff decides: only the four tables is lane 1, an entry in `hmActs` is lane 2, and any changed line
+in shared code is lane 3. If the contract test needs an edit for a piece to pass, the piece is in lane 3.
 
 ## Double Pass and Triple Pass
 
