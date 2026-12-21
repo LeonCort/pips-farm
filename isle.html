@@ -1836,7 +1836,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221205714">
+<meta name="app-ver" content="20261221211812">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -35935,12 +35935,12 @@ const hmActs={
 const hmNotesUp=[0,0,.8,.26];
 const hmHow=(o,what)=>hmActs[o.kind]?.[what]??hmUses[hmKinds[o.kind].use]?.[what];
 function hmSwing(o){
-  const swing=o.mesh.getObjectByName('swing');
+  const swing=o.mesh.getObjectByName('swing'),mount=o.mesh.getObjectByName('mount');
   if(!swing)return;
   const w=hmSwung(o);
   swing.rotation.y=w.a;swing.position.set(w.x,0,w.z);
   // The hinge stays on the wall, at the edge the screen turns on.
-  o.mesh.getObjectByName('mount').position.x=w.edge*.84;
+  if(mount)mount.position.x=w.edge*.84;
 }
 // Still, or as it stands t seconds into its tune.
 function hmPlayPose(o,score,t){hmActs[o.kind]?.pose?.(o.mesh,score,t);}
@@ -37280,6 +37280,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
 // A painted horizon behind the real window bars and a single sun mask for
 // both windows. No second camera, render target or additional scene lights.
 function hmDaylight(scene,w,d,house,wing){
+  const panes=hmWindows(w,wing,house.level);if(!panes.length)return ()=>{};
   const cellar=wing==='cellar',loft=wing==='loft';
   const sky=document.createElement('canvas'),sun=document.createElement('canvas');
   sky.width=256;sky.height=144;sun.width=sun.height=128;
@@ -37297,8 +37298,7 @@ function hmDaylight(scene,w,d,house,wing){
       g.arc(60+x*8,60+y*8,48,(x?y?0:-.5:y?.5:1)*Math.PI,(x?y?.5:0:y?1:1.5)*Math.PI);g.fill();
     }
   }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
-  const panes=hmWindows(w,wing,house.level),view=new T.CanvasTexture(sky),windows=[],pools=[];
-  if(!panes.length)return ()=>{};
+  const view=new T.CanvasTexture(sky),windows=[],pools=[];
   for(const {x,y} of panes){
     const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
       .translate(x,y,-d+.167);

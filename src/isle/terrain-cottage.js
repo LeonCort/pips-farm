@@ -177,6 +177,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
 // A painted horizon behind the real window bars and a single sun mask for
 // both windows. No second camera, render target or additional scene lights.
 function hmDaylight(scene,w,d,house,wing){
+  const panes=hmWindows(w,wing,house.level);if(!panes.length)return ()=>{};
   const cellar=wing==='cellar',loft=wing==='loft';
   const sky=document.createElement('canvas'),sun=document.createElement('canvas');
   sky.width=256;sky.height=144;sun.width=sun.height=128;
@@ -194,8 +195,7 @@ function hmDaylight(scene,w,d,house,wing){
       g.arc(60+x*8,60+y*8,48,(x?y?0:-.5:y?.5:1)*Math.PI,(x?y?.5:0:y?1:1.5)*Math.PI);g.fill();
     }
   }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
-  const panes=hmWindows(w,wing,house.level),view=new T.CanvasTexture(sky),windows=[],pools=[];
-  if(!panes.length)return ()=>{};
+  const view=new T.CanvasTexture(sky),windows=[],pools=[];
   for(const {x,y} of panes){
     const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
       .translate(x,y,-d+.167);

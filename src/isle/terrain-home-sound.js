@@ -208,12 +208,12 @@ const hmActs={
 const hmNotesUp=[0,0,.8,.26];
 const hmHow=(o,what)=>hmActs[o.kind]?.[what]??hmUses[hmKinds[o.kind].use]?.[what];
 function hmSwing(o){
-  const swing=o.mesh.getObjectByName('swing');
+  const swing=o.mesh.getObjectByName('swing'),mount=o.mesh.getObjectByName('mount');
   if(!swing)return;
   const w=hmSwung(o);
   swing.rotation.y=w.a;swing.position.set(w.x,0,w.z);
   // The hinge stays on the wall, at the edge the screen turns on.
-  o.mesh.getObjectByName('mount').position.x=w.edge*.84;
+  if(mount)mount.position.x=w.edge*.84;
 }
 // Still, or as it stands t seconds into its tune.
 function hmPlayPose(o,score,t){hmActs[o.kind]?.pose?.(o.mesh,score,t);}
