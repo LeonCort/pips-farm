@@ -31,6 +31,8 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     for(const key of ['pip-isle-v2','pip-isle-open','pip-farm-sandbox-v1'])localStorage.setItem(key,JSON.stringify({v:1,coins:7}));
     localStorage.setItem('pip-farm-care-v1','{"v":1,"coins":3}');
     localStorage.setItem('pipsVer','123');
+    localStorage.setItem('pips-first-morning-v1','{"wallet":{"day":9}}');
+    localStorage.setItem('morning-look-v1-1','{"name":"Old"}');
     localStorage.setItem('pip-brook-homestead-v5-2','{"day":8}');
   });
   await p.reload();
@@ -72,7 +74,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
     }
     if(id==='morning'){
       assert.equal(u.searchParams.get('opening'),'landing');
-      assert.equal(u.searchParams.get('practice'),'1');
+      assert(!u.searchParams.has('practice'));
       assert(release);
       release();
       assert.equal(u.searchParams.get('creator'),'auto');
@@ -83,6 +85,20 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict'),path
       await p.locator('#morningMirror [aria-label="Klar"]').click();
       await p.waitForFunction(()=>window.__farmTest?.terrain?.yard?.morning?.plan?.days,null,{timeout:90000});
       await p.locator('#boot').waitFor({state:'hidden'});
+      await p.waitForFunction(()=>localStorage.getItem('pips-first-morning-v2'));
+      await p.evaluate(()=>{__farmTest.terrain.yard.morning.wallet.coins=37;});
+      await p.waitForFunction(()=>JSON.parse(localStorage.getItem('pips-first-morning-v2')).wallet.coins===37);
+      await p.goto(start);
+      await p.waitForSelector('[data-go=morning] b');
+      const resumeRequest=p.waitForRequest('**/three.min.js');
+      await p.click('[data-go=morning]');
+      await p.waitForSelector('.ticket');
+      await resumeRequest;
+      release();
+      await p.waitForFunction(()=>window.__farmTest?.terrain?.yard?.morning?.plan?.days,null,{timeout:90000});
+      assert.equal(await p.locator('#morningMirror:visible').count(),0);
+      assert.equal(await p.evaluate(()=>__farmTest.terrain.yard.morning.wallet.coins),37);
+      assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('pips-first-morning-v1')).wallet.day),9);
       assert.equal(await p.evaluate(()=>localStorage.getItem('pip-brook-homestead-v5-2')),'{"day":8}');
     }else{
       await p.goto(start,{waitUntil:'commit'});

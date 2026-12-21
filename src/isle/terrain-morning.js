@@ -1527,7 +1527,7 @@ function morningGame(scene,m,blocks,control,bar){
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
       errands:errands.exportState(),market:market.exportState()};
   },s=>{
-    if(s.drops.length!==drops.length)return;
+    if(s.drops.length!==drops.length)return false;
     // The chapter in the wallet decides how an older story step is read.
     Object.assign(wallet,s.wallet,{flash:0});tale.load(s.story);Object.assign(bag,s.bag);
     for(const k of s.owned)owned.add(k);

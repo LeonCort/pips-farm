@@ -1460,7 +1460,7 @@ body.dressing > #boot{display:block!important}
 // Leon's prototype picker. Inline the same little landscapes before Three.js
 // on direct visits, so the picture survives a slow or offline game startup.
 const modes={
-  morning:['Första morgonen','Res tält · Ny start','f9b37a','ffedb0','526645'],
+  morning:['Första morgonen','Bygg ditt hem','f9b37a','ffedb0','526645'],
   bay:['West Bay','Bygg en gård vid havet','6abdd7','fff3bf','156583'],
   island:['Pips ö','Lås upp öar','95c6ec','ffedbc','276f5a'],
   farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],
@@ -1586,7 +1586,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220201838">
+<meta name="app-ver" content="20261221081108">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -30116,7 +30116,7 @@ function creatorLocks(){
 let creatorReopen=null,creatorDawn=null,creatorHatCuts=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
-  const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
+  const slot=q.get('slot'),key='morning-look-v2-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
   const fitting=q.get('practice')==='1'&&q.get('fitting')==='1';
   let saved;
   try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
@@ -35711,23 +35711,48 @@ function morningCamera(p,grass,film){
 // never a tent preview, half a purchase or an actor midway through a handoff.
 function morningJournal(query,read,restore){
   if(query.has('practice')||query.has('lineup')||query.has('interior'))return;
-  const slot=query.get('slot'),key='pips-first-morning-v1'+(/^[2-9]$/.test(slot)?'-'+slot:'');
-  let previous='',elapsed=0;
+  const slot=query.get('slot'),key='pips-first-morning-v2'+(/^[2-9]$/.test(slot)?'-'+slot:'');
+  // The decorating release starts a new journal. A rejected record must never
+  // be overwritten by the fresh landing, even when the page is hidden.
+  let previous='',elapsed=0,warning;
+  function warn(){
+    if(!warning&&document.createElement){
+      warning=document.createElement('div');
+      warning.setAttribute('role','alert');
+      warning.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:99999;background:#713b28;color:white;padding:8px 14px;border-radius:12px;pointer-events:none';
+      warning.textContent='⚠ Spelet sparas inte';
+      document.body.appendChild(warning);
+    }
+  }
   try{
     previous=localStorage.getItem(key)||'';
-  }catch(e){return;}
+  }catch(e){warn();return;}
   if(previous){
     let saved;
     try{saved=JSON.parse(previous);}catch(e){/* Ignore a truncated local save. */}
-    if(saved&&morningValidSave(saved))restore(saved);
+    if(!saved||!morningValidSave(saved)){
+      // Preserve the damaged record before allowing a fresh landing to save.
+      // Keep previous unchanged for the tab conflict check on the first write.
+      try{
+        const backup=key+'-recovery-'+Date.now();
+        if(localStorage.getItem(backup)!=null)throw Error('Recovery already exists');
+        localStorage.setItem(backup,previous);
+        if(localStorage.getItem(backup)!==previous)throw Error('Recovery unavailable');
+      }catch(e){warn();return;}
+    }else if(restore(saved)===false){warn();return;}
   }
   function flush(){
     const next=read();
     if(!next)return;
     const raw=JSON.stringify(next);
     if(raw===previous)return;
-    try{localStorage.setItem(key,raw);previous=raw;}
-    catch(e){/* A full or private store must not interrupt play. */}
+    try{
+      // Another tab may have continued the same home in the meantime.
+      if((localStorage.getItem(key)||'')!==previous){warn();return;}
+      localStorage.setItem(key,raw);previous=raw;
+      warning?.remove();warning=null;
+    }
+    catch(e){warn();}
   }
   window.addEventListener('pagehide',flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
@@ -35740,10 +35765,24 @@ function morningJournal(query,read,restore){
 function morningValidSave(s){
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   const point=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<48);
-  const items=o=>o&&typeof o==='object'&&Object.values(o).every(count);
+  const record=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+  const items=o=>record(o)&&Object.values(o).every(count);
+  const list=(a,test)=>a===undefined||(Array.isArray(a)&&a.every(test));
+  const located=o=>point(o?.pos);
+  // restoreState mutates the scene as it goes. Check every nested list it
+  // walks before pitching tents, moving trees or assigning the wallet.
+  const e=s?.errands,m=s?.market;
+  if(!record(e)||!record(m)||!record(s.wallet)||!record(s.story)||
+    !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||
+    !list(e.apples,o=>located(o)&&point(o.tree))||
+    !list(e.scraps,o=>o===null||located(o))||
+    !['pits','trees','fossils','rocks'].every(k=>list(e[k],located))||
+    !['shells','bugs'].every(k=>list(e[k],v=>typeof v==='boolean'))||
+    !list(m.goods,k=>typeof k==='string')||
+    !list(m.furniture,o=>typeof o?.key==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.z)&&count(o.turn)))return false;
   if(![1,2,3,4].includes(s.wallet?.lesson)||!point(s.position)||!Number.isFinite(s.clock)||
     !count(s.colour)||s.colour>5||!count(s.story?.step)||!items(s.story.hearth)||
-    !Array.isArray(s.story.offers)||!s.story.offers.every(o=>o&&islandFavours[o.slot]?.some(f=>f.kind===o.kind)))return false;
+    !Array.isArray(s.story.offers)||!s.story.offers.every(o=>o&&count(o.slot)&&islandFavours[o.slot]?.some(f=>f.kind===o.kind)))return false;
   return count(s.wallet?.day)&&s.wallet.day>0&&count(s.wallet.coins)&&items(s.bag)&&
     count(s.index)&&Array.isArray(s.owned)&&s.owned.every(k=>typeof k==='string')&&
     Array.isArray(s.homes)&&s.homes.length<=3&&new Set(s.homes.map(h=>h?.owner)).size===s.homes.length&&
@@ -37883,7 +37922,7 @@ function morningGame(scene,m,blocks,control,bar){
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
       errands:errands.exportState(),market:market.exportState()};
   },s=>{
-    if(s.drops.length!==drops.length)return;
+    if(s.drops.length!==drops.length)return false;
     // The chapter in the wallet decides how an older story step is read.
     Object.assign(wallet,s.wallet,{flash:0});tale.load(s.story);Object.assign(bag,s.bag);
     for(const k of s.owned)owned.add(k);

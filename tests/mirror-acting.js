@@ -10,7 +10,7 @@ const label=process.argv[2]||'mirror',previous=process.argv.includes('previous')
     const page=await browser.newPage({viewport:{width:1024,height:768},hasTouch:true,reducedMotion:reduced?'reduce':'no-preference'});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
-    const key='morning-look-v1-practice';
+    const key='morning-look-v2-practice';
     await page.addInitScript(k=>localStorage.setItem(k,'{"name":"Ella"}'),key);
     await page.route('http://localhost/**',r=>{
       const file=new URL(r.request().url()).pathname.slice(1);

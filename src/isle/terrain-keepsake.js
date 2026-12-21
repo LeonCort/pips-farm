@@ -2,23 +2,48 @@
 // never a tent preview, half a purchase or an actor midway through a handoff.
 function morningJournal(query,read,restore){
   if(query.has('practice')||query.has('lineup')||query.has('interior'))return;
-  const slot=query.get('slot'),key='pips-first-morning-v1'+(/^[2-9]$/.test(slot)?'-'+slot:'');
-  let previous='',elapsed=0;
+  const slot=query.get('slot'),key='pips-first-morning-v2'+(/^[2-9]$/.test(slot)?'-'+slot:'');
+  // The decorating release starts a new journal. A rejected record must never
+  // be overwritten by the fresh landing, even when the page is hidden.
+  let previous='',elapsed=0,warning;
+  function warn(){
+    if(!warning&&document.createElement){
+      warning=document.createElement('div');
+      warning.setAttribute('role','alert');
+      warning.style.cssText='position:fixed;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);z-index:99999;background:#713b28;color:white;padding:8px 14px;border-radius:12px;pointer-events:none';
+      warning.textContent='⚠ Spelet sparas inte';
+      document.body.appendChild(warning);
+    }
+  }
   try{
     previous=localStorage.getItem(key)||'';
-  }catch(e){return;}
+  }catch(e){warn();return;}
   if(previous){
     let saved;
     try{saved=JSON.parse(previous);}catch(e){/* Ignore a truncated local save. */}
-    if(saved&&morningValidSave(saved))restore(saved);
+    if(!saved||!morningValidSave(saved)){
+      // Preserve the damaged record before allowing a fresh landing to save.
+      // Keep previous unchanged for the tab conflict check on the first write.
+      try{
+        const backup=key+'-recovery-'+Date.now();
+        if(localStorage.getItem(backup)!=null)throw Error('Recovery already exists');
+        localStorage.setItem(backup,previous);
+        if(localStorage.getItem(backup)!==previous)throw Error('Recovery unavailable');
+      }catch(e){warn();return;}
+    }else if(restore(saved)===false){warn();return;}
   }
   function flush(){
     const next=read();
     if(!next)return;
     const raw=JSON.stringify(next);
     if(raw===previous)return;
-    try{localStorage.setItem(key,raw);previous=raw;}
-    catch(e){/* A full or private store must not interrupt play. */}
+    try{
+      // Another tab may have continued the same home in the meantime.
+      if((localStorage.getItem(key)||'')!==previous){warn();return;}
+      localStorage.setItem(key,raw);previous=raw;
+      warning?.remove();warning=null;
+    }
+    catch(e){warn();}
   }
   window.addEventListener('pagehide',flush);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();});
@@ -31,10 +56,24 @@ function morningJournal(query,read,restore){
 function morningValidSave(s){
   const count=n=>Number.isSafeInteger(n)&&n>=0;
   const point=p=>Array.isArray(p)&&p.length===2&&p.every(x=>Number.isFinite(x)&&Math.abs(x)<48);
-  const items=o=>o&&typeof o==='object'&&Object.values(o).every(count);
+  const record=o=>!!o&&typeof o==='object'&&!Array.isArray(o);
+  const items=o=>record(o)&&Object.values(o).every(count);
+  const list=(a,test)=>a===undefined||(Array.isArray(a)&&a.every(test));
+  const located=o=>point(o?.pos);
+  // restoreState mutates the scene as it goes. Check every nested list it
+  // walks before pitching tents, moving trees or assigning the wallet.
+  const e=s?.errands,m=s?.market;
+  if(!record(e)||!record(m)||!record(s.wallet)||!record(s.story)||
+    !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||
+    !list(e.apples,o=>located(o)&&point(o.tree))||
+    !list(e.scraps,o=>o===null||located(o))||
+    !['pits','trees','fossils','rocks'].every(k=>list(e[k],located))||
+    !['shells','bugs'].every(k=>list(e[k],v=>typeof v==='boolean'))||
+    !list(m.goods,k=>typeof k==='string')||
+    !list(m.furniture,o=>typeof o?.key==='string'&&Number.isFinite(o.x)&&Number.isFinite(o.z)&&count(o.turn)))return false;
   if(![1,2,3,4].includes(s.wallet?.lesson)||!point(s.position)||!Number.isFinite(s.clock)||
     !count(s.colour)||s.colour>5||!count(s.story?.step)||!items(s.story.hearth)||
-    !Array.isArray(s.story.offers)||!s.story.offers.every(o=>o&&islandFavours[o.slot]?.some(f=>f.kind===o.kind)))return false;
+    !Array.isArray(s.story.offers)||!s.story.offers.every(o=>o&&count(o.slot)&&islandFavours[o.slot]?.some(f=>f.kind===o.kind)))return false;
   return count(s.wallet?.day)&&s.wallet.day>0&&count(s.wallet.coins)&&items(s.bag)&&
     count(s.index)&&Array.isArray(s.owned)&&s.owned.every(k=>typeof k==='string')&&
     Array.isArray(s.homes)&&s.homes.length<=3&&new Set(s.homes.map(h=>h?.owner)).size===s.homes.length&&

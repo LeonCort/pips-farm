@@ -108,7 +108,7 @@ const C = {
     },
     setItem(k, v) {
       this[k] = v;
-      if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
+      if(k==='pips-first-morning-v2'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
         if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
@@ -3741,4 +3741,4 @@ if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
 
 // Use a real playthrough for the browser resume and daily offer review.
 if(process.argv[8]==='days'&&process.env.PIPS_MORNING_FIXTURE)
-  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v1'));
+  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v2'));
