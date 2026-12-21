@@ -1141,16 +1141,17 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     let best=null,near=Infinity;
     for(const o of furniture.values()){
       const k=hmKinds[hmKind(o.key)];
-      if(!o.mesh.visible||o.rug||o.wall&&!k.use||k.top)continue;
+      if(!o.mesh.visible||o.rug||(o.wall||k.top)&&!k.use)continue;
       let far=Infinity;
       if(k.use){
         // Small things get a finger-sized box, even where the shape is thin.
-        const h=o.mesh.position.y,small=k.use==='lamp'||!k.w;
+        const h=o.mesh.position.y,small=!k.w;
         const a=small?.45:o.a,b=small?.45:o.b;
         hitBox.min.set(o.x-a,h-(small?.11:0),o.z-b);hitBox.max.set(o.x+a,h+(small?.66:.52),o.z+b);
         // A screen is big enough to hit by its own shape. A box around it, turned
-        // out from a side wall, would also catch what stands next to it.
-        if(!o.wall&&ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
+        // out from a side wall, would also catch what stands next to it. A wide
+        // lamp in the ceiling would catch the floor behind it.
+        if(!o.wall&&(small||!o.ceiling)&&ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
         if(!small){
           const hit=struck(o);
           if(hit&&hit.distance<far){far=hit.distance;spot3.copy(hit.point);}
@@ -1608,7 +1609,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         visit.reward=null;
       }else awards.show(b.item,landingPose(b,b.time/b.duration));
     }
-    if(visit.owner==='pip'&&house.level)hmTickDecor(room,furniture,edit,homeFinish().dim);
+    if(visit.owner==='pip'&&house.level)hmTickDecor(room,furniture,edit,homeFinish().dim,reduced?0:clock);
     player.tick(dt,room,!edit);
     offerUse(moving);soundRow();
     options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);

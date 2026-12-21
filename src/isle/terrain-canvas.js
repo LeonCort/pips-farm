@@ -170,7 +170,8 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     // Keep the billboard clear of the floor. The bulb lights the groundsheet.
     glow.scale.set(1.14,1.14,1);scene.add(glow);
     const bulb=new T.PointLight(0xffce81,1.43,5.25);
-    if(!house||!gfxLow)scene.add(bulb);
+    // At home hmTickDecor has the one light of the room.
+    if(!house)scene.add(bulb);
     // A placed floor lamp takes over from the portable lantern.
     lamp??={};
     lamp.update=()=>{

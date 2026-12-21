@@ -160,6 +160,81 @@ const hmRestArt={
     [[.44,'#5a8fb0'],[.38,cream],[.32,'#e4694f']].forEach(([w,c],i)=>add(hmPuff(w,.062,.27,9,3).rotateY(.1*(i-1)).translate(-.55,1.195+i*.063,.05),c,'leather'));
     for(let i=0;i<5;i++)oval(.5+i*.05,1.225+i*.012,.08,.055,.062-.01*i,.075-.012*i,i%2?cream:'#ef9d86','glaze');
   },
+  ember(add,oval){
+    const {disk}=houseKit(add,oval),v=(a,r,y)=>[r*Math.sin(a),y,r*Math.cos(a)];
+    // A wide glazed bowl on three stones, with a wave running round it.
+    for(let i=0;i<3;i++){const [x,y,z]=v((i+.5)*2.094,.44,.09);add(hmPuff(.3,.2,.3,3,5).rotateY((i+.5)*2.094).translate(x,y,z),'#8d8791','stone');}
+    add(new T.LatheGeometry([[0,.12],[.34,.13],[.56,.24],[.69,.42],[.71,.5],[.66,.52],[.62,.46],[.5,.37],[0,.33]].map(p=>new T.Vector2(...p)),36),'#2f8f86','glaze');
+    add(new T.TorusGeometry(.685,.045,8,40).rotateX(Math.PI/2).translate(0,.505,0),'#fff0cf','glaze');
+    for(let i=0;i<14;i++){const a=i*Math.PI/7;add(new T.TorusGeometry(.1,.02,6,10,Math.PI).rotateX(.62).translate(0,.3,.632).rotateY(a),'#fff0cf','glaze');}
+    for(let i=0;i<7;i++){const a=i*Math.PI/3.5;add(hmPuff(.09,.05,.09,2.4,4).translate(0,.225,.575).rotateY(a),'#f6c25a','glaze');}
+    disk(0,.38,0,.53,.06,'#4a3a3c','clay');
+    // Beach stones keep the coals in, and two logs lean across.
+    for(let i=0;i<9;i++){const [x,y,z]=v(i*.698+.2,.5,.44);oval(x,y,z,.105,.07+.01*(i%3),.095,['#a7a0a2','#8d8791','#c3b8ae'][i%3],'stone');}
+    for(let i=0;i<14;i++){const [x,y,z]=v(i*2.4,.11+.022*i,.44+.02*(i%3));oval(x,y,z,.085,.06,.08,i%3?'#7a3a2a':'#b4502c','ore');}
+    for(const [a,z] of [[.5,.07],[-.6,-.07]]){
+      add(cyl(.062,.07,.66,10).rotateZ(Math.PI/2-.12).rotateY(a).translate(0,.52,z),'#8a5130','bark');
+      for(const s of [-1,1])add(cyl(.05,.05,.012,10).rotateZ(Math.PI/2-.12).translate(s*.33,s*.04,0).rotateY(a).translate(0,.52,z),'#efc48b','sandedWood');
+    }
+  },
+  hearth(add,oval){
+    const b=campJoinery(add,'sandedWood'),teal='#2f8f86',pale='#5cb3a6',cream='#fff0cf',gold='#f0b54f',wood='#a7653a';
+    // A broad stone step, a glazed body and an arch for the fire.
+    b(0,.055,.02,2.14,.11,1.04,'#b9aea6','stone');
+    // The arch is cut from the outline and opens on to the step.
+    const front=new T.Shape();
+    front.moveTo(-.97,0);front.lineTo(-.5,0);front.lineTo(-.5,.38);front.absarc(0,.38,.5,Math.PI,0,true);front.lineTo(.5,0);
+    front.lineTo(.97,0);front.lineTo(.97,.98);front.lineTo(-.97,.98);front.lineTo(-.97,0);
+    add(new T.ExtrudeGeometry(front,{depth:.7,bevelEnabled:false,curveSegments:14}).translate(0,.11,-.4),teal,'glaze');
+    add(box(1.94,.98,.06).translate(0,.6,-.43),teal,'glaze');
+    add(box(1.02,.9,.03).translate(0,.55,-.385),'#4a3330','clay');
+    add(box(1,.02,.66).translate(0,.12,-.05),'#4a3330','clay');
+    // Glazed tiles, cream and pale, set by hand all round the arch.
+    const tile=(x,y,c,turn=0,size=.2)=>add(hmPuff(size,size,.05,8,3).rotateZ(turn).translate(x,y,.31),c,'glaze');
+    for(const s of [-1,1]){
+      for(let i=0;i<4;i++){tile(s*.86,.22+i*.215,i%2?cream:pale);if(i<3)tile(s*.645,.22+i*.215,i%2?pale:cream);}
+      for(const x of [.645,.44])tile(s*x,.905,x>.5?pale:cream,0,.165);
+      for(let i=0;i<4;i++)for(const z of [-.27,-.05,.17])add(hmPuff(.05,.2,.2,8,3).translate(s*.975,.22+i*.215,z),(i+(z>0))%2?cream:pale,'glaze');
+      b(s*.53,.13,.34,.12,.06,.1,gold,'brass');
+    }
+    // A brass arch and a rising sun above it.
+    add(new T.TorusGeometry(.515,.035,8,28,Math.PI).translate(0,.49,.315),gold,'brass');
+    for(const s of [-1,1])add(cyl(.035,.035,.38,10).translate(s*.515,.3,.315),gold,'brass');
+    for(let i=-2;i<=2;i++)add(hmPuff(.055,.13,.045,2.6,4).translate(0,.63,0).rotateZ(-i*.27).translate(0,.4,.325),i%2?cream:'#ffc84f','glaze');
+    // The mantel holds what the child has found.
+    b(0,1.05,-.03,2.04,.07,.84,'#c98650');b(0,1.13,-.03,2.16,.1,.94,wood);
+    for(let i=0;i<7;i++)add(new T.TorusGeometry(.1,.02,6,10,Math.PI).translate((i-3)*.27,1.095,.455),'#fbe2ad','sandedWood');
+    // From behind the sea goes on in carved wood.
+    b(0,.6,-.475,1.84,.86,.04,'#d69755');
+    for(let row=0;row<3;row++)for(let i=0;i<4+row%2;i++)
+      add(new T.TorusGeometry(.17,.024,6,10,Math.PI).translate((i-1.5-row%2/2)*.37,.79-row*.25,-.5),'#fbe2ad','sandedWood');
+    for(let i=0;i<12;i++)oval(.36*Math.sin(i*2.4)*(.4+.05*i),.17+.012*(i%3),.02+.24*Math.cos(i*2.4)*(.4+.05*i),.075,.05,.07,i%3?'#7a3a2a':'#b4502c','ore');
+    for(const [a,z,y] of [[.22,.12,.23],[-.3,-.02,.25]]){
+      add(cyl(.065,.07,.72,10).rotateZ(Math.PI/2).rotateY(a).translate(0,y,z),'#8a5130','bark');
+      for(const s of [-1,1])add(cyl(.05,.05,.012,10).rotateZ(Math.PI/2).translate(s*.363,0,0).rotateY(a).translate(0,y,z),'#efc48b','sandedWood');
+    }
+  },
+  chandelier(add,oval,limb){
+    const v=(x,y,z)=>new T.Vector3(x,y,z),gold='#f0b54f',cream='#fff0cf',teal='#20897c',R=.86;
+    // A ship's wheel hung on four ropes, with a lantern on every spoke.
+    add(cyl(.11,.11,.05,24).translate(0,.69,0),'#264d4d','satinEnamel');
+    oval(0,.6,0,.05,.05,.05,gold,'brass');
+    for(let i=0;i<4;i++){const a=(i+.5)*Math.PI/2;limb(v(0,.59,0),v(R*Math.sin(a),.2,R*Math.cos(a)),.014,.014,'#c08a55','rope');}
+    add(new T.TorusGeometry(R,.05,8,48).rotateX(Math.PI/2).translate(0,.17,0),'#a7653a','sandedWood');
+    add(new T.TorusGeometry(R,.018,6,48).rotateX(Math.PI/2).translate(0,.222,0),gold,'brass');
+    oval(0,.17,0,.13,.075,.13,teal,'satinEnamel');oval(0,.245,0,.06,.045,.06,gold,'brass');
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,s=Math.sin(a),c=Math.cos(a);
+      limb(v(s*.1,.17,c*.1),v(s*R,.17,c*R),.024,.024,'#c98650','sandedWood');
+      if(i%2)oval(s*(R+.07),.17,c*(R+.07),.05,.045,.05,gold,'brass');
+    }
+    for(let i=0;i<8;i++){
+      const a=(i+.5)*Math.PI/4,x=R*Math.sin(a),z=R*Math.cos(a);
+      add(cyl(.105,.055,.08,14).translate(x,.255,z),teal,'satinEnamel');
+      add(new T.TorusGeometry(.103,.014,6,16).rotateX(Math.PI/2).translate(x,.296,z),gold,'brass');
+      oval(x,.385,z,.105,.118,.105,'#a37a3c','glass');oval(x,.507,z,.026,.03,.026,gold,'brass');
+    }
+  },
   smallMat(add,oval){
     // A woven sunflower: padded petals, a thick braid and a flower in the middle.
     // Everything stays under four hundredths, so feet and legs never sink in.

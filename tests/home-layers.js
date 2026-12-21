@@ -79,6 +79,6 @@ tick();assert.equal(room.pools.pool.count,2);assert(!room.decorLight);
 const version=room.pools.pool.instanceMatrix.version;tick();assert.equal(room.pools.pool.instanceMatrix.version,version);
 lamps.get('reading#1').off=true;tick();assert.equal(room.pools.pool.count,1);
 for(const o of lamps.values())assert.equal(o.mesh.getObjectByName('lit').visible,!o.off);
-ctx.gfxLow=false;tick();assert(room.decorLight.visible);
-lamps.get('reading#2').off=true;tick();assert(!room.pools.pool.visible&&!room.decorLight.visible);
+ctx.gfxLow=false;tick();assert(room.decorLight.intensity>0);
+lamps.get('reading#2').off=true;tick();assert(!room.pools.pool.visible&&!room.decorLight.intensity);
 console.log('Packed lamp, separate switches, cached pools and Low light budget passed');
