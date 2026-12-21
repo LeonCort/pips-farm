@@ -262,29 +262,30 @@ in shared code is lane 3. If the contract test needs an edit for a piece to pass
 
 | Work | Model and effort |
 |---|---|
-| A small fix in code the working thread already has open | Same thread, Opus 5.6 low |
-| Separate simple work: text, colours, prices, captures, galleries, furniture data, running tests and summing them up | Sonnet 5.6 low |
-| A larger separate job with known behaviour | Sonnet 5.6 medium |
+| A small fix in code the working thread already has open, unless a row below says never low | Same thread, Opus 5.6 low |
+| Separate simple work: text, colours, prices, captures, galleries, furniture data (`hmKinds`, `hmCatalog`, `hmIcons`), running tests and summing them up | Sonnet 5.6 low |
+| A larger separate job with known behaviour, or a new furniture model in code (`hmRestArt`) | Sonnet 5.6 medium |
 | Blender models, architecture, new abilities, shared code, anything that touches saves | Opus 5.6 medium from the start, never low |
 | Reviews | Gemini Neon medium, high for shared code and saves |
 | Disputes, or a problem nobody else has solved | Astra (OpenAI). Credits are scarce |
 
-- When an attempt fails, raise the effort one step. If the second attempt fails too, switch model and pass on
-  what was tried. Use high only after medium has failed.
+- The lowest matching row above Reviews wins. A small fix in shared code or saves is Opus medium.
+- When building or fixing fails, raise the effort one step. If the second attempt fails too, switch model and pass on
+  what was tried. Build or fix on high only after medium has failed. Reviews follow their own row.
 - The checks follow the lane, never the model.
 - Collect small requests into one round and one review. Run focused tests while working and the full suite once.
-- Log each task: model, effort, attempts, elapsed time, and bugs found later.
+- Log each task in the PR body: model, effort, attempts, elapsed time. Add bugs found later to the same log.
 
 ## Double Pass and Triple Pass
 
 For substantial visual changes or when Leon requests a pass, follow the [review workflow](docs/DOUBLE-PASS.md).
 
-- **Double Pass** means Astra builds and evaluates the change and Gemini 4 Neon independently reviews it.
-- **Triple Pass** adds Claude as a second independent reviewer. Give Claude and Gemini the same brief,
+- **Double Pass** means Opus 5.6 builds and evaluates the change and Gemini 4 Neon independently reviews it.
+- **Triple Pass** adds a fresh Claude thread as a second independent reviewer. Give Claude and Gemini the same brief,
   baseline and updated captures. Both must approve the same final build.
 
 **The [Fidelity Pass](docs/FIDELITY-PASS.md) is mandatory for substantial visual work in both workflows.**
-After initial approval, each participant identifies the strongest remaining opportunity. Astra preserves
+After initial approval, each participant identifies the strongest remaining opportunity. The builder preserves
 that build, implements a more ambitious alternative and compares both in play. Keep the stronger version
 and obtain explicit approval of that exact build from all required reviewers. Protect child readability,
 the Pips art style and iPad performance. For review-only requests, recommend improvements without editing.

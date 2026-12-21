@@ -1,7 +1,7 @@
 # Pips Double Pass
 
 Use this for substantial visual changes and whenever Leon requests Double Pass or Triple Pass.
-Astra builds and owns the edits. Gemini 4 Neon independently reviews the rendered game.
+Opus 5.6 builds and owns the edits. Gemini 4 Neon independently reviews the rendered game.
 Leon decides what goes live. Keep the whole review local, including revisions.
 
 ## 1. Build a playable candidate
@@ -71,17 +71,17 @@ and constraints. Ask Neon to open the images independently before reading the pr
 > from optional polish and suggest the smallest useful fixes. Say APPROVE or REVISE
 > and list any states you couldn't judge.
 
-Astra evaluates findings against gameplay and device constraints, records disagreements,
+The builder evaluates findings against gameplay and device constraints, records disagreements,
 edits source, rebuilds locally and repeats the same views. Give a fresh Neon reviewer the
 brief, before/after frames, prior findings and objections. Repeat until Neon explicitly
-approves the current candidate and Astra has resolved blockers. Missing images, an unavailable
+approves the current candidate and the builder has resolved blockers. Missing images, an unavailable
 reviewer or an inconclusive verdict leave review pending. Tell Leon what blocked review.
 Never silently substitute another model or self-approve.
 
 ## Triple Pass on request
 
-For a Triple Pass, ask Claude for an independent critique of the same local build
-against the original brief and references. Astra weighs the findings against gameplay
+For a Triple Pass, ask a fresh Claude thread, not the builder, for an independent critique of the same local build
+against the original brief and references. The builder weighs the findings against gameplay
 and device cost, then refines the candidate. Give both Claude and Neon the same
 updated captures and prior concerns. Include action poses when changing a rig.
 Resolve blockers and obtain explicit approval from both reviewers on the same build before the final suite.
