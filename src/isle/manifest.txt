@@ -177,6 +177,7 @@ terrain-reel.js
 terrain-angling.js
 terrain-canvas.js
 terrain-home-models.js
+terrain-home-rest.js
 terrain-decor.js
 terrain-home.js
 terrain-rooms.js

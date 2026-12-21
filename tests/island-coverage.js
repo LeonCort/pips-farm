@@ -826,6 +826,10 @@ if(plan.days){
      assert(plan.office,'mayor built workshop overnight');
      wait(32);assert.equal(y.visit?.owner,'pip','wake up in bed');
      assert.equal(y.visit.phase,'inside');
+     // Pip walked to bed last night, so the morning starts beside it.
+     const cot=market.furniture.get('bed');
+     assert(Math.abs(pip.position.x-cot.x)<cot.a+.33&&Math.abs(pip.position.z-cot.z)<cot.b+.33,'wake beside the bed');
+     pip.position.set(0,pip.position.y,1.16);
      exitRoom();
    }else if(targets[0]?.door){
      office();market.buy('goldRod');assert(!wallet.goldRod);
@@ -903,13 +907,20 @@ if(plan.days){
    assert(market.furniture.has('light'));
    if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
    market.leave();
-   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4'];
+   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4','quilt#5','sofa#6','monstera#7','smallMat#8'];
    market.restoreState(built);market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
    for(const id of ['table',...built.house.decor]){
      market.decorate(id);wait(2);market.confirm();wait(2);
      assert(market.furniture.has(id),id);
    }
    assert.equal(market.furniture.get('reading#2').on,'table');
+   // Walk over, sit or lie down, and get up again on a free spot.
+   for(const [id,seat] of [['velvet#1',0],['sofa#6',0],['sofa#6',1],['quilt#5',0],['bed',0]]){
+     market.use(market.furniture.get(id),seat);wait(90);
+     assert.equal(market.visit.seat?.key,id);
+     market.key('w',true);market.key('w',false);wait(45);assert(!market.visit.seat,id);
+     assert(![...market.furniture.values()].some(o=>!o.rug&&!o.on&&!o.wall&&!o.ceiling&&Math.abs(pip.position.x-o.x)<o.a+.2&&Math.abs(pip.position.z-o.z)<o.b+.2),id);
+   }
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    market.leave();
    const main=plan.homes.find(h=>h.owner==='pip');

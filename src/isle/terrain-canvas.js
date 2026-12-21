@@ -184,11 +184,13 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     };
   }
   // One instanced draw for soft contact shadows, including moved furniture.
+  const shades=384;
   const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),64);
+    new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),shades);
   shade.frustumCulled=false;scene.add(shade);
   const mat=new T.Matrix4();
   function contact(x,z,a,b,y=.042){
+    if(shade.count===shades)return;
     mat.makeScale(a,1,b).setPosition(x,y,z);
     shade.setMatrixAt(shade.count++,mat);
   }
@@ -205,15 +207,15 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
       if(o.home&&hmKinds[hmKind(o.key)].small){
         // The child's one-tile grab area is much wider than a cup's foot.
-        const width=o.key==='plant'?.87:.65;
+        const width=hmKind(o.key)==='plant'?.87:.65;
         contact(o.x,o.z,width,width);contact(o.x,o.z,width*.66,width*.66);continue;
       }
-      if(o.home&&o.key==='table')for(const s of [-1,1])for(const t of [-1,1])
+      if(o.home&&hmKind(o.key)==='table')for(const s of [-1,1])for(const t of [-1,1])
         contact(o.x+s*.315,o.z+t*.315,.38,.38);
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
-      if(o.key==='bed')for(const s of [-1,1])for(const t of [-1,1]){
+      if(o.key&&hmKind(o.key)==='bed')for(const s of [-1,1])for(const t of [-1,1]){
         contact(o.x+s*(o.turn%2?.76:(o.home?.445:.5)),o.z+t*(o.turn%2?(o.home?.445:.5):.76),.49,.32);
       }
     }
@@ -228,6 +230,8 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       contact(pip.position.x,pip.position.z,1.31,step===.042?.91:.4,step);
       contact(pip.position.x,pip.position.z,.76,step===.042?.42:.3,step);
     }
+    // Send only the shadows in use, not the whole reserve.
+    shade.instanceMatrix.updateRange.count=shade.count*16;
     shade.instanceMatrix.needsUpdate=true;
   };
 }
@@ -567,7 +571,7 @@ function campCanvas(craft,key,house,wing=false){
       }
     }
   }
-  return {scene,doors,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){

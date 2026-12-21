@@ -50,15 +50,18 @@ const views=process.argv.length>2?process.argv.slice(2):['tablet','phone'];
  await tap('Placera här');await place('Sammetspall 1','seat',['Flytta åt vänster']);await place('Sammetspall 2',null,['Flytta framåt']);
  await tap('Möblera');await tap('Fond');await shot('corner');
  if(width===1024){
+   // Pip walks to the pouf now, so the camera has moved. Aim at the lamps themselves.
+   const lamp=async key=>{const at=await p.evaluate(key=>{const m=__farmTest.terrain.yard.morning.market,o=m.furniture.get(key).mesh.position;
+     const v=o.clone();v.y+=.3;v.project(m.homeCamera);return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2];},key);await p.touchscreen.tap(...at);};
    await p.touchscreen.tap(561,354);await shot('sit');await tap('Res dig');await p.waitForTimeout(1400);
-   await p.touchscreen.tap(601,267);await shot('lampoff');
+   await lamp('reading#1');await shot('lampoff');
    assert((await state()).furniture.find(o=>o.key==='reading#1').off);
    await tap('Möblera');await tap('Bordslampa, flytta');await shot('offmove');
    assert(await p.evaluate(()=>!__farmTest.terrain.yard.morning.market.editing.mesh.getObjectByName('halo').visible));
    await tap('Avbryt');await p.waitForTimeout(1400);
-   await p.touchscreen.tap(601,267);
-   await p.touchscreen.tap(607,170);assert((await state()).furniture.find(o=>o.key==='pendant#2').off);
-   await p.touchscreen.tap(607,170);
+   await lamp('reading#1');
+   await lamp('pendant#2');assert((await state()).furniture.find(o=>o.key==='pendant#2').off);
+   await lamp('pendant#2');
  }
  await tap('Möblera');await shot('stock');await tap('Stäng');
  const saved=await state();

@@ -222,7 +222,7 @@ function hmReflow(data,level,bedFirst=false){
   const room={tiles,doors,w:tiles*hmStep+.08,d:tiles*hmStep+.12,porch:{half:1.04}};
   const entry={x:0,z:room.d-.5};
   const source=data.filter(o=>!o.on).map(o=>hmSnap({...o},o.x,o.z,tiles,tiles));
-  const floor=source.filter(hmSolid).sort((a,b)=>Number(b.key==='bed')-Number(a.key==='bed'));
+  const floor=source.filter(hmSolid).sort((a,b)=>Number(b.key==='bed')-Number(a.key==='bed')||Number(hmIsBed(b))-Number(hmIsBed(a)));
   let placed=[],pending=[],packed=[];
   function clear(o){
     return !(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
@@ -236,7 +236,7 @@ function hmReflow(data,level,bedFirst=false){
   for(const o of source.filter(o=>o.wall)){
     if(hmWallFits(o,room))placed.push(o);else pending.push(o);
   }
-  for(const o of pending){
+  for(const [n,o] of pending.entries()){
     const spots=[];
     for(const turn of o.wall?[o.turn,...[0,1,3].filter(t=>t!==o.turn)]:[o.turn]){
       for(let x=1-tiles;x<tiles;x++)for(let z=o.wall?-1.5:1-tiles;z<(o.wall?2:tiles);z++){
@@ -249,7 +249,7 @@ function hmReflow(data,level,bedFirst=false){
       hmWallFits(p,room)&&!placed.some(v=>v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
       clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
     if(match)placed.push(match);
-    else if(o.key==='bed')return bedFirst?null:hmReflow(data,level,true);
+    else if(hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
     else packed.push(...data.filter(v=>v.on===o.key));
   }
   // Slide a rug off a new opening. With no free floor left it goes to storage.
@@ -269,7 +269,7 @@ function hmReflow(data,level,bedFirst=false){
   const pieces=[];
   for(const item of data){
     const host=byKey.get(item.on||item.key);
-    if(host)pieces.push({...item,x:host.x,z:host.z,turn:item.on?item.turn:host.turn});
+    if(host)pieces.push({...item,...(item.on?hmSlotPos(host,item.slot):{x:host.x,z:host.z,turn:host.turn})});
   }
   return {pieces,packed,moved:pending.length+off.length};
 }
