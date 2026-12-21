@@ -1342,6 +1342,76 @@ body:has(.riverGuide[open]) #menuBtn,
 .tentRoom>button.hmUse[hidden]{display:none}
 .tentRoom>button.hmUse svg{width:38px;height:38px}
 .tentRoom>button.hmUse small{font:inherit;background:none;padding:0}
+/* Five keys big enough for a whole thumb, and one for a tune. */
+.tentRoom>div.hmKeys{
+  position:absolute;left:50%;bottom:max(20px,var(--safe-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:flex-end;gap:8px;
+  padding:10px 12px 12px;border-radius:30px;background:#1f706c;box-shadow:0 6px #14514e,0 14px 30px #1d141855;touch-action:none;user-select:none;-webkit-user-select:none
+}
+.tentRoom>div.hmKeys[hidden],.tentRoom>button.hmHush[hidden]{display:none}
+.tentRoom>div.hmKeys button{
+  --tone:#e4694f;position:relative;width:76px;height:116px;margin:0;padding:0 0 12px;display:flex;align-items:flex-end;justify-content:center;
+  border:0;border-radius:10px 10px 20px 20px;background:linear-gradient(var(--tone) 0 26px,#fff9e8 26px);box-shadow:0 6px #d9bd8c;color:#61432f;
+  font:700 24px/1 Fredoka,system-ui;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent
+}
+.tentRoom>div.hmKeys button:nth-child(2){--tone:#f0a13c}
+.tentRoom>div.hmKeys button:nth-child(3){--tone:#ffd35c}
+.tentRoom>div.hmKeys button:nth-child(4){--tone:#5fb59f}
+.tentRoom>div.hmKeys button:nth-child(5){--tone:#5aa7c9}
+.tentRoom>div.hmKeys button:nth-child(-n+5):is(:hover,:active,:focus){background:linear-gradient(var(--tone) 0 26px,#fff9e8 26px)}
+.tentRoom>div.hmKeys button *{pointer-events:none}
+.tentRoom>div.hmKeys button:focus-visible{outline:4px solid #fff6dc;outline-offset:2px}
+.tentRoom>div.hmKeys button:active{transform:translateY(4px);box-shadow:0 2px #d9bd8c}
+.tentRoom>div.hmKeys button.hit{animation:hmStrike .32s ease-out}
+.tentRoom>div.hmKeys button:last-child{flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;border-radius:20px;background:#ffde72;box-shadow:0 6px #d9a33f}
+.tentRoom>div.hmKeys button:last-child svg{width:44px;height:44px}
+.tentRoom>div.hmKeys button:last-child small{font:600 18px/1 Fredoka,system-ui;padding:0;background:none}
+/* The keys explain themselves, and need the room. */
+.tentRoom.hmPlaying .tentHint{opacity:0;pointer-events:none}
+@keyframes hmStrike{0%{filter:brightness(1.14);transform:translateY(5px)}100%{filter:none;transform:none}}
+.tentRoom>button.hmHush{
+  position:absolute;left:50%;top:max(16px,var(--safe-top));transform:translateX(-50%);z-index:3;margin:0;display:flex;align-items:center;gap:10px;
+  min-height:56px;padding:6px 8px 6px 14px;border:3px solid #fffdf0;border-radius:32px;background:#fff6dc;color:#51311f;box-shadow:var(--lift);
+  font:600 20px/1.1 Fredoka,system-ui;white-space:nowrap;cursor:pointer;touch-action:manipulation
+}
+.tentRoom>button.hmHush svg{width:34px;height:34px}
+.tentRoom>button.hmHush b{padding:10px 14px;border-radius:22px;background:#23806f;color:#fffdf0;font-weight:700}
+/* Upright, the toolbar and the tip share the top edge. */
+@media(orientation:portrait){
+  .tentRoom>button.hmHush{top:calc(max(8px,var(--safe-top)) + 178px)}
+}
+@media(max-width:759px) and (orientation:portrait){
+  .tentRoom>div.hmKeys{bottom:max(26px,calc(var(--safe-bottom) + 8px));gap:5px;padding:8px 8px 11px;width:min(96vw,430px);box-sizing:border-box}
+  .tentRoom>div.hmKeys button{width:auto;flex:1;min-width:0;height:112px}
+  .tentRoom>div.hmKeys button:last-child{flex:1.15}
+  .tentRoom>button.hmHush{top:calc(max(8px,var(--safe-top)) + 178px);font-size:18px}
+}
+/* Between the toolbar and the room on the shortest phones. */
+@media(max-width:759px) and (max-height:640px) and (orientation:portrait){
+  .tentRoom>button.hmHush{top:calc(max(8px,var(--safe-top)) + 116px);min-height:42px;padding:1px 3px 1px 10px;font-size:15px}
+  .tentRoom>button.hmHush b{padding:7px 11px}
+  .tentRoom:has(>.hmHush:not([hidden])) .tentHint{opacity:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom>div.hmKeys{bottom:max(9px,var(--safe-bottom));gap:6px;padding:6px 8px 9px;border-radius:22px}
+  .tentRoom>div.hmKeys button{width:58px;height:76px;padding-bottom:8px;background:linear-gradient(var(--tone) 0 18px,#fff9e8 18px);font-size:20px}
+  .tentRoom>div.hmKeys button:nth-child(-n+5):is(:hover,:active,:focus){background:linear-gradient(var(--tone) 0 18px,#fff9e8 18px)}
+  .tentRoom>div.hmKeys button:last-child svg{width:30px;height:30px}
+  .tentRoom>div.hmKeys button:last-child small{font-size:15px}
+  /* The way to the back room sits top centre. The corner is free. */
+  .tentRoom>button.hmHush{left:max(12px,var(--safe-left));transform:none;min-height:46px;font-size:16px;padding:3px 5px 3px 10px}
+}
+/* A narrow window has its toolbar and the way out along the top edge. Beside
+   them there is room for the crossed-out speaker and the switch. */
+@media(orientation:landscape) and (max-width:759px) and (min-height:501px){
+  .tentRoom>button.hmHush{left:max(8px,var(--safe-left));transform:none;min-height:46px;font-size:15px;gap:4px;padding:2px 4px 2px 6px}
+  .tentRoom>button.hmHush span{display:none}
+  .tentRoom>button.hmHush svg{width:28px;height:28px}
+  .tentRoom>button.hmHush b{padding:9px 10px}
+}
+/* Lying down, or in a narrow window, the notice and the tip share a corner. */
+@media(orientation:landscape) and (max-height:500px),(orientation:landscape) and (max-width:759px){
+  .tentRoom:has(>.hmHush:not([hidden])) .tentHint{opacity:0}
+}
 /* Room arrows follow the doorway in world space, outside the toolbar flow. */
 .tentRoom.hmInside>div.sill:last-child button.hmPassage{
   position:fixed;transform:translate(-50%,-50%);z-index:2;min-width:46px;width:46px;height:46px;
@@ -1766,7 +1836,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221173052">
+<meta name="app-ver" content="20261221211812">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -2567,7 +2637,8 @@ const ITEM_H = { log: 0.17, stone: 0.15, berry: 0.13, hay: 0.16, clay: 0.14 }; /
 const Snd = {
   ctx: null, k: null, base: 0, out: null, until: 0, last: {},
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    /* 'interrupted' is what Safari calls it after a phone call or a locked screen */
+    if (this.ctx) { if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return; }
     try { const A = window.AudioContext || window.webkitAudioContext; this.ctx = new A(); this.out = this.ctx.createGain(); this.out.gain.value = state.sound ? 1 : 0; this.out.connect(this.ctx.destination); this.k = window.SOUND.kit(this.ctx, { dest: this.out }); this.base = this.ctx.currentTime; } catch (e) { this.ctx = null; this.k = null; }
   },
   set(on) { if (this.out) this.out.gain.value = on ? 1 : 0; },
@@ -31418,7 +31489,7 @@ async function morningStudio(query){
   const {craft,v}=brookResourceKit(),gear=morningToolKit(craft,v),roll=tentBundle(craft,0);
   gear.blade=landingBlade(craft);
   const bench=morningBench(craft,true);
-  const bed={mesh:campFurnishing(craft,'bed'),x:0,z:0};
+  const bed={mesh:hmFurnishing(craft,'bed'),x:0,z:0};
   const from=v(0,.04,1.52),origin=v(0,0,0);
   const stage=new T.Group();studio.add(stage);stage.add(pip,bed.mesh);
   const meal=morningApple(craft,v);
@@ -34580,7 +34651,7 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     // A placed floor lamp takes over from the portable lantern.
     lamp??={};
     lamp.update=()=>{
-      const placed=obstacles.find(o=>o.key==='light');
+      const placed=hmInstead(obstacles,'lantern');
       glow.visible=bulb.visible=!!(placed||lamp.mesh);
       if(!glow.visible)return;
       const {x,z}=placed||lamp;
@@ -34611,18 +34682,18 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       if(o.home&&o.mesh.visible===false)continue;
       if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
-      if(o.home&&hmKinds[hmKind(o.key)].small){
+      const kind=o.key?hmKinds[hmKind(o.key)]:{};
+      if(o.home&&kind.small){
         // The child's one-tile grab area is much wider than a cup's foot.
-        const width=hmKind(o.key)==='plant'?.87:.65;
+        const width=kind.foot||.65;
         contact(o.x,o.z,width,width);contact(o.x,o.z,width*.66,width*.66);continue;
       }
-      if(o.home&&hmKind(o.key)==='table')for(const s of [-1,1])for(const t of [-1,1])
-        contact(o.x+s*.315,o.z+t*.315,.38,.38);
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
-      if(o.key&&hmKind(o.key)==='bed')for(const s of [-1,1])for(const t of [-1,1]){
-        contact(o.x+s*(o.turn%2?.76:(o.home?.445:.5)),o.z+t*(o.turn%2?(o.home?.445:.5):.76),.49,.32);
+      if(kind.feet){
+        const [across,along,a,b]=kind.feet,side=across*(o.home&&kind.slim||1);
+        for(const s of [-1,1])for(const t of [-1,1])contact(o.x+s*(o.turn%2?along:side),o.z+t*(o.turn%2?side:along),a,b);
       }
     }
     if(guest){
@@ -34763,7 +34834,7 @@ function campWorkshop(add,oval,limb,obstacle){
 function campCanvas(craft,key,house,wing=false){
   const tiles=house?hmWidth(wing,house.level):4,depthTiles=wing?6:tiles;
   const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:depthTiles*hmStep+.12}:office?campOffice:campHome;
-  const porch={half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
+  const porch=hmPorch(wing);
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -34875,7 +34946,7 @@ function campCanvas(craft,key,house,wing=false){
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
-  const doors=house&&!wing?hmDoors(house.level,tiles):[];
+  const doors=house?hmDoors(house.level,tiles,wing):[];
   if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
   const daylight=house?hmDaylight(scene,w,d,house,wing):null;
   const refresh=house?hmInterior(scene,craft,w,d,house,doors,wing):null;refresh?.();
@@ -34977,35 +35048,35 @@ function campCanvas(craft,key,house,wing=false){
       }
     }
   }
-  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing,house?.level),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
-function campFurnishing(craft,key,owner='pip'){
-  return craft((add,oval,limb)=>{
-    const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
-    if(key==='bed'){
-      for(const s of [-1,1]){
-        for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
-        b(s*.55,.425,0,.064,.071,2.14,'#774934');
-      }
-      b(0,.43,0,1.1,.084,2,'#ac5934','cloth');
-      b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
-      b(0,.576,.28,1.09,.11,1.42,{pip:'#22827a',west:'#b95360',east:'#34648c'}[owner],'cloth');
-      for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
-      b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
-    }else if(key==='plant'){
-      disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
-      bunch(0,.4,0,3,.115);
-    }else if(key==='stool'){
-      for(const x of [-.18,.18])for(const z of [-.18,.18])b(x,.21,z,.078,.42,.078,'#86442a');
-      disk(0,.42,0,.34,.1,'#cb8348','wood');oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
-    }else{
-      disk(0,.04,0,.25,.07,'#935434','wood');disk(0,.55,0,.044,1,'#c78c42','brass');
-      disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
+// The furniture of the first tents. The bed takes the colours of its owner.
+const hmTentArt={
+  bed({add,b,limb},owner){
+    for(const s of [-1,1]){
+      for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
+      b(s*.55,.425,0,.064,.071,2.14,'#774934');
     }
-  });
-}
-
+    b(0,.43,0,1.1,.084,2,'#ac5934','cloth');
+    b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
+    b(0,.576,.28,1.09,.11,1.42,{pip:'#22827a',west:'#b95360',east:'#34648c'}[owner],'cloth');
+    for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
+    b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
+  },
+  plant({disk,bunch}){
+    disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
+    bunch(0,.4,0,3,.115);
+  },
+  stool({b,disk,oval}){
+    for(const x of [-.18,.18])for(const z of [-.18,.18])b(x,.21,z,.078,.42,.078,'#86442a');
+    disk(0,.42,0,.34,.1,'#cb8348','wood');oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
+  },
+  light({disk}){
+    disk(0,.04,0,.25,.07,'#935434','wood');disk(0,.55,0,.044,1,'#c78c42','brass');
+    disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
+  }
+};
 function hmPlacePost(plan,home,craft,place,m,blocks){
   const {owner,pos}=home,own=hmPlot(owner,pos),z=own.z+2.1;
   // Read the island each time. Homes, walls and trees come and go.
@@ -35275,6 +35346,50 @@ const hmRestArt={
       add.endPlant?.(start);
     });
   },
+  bookcase(add,oval){
+    const b=campJoinery(add,'sandedWood'),wood='#a7653a',light='#d69755',cream='#fff0cf',gold='#f0b54f';
+    const dyes=['#e4694f','#f6c25a','#4f9f92',cream,'#5a8fb0','#ef9d86'];
+    for(const x of [-.94,.94])for(const z of [-.14,.2])oval(x,.05,z,.075,.055,.075,'#7e4428','sandedWood');
+    b(0,.12,.02,2.1,.09,.5,wood);
+    // A sea-green back rises to a wave between two sturdy ends.
+    add(hmArch(1.96,1.3,.2,.04).translate(0,.13,-.2),wood,'sandedWood');
+    b(0,.63,-.165,1.86,.94,.03,'#2f8f86','satinEnamel');
+    // Behind, the sea is carved from the crest down to the floor.
+    add(hmArch(1.74,1.12,.17,.01).translate(0,.2,-.24),light,'sandedWood');
+    for(let row=0;row<3;row++)for(let i=0;i<4+row%2;i++)
+      add(new T.TorusGeometry(.17,.024,6,10,Math.PI).translate((i-1.5-row%2/2)*.37,.88-row*.25,-.262),'#fbe2ad','sandedWood');
+    for(const x of [-.99,.99]){
+      b(x,.64,.01,.09,1.02,.46,wood);oval(x,1.17,.01,.075,.06,.075,gold,'brass');
+    }
+    b(0,.63,.01,.06,.94,.42,wood);
+    for(const y of [.63,1.13])b(0,y,.02,1.98,.065,.47,light);
+    // A scallop is carved into the crest.
+    for(let i=-2;i<=2;i++)
+      add(hmPuff(.09,.21,.07,2.6,5).translate(0,.09,0).rotateZ(-i*.46).translate(i*.02,1.19,-.15),i%2?'#ffe3a3':'#f7b84d','satinEnamel');
+    const book=(x,y,w,h,c,lean=0)=>{
+      const place=g=>g.rotateZ(lean).translate(x,y,.03);
+      add(place(hmPuff(w,h,.27,9,3).translate(0,h/2,0)),c,'leather');
+      add(place(box(w*1.03,.022,.24).translate(0,h*.78,.022)),c===cream?'#e4694f':cream,'cloth');
+    };
+    // Rows of books leave room for something found on the beach.
+    const row=(x,y,sizes,shift)=>sizes.forEach(([w,h],i)=>{book(x+w/2,y,w,h,dyes[(i*2+shift+(i>2?1:0))%6]);x+=w+.008;});
+    row(-.92,.665,[[.1,.36],[.085,.31],[.12,.38],[.09,.33]],0);book(-.415,.67,.08,.33,'#e4694f',.2);
+    row(.42,.665,[[.11,.34],[.09,.38],[.12,.32],[.09,.36]],3);
+    row(-.42,.17,[[.12,.36],[.09,.32],[.1,.38]],5);
+    row(.06,.17,[[.1,.33],[.13,.37],[.09,.35],[.1,.3]],2);book(.565,.175,.08,.32,'#f6c25a',.2);
+    const scallop=(x,y,size,c)=>{
+      for(let i=-3;i<=3;i++)add(hmPuff(.07,.26-.012*i*i,.08,2.4,4).translate(0,.12,0).rotateZ(-i*.33).scale(size,size,size).rotateX(-.16).translate(x,y,.08),i%2?cream:c,'glaze');
+      oval(x,y+.02,.09,.06*size,.03,.05,c,'glaze');
+    };
+    scallop(.215,.67,1.15,'#ef9d86');scallop(-.7,.175,1.3,'#f6c25a');
+    // A spiral shell and a small starfish.
+    for(let i=0;i<5;i++)oval(.72+i*.045,.235+i*.012,.09,.05,.085-.014*i,.08-.013*i,i%2?cream:'#e8925a','glaze');
+    oval(-.13,.73,.1,.035,.035,.03,'#e4694f','glaze');
+    for(let i=0;i<5;i++)add(hmPuff(.05,.11,.04,2.4,4).translate(0,.045,0).rotateZ(i*Math.PI*.4).translate(-.13,.73,.1),'#e4694f','glaze');
+    // On top, a lying pile and one more shell.
+    [[.44,'#5a8fb0'],[.38,cream],[.32,'#e4694f']].forEach(([w,c],i)=>add(hmPuff(w,.062,.27,9,3).rotateY(.1*(i-1)).translate(-.55,1.195+i*.063,.05),c,'leather'));
+    for(let i=0;i<5;i++)oval(.5+i*.05,1.225+i*.012,.08,.055,.062-.01*i,.075-.012*i,i%2?cream:'#ef9d86','glaze');
+  },
   smallMat(add,oval){
     // A woven sunflower: padded petals, a thick braid and a flower in the middle.
     // Everything stays under four hundredths, so feet and legs never sink in.
@@ -35292,6 +35407,704 @@ const hmRestArt={
     oval(0,.026,0,.075,.012,.075,'#ffc84f','cloth');
   }
 };
+// First Morning phase 6. Small instruments for the things that play at home.
+// The shared sound kit plays each effect to its end. A tune has to stop the
+// moment Pip leaves, so every note here can be cut short without a click.
+// All tunes are written for the island.
+const hmTimbres={
+  // wave: strength of each overtone. a: attack. fade: how fast it dies away.
+  // bright: where the tone starts and settles, in multiples of the note.
+  piano:{wave:[1,.4,.19,.09,.045,.02],a:.007,fade:.62,rel:.13,bright:[7,2.4],gain:.2},
+  pluck:{wave:[1,.1,.2,.03],a:.005,fade:.27,rel:.09,bright:[6,2.6],gain:.17},
+  box:{wave:[1,.05,.03,.16],a:.004,fade:.42,rel:.12,bright:[6,3.5],gain:.12},
+  bass:{wave:[1,.42,.16,.05],a:.012,fade:.5,rel:.1,bright:[5,2.5],gain:.17},
+  pad:{wave:[1,.18,.08,.03],a:.45,fade:3,rel:.4,bright:[3,3],gain:.055}
+};
+// Noise: a low and a high edge, and how it swells and fades in seconds.
+const hmNoises={
+  tick:{band:[1250,1.3],a:.001,fade:.012,gain:.24,tone:[760,470]},
+  tack:{band:[980,1.3],a:.001,fade:.014,gain:.24,tone:[590,370]},
+  shake:{band:[3300,.9],a:.008,fade:.022,gain:.055},
+  drop:{a:.002,fade:.03,gain:.06,tone:[640,980]},
+  wave:{band:[520,.5],a:1.3,fade:.75,gain:.12}
+};
+const hmHz=n=>440*2**(n.at(-1)-4+('C.D.EF.G.A.B'.indexOf(n[0])+(n[1]==='#'?1:n[1]==='b'?-1:0)-9)/12);
+// Every tune gets its own set of voices, joined on one bus into the game's
+// sound. Muting in the pause menu therefore reaches all of them.
+function hmVoices(ctx,out){
+  const bus=ctx.createGain(),voices=[],waves={};
+  bus.connect(out);
+  let hiss,rush=0,tapped=0;
+  function noise(){
+    if(!hiss){
+      hiss=ctx.createBuffer(1,Math.round(ctx.sampleRate*1.5),ctx.sampleRate);
+      const d=hiss.getChannelData(0);
+      let seed=7411;
+      for(let i=0;i<d.length;i++)d[i]=(seed=seed*16807%2147483647)/1073741823.5-1;
+    }
+    return hiss;
+  }
+  function cut(v,t){
+    if(v.gone)return;
+    v.gone=true;v.end=t+.04;
+    v.mute.gain.setValueAtTime(1,t);v.mute.gain.linearRampToValueAtTime(0,t+.03);
+    for(const s of v.sources)s.stop(t+.04);
+  }
+  // A few overlapping notes sound rich. More only gets loud and muddy.
+  function room(t,id){
+    for(let i=voices.length-1;i>=0;i--)if(voices[i].end<=ctx.currentTime)voices.splice(i,1);
+    const ringing=voices.filter(v=>!v.gone&&v.end>t);
+    for(const v of ringing)if(v.id===id)cut(v,Math.max(t,ctx.currentTime));
+    const rest=ringing.filter(v=>!v.gone);
+    if(rest.length>=6)cut(rest[0],Math.max(t,ctx.currentTime));
+    return rest.length;
+  }
+  // Quick fingers strike more softly. Each new key takes its loudness from how
+  // many came just before it, and a key already ringing is left alone. A single
+  // note, or a calm row of them, keeps its full tone.
+  function touch(t){
+    rush*=Math.exp((tapped-t)/.3);tapped=t;
+    const soft=Math.max(.36,1/(1+.8*Math.max(0,rush-.2)));
+    rush++;
+    return soft;
+  }
+  function play(name,at,note,dur=1,loud=1,finger=false){
+    // Start on a whole sample. In between, Chrome can put a click on the note.
+    const t=(Math.ceil(Math.max(at,ctx.currentTime)*ctx.sampleRate)+.25)/ctx.sampleRate,n=hmNoises[name],k=n||hmTimbres[name],id=name+(note||'');
+    // Each note is a little softer the more there are, so quick hands stay mild.
+    loud/=1+.07*room(t,id);
+    if(finger)loud*=touch(t);
+    const level=ctx.createGain(),mute=ctx.createGain(),sources=[];
+    level.connect(mute);mute.connect(bus);
+    let end;
+    if(n){
+      end=t+n.a+n.fade*8;
+      if(n.band){
+        const s=ctx.createBufferSource(),f=ctx.createBiquadFilter();
+        s.buffer=noise();s.loop=true;f.type='bandpass';[f.frequency.value,f.Q.value]=n.band;
+        s.connect(f);f.connect(level);s.start(t);sources.push(s);
+      }
+      if(n.tone){
+        const s=ctx.createOscillator();
+        s.frequency.setValueAtTime(n.tone[0],t);s.frequency.exponentialRampToValueAtTime(n.tone[1],t+n.fade*2);
+        s.connect(level);s.start(t);sources.push(s);
+      }
+    }else{
+      const f=hmHz(note),s=ctx.createOscillator(),soft=ctx.createBiquadFilter();
+      waves[name]??=ctx.createPeriodicWave(new Float32Array(k.wave.length+1),new Float32Array([0,...k.wave]));
+      s.setPeriodicWave(waves[name]);s.frequency.value=f;
+      soft.type='lowpass';soft.Q.value=.3;
+      soft.frequency.setValueAtTime(Math.min(4200,f*k.bright[0]),t);
+      soft.frequency.setTargetAtTime(Math.min(3000,f*k.bright[1]),t,.16);
+      s.connect(soft);soft.connect(level);s.start(t);sources.push(s);
+      level.gain.setTargetAtTime(0,t+Math.max(dur,k.a),k.rel);
+      end=t+Math.max(dur,k.a)+k.rel*7;
+    }
+    level.gain.setValueAtTime(0,t);
+    level.gain.linearRampToValueAtTime(k.gain*loud,t+k.a);
+    // High notes die away sooner, like short strings.
+    level.gain.setTargetAtTime(0,t+k.a,n?k.fade:k.fade*Math.min(1.5,Math.sqrt(440/hmHz(note))));
+    for(const s of sources)s.stop(end);
+    sources[0].onended=()=>mute.disconnect();
+    voices.push({id,mute,sources,end,gone:false});
+  }
+  function stop(cut){
+    // A sleeping sound clock, or a page put away whole, would play the fade when
+    // it wakes up again.
+    if(cut||ctx.state!=='running'||document.hidden)bus.disconnect();
+    else{
+      const t=ctx.currentTime;
+      bus.gain.setValueAtTime(1,t);bus.gain.linearRampToValueAtTime(0,t+.025);
+      setTimeout(()=>bus.disconnect(),80);
+    }
+    for(const v of voices)if(v.end>ctx.currentTime)for(const s of v.sources)s.stop(ctx.currentTime+.03);
+    voices.length=0;
+  }
+  return {play,stop,get count(){return voices.filter(v=>!v.gone&&v.end>ctx.currentTime).length;}};
+}
+// A tune is a few lines of notes on an even beat. A dash waits.
+// [instrument, how long a note rings, loudness, notes]
+function hmTune(name,step,lines,loop=true){
+  const notes=[];
+  let length=0;
+  for(const [voice,ring,loud,text] of lines){
+    const beats=text.trim().split(/\s+/);
+    length=Math.max(length,beats.length);
+    beats.forEach((n,i)=>{
+      if(n==='-')return;
+      for(const one of n.split('+'))notes.push({t:i*step,voice,note:hmNoises[voice]?'':one,ring,loud});
+    });
+  }
+  return {name,loop,notes:notes.sort((a,b)=>a.t-b.t),length:length*step};
+}
+const hmPianoKeys=['G4','A4','B4','D5','E5'];
+const hmPianoTune=hmTune('Pips visa',.3,[
+  ['piano',1.5,.8,`B4 - - D5 G5 -  E5 - - - D5 C5  D5 - B4 - G4 -  A4 - - - - -
+    G4 - - B4 E5 -  D5 - - - C5 B4  C5 - A4 - F#4 -  G4 - - B4 D5 -  G5 - - - - - - -`],
+  ['piano',1.1,.42,`G3 - B3 - D4 -  C3 - G3 - E4 -  G3 - D4 - B3 -  D3 - A3 - F#3 -
+    E3 - B3 - G3 -  C3 - G3 - E4 -  A3 - E3 - D3 -  G3 - D4 - B3 -  G3 - D4 - - - - -`]
+],false);
+const hmTapes=[
+  hmTune('Havsbris',.357,[
+    ['pluck',1.2,.8,`C5 - - A4 - C5 D5 -  F5 - - - D5 - A4 -  D5 - - Bb4 - D5 C5 -  G4 - - - - - - -
+      A4 - - C5 - F5 G5 -  E5 - - - C5 - E5 -  D5 - F5 - D5 - Bb4 -  C5 - - - G4 - - -`],
+    ['bass',1.1,.62,`F3 - - - C4 - - -  D3 - - - A3 - - -  Bb3 - - - F3 - - -  C3 - - - G3 - - -
+      F3 - - - C4 - - -  A3 - - - E3 - - -  Bb3 - - - F3 - - -  C3 - - - G3 - - -`],
+    ['pad',2.5,.7,`A3+C4 - - - - - - -  F3+A3 - - - - - - -  F3+Bb3 - - - - - - -  E3+G3 - - - - - - -
+      A3+C4 - - - - - - -  C4+E4 - - - - - - -  F3+Bb3 - - - - - - -  E3+G3 - - - - - - -`]
+  ]),
+  hmTune('Regn på taket',.31,[
+    ['box',1.6,.85,`E5 - C5 A4 - -  - C5 - D5 - C5  G4 - - E5 - -  D5 - B4 - - -
+      A4 - C5 E5 - G5  A5 - - F5 - C5  D5 - F5 - E5 D5  C5 - A4 - - -`],
+    ['pluck',.9,.4,`A3 - E4 - C4 -  F3 - C4 - A3 -  C4 - G3 - E4 -  G3 - D4 - B3 -
+      A3 - E4 - C4 -  F3 - C4 - A3 -  D4 - A3 - G3 -  A3 - E4 - - -`],
+    ['drop',0,.7,`- x - - - x  - - - x - -  - x x - - -  - - - - x -
+      - - x - - -  - x - - - x  - - - x - -  - - x - x -`]
+  ]),
+  hmTune('Marknadsdag',.262,[
+    ['pluck',.7,.8,`F#4 A4 - D5 - A4 B4 -  B4 - D5 - - B4 G4 -  A4 - F#4 A4 - D5 E5 -  C#5 - - E5 - - - -
+      D5 - F#5 - D5 B4 - -  B4 D5 - G5 - F#5 D5 -  E5 - C#5 - A4 - B4 C#5  D5 - - A4 D5 - - -`],
+    ['bass',.4,.6,`D3 - A3 - D3 - A3 -  G3 - D3 - G3 - D3 -  D3 - A3 - D3 - A3 -  A3 - E3 - A3 - E3 -
+      B3 - F#3 - B3 - F#3 -  G3 - D3 - G3 - B3 -  A3 - E3 - A3 - E3 -  D3 - A3 - D3 - - -`],
+    ['shake',0,.8,Array(8).fill('- x - x - x x x').join(' ')]
+  ])
+];
+const hmSpeeds=[['Långsamt',60],['Lagom',88],['Snabbt',126]];
+const hmTicks=hmSpeeds.map(([name,bpm])=>hmTune(name,60/bpm,[['tick',0,1,'x -'],['tack',0,1,'- x']]));
+// The sound of each programme. The picture follows the same clock.
+const hmShows=[
+  hmTune('Soluppgång',.5,[
+    ['wave',0,.8,'x - - - - - - - x - - - - - - - x - - - - - - -'],
+    ['pad',3.5,.85,'C4+G4 - - - - - - - F3+C4 - - - - - - - G3+D4 - - - - - - -'],
+    ['box',1.5,.55,'- - G4 - C5 - E5 - - - C5 - F5 - A4 - - - D5 - B4 - G4 -']]),
+  hmTune('Krabbdans',.25,[
+    ['pluck',.4,.7,`C5 - E5 - G4 - - G4 A4 - C5 - G4 - - -  F4 - A4 - C5 - - A4 B4 - D5 - G4 - - -`],
+    ['bass',.25,.55,`C3 - G3 - C3 - G3 - A3 - E3 - C3 - G3 -  F3 - C4 - F3 - C4 - G3 - D3 - G3 - D3 -`],
+    ['tack',0,.18,'- - x - - - x - - - x - - - x x  - - x - - - x - - - x - - - x x']]),
+  hmTune('Blomman',.375,[
+    ['drop',0,.9,'- x - x x - x - x x - x - x - - - - - - - - - - - - - - - - - -'],
+    ['pluck',1,.6,'- - - - - - - - D4 - - F#4 - - A4 - - B4 - D5 - F#5 A5 - F#5 - D5 - A4 - B4 -'],
+    ['pad',2.6,.75,'D4+F#4 - - - - - - - B3+D4 - - - - - - - G3+B3 - - - - - - - A3+C#4 - - - - - - -']]),
+  hmTune('Fyren',.5,[
+    ['wave',0,.6,'x - - - - - - - - - - - x - - - - - - - - - - -'],
+    ['pad',5,.9,'A3+E4 - - - - - - - - - - - F3+C4 - - - - - - - - - - -'],
+    ['box',2,.5,'- - E5 - - - C5 - - B4 - - - - A4 - - - C5 - - G4 - -']])
+];
+// First Morning phase 6. Four small programmes from the island, painted in code
+// on one shared canvas. u runs from 0 to 1 and the last frame meets the first.
+const hmClips=(()=>{
+  const W=256,H=144,TAU=Math.PI*2;
+  const ease=(a,b,u)=>{const t=Math.min(1,Math.max(0,(u-a)/(b-a)));return t*t*(3-2*t);};
+  // Up from a to b, held, and down again from c to d.
+  const during=(a,b,c,d,u)=>ease(a,b,u)*(1-ease(c,d,u));
+  const wave=(u,n=1,off=0)=>Math.sin(TAU*(u*n+off));
+  function sky(g,...stops){
+    const s=g.createLinearGradient(0,0,0,H);
+    stops.forEach((c,i)=>s.addColorStop(i/(stops.length-1),c));
+    g.fillStyle=s;g.fillRect(0,0,W,H);
+  }
+  function blob(g,x,y,rx,ry,c,turn=0){
+    g.fillStyle=c;g.beginPath();g.ellipse(x,y,Math.max(.01,rx),Math.max(.01,ry),turn,0,TAU);g.fill();
+  }
+  function line(g,c,w,...p){
+    g.strokeStyle=c;g.lineWidth=w;g.lineCap=g.lineJoin='round';g.beginPath();
+    g.moveTo(p[0],p[1]);
+    if(p.length===6)g.quadraticCurveTo(...p.slice(2));else for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.stroke();
+  }
+  // Rows of rounded waves. Each row slides a whole wave per round.
+  function sea(g,y,colors,u,step=13){
+    colors.forEach((c,i)=>{
+      const top=y+i*step,wide=32,slide=(i%2?1:-1)*u*wide*2;
+      g.fillStyle=c;g.beginPath();g.moveTo(-wide*2,H);
+      for(let x=-wide*2+slide%wide;x<W+wide*2;x+=wide){g.lineTo(x,top);g.quadraticCurveTo(x+wide/2,top-7-i,x+wide,top);}
+      g.lineTo(W+wide*3,H);g.fill();
+    });
+  }
+  function palm(g,x,y,s,sway){
+    g.save();g.translate(x,y);g.scale(s,s);
+    line(g,'#8a5236',7,0,0,-3,-25,9+sway,-50);line(g,'#b77a48',3,-1,-3,-4,-25,8+sway,-49);
+    g.translate(9+sway,-50);
+    for(const [a,l] of [[-2.8,26],[-2.1,25],[-1.1,25],[-.35,27],[.35,20],[2.7,19]]){
+      const r=a+sway*.02,ex=Math.cos(r)*l,ey=Math.sin(r)*l*.6+9;
+      g.fillStyle=a<0?'#3f9a68':'#2f7f59';g.beginPath();g.moveTo(0,0);
+      g.quadraticCurveTo(ex*.5,ey*.4-13,ex,ey);g.quadraticCurveTo(ex*.45,ey*.4,0,0);g.fill();
+    }
+    blob(g,-3,4,3.4,3.4,'#7c4527');blob(g,4,5,3.4,3.4,'#8f5230');
+    g.restore();
+  }
+  const face=(g,x,y,s,blink)=>{
+    for(const k of [-1,1])blob(g,x+k*7*s,y,1.9*s,blink?.5*s:2.4*s,'#61332a');
+    g.strokeStyle='#61332a';g.lineWidth=1.7*s;g.lineCap='round';g.beginPath();g.arc(x,y+2.4*s,4*s,.25,Math.PI-.25);g.stroke();
+  };
+  // Day comes to the bay, and a fish cannot help jumping.
+  function sunrise(g,u){
+    const up=during(.04,.42,.86,.99,u),day=during(.06,.4,.84,.99,u);
+    sky(g,'#34537f','#8a6a94','#e8a07e');g.globalAlpha=day;sky(g,'#6cc4de','#b9e6dc','#ffe9b2');g.globalAlpha=1;
+    const sy=124-72*up;
+    for(let i=0;i<10;i++){
+      const a=i*TAU/10+u*TAU/5,r=29+2*wave(u,6);
+      line(g,'#ffd873',5,128+Math.cos(a)*r,sy+Math.sin(a)*r,128+Math.cos(a)*(r+7),sy+Math.sin(a)*(r+7));
+    }
+    blob(g,128,sy,23,23,'#ffc545');blob(g,128,sy,19,19,'#ffd766');face(g,128,sy-1,1,u<.24||Math.abs(u-.6)<.012);
+    for(const [x,y,s] of [[45,34,1],[212,24,.8]]){const d=x+8*wave(u);blob(g,d,y,17*s,7*s,'#fff8e6');blob(g,d-10*s,y+3,11*s,5*s,'#fff8e6');blob(g,d+11*s,y+3,12*s,5*s,'#fff8e6');}
+    sea(g,90,['#4fb5b8','#3b9ca8','#2f8398'],u);
+    const j=(u-.52)/.13;
+    if(j>0&&j<1){
+      const x=218-46*j,y=97-40*Math.sin(Math.PI*j);
+      g.save();g.translate(x,y);g.rotate(Math.PI+1.1*(j-.5)*-2);
+      blob(g,0,0,10,5.5,'#ef7f57');g.fillStyle='#d95f43';g.beginPath();g.moveTo(-8,0);g.lineTo(-17,-6);g.lineTo(-17,6);g.fill();blob(g,5,-1.5,1.4,1.4,'#4a2a28');g.restore();
+    }
+    for(const at of [.53,.65]){const k=(u-at)/.06;if(k>0&&k<1)for(const s of [-1,0,1])blob(g,(at<.6?218:172)+s*10*k,96-16*Math.sin(Math.PI*k)+Math.abs(s)*3,2,2.6,'#e8fbf7');}
+    blob(g,18,146,64,26,'#f3d08c');palm(g,30,126,1,3*wave(u,2));
+  }
+  // A crab has the beach to itself, and dances.
+  function crab(g,u){
+    sky(g,'#7fd2dc','#c9efe2');sea(g,58,['#56bcc0','#46a9b4'],u,9);
+    blob(g,128,152,200,72,'#f7dba0');blob(g,128,158,190,66,'#f2cd8a');
+    for(const [x,y,c] of [[34,116,'#ef9d86'],[222,122,'#fff3d8'],[198,99,'#8fd0bf']]){blob(g,x,y,7,5,c);for(const k of [-1,0,1])line(g,'#b9775a',1,x,y+4,x+k*4,y-3);}
+    const beat=u*16,hop=Math.abs(Math.sin(Math.PI*beat)),side=Math.round(Math.sin(TAU*(u*2+.125))),x=128+46*Math.sin(TAU*u*2)*.8;
+    const y=104-9*hop,tilt=.12*wave(u,4),clap=u%.5>.375;
+    blob(g,x,118,27-7*hop,5,'#d3a667');
+    g.save();g.translate(x,y);g.rotate(tilt);
+    for(const s of [-1,1]){
+      for(let i=0;i<3;i++)line(g,'#c8492f',3.6,s*(15+i*3),4+i*3,s*(27+i*2),1+i*5-3*hop,s*(28+i*3),11+i*2);
+      const up=clap?-33:-17-7*(s*wave(u,4)),out=clap?17:27;
+      line(g,'#d9573a',5,s*17,-4,s*29,-10,s*out,up+4);
+      blob(g,s*out,up,9,8,'#ef6f4c');g.fillStyle='#7fd2dc';g.beginPath();g.moveTo(s*out,up-1);g.lineTo(s*out-4,up-10);g.lineTo(s*out+4,up-10);g.fill();
+      line(g,'#d9573a',3,s*7,-10,s*8,-19);blob(g,s*8,-20,4.4,4.4,'#fff9ea');blob(g,s*8+side,-20,2,2.4,'#4a2a28');
+    }
+    blob(g,0,0,23,15,'#e8623f');blob(g,-6,-6,9,4,'#f58a68');
+    g.strokeStyle='#7a2c22';g.lineWidth=2;g.beginPath();g.arc(0,1,6,.2,Math.PI-.2);g.stroke();
+    g.restore();
+    for(let i=0;i<3;i++){const k=(u*4+i/3)%1;g.globalAlpha=Math.sin(Math.PI*k);line(g,'#fff6d8',2.4,64+i*64,74-22*k,64+i*64,64-22*k);blob(g,62+i*64,74-22*k,3.6,2.7,'#fff6d8');}
+    g.globalAlpha=1;
+  }
+  // Rain, a sprout, a flower and a visitor.
+  function flower(g,u){
+    const wet=during(0,.04,.4,.5,u);
+    sky(g,'#9edbe0','#e9f4cf');g.globalAlpha=.55*wet;sky(g,'#6f94a8','#a9c2bd');g.globalAlpha=1;
+    blob(g,60,150,120,46,'#8cbc68');blob(g,205,152,110,42,'#79ad5d');blob(g,128,140,34,12,'#8a5a3a');blob(g,128,137,28,9,'#a06c45');
+    const leave=1-ease(.94,1,u),stem=ease(.2,.52,u)*leave,open=ease(.52,.66,u)*leave,top=134-66*stem,lean=4*wave(u,2)*stem;
+    if(stem>.02){
+      line(g,'#4c8d47',5,128,135,126,134-33*stem,128+lean,top);
+      for(const s of [-1,1]){const l=ease(.32+.06*(s>0),.5,u)*leave;blob(g,128+s*11*l,134-24*stem-s*5,12*l,5*l,'#5fa552',-s*.5);}
+      for(let i=0;i<8;i++){const a=i*TAU/8+lean*.03,r=16*open;blob(g,128+lean+Math.cos(a)*r,top+Math.sin(a)*r,10*open,6.5*open,i%2?'#f08c6f':'#f6b25c',a);}
+      blob(g,128+lean,top,5+6*open,5+6*open,open>.1?'#ffe08a':'#5fa552');if(open>.7)face(g,128+lean,top-1,.62,Math.abs(u-.8)<.012);
+    }
+    const cx=128-150*ease(.42,.62,u)+170*(1-ease(0,.1,u)),show=wet>.01||u<.62;
+    if(show){for(const [x,y,r] of [[-26,0,17],[-4,-8,22],[22,-1,18],[0,5,27]])blob(g,cx+x,26+y,r,r*.62,'#f3f6ee');
+      for(let i=0;i<9;i++){const k=(u*14+i*.37)%1;g.globalAlpha=wet*.9;line(g,'#4f9dbb',2.4,cx-34+i*8.5,42+82*k,cx-35+i*8.5,49+82*k);}g.globalAlpha=1;}
+    // A bee in teal and yellow comes by, looks and flies on.
+    const b=(u-.66)/.3;
+    if(b>0&&b<1){
+      const x=270-142*ease(0,.4,b)-150*ease(.66,1,b),y=44+7*Math.sin(b*TAU*3)-24*ease(.7,1,b);
+      for(const s of [-1,1])blob(g,x+s*3,y-8,4,6.5+1.5*Math.sin(b*300+s),'#ffffffcc',s*.5);
+      blob(g,x,y,10,7,'#ffc94f');line(g,'#2f6f6b',3,x+1,y-6,x+1,y+6);line(g,'#2f6f6b',3,x+6,y-4.5,x+6,y+4.5);blob(g,x-6,y-1,1.4,1.7,'#4a2a28');
+    }
+  }
+  // The lighthouse keeps watch. A small boat finds its way home.
+  function beacon(g,u){
+    sky(g,'#1f2f57','#38527d','#7b7ea0');
+    for(let i=0;i<22;i++){const x=(i*71+19)%W,y=(i*37+7)%70;g.globalAlpha=.45+.5*Math.abs(wave(u,2,i*.13));blob(g,x,y,1+(i%3)*.4,1+(i%3)*.4,'#fff3cd');}
+    g.globalAlpha=1;blob(g,52,30,14,14,'#fff0c4');blob(g,58,26,13,13,'#27385f');
+    const a=TAU*u*2,reach=Math.cos(a),lit=Math.sin(a);
+    g.globalAlpha=.16+.3*Math.abs(reach);g.fillStyle='#ffe9a0';g.beginPath();g.moveTo(196,47);g.lineTo(196+reach*230,47+18*lit-13);g.lineTo(196+reach*230,47+18*lit+27);g.fill();g.globalAlpha=1;
+    sea(g,100,['#2f5f86','#275276','#1f4465'],u);
+    blob(g,204,126,62,25,'#4a4f63');blob(g,192,118,36,14,'#5d6277');
+    g.fillStyle='#fff0d6';g.beginPath();g.moveTo(184,112);g.lineTo(188,57);g.lineTo(204,57);g.lineTo(208,112);g.fill();
+    g.fillStyle='#e4694f';for(const [y,h] of [[68,11],[90,12]]){const k=(y-57)/55*4;g.beginPath();g.moveTo(188-k,y);g.lineTo(204+k,y);g.lineTo(205+k,y+h);g.lineTo(187-k,y+h);g.fill();}
+    blob(g,196,48,9+3*Math.max(0,lit),9+3*Math.max(0,lit),'#ffe9a066');g.fillStyle='#ffd766';g.fillRect(190,41,12,14);
+    g.fillStyle='#2f8f86';g.fillRect(185,55,22,4);g.beginPath();g.moveTo(187,41);g.quadraticCurveTo(196,27,205,41);g.fill();
+    const x=-24+150*u,y=113+2*wave(u,5);
+    g.save();g.translate(x,y);g.rotate(.06*wave(u,5,.2));g.globalAlpha=ease(0,.05,u)*(1-ease(.9,.99,u));
+    g.fillStyle='#d98a4c';g.beginPath();g.moveTo(-18,0);g.lineTo(18,0);g.quadraticCurveTo(12,12,0,12);g.quadraticCurveTo(-12,12,-18,0);g.fill();
+    line(g,'#8a5236',2.6,0,0,0,-28);g.fillStyle='#fff3d8';g.beginPath();g.moveTo(3,-27);g.quadraticCurveTo(20,-14,16,-4);g.lineTo(3,-4);g.fill();blob(g,-9,-5,3.2,3.2,'#ffd766');
+    g.restore();g.globalAlpha=1;
+  }
+  const clips=[sunrise,crab,flower,beacon];
+  return {count:clips.length,width:W,height:H,paint(g,i,u){g.save();g.globalAlpha=1;clips[i](g,u%1);g.restore();}};
+})();
+// First Morning phase 6. A grand piano, a metronome, a tape player and a wide
+// screen for the wall. One of them plays at a time, and only after a tap.
+const hmLidTilt=.87;
+// The piano seen from above. The keys are on the left, the long bass side at
+// the back, and the lid opens toward the room.
+function hmPianoShape(grow=0){
+  const s=new T.Shape(),g=grow;
+  s.moveTo(-.34-g,-.62-g);s.lineTo(-.34-g,.62+g);s.lineTo(.72,.62+g);
+  s.bezierCurveTo(1.02+g,.62+g,1.08+g,.2,.92+g,.08);
+  s.bezierCurveTo(.7+g,-.08-g,.62,-.12-g,.5,-.36-g);
+  s.bezierCurveTo(.4+g,-.6-g,.3,-.62-g,.12,-.62-g);
+  s.lineTo(-.34-g,-.62-g);
+  return s;
+}
+const hmSlab=(shape,h,bevel=.02)=>new T.ExtrudeGeometry(shape,{depth:h,curveSegments:9,bevelEnabled:bevel>0,bevelThickness:bevel,bevelSize:bevel,bevelSegments:2}).rotateX(-Math.PI/2);
+const hmSoundArt={
+  piano(add,oval,limb){
+    const b=campJoinery(add,'sandedWood'),v=(x,y,z)=>new T.Vector3(x,y,z);
+    const coat='#1f706c',dark='#155450',wood='#b9743f',gold='#f0b54f',cream='#fff3d8';
+    // Three turned legs in brass shoes, and a lyre for the pedals.
+    for(const [x,z] of [[-.2,-.47],[-.2,.47],[.78,-.36]]){
+      add(cyl(.085,.055,.54,14).translate(x,.31,z),coat,'satinEnamel');
+      add(cyl(.105,.105,.05,14).translate(x,.55,z),gold,'brass');
+      add(cyl(.06,.07,.06,12).translate(x,.03,z),gold,'brass');
+    }
+    for(const s of [-1,1])limb(v(-.12,.1,s*.09),v(-.12,.58,s*.055),.018,.018,gold,'brass');
+    b(-.13,.09,0,.12,.05,.27,dark);
+    for(const s of [-1,0,1])oval(-.23,.075,s*.075,.07,.016,.024,gold,'brass');
+    // A closed case, then a raised rim around the golden soundboard.
+    add(hmSlab(hmPianoShape(),.2).translate(0,.58,0),coat,'satinEnamel');
+    const rim=hmPianoShape(.012);rim.holes.push(hmPianoShape(-.055));
+    add(hmSlab(rim,.13,.012).translate(0,.79,0),coat,'satinEnamel');
+    add(hmSlab(hmPianoShape(-.05),.012,0).translate(0,.81,0),wood,'sandedWood');
+    add(hmSlab(hmPianoShape(-.018),.018,.006).translate(0,.625,0),gold,'brass');
+    for(let i=0;i<11;i++){
+      const z=-.5+i*.095,end=z<.02?.86-.14*Math.max(0,-.3-z):.86-(z-.02)*1.02;
+      if(end>-.05)limb(v(-.1,.85,z),v(end-.09,.85,z*.96-.012),.0055,.0055,i%2?'#ffe6b0':gold,'brass');
+    }
+    b(-.13,.85,0,.05,.05,1.1,gold,'brass');
+    // The lid, hinged along the back, with a sunrise laid into the wood.
+    const lid=g=>g.rotateX(-hmLidTilt).translate(0,.95,-.6);
+    const flat=(x,z,r,c)=>add(lid(cyl(r,r,.012,28).translate(x,-.022,z)),c,'sandedWood');
+    const top=hmSlab(hmPianoShape(.025),.03,.012);
+    add(lid(top.clone().translate(0,0,.62)),coat,'satinEnamel');
+    add(lid(hmSlab(hmPianoShape(-.045),.008,0).translate(0,-.022,.62)),'#d8954f','sandedWood');
+    for(let i=0;i<9;i++){
+      const a=-1.32+i*.33;
+      add(lid(box(.045,.012,.17).translate(0,-.027,.35).rotateY(a).translate(.06,0,.36)),i%2?'#fbe2ad':'#ffc84f','sandedWood');
+    }
+    flat(.06,.36,.215,'#ffc84f');flat(.06,.36,.165,'#ffdc83');
+    for(let i=0;i<3;i++)for(let j=0;j<4-i;j++)
+      add(lid(new T.TorusGeometry(.105,.02,6,12,Math.PI).rotateX(Math.PI/2).translate(-.18+j*.21+i*.105,-.026,.23-i*.085)),['#4f9f92','#8fd0bf',cream][i],'sandedWood');
+    // The same sun on the outside, for a piano that shows its back.
+    add(lid(cyl(.19,.19,.012,28).translate(.1,.046,.6)),'#ffc84f','sandedWood');
+    add(lid(new T.TorusGeometry(.26,.018,6,30).rotateX(Math.PI/2).translate(.1,.045,.6)),'#fbe2ad','sandedWood');
+    limb(v(.44,.9,.28),v(.44,1.62,-.02),.016,.016,gold,'brass');
+    // Keys, their bed and two cheeks.
+    b(-.45,.665,0,.25,.055,1.22,coat,'satinEnamel');
+    for(const s of [-1,1])b(-.44,.73,s*.585,.25,.12,.07,coat,'satinEnamel');
+    b(-.325,.79,0,.05,.12,1.1,dark,'satinEnamel');
+    b(-.35,.745,0,.02,.03,1.09,'#c5523a','cloth');
+    for(let i=0;i<11;i++)b(-.46,.712,(i-5)*.098,.21,.05,.092,cream,'glaze',.012);
+    for(const i of [0,1,3,4,5,7,8])b(-.41,.748,(i-4.5)*.098,.12,.034,.05,'#3a2b33','satinEnamel',.01);
+    // A desk with one page of music. The notes are only painted dots.
+    b(-.235,1.02,0,.03,.24,.62,coat,'satinEnamel');
+    b(-.262,1.03,0,.014,.21,.4,cream,'kraftPaper');
+    for(let i=0;i<3;i++)b(-.272,1.09-i*.05,0,.006,.008,.34,'#8a6a55','cloth');
+    for(let i=0;i<5;i++)oval(-.274,1.085-.05*(i%3),-.13+i*.065,.006,.017,.02,'#c5523a','cloth');
+    // The stool stays in place, so Pip always has a seat at the keys.
+    add(hmPuff(.4,.1,.62,4,6).translate(-.8,.515,0),'#db5c45','plush');
+    b(-.8,.45,0,.37,.06,.58,coat,'satinEnamel');
+    for(const x of [-.94,-.66])for(const s of [-1,1])add(cyl(.032,.024,.43,10).translate(x,.215,s*.23),wood,'sandedWood');
+    oval(-.8,.565,0,.022,.012,.022,gold,'brass');
+  },
+  metronome(add,oval){
+    const teal='#287f78',b=campJoinery(add,'sandedWood');
+    // A slender sea-green house with a pale face, so the dark arm and its coral
+    // weight read from across the room.
+    const house=(a,c,y,h,inset)=>{
+      const g=new T.CylinderGeometry(a*Math.SQRT1_2,c*Math.SQRT1_2,h,4,1).rotateY(Math.PI/4);
+      return g.toNonIndexed().translate(0,y+h/2,inset);
+    };
+    b(0,.035,0,.42,.07,.38,'#7e4428');b(0,.085,0,.4,.05,.36,'#f0b54f','brass');
+    const body=house(.2,.38,.1,.62,0);body.computeVertexNormals();add(body,teal,'satinEnamel');
+    const face=new T.Shape();
+    face.moveTo(-.158,0);face.lineTo(.158,0);face.lineTo(.082,.535);face.lineTo(-.082,.535);
+    add(new T.ExtrudeGeometry(face,{depth:.012,bevelEnabled:false}).rotateX(-.144).translate(0,.14,.183),'#fff3d6','satinEnamel');
+    for(let i=0;i<4;i++)b(0,.29+i*.085,.176-i*.0124,.13-.018*i,.016,.012,'#e0a94f','brass');
+    b(0,.735,0,.25,.045,.25,'#7e4428');oval(0,.79,0,.058,.055,.058,'#f0b54f','brass');
+    for(const s of [-1,1])for(const z of [-1,1])oval(s*.17,.012,z*.15,.03,.024,.03,'#5a321f','sandedWood');
+  },
+  tape(add,oval){
+    const b=campJoinery(add,'satinEnamel'),coral='#e4694f',cream='#fff0cf',teal='#2f8f86',gold='#f0b54f';
+    const disk=(x,y,r,z,h,c,finish)=>add(cyl(r,r,h,24).rotateX(Math.PI/2).translate(x,y,z),c,finish);
+    b(0,.3,0,.8,.46,.27,coral,'satinEnamel',.075);
+    b(0,.085,0,.84,.06,.3,'#a7653a','sandedWood');
+    b(0,.345,.135,.72,.33,.02,cream,'satinEnamel');
+    for(const s of [-1,1]){
+      disk(s*.185,.355,.145,.147,.014,'#4b3540','satinEnamel');
+      for(const z of [-1,1])oval(s*.34,.03,z*.1,.035,.032,.035,'#5a321f','rubber');
+      add(cyl(.02,.02,.16,10).translate(s*.31,.6,0),gold,'brass');
+    }
+    // The loop of tape runs under a little shell between the reels.
+    b(0,.232,.15,.36,.012,.012,'#6b4a3f','leather');
+    oval(0,.265,.15,.045,.035,.014,gold,'brass');
+    add(cyl(.024,.024,.62,12).rotateZ(Math.PI/2).translate(0,.68,0),teal,'leather');
+    // Keys below, in the island's five colours.
+    ['#4f9f92','#f6c25a','#e4694f','#8fd0bf','#a7653a'].forEach((c,i)=>b(-.2+i*.1,.152,.147,.076,.045,.045,c,'satinEnamel',.014));
+    b(0,.31,-.139,.6,.26,.02,'#b84d38','satinEnamel');
+    for(let i=0;i<5;i++)b(0,.22+i*.045,-.152,.48,.014,.01,'#8d3829','satinEnamel');
+  },
+  reel(add,oval){
+    const disk=(r,h,z,c,f='satinEnamel')=>add(cyl(r,r,h,24).rotateX(Math.PI/2).translate(0,0,z),c,f);
+    disk(.108,.014,0,'#7a4a35','leather');
+    for(let i=0;i<3;i++){
+      const a=i*Math.PI*2/3;
+      add(cyl(.043,.043,.016,14).rotateX(Math.PI/2).translate(Math.sin(a)*.082,Math.cos(a)*.082,.012),i?'#fff0cf':'#ffc84f','satinEnamel');
+      add(box(.034,.1,.014).translate(0,.05,.012).rotateZ(-a),'#fff0cf','satinEnamel');
+    }
+    disk(.04,.022,.014,'#f0b54f','brass');oval(0,0,.028,.016,.016,.01,'#7e4428','brass');
+  },
+  mount(add){
+    const b=campJoinery(add,'sandedWood');
+    b(0,0,-.105,.24,.44,.08,'#5a3527','sandedWood');b(0,0,0,.1,.3,.2,'#f0b54f','brass');
+  },
+  arm(add,oval){
+    add(cyl(.018,.022,.6,8).translate(0,.29,0),'#4b2f2a','satinEnamel');
+    oval(0,.41,.008,.092,.068,.036,'#e4573d','satinEnamel');oval(0,0,0,.036,.036,.024,'#f0b54f','brass');
+  },
+  tv(add,oval){
+    const b=campJoinery(add,'sandedWood'),wood='#a7653a',cream='#fff0cf',teal='#2f8f86',gold='#f0b54f';
+    b(0,0,.02,1.88,1.06,.2,wood,'sandedWood',.09);
+    b(-.17,0,.115,1.4,.86,.03,cream,'satinEnamel');b(-.17,0,.125,1.33,.78,.03,'#4a2c25','sandedWood');
+    // The speaker and two knobs share a panel beside the screen.
+    b(.715,0,.115,.27,.86,.03,cream,'satinEnamel');
+    for(let i=0;i<6;i++)b(.715,.33-i*.066,.132,.19,.034,.016,teal,'cloth');
+    for(const y of [-.15,-.31]){add(cyl(.057,.062,.04,18).rotateX(Math.PI/2).translate(.715,y,.145),gold,'satinEnamel');b(.715,y+.018,.169,.012,.045,.01,'#7e4428','satinEnamel');}
+    // A small scallop on top.
+    for(let i=-2;i<=2;i++){
+      const a=i*.42;
+      add(hmPuff(.085,.2,.09,2.6,5).translate(0,.1,0).rotateZ(-a).translate(i*.025,.5,.02),i%2?'#ffe3a3':'#f7b84d','satinEnamel');
+    }
+  }
+};
+const hmReels=[-.185,.185];
+// The moving picture is one shared canvas, because only one screen can be on.
+function hmScreen(){
+  if(hmScreen.now)return hmScreen.now;
+  const c=document.createElement('canvas');c.width=hmClips.width;c.height=hmClips.height;
+  const map=new T.CanvasTexture(c);
+  map.minFilter=T.LinearFilter;map.generateMipmaps=false;
+  return hmScreen.now={g:c.getContext('2d'),map,frame:-1,material:new T.MeshBasicMaterial({map})};
+}
+// What each playing use does, whichever piece has it. Notes rise from a point on
+// the piece: across and along before it is turned, then height and spread.
+const hmUses={
+  piano:{song:hmPianoTune,hands:true,sings:true,notes:[.2,.35,1.2,.42]},
+  beat:{tunes:hmTicks},
+  tape:{tunes:hmTapes,sings:true},
+  tv:{tunes:hmShows,paint:hmClips.paint}
+};
+// What only one piece has: its own moving parts, tunes or picture. Any field of
+// hmUses can be given here too, and then goes before it.
+// build(craft,mesh) adds parts to the finished model, and may return a new root.
+// pose(mesh,score,t) moves them. Without t everything stands still.
+const hmActs={
+  metronome:{
+    build(craft,mesh){
+      const arm=craft(hmSoundArt.arm),lean=new T.Group();
+      arm.name='arm';lean.position.set(0,.16,.206);lean.rotation.x=-.144;lean.add(arm);mesh.add(lean);
+    },
+    pose(mesh,score,t){mesh.getObjectByName('arm').rotation.z=t===undefined?0:.44*Math.cos(Math.PI*t/(score.length/2));}
+  },
+  tape:{
+    build(craft,mesh){
+      for(const x of hmReels){
+        const reel=craft(hmSoundArt.reel);
+        reel.name='reel';reel.position.set(x,.355,.16);mesh.add(reel);
+      }
+    },
+    pose(mesh,score,t){for(const m of mesh.children)if(m.name==='reel')m.rotation.z=t===undefined?0:-t*2.2;}
+  },
+  tv:{
+    // On a side wall the set swings out on its arm, so the picture faces the room.
+    build(craft,mesh){
+      const root=new T.Group(),swing=new T.Group();
+      const mount=craft(hmSoundArt.mount);mount.name='mount';
+      swing.name='swing';swing.add(mesh);root.add(mount,swing);
+      const glass=new T.PlaneGeometry(1.28,.72).translate(-.17,0,.143);
+      const blank=new T.Mesh(glass,islandTint('glass',{color:0x35585f})),picture=new T.Mesh(glass,hmScreen().material);
+      // A dark screen still shows the light of the window across it.
+      const gleam=new T.Shape();
+      gleam.moveTo(-.6,.36);gleam.lineTo(-.32,.36);gleam.lineTo(-.68,-.36);gleam.lineTo(-.81,-.36);gleam.lineTo(-.81,-.06);
+      const shine=new T.Mesh(new T.ShapeGeometry(gleam).translate(0,0,.145),new T.MeshBasicMaterial({color:0xcfeee6,transparent:true,opacity:.17,depthWrite:false}));
+      const halo=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0x9fdcff,opacity:.24,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      // Behind the set, so it lights the wall and never fogs the picture.
+      halo.scale.set(3.1,2.1,1);halo.position.set(-.1,0,-.08);
+      blank.name=shine.name='blank';picture.name=halo.name='picture';picture.visible=halo.visible=false;
+      swing.add(blank,shine,picture,halo);
+      return root;
+    },
+    pose(mesh,score,t){
+      for(const m of mesh.getObjectByName('swing').children)
+        if(m.name)m.visible=(t!==undefined)===(m.name==='picture');
+    }
+  }
+};
+const hmNotesUp=[0,0,.8,.26];
+const hmHow=(o,what)=>hmActs[o.kind]?.[what]??hmUses[hmKinds[o.kind].use]?.[what];
+function hmSwing(o){
+  const swing=o.mesh.getObjectByName('swing'),mount=o.mesh.getObjectByName('mount');
+  if(!swing)return;
+  const w=hmSwung(o);
+  swing.rotation.y=w.a;swing.position.set(w.x,0,w.z);
+  // The hinge stays on the wall, at the edge the screen turns on.
+  if(mount)mount.position.x=w.edge*.84;
+}
+// Still, or as it stands t seconds into its tune.
+function hmPlayPose(o,score,t){hmActs[o.kind]?.pose?.(o.mesh,score,t);}
+// Notes drift up from whatever plays. With the sound off they are grey and
+// crossed out, so a silent piece never looks broken.
+function hmNotes(){
+  const paint=off=>{
+    const c=document.createElement('canvas');c.width=c.height=64;
+    const g=c.getContext('2d');g.lineCap='round';
+    for(const [ink,w] of [['#fffaf0',15],[off?'#8d8a8c':'#e2573d',6]]){
+      g.strokeStyle=g.fillStyle=ink;g.lineWidth=w;
+      g.beginPath();g.ellipse(24,45,8,6,-.4,0,Math.PI*2);g.fill();g.stroke();
+      g.beginPath();g.moveTo(31,44);g.lineTo(31,17);g.quadraticCurveTo(43,19,42,30);g.stroke();
+      if(off){g.beginPath();g.moveTo(12,14);g.lineTo(52,54);g.stroke();}
+    }
+    return new T.CanvasTexture(c);
+  };
+  const maps=[paint(false),paint(true)],list=[];
+  for(let i=0;i<4;i++){
+    const s=new T.Sprite(new T.SpriteMaterial({map:maps[0],transparent:true,depthWrite:false}));
+    s.visible=false;list.push({s,age:9,x:0,y:0,z:0});
+  }
+  // Neighbours take turns left and right, so a busy tune never makes a heap.
+  const lanes=[-1,.34,-.34,1];
+  let next=0;
+  return {
+    add(scene,x,y,z,off,wide){
+      const n=list[next%list.length];
+      if(n.age<1.1)return;
+      const lane=lanes[next++%lanes.length];
+      if(n.s.parent!==scene)scene.add(n.s);
+      Object.assign(n,{age:0,x:x+lane*wide,y:y+.05*Math.abs(lane),z,out:lane*wide*.45});n.s.material.map=maps[Number(off)];
+    },
+    tick(dt){
+      for(const n of list){
+        if(n.age>1.5){n.s.visible=false;continue;}
+        n.age+=dt;
+        const u=Math.min(1,n.age/1.4);
+        n.s.visible=u<1;n.s.material.opacity=Math.min(1,u*7)*(1-smooth(.6,1,u));
+        n.s.position.set(n.x+n.out*u+.035*Math.sin(u*6+n.x*9),n.y+.72*u,n.z);n.s.scale.setScalar(.3+.06*Math.min(1,u*5));
+      }
+    },
+    clear(){for(const n of list){n.age=9;n.s.visible=false;}}
+  };
+}
+// The one player of the house. Nothing runs while it is idle: no timers, no
+// scheduled notes and no painting. It is never saved, so a room loads silent.
+function hmPlayer(find){
+  let now=null,floating;
+  const ready=()=>state.sound&&Snd.ctx?.state==='running';
+  // Browsers only open the sound from inside a tap or a key press.
+  const unlock=()=>{if(state.sound)Snd.init();};
+  const kind=()=>now&&hmKind(now.key);
+  function stop(key,cut){
+    if(!now||key!==undefined&&now.key!==key&&now.under!==key)return;
+    const o=find(now.key);
+    if(o)hmPlayPose(o);
+    now.voices?.stop(cut);now=null;floating?.clear();
+  }
+  function start(o,step,score){
+    stop();unlock();
+    now={key:o.key,under:o.on,step,score,clock:0,next:0,seen:0,lap:0,heard:false,at:0,voices:null,hits:[],wait:null,mute:0};
+  }
+  // Tap through the settings and back to off. Returns the name of the new one.
+  function press(o){
+    const list=hmHow(o,'tunes');
+    const step=now?.key===o.key?now.step+1:0;
+    if(step>=list.length){stop();return null;}
+    start(o,step,list[step]);
+    return list[step].name;
+  }
+  function voices(){
+    if(now.voices&&now.ctx!==Snd.ctx)now.voices=null;
+    now.ctx=Snd.ctx;
+    return now.voices??=hmVoices(Snd.ctx,Snd.out);
+  }
+  function hit(note){now.hits.push({note,at:now.clock});if(now.hits.length>6)now.hits.shift();}
+  // One key under the child's finger. It answers at once.
+  function key(o,i){
+    if(now?.key!==o.key)start(o,0,null);else unlock();
+    if(ready())voices().play('piano',Snd.ctx.currentTime,hmPianoKeys[i],1.3,1,true);
+    else if(state.sound)now.wait=i;
+    hit(hmPianoKeys[i]);now.drift=true;now.idle=0;
+  }
+  function song(o){
+    if(now?.key===o.key&&now.score){stop();return false;}
+    start(o,0,hmHow(o,'song'));return true;
+  }
+  function tick(dt,room,shown){
+    if(!now)return;
+    const o=find(now.key);
+    if(!o||document.hidden===true){stop();return;}
+    const live=ready();
+    // Follow the sound clock while there is one, so the beat never wobbles.
+    if(live&&now.heard)now.clock+=Math.max(0,Snd.ctx.currentTime-now.at);else now.clock+=dt;
+    now.heard=live;if(live)now.at=Snd.ctx.currentTime;
+    now.mute=live?0:now.mute+dt;
+    if(live&&now.wait!==null){voices().play('piano',Snd.ctx.currentTime,hmPianoKeys[now.wait],1.3,1,true);now.wait=null;}
+    const {score}=now;
+    let beat=!!now.drift;
+    now.drift=false;
+    if(score){
+      const time=i=>score.notes[i%score.notes.length].t+score.length*Math.floor(i/score.notes.length);
+      const end=score.loop?Infinity:score.notes.length;
+      // Reach only a moment ahead. Late notes are dropped, never piled up.
+      while(now.next<end&&time(now.next)<now.clock+.2){
+        const n=score.notes[now.next%score.notes.length],late=time(now.next)-now.clock;
+        if(live&&late>-.06)voices().play(n.voice,Snd.ctx.currentTime+Math.max(0,late),n.note,n.ring,n.loud);
+        now.next++;
+      }
+      while(now.seen<end&&time(now.seen)<=now.clock){
+        const n=score.notes[now.seen%score.notes.length];
+        if(hmHow(o,'hands'))hit(n.note);
+        if(n.loud>=.8&&hmHow(o,'sings'))beat=true;
+        now.seen++;
+      }
+      if(!score.loop&&now.clock>score.length+1){now.score=null;now.idle=0;}
+    }else if((now.idle+=dt)>2.4){stop();return;}
+    hmPlayPose(o,score,now.clock);
+    const paint=hmHow(o,'paint');
+    if(paint&&score&&shown&&o.mesh.visible){
+      const screen=hmScreen(),frame=Math.floor(now.clock*10);
+      if(screen.frame!==frame||screen.score!==score){
+        screen.frame=frame;screen.score=score;
+        paint(screen.g,now.step,frame/10/score.length);screen.map.needsUpdate=true;
+      }
+    }
+    if(beat&&!reduced&&o.mesh.visible){
+      const p=o.mesh.position,[x,z,up,wide]=hmHow(o,'notes')||hmNotesUp,at=hmTurned(o,x,z);
+      (floating??=hmNotes()).add(room.scene,at.x,p.y+up,at.z+.1,!live,wide);
+    }
+    floating?.tick(dt);
+  }
+  const hide=()=>{if(document.hidden)stop();};
+  document.addEventListener('visibilitychange',hide);addEventListener('pagehide',()=>stop(undefined,true));
+  return {press,key,song,stop,tick,unlock,get now(){return now;},get kind(){return kind();},
+    get playing(){return !!now?.score;},
+    // Something is moving without a sound. Say so, and offer the way back.
+    get silent(){return !!now&&(!state.sound||now.mute>.7);}};
+}
+// Pip's mittens on the keys. The left one takes the two low notes and the
+// accompaniment, the right one the rest, and each lifts between notes.
+function hmPlayingHands(player){
+  const at=new T.Vector3(),rest=new T.Vector3(),sides={};
+  const low=hmPianoKeys.map(hmHz)[1]+1;
+  return {reach(l,k,dt){
+    const side=-l.s,left=side>0,h=sides[side]??={x:0,press:9};
+    let hit=null;
+    // The left of a figure that looks along +z is at +x.
+    for(const n of player.now?.hits||[])if(hmHz(n.note)<low===left)hit=n;
+    if(hit&&hit!==h.last){h.last=hit;h.press=0;h.to=(left?-1:1)*(.07+.045*(Math.round(hmHz(hit.note))%4));}
+    if(!player.now){h.last=null;h.to=undefined;}
+    h.press+=dt;h.x+=((h.to??(left?-.13:.13))-h.x)*Math.min(1,dt*16);
+    const down=h.press<.3?Math.sin(Math.PI*Math.min(1,h.press/.3)):0;
+    const {x,y,z}=l.g.position,sx=.9,sy=.74,sz=.88;
+    rest.set(x+side*.07,y-.36,z+.05);
+    // Keys lie .3 in front of the hips and .77 above the floor.
+    at.set(-h.x/sx,(.795-.035*down+(player.playing||player.now?.02:0))/sy,.315/sz);
+    at.lerp(rest,1-k);
+    const reach=at.sub(l.g.position).length();
+    at.multiplyScalar(Math.min(1,.352/reach)).add(l.g.position);
+    morningHands.reach(l,at);
+  }};
+}
 // First Morning phase 3. Repeatable furnishings live separately from one-off
 // workshop unlocks. Only a successful order consumes an ID or ingredients.
 const hmCatalog={
@@ -35303,11 +36116,49 @@ const hmCatalog={
   smallMat:{name:'Liten matta',price:8,object:'mattan'},
   plant:{name:'Blomkruka',price:8,object:'blomkrukan'},
   monstera:{name:'Monstera',price:10,object:'monsteran'},
+  piano:{name:'Flygel',price:96,min:2,object:'flygeln'},
+  metronome:{name:'Metronom',price:14,object:'metronomen'},
+  tape:{name:'Bandspelare',price:22,object:'bandspelaren'},
+  tv:{name:'Teve',price:44,min:2,object:'teven'},
   table:{name:'Litet bord',cost:{wood:3},object:'bordet'},
+  bookcase:{name:'Bokhylla',cost:{wood:5},object:'bokhyllan'},
   mug:{name:'Mugg',cost:{stone:1},object:'muggen'},
   reading:{name:'Bordslampa',cost:{wood:1,stone:2},object:'lampan'},
   pendant:{name:'Taklampa',cost:{wood:2,stone:1},object:'taklampan'},
   tide:{name:'Havsklocka',cost:{wood:2,stone:2},object:'klockan'}
+};
+// Shop pictures, drawn in a 56 by 56 box. The first shop's pictures are in the
+// backpack, with everything else Pip can carry.
+const hmIcons={
+  quilt:'<path fill="#a7653a" d="M7 27V16Q28 1 49 16V27Z"/><path d="M8 44V50M48 44V50" stroke-width="6"/><rect x="11" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><rect x="30" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><path fill="#f6c25a" d="M5 27H51V45H5Z"/><path fill="#e4694f" d="M5 27H20V36H5ZM36 27H51V36H36ZM20 36H36V45H20Z"/><path fill="#4f9f92" d="M20 27H36V36H20Z"/>',
+  sofa:'<path d="M13 46V51M43 46V51" stroke-width="5"/><path fill="#55b0a4" d="M8 34Q5 9 18 8Q28 9 28 18Q28 9 38 8Q51 9 48 34Z"/><path d="M18 30V14M12 29L11 18M24 29L25 18M38 30V14M32 29L31 18M44 29L45 18" stroke-width="2"/><rect x="10" y="29" width="36" height="13" rx="5" fill="#2f918b"/><path d="M28 30V41"/><rect x="3" y="24" width="10" height="22" rx="5" fill="#2f918b"/><rect x="43" y="24" width="10" height="22" rx="5" fill="#2f918b"/>',
+  monstera:'<path d="M28 38Q27 26 17 18M28 38Q30 26 40 14M28 38Q34 30 45 30" stroke="#3f7a43" stroke-width="3"/><path fill="#5aa552" d="M4 22Q3 8 17 7L15 12L22 9L20 15L27 15Q25 28 11 28L12 22L7 25Z"/><path fill="#3f8b4d" d="M30 17Q28 4 42 2L41 8L48 5L46 11L53 13Q49 24 37 23L38 17L33 20Z"/><path fill="#5aa552" d="M38 34Q39 25 48 25L53 30Q50 38 42 38Z"/><path fill="#fff0d0" d="M16 37H40L36 53H20Z"/><path d="M18 45H38" stroke="#e4694f" stroke-width="4"/>',
+  smallMat:'<g fill="none" stroke-linecap="round" transform="matrix(1 0 0 .86 0 4)"><g stroke-width="10.5"><circle cx="28" cy="28" r="19.5" stroke="#e4694f" stroke-dasharray="0 20.42"/><circle cx="28" cy="28" r="19.5" stroke="#f6c25a" stroke-dasharray="0 20.42" stroke-dashoffset="10.21"/></g><circle cx="28" cy="28" r="17" fill="#2f918b"/><circle cx="28" cy="28" r="14.2" stroke="#8fd0bf" stroke-width="2.4" stroke-dasharray="0 7.44"/><circle cx="28" cy="28" r="11.4" fill="#fff0cf"/><circle cx="28" cy="28" r="5.7" stroke="#e4694f" stroke-width="6" stroke-dasharray="0 5.97"/><circle cx="28" cy="28" r="2.9" fill="#ffc84f"/></g>',
+  piano:'<path d="M12 44V52M42 40V52" stroke-width="5"/><path fill="#1f706c" d="M8 27L18 5Q34 3 41 10Q50 16 52 27Z"/><path fill="#ffc84f" stroke-width="2" d="M22 25A9 9 0 0 1 40 25Z"/><path fill="#2f8f86" d="M5 27H52V39Q44 44 34 41H5Z"/><path fill="#fff3d8" d="M5 31H28V39H5Z"/><path d="M11 31V36M17 31V36M23 31V36" stroke-width="3"/>',
+  metronome:'<path fill="#2f8f86" d="M20 6H36L47 50H9Z"/><path fill="#fff0cf" d="M23 13H33L39 40H17Z"/><path d="M28 39L41 9" stroke="#4b2f2a" stroke-width="4"/><circle cx="37" cy="18" r="6" fill="#e4694f"/><path d="M8 50H48" stroke-width="6"/>',
+  tape:'<path d="M14 15V7H42V15" stroke="#2f8f86" stroke-width="5"/><rect x="4" y="15" width="48" height="34" rx="8" fill="#e4694f"/><rect x="9" y="20" width="38" height="20" rx="4" fill="#fff0cf"/><circle cx="19" cy="30" r="7" fill="#7a4a35"/><circle cx="37" cy="30" r="7" fill="#7a4a35"/><path d="M19 30v.1M37 30v.1" stroke="#ffc84f" stroke-width="6"/><path d="M17 45H39" stroke="#ffc84f" stroke-width="4"/>',
+  tv:'<path d="M20 8Q28 0 36 8" fill="#f0b54f"/><rect x="3" y="8" width="50" height="38" rx="7" fill="#a7653a"/><rect x="8" y="13" width="40" height="25" rx="3" fill="#7fd2dc"/><path fill="#ffc84f" d="M20 33A8 8 0 0 1 36 33Z"/><path fill="#2f8f86" d="M8 32Q18 27 28 32T48 32V38H8Z" stroke-width="2"/><path d="M14 42H30M40 42h1" stroke="#ffe0a2" stroke-width="3"/>',
+  velvet:'<path d="M14 26L11 48M42 26L45 48M28 27V43" stroke-width="6"/><ellipse cx="28" cy="24" rx="22" ry="12" fill="#fdaf56"/><ellipse cx="28" cy="19" rx="22" ry="12" fill="#db495e"/><path d="M17 18H39" stroke-dasharray="2 7" stroke="#ffe0a2"/>',
+  tide:'<circle cx="28" cy="28" r="24" fill="#177974"/><circle cx="28" cy="28" r="19" fill="#fff3c6" stroke="#edb642" stroke-width="4"/><path d="M28 15V28L38 33" stroke-width="4"/>',
+  reading:'<ellipse cx="28" cy="46" rx="12" ry="4" fill="#f3b84f"/><circle cx="28" cy="37" r="10" fill="#299c9b"/><path fill="#ffc34c" d="M17 7H39L48 29H8Z"/><path d="M22 11L19 24" stroke="#fff4c4" stroke-width="4"/>',
+  pendant:'<path d="M20 5H36M28 5V24" stroke-width="5"/><circle cx="28" cy="39" r="10" fill="#ffdf78"/><path fill="#249d8a" d="M6 36L21 19H35L50 36Z"/><path d="M8 36H48" stroke="#ee9c3e" stroke-width="4"/>',
+  mat:'<path fill="#d6924a" d="M4 38L17 11H39L52 38Z"/><path fill="#fff1bc" d="M17 28L28 17L39 28L28 35Z"/><path d="M9 39v5m8-5v5m8-5v5m8-5v5m8-5v5m7-5v5"/>',
+  bookcase:'<path d="M10 48V53M46 48V53" stroke-width="5"/><path fill="#a7653a" d="M4 49V15Q28 -3 52 15V49Z"/><path fill="#2f8f86" d="M9 18H47V30H9ZM9 34H47V45H9Z" stroke-width="2"/><g stroke-width="2"><path fill="#e4694f" d="M11 19H16V30H11Z"/><path fill="#f6c25a" d="M16 21H21V30H16Z"/><path fill="#fff0cf" d="M21 19H25V30H21Z"/><path fill="#f6c25a" d="M31 35H36V45H31Z"/><path fill="#e4694f" d="M36 37H40V45H36Z"/><path fill="#fff0cf" d="M40 35H45V45H40Z"/><path fill="#ffe3a3" d="M30 30Q27 20 37 20T44 30ZM12 45Q9 36 19 36T26 45Z"/></g><path d="M37 21V29M33 23L35 29M41 23L39 29M19 37V44M15 39L17 44M23 39L21 44" stroke="#e8925a" stroke-width="2"/>',
+  table:'<path d="M12 21L11 46M44 21L45 46" stroke-width="6"/><path fill="#31958b" d="M9 18H47V33H9Z"/><ellipse cx="28" cy="17" rx="23" ry="9" fill="#edb870"/><circle cx="28" cy="29" r="2" fill="#ffdb74"/>',
+  mug:'<path d="M38 20Q56 16 48 32L39 36" stroke-width="5"/><path fill="#208781" d="M7 16Q8 51 24 46Q40 51 41 16Z"/><ellipse cx="24" cy="16" rx="17" ry="6" fill="#fff2cb"/><path d="M21 31h6" stroke="#ffd779" stroke-width="6"/>'
+};
+// The first of a kind can come another way: with the tent, from the first shop
+// or in the kit of a new house. It keeps the name it was given there. A price
+// here is the one in the first shop, where why is the reason to buy it.
+const hmFirst={
+  bed:{name:'Fältsäng',object:'sängen'},
+  plant:{name:'Blomkruka',object:'blomkrukan',price:8,why:'Fin vid sängen.'},
+  stool:{name:'Pall',object:'pallen',price:12,why:'Skön att sitta på.'},
+  light:{name:'Golvlampa',object:'lampan',price:20,why:'Lampa och ny hylla.',sold:'Lampmonter med golvlampa'},
+  mat:{name:'Vävd matta',object:'mattan'},
+  table:{name:'Litet bord',object:'bordet'},
+  mug:{name:'Mugg',object:'muggen'},
+  mug2:{name:'Mugg 2',object:'muggen'}
 };
 function hmStock(house,goods){
   return [...goods,...hmKit,...(house.decor||[])].filter(k=>k!=='goldRod');
@@ -35344,11 +36195,35 @@ function hmWallFits(o,room){
   const panes=room.windows||hmWindows(room.w);
   if(o.turn===0&&panes.some(p=>Math.abs(o.x-p.x)<o.a+p.a&&Math.abs(1.375-o.z-p.y)<o.b+p.b))return false;
   if(o.turn===2||room.doors?.some(d=>!d.stairs&&d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
-  return true;
+  return !room.doors?.some(d=>d.stairs>0&&hmClash(o,{...d.solid,high:3},room));
+}
+// A wide screen on a side wall turns on its near edge to face the room. The
+// numbers are in the wall's own frame: along it, and out from it.
+function hmSwung(o){
+  const side=!hmKinds[hmKind(o.key)].swing?0:o.turn===1?-1:o.turn===3?1:0,edge=side*.94,a=side*.5;
+  return {a,x:edge-edge*Math.cos(a),z:edge*Math.sin(a)+(side?.06:0),edge};
+}
+// The floor under a wall piece, turned screen and all.
+function hmUnder(o,room){
+  const w=hmSwung(o),half=hmKinds[hmKind(o.key)].swing?.94:o.a,{angle,distance}=hmWallFrame(o,room),xs=[],zs=[];
+  for(const u of [-half,half])for(const v of [-.08,.17]){
+    const x=o.x+w.x+u*Math.cos(w.a)+v*Math.sin(w.a),z=w.z-u*Math.sin(w.a)+v*Math.cos(w.a)-distance;
+    xs.push(x*Math.cos(angle)+z*Math.sin(angle));zs.push(z*Math.cos(angle)-x*Math.sin(angle));
+  }
+  const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...zs),f=Math.max(...zs);
+  return {x:(l+r)/2,z:(b+f)/2,a:(r-l)/2,b:(f-b)/2};
+}
+// The screen hangs above Pip and most furniture. A piece that reaches up to it,
+// hangs from the ceiling or sits round the corner cannot share the spot.
+function hmClash(o,v,room){
+  const kind=p=>hmKinds[hmKind(p.key||'')]||{};
+  if(!kind(o).swing)[o,v]=[v,o];
+  if(!kind(o).swing||!(v.ceiling||(v.high||kind(v).high)>1.6||v.wall&&v.turn!==o.turn))return false;
+  return hmOverlap(hmUnder(o,room),v.wall?hmUnder(v,room):v);
 }
 function hmSolid(o){return !o.rug&&!o.on&&!o.wall&&!o.ceiling;}
 function hmLampState(o){
-  if(o.kind!=='reading'&&o.kind!=='pendant')return;
+  if(!hmKinds[o.kind].lamp)return;
   const on=!o.off;
   if(o.mesh.userData.lit===on)return;
   o.mesh.userData.lit=on;
@@ -35373,16 +36248,16 @@ function hmTickDecor(room,items,edit,dim){
     mesh.getObjectByName('hour').rotation.z=-a;
     mesh.getObjectByName('minute').rotation.z=-a*12;
   }
-  if(edit?.kind==='tide')clock(edit.mesh);
+  if(edit&&hmKinds[edit.kind].hands)clock(edit.mesh);
   if(edit)hmLampState(edit);
   let changed=!!room.poolsDirty;
   let brightest=null;
   for(const o of items.values()){
-    const k=o.kind;
-    if(k==='tide')clock(o.mesh);
+    const k=hmKinds[o.kind];
+    if(k.hands)clock(o.mesh);
     if(o.wall)o.mesh.visible=o.key!==edit?.key&&(!edit?.wall||o.turn===edit.turn);
     if(o.ceiling)o.mesh.visible=!edit||!!edit.ceiling&&o.key!==edit.key;
-    if(k==='reading'||k==='pendant'){
+    if(k.lamp){
       if(hmLampState(o))changed=true;
       if(!o.off&&o.mesh.visible&&(!brightest||!o.ceiling))brightest=o;
     }
@@ -35394,7 +36269,7 @@ function hmTickDecor(room,items,edit,dim){
       pool.count=0;cells.clear();
       // The pendant has the wider beam, regardless of purchase order.
       for(let layer=0;layer<2;layer++)for(const o of items.values()){
-        if(o.off||o.kind!==(layer?'reading':'pendant'))continue;
+        if(o.off||!hmKinds[o.kind].lamp||o.ceiling===!!layer)continue;
         const id=o.gx*64+o.gz;
         if(cells.has(id))continue;
         cells.add(id);
@@ -35429,15 +36304,44 @@ const hmKit=['mat','table','mug','mug2'];
 // top holds small pieces, one per place in slots (offsets in metres before the
 // piece is turned, one centred place when left out). use names what a tap does.
 // seats are where Pip sits, tall is how high a tap or the button should reach.
+// face turns the seat by quarters, for a stool that looks along the piece.
+// row fixes the height of a wall piece, swing turns it out from a side wall, and
+// high is how far up a floor piece reaches, when that is above Pip's head.
+// lamp is the light of a lamp: which part of the model glows, in which colour,
+// and the height and size of its halo. hands are the hands of a clock: name,
+// length, width and depth. slim narrows the model to fit its footprint.
+// foot is the contact shadow of a small piece, feet those of four legs (offset
+// along and across, then size). instead names what the first such piece takes
+// the place of: the portable lantern, or the round rug painted on the floor.
+// Moving parts and tunes of a single piece are in hmActs, terrain-home-sound.js.
 const hmKinds={
-  bed:{w:2,d:4,bed:true,use:'rest',tall:.7},plant:{small:true},light:{},stool:{use:'sit',seats:[[0,.186]],tall:.6},
-  velvet:{use:'sit',seats:[[0,.186]],tall:.66},reading:{small:true,use:'lamp'},pendant:{ceiling:true,use:'lamp'},tide:{wall:true},
-  table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true},
-  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
-  monstera:{},smallMat:{rug:true,w:3,d:3}
+  bed:{w:2,d:4,bed:true,use:'rest',tall:.7,slim:.89,feet:[.5,.76,.49,.32]},
+  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},
+  stool:{use:'sit',seats:[[0,.186]],tall:.6},
+  velvet:{use:'sit',seats:[[0,.186]],tall:.66},
+  sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
+  bookcase:{w:4,d:2},
+  mat:{rug:true,w:4,d:4,instead:'rug'},
+  smallMat:{rug:true,w:3,d:3},
+  plant:{small:true,foot:.87},
+  monstera:{},
+  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},
+  metronome:{small:true,use:'beat'},
+  tape:{small:true,use:'tape'},
+  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
+  table:{top:.58,feet:[.315,.315,.38,.38]},
+  mug:{small:true},
+  light:{instead:'lantern'},
+  reading:{small:true,use:'lamp',lamp:{part:'cloth',glow:0xffa238,halo:[.47,1.18]}},
+  pendant:{ceiling:true,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[-.12,1.39]}},
+  tide:{wall:true,hands:[['hour',.18,.047,.142],['minute',.26,.029,.153]]}
 };
+// Where the pieces of a first home are offered, before the child moves them.
+const hmStart={bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}};
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
+// Only the first piece counts, never a numbered copy.
+function hmInstead(list,what){for(const o of list)if(hmKinds[o.key]?.instead===what)return o;}
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
 function hmTurned(o,x,z){
@@ -35463,7 +36367,7 @@ function hmSnap(o,x,z,w=4,d=4){
   if(k.wall)d=2.5;
   const a=(odd?k.d:k.w)||2,b=(odd?k.w:k.d)||2;
   o.gx=Math.max(-w,Math.min(w-a,Math.round(x/hmStep-a/2)));
-  o.gz=Math.max(-d,Math.min(d-b,Math.round(z/hmStep-b/2+d)-d));
+  o.gz=k.row??Math.max(-d,Math.min(d-b,Math.round(z/hmStep-b/2+d)-d));
   o.a=a*hmStep/2;o.b=b*hmStep/2;
   o.x=(o.gx+a/2)*hmStep;o.z=(o.gz+b/2)*hmStep;
   o.rug=!!k.rug;o.wall=!!k.wall;o.ceiling=!!k.ceiling;
@@ -35476,6 +36380,12 @@ function hmOverHole(o,doors){return !!doors?.some(d=>d.stairs<0&&hmOverlap(o,d.s
 function hmSide(room){return room.w-.42;}
 function hmInside(room,x,z){
   return Math.abs(x)<hmSide(room)&&z> -room.d+.33&&(z<room.d-.23||Math.abs(x)<room.porch.half-.23);
+}
+// Where Pip stands on the way in: by the only door, or at the open front.
+const hmWayOut=room=>room.doors?.find(d=>!d.id);
+function hmEntry(room){
+  const out=hmWayOut(room);
+  return out?{x:out.x*.9,z:out.z}:{x:0,z:room.d-.65};
 }
 // Connect the actual player position to a reachable cell by either pair of
 // straight walking moves. Test the whole swept body, including off-grid props.
@@ -35500,7 +36410,8 @@ function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   const doors=(room.doors||[]).map(d=>d.landing||d);let reached=0;
   // Steps are solid. Reach their landing without brushing the way upstairs.
   list=list.concat((room.doors||[]).flatMap(d=>d.block||[]));
-  const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
+  const out=hmWayOut(room),start=out?Math.floor(out.z/hmStep+d)*size+Math.floor(out.x/hmStep+w):(2*d-1)*size+w;
+  const queue=[start];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
     const c=n%size,r=Math.floor(n/size),x=Math.max(-side,Math.min(side,(c-w+.5)*hmStep)),z=(r-d+.5)*hmStep;
@@ -35540,6 +36451,8 @@ function hmBeside(o,x,z,seat){
   const p=hmTurned({x:0,z:0,turn:(4-o.turn)%4},x-o.x,z-o.z),k=hmKinds[hmKind(o.key)];
   const end=o.turn%2?o.a:o.b,side=Math.abs(p.z)<end;
   if(k.bed)return side?0:p.z>0?1.4:4;
+  // Up on the piano stool from its own end, or from beside it. Never across.
+  if(k.face)return side?p.x<0?Math.abs(p.z)*.5:undefined:p.x<-.2?.5+Math.abs(p.x-k.seats[seat][0]):undefined;
   return Math.abs(p.x-k.seats[seat][0])*1.5+(side?1.5:p.z>0?0:4);
 }
 // The short way round the furniture to a spot beside o, or null.
@@ -35585,49 +36498,62 @@ function hmPath(solid,room,from,o,seat=0){
   return path;
 }
 // Walking through a door changes room. Keep a walk to a chair out of there.
+// The solid part is just narrow enough for a body in the first grid column
+// beside the door, so hmPath finds the same ways as hmRoute. The opening that
+// changes room is a little narrower still: walking past never leads through.
+const hmDoorHalf=.59;
+function hmAtDoor(d,x,z){
+  const [along,out]=d.turn?[z,Math.sign(d.x)*x-Math.abs(d.x)-.31]:[x,d.z-.39-z];
+  return !d.stairs&&out>0&&Math.abs(along)<hmDoorHalf+.22;
+}
 function hmThresholds(room){
   return (room.doors||[]).filter(d=>!d.stairs).map(d=>{
     const wall=d.turn?room.w:room.d,near=d.turn?Math.abs(d.x)+.31:-d.z+.39;
     const mid=(wall+1+near)/2,half=(wall+1-near)/2-.23;
-    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:.61}:{x:0,z:-mid,a:.61,b:half};
+    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:hmDoorHalf}:{x:0,z:-mid,a:hmDoorHalf,b:half};
   });
 }
-function hmBuild(craft,key){
-  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
-  const parts=hmModels[hmKind(key)];
-  if(!parts)return campFurnishing(craft,key);
-  const lamp=key==='reading'||key==='pendant',reading=key==='reading';
-  const build=shade=>craft(add=>{
+// Where the picture of a piece is drawn. Every source works with every property.
+function hmDraw(key,owner){
+  const parts=hmModels[key],art=hmRestArt[key]||hmSoundArt[key];
+  if(art)return art;
+  if(!parts)return (add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner);
+  return add=>{
     for(const [color,coat,vertices,indices] of parts){
-      if((lamp&&coat===(reading?'cloth':'glass'))!==shade)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
       g.setIndex(indices);g.scale(.001,.001,.001);add(g,color,coat);
     }
+  };
+}
+const hmFurnishing=(craft,key,owner='pip')=>craft(hmDraw(key,owner));
+function hmBuild(craft,key){
+  const {lamp,hands}=hmKinds[key],draw=hmDraw(key,'pip');
+  // The part that glows is a mesh of its own. The finish is the last argument.
+  const build=shade=>craft((...pens)=>{
+    draw(...pens.map((pen,i)=>!lamp?pen:(...a)=>{if((a[[2,7,5][i]]===lamp.part)===shade)pen(...a);}));
   });
   const mesh=build(false);
-  if(key==='tide'){
-    for(const [name,l,w,z] of [['hour',.18,.047,.142],['minute',.26,.029,.153]]){
-      const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
-      hand.name=name;mesh.add(hand);
-    }
+  for(const [name,l,w,z] of hands||[]){
+    const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
+    hand.name=name;mesh.add(hand);
   }
   if(lamp){
     // Share both shade materials across copies. Switch visibility per instance.
-    const shade=build(true),bright=shade.clone();
+    const shade=build(true),bright=shade.clone(),[y,size]=lamp.halo;
     shade.name='unlit';bright.name='lit';
-    const warm=islandTint(reading?'cloth':'glass',{vertexColors:true,emissive:reading?0xffa238:0xffdc83});
+    const warm=islandTint(lamp.part,{vertexColors:true,emissive:lamp.glow});
     bright.traverse(o=>{if(o.isMesh)o.material=warm;});
     const glow=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xffb450,opacity:.26,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.name='halo';glow.position.set(0,reading?.47:-.12,.19);glow.scale.setScalar(reading?1.18:1.39);
+    glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
   }
-  return mesh;
+  return hmActs[key]?.build?.(craft,mesh)||mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
-function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
+function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles,side=0){
   const maps=hmMarks.maps??={};
-  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
+  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"")+(side||"");if(maps[id])return maps[id];
   function paint(size,draw){
     const c=document.createElement('canvas');c.width=c.height=size;
     const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
@@ -35645,6 +36571,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
     }
     if(wall||ceiling)return;
     // A stitched runner with two footprints marks the reserved entrance.
+    if(side){g.translate(tiles*128,depth*128);g.rotate(side===3?-Math.PI/2:Math.PI/2);g.translate(-tiles*128,-depth*128);}
     g.translate((tiles-4)*128,(depth-4)*256);
     g.globalAlpha=.15;g.fillRect(384,768,256,256);
     g.globalAlpha=.8;
@@ -35676,7 +36603,7 @@ function hmEditor(craft,items,position){
     const kind=hmKind(key);
     if(!templates.has(kind)){
       const mesh=hmBuild(craft,kind);
-      if(kind==='bed')mesh.scale.x=.89;
+      if(hmKinds[kind].slim)mesh.scale.x=hmKinds[kind].slim;
       templates.set(kind,mesh);
     }
     return templates.get(kind).clone();
@@ -35692,7 +36619,7 @@ function hmEditor(craft,items,position){
     grid.rotation.set(0,0,0);plate.rotation.set(0,0,0);
     grid.position.set(0,.045,0);
     grid.material.color.set(room.tiles>4&&room.gridDark?.()?0x38222a:0xffe6a1);
-    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles).grid;
+    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles,hmWayOut(room)?.turn).grid;
     grid.scale.set((room.tiles||4)/4,1,(room.depthTiles||room.tiles||4)/4);
     room.scene.add(grid,plate);
   }
@@ -35701,6 +36628,7 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       o.mesh.position.set(o.x,1.375-o.z,-distance).applyAxisAngle(hmAxis,angle);
+      if(hmKinds[hmKind(o.key)].swing)hmSwing(o);
       return;
     }
     o.mesh.position.set(o.x,o.ceiling?2.16:o.on?hmKinds[hmKind(o.on)].top:0,o.z);
@@ -35708,15 +36636,15 @@ function hmEditor(craft,items,position){
   function sync(room){
     room.poolsDirty=true;
     for(let i=room.obstacles.length-1;i>=0;i--)if(room.obstacles[i].home)room.obstacles.splice(i,1);
-    const lantern=room.obstacles.find(o=>o.portable);
+    const lantern=room.obstacles.find(o=>o.portable),placed=hmInstead(items.values(),'lantern');
     if(room.tiles>4)portable=null;else if(lantern)portable=lantern;
-    if(items.has('light')&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
-    if(!items.has('light')&&!lantern&&portable)room.obstacles.push(portable);
+    if(placed&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
+    if(!placed&&!lantern&&portable)room.obstacles.push(portable);
     for(const o of items.values()){
       room.scene.add(o.mesh);pose(o,room);
       if(!o.rug&&!o.on&&!o.wall&&!o.ceiling)room.obstacles.push(o);
     }
-    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!items.has('mat');});
+    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!hmInstead(items.values(),'rug');});
   }
   function snapshot(){
     return [...items.values()].map(({key,gx,gz,x,z,turn,on,off,slot})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{}),...(on&&slot?{slot}:{})}));
@@ -35726,7 +36654,7 @@ function hmEditor(craft,items,position){
     items.clear();
     const fresh=o=>({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,slot:o.slot,mesh:model(o.key)});
     // Keep the saved order, but wait for every table before setting it.
-    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,tiles,depth));
+    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth));
     for(const o of items.values())if(o.on){
       const parent=items.get(o.on);
       // A piece whose table is gone goes back on the shelf.
@@ -35755,13 +36683,14 @@ function hmEditor(craft,items,position){
     }
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
-    if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
+    if(lamp&&!hmInstead([o,...items.values()],'lantern'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
-    else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    else valid=!(room.porch.half&&o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
+    valid&&=!others.some(v=>hmClash(o,v,room));
     checked=o;pose(o,room);
     for(const child of held){
       const p=hmSlotPos(o,child.slot);child.mesh.position.set(p.x,hmKinds[hmKind(o.key)].top,p.z);
@@ -35802,7 +36731,7 @@ function hmEditor(craft,items,position){
     room.scene.add(o.mesh);mark(room);
     const tops=[...items.values()].filter(t=>hmSlots(t.key).length);
     const free=t=>[...items.values()].filter(v=>v.on===t.key).length<hmSlots(t.key).length;
-    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||({bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}}[key])||
+    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||hmStart[key]||
       ((hmKinds[hmKind(key)].small||hmKinds[hmKind(key)].ceiling)&&tops.find(t=>!hmKinds[hmKind(key)].small||free(t)))||{x:1.1,z:0};
     if(!adjust(o,room,start.x,start.z)&&!old){
       const wall=hmKinds[hmKind(key)].wall,tiles=room.tiles||4,candidates=[];
@@ -35852,7 +36781,7 @@ function hmEditor(craft,items,position){
       const change=history.pop();packed=change.packed;reset(change.before,room);
       // Pip may have walked onto the old footprint since the move.
       if(!hmRoute(room.obstacles,position,room)||room.obstacles.some(o=>hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24}))){
-        position.x=0;position.z=room.d-.4;
+        const at=hmEntry(room);position.x=at.x;position.z=hmWayOut(room)?at.z:room.d-.4;
       }
     }};
 }
@@ -35887,9 +36816,13 @@ function hmWingValid(s){
     (o.accent===undefined||Number.isInteger(o.accent)&&!!hmWalls[o.accent]));
 }
 function hmWidth(id,level){return !id?hmStages[level].size:id==='loft'||id==='cellar'?10:6;}
-function hmDoors(level,tiles){
-  const reach=tiles*hmStep-.825;
-  return hmWings.filter(w=>level>=w.level).map(w=>{
+// The rooms to the left and right lie beside the main one. Their only door is on
+// the wall they share with it. It has no id: that is the way home.
+const hmBesideMain=id=>id==='left'||id==='right';
+function hmDoors(level,tiles,wing){
+  const reach=tiles*hmStep-.825,own=hmWings.find(w=>w.id===wing);
+  const list=!wing?hmWings.filter(w=>level>=w.level):hmBesideMain(wing)?[{...own,id:'',name:'Stora rummet',turn:4-own.turn}]:[];
+  return list.map(w=>{
     const sign=w.turn===1?-1:w.turn===3?1:0;
     // The reserved bay holds the steps and, behind them, one clear half-tile
     // row. That landing is the walking goal and where Pip steps off again.
@@ -35905,9 +36838,16 @@ function hmDoors(level,tiles){
 // One list places the window art, its daylight and the wall space to keep free.
 // Every new pane stays inside the area the first windows already kept free, so
 // no placed clock can end up behind one.
-function hmWindows(w,wing){
+// A room behind the back wall leaves no view there, so its windows go.
+const hmRear=hmWings.find(w=>w.id==='rear').level;
+function hmWindows(w,wing,level=0){
+  if(!wing&&level>=hmRear)return [];
   const size=wing==='cellar'?{y:2.42,a:.5,b:.27}:{y:1.8,a:.77,b:.84};
   return [-1,1].map(s=>({x:s*w*.6,...size}));
+}
+// The open front, for a room that is entered from there.
+function hmPorch(wing){
+  return hmBesideMain(wing)?{half:0,length:0,exit:9,rise:0}:{half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
 }
 // Brushing past the steps is not a wish to climb them. A tap has to land on
 // them. Keys have to push straight in, or forward and toward the stair's side.
@@ -35940,11 +36880,11 @@ function hmStoneWall(b,w,d){
 // One heavy beam above everything a child can hang, with cut joist ends.
 function hmCellarBeam(b,w,d){
   const wood='#7a4a30',dark='#573a30';
-  b(0,2.92,-d+.13,w*2+.3,.25,.3,wood);
-  for(let x=-w+.56;x<w;x+=1.1)b(x,2.95,-d+.32,.17,.17,.13,dark);
+  b(0,3.05,-d+.13,w*2+.3,.25,.3,wood);
+  for(let x=-w+.56;x<w;x+=1.1)b(x,3.08,-d+.32,.17,.17,.13,dark);
   for(const a of [-1,1]){
-    b(a*w,2.92,0,.27,.25,2*d+.24,wood);
-    b(a*(w-.04),1.38,d-.02,.2,2.76,.17,wood);
+    b(a*w,3.03,0,.27,.29,2*d+.24,wood);
+    b(a*(w-.04),1.45,d-.02,.2,2.9,.17,wood);
   }
 }
 // The back wall climbs into a gable. Its roof only leans outward and upward,
@@ -36051,23 +36991,25 @@ function hmDoorArt(craft,room){
       });
       stair.position.set(door.solid.x,0,door.solid.z);room.scene.add(stair);continue;
     }
+    // A pair of panelled doors, as between two rooms. Planks, a porthole or a
+    // doorstep would say that it leads outside.
     const frame=craft((add,oval)=>{
-      const {board:b}=houseKit(add,oval),z=-room.d+.21;
-      b(0,1.07,z,1.83,2.14,.11,'#4c302d');
-      for(let i=-3;i<=3;i++)b(i*.228,1.03,z+.07,.219,2.04,.06,door.ink);
+      const {board:b}=houseKit(add,oval),z=-room.d+.14,cream='#ffe8bb',wood='#e3b27a',light='#f2cb98';
+      b(0,1.05,z,1.74,2.1,.06,'#6d4632');
+      b(0,.016,z+.09,1.74,.032,.16,'#a4673f');
       for(const s of [-1,1]){
-        b(s*.91,1.13,z+.09,.15,2.26,.14,'#ffe5ae');
-        b(s*.9,.14,z+.12,.21,.28,.18,'#935134');
-        b(0,1.02+s*.72,z+.13,1.57,.097,.06,'#774732');
+        b(s*.415,1.05,z+.05,.8,2.04,.07,wood,'sandedWood');
+        for(const [y,h] of [[1.62,.68],[.99,.36],[.43,.54]]){
+          b(s*.415,y,z+.085,.56,h,.03,'#c48e58','sandedWood');
+          b(s*.415,y,z+.1,.48,h-.09,.036,light,'sandedWood');
+        }
+        // One coloured tile per leaf tells the rooms apart.
+        b(s*.415,1.62,z+.123,.2,.2,.02,door.ink,'satinEnamel',.785);
+        oval(s*.09,1.02,z+.135,.048,.048,.045,'#ffb74c','brass');
+        b(s*.93,1.1,z+.05,.17,2.2,.12,cream);
       }
-      b(0,2.21,z+.1,2.05,.17,.17,'#ffe5ae');
-      b(0,2.34,z+.09,2.17,.1,.22,'#86452a');
-      b(0,.044,z+.19,1.85,.074,.44,'#c38b50');
-      oval(.54,.91,z+.22,.094,.094,.08,'#ffb74c','brass');
-      oval(0,1.4,z+.14,.3,.3,.04,'#ffd989','brass');
-      oval(0,1.4,z+.17,.236,.236,.038,'#8dccd5','glass');
-      b(0,1.4,z+.22,.036,.46,.03,'#fff0c8');
-      b(0,1.4,z+.22,.46,.036,.03,'#fff0c8');
+      b(0,2.25,z+.05,2.05,.17,.12,cream);
+      b(0,2.35,z+.06,2.14,.045,.16,'#e9c48c');
     });
     frame.rotation.y=door.turn*Math.PI/2;room.scene.add(frame);
   }
@@ -36075,15 +37017,17 @@ function hmDoorArt(craft,room){
 // Expand by replaying the committed groups against the new room. Keep every
 // unaffected placement. If a packed layout walls off a door, reserve a central
 // path and retry. Each expansion adds more slots than this floor can displace.
-function hmReflow(data,level,bedFirst=false){
-  const tiles=hmStages[level].size,doors=hmDoors(level,tiles);
-  const room={tiles,doors,w:tiles*hmStep+.08,d:tiles*hmStep+.12,porch:{half:1.04}};
-  const entry={x:0,z:room.d-.5};
+function hmReflow(data,level,bedFirst=false,wing=''){
+  const tiles=hmWidth(wing,level),doors=hmDoors(level,tiles,wing),w=tiles*hmStep+.08;
+  const room={tiles,doors,w,d:tiles*hmStep+.12,porch:hmPorch(wing),windows:hmWindows(w,wing,level)};
+  const entry=room.porch.half?{x:0,z:room.d-.5}:hmEntry(room);
   const source=data.filter(o=>!o.on).map(o=>hmSnap({...o},o.x,o.z,tiles,tiles));
-  const floor=source.filter(hmSolid).sort((a,b)=>Number(b.key==='bed')-Number(a.key==='bed')||Number(hmIsBed(b))-Number(hmIsBed(a)));
+  // Beds choose first, and the child's own first bed before any other.
+  const rank=o=>hmIsBed(o)?o.key in hmFirst?2:1:0;
+  const floor=source.filter(hmSolid).sort((a,b)=>rank(b)-rank(a));
   let placed=[],pending=[],packed=[];
   function clear(o){
-    return !(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    return !(room.porch.half&&o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !doors.some(d=>hmOverlap(o,d))&&!placed.some(v=>hmSolid(v)&&hmOverlap(v,o));
   }
   for(const o of floor)(!bedFirst&&clear(o)?placed:pending).push(o);
@@ -36091,8 +37035,10 @@ function hmReflow(data,level,bedFirst=false){
     placed=[];pending=[];
     for(const o of floor)(clear(o)&&hmRoute([...placed,o],entry,room)?placed:pending).push(o);
   }
+  // Lamps in the ceiling never move. A wide screen has to keep clear of them.
+  placed.push(...source.filter(o=>o.ceiling));
   for(const o of source.filter(o=>o.wall)){
-    if(hmWallFits(o,room))placed.push(o);else pending.push(o);
+    if(hmWallFits(o,room)&&!placed.some(v=>hmClash(o,v,room)))placed.push(o);else pending.push(o);
   }
   for(const [n,o] of pending.entries()){
     const spots=[];
@@ -36104,10 +37050,10 @@ function hmReflow(data,level,bedFirst=false){
       }
     }
     const match=spots.sort((a,b)=>a.dist-b.dist).find(p=>p.wall?
-      hmWallFits(p,room)&&!placed.some(v=>v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
-      clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
+      hmWallFits(p,room)&&!placed.some(v=>hmClash(p,v,room)||v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
+      !placed.some(v=>hmClash(p,v,room))&&clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
     if(match)placed.push(match);
-    else if(hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
+    else if(!wing&&hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
     else packed.push(...data.filter(v=>v.on===o.key));
   }
   // Slide a rug off a new opening. With no free floor left it goes to storage.
@@ -36122,7 +37068,7 @@ function hmReflow(data,level,bedFirst=false){
     }
     if(best)laid.push(best);
   }
-  placed.push(...laid,...source.filter(o=>o.ceiling));
+  placed.push(...laid);
   const byKey=new Map(placed.map(o=>[o.key,o]));
   const pieces=[];
   for(const item of data){
@@ -36142,6 +37088,18 @@ function hmPlanIcon(level){
     if(level===min)map+='<path stroke-linecap="round" d="M'+(x+w/2-6)+' '+(y+w/2)+'h12m-6 -6v12"/>';
   }
   return map+'<path d="M42 70h12" stroke-width="5" stroke-linecap="round"/></svg>';
+}
+// Homes from before the side doors keep everything. What stands in the new way
+// in, or hangs on its wall, moves over. Without a free spot it goes to storage.
+function hmFitSides(list,packed,level){
+  for(const {id} of hmWings.filter(w=>hmBesideMain(w.id)&&level>=w.level)){
+    const mine=list.filter(o=>o.room===id);
+    if(!mine.length)continue;
+    const plan=hmReflow(mine.map(({room,...o})=>o),level,false,id);
+    if(!plan.moved)continue;
+    list=list.filter(o=>o.room!==id).concat(plan.pieces.map(o=>({...o,room:id})));packed=packed.concat(plan.packed);
+  }
+  return [list,packed];
 }
 // First Morning home projects. The mayor advances the cottage at dawn.
 // Keep payment, order and appearance inside the existing journal transaction.
@@ -36247,7 +37205,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
       b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cellar?'#7a4a30':cream);
       b(a*w,1.38,d,.18,2.8,.15,oak);
     }
-    for(const {x,y} of hmWindows(w,wing)){
+    for(const {x,y} of hmWindows(w,wing,house.level)){
       if(cellar){
         // A slit under the beam, set deep in a pale stone surround.
         for(const s of [-1,1]){
@@ -36285,8 +37243,9 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
     }
     if(loft)hmAttic(add,b,w,d);
     if(loft||cellar)hmArrival(add,oval,b,d,loft);
-    else b(0,-.045,d+.73,2.08,.085,1.49,oak);
-    for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
+    else if(!hmBesideMain(wing))b(0,-.045,d+.73,2.08,.085,1.49,oak,'driftwood');
+    if(hmBesideMain(wing))b(0,.023,d,w*2,.07,.095,cream);
+    else for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
   }));
   let old='',skin;
   return ()=>{
@@ -36311,7 +37270,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
         const z=-d+(j+.5)*size,cut=(j%3-1)*w*.55;
         for(const [x1,x2] of [[-w,cut],[cut,w]])
           for(const [l,r,n,f] of hmAround(x1+.006,x2-.006,z-size/2+.006,z+size/2-.006,hole))
-            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'boards');
+            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'driftwood');
       }
     });
     scene.add(skin);
@@ -36321,6 +37280,7 @@ function hmInterior(scene,craft,w,d,house,doors,wing){
 // A painted horizon behind the real window bars and a single sun mask for
 // both windows. No second camera, render target or additional scene lights.
 function hmDaylight(scene,w,d,house,wing){
+  const panes=hmWindows(w,wing,house.level);if(!panes.length)return ()=>{};
   const cellar=wing==='cellar',loft=wing==='loft';
   const sky=document.createElement('canvas'),sun=document.createElement('canvas');
   sky.width=256;sky.height=144;sun.width=sun.height=128;
@@ -36339,7 +37299,7 @@ function hmDaylight(scene,w,d,house,wing){
     }
   }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
   const view=new T.CanvasTexture(sky),windows=[],pools=[];
-  for(const {x,y} of hmWindows(w,wing)){
+  for(const {x,y} of panes){
     const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
       .translate(x,y,-d+.167);
     const uv=pane.attributes.uv;
@@ -36619,7 +37579,12 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // of its own, so it never covers the room or moves another button.
   const useButton=document.createElement('button'),beside={o:null,seat:0,mark:''};
   useButton.type='button';useButton.className='hmUse';useButton.hidden=true;
-  for(const el of [rack,veil,hint,flash,dream,useButton,nav])panel.appendChild(el);
+  // Five big keys while Pip sits at the piano, and one plain notice, with the
+  // way back, whenever something plays without a sound.
+  const keyboard=document.createElement('div'),hushed=document.createElement('button');
+  keyboard.className='hmKeys';keyboard.hidden=true;keyboard.setAttribute('role','group');keyboard.setAttribute('aria-label','Flygelns tangenter');
+  hushed.type='button';hushed.className='hmHush';hushed.hidden=true;
+  for(const el of [rack,veil,hint,flash,dream,useButton,keyboard,hushed,nav])panel.appendChild(el);
   flash.className='tentFlash';flash.hidden=true;flash.setAttribute('role','status');
   hint.className='tentHint';hint.hidden=true;
   veil.className='tentVeil';veil.setAttribute('aria-hidden','true');
@@ -36628,16 +37593,19 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const rooms={},keys=new Set(),stale=new Set(),furniture=new Map(),goods=new Set(['bed']);
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
-  const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
+  const shop={},shopWords={};
+  for(const [k,v] of Object.entries({...hmFirst,goldRod:{name:'Guldspö',price:32,why:'Spö och ny hylla.',sold:'Fiskemonter med guldspö, snabbare napp'}}))
+    if(v.price){shop[k]=[v.sold||v.name,v.price,!!v.sold];shopWords[k]=[v.name,v.why];}
   const recipes=plan.workshop?travelRecipes:islandRecipes;
   const materials=[...new Set(Object.values(recipes).flatMap(cost=>Object.keys(cost)))];
   const madeTool=k=>owned.has(k)||k==='incline'&&plan.inclineBuilt;
   const affordable=k=>Object.entries(recipes[k]).every(([item,num])=>bag[item]>=num);
   const canBuild=()=>Object.keys(recipes).some(k=>!madeTool(k)&&affordable(k));
-  // Short shop names and one reason to want each thing.
-  const shopWords={plant:['Blomkruka','Fin vid sängen.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
+  // One reason to want each tool.
   const benchWords={pole:'Hoppa över ån.',ladder:'Klättra upp och ner.',incline:'Bygg en trappa som står kvar.',rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
-  const titles={bed:'Fältsäng',plant:'Blomkruka',stool:'Pall',light:'Golvlampa'};
+  // Turned on and changed with a tap where they stand, like a lamp.
+  const playable=kind=>!!hmUses[kind]?.tunes;
+  const player=hmPlayer(key=>furniture.get(key)),hands=hmPlayingHands(player);
   let room,visit,dialog,edit,visitor,pointer,target,clock=0,last='',current,flashTime=0;
   // Seconds for each part of the night, and the hours it covers (0 sunrise,
   // .62 sunset, .7 to .94 night). The outdoor morning keeps its clock at .26.
@@ -36648,25 +37616,15 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const pos=pip.position;
   let house=hmHouse();
   const homeEditor=new URLSearchParams(location.search).get('home')==='previous'&&new URLSearchParams(location.search).has('practice')?null:hmEditor(craft,furniture,pos);
-  Object.assign(titles,{mat:'Vävd matta',table:'Litet bord',mug:'Mugg',mug2:'Mugg 2'});
-
 
   // Local pictures in the backpack's ink style, for controls the pack has no art for.
   const svg=inner=>'<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+inner+'</svg>';
   const arrow='<path d="M10 28H44M30 13L45 28L30 43" stroke-width="7"/>';
-  const art={
-    quilt:'<path fill="#a7653a" d="M7 27V16Q28 1 49 16V27Z"/><path d="M8 44V50M48 44V50" stroke-width="6"/><rect x="11" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><rect x="30" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><path fill="#f6c25a" d="M5 27H51V45H5Z"/><path fill="#e4694f" d="M5 27H20V36H5ZM36 27H51V36H36ZM20 36H36V45H20Z"/><path fill="#4f9f92" d="M20 27H36V36H20Z"/>',
-    sofa:'<path d="M13 46V51M43 46V51" stroke-width="5"/><path fill="#55b0a4" d="M8 34Q5 9 18 8Q28 9 28 18Q28 9 38 8Q51 9 48 34Z"/><path d="M18 30V14M12 29L11 18M24 29L25 18M38 30V14M32 29L31 18M44 29L45 18" stroke-width="2"/><rect x="10" y="29" width="36" height="13" rx="5" fill="#2f918b"/><path d="M28 30V41"/><rect x="3" y="24" width="10" height="22" rx="5" fill="#2f918b"/><rect x="43" y="24" width="10" height="22" rx="5" fill="#2f918b"/>',
-    monstera:'<path d="M28 38Q27 26 17 18M28 38Q30 26 40 14M28 38Q34 30 45 30" stroke="#3f7a43" stroke-width="3"/><path fill="#5aa552" d="M4 22Q3 8 17 7L15 12L22 9L20 15L27 15Q25 28 11 28L12 22L7 25Z"/><path fill="#3f8b4d" d="M30 17Q28 4 42 2L41 8L48 5L46 11L53 13Q49 24 37 23L38 17L33 20Z"/><path fill="#5aa552" d="M38 34Q39 25 48 25L53 30Q50 38 42 38Z"/><path fill="#fff0d0" d="M16 37H40L36 53H20Z"/><path d="M18 45H38" stroke="#e4694f" stroke-width="4"/>',
-    smallMat:'<g fill="none" stroke-linecap="round" transform="matrix(1 0 0 .86 0 4)"><g stroke-width="10.5"><circle cx="28" cy="28" r="19.5" stroke="#e4694f" stroke-dasharray="0 20.42"/><circle cx="28" cy="28" r="19.5" stroke="#f6c25a" stroke-dasharray="0 20.42" stroke-dashoffset="10.21"/></g><circle cx="28" cy="28" r="17" fill="#2f918b"/><circle cx="28" cy="28" r="14.2" stroke="#8fd0bf" stroke-width="2.4" stroke-dasharray="0 7.44"/><circle cx="28" cy="28" r="11.4" fill="#fff0cf"/><circle cx="28" cy="28" r="5.7" stroke="#e4694f" stroke-width="6" stroke-dasharray="0 5.97"/><circle cx="28" cy="28" r="2.9" fill="#ffc84f"/></g>',
-    velvet:'<path d="M14 26L11 48M42 26L45 48M28 27V43" stroke-width="6"/><ellipse cx="28" cy="24" rx="22" ry="12" fill="#fdaf56"/><ellipse cx="28" cy="19" rx="22" ry="12" fill="#db495e"/><path d="M17 18H39" stroke-dasharray="2 7" stroke="#ffe0a2"/>',
-    tide:'<circle cx="28" cy="28" r="24" fill="#177974"/><circle cx="28" cy="28" r="19" fill="#fff3c6" stroke="#edb642" stroke-width="4"/><path d="M28 15V28L38 33" stroke-width="4"/>',
-    reading:'<ellipse cx="28" cy="46" rx="12" ry="4" fill="#f3b84f"/><circle cx="28" cy="37" r="10" fill="#299c9b"/><path fill="#ffc34c" d="M17 7H39L48 29H8Z"/><path d="M22 11L19 24" stroke="#fff4c4" stroke-width="4"/>',
-    pendant:'<path d="M20 5H36M28 5V24" stroke-width="5"/><circle cx="28" cy="39" r="10" fill="#ffdf78"/><path fill="#249d8a" d="M6 36L21 19H35L50 36Z"/><path d="M8 36H48" stroke="#ee9c3e" stroke-width="4"/>',
+  const art={...hmIcons,
+    note:'<path d="M22 42V12L42 8V36" stroke-width="5"/><ellipse cx="16" cy="43" rx="8" ry="6" fill="#e4694f"/><ellipse cx="36" cy="38" rx="8" ry="6" fill="#e4694f"/>',
+    halt:'<rect x="12" y="12" width="32" height="32" rx="6" fill="#e4694f"/>',
+    hush:'<path fill="#fff6e4" d="M6 21H15L28 10V46L15 35H6Z"/><path d="M36 20L51 36M51 20L36 36" stroke="#c5523a" stroke-width="6"/>',
     cottage:'<path fill="#ffe5ae" d="M8 24L28 6L48 24V50H8Z"/><path d="M4 26L28 4L52 26" stroke="#df6947" stroke-width="7"/><path fill="#399187" d="M20 50V29H36V50Z"/><circle cx="28" cy="19" r="5" fill="#ffb940"/>',
-    mat:'<path fill="#d6924a" d="M4 38L17 11H39L52 38Z"/><path fill="#fff1bc" d="M17 28L28 17L39 28L28 35Z"/><path d="M9 39v5m8-5v5m8-5v5m8-5v5m8-5v5m7-5v5"/>',
-    table:'<path d="M12 21L11 46M44 21L45 46" stroke-width="6"/><path fill="#31958b" d="M9 18H47V33H9Z"/><ellipse cx="28" cy="17" rx="23" ry="9" fill="#edb870"/><circle cx="28" cy="29" r="2" fill="#ffdb74"/>',
-    mug:'<path d="M38 20Q56 16 48 32L39 36" stroke-width="5"/><path fill="#208781" d="M7 16Q8 51 24 46Q40 51 41 16Z"/><ellipse cx="24" cy="16" rx="17" ry="6" fill="#fff2cb"/><path d="M21 31h6" stroke="#ffd779" stroke-width="6"/>',
     undo:'<path d="M6 22H30Q50 22 45 38Q42 47 23 45M18 10L6 22L18 33" stroke-width="6"/>',
     host:'<circle cx="13" cy="17" r="8" fill="#a8693d"/><circle cx="43" cy="17" r="8" fill="#a8693d"/><circle cx="28" cy="31" r="21" fill="#c58550"/><ellipse cx="28" cy="38" rx="11" ry="8" fill="#ffe6b8"/><path d="M24 35H32L28 39Z" fill="#61432f"/><circle cx="19" cy="27" r="2" fill="#61432f"/><circle cx="37" cy="27" r="2" fill="#61432f"/><path d="M14 13H42L38 3H18Z" fill="#2c877b"/>',
     west:'<path d="M17 26Q6 0 16 3Q26 6 25 24M31 24Q30 6 40 3Q50 0 39 26" fill="#fff0dc"/><path d="M17 20Q13 9 17 8M39 20Q43 9 39 8" stroke="#f49a9a" stroke-width="4"/><ellipse cx="28" cy="36" rx="19" ry="16" fill="#fff0dc"/><circle cx="20" cy="33" r="2" fill="#61432f"/><circle cx="36" cy="33" r="2" fill="#61432f"/><path d="M25 39H31L28 42Z" fill="#f49a9a"/>',
@@ -36692,8 +37650,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     sun:'<circle cx="28" cy="28" r="12" fill="#ffdc61"/><path d="M28 4V11M28 45V52M4 28H11M45 28H52M11 11L16 16M40 40L45 45M45 11L40 16M16 40L11 45" stroke="#f0ad43" stroke-width="4"/>',
     fast:'<path d="M6 16H24M3 28H20M6 40H24" stroke-width="5" stroke="#2c877b"/><path d="M26 28Q34 14 46 24L53 19V37L46 32Q34 42 26 28Z" fill="#50bec7"/>'
   };
-  art.mug2=art.mug;
-  const icon=id=>{const k=String(id).split('#')[0];return pack.icons[k]||(art[k]?svg(art[k]):'');};
+  const icon=id=>{const k=hmKind(String(id));return pack.icons[k]||(art[k]?svg(art[k]):'');};
   const face=owner=>owner==='pip'?icon('door'):icon(owner||'mail');
   const then='<span class="tentThen">'+svg(arrow)+'</span>';
   // Serial IDs identify purchases. Display numbers count only matching pieces.
@@ -36712,7 +37669,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       if(id.includes('#'))copyNames.set(id,hmCatalog[k].name+(counts.get(k)>1?' '+n:''));
     }
   }
-  const names=k=>copyNames.get(k)||titles[k]||pack.names[k]||k;
+  const names=k=>copyNames.get(k)||hmFirst[k]?.name||pack.names[k]||k;
   const coins=n=>icon('coin')+'<b>'+n+'</b>';
   // Lesson 4 starts ordinary mornings. Older saves fall back on the calendar.
   const lesson=()=>wallet.lesson??(wallet.day>1?4:1);
@@ -36745,7 +37702,6 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const word=text=>'<small>'+text+'</small>';
   const singular={timber:'stock',granite:'granitbit',wood:'gren',stone:'sten',fish:'fisk',fossil:'fossil',bug:'fjäril',shell:'snäcka'};
   const counted=(k,n)=>n===1?singular[k]:names(k).toLowerCase();
-  const definite={mat:'mattan',table:'bordet',mug:'muggen',mug2:'muggen',bed:'sängen',plant:'blomkrukan',stool:'pallen',light:'lampan'};
   // A picture card with the same sentence written underneath and one tick.
   function note(html,label,title,reward){
     menu(label);
@@ -36821,8 +37777,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(k==='goldRod')wallet.goldRod=true;
     showcase();brookSound('basket');
     if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!',k);
-    else note((k==='light'?icon('shelf'):'')+icon(k)+then+icon('door'),
-      k==='light'?'Du köpte en golvlampa! Den väntar hemma.':'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar hemma.','Tack för köpet!');
+    else note((shop[k][2]?icon('shelf'):'')+icon(k)+then+icon('door'),
+      'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar hemma.','Tack för köpet!');
   }
   let bench;
   function craftTool(k){
@@ -36985,7 +37941,12 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // never cloned inventory. Cached room shells have no furniture while away.
   let wing='',away=[];
   const homeFinish=()=>wing?house.rooms[wing]:house;
-  const bedHere=()=>furniture.get('bed')||[...furniture.values()].find(hmIsBed);
+  // The child's own first bed goes before any other.
+  function bedHere(){
+    let bed;
+    for(const o of furniture.values())if(hmIsBed(o)){if(o.key in hmFirst)return o;bed??=o;}
+    return bed;
+  }
   function layout(){
     const here=homeEditor.snapshot();
     return away.concat(wing?here.map(o=>({...o,room:wing})):here);
@@ -36999,6 +37960,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(visit?.owner!=='pip'||visit.phase!=='inside'||edit||dialog||visit.seat||visit.tour||id===wing)return;
     const door=(wing?rooms.pip:room).doors.find(o=>o.id===(id||wing));
     if(!door||wing&&id)return;
+    player.stop();
     if(id){
       house.rooms??={};
       house.rooms[id]??={wall:door.turn===1?1:2,floor:id==='cellar'?2:door.turn%2,dim:false};
@@ -37006,10 +37968,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     loadRoom(id,layout(),homeEditor.packed);
     room=rooms[id||'pip']??=campCanvas(craft,'pip',homeFinish(),id);
     room.scene.add(pip);room.furnished=true;homeEditor.sync(room);room.resetView();
-    if(id)pos.set(0,.04,room.d-.65);
+    const out=hmWayOut(room);
+    if(id){const at=hmEntry(room);pos.set(at.x,.04,at.z);}
     else if(door.landing)pos.set(door.landing.x,.04,door.landing.z);
     else pos.set(door.x*.9,.04,door.z*.9);
-    pip.rotation.y=id?Math.PI:Math.atan2(-door.x,-door.z);
+    pip.rotation.y=id?out?Math.atan2(-out.x,-out.z):Math.PI:Math.atan2(-door.x,-door.z);
     panel.setAttribute('aria-label',id?door.name:'Stora rummet');
     // A key still held from the last room must be released before it walks
     // here, or its repeats would carry Pip straight back.
@@ -37236,7 +38199,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       }else{
         const [title,price]=shop[k],wait=blocked(k);
         label=title;[name,why]=shopWords[k];
-        if(k==='light'||k==='goldRod')html='<span class="tentPair">'+icon('shelf')+icon(k)+'</span>';
+        if(shop[k][2])html='<span class="tentPair">'+icon('shelf')+icon(k)+'</span>';
         if(goods.has(k)){info=icon('ok')+'Köpt';label+=', köpt';off=true;}
         else if(wait){
           info=icon('lock')+icon(wait)+(wait==='rock'?icon('pick'):'');off=true;
@@ -37248,7 +38211,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         }else{info=coins(price)+' mynt';label+=', '+price+' mynt';}
       }
       const tile=button(grid,html+'<strong>'+name+'</strong>'+(why?'<em>'+why+'</em>':'')+'<small>'+info+'</small>',
-        ()=>packUp?(homeEditor.stow(room,k,capacity-used)?store('home'):note(icon('shelf'),'Förvaringen är full.')):home?decorate(k):build?craftTool(k):seaside?checkout(k):buy(k),label);
+        ()=>packUp?((player.stop(k),homeEditor.stow(room,k,capacity-used))?store('home'):note(icon('shelf'),'Förvaringen är full.')):home?decorate(k):build?craftTool(k):seaside?checkout(k):buy(k),label);
       tile.disabled=off;
       if(seaside&&off&&!home&&!build&&!goods.has(k)&&!blocked(k))tile.dataset.short='1';
       buttons.push(tile);
@@ -37276,7 +38239,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       buttons.push(button(rack,icon('cottage')+word('Utsida'),styleHome,'Husets utsida'));
     }
     if(home&&homeEditor?.canUndo){
-      buttons.push(button(rack,icon('undo')+word('Ångra'),()=>{homeEditor.undo(room);close();options();},'Ångra flytt'));
+      buttons.push(button(rack,icon('undo')+word('Ångra'),()=>{player.stop();homeEditor.undo(room);close();options();},'Ångra flytt'));
     }
     buttons.push(button(rack,icon('no')+word('Stäng'),close,'Stäng'));
     buttons.at(-1).className='tentOk';
@@ -37340,10 +38303,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function decorate(k){
     if(visit?.owner!=='pip'||visit.seat||visit.tour||away.some(o=>o.key===k)||(!goods.has(k)&&!(homeEditor&&(hmKit.includes(k)||house.decor?.includes(k))))||k==='goldRod'||edit)return;
     close();keys.clear();pointer=target=null;
+    player.stop(k);
     if(homeEditor){flash.hidden=true;flashTime=0;edit=homeEditor.begin(k,room);last='';return;}
     const old=furniture.get(k);
     if(old){room.obstacles.splice(room.obstacles.indexOf(old),1);old.mesh.visible=false;}
-    edit={key:k,x:old?.x??(k==='bed'?-.875:-1.5),z:old?.z??-1.125,turn:old?.turn||0,mesh:campFurnishing(craft,k)};
+    edit={key:k,x:old?.x??(k==='bed'?-.875:-1.5),z:old?.z??-1.125,turn:old?.turn||0,mesh:hmFurnishing(craft,k)};
     room.scene.add(edit.mesh);
     for(const o of edit.mesh.children)if(o.material){
       o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.72;
@@ -37380,7 +38344,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(cancel&&old){old.mesh.visible=true;room.obstacles.push(old);}
     if(!cancel){
       if(old)room.scene.remove(old.mesh);
-      const entry={...edit,mesh:campFurnishing(craft,edit.key)};
+      const entry={...edit,mesh:hmFurnishing(craft,edit.key)};
       resize(entry);settle(entry,room);furniture.set(edit.key,entry);
       brookSound('fabric');
       toast(icon(edit.key)+icon('ok'),edit.key==='bed'?'Sängen står på plats!':names(edit.key)+' står på plats!');
@@ -37391,8 +38355,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function sleep(){
     if(visit?.owner!=='pip'||visit.tour||visit.phase!=='inside'||visit.woke||!rested()||!bedHere()||dialog||edit)return;
     const seat=visit.seat;
+    if(seat&&(!seat.cot||seat.up))return;
+    player.stop();
     if(seat){
-      if(!seat.cot||seat.up)return;
       // Already in bed. Carry on from there into the night.
       settleDown(furniture.get(seat.key));
       visit.from=seat.from;visit.cot=seat.cot;visit.seat=null;visit.time=Math.min(morningBedRest(seat.time),settleTime-.8);
@@ -37488,7 +38453,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         d.g.position.set(x,0,z);
         d.block={x,z,a:d.a,b:d.b,action:2,height:d.height};
         if(k==='goods')d.samples=[['plant',-.36,.54,-.12],['stool',.34,.26,.06]].map(([key,sx,sy,sz])=>{
-          const mesh=campFurnishing(craft,key);
+          const mesh=hmFurnishing(craft,key);
           mesh.position.set(sx,sy,sz);mesh.scale.setScalar(.82);d.g.add(mesh);return {key,mesh};
         });
       }
@@ -37544,8 +38509,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     // The day's own instruction is guidance(), shared with the outdoor lead.
     const day=guidance?.()||job?.tip||'';
     const made=needs&&Object.entries(recipes[job.tool]).every(([k,n])=>bag[k]>=n);
-    const tip=visit.seat?(visit.seat.cot?rested()&&!visit.woke?'Tryck på Sov och sov gott!':'Skönt att vila! Tryck för att gå upp.':'Tryck för att resa dig.'):visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
-      edit?(valid(edit)?'Flytta '+(definite[edit.key]||hmCatalog[hmKind(edit.key)]?.object||'saken')+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
+    const tip=visit.seat?(visit.seat.cot?rested()&&!visit.woke?'Tryck på Sov och sov gott!':'Skönt att vila! Tryck för att gå upp.':visit.seat.play?'Tryck på tangenterna och spela!':'Tryck för att resa dig.'):visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
+      edit?(valid(edit)?'Flytta '+(hmFirst[edit.key]||hmCatalog[hmKind(edit.key)]).object+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
       owner==='pip'&&wing&&!bedHere()?'Möblera eller gå tillbaka till stora rummet.':owner==='pip'?(!bedHere()?'Ställ ut din säng. Sedan kan du sova här.':
         visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
         rested()?'Nu är du trött. Tryck på Sov och sov gott!':day||'Här bor du. Kom hit och sov när dagen är slut.'):
@@ -37600,7 +38565,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function tour(owner){
     enter({owner,pos:[pos.x,pos.z],tour:true});
     if(owner==='pip'&&!bedHere()){
-      const bed=visit.sample={key:'bed',mesh:campFurnishing(craft,'bed'),x:-.875,z:-1.125,turn:1};
+      const bed=visit.sample={key:'bed',mesh:hmFurnishing(craft,'bed'),x:-.875,z:-1.125,turn:1};
       resize(bed);room.scene.add(bed.mesh);room.obstacles.push(bed);
     }
   }
@@ -37618,7 +38583,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
       room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
-        room.bed={key:'bed',mesh:campFurnishing(craft,'bed',owner),x:-1.38,z:-1.125,turn:0};
+        room.bed={key:'bed',mesh:hmFurnishing(craft,'bed',owner),x:-1.38,z:-1.125,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
       }
     }
@@ -37651,9 +38616,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const kind=hmKinds[hmKind(o.key)],rest=kind.use==='rest',spot=rest?null:hmTurned(o,...kind.seats[index]);
     // Hop higher when the way to the seat goes over an arm or the back.
     const way=hmTurned({x:0,z:0,turn:(4-o.turn)%4},pos.x-o.x,pos.z-o.z);
-    const leap=way.z>kind.seats?.[index][1]+.2||kind.tall<.7?.2:way.z<-.2?.78:.5;
+    const leap=kind.face||way.z>kind.seats?.[index][1]+.2||kind.tall<.7?.2:way.z<-.2?.78:.5;
     visit.seat={key:o.key,index,from:pos.clone(),yaw:pip.rotation.y,time:0,up:false,then:null,
-      ...(rest?{cot:berth(o,pos)}:{spot,leap,turn:o.turn*Math.PI/2})};
+      ...(rest?{cot:berth(o,pos)}:{spot,leap,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
     if(rest)visit.seat.cot.yaw=pip.rotation.y;
     keys.clear();target=press=pointer=null;last='';brookSound('fabric');
   }
@@ -37662,6 +38627,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(kind==='lamp'){
       o.off=!o.off;brookSound('fabric');target=visit.walk=null;
       toast(icon(o.off?'moon':'sun'),o.off?'Släckt':'Tänd');flash.classList.add('hmSwitch');flashTime=1.1;
+    }else if(playable(kind)){
+      const name=player.press(o);
+      target=visit.walk=null;
+      toast(icon(name?o.kind:'halt'),name||'Av');flash.classList.add('hmSwitch');flashTime=1.4;
     }else if(!approach(o,index,()=>sit(o,index))){
       brookSound('fabric');toast(icon('furnish'),'Pip når inte fram. Flytta en möbel.');
     }
@@ -37670,6 +38639,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function stand(now=false){
     const s=visit?.seat;
     if(!s)return;
+    if(s.play)player.stop(s.key);
     if(!now){
       // Still turning on the floor beside the bed: just stop there.
       if(!s.up&&s.cot&&s.time<.42)s.hold=pip.rotation.y;
@@ -37705,7 +38675,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   // What did the finger land on? The piece nearest the camera wins. The way out
   // and the stairs always come first.
-  const spot3=new T.Vector3();
+  // A glow is no thing to tap: it would take the taps of its neighbours.
+  const spot3=new T.Vector3(),struck=o=>ray.intersectObject(o.mesh,true).find(h=>!h.object.isSprite);
   function tapped(t){
     if(!house.level||visit.owner!=='pip'||visit.tour||visit.entry||edit)return null;
     if(t&&t.z>=room.d&&Math.abs(t.x)<room.porch.half)return null;
@@ -37716,19 +38687,21 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     let best=null,near=Infinity;
     for(const o of furniture.values()){
       const k=hmKinds[hmKind(o.key)];
-      if(!o.mesh.visible||o.rug||o.wall||k.top)continue;
+      if(!o.mesh.visible||o.rug||o.wall&&!k.use||k.top)continue;
       let far=Infinity;
       if(k.use){
         // Small things get a finger-sized box, even where the shape is thin.
         const h=o.mesh.position.y,small=k.use==='lamp'||!k.w;
         const a=small?.45:o.a,b=small?.45:o.b;
         hitBox.min.set(o.x-a,h-(small?.11:0),o.z-b);hitBox.max.set(o.x+a,h+(small?.66:.52),o.z+b);
-        if(ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
+        // A screen is big enough to hit by its own shape. A box around it, turned
+        // out from a side wall, would also catch what stands next to it.
+        if(!o.wall&&ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
         if(!small){
-          const hit=ray.intersectObject(o.mesh,true)[0];
+          const hit=struck(o);
           if(hit&&hit.distance<far){far=hit.distance;spot3.copy(hit.point);}
         }
-      }else far=ray.intersectObject(o.mesh,true)[0]?.distance??Infinity;
+      }else far=struck(o)?.distance??Infinity;
       if(far>=near)continue;
       near=far;best=k.use?{o,seat:nearSeat(o,spot3)}:null;
     }
@@ -37743,6 +38716,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return best;
   }
   // Offer the closest piece while Pip stands still beside it.
+  const hung={};
   function offerUse(moving){
     let best=null,score=Infinity;
     if(house.level&&visit.owner==='pip'&&visit.phase==='inside'&&!visit.tour&&!visit.entry&&!visit.seat&&!visit.walk&&!moving&&!dialog&&!edit){
@@ -37750,9 +38724,12 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       for(const o of furniture.values()){
         const kind=hmKinds[hmKind(o.key)].use;
         if(!kind||kind==='rest'&&bedtime)continue;
-        const p=o.on&&furniture.get(o.on)||o,gap=Math.max(Math.abs(pos.x-p.x)-p.a,Math.abs(pos.z-p.z)-p.b,0);
-        if(gap>(o.ceiling?.1:.55))continue;
-        const n=gap+(o.ceiling?.4:0)+.06*Math.hypot(pos.x-o.x,pos.z-o.z)-(o===beside.o?.08:0);
+        // A wall piece keeps its height in z. Measure to the wall itself.
+        const p=o.wall?hung:o.on&&furniture.get(o.on)||o;
+        if(o.wall){hung.x=o.mesh.position.x;hung.z=o.mesh.position.z;hung.a=o.turn%2?.1:o.a;hung.b=o.turn%2?o.a:.1;}
+        const gap=Math.max(Math.abs(pos.x-p.x)-p.a,Math.abs(pos.z-p.z)-p.b,0);
+        if(gap>(o.ceiling?.1:o.wall?1.05:.55))continue;
+        const n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-p.x,pos.z-p.z)-(o===beside.o?.08:0);
         if(n<score){score=n;best=o;}
       }
     }
@@ -37761,14 +38738,70 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(!best)return;
     const kind=hmKinds[hmKind(best.key)].use;
     beside.seat=kind==='sit'?nearSeat(best,pos):0;
-    const mark=best.key+kind+!!best.off;
+    const step=playable(kind)?player.now?.key===best.key?player.now.step:-1:'',mark=best.key+kind+!!best.off+step;
     if(mark!==beside.mark){
       beside.mark=mark;
-      const verb=kind==='sit'?'Sitt':kind==='rest'?'Vila':best.off?'Tänd':'Släck';
+      const verb=kind==='sit'?'Sitt':kind==='rest'?'Vila':kind==='piano'?'Spela':kind==='lamp'?best.off?'Tänd':'Släck':
+        step===hmHow(best,'tunes')?.length-1?'Stäng av':step<0?kind==='tape'?'Spela':'Sätt på':kind==='beat'?'Snabbare':'Nästa';
       useButton.innerHTML=icon(kind==='lamp'?best.off?'sun':'moon':hmKind(best.key))+word(verb);
       useButton.setAttribute('aria-label',verb+', '+names(best.key));
     }
   }
+  // The keyboard on the screen. A finger may slide from key to key.
+  const digits=new Set(),atPiano=()=>visit?.seat?.play&&!visit.seat.up?furniture.get(visit.seat.key):null;
+  function strike(i){
+    const o=atPiano(),b=keyboard.children[i];
+    if(!o)return;
+    player.key(o,i);b.classList.remove('hit');void b.offsetWidth;b.classList.add('hit');
+  }
+  hmPianoKeys.forEach((n,i)=>{
+    const b=button(keyboard,'<b>'+(i+1)+'</b>',e=>{if(!e.detail)strike(i);},'Ton '+(i+1));
+  });
+  // Ask the screen which key each finger is on. A touch stays tied to the key
+  // where it began, so the keys themselves never hear a finger slide in.
+  const fingers=new Map();
+  function finger(e){
+    if(e.type==='pointerdown'){
+      if(e.button||songButton.contains(e.target))return;
+      e.stopPropagation();fingers.set(e.pointerId,-1);
+    }else if(!fingers.has(e.pointerId))return;
+    const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.hmKeys button');
+    const i=b&&b!==songButton?[...keyboard.children].indexOf(b):-1;
+    if(i===fingers.get(e.pointerId))return;
+    fingers.set(e.pointerId,i);
+    if(i>=0)strike(i);
+  }
+  keyboard.onpointerdown=keyboard.onpointermove=finger;
+  for(const n of ['pointerup','pointercancel'])addEventListener(n,e=>fingers.delete(e.pointerId),true);
+  const songButton=button(keyboard,'',()=>{const o=atPiano();if(o){player.song(o);tune();}},'Spela en låt');
+  let tuneMark='';
+  function tune(){
+    const on=player.playing,mark=String(on);
+    if(mark===tuneMark)return;
+    tuneMark=mark;songButton.innerHTML=icon(on?'halt':'note')+word(on?'Stopp':'Spela');
+    songButton.setAttribute('aria-label',on?'Stoppa låten':'Spela en låt');
+  }
+  // The same switch as in the pause menu, so the choice is remembered there.
+  hushed.onclick=()=>{
+    if(!state.sound){$('soundBtn').click();M2.mode?.save();}
+    player.unlock();
+  };
+  let hushMark='';
+  function soundRow(){
+    const piano=!!atPiano()&&!dialog&&!edit,quiet=player.silent&&!dialog&&!edit;
+    if(keyboard.hidden===piano){keyboard.hidden=!piano;panel.classList.toggle('hmPlaying',piano);digits.clear();fingers.clear();}
+    if(piano)tune();
+    if(hushed.hidden===quiet)hushed.hidden=!quiet;
+    if(!quiet)return;
+    const mark=state.sound?'wait':'off';
+    if(mark!==hushMark){
+      hushMark=mark;
+      const [say,act]=state.sound?['Ljudet pausades','Fortsätt']:['Ljudet är av','Slå på'];
+      hushed.innerHTML=icon('hush')+'<span>'+say+'</span><b>'+act+'</b>';hushed.setAttribute('aria-label',say+'. '+act);
+    }
+  }
+  // Safari on a phone opens the sound when the finger lifts, not when it lands.
+  for(const n of ['touchend','click'])panel.addEventListener(n,()=>player.unlock(),true);
   useButton.onclick=()=>{if(beside.o&&!useButton.hidden)use(beside.o,beside.seat);};
   function leave(){
     if(visit?.seat){visit.seat.then=null;stand(true);}
@@ -37776,7 +38809,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(dialog){close();return;}
     if(edit){confirm(true);return;}
     if(wing){changeRoom('');return;}
-    awards.hide();
+    player.stop();awards.hide();
     if(visitor){
       const {g,parent,pos,yaw}=visitor;parent.add(g);g.position.copy(pos);g.rotation.y=yaw;
       g.visible=visitor.visible;visitor=null;
@@ -37790,14 +38823,16 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     visit=null;keys.clear();stale.clear();target=pointer=null;panel.hidden=true;hud.hidden=bar.hidden=false;
   }
   // A key let go in another window never reports it.
-  addEventListener('blur',()=>{keys.clear();stale.clear();});
+  addEventListener('blur',()=>{keys.clear();stale.clear();digits.clear();fingers.clear();});
   function key(k,down){
-    if(!down){keys.delete(k);stale.delete(k);return;}
+    if(!down){keys.delete(k);stale.delete(k);digits.delete(k);return;}
     if(stale.has(k))return;
     if(!visit||visit.phase!=='inside')return;
     if(visit.seat){
       const focus=document.activeElement;
-      if(k==='e'||k==='enter'||k===' '){if(k!=='e'&&focus?.tagName==='BUTTON'&&nav.contains(focus))focus.click();else current?.fn();}
+      if(atPiano()&&/^[1-5]$/.test(k)){if(!digits.has(k)){digits.add(k);strike(Number(k)-1);}return;}
+      if(atPiano()&&(k==='enter'||k===' ')&&!nav.contains(focus)&&focus!==hushed){if(!digits.has(k)){digits.add(k);(keyboard.contains(focus)?focus:songButton).click();}return;}
+      if(k==='e'||k==='enter'||k===' '){if(k!=='e'&&focus?.tagName==='BUTTON'&&(nav.contains(focus)||focus===hushed))focus.click();else current?.fn();}
       else stand();
       return;
     }
@@ -37884,7 +38919,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     press=null;
     if(!visit||visit.phase!=='inside'||dialog||edit)return;
     if(!hit){if(visit.seat)walkTo(flap(t)||t&&hmInside(room,t.x,t.z)&&!visit.seat.cot?t:null);return;}
-    if(!visit.seat||hmKinds[hmKind(hit.o.key)].use==='lamp'){use(hit.o,hit.seat);return;}
+    const kind=hmKinds[hmKind(hit.o.key)].use;
+    if(!visit.seat||kind==='lamp'||playable(kind)){use(hit.o,hit.seat);return;}
     const {key,index}=visit.seat;
     stand();
     // The same seat again means get up. Another one means move over. The last
@@ -37933,7 +38969,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         // Keep the grab point even when the child touches the foot of the cot.
         // On bare floor, anchor to the snapped cell so a wobble can't change rows.
         if(e.type==='pointerdown'){
-          hitBox.setFromObject(edit.mesh);
+          // Only what can be touched. A glow is wider than its piece.
+          hitBox.makeEmpty();edit.mesh.traverse(m=>{if(m.isMesh)hitBox.union(new T.Box3().setFromObject(m));});
           const over=Math.abs(t.x-edit.x)<=edit.a&&Math.abs(t.z-edit.z)<=edit.b;
           if(!over&&!ray.ray.intersectsBox(hitBox))homeEditor.adjust(edit,room,t.x,t.z);
           grab={x:edit.x-t.x,z:edit.z-t.z};
@@ -38070,8 +39107,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         if(room.porch.rise)pos.y=.04+room.porch.rise*clamp((pos.z-room.d-.05)/.82,0,1);
         if(pos.z>=room.d+room.porch.exit){leave();return true;}
         if(visit.owner==='pip'&&!visit.tour)for(const d of room.doors||[]){
-          if(d.block?overlap(x,z,.23,.23,d.block)&&hmClimbs(d.block,dx,dz,target):d.turn===0?pos.z<d.z-.39&&Math.abs(pos.x)<.84:
-            Math.abs(pos.z)<.84&&Math.sign(d.x)*pos.x>Math.abs(d.x)+.31){
+          if(d.block?overlap(x,z,.23,.23,d.block)&&hmClimbs(d.block,dx,dz,target):hmAtDoor(d,pos.x,pos.z)){
             changeRoom(d.id);return true;
           }
         }
@@ -38096,7 +39132,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         strideBody(r,.624+.166*k-.045*dip,.095*k+.13*Math.max(0,dip),0,0,0,-.045*k,0);
         r.pack.group.position.copy(r.torso.position);r.pack.group.rotation.copy(r.torso.rotation);
         for(const l of limbs){
-          if(l.arm){l.g.rotation.z=-l.s*.18;l.bend(-.37*k,-.84*k,-.73*k);}
+          if(l.arm&&seat.play)hands.reach(l,k,dt);
+          else if(l.arm){l.g.rotation.z=-l.s*.18;l.bend(-.37*k,-.84*k,-.73*k);}
           else{
             const crouch=Math.acos(Math.min(1,(.498-.045*dip)/.516))*(1-k);
             l.bend(-1.54*k-crouch,-.22*k+crouch,-.23*k);
@@ -38118,7 +39155,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       }else awards.show(b.item,landingPose(b,b.time/b.duration));
     }
     if(visit.owner==='pip'&&house.level)hmTickDecor(room,furniture,edit,homeFinish().dim);
-    offerUse(moving);
+    player.tick(dt,room,!edit);
+    offerUse(moving);soundRow();
     options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);
     pinActions();
     if(visit.owner==='pip'&&room.doors?.length&&!edit&&!dialog)for(const b of nav.children){
@@ -38159,11 +39197,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     furniture.clear();delete rooms.pip;
     for(const w of hmWings)delete rooms[w.id];
     house=hmHouse(data.house);if(house.rooms)house.rooms=JSON.parse(JSON.stringify(house.rooms));if(house.decor)house.decor=[...house.decor];hmExterior(plan,craft,house);
-    if(homeEditor)loadRoom('',(Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),data.packed||[]);
+    if(homeEditor)loadRoom('',...hmFitSides((Array.isArray(data.furniture)?data.furniture:[]).filter(o=>o&&o.key!=='goldRod'&&(goods.has(o.key)||hmKit.includes(o.key)||house.decor?.includes(o.key))),data.packed||[],house.level));
     else for(const item of Array.isArray(data.furniture)?data.furniture:[]){
       const k=item?.key;
       if(!goods.has(k)||k==='goldRod'||furniture.has(k)||!Number.isFinite(item.x)||!Number.isFinite(item.z))continue;
-      const entry={key:k,x:item.x,z:item.z,turn:((Math.round(item.turn)||0)%4+4)%4,mesh:campFurnishing(craft,k)};
+      const entry={key:k,x:item.x,z:item.z,turn:((Math.round(item.turn)||0)%4+4)%4,mesh:hmFurnishing(craft,k)};
       resize(entry,true,campHome);furniture.set(k,entry);
     }
     showcase();last='';
@@ -38180,7 +39218,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-2,dawned:!!visit.dawned,still:reduced};
   }
-  return {canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }
@@ -48087,6 +49125,8 @@ function terrainLab(asset) {
     return back;
   }
   function tick(dt) {
+    // Music from the furniture ends with the visit to a menu, not after it.
+    if(hasMenu && (ED.on||gamePaused()))yard?.morning?.market?.player?.stop();
     if(hasMenu && ED.on){
       // The room is a separate scene at the origin, outside the curved island.
       CURVE.u.strength.value=0;

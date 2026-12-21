@@ -2008,6 +2008,8 @@ function terrainLab(asset) {
     return back;
   }
   function tick(dt) {
+    // Music from the furniture ends with the visit to a menu, not after it.
+    if(hasMenu && (ED.on||gamePaused()))yard?.morning?.market?.player?.stop();
     if(hasMenu && ED.on){
       // The room is a separate scene at the origin, outside the curved island.
       CURVE.u.strength.value=0;

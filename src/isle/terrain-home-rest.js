@@ -116,6 +116,50 @@ const hmRestArt={
       add.endPlant?.(start);
     });
   },
+  bookcase(add,oval){
+    const b=campJoinery(add,'sandedWood'),wood='#a7653a',light='#d69755',cream='#fff0cf',gold='#f0b54f';
+    const dyes=['#e4694f','#f6c25a','#4f9f92',cream,'#5a8fb0','#ef9d86'];
+    for(const x of [-.94,.94])for(const z of [-.14,.2])oval(x,.05,z,.075,.055,.075,'#7e4428','sandedWood');
+    b(0,.12,.02,2.1,.09,.5,wood);
+    // A sea-green back rises to a wave between two sturdy ends.
+    add(hmArch(1.96,1.3,.2,.04).translate(0,.13,-.2),wood,'sandedWood');
+    b(0,.63,-.165,1.86,.94,.03,'#2f8f86','satinEnamel');
+    // Behind, the sea is carved from the crest down to the floor.
+    add(hmArch(1.74,1.12,.17,.01).translate(0,.2,-.24),light,'sandedWood');
+    for(let row=0;row<3;row++)for(let i=0;i<4+row%2;i++)
+      add(new T.TorusGeometry(.17,.024,6,10,Math.PI).translate((i-1.5-row%2/2)*.37,.88-row*.25,-.262),'#fbe2ad','sandedWood');
+    for(const x of [-.99,.99]){
+      b(x,.64,.01,.09,1.02,.46,wood);oval(x,1.17,.01,.075,.06,.075,gold,'brass');
+    }
+    b(0,.63,.01,.06,.94,.42,wood);
+    for(const y of [.63,1.13])b(0,y,.02,1.98,.065,.47,light);
+    // A scallop is carved into the crest.
+    for(let i=-2;i<=2;i++)
+      add(hmPuff(.09,.21,.07,2.6,5).translate(0,.09,0).rotateZ(-i*.46).translate(i*.02,1.19,-.15),i%2?'#ffe3a3':'#f7b84d','satinEnamel');
+    const book=(x,y,w,h,c,lean=0)=>{
+      const place=g=>g.rotateZ(lean).translate(x,y,.03);
+      add(place(hmPuff(w,h,.27,9,3).translate(0,h/2,0)),c,'leather');
+      add(place(box(w*1.03,.022,.24).translate(0,h*.78,.022)),c===cream?'#e4694f':cream,'cloth');
+    };
+    // Rows of books leave room for something found on the beach.
+    const row=(x,y,sizes,shift)=>sizes.forEach(([w,h],i)=>{book(x+w/2,y,w,h,dyes[(i*2+shift+(i>2?1:0))%6]);x+=w+.008;});
+    row(-.92,.665,[[.1,.36],[.085,.31],[.12,.38],[.09,.33]],0);book(-.415,.67,.08,.33,'#e4694f',.2);
+    row(.42,.665,[[.11,.34],[.09,.38],[.12,.32],[.09,.36]],3);
+    row(-.42,.17,[[.12,.36],[.09,.32],[.1,.38]],5);
+    row(.06,.17,[[.1,.33],[.13,.37],[.09,.35],[.1,.3]],2);book(.565,.175,.08,.32,'#f6c25a',.2);
+    const scallop=(x,y,size,c)=>{
+      for(let i=-3;i<=3;i++)add(hmPuff(.07,.26-.012*i*i,.08,2.4,4).translate(0,.12,0).rotateZ(-i*.33).scale(size,size,size).rotateX(-.16).translate(x,y,.08),i%2?cream:c,'glaze');
+      oval(x,y+.02,.09,.06*size,.03,.05,c,'glaze');
+    };
+    scallop(.215,.67,1.15,'#ef9d86');scallop(-.7,.175,1.3,'#f6c25a');
+    // A spiral shell and a small starfish.
+    for(let i=0;i<5;i++)oval(.72+i*.045,.235+i*.012,.09,.05,.085-.014*i,.08-.013*i,i%2?cream:'#e8925a','glaze');
+    oval(-.13,.73,.1,.035,.035,.03,'#e4694f','glaze');
+    for(let i=0;i<5;i++)add(hmPuff(.05,.11,.04,2.4,4).translate(0,.045,0).rotateZ(i*Math.PI*.4).translate(-.13,.73,.1),'#e4694f','glaze');
+    // On top, a lying pile and one more shell.
+    [[.44,'#5a8fb0'],[.38,cream],[.32,'#e4694f']].forEach(([w,c],i)=>add(hmPuff(w,.062,.27,9,3).rotateY(.1*(i-1)).translate(-.55,1.195+i*.063,.05),c,'leather'));
+    for(let i=0;i<5;i++)oval(.5+i*.05,1.225+i*.012,.08,.055,.062-.01*i,.075-.012*i,i%2?cream:'#ef9d86','glaze');
+  },
   smallMat(add,oval){
     // A woven sunflower: padded petals, a thick braid and a flower in the middle.
     // Everything stays under four hundredths, so feet and legs never sink in.

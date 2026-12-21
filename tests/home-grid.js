@@ -1,7 +1,7 @@
 // Home phase 1: the integer grid, duplicate mugs, table groups and undo.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('../three.min.js'),ctx=vm.createContext({T});
-vm.runInContext(fs.readFileSync('src/isle/terrain-home.js','utf8')+
+vm.runInContext(fs.readFileSync('src/isle/terrain-home.js','utf8')+fs.readFileSync('src/isle/terrain-decor.js','utf8')+
   '\nhmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});',ctx);
 const cell=(key,x,z,turn=0)=>ctx.hmSnap({key,turn},x,z);
 const row=Array.from({length:7},(_,i)=>cell('stool',(i-3)*.55,0));
