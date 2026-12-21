@@ -64,7 +64,7 @@ function morningValidSave(s){
   // walks before pitching tents, moving trees or assigning the wallet.
   const e=s?.errands,m=s?.market;
   if(!record(e)||!record(m)||(m.house!==undefined&&!hmHouseValid(m.house))||!record(s.wallet)||!record(s.story)||
-    !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||
+    !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||!list(e.planted,point)||
     !list(e.apples,o=>located(o)&&point(o.tree))||
     !list(e.scraps,o=>o===null||located(o))||
     !['pits','trees','fossils','rocks'].every(k=>list(e[k],located))||
@@ -107,33 +107,30 @@ function morningValidSave(s){
   return count(s.wallet?.day)&&s.wallet.day>0&&count(s.wallet.coins)&&items(s.bag)&&
     count(s.index)&&Array.isArray(s.owned)&&s.owned.every(k=>typeof k==='string')&&
     Array.isArray(s.homes)&&s.homes.length<=3&&new Set(s.homes.map(h=>h?.owner)).size===s.homes.length&&
-    s.homes.every(h=>h&&['pip','west','east'].includes(h.owner)&&point(h.pos)&&count(h.colour)&&h.colour<6)&&
+    s.homes.every(h=>h&&['pip','west','east'].includes(h.owner)&&point(h.pos)&&count(h.colour)&&h.colour<6&&[undefined,-1,1].includes(h.mail))&&
     Array.isArray(s.drops)&&s.drops.every(d=>point(d?.pos))&&
-    Array.isArray(s.cuts)&&s.cuts.every(point)&&s.market&&s.errands;
+    Array.isArray(s.cuts)&&s.cuts.every(point)&&list(s.moved,o=>point(o?.from)&&point(o.to))&&s.market&&s.errands;
 }
 
 // Rebuild only committed structures. Restoring should never rerun dialogue,
 // collect payment, announce a reward or launch the pitching animation.
-function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects,homes,office}){
-  for(const {pos,colour,owner} of homes){
-    const [x,z]=pos;
-    const contains=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
-    plan.clearSite(x,z,contains);m.clearTurf?.(contains);plan.clearPlants(contains);
-    for(let i=m.trees.length-1;i>=0;i--){
-      const t=m.trees[i];
-      if(!t.g.userData.campTree||!intersects(x,z,1.71,1.5,...t.block))continue;
-      scene.remove(t.g);m.trees.splice(i,1);
-      const b=blocks.indexOf(t.block);
-      if(b>=0)blocks.splice(b,1);
-    }
+function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,homes,office,moved=[],avoid=[],planted=[]}){
+  // Trees that already made way for a home go straight back to their new spot.
+  for(const {from,to} of moved){
+    const t=m.trees.find(t=>Math.hypot(t.x-from[0],t.z-from[1])<.01);
+    if(t)hmSetTree(m,t,to);
+  }
+  const grown=planted.map(pos=>hmTreeAt(plan,m,pos));
+  for(const {pos,colour,owner,mail} of homes){
+    // An older home keeps its place even where today's plot would not fit.
+    const plot=hmPlot(owner,pos);
+    plan.clearSite(...pos,plot.soil,plot.contains);m.clearTurf?.(plot.soil);plan.clearPlants(plot.contains);
     const model=place(camps[colour].clone(),pos);
     model.name='Pitched tent';model.visible=true;
-    if(owner==='pip')plan.pipShelter=model;
-    plan.homes.push({owner,pos,colour});
-    hmPlacePost(plan,owner,craft,place,x,z);
-    m.buildings.add(model);
-    for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
-    plan.mow(x,z,2.4);
+    hmSettlePlot({plan,m,blocks,craft,place,scene},{owner,pos,colour,...mail&&{mail}},model,
+      {homes,avoid,post:false,keep:t=>grown.includes(t)});
   }
+  // Mailboxes last, once every wall and yard is known.
+  if(plan.days)for(const home of plan.homes)hmPlacePost(plan,home,craft,place,m,blocks);
   if(office)morningOffice(plan,scene,m,blocks,people,place,craft);
 }

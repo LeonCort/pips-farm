@@ -1706,7 +1706,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221124304">
+<meta name="app-ver" content="20261221150856">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -24365,7 +24365,8 @@ function buildingView(scene){
       }
     }
     // A triangle's steepest sightline at a given X lies on an edge.
-    shape.traverse(o=>{
+    // A separate roof shape stays hidden. A home hides the forms it outgrew.
+    shape[shape===root?'traverseVisible':'traverse'](o=>{
       if(!o.isMesh)return;
       const {index,attributes}=o.geometry,pos=attributes.position;
       for(let i=0;i<(index||pos).count;i+=3){
@@ -24376,8 +24377,15 @@ function buildingView(scene){
     return columns;
   }
   function add(root,shape=root){
-    root.traverse(reveal.include);
+    root.traverse(o=>{o.userData.sight=true;reveal.include(o);});
     buildings.push({root,shape,columns:profile(root,shape),rotation:root.quaternion.clone(),scale:root.scale.clone()});
+  }
+  // A home changed shape inside the same root. New meshes need the cutaway too.
+  function refresh(root){
+    const entry=buildings.find(b=>b.root===root);
+    if(!entry)return;
+    root.traverse(o=>{if(!o.isInstancedMesh&&!o.userData.sight){o.userData.sight=true;reveal.include(o);}});
+    entry.columns=profile(root,entry.shape);entry.scale.copy(root.scale);
   }
   // Sample a narrow band around Pip. The extra shoulder margin eases the
   // camera in at corners, without lifting anywhere along a clear side wall.
@@ -24412,7 +24420,7 @@ function buildingView(scene){
     }
     return need;
   }
-  return {add,lift,reveal};
+  return {add,refresh,lift,reveal};
 }
 // One set of landmarks, three ways to specify where Pip can travel.
 // The logical levels are relative to the starting meadow. Sea is below it.
@@ -27165,6 +27173,188 @@ function fairCourt(plan,place){
   };
   plan.pave(season);
 }
+// Reserved home plots. home.pos is the centre of the building area, the back
+// three rows. The front row stays open for the step, the door and the mailbox.
+// Preview, construction, saves, spawns and paths all read these numbers.
+// Only functions here: earlier files call them once the island is running.
+function hmPlot(owner,[x,z]){
+  // Pip has 5 x 4 tiles and each neighbour 4 x 4. One tile is 1.1 units.
+  const w=owner==='pip'?2.75:2.2,back=1.65,front=2.75;
+  return {x,z,w,back,front,row:1.65,door:[x,z+2],stand:[x,z+3.3],
+    corners:[[x-w,z-back],[x+w,z-back],[x-w,z+front],[x+w,z+front]],
+    contains:(u,v,pad=0)=>Math.abs(u-x)<w+pad&&v>z-back-pad&&v<z+front+pad,
+    touches:(u,v,r)=>Math.max(0,Math.abs(u-x)-w)**2+Math.max(0,z-back-v,v-z-front)**2<r*r,
+    // Bare ground under the building and up to its step. The rest is short grass.
+    soil:(u,v)=>Math.abs(u-x)<(owner==='pip'?2.2:1.76)&&Math.abs(v-z)<1.57||Math.abs(u-x)<.62&&v>z&&v<z+2.75};
+}
+// One island-wide tile grid. Every plot edge falls on the same lines, so rows,
+// doorsteps and the gaps between homes always come out in whole tiles.
+function hmPlotSnap(owner,x,z){
+  const odd=owner==='pip'?.55:0,on=(v,o)=>Math.round((Math.round((v-o)/1.1)*1.1+o)*100)/100;
+  return [on(x,odd),on(z,.55)];
+}
+function hmPlotGap(a,b){
+  return Math.max(Math.abs(a.x-b.x)-a.w-b.w,Math.abs(a.z-b.z)-a.back-a.front);
+}
+// A friend waits beside the door, on the side away from their own mailbox.
+function hmIdle(plan,{owner,pos:[x,z]}){
+  return [x+(plan.posts?.[owner]?.[0]>x?-1.4:1.4),z+2.2];
+}
+function hmPlots(plan){return plan.homes.map(h=>hmPlot(h.owner,h.pos));}
+function hmOnPlot(plan,x,z,pad=0){return hmPlots(plan).some(p=>p.contains(x,z,pad));}
+// Search outward for the nearest open patch, always the same one for a save.
+function hmNearest(x,z,clear,reach=620){
+  for(let i=0;i<reach;i++){
+    const u=x+.4*Math.sqrt(i)*Math.cos(i*2.4),v=z+.4*Math.sqrt(i)*Math.sin(i*2.4);
+    if(clear(u,v))return [u,v];
+  }
+}
+// Walls only. Circles include Pip's body and end where the open row begins.
+function hmPlotBlocks({x,z},cottage){
+  if(!cottage)return [-.89,0,.89].map(dx=>[x+dx,z,1.23]);
+  return [-1.5,-.5,.5,1.5].flatMap(dx=>[-.65,.75].map(dz=>[x+dx,z+dz,.9]));
+}
+// Stepping stones to the door and a clipped hedge in both front corners. All
+// flat or evergreen, so nothing here looks like a find to pick up.
+function hmEntrance(add,oval,plot,open){
+  for(const [x,z,r] of [[-.15,1.97,.33],[.15,2.29,.35],[-.13,2.61,.33]])
+    add(cyl(r,r+.03,.09,10).scale(1.2,1,.37).rotateY(x).translate(x,.03,z),x>0?'#f0cf97':'#e6bd83','clay');
+  for(const s of [-1,1]){
+    for(const [x,z,r] of [[.24,2.5,.2],[.56,2.55,.17],[.84,2.57,.135],[.2,2.2,.15]]){
+      const u=s*(plot.w-x);
+      if(open(plot.x+u,plot.z+z))oval(u,r*.72,z,r,r*.9,r*.92,x<.3?'#4d8442':'#639a4b','leaf',x*9);
+    }
+  }
+}
+// A home and its front garden are one drawing. Meshes that already share a
+// finish become a single piece, in the model's own space.
+function hmFuse(model){
+  const sets=new Map(),back=new T.Matrix4();
+  model.updateMatrixWorld(true);back.copy(model.matrixWorld).invert();
+  model.traverse(o=>{
+    if(!o.isMesh||o.isInstancedMesh||o.geometry.index)return;
+    const id=o.material.uuid+Object.keys(o.geometry.attributes);
+    if(!sets.has(id))sets.set(id,[]);
+    sets.get(id).push(o);
+  });
+  for(const list of sets.values()){
+    if(list.length<2)continue;
+    const whole=new T.BufferGeometry(),parts=list.map(o=>o.geometry.clone().applyMatrix4(back.clone().multiply(o.matrixWorld)));
+    for(const [name,{array,itemSize,normalized}] of Object.entries(parts[0].attributes)){
+      const all=new array.constructor(parts.reduce((n,g)=>n+g.attributes[name].array.length,0));
+      let n=0;
+      for(const g of parts){all.set(g.attributes[name].array,n);n+=g.attributes[name].array.length;}
+      whole.setAttribute(name,new T.BufferAttribute(all,itemSize,normalized));
+    }
+    const mesh=new T.Mesh(whole,list[0].material);
+    mesh.castShadow=list[0].castShadow;mesh.receiveShadow=list[0].receiveShadow;
+    Object.assign(mesh.userData,list[0].userData);delete mesh.userData.eaves;
+    for(const o of list){let g=o.parent;g.remove(o);while(g!==model&&!g.children.length){const up=g.parent;up.remove(g);g=up;}}
+    for(const g of parts)g.dispose();
+    model.add(mesh);
+  }
+}
+// A tree Pip planted moves off a reserved plot to the nearest good ground. It
+// keeps its size and saved history, because home remembers where it first grew.
+function hmMoveTree({plan,m,blocks},t,homes,avoid){
+  const at=m.field.at,[,,r]=t.block,plots=homes.map(h=>hmPlot(h.owner,h.pos));
+  if(homes.length<3)plots.push(...plan.sites.map(pos=>hmPlot('west',pos)));
+  const side=plan.startBank?.(t.x,t.z);
+  const clear=(u,v,strict)=>!m.wall(u,v)&&plan.startBank?.(u,v)===side&&plan.edge(u,v)<-5&&plan.bank(u,v)>2.2&&!(plan.ridge&&v< -8)&&
+    Math.abs(at(u,v)-at(t.x,t.z))<(strict?.5:3)&&(!plan.plaza||plan.plaza(u,v)>1.3)&&
+    segD(u,v,...plan.spawn,...plan.host)>1.7&&
+    plots.every(p=>!p.contains(u,v,1.25)&&!(strict&&Math.abs(u-p.x)<p.w+.6&&v>p.z&&v<p.z+9))&&
+    blocks.every(b=>b===t.block||Math.hypot(u-b[0],v-b[1])>b[2]+r+1.15)&&
+    m.trees.every(o=>o===t||Math.hypot(u-o.x,v-o.z)>3.2)&&
+    avoid.every(([x,z])=>Math.hypot(u-x,v-z)>r+1.1);
+  const pos=hmNearest(t.x,t.z,(u,v)=>clear(u,v,true))||hmNearest(t.x,t.z,(u,v)=>clear(u,v),7000);
+  if(!pos)return false;
+  hmSetTree(m,t,pos);plan.built=(plan.built||0)+1;
+  return true;
+}
+// Saves name a tree by where it stood. Later layouts and plots may have moved it.
+function hmTreeAt(plan,m,pos){
+  const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
+  const moved=plan.treeMoves?.find(t=>same(t,pos)),target=moved?moved.slice(2):pos;
+  return m.trees.find(t=>same([t.x,t.z],target))||m.trees.find(t=>t.home&&same(t.home,target));
+}
+function hmSetTree(m,t,[x,z]){
+  const lift=m.field.at(x,z)-m.field.at(t.x,t.z);
+  t.home??=[t.x,t.z];
+  t.x=t.block[0]=x;t.z=t.block[1]=z;t.top+=lift;
+  t.g.position.set(x,t.g.position.y+lift,z);
+}
+// Accepting a site and loading a journal must leave exactly the same world.
+function hmSettlePlot({plan,m,blocks,craft,place,scene},home,model,{homes=[...plan.homes,home],avoid=[],keep=t=>t.cut||t.planted,post=true}={}){
+  const plot=hmPlot(home.owner,home.pos);
+  for(const t of hmPlotTrees(m,plot)){
+    if(!t.cut)t.g.visible=true;
+    if(keep(t)&&hmMoveTree({plan,m,blocks},t,homes,avoid))continue;
+    scene.remove(t.g);m.trees.splice(m.trees.indexOf(t),1);
+    const i=blocks.indexOf(t.block);
+    if(i>=0)blocks.splice(i,1);
+  }
+  plan.homes.push(home);
+  m.buildings.add(model);(plan.shelters??={})[home.owner]=model;
+  let solid=hmPlotBlocks(plot,false),cottage=false,shape='';
+  blocks.push(...solid);
+  if(home.owner==='pip'){
+    plan.pipShelter=model;
+    // The cottage replaces the tent's collision and camera profile with its own.
+    plan.refreshShelter=house=>{
+      if(cottage!==!!house.level){
+        cottage=!!house.level;
+        for(const b of solid)blocks.splice(blocks.indexOf(b),1);
+        solid=hmPlotBlocks(plot,cottage);blocks.push(...solid);
+        plan.built=(plan.built||0)+1;
+      }
+      const now=house.level?plan.cottageVersion:'';
+      if(now!==shape){shape=now;m.buildings.refresh(model);}
+    };
+  }
+  if(plan.days&&post)hmPlacePost(plan,home,craft,place,m,blocks);
+  for(const s of [-1,1])plan.mow(plot.x+s*(plot.w-1.3),plot.z+.55,2.6);
+  return plot;
+}
+function hmPlotTrees(m,plot){
+  return m.trees.filter(t=>t.g.userData.campTree&&plot.touches(t.block[0],t.block[1],t.block[2]+.24));
+}
+// Flat pieces of the placement drawing, merged so each colour is one draw.
+function hmPlotSheet(rects,material){
+  const pos=[],index=[];
+  for(const [x,z,w,d] of rects){
+    const n=pos.length/3;
+    pos.push(x-w/2,0,z-d/2,x+w/2,0,z-d/2,x-w/2,0,z+d/2,x+w/2,0,z+d/2);
+    index.push(n,n+2,n+1,n+1,n+2,n+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(index);
+  const mesh=new T.Mesh(g,material);mesh.renderOrder=4;
+  return mesh;
+}
+function hmPlotDrawing(owner,paint){
+  const {w,back,front,row}=hmPlot(owner,[0,0]),g=new T.Group(),t=1.1;
+  const dash=(x,z,length,along)=>{
+    const n=Math.round(length/.55),list=[];
+    for(let i=0;i<n;i++){const s=(i+.5)*length/n-length/2;list.push(along?[x+s,z,.36,.085]:[x,z+s,.085,.36]);}
+    return list;
+  };
+  // The building tiles are filled. The entrance row is an open, golden strip.
+  const tiles=[],yard=[];
+  for(let i=0;i<Math.round(2*w/t);i++){
+    for(let j=0;j<3;j++)tiles.push([-w+(i+.5)*t,-back+(j+.5)*t,t-.07,t-.07]);
+    yard.push([-w+(i+.5)*t,row+t/2,t-.07,t-.07]);
+  }
+  g.add(hmPlotSheet(tiles,paint.fill),hmPlotSheet(yard,paint.open));
+  const edge=[...dash(0,-back,2*w,true),...dash(0,front,2*w,true),...dash(0,row,2*w,true),
+    ...dash(-w,.55,back+front,false),...dash(w,.55,back+front,false)];
+  const line=hmPlotSheet(edge,paint.line);line.position.y=.02;g.add(line);
+  // A doormat, and arrows on both sides of Pip, show the way to the door.
+  const mark=[[0,1.86,.98,.3]];
+  for(const s of [-1,1])for(let i=0;i<6;i++)mark.push([s*(w>2.5?1.1:1.65),1.96+i*.085,.1+i*.12,.086]);
+  const door=hmPlotSheet(mark,paint.door);door.position.y=.026;g.add(door);
+  return g;
+}
 // The first boat. Keep authored positions here so the camp can move without
 // moving the shoreline, traversal rules or the conversation sequence.
 function landingFilm(){
@@ -27188,9 +27378,10 @@ function landingIsland(lineup=false,days=false){
     [-17,-5],[-7,-6],[2,-10],[12,-6],[25,-7],[29,1],[25,8],[14,9],[9,-1],[-3,0],[5,-3],[-19,11]];
   const wood=[[2,14],[-5,12],[-8,2],[-16,9],[11,8],[17,2],[8,-6],[24,5],[-13,-7],[0,19]];
   const stone=[[-3,15],[7,12],[-11,8],[14,1],[-18,-2],[3,-5],[21,12],[26,-4]];
-  const sites=[[0,-6],[-16,-2],[20,-2]];
+  // Building centres on the shared tile grid, each with room for a whole plot.
+  const sites=[[.55,-6.05],[-17.6,-1.65],[19.8,-1.65]];
   if(days){
-    sites.splice(0,3,[0,16],[-16,11],[20,12]);
+    sites.splice(0,3,[.55,15.95],[-16.5,10.45],[19.8,11.55]);
     wood.splice(6,1,[8,1]);wood.splice(8,1,[-13,0]);
     stone.splice(5,1,[3,1]);stone.splice(7,1,[26,2]);
     for(const t of trees)if(t[1]<0&&bank(...t)<1.5)t[1]=0;
@@ -27210,7 +27401,7 @@ function landingIsland(lineup=false,days=false){
   if(plan.ridge&&new URLSearchParams(location.search).get('meadow')!=='previous'){
     // Keep tree identities for saved stumps and jobs. Frame the water from
     // both sides of the old crossing without moving either fishing spot.
-    sites[0]=[4.25,15.25];
+    sites[0]=[3.85,14.85];
     plan.treeMoves=[[9,-1,7.3,-1],[-7,0,-9,-1.2],[-3,0,-20,0],[2,0,20,0],[12,0,14.8,-1.8],[8,6,6.9,3.3]];
     for(const [a,b,x,z] of plan.treeMoves){
       const tree=trees.find(t=>t[0]===a&&t[1]===b);
@@ -27385,20 +27576,29 @@ function landingGrass(plan){
   };
   // Hide both growth layers during setup. Keep the exact pre-build values
   // (including earlier machete strokes) until the player accepts the site.
-  plan.clearSite=(x,z,contains)=>{
+  // The optional yard is only cut short, so lawn still frames the building.
+  plan.clearSite=(x,z,contains,yard)=>{
     const saved=[];
-    for(let i=-8;i<=8;i++)for(let j=-7;j<=7;j++){
-      const u=x+(i+.5)/4,v=z+(j+.5)/4;
-      if(!contains(u,v))continue;
+    for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){
+      const u=x+(i+.5)/4,v=z+(j+.5)/4,bare=contains(u,v);
+      if(!bare&&!yard?.(u,v))continue;
       const k=pixel(u,v);
       saved.push([k,data[k],data[k+1]]);
-      data[k]=0;data[k+1]=255;
+      data[k]=0;if(bare)data[k+1]=255;
     }
     tex.needsUpdate=true;
     return ()=>{
       for(const [k,h,mask] of saved){data[k]=h;data[k+1]=mask;}
       tex.needsUpdate=true;
     };
+  };
+  // While a plot is being drawn, its grass only looks shorter. The heights that
+  // hide finds and hold earlier strokes stay exactly as they are.
+  const drawn=plan.plotFade=new T.Vector4(0,0,0,0);
+  plan.fadeGrass=plot=>{
+    if(plot)drawn.set(plot.x-plot.w,plot.z-plot.back,plot.x+plot.w,plot.z+plot.front);
+    else drawn.set(0,0,0,0);
+    return plan.lowerTurf?.(plot?.contains);
   };
   plan.mow=(x,z,r)=>{
     for(let i=Math.floor((x-r)*4);i<=(x+r)*4;i++)for(let j=Math.floor((z-r)*4);j<=(z+r)*4;j++){
@@ -27516,9 +27716,10 @@ function landingRoutes(plan,blocks,walkers){
           if((i*.5-u)**2+(j*.5-v)**2<d*d)from[mid+j*w+i]=-2;
     }
     for(const home of plan.homes){
-      const [u,v]=home.pos;
-      for(let j=Math.ceil(2*(v-1.91));j<=2*(v+1.91);j++)
-        for(let i=Math.ceil(2*(u-2.06));i<=2*(u+2.06);i++)from[mid+j*w+i]=-2;
+      // Friends may cross the open front row, never the building area.
+      const [u,v]=home.pos,half=hmPlot(home.owner,home.pos).w;
+      for(let j=Math.ceil(2*(v-1.65));j<=2*(v+1.65);j++)
+        for(let i=Math.ceil(2*(u-half));i<=2*(u+half);i++)from[mid+j*w+i]=-2;
     }
     if(avoid){
       for(let j=Math.ceil(2*(avoid.z-1));j<=2*(avoid.z+1);j++)
@@ -27555,9 +27756,9 @@ function landingRoutes(plan,blocks,walkers){
   }
   return (walker,dt,p,paused,home)=>{
     const pos=plan[walker.key],goal=plan.help?.[walker.key];
-    const u=goal?goal[0]:home.pos[0]+1.25,v=goal?goal[1]:home.pos[1]+2.1;
-    if(walker.u!==u||walker.v!==v||walker.count!==blocks.length){
-      walker.u=u;walker.v=v;walker.count=blocks.length;
+    const [u,v]=goal||hmIdle(plan,home),count=blocks.length+1000*(plan.built||0);
+    if(walker.u!==u||walker.v!==v||walker.count!==count){
+      walker.u=u;walker.v=v;walker.count=count;
       walker.path=route(pos,[u,v]);walker.wait=0;
     }
     const path=walker.path;
@@ -27607,7 +27808,7 @@ function landingPeople(plan,place,blocks){
         for(let i=0;i<2;i++)pos[i]=dest[i]+.23*Math.sin(walker.phase+i*1.6);
         if(!paused)walker.phase+=dt*.85;
       }else if(home){
-        pos[0]=home.pos[0]+1.25;pos[1]=home.pos[1]+1.91;
+        [pos[0],pos[1]]=hmIdle(plan,home);
       }else if(stroll){
         walker.phase+=dt*.67;
         pos[0]=base[0]+1.13*Math.sin(walker.phase);
@@ -32810,7 +33011,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
     if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
     if((!plan.ridge||Math.abs(at(x,z)-p.y)<.2&&m.field.walkable(x,z))&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
-      !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
+      !hmOnPlot(plan,x,z,.5)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
   }
@@ -32914,9 +33115,9 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     if(n.shadow)scene.remove(n.shadow);
     sites.splice(sites.indexOf(n),1);
   }
-  function free(x,z){
-    return !m.wall(x,z)&&blocks.every(([u,w,r])=>Math.hypot(u-x,w-z)>r+.87)&&
-      sites.every(s=>s.kind==='bug'||s.done||Math.hypot(x-s.pos[0],z-s.pos[1])>1.8)&&
+  function free(x,z,skip,plots=true){
+    return !m.wall(x,z)&&!(plots&&hmOnPlot(plan,x,z,.45))&&blocks.every(([u,w,r])=>Math.hypot(u-x,w-z)>r+.87)&&
+      sites.every(s=>s===skip||s.kind==='bug'||s.done||Math.hypot(x-s.pos[0],z-s.pos[1])>1.8)&&
       growing.every(t=>Math.hypot(x-t.x,z-t.z)>1.8)&&pits.every(o=>Math.hypot(x-o.pos[0],z-o.pos[1])>1.02);
   }
   function spot(x,z){
@@ -32929,12 +33130,22 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
   // Same search as spot(), but also clear of branches, stones, tent lots and the hearth.
   function tidy(x,z){
     const clear=(u,w)=>free(u,w)&&plan.bank(u,w)>1&&plan.edge(u,w)<-5&&Math.hypot(u-centre[0],w-centre[1])>3&&
-      drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.6)&&(plan.sites||[]).every(([a,b])=>Math.hypot(u-a,w-b)>2.6);
+      drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.6)&&(plan.sites||[]).every((pos,i)=>!hmPlot(i?'west':'pip',pos).contains(u,w,.5));
     for(let i=0;i<260;i++){
       const u=x+.46*Math.sqrt(i)*Math.cos(i*2.4),w=z+.46*Math.sqrt(i)*Math.sin(i*2.4);
       if(clear(u,w))return [u,w];
     }
     return [x,z];
+  }
+  // The nearest open ground on the same level, for a find on a new plot.
+  // Never across the river, up a ledge or onto the paved square.
+  function outside(x,z,skip,kept=[]){
+    const side=plan.startBank?.(x,z);
+    const near=(u,w)=>free(u,w,skip)&&Math.abs(at(u,w)-at(x,z))<.3&&plan.bank(u,w)>1&&plan.edge(u,w)<-5&&
+      plan.startBank?.(u,w)===side&&!(plan.plaza?plan.plaza(u,w)<1.12:plan.bare(u,w))&&
+      kept.every(o=>Math.hypot(u-o[0],w-o[1])>1.3);
+    const clear=(u,w)=>near(u,w)&&Math.hypot(u-centre[0],w-centre[1])>2.4&&drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.2);
+    return hmNearest(x,z,clear)||hmNearest(x,z,near,7000)||spot(x,z);
   }
   // Day 2 onwards. Safe to repeat: slots already out are left alone.
   function litter(){
@@ -32950,13 +33161,48 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     });
   }
   const alive=t=>m.trees.includes(t)&&!t.cut;
+  // Six apple trees on this island. A tree can make way for a home or fall to
+  // the axe, but never the fruit: supper needs three and favours ask for more.
+  const orchard=Math.min(8,Math.ceil(near().length/2));
+  const fruit=()=>sites.filter(n=>n.tree&&(n.kind==='shake'||n.kind==='apple'));
+  // The nearest standing tree with the least fruit, without a ribbon if possible.
+  function branch(n,[x,z]){
+    const load=t=>fruit().filter(o=>o!==n&&o.tree===t).length+(sites.some(o=>o.kind==='tree'&&!o.done&&o.tree===t)?.5:0);
+    const list=near(),rest=list.length?list:m.trees.filter(t=>t.g.userData.campTree&&alive(t)&&(!plan.startBank||plan.startBank(t.x,t.z)));
+    return rest.map(t=>[load(t),Math.hypot(t.x-x,t.z-z),t]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0]?.[2];
+  }
+  function bear(tree){
+    const n=add('shake',[tree.x,tree.z],tree.g);
+    n.tree=tree;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);
+    hang(n);return n;
+  }
+  // Hanging, fallen and picked fruit alike always has a living tree to return to.
+  function tend(){
+    for(const n of fruit())if(!alive(n.tree)){
+      const tree=branch(n,[n.tree.x,n.tree.z]);
+      if(!tree)continue;
+      n.tree=tree;
+      if(n.kind==='shake')hang(n);
+    }
+    for(let i=fruit().length;i<orchard;i++){
+      const tree=branch(null,[0,9]);
+      if(tree)bear(tree);
+    }
+  }
+  // Where shaken fruit comes to rest: in front, beside or behind the trunk,
+  // but never in somebody's yard.
+  function landing({tree:{x,z},prop,pos}){
+    const side=prop.position.x-x,dry=([u,w])=>!hmOnPlot(plan,u,w,.35)&&!m.wall(u,w)&&plan.bank(u,w)>.6&&plan.edge(u,w)<-3;
+    return [[x+side,z+1.45],[x+1.5,z+.5],[x-1.5,z+.5],[x,z-1.5]].find(dry)||outside(...pos);
+  }
   function hang(n){
     // Fruit always returns to the same branch it fell from.
-    const {x,z}=n.tree;
+    const {x,z}=n.tree,taken=fruit().filter(o=>o!==n&&o.tree===n.tree&&o.kind==='shake').map(o=>o.side||0);
+    n.side=[0,.6,-.6].find(s=>!taken.includes(s))??0;
     n.kind='shake';n.model=n.tree.g;n.pos=[x,z];n.size=n.model.scale.x;n.done=false;
     n.reach=plan.festival?1.54*n.size:1.28;
     n.prop.visible=true;
-    n.prop.position.set(x,at(x,z)+(plan.festival?1.39*n.size:1.63),z+n.reach);
+    n.prop.position.set(x+n.side,at(x,z)+(plan.festival?1.39*n.size:1.63),z+n.reach);
   }
   function setup(){
     ready=true;
@@ -32967,7 +33213,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       while(z> -14&&plan.bank(x,z)>.05)z-=.1;
       const waterZ=z-1.72;
       z+=1.18;
-      while(z<4&&!free(x,z))z+=.1;
+      while(z<4&&!free(x,z,null,false))z+=.1;
       const pos=[x,z],model=place(ring.clone(),pos),n=add('fish',pos,model,'rod');
       n.prop=model;model.position.set(x,m.sea+.086,waterZ);n.water=model.position;
       n.shadow=place(shoal.clone(),pos);n.shadow.position.copy(n.water);n.shadow.position.y+=.027;
@@ -32980,12 +33226,8 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       const pos=[x,z],model=place(shell.clone(),pos);
       add('shell',pos,model).prop=model;
     }
-    const trees=near();
-    for(const tree of trees.filter((t,i)=>i%2===0).slice(0,8)){
-      const n=add('shake',[tree.x,tree.z],tree.g);
-      n.tree=tree;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);
-      hang(n);
-    }
+    for(const tree of near().filter((t,i)=>i%2===0).slice(0,orchard))bear(tree);
+    tend();
     hearth(false);
     if(wallet.lesson===1&&given.wood>=5&&given.stone>=2)hearth(true);
   }
@@ -33095,6 +33337,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
   function begin(n){
     const durations={fire:1.1+.42*stoke().count,dinner:5.6,shake:1.55,tree:2.35,fossil:1.8,seed:1.75,rock:1.95,fish:wallet.goldRod?2.16:3.26,dig:morningPrevious?1.35:1.55,fill:1.2,sow:1,grow:1.42,bug:morningPrevious?.78:1.19};
     const b={id:'errand',time:0,n,put:n.kind==='fire'&&stoke(),was:{...given},duration:durations[n.kind]||(!morningPrevious&&['apple','shell','scrap'].includes(n.kind)?.55/.75:.55),contact:.55,distance:1,gesture:'cloth',impact:.38,period:.7,beats:4};
+    if(n.kind==='shake'){b.from=[n.prop.position.x,n.prop.position.z];b.land=landing(n);}
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       if(angling){
@@ -33258,8 +33501,10 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       if(!reduced)model.rotation.z=.11*Math.sin(22*u)*(1-smooth(.54,.91,u));
       const t=smooth(.41,.89,u);
       const start=plan.festival?1.39*n.size:1.49;
-      n.prop.position.y=at(...n.pos)+start+(.03-start)*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
-      n.prop.position.z=n.pos[1]+n.reach+(1.45-n.reach)*t;
+      n.prop.position.x=b.from[0]+(b.land[0]-b.from[0])*t;
+      n.prop.position.z=b.from[1]+(b.land[1]-b.from[1])*t;
+      const low=at(n.prop.position.x,n.prop.position.z)+.03,high=at(...n.pos)+start;
+      n.prop.position.y=high+(low-high)*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
     }
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
@@ -33295,7 +33540,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       plan.mow(...n.pos,.87);brookSound('lift');return true;
     }
     if(k==='tree'){
-      fell(n.tree,n.pos);model.rotation.z=0;model.scale.setScalar(n.size);
+      fell(n.tree,n.pos);tend();model.rotation.z=0;model.scale.setScalar(n.size);
     }
     if(k==='fossil')scene.remove(b.find);
     if(k==='dig'||k==='fossil')dig(n.pos);
@@ -33330,7 +33575,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
   function fell(tree,pos){
     tree.g.parent?.remove(tree.g);tree.g.visible=false;tree.cut=true;
     const i=blocks.indexOf(tree.block);if(i>=0)blocks.splice(i,1);
-    holes.push(pos);growing.push(tree);
+    holes.push(pos);growing.push(tree);tree.hole=pos;
   }
   function plant(tree){
     const i=holes.findIndex(([x,z])=>x===tree.x&&z===tree.z);
@@ -33352,7 +33597,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     const stage=tale.stage(),keep=wallet.lesson<4&&stage.kind==='seed';
     for(const t of growing.slice()){
       if(keep&&!t.shoot)continue;
-      if(t.shoot)scene.remove(t.shoot);
+      if(t.shoot){scene.remove(t.shoot);t.planted=true;}
       t.shoot=null;scene.add(t.g);t.g.visible=true;t.cut=false;blocks.push(t.block);
       growing.splice(growing.indexOf(t),1);
       const i=holes.findIndex(([x,z])=>x===t.x&&z===t.z);
@@ -33376,39 +33621,33 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       marked:list('tree').filter(n=>!n.done).map(n=>n.pos.slice()),
       scraps:scraps.map((s,i)=>{const n=sites.find(o=>o.kind==='scrap'&&o.slot===i);return n&&{pos:n.pos.slice(),done:!!n.done};}),
       pits:pits.map(o=>({pos:o.pos.slice(),planted:!!o.planted,wet:!!o.wet})),
+      planted:m.trees.filter(t=>t.planted).map(t=>[t.x,t.z]),
       trees:growing.map(t=>({pos:[t.x,t.z],shoot:!!t.shoot}))};
   }
   function restoreState(data){
     if(!data)return;
     if(!ready)setup();
-    const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
-    const treeAt=pos=>{
-      const moved=plan.treeMoves?.find(t=>same(t,pos));
-      const target=moved?moved.slice(2):pos;
-      return m.trees.find(t=>same([t.x,t.z],target));
-    };
+    const treeAt=pos=>hmTreeAt(plan,m,pos);
     round=data.round||0;
     sites.filter(n=>n.kind==='shell').forEach((n,i)=>{n.done=!!data.shells?.[i];n.prop.visible=!n.done;});
     bugs.forEach((n,i)=>{n.done=!!data.bugs?.[i];n.model.visible=!n.done;});
     for(const n of sites.slice())if(['fossil','rock','tree','seed','scrap'].includes(n.kind)||n.tree)drop(n);
     savedScraps=data.scraps||null;
-    for(const {pos,planted,wet} of data.pits||[]){
-      dig(pos);
-      const pit=pits.at(-1);
-      pit.wet=!!wet;
-      if(planted)pit.planted=place((wet?flower:sprout).clone(),pos);
-    }
     for(const {pos,shoot} of data.trees||[]){
       const tree=treeAt(pos);
       if(!tree||tree.cut)continue;
       fell(tree,[tree.x,tree.z]);
       if(shoot)plant(tree);
     }
-    for(const {tree,pos,down,done} of data.apples||[]){
-      const t=treeAt(tree);
+    for(const pos of data.planted||[]){const tree=treeAt(pos);if(tree)tree.planted=true;}
+    // Fruit from a tree that made way for a home finds another branch, after
+    // everything that still has its own.
+    const crop=(data.apples||[]).map(o=>({...o,home:treeAt(o.tree)}));
+    crop.sort((a,b)=>!!(b.home&&alive(b.home))-!!(a.home&&alive(a.home)));
+    for(const {tree,home,pos,down,done} of crop){
+      const t=home&&alive(home)?home:branch(null,tree);
       if(!t)continue;
-      const n=add('shake',[t.x,t.z],t.g);
-      n.tree=t;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);hang(n);
+      const n=bear(t);
       if(!down)continue;
       n.kind='apple';n.model=n.prop;n.pos=pos.slice();n.done=done;n.prop.visible=!done;
       n.prop.position.set(pos[0],at(...pos)+.03,pos[1]);
@@ -33428,23 +33667,49 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       const n=add('tree',[tree.x,tree.z],tree.g,'axe');
       n.tree=tree;n.prop=place(band.clone(),n.pos);
     }
+    // Beds last, so one that has to move keeps clear of every saved find.
+    const beds=data.pits||[],stay=beds.filter(o=>!hmOnPlot(plan,...o.pos,.45));
+    const kept=(savedScraps||[]).filter(o=>o&&!o.done).map(o=>o.pos);
+    for(const {pos:was,planted,wet} of [...stay,...beds.filter(o=>!stay.includes(o))]){
+      const pos=hmOnPlot(plan,...was,.45)?outside(...was,null,kept):was;
+      dig(pos);
+      const pit=pits.at(-1);
+      pit.wet=!!wet;
+      if(planted)pit.planted=place((wet?flower:sprout).clone(),pos);
+    }
     start(tale.stage());
+    tend();
     savedScraps=null;
   }
-  // A new tent can land on fallen fruit, or take an apple tree away.
-  function settle(contains,[x,z]){
+  // A new tent can land on fallen fruit or take an apple tree away.
+  function settle(){
+    // A felled tree must not grow back through the floor.
+    for(const t of growing.slice())if(!m.trees.includes(t)){
+      growing.splice(growing.indexOf(t),1);
+      if(t.shoot)scene.remove(t.shoot);
+      const i=holes.findIndex(([x,z])=>x===t.x&&z===t.z);
+      if(i<0)continue;
+      const n=sites.find(n=>n.kind==='seed'&&n.pos===holes[i]);
+      if(n)drop(n);
+      holes.splice(i,1);
+    }
+    // Stumps, shoots, fruit and markings follow a tree that moved.
+    for(const t of growing)if(t.hole&&(t.hole[0]!==t.x||t.hole[1]!==t.z)){
+      t.hole[0]=t.x;t.hole[1]=t.z;
+      t.shoot?.position.set(t.x,at(t.x,t.z),t.z);
+      sites.find(n=>n.kind==='seed'&&n.pos===t.hole)?.model.position.set(t.x,at(t.x,t.z),t.z);
+    }
+    tend();
+    for(const n of sites)if(n.tree&&n.kind!=='apple'&&(n.pos[0]!==n.tree.x||n.pos[1]!==n.tree.z)){
+      if(n.kind==='shake')hang(n);
+      else{n.pos=[n.tree.x,n.tree.z];n.prop?.position.set(n.tree.x,at(...n.pos),n.tree.z);}
+    }
     for(const n of sites.slice()){
-      if(n.kind==='scrap'&&!n.done&&contains(...n.pos)){
-        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
-        n.prop.position.set(n.pos[0],at(...n.pos),n.pos[1]);
-        continue;
-      }
-      if(!n.tree||n.kind==='tree')continue;
-      if(n.kind==='shake'&&!alive(n.tree))drop(n);
-      else if(n.kind==='apple'&&!n.done&&contains(...n.pos)){
-        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
-        n.prop.position.set(n.pos[0],at(...n.pos)+.03,n.pos[1]);
-      }
+      if(n.kind==='tree'&&!n.done&&!m.trees.includes(n.tree)){drop(n);continue;}
+      if(n.done||!['scrap','apple','fossil','rock'].includes(n.kind)||!hmOnPlot(plan,...n.pos,.35))continue;
+      n.pos=outside(...n.pos,n);
+      n.prop.position.set(n.pos[0],at(...n.pos)+(n.kind==='apple'?.03:0),n.pos[1]);
+      plan.mow(...n.pos,.8);
     }
   }
   function tick(dt,t){
@@ -33477,7 +33742,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       }
     }
   }
-  return {wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
+  return {wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,outside,settle,hearth,canStoke,centre,
     exportState,restoreState,get dinner(){return dinner;}};
 }
 
@@ -34651,9 +34916,38 @@ function campFurnishing(craft,key,owner='pip'){
   });
 }
 
-function hmPlacePost(plan,owner,craft,place,x,z){
-  if(owner!=='pip')return place(campPost(craft),[x-1.19,z+1.57]);
+function hmPlacePost(plan,home,craft,place,m,blocks){
+  const {owner,pos}=home,own=hmPlot(owner,pos),z=own.z+2.1;
+  // Read the island each time. Homes, walls and trees come and go.
+  const dry=(u,v)=>!m.wall(u,v)&&plan.bank(u,v)>.75&&plan.edge(u,v)<-1.5;
+  const free=(u,v,pad)=>plan.homes.every(h=>h===home||!hmPlot(h.owner,h.pos).contains(u,v,pad));
+  const room=(u,v)=>Math.min(...blocks.map(([x,w,r])=>Math.hypot(u-x,v-w)-r));
+  // At the edge of the front row. An older home may stand close to a friend
+  // or the river. Then the box moves in toward the door, or to the other side.
+  const at=side=>{
+    const spots=[side,-side].flatMap(s=>[.5,1,1.4,1.6].map(inset=>[own.x+s*(own.w-inset),z]));
+    const open=spots.filter(o=>dry(...o)&&room(...o)>.25);
+    return open.find(o=>free(...o,.2))||open.find(o=>free(...o,0))||open[0]||spots[3];
+  };
+  // Seen from the usual way in, straight in front of the door.
+  const hidden=([u,v])=>m.trees.some(t=>{
+    const eye=own.z+14.3,near=(eye-t.z)/(eye-v);
+    return t.z>v&&near>0&&Math.abs(t.x-own.x-(u-own.x)*near)<t.radius+.25;
+  });
+  const open=(u,v)=>free(u,v,.15)&&dry(u,v)&&room(u,v)>-.2;
+  // Stepping stones and hedges belong to the home itself, in the same draw.
+  const garden=()=>craft((add,oval)=>hmEntrance(add,oval,own,open)),shelter=plan.shelters[owner],yard=garden();
+  yard.scale.divide(shelter.scale);shelter.add(yard);
+  m.buildings.refresh(shelter);hmFuse(shelter);
+  plan.posts??={};
+  if(owner!=='pip'){
+    // Remember the side, so a tree felled later never moves the box.
+    const pos=home.mail?at(home.mail):[-1,1].map(at).find(o=>!hidden(o))||at(-1);
+    home.mail=pos[0]<own.x?-1:1;
+    return place(campPost(craft),plan.posts[owner]=pos);
+  }
   let current,previous;
+  plan.garden=garden;
   // Share the physical mailbox and the letter interaction target. Reuse
   // place() so each new location reads the terrain beneath its own post.
   plan.refreshPost=h=>{
@@ -34662,7 +34956,7 @@ function hmPlacePost(plan,owner,craft,place,x,z){
     if(id===previous)return;
     previous=id;
     if(current){current.parent?.remove(current);current.traverse(o=>o.geometry?.dispose());}
-    plan.pipPost=[x+(side?1.19:-1.19),z+1.57];
+    plan.pipPost=plan.posts.pip=at(side?1:-1);
     current=place(campPost(craft,style),plan.pipPost);
   };
   plan.refreshPost({level:0});
@@ -35546,7 +35840,6 @@ function hmProject(s,wallet,action){
   }
   return false;
 }
-// Fixed camp clearance, even when a friend pitched their tent right beside Pip.
 function hmExterior(plan,craft,house){
   const tent=plan.pipShelter;
   if(!tent)return;
@@ -35554,9 +35847,9 @@ function hmExterior(plan,craft,house){
   // Restoring a journal in the same scene must also restore its original tent.
   const signature=hmStyles.map(([k])=>house[k]||0).join('-')+'-'+Math.max(1,house.level);
   if(plan.cottageShell&&(!house.level||signature===plan.cottageVersion)){
-    plan.cottageShell(!!house.level);return;
+    plan.cottageShell(!!house.level);plan.refreshShelter?.(house);return;
   }
-  if(!house.level)return;
+  if(!house.level)return plan.refreshShelter?.(house);
   if(plan.cottageShell){
     plan.cottageShell(false);
     const old=plan.cottageGlow.parent;
@@ -35565,10 +35858,15 @@ function hmExterior(plan,craft,house){
   }
   plan.cottageVersion=signature;
   const cottage=hmCottageModel(plan,craft,house);
+  if(plan.garden){cottage.add(plan.garden());hmFuse(cottage);}
   const pieces=tent.children.map(o=>[o,o.visible]),scale=tent.scale.clone(),name=tent.name;
   // The pane glow sits behind the wooden crossbars.
-  const gleam=new T.InstancedMesh(new T.PlaneGeometry(.51,.62),new T.MeshBasicMaterial({color:0xffcb70}),2);
-  for(let i=0;i<2;i++)gleam.setMatrixAt(i,new T.Matrix4().makeTranslation((2*i-1)*.91,1.18,1.257));
+  const {panes}=hmShell(),pose=new T.Object3D();
+  const gleam=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xffcb70}),panes.length);
+  for(const [i,[x,y,z,w,h,turn]] of panes.entries()){
+    pose.position.set(x,y,z);pose.rotation.y=turn;pose.scale.set(w-.01,h-.01,1);pose.updateMatrix();
+    gleam.setMatrixAt(i,pose.matrix);
+  }
   gleam.visible=false;cottage.add(gleam);plan.cottageGlow=gleam;
   tent.add(cottage);
   plan.cottageShell=shown=>{
@@ -35576,7 +35874,7 @@ function hmExterior(plan,craft,house){
     cottage.visible=shown;tent.name=shown?'Pip cottage':name;
     if(shown)tent.scale.setScalar(1);else tent.scale.copy(scale);
   };
-  plan.cottageShell(true);
+  plan.cottageShell(true);plan.refreshShelter?.(house);
 }
 // One reusable shell. Refresh the two finish meshes only when a swatch changes.
 function hmInterior(scene,craft,w,d,house,doors,wing){
@@ -35750,85 +36048,176 @@ function hmDaylight(scene,w,d,house,wing){
   };
 }
 
-function hmCottageModel(plan,craft,house){
-  const paint=k=>hmStyleOptions(house,k)[house[k]||0];
-  const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
-  const door=paint("door")||trim;
-  return craft((add,oval)=>{
-    const {board:b,windowAt,gable,bunch,lantern,cream,umber}=houseKit(add,oval);
-    b(0,.01,0,2.88,.35,2.36,'#826352','stone');
-    b(0,.98,0,2.78,1.76,2.27,house.siding?paint('siding'):'#f8db9e','stone');
-    for(let i=0;i<7;i++)b(0,.25+i*.224,1.139,2.76,.213,.04,house.siding?paint('siding'):i%2?'#f7d696':'#f3d091');
-    for(const a of [-1,1]){
-      b(a*1.35,1,1.14,.13,1.85,.13,cream);
-      b(a*1.39,.46,0,.065,.63,2.28,trim);
-      windowAt(a*.91,1.18,1.16,.52,.63,true);
-      b(a*.91,.72,1.275,.68,.16,.22,trim);
-      bunch(a*.91,.84,1.32,4,.075);
+// One outline from the first cottage to the last. It fills the back three rows
+// of the reserved plot. New rooms grow inside, so the outside never moves.
+function hmShell(){
+  const w=2.1,front=1.35,window={x:1.43,y:1.17,w:.8,h:.76},dormer={x:1.5,y:2.5,z:1,w:.36,h:.32};
+  // Every pane, for the glow after dark: x, y, z, width, height and turn.
+  const panes=[-1,1].flatMap(a=>[[a*window.x,window.y,front+.122,window.w,window.h,0],
+    [a*dormer.x,dormer.y,dormer.z+.097,dormer.w,dormer.h,0],[a*(w+.097),1.27,.05,.62,.62,a*Math.PI/2]]);
+  return {w,front,back:-1.25,bay:1.5,window,dormer,panes};
+}
+// Small uneven tiles on a gently sagging roof. The rows keep a big slope
+// lively from the walking camera, in one merged draw.
+function hmTiledRoof(add,color,shade,ridge,umber){
+  const base=1.83,run=1.555,rise=1.3,half=2.38,angle=Math.atan2(rise,run),length=Math.hypot(rise,run),rows=6;
+  const sag=x=>-.085*(1-(x/half)**2),noise=n=>Math.abs(Math.sin(n*127.1)*43758.5453)%1;
+  const a=new T.Color(color),b=new T.Color(shade),light=new T.Color('#fff0cf'),mix=new T.Color();
+  for(const s of [-1,1]){
+    add(box(2*half-.04,.12,length).rotateX(s*angle).translate(0,base+rise/2-.09,s*run/2),umber,'shingle');
+    const columns=s>0?13:6,wide=2*half/columns;
+    for(let r=0;r<rows;r++)for(let c=0;c<=columns;c++){
+      const shift=r%2?0:wide/2,left=Math.max(-half,-half+c*wide-shift),right=Math.min(half,-half+(c+1)*wide-shift);
+      if(right-left<.05)continue;
+      const n=noise(r*17+c*5+s),t=(r+.5)/rows,x=(left+right)/2;
+      mix.copy(a).lerp(b,.1+.62*n);
+      if(n>.8)mix.copy(a).lerp(light,.17);
+      add(box(right-left-.014,.075,length/rows+.07).rotateX(s*(angle-.05)).translate(x,base+rise*(1-t)+.075+sag(x)+.012*noise(c+r*9),s*run*t),
+        '#'+mix.getHexString(),'clay');
     }
-    const face=new T.Shape();face.moveTo(-1.39,0);face.lineTo(1.39,0);face.lineTo(0,.98);
-    add(new T.ExtrudeGeometry(face,{depth:2.27,bevelEnabled:false}).translate(0,1.8,-1.135),cream,'boards');
+    add(box(2*half-.06,.13,.12).translate(0,base-.08,s*(run-.03)),umber,'boards');
+    // A rounded lip softens the long eave.
+    add(cyl(.062,.062,2*half,8).rotateZ(Math.PI/2).translate(0,base+.02,s*(run+.02)),shade,'clay');
+  }
+  for(let i=0;i<9;i++){
+    const wide=2*half/9,x=-half+(i+.5)*wide;
+    add(cyl(i%2?.125:.14,i%2?.125:.14,wide+.02,10).rotateZ(Math.PI/2).translate(x,base+rise+.1+sag(x),0),ridge,'clay');
+  }
+}
+function hmCottageModel(plan,craft,house){
+  const paint=k=>hmStyleOptions(house,k)[house[k]||0],level=house.level;
+  const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
+  const door=paint("door")||trim,{w,front,back,bay,window:pane,dormer}=hmShell();
+  const deep=front-back,mid=(front+back)/2;
+  return craft((add,oval)=>{
+    const {board:b,windowAt,gable,bunch,blossom,lantern,cream,umber}=houseKit(add,oval);
+    const wall=house.siding?paint('siding'):'#f8db9e',beam=level>=4?paint('style'):'#a8683c';
     const roof=paint('roof'),shade=['#b55236','#28636d','#50477d','#345339'][house.roof||0];
     const ridge=['#8e3c30','#254d54','#392f5d','#243c2b'][house.roof||0];
-    gable(0,1.83,0,3.04,2.58,1.08,roof,shade,ridge);
-    // Each new wing gets a projecting window gable within the tent plot.
-    for(const a of [-1,1])if(house.level>=(a<0?4:5)){
-      const x=a*.94;
-      b(x,1.69,1.08,1.01,.31,.39,paint('siding'));
-      const peak=new T.Shape();peak.moveTo(-.51,0);peak.lineTo(.51,0);peak.lineTo(0,.52);
-      add(new T.ExtrudeGeometry(peak,{depth:.65,bevelEnabled:false}).translate(x,1.82,.64),paint('siding'),'boards');
-      gable(x,1.82,.81,1.24,1.13,.61,roof,shade,ridge);
-      b(x,1.76,1.31,1.02,.09,.09,paint('style'));
-      for(let j=-1;j<=1;j++)b(x+j*.11,1.99,1.31,.054,.21-Math.abs(j)*.07,.05,umber);
+    b(0,.01,mid,2*w+.14,.35,deep+.12,'#826352','stone');
+    b(0,.98,mid,2*w,1.76,deep,wall,'stone');
+    for(let i=0;i<7;i++)b(0,.25+i*.224,front+.004,2*w-.02,.213,.04,house.siding?wall:i%2?'#f7d696':'#f3d091');
+    for(const a of [-1,1]){
+      b(a*(w-.04),1,front+.005,.13,1.85,.13,cream);
+      windowAt(a*pane.x,pane.y,front+.025,pane.w,pane.h,true);
+      // The long roof runs sideways. Close its triangular ends.
+      const end=new T.Shape();end.moveTo(-deep/2,0);end.lineTo(deep/2,0);end.lineTo(0,1.05);
+      add(new T.ExtrudeGeometry(end,{depth:.12,bevelEnabled:false}).rotateY(Math.PI/2).translate(a*(w-.07)-.06,1.8,mid),wall,'boards');
+      // A window, a stone skirt and timber braces on the short sides.
+      const side=houseKit((g,...skin)=>add(g.rotateY(a*Math.PI/2),...skin),oval),u=-a*mid;
+      side.windowAt(-a*.05,1.27,w,.62,.62,true);
+      side.board(u,.27,w,deep,.3,.09,'#9a7a64','stone');
+      side.board(u,1.8,w+.02,deep+.04,.13,.1,beam);
+      side.board(u,.74,w+.02,deep,.09,.08,beam);
+      for(const s of [-1,1]){
+        side.board(u+s*(deep/2-.05),1.05,w+.02,.12,1.55,.1,beam);
+        side.board(u+s*.83,1.27,w+.01,.085,1.12,.07,beam,'boards',s*.46);
+        add(box(.1,.16,2.09).rotateX(s*Math.atan2(1.3,1.555)).translate(a*2.41,2.5,s*.79),cream,'boards');
+      }
+      // Two small attic windows break up the front of the roof.
+      const x=a*dormer.x;
+      b(x,2.45,dormer.z-.5,.66,.54,1,wall,'boards');
+      const face=new T.Shape();face.moveTo(-.33,0);face.lineTo(.33,0);face.lineTo(0,.26);
+      add(new T.ExtrudeGeometry(face,{depth:.9,bevelEnabled:false}).translate(x,2.71,dormer.z-.9),wall,'boards');
+      gable(x,2.7,dormer.z-.46,.9,1.06,.3,roof,shade,ridge);
+      windowAt(x,dormer.y,dormer.z,dormer.w,dormer.h,true);
     }
-    b(-.95,2.44,-.45,.36,1.19,.4,'#a35740','clay');
-    b(-.95,3.05,-.45,.46,.15,.49,'#764332','stone');
-    b(0,.83,1.19,1,1.59,.13,umber);
-    b(0,.81,1.265,.86,1.48,.06,door);
-    for(let i=0;i<5;i++)b((i-2)*.166,.81,1.306,.154,1.44,.03,door);
-    b(0,.14,1.33,1.1,.12,.32,'#bd8b56');
-    oval(.29,.83,1.36,.063,.065,.067,'#ffcf53','brass');
-    for(const [r,z,c,k] of [[.27,1.17,trim,'boards'],[.205,1.2,'#ffca65','glass']])
-      add(cyl(r,r,.06,24).rotateX(Math.PI/2).translate(0,2.12,z),c,k);
-    b(0,2.12,1.238,.036,.41,.035,cream);b(0,2.12,1.238,.41,.036,.035,cream);
-    lantern(0,1.75,1.36,.69);
-    if(house.level>=3)b(0,1.57,1.37,1.15,.082,.23,cream);
-    if(house.level>=4){
-      for(const sign of [-1,1]){
-        b(sign*1.35,1.01,1.214,.095,1.75,.045,paint('style'));
-        if(house.style){
-          b(sign*.91,1.56,1.31,.87,.1,.16,umber);
-          for(const j of [-1,1])b(sign*.91+j*.34,1.19,1.24,.12,.57,.07,paint('style'));
-          b(sign*.49,.88,1.29,.109,1.54,.12,paint('style'));
-          b(sign*.34,1.54,1.34,.4,.09,.07,paint('style'),'boards',-sign*.76);
-        }
+    hmTiledRoof(add,roof,shade,ridge,umber);
+    // The front door has its own small gable, with the sun window above it.
+    b(0,1,(front+bay)/2,1.42,1.82,bay-front+.02,cream);
+    const face=new T.Shape();face.moveTo(-.76,0);face.lineTo(.76,0);face.lineTo(0,.86);
+    add(new T.ExtrudeGeometry(face,{depth:1.2,bevelEnabled:false}).translate(0,1.9,bay-1.2),cream,'boards');
+    gable(0,1.9,.9,1.8,1.36,.94,roof,shade,ridge);
+    b(-.86,2.86,-.62,.42,1.3,.46,'#a35740','clay');
+    b(-.86,3.53,-.62,.53,.15,.57,'#764332','stone');
+    const z=bay+.03;
+    b(0,.83,z,1.02,1.61,.1,umber);
+    b(0,.81,z+.05,.88,1.5,.06,door);
+    for(let i=0;i<5;i++)b((i-2)*.17,.81,z+.09,.158,1.46,.03,door);
+    b(0,.14,z+.19,1.24,.12,.46,'#bd8b56');
+    b(0,.06,z+.4,1.04,.1,.2,'#c9ad8c','stone');
+    oval(.3,.83,z+.14,.063,.065,.067,'#ffcf53','brass');
+    for(const [r,d,c,k] of [[.27,0,trim,'boards'],[.205,.03,'#ffca65','glass']])
+      add(cyl(r,r,.06,24).rotateX(Math.PI/2).translate(0,2.16,z+d),c,k);
+    b(0,2.16,z+.068,.036,.41,.035,cream);b(0,2.16,z+.068,.41,.036,.035,cream);
+    lantern(.86,1.42,front+.2,.8);
+    // Every paid step adds one thing a child can find on the front.
+    // Two: full flower boxes, painted like the roof.
+    if(level>=2)for(const a of [-1,1]){
+      b(a*pane.x,pane.y-.53,front+.14,1.02,.19,.23,roof);
+      b(a*pane.x,pane.y-.44,front+.14,1.06,.04,.26,cream);
+      bunch(a*pane.x,pane.y-.38,front+.185,6,.086);
+    }
+    // Three: a striped awning in the colour of the door.
+    if(level>=3){
+      for(let i=0;i<7;i++){
+        const c=i%2?cream:door,x=(i-3)*.17;
+        add(box(.172,.045,.44).rotateX(.42).translate(x,1.76,z+.24),c,'cloth');
+        add(cyl(.086,.086,.04,10).rotateX(Math.PI/2).translate(x,1.65,z+.43),c,'cloth');
+      }
+      for(const a of [-1,1])b(a*.6,1.62,z+.2,.045,.045,.4,umber,'metal');
+    }
+    // Four: painted shutters and corner posts.
+    if(level>=4)for(const a of [-1,1]){
+      b(a*(w-.04),1.01,front+.08,.115,1.75,.045,beam);
+      b(a*.66,.9,z+.02,.1,1.62,.12,beam);
+      for(const j of [-1,1]){
+        const x=a*pane.x+j*.53;
+        b(x,pane.y,front+.07,.21,.88,.05,umber);
+        for(const y of [-.2,.2])b(x,pane.y+y,front+.1,.165,.35,.05,beam);
+      }
+      if(house.style){
+        b(a*pane.x,pane.y+.51,front+.13,1.26,.1,.16,umber);
+        b(a*.52,1.55,z+.07,.36,.08,.06,beam,'boards',-a*.76);
       }
     }
-    if(house.level>=6){
-      // A brass sun in the attic and a stone cellar vent at the step.
-      for(let i=0;i<8;i++){
-        const a=i*Math.PI/4;
-        oval(.32*Math.cos(a),2.12+.32*Math.sin(a),1.25,.04,.04,.035,'#e5a839','brass');
+    // Five: a climbing rose on its trellis, up the corner and over the window.
+    if(level>=5){
+      for(const x of [1.93,2.13])b(x,.95,front+.15,.035,1.62,.035,beam);
+      for(let i=0;i<5;i++)b(2.03,.35+i*.31,front+.17,.26,.035,.03,beam);
+      const start=add.beginPlant?.();
+      for(let i=0;i<17;i++){
+        const u=i/16,up=Math.min(1,u*1.65),over=Math.max(0,u-.6)*2.5;
+        const x=2.04-over*1.08+.08*Math.sin(i*2.6),y=.2+up*1.5+.05*Math.cos(i*3.1);
+        oval(x,y,front+.21,.135,.1,.075,i%3?'#4f8a3f':'#6ba04a','leaf',i);
       }
-      if(house.level>=7)for(const side of [-1,1]){
-        b(side*.94,.16,1.2,.52,.21,.08,umber,'stone');
-        for(let i=-1;i<=1;i++)b(side*.94+i*.13,.16,1.26,.04,.2,.04,cream,'metal');
+      add.endPlant?.(start);
+      for(const [x,y,r] of [[2.08,.52,.07],[1.97,.86,.085],[2.1,1.17,.075],[1.98,1.5,.09],[1.7,1.68,.08],[1.36,1.73,.085],[1.06,1.67,.07]])
+        blossom(x,y,front+.29,r,y>1.4||x>2.05?'#ee7f8d':'#fff0dc');
+    }
+    // Six: a big brass sun and boxes of flowers in the attic windows.
+    if(level>=6){
+      for(let i=0;i<12;i++){
+        const t=i*Math.PI/6;
+        if(i%2)oval(.36*Math.cos(t),2.16+.36*Math.sin(t),z+.04,.04,.04,.035,'#ffc941','satinEnamel');
+        else b(.355*Math.cos(t),2.16+.355*Math.sin(t),z+.04,.15,.055,.04,'#ffc941','satinEnamel',t);
+      }
+      for(const a of [-1,1]){
+        b(a*dormer.x,2.27,dormer.z+.13,.56,.13,.17,door);
+        bunch(a*dormer.x,2.37,dormer.z+.15,4,.062);
       }
     }
-    if(house.level>=5)for(const sign of [-1,1])b(sign*1.12,1.73,1.23,.38,.085,.13,trim);
+    // Seven: a sloping cellar hatch with a brass ring, tucked under the window.
+    if(level>=7){
+      const x=-pane.x;
+      add(box(1.02,.1,.42).rotateX(.5).translate(x,.3,front+.2),umber,'boards');
+      for(const s of [-1,1])add(box(.44,.07,.38).rotateX(.5).translate(x+s*.235,.345,front+.215),door,'boards');
+      for(const s of [-1,1])add(new T.TorusGeometry(.06,.017,5,12).rotateX(-1.07).translate(x+s*.09,.385,front+.24),'#f2bd4b','brass');
+      b(x,.12,front+.2,1.08,.22,.4,'#9a8a78','stone');
+    }
   });
 }
 
 // A postcard of the actual draft. Render only on a swatch tap, without
 // touching the saved shelter, the island camera or the indoor scene.
 function hmPostcard(canvas,plan,craft,draft){
-  const scene=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2.15,-2.15,.1,30);
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-3.5,3.5,2.51,-2.51,.1,30);
   const post=campPost(craft,draft.mailbox);
-  post.position.set(draft.side?1.19:-1.19,0,1.57);
+  post.position.set(draft.side?2.25:-2.25,0,2.1);
   const sun=new T.DirectionalLight(0xffefd7,.46);
   sun.position.set(-4,7,5);
   scene.add(hmCottageModel(plan,craft,draft),post,sun,new T.HemisphereLight(0xfff8ea,0xffd5bd,.68));
-  camera.position.set(2.4,4.7,10);camera.lookAt(0,1.34,0);
+  camera.position.set(2.4,4.7,10);camera.lookAt(0,1.45,.4);
   const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
   const target=new T.WebGLRenderTarget(w,h,{encoding:renderer.outputEncoding});
   const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),bend=CURVE.u.strength.value;
@@ -37218,7 +37607,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     let before=0;
     for(let j=0;j<i;j++)before+=nightBeats[order[j]];
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
-      x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
+      x:home?home[0]:visit.x,z:home?home[1]:visit.z-2,dawned:!!visit.dawned,still:reduced};
   }
   return {canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},
@@ -37421,7 +37810,7 @@ function morningValidSave(s){
   // walks before pitching tents, moving trees or assigning the wallet.
   const e=s?.errands,m=s?.market;
   if(!record(e)||!record(m)||(m.house!==undefined&&!hmHouseValid(m.house))||!record(s.wallet)||!record(s.story)||
-    !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||
+    !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||!list(e.planted,point)||
     !list(e.apples,o=>located(o)&&point(o.tree))||
     !list(e.scraps,o=>o===null||located(o))||
     !['pits','trees','fossils','rocks'].every(k=>list(e[k],located))||
@@ -37464,34 +37853,31 @@ function morningValidSave(s){
   return count(s.wallet?.day)&&s.wallet.day>0&&count(s.wallet.coins)&&items(s.bag)&&
     count(s.index)&&Array.isArray(s.owned)&&s.owned.every(k=>typeof k==='string')&&
     Array.isArray(s.homes)&&s.homes.length<=3&&new Set(s.homes.map(h=>h?.owner)).size===s.homes.length&&
-    s.homes.every(h=>h&&['pip','west','east'].includes(h.owner)&&point(h.pos)&&count(h.colour)&&h.colour<6)&&
+    s.homes.every(h=>h&&['pip','west','east'].includes(h.owner)&&point(h.pos)&&count(h.colour)&&h.colour<6&&[undefined,-1,1].includes(h.mail))&&
     Array.isArray(s.drops)&&s.drops.every(d=>point(d?.pos))&&
-    Array.isArray(s.cuts)&&s.cuts.every(point)&&s.market&&s.errands;
+    Array.isArray(s.cuts)&&s.cuts.every(point)&&list(s.moved,o=>point(o?.from)&&point(o.to))&&s.market&&s.errands;
 }
 
 // Rebuild only committed structures. Restoring should never rerun dialogue,
 // collect payment, announce a reward or launch the pitching animation.
-function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects,homes,office}){
-  for(const {pos,colour,owner} of homes){
-    const [x,z]=pos;
-    const contains=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
-    plan.clearSite(x,z,contains);m.clearTurf?.(contains);plan.clearPlants(contains);
-    for(let i=m.trees.length-1;i>=0;i--){
-      const t=m.trees[i];
-      if(!t.g.userData.campTree||!intersects(x,z,1.71,1.5,...t.block))continue;
-      scene.remove(t.g);m.trees.splice(i,1);
-      const b=blocks.indexOf(t.block);
-      if(b>=0)blocks.splice(b,1);
-    }
+function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,homes,office,moved=[],avoid=[],planted=[]}){
+  // Trees that already made way for a home go straight back to their new spot.
+  for(const {from,to} of moved){
+    const t=m.trees.find(t=>Math.hypot(t.x-from[0],t.z-from[1])<.01);
+    if(t)hmSetTree(m,t,to);
+  }
+  const grown=planted.map(pos=>hmTreeAt(plan,m,pos));
+  for(const {pos,colour,owner,mail} of homes){
+    // An older home keeps its place even where today's plot would not fit.
+    const plot=hmPlot(owner,pos);
+    plan.clearSite(...pos,plot.soil,plot.contains);m.clearTurf?.(plot.soil);plan.clearPlants(plot.contains);
     const model=place(camps[colour].clone(),pos);
     model.name='Pitched tent';model.visible=true;
-    if(owner==='pip')plan.pipShelter=model;
-    plan.homes.push({owner,pos,colour});
-    hmPlacePost(plan,owner,craft,place,x,z);
-    m.buildings.add(model);
-    for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
-    plan.mow(x,z,2.4);
+    hmSettlePlot({plan,m,blocks,craft,place,scene},{owner,pos,colour,...mail&&{mail}},model,
+      {homes,avoid,post:false,keep:t=>grown.includes(t)});
   }
+  // Mailboxes last, once every wall and yard is known.
+  if(plan.days)for(const home of plan.homes)hmPlacePost(plan,home,craft,place,m,blocks);
   if(office)morningOffice(plan,scene,m,blocks,people,place,craft);
 }
 // Leon's workshop rehearsal. Each source remembers its own strikes so Pip
@@ -38417,12 +38803,15 @@ function morningGame(scene,m,blocks,control,bar){
     const mesh=g.clone();mesh.name="Tent canopy";ghost.add(mesh);return mesh;
   });
   const hearth=fire.clone();hearth.visible=!landing;hearth.children.forEach(o=>{if(o.material?.isMeshBasicMaterial)o.visible=false;});ghost.add(hearth);
-  const corners=[];
-  for(const a of [-1,1])for(const b of [-1,1]){
+  const corners=[],flat=o=>new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,...o});
+  const paint=landing&&{fill:flat({opacity:.4}),open:flat({opacity:.62}),line:flat({opacity:.95}),door:flat({opacity:.92})};
+  const plots=landing&&{pip:hmPlotDrawing('pip',paint),friend:hmPlotDrawing('west',paint)};
+  if(landing)for(const g of Object.values(plots)){
+    ghost.add(g);g.traverse(o=>{if(o.isMesh)corners.push(o);});
+  }else for(const a of [-1,1])for(const b of [-1,1]){
     for(const along of [false,true]){
       const corner=new T.Mesh(box(along?.4:.065,.034,along?.065:.4),tint);
       corner.position.set(a*(along?.97:1.14),.054,b*(along?.99:.82));
-      if(landing){corner.position.multiplyScalar(1.5);corner.scale.setScalar(1.5);}
     corners.push(corner);ghost.add(corner);
     }
   }
@@ -38435,6 +38824,23 @@ function morningGame(scene,m,blocks,control,bar){
   function intersects(x,z,w,h,u,v,r){
     return Math.max(0,Math.abs(u-x)-w)**2+Math.max(0,Math.abs(v-z)-h)**2<r*r;
   }
+  // Every half tile of the reserved plot must be flat, dry and inland.
+  function plotFits(plot,trees){
+    const y=at(plot.x,plot.z);
+    for(let i=0;i<=Math.round(plot.w/.275);i++)for(let j=0;j<=8;j++){
+      const u=plot.x-plot.w+i*.55,v=plot.z-plot.back+j*.55;
+      if(m.wall(u,v)||Math.abs(at(u,v)-y)>.085||m.world.brook.inside(u,v,.16)||
+        plan.edge(u,v)>-5||plan.bank(u,v)<1||plan.ridge&&v< -8)return false;
+    }
+    if(blocks.some(b=>plot.touches(b[0],b[1],b[2]+.24)&&!trees.some(t=>t.block===b)))return false;
+    // Leave the square, the fishing bank and anything Pip has planted. Loose
+    // finds never block a site: they move aside once the tent is kept.
+    if(days&&[[...errands.centre,1.7],[0,7.6,1.9],[0,4.2,2.9],...errands.sites.filter(n=>n.water).map(n=>[...n.pos,.8]),
+      ...errands.pits.map(o=>[...o.pos,.6])].some(k=>plot.touches(...k)))return false;
+    // One whole tile between yards, so everyone can always walk between homes.
+    if(hmPlots(plan).some(o=>hmPlotGap(o,plot)<1.09))return false;
+    return !Object.entries(plan.centres).some(([k,pos])=>!plan.homes.some(h=>h.owner===k)&&plot.touches(...pos,1.65));
+  }
   function fits(x,z,w,h,trees){
     const y=at(x,z);
     for(const u of [x-w,x,x+w])for(const v of [z-h,z,z+h]){
@@ -38442,15 +38848,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const overlaps=(u,v,r)=>intersects(x,z,w,h,u,v,r);
     if(blocks.some(b=>overlaps(b[0],b[1],b[2]+.24)&&!trees.some(t=>t.block===b)))return false;
-    // Leave the square and the fishing bank open for everyone.
-    if(days&&[[...errands.centre,1.7],[0,7.6,1.9],[0,4.2,2.9],...errands.sites.filter(n=>n.water).map(n=>[...n.pos,.8])].some(k=>overlaps(...k)))return false;
-    if(drops.some(d=>d.g.visible&&(!days||plan.height(...d.pos)<.2)&&overlaps(...d.pos,.62)))return false;
-    if(landing){
-      if(plan.ridge&&z< -8)return false;
-      if(plan.edge(x,z)>-6.9||plan.bank(x,z)<2.6)return false;
-      if(plan.homes.some(h=>Math.abs(h.pos[0]-x)<3.95&&Math.abs(h.pos[1]-z)<4.2))return false;
-      return !Object.entries(plan.centres).some(([k,pos])=>!plan.homes.some(h=>h.owner===k)&&overlaps(...pos,1.65));
-    }
+    if(drops.some(d=>d.g.visible&&overlaps(...d.pos,.62)))return false;
     if(plan.signs.some(([u,v])=>overlaps(u,v,.47)))return false;
     if(plan.landings.some(pos=>overlaps(...pos,1.64))||overlaps(...plan.gate,2.1))return false;
     // Keep the main trail and village doors open. Side paths may end at camp.
@@ -38459,16 +38857,40 @@ function morningGame(scene,m,blocks,control,bar){
     }
     return true;
   }
+  // The grass and flowers under the drawing step aside, and return exactly.
+  let lawn=[];
+  function showYard(plot){
+    for(const restore of lawn)restore?.();
+    lawn=plot?[plan.fadeGrass(plot),plan.clearPlants(plot.contains)]:[];
+    if(!plot)plan.fadeGrass?.();
+  }
+  function positionPlot(){
+    const owner=stage().owner,pos=hmPlotSnap(owner,p.x,p.z-3.3);
+    if(candidate&&candidate.pos[0]===pos[0]&&candidate.pos[1]===pos[1])return;
+    const plot=hmPlot(owner,pos),trees=hmPlotTrees(m,plot),valid=plotFits(plot,trees);
+    showYard(plot);
+    fadeTrees(false);
+    candidate={pos,plot,colour,fire:pos,valid,trees:valid?trees:[]};
+    fadeTrees(true);
+    // Lie on the highest corner, never cut into the lawn.
+    ghost.position.set(pos[0],Math.max(m.sea+.12,at(...pos),...plot.corners.map(c=>valid?at(...c):-9))+.045,pos[1]);
+    plots.pip.visible=owner==='pip';plots.friend.visible=owner!=='pip';
+    for(const mesh of pieces)mesh.material=valid?(mesh.geometry.attributes.color?wash:tint):invalid;
+    paint.fill.color.set(valid?'#7df0a4':'#ff5b48');paint.open.color.set(valid?'#ffd45a':'#ff5b48');
+    paint.line.color.set(valid?'#fffbe2':'#ffd8c9');paint.door.color.set(valid?'#fff3bd':'#ffd8c9');
+    confirmTent.disabled=!valid;
+  }
   function positionTent(){
-    const x=Math.round(p.x*4)/4,z=Math.round((p.z-(landing?2.36:1.6))*4)/4;
+    if(landing)return positionPlot();
+    const x=Math.round(p.x*4)/4,z=Math.round((p.z-1.6)*4)/4;
     if(candidate&&candidate.pos[0]===x&&candidate.pos[1]===z)return;
     const pos=[x,z],y=at(x,z);
     // Only the tent can displace a trunk. The hearth still needs open ground.
-    const trees=campTrees.filter(t=>intersects(x,z,landing?1.71:1.14,landing?1.5:1,...t.block));
+    const trees=campTrees.filter(t=>intersects(x,z,1.14,1,...t.block));
     const preferred=x<6?1:-1;
     const spots=[preferred,-preferred].map(s=>[x+s*1.65,z+1.35]);
-    const firePos=landing?null:spots.find(([u,v])=>fits(u,v,.56,.56,trees)&&Math.abs(at(u,v)-y)<.12);
-    const valid=landing?fits(x,z,1.71,1.5,trees):!!firePos&&fits(x,z,1.14,1,trees)&&fits(x-1.12,z+.84,.16,.16,trees);
+    const firePos=spots.find(([u,v])=>fits(u,v,.56,.56,trees)&&Math.abs(at(u,v)-y)<.12);
+    const valid=!!firePos&&fits(x,z,1.14,1,trees)&&fits(x-1.12,z+.84,.16,.16,trees);
     fadeTrees(false);
     candidate={pos,colour,fire:firePos||spots[0],valid,trees:valid?trees:[]};
     fadeTrees(true);
@@ -38484,13 +38906,13 @@ function morningGame(scene,m,blocks,control,bar){
       const base={pip:0,west:2,east:4}[stage().owner];
       if(colour>>1!==base>>1)colour=base;
     }
-    pockets=false;approaching=null;candidate=null;
+    pockets=false;approaching=null;candidate=null;showYard();
     preview=ghost.visible=true;
     shade.forEach((g,i)=>g.visible=i===colour);
     positionTent();brookSound('fabric');
   }
   function cancelPlacement(){
-    fadeTrees(false);preview=ghost.visible=false;candidate=null;
+    showYard();fadeTrees(false);preview=ghost.visible=false;candidate=null;
   }
   function confirmPlacement(){
     if(!preview)return;
@@ -38499,8 +38921,8 @@ function morningGame(scene,m,blocks,control,bar){
     pending=candidate;cancelPlacement();
     const [x,z]=pending.pos;
     if(landing){
-      const footprint=pending.footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
-      pending.restore=[plan.clearSite(x,z,footprint),m.clearTurf?.(footprint),plan.clearPlants(footprint)];
+      const {soil,contains}=pending.plot;
+      pending.restore=[plan.clearSite(x,z,soil,contains),m.clearTurf?.(soil),plan.clearPlants(contains)];
     }
     for(const tree of pending.trees)tree.g.visible=false;
     // Keep the templates free of the camera cutaway shader installed on
@@ -38510,6 +38932,19 @@ function morningGame(scene,m,blocks,control,bar){
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     busy={id:'pitch',n:{pos:pending.pos,kind:'tent'},time:0,duration:5.4,distance:distance(pending.pos),
       gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
+  }
+  // Loose finds on a reserved plot move to the nearest open ground outside it.
+  function clearPlots(){
+    for(const d of drops)if(hmOnPlot(plan,...d.pos,.35)){
+      const dry=(u,v)=>!m.wall(u,v)&&Math.abs(at(u,v)-at(...d.pos))<.3&&plan.bank(u,v)>1&&plan.edge(u,v)<-5&&!hmOnPlot(plan,u,v,.5)&&
+        blocks.every(([a,b,r])=>Math.hypot(u-a,v-b)>r+.6)&&drops.every(o=>o===d||Math.hypot(u-o.pos[0],v-o.pos[1])>1.2);
+      d.pos=errands?.outside(...d.pos)||hmNearest(...d.pos,dry)||d.pos;
+      d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
+      // Short grass around it keeps the moved find in plain view.
+      if(!d.taken)plan.mow(...d.pos,.8);
+    }
+    plan.packSnow?.(drops.map(d=>d.pos));
+    errands?.settle();
   }
   function reviewTent(keep){
     if(!reviewing)return;
@@ -38523,28 +38958,18 @@ function morningGame(scene,m,blocks,control,bar){
       pending=null;brookSound('fabric');
       return;
     }
-    for(const tree of pending.trees){
+    if(!landing)for(const tree of pending.trees){
       scene.remove(tree.g);
       blocks.splice(blocks.indexOf(tree.block),1);
       m.trees.splice(m.trees.indexOf(tree),1);
     }
-    const footprint=pending.footprint;
     camp={pos:pending.pos,fire:pending.fire,colour};pending=null;
     const [x,z]=camp.pos;
     if(landing){
-      const owner=stage().owner;
-      if(owner==='pip')plan.pipShelter=g;
-      plan.homes.push({owner,pos:camp.pos,colour});
-      if(days)hmPlacePost(plan,owner,craft,place,x,z);
-      m.buildings.add(g);
-      for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
-      plan.mow(x,z,2.4);
-      for(const d of drops)if((!d.taken||days)&&plan.height(...d.pos)<.2){
-        if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
-        d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
-      }
-      plan.packSnow?.(drops.map(d=>d.pos));
-      errands?.settle(footprint,camp.pos);
+      hmSettlePlot({plan,m,blocks,craft,place,scene},{owner:stage().owner,pos:camp.pos,colour},g,
+        {avoid:[...drops.filter(d=>!d.taken),...errands?.sites||[],...errands?.pits||[]].filter(o=>!o.tree||o.kind==='apple').map(o=>o.pos)});
+      for(const d of drops)if((!d.taken||days)&&plan.height(...d.pos)<.2)d.g.visible=!d.taken;
+      clearPlots();
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       if(days)complete(stage(),false);else advance();brookSound('morning');plan.walk(0,p,true);return;
     }
@@ -38554,7 +38979,7 @@ function morningGame(scene,m,blocks,control,bar){
     finish({n:{pos:camp.pos}});
   }
   function doors(){
-    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:owner==='pip'&&plan.pipPost||[x-1.19,z+1.57]}));
+    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:hmPlot(owner,[x,z]).door,post:plan.posts?.[owner]||[x-1.7,z+2.1]}));
     if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:plan.post});
     return entries;
   }
@@ -39234,7 +39659,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
-    plan.packSnow?.(drops.map(d=>d.pos));
+    clearPlots();
     if(rushes)rushes(m.world.yard.wild,true);
     wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
@@ -39598,7 +40023,8 @@ function morningGame(scene,m,blocks,control,bar){
     if(market.visit&&market.visit.phase!=='inside')return;
     const pos=market.visit?.out||p;
     return {wallet,index:tale.index,story:tale.save(),bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
-      homes:plan.homes,office:!!plan.office,position:[pos.x,pos.z],
+      homes:plan.homes,moved:m.trees.filter(t=>t.home).map(t=>({from:t.home,to:[t.x,t.z]})),
+      office:!!plan.office,position:[pos.x,pos.z],
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
       errands:errands.exportState(),market:market.exportState()};
   },s=>{
@@ -39608,11 +40034,15 @@ function morningGame(scene,m,blocks,control,bar){
     for(const k of s.owned)owned.add(k);
     active=s.active==='bait'&&baitCount()?'bait':owned.has(s.active)?s.active:null;colour=s.colour;
     for(const pos of s.cuts){cuts.push(pos);plan.mow(...pos,1.58);}
-    morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects,homes:s.homes,office:s.office});
+    morningRebuild({plan,m,blocks,camps,people,craft,place,scene,homes:s.homes,office:s.office,moved:s.moved,
+      planted:[...(s.errands.trees||[]).map(o=>o.pos),...s.errands.planted||[]],avoid:[...s.drops.filter(d=>!d.taken),
+      ...['pits','fossils','rocks','scraps'].flatMap(k=>s.errands[k]||[]),...(s.errands.apples||[]).filter(o=>o.down)].filter(Boolean).map(o=>o.pos)});
     if(plan.homes.length)camp=plan.homes.at(-1);
     for(const [i,d] of drops.entries()){
+      const [u,v]=d.pos;
       Object.assign(d,s.drops[i]);
       const [x,z]=d.pos;
+      if(!d.taken&&Math.hypot(x-u,z-v)>.1)plan.mow(x,z,.8);
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
@@ -39620,9 +40050,12 @@ function morningGame(scene,m,blocks,control,bar){
     market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
+    clearPlots();
     plan.walk(0,p,true);state.clock=s.clock;
     if(s.position){
-      const [x,z]=s.position;
+      // A larger home may now cover the spot where Pip stood. Wait at its door.
+      const near=plan.homes.find(h=>Math.abs(s.position[0]-h.pos[0])<2.6&&Math.abs(s.position[1]-h.pos[1])<1.75);
+      const [x,z]=near&&blocks.some(([u,v,r])=>Math.hypot(u-s.position[0],v-s.position[1])<r)?hmPlot(near.owner,near.pos).door:s.position;
       if(Number.isFinite(x)&&Number.isFinite(z)&&plan.edge(x,z)<0&&!m.wall(x,z)){
         p.set(x,m.travel(p,x,z),z);resumeHere=true;
       }
@@ -39847,8 +40280,39 @@ function morningGame(scene,m,blocks,control,bar){
   let focusTime=0,lookX=0,lookY=0,face=.5;
   const localFace=new T.Vector3();
   const catchEye=new T.Vector3(),catchRotation=new T.Quaternion();
+  // Step back until the whole reserved plot is on screen, clear of the buttons.
+  let plotBack=0,plotPan=0;
+  const plotSeen=Array.from({length:6},()=>new T.Vector3());
+  function plotView(dt,aspect){
+    const plot=preview?candidate?.plot:pending?.plot;
+    let back=0,pan=0;
+    // Clear the crowns between the camera and the yard, so no corner hides.
+    for(const t of m.trees){
+      const near=plot&&(cam.position.z-t.z)/(cam.position.z-plot.z-plot.front);
+      t.plotVeil=!!plot&&near>0&&t.z>plot.z&&Math.abs(t.x-cam.position.x-(plot.x-cam.position.x)*near)<plot.w*near+t.radius+.2;
+    }
+    if(plot){
+      cam.updateMatrixWorld();
+      const tall=Math.tan(cam.fov*Math.PI/360),low=1-210/innerHeight,y=at(plot.x,plot.z);
+      let left=1e3,right=-1e3;
+      // Four corners on the ground, and the height of the home along the back.
+      for(let i=0;i<6;i++){
+        const [u,v]=plot.corners[i%4],o=plotSeen[i].set(u,y+(i>3?2.8:0),v).applyMatrix4(cam.matrixWorldInverse);
+        left=Math.min(left,o.x);right=Math.max(right,o.x);
+      }
+      pan=(left+right)/2;
+      for(const {x,y,z} of plotSeen)
+        back=Math.max(back,Math.abs(x-pan)/(tall*aspect*.9)+z,Math.max(y/.82,-y/low)/tall+z);
+    }
+    const ease=reduced?1:1-Math.exp(-dt*4);
+    plotBack+=(back-plotBack)*ease;plotPan+=(pan-plotPan)*ease;
+    if(plotBack<.01&&!plot)return;
+    cam.translateX(plotPan);cam.translateZ(plotBack);
+    scene.fog.near+=plotBack;scene.fog.far+=plotBack;
+  }
   function menuView(dt,aspect){
     camera(cam,talk,dt,aspect);
+    if(landing)plotView(dt,aspect);
     const pose=busy?.fishing?.pose;
     if(pose>.846){
       const blend=reduced?+(pose>=.858):smooth(.846,.895,pose)*(1-smooth(.94,1,pose));
@@ -45104,7 +45568,7 @@ function terrainTreeView(trees,p,eye,overview,dt){
       if(y>tree.g.position.y-.42 && y<tree.top+.24)
         target=smooth(tree.radius*.6,tree.radius+.21,d-(tree.g.userData.crownMargin||0));
     }
-    if(tree.tentPreview)target=0;
+    if(tree.tentPreview||tree.plotVeil)target=0;
     if(target===1 && tree.alpha===1) continue;
     if(!tree.parts){
       tree.parts=[];
@@ -45278,7 +45742,8 @@ function terrainGrass(scene,meadow,layer,col) {
     if(yard?.study?.landing){
       sh.uniforms.uSweep={value:yard.study.sweep};
       sh.uniforms.uCutEdge=yard.study.cutEdge;
-      sh.vertexShader='uniform vec4 uSweep; uniform float uCutEdge;\n'+islandPatch(sh.vertexShader,'float wild=yardMask.r',
+      sh.uniforms.uPlot={value:yard.study.plotFade};
+      sh.vertexShader='uniform vec4 uSweep,uPlot; uniform float uCutEdge;\n'+islandPatch(sh.vertexShader,'float wild=yardMask.r',
         `float bow=0.;
          if(uCutEdge>-2.){
            vec2 rel=(groot-uSweep.xy)/1.58;
@@ -45290,6 +45755,8 @@ function terrainGrass(scene,meadow,layer,col) {
              yardMask.r*=1.-fall;
            }
          }
+         if(all(greaterThan(groot,uPlot.xy))&&all(lessThan(groot,uPlot.zw)))
+           yardMask=vec2(yardMask.r*.1,max(yardMask.g,.65));
          float wild=yardMask.r`);
       sh.vertexShader=islandPatch(sh.vertexShader,'float gbl = length(gb);',
         'gb+=uSweep.zw*bow*1.14; float gbl = length(gb);');
@@ -45774,6 +46241,23 @@ function terrainScene(meadow) {
         if(tips.length)pos.needsUpdate=true;
       };
     };
+    // A drawing only bends the picture: put back by position, never by height.
+    if(landing)fieldPlan.lowerTurf=contains=>{
+      if(!contains)return;
+      const pos=blades.attributes.position,stride=lush?15:9,saved=[];
+      for(let i=0;i<pos.count;i+=stride){
+        const y=pos.getY(i);
+        if(y<0||!contains(pos.getX(i),pos.getZ(i)))continue;
+        for(let j=1;j<stride;j++){
+          saved.push([i+j,pos.getY(i+j)]);pos.setY(i+j,y+(pos.getY(i+j)-y)*.3);
+        }
+      }
+      pos.needsUpdate=true;
+      return ()=>{
+        for(const [i,y] of saved)pos.setY(i,y);
+        pos.needsUpdate=true;
+      };
+    };
     if(landing)fieldPlan.shorten=(x,z,r)=>{
       const pos=blades.attributes.position,stride=lush?15:9;
       for(let i=0;i<pos.count;i+=stride){
@@ -45855,6 +46339,13 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
             map[k]=Math.round(map[k]*(.15+.85*smooth(.52,1.6,Math.hypot((i-u)*dx,(j-v)*dz))));
           }
       }
+      // Everyone sweeps their own doorstep, so the step and the stones show.
+      for(const {pos:[x,z]} of plan.homes)
+        for(let i=Math.ceil((x-1.4-box.x)/dx-.5);i<=(x+1.4-box.x)/dx-.5;i++)
+          for(let j=Math.ceil((z-box.y)/dz-.5);j<=(z+4.2-box.y)/dz-.5;j++){
+            const k=4*(j*W+i)+1,u=box.x+(i+.5)*dx,v=box.y+(j+.5)*dz;
+            map[k]=Math.round(map[k]*(.06+.94*smooth(.62,1.35,segD(u,v,x,z+1.5,x,z+2.75))));
+          }
     }
     tex.needsUpdate=true;snowReady=true;
   }
@@ -47001,7 +47492,26 @@ function terrainLab(asset) {
   };
   // First Morning sleep (terrain-market.js): the tent Pip sleeps in, filmed
   // from outside while the clock runs from evening to morning.
-  const sleepEye=new T.Vector3(),sleepAim=new T.Vector3();
+  const sleepEye=new T.Vector3(),sleepAim=new T.Vector3(),frameCorner=new T.Vector3();
+  // Step back until the whole home and its mailbox fit this screen. The view
+  // direction stays, so a wide window keeps the framing it already had.
+  function homeRoom(owner,share){
+    const plan=yard?.morning?.plan,home=plan?.homes.find(h=>h.owner===owner);
+    if(!home)return 0;
+    const [x,z]=home.pos,y=at(x,z),post=plan.posts?.[owner];
+    const house=owner==='pip'&&plan.pipShelter?.name==='Pip cottage',wide=house?2.5:1.65,top=house?3.7:2.6;
+    const tall=Math.tan(cam.fov*Math.PI/360),across=tall*cam.aspect;
+    let back=0;
+    const fit=(u,h,v)=>{
+      frameCorner.set(u,y+h,v).applyMatrix4(cam.matrixWorldInverse);
+      back=Math.max(back,Math.abs(frameCorner.x)/(across*share)+frameCorner.z,Math.abs(frameCorner.y)/(tall*.97)+frameCorner.z);
+    };
+    cam.updateMatrixWorld();
+    for(const s of [-1,1]){fit(x+s*wide,1.8,z+1.55);fit(x+s*wide*.8,top,z);}
+    if(post){fit(post[0]-.3,1,post[1]);fit(post[0]+.45,1.4,post[1]);fit(post[0]-.3,0,post[1]);}
+    cam.translateZ(back);
+    return back;
+  }
   function tick(dt) {
     if(hasMenu && ED.on){
       // The room is a separate scene at the origin, outside the curved island.
@@ -47227,7 +47737,8 @@ function terrainLab(asset) {
       sleepEye.y=Math.max(sleepEye.y,at(sleepEye.x,sleepEye.z)+1.1);
       sleepAim.set(x,y+1.25+.75*out,z-1);
       cam.position.copy(sleepEye);cam.lookAt(sleepAim);
-      scene.fog.near=20;scene.fog.far=46;
+      const room=homeRoom(yard.visit.owner,.94-.08*out);
+      scene.fog.near=20+room;scene.fog.far=46+room;
     }else if(yard?.visit){
       const {x,z,phase,coast}=yard.visit;
       const y=coast?1.05:at(x,z),d=aspect<1?10:8;
@@ -47235,6 +47746,8 @@ function terrainLab(asset) {
       const old=cam.position.clone(),orientation=cam.quaternion.clone();
       cam.position.set(x+1.15,y+2.55,z+d);
       cam.lookAt(x,y+1.5,z-1);
+      const room=homeRoom(yard.visit.owner,.9)*mix;
+      scene.fog.near+=room;scene.fog.far+=room;
       cam.position.lerp(old,1-mix);cam.quaternion.slerp(orientation,1-mix);
     }
     if(!asleep&&!wide&&!vista&&!placing)yard?.conversationView?.(dt,aspect);
@@ -47302,7 +47815,7 @@ function terrainLab(asset) {
     }
     requestAnimationFrame(frameLab);
   }
-  if(window.__farmTest) window.__farmTest.terrain={yard,clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
+  if(window.__farmTest) window.__farmTest.terrain={yard,obstacles,clearing,grove,tide,district,houseTest,tick,tapWalk,get scene(){return scene;},get meadow(){return meadow;},compareUI,play,home,skyBtn,timeBtn,seasonBtn,grassBtn,patch,atmosphere,view,nearBtn,goal,focus,leap,held,crossing,shadows,guide,falls,turn,footbridge,inland,floatBtn,sight};
   last=performance.now(); let nextFrame=last+1000/fpsCap; requestAnimationFrame(frameLab);
 }
 if (window.__farmTest) window.__farmTest = { go: (x, z) => target.set(x, 0, z), pip: () => [pip.position.x, pip.position.z], st: () => state, carry: () => carry.items.map((m) => m.userData.type).join(','), isle: () => isleTest() };

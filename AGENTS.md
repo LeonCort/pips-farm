@@ -94,6 +94,7 @@ node tests/wardrobe.js rail               # inspect 105 fitted pieces (add icons
 node tests/morning-menu.js                 # First Morning edit from pause and return through the picker
 node tests/morning-ui.js                   # First Morning touch and keyboard after a local build, PIPS_BROWSER=chrome for installed Chrome
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
+node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
 node tests/story-system.js                 # objective progress, event counting and resident replies
 PIPS_MORNING_FIXTURE=build/morning.json node tests/island-coverage.js ultra brook full mill opening landing days

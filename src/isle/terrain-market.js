@@ -1372,7 +1372,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     let before=0;
     for(let j=0;j<i;j++)before+=nightBeats[order[j]];
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
-      x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
+      x:home?home[0]:visit.x,z:home?home[1]:visit.z-2,dawned:!!visit.dawned,still:reduced};
   }
   return {canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},

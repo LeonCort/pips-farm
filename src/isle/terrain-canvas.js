@@ -596,9 +596,38 @@ function campFurnishing(craft,key,owner='pip'){
   });
 }
 
-function hmPlacePost(plan,owner,craft,place,x,z){
-  if(owner!=='pip')return place(campPost(craft),[x-1.19,z+1.57]);
+function hmPlacePost(plan,home,craft,place,m,blocks){
+  const {owner,pos}=home,own=hmPlot(owner,pos),z=own.z+2.1;
+  // Read the island each time. Homes, walls and trees come and go.
+  const dry=(u,v)=>!m.wall(u,v)&&plan.bank(u,v)>.75&&plan.edge(u,v)<-1.5;
+  const free=(u,v,pad)=>plan.homes.every(h=>h===home||!hmPlot(h.owner,h.pos).contains(u,v,pad));
+  const room=(u,v)=>Math.min(...blocks.map(([x,w,r])=>Math.hypot(u-x,v-w)-r));
+  // At the edge of the front row. An older home may stand close to a friend
+  // or the river. Then the box moves in toward the door, or to the other side.
+  const at=side=>{
+    const spots=[side,-side].flatMap(s=>[.5,1,1.4,1.6].map(inset=>[own.x+s*(own.w-inset),z]));
+    const open=spots.filter(o=>dry(...o)&&room(...o)>.25);
+    return open.find(o=>free(...o,.2))||open.find(o=>free(...o,0))||open[0]||spots[3];
+  };
+  // Seen from the usual way in, straight in front of the door.
+  const hidden=([u,v])=>m.trees.some(t=>{
+    const eye=own.z+14.3,near=(eye-t.z)/(eye-v);
+    return t.z>v&&near>0&&Math.abs(t.x-own.x-(u-own.x)*near)<t.radius+.25;
+  });
+  const open=(u,v)=>free(u,v,.15)&&dry(u,v)&&room(u,v)>-.2;
+  // Stepping stones and hedges belong to the home itself, in the same draw.
+  const garden=()=>craft((add,oval)=>hmEntrance(add,oval,own,open)),shelter=plan.shelters[owner],yard=garden();
+  yard.scale.divide(shelter.scale);shelter.add(yard);
+  m.buildings.refresh(shelter);hmFuse(shelter);
+  plan.posts??={};
+  if(owner!=='pip'){
+    // Remember the side, so a tree felled later never moves the box.
+    const pos=home.mail?at(home.mail):[-1,1].map(at).find(o=>!hidden(o))||at(-1);
+    home.mail=pos[0]<own.x?-1:1;
+    return place(campPost(craft),plan.posts[owner]=pos);
+  }
   let current,previous;
+  plan.garden=garden;
   // Share the physical mailbox and the letter interaction target. Reuse
   // place() so each new location reads the terrain beneath its own post.
   plan.refreshPost=h=>{
@@ -607,7 +636,7 @@ function hmPlacePost(plan,owner,craft,place,x,z){
     if(id===previous)return;
     previous=id;
     if(current){current.parent?.remove(current);current.traverse(o=>o.geometry?.dispose());}
-    plan.pipPost=[x+(side?1.19:-1.19),z+1.57];
+    plan.pipPost=plan.posts.pip=at(side?1:-1);
     current=place(campPost(craft,style),plan.pipPost);
   };
   plan.refreshPost({level:0});
