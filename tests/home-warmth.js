@@ -47,6 +47,17 @@ async function run(b,quality){
   assert.equal(await market(m=>m.furniture.get('hearth#1').mesh.getObjectByName('fire').visible),false);
   await touch('reading#4',.25);assert.equal(await off('reading#4'),true,'a tap on the lamp on the mantel');assert.equal(await off('hearth#1'),true);
   await touch('ember#2',.5);assert.equal(await off('ember#2'),true,'a tap on the bowl');
+  // The wheel is mostly air. A finger anywhere inside it still means the lamp.
+  const wheel=[[0,0]];for(let i=0;i<6;i++)wheel.push([.42,i*Math.PI/3+.2],[.74,i*Math.PI/3+.5]);
+  const missed=[];
+  for(const [r,a] of wheel){
+    const was=await off('chandelier#3'),at=await market((m,[x,z])=>{const v=m.furniture.get('chandelier#3').mesh.position.clone();v.x+=x;v.y+=.17;v.z+=z;v.project(m.homeCamera);return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2];},[r*Math.sin(a),r*Math.cos(a)]);
+    await p.touchscreen.tap(...at);await p.waitForTimeout(120);if(await off('chandelier#3')===was)missed.push([r,+a.toFixed(1)]);
+  }
+  assert.deepEqual(missed,[],'taps in the wheel that miss');
+  // Beside the mantel the button means the piece standing there, in the middle the fire.
+  const offered=async x=>{await p.evaluate(()=>__farmTest.isle().run('pip.position.x=3.6;pip.position.z=.3;1'));await p.waitForTimeout(400);await p.evaluate(x=>__farmTest.isle().run('pip.position.x='+x+';pip.position.z=-2.35;1'),x);await p.waitForTimeout(400);return p.locator('.hmUse').getAttribute('aria-label');};
+  assert.match(await offered(-1.5),/reading#4|lampa/i,'by the lamp on the mantel');assert.match(await offered(-2.2),/hearth#1|kamin/i,'before the fire');
   // Every mix of switches. The number of lights and of shaders never changes.
   const programs=(await look()).programs;
   for(const key of ['hearth#1','ember#2','hearth#1','chandelier#3','pendant#6','reading#4','ember#2','chandelier#3','pendant#6','reading#4']){
@@ -58,7 +69,7 @@ async function run(b,quality){
     await market(m=>{for(const o of m.furniture.values())if(['hearth#1','ember#2','chandelier#3','pendant#6','reading#4'].includes(o.key)&&!o.off)m.use(o);});
     now=await look();const [bright,x,,z]=now.lights[0];assert(Math.abs(x+3.85)<.01&&Math.abs(z-2.88)<.01,'only the floor lamp is left');
     await flip('hearth#1');now=await look();
-    assert(now.lights[0][0]>bright+.2&&now.lights[0][1]>x+.3&&now.lights[0][1]<-2.2&&now.lights[0][3]<z-1,'the light does not lean toward the fire: '+now.lights);
+    assert(now.lights[0][0]>bright+.1&&now.lights[0][1]>x+.1&&now.lights[0][1]<-3&&now.lights[0][3]<z-.3,'the light does not lean a little toward the fire: '+now.lights);
     await flip('chandelier#3');
   }
   // The flames move.

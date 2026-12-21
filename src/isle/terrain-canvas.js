@@ -547,7 +547,7 @@ function campCanvas(craft,key,house,wing=false){
     if(handoff)handoff();
     camera.updateProjectionMatrix();
     if(house){
-      daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=house.dim?.095:.44;
+      daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=!house.dim?.44:scene.userData.lamplight?.27:.095;
       ambient.color.set(house.dim?0xd4e1ff:wing==='cellar'?0xf3e4dc:0xffe6c6);
       if(wing==='cellar'&&!house.dim)ambient.intensity=.72;
     }

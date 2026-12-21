@@ -1152,6 +1152,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         // out from a side wall, would also catch what stands next to it. A wide
         // lamp in the ceiling would catch the floor behind it.
         if(!o.wall&&(small||!o.ceiling)&&ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
+        // A wide lamp is mostly air. Its wheel counts as whole.
+        if(o.ceiling&&!small){
+          hitBox.min.set(o.x-a*.88,h+.12,o.z-b*.88);hitBox.max.set(o.x+a*.88,h+.22,o.z+b*.88);
+          if(ray.ray.intersectBox(hitBox,spot3)&&Math.hypot(spot3.x-o.x,spot3.z-o.z)<a*.92)far=spot3.distanceTo(ray.ray.origin);
+        }
         if(!small){
           const hit=struck(o);
           if(hit&&hit.distance<far){far=hit.distance;spot3.copy(hit.point);}
@@ -1184,7 +1189,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         if(o.wall){hung.x=o.mesh.position.x;hung.z=o.mesh.position.z;hung.a=o.turn%2?.1:o.a;hung.b=o.turn%2?o.a:.1;}
         const gap=Math.max(Math.abs(pos.x-p.x)-p.a,Math.abs(pos.z-p.z)-p.b,0);
         if(gap>(o.ceiling?.1:o.wall?1.05:.55))continue;
-        const n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-p.x,pos.z-p.z)-(o===beside.o?.08:0);
+        // What stands on something is reached from its edge, but is itself the nearest.
+        const at=o.wall?hung:o,n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-at.x,pos.z-at.z)-(o===beside.o?.08:0);
         if(n<score){score=n;best=o;}
       }
     }

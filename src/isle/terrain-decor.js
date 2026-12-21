@@ -116,6 +116,10 @@ function hmUnder(o,room){
 // hangs from the ceiling or sits round the corner cannot share the spot.
 function hmClash(o,v,room){
   const kind=p=>hmKinds[hmKind(p.key||'')]||{};
+  if(o.ceiling!==v.ceiling){
+    const [lamp,floor]=o.ceiling?[o,v]:[v,o];
+    if(kind(lamp).low<(floor.high||kind(floor).high)&&hmOverlap(o,v))return true;
+  }
   if(!kind(o).swing)[o,v]=[v,o];
   if(!kind(o).swing||!(v.ceiling||(v.high||kind(v).high)>1.6||v.wall&&v.turn!==o.turn))return false;
   return hmOverlap(hmUnder(o,room),v.wall?hmUnder(v,room):v);
@@ -164,47 +168,82 @@ function hmFire(craft,x,y,z,size){
   }
   return fire;
 }
+// Where the light of a piece falls, never outside the walls.
+function hmGlowAt(o,s,room){
+  const at=hmTurned(o,0,s.out||0),x=room.w-.3,z=room.d-.3;
+  at.x=Math.max(-x,Math.min(x,at.x));at.z=Math.max(-z,Math.min(z,at.z));
+  return at;
+}
+function hmBurn(o,t){
+  const fire=!o.off&&o.mesh.getObjectByName('fire');
+  if(!fire)return;
+  for(let i=0;i<fire.children.length;i++){
+    const n=t*(6.3+i*2.1)+o.x*3+i*2;
+    fire.children[i].scale.set(1+.05*Math.sin(n*.7),1+.09*Math.sin(n)+.05*Math.sin(n*1.7),1+.05*Math.cos(n*.8));
+  }
+}
+function hmHands(mesh,f){
+  const a=(f+.25)*Math.PI*4;
+  mesh.getObjectByName('hour').rotation.z=-a;
+  mesh.getObjectByName('minute').rotation.z=-a*12;
+}
+// Work out where the room light hangs, its colour, reach and strength.
+function hmRoomLight(room,glow){
+  const light=room.decorLight,tone=new T.Color(),all=[];
+  let most=0,sum=0,share=0,fire=0,reach=0,spread=0;
+  glow.most=glow.fire=0;
+  if(!glow.lit)return;
+  light.position.set(0,0,0);light.color.setRGB(0,0,0);
+  for(const {o} of glow.list){
+    const s=hmShines(o),at=hmGlowAt(o,s,room),power=glow.dim?s.dim:s.day,w=power**8;
+    const p=new T.Vector3(at.x,o.mesh.position.y+(s.y??(o.ceiling?-.16:.43)),at.z+(s.out?0:.13));
+    all.push([p,w,s.reach]);
+    most=Math.max(most,power);sum+=power;share+=w;
+    if(hmKinds[o.kind].lamp?.fire)fire+=w;
+    light.position.addScaledVector(p,w);light.color.add(tone.setHex(s.tone).multiplyScalar(w));
+  }
+  light.position.multiplyScalar(1/share);light.color.multiplyScalar(1/share);
+  for(const [p,w,far] of all){reach+=w/share*far;spread+=w/share*p.distanceTo(light.position);}
+  light.position.y+=Math.min(.8,.25*spread);light.distance=reach+.5*spread;
+  glow.most=most+Math.min(.3,.12*(sum-most));glow.fire=fire/share;
+}
 function hmTickDecor(room,items,edit,dim,t=0){
   const f=dayFrac();
-  function clock(mesh){
-    const a=(f+.25)*Math.PI*4;
-    mesh.getObjectByName('hour').rotation.z=-a;
-    mesh.getObjectByName('minute').rotation.z=-a*12;
-  }
-  function burn(o){
-    const fire=!o.off&&o.mesh.getObjectByName('fire');
-    if(!fire)return;
-    fire.children.forEach((layer,i)=>{
-      const n=t*(6.3+i*2.1)+o.x*3+i*2;
-      layer.scale.set(1+.05*Math.sin(n*.7),1+.09*Math.sin(n)+.05*Math.sin(n*1.7),1+.05*Math.cos(n*.8));
-    });
-  }
-  if(edit&&hmKinds[edit.kind].hands)clock(edit.mesh);
-  if(edit){hmLampState(edit);burn(edit);}
-  let changed=!!room.poolsDirty,most=0,sum=0,share=0,fire=0;
-  const mid=hmTickDecor.mid??=new T.Vector3(),tone=hmTickDecor.tone??=new T.Color(),lit=hmTickDecor.lit??=[];
-  lit.length=0;
+  if(edit&&hmKinds[edit.kind].hands)hmHands(edit.mesh,f);
+  if(edit){hmLampState(edit);hmBurn(edit,t);}
+  let changed=!!room.poolsDirty,n=0;
+  // Remember which pieces are lit and where. The room light is worked out again
+  // only when that changes.
+  const glow=room.glow??={list:[],lit:-1,dim,most:0,fire:0};
+  let moved=glow.dim!==dim;
   for(const o of items.values()){
     const k=hmKinds[o.kind];
-    if(k.hands)clock(o.mesh);
+    if(k.hands)hmHands(o.mesh,f);
     if(o.wall)o.mesh.visible=o.key!==edit?.key&&(!edit?.wall||o.turn===edit.turn);
     if(o.ceiling)o.mesh.visible=!edit||!!edit.ceiling&&o.key!==edit.key;
-    if(k.lamp){if(hmLampState(o))changed=true;burn(o);}
-    if(o.mesh.visible&&hmShines(o))lit.push(o);
+    if(k.lamp){if(hmLampState(o))changed=true;hmBurn(o,t);}
+    if(!o.mesh.visible||!hmShines(o))continue;
+    const g=glow.list[n++]??={},y=o.mesh.position.y;
+    if(g.o!==o||g.x!==o.x||g.z!==o.z||g.y!==y||g.turn!==o.turn){g.o=o;g.x=o.x;g.z=o.z;g.y=y;g.turn=o.turn;moved=true;}
   }
+  // Pip's face turns to the open front. A lit room throws some light back there,
+  // from a light that is there already, so on Low too.
+  room.scene.userData.lamplight=n>0;
+  if(glow.lit!==n){glow.lit=glow.list.length=n;moved=true;}
   if(changed&&!edit){
     room.poolsDirty=false;
-    if(room.pools||lit.length){
+    if(room.pools||n){
       const {pool,stamp,cells,tone}=room.pools??=hmPools(room);
       pool.count=0;cells.clear();
       // The pendant has the wider beam, regardless of purchase order.
       for(let layer=0;layer<2;layer++)for(const o of items.values()){
         const shine=hmShines(o);
         if(!shine||o.ceiling===!!layer)continue;
-        const at=hmTurned(o,0,shine.out||0),id=Math.round(at.x*20)+','+Math.round(at.z*20);
+        const at=hmGlowAt(o,shine,room),id=Math.round(at.x*20)+','+Math.round(at.z*20);
         if(cells.has(id))continue;
-        cells.add(id);
         const size=Math.min(shine.pool||(o.ceiling?3.7:2.9),2*(room.w-Math.abs(at.x)),2*(room.d-Math.abs(at.z)));
+        if(size<=0)continue;
+        cells.add(id);
         pool.setColorAt(pool.count,tone.setHex(hmKinds[o.kind].lamp?.fire?0xff8a38:0xffa342));
         pool.setMatrixAt(pool.count++,stamp.makeScale(size,1,size).setPosition(at.x,.046,at.z));
       }
@@ -214,36 +253,15 @@ function hmTickDecor(room,items,edit,dim,t=0){
   if(room.pools){
     const {pool}=room.pools;
     pool.visible=!edit&&!!pool.count;
-    pool.material.opacity=dim?.34:.105;
+    pool.material.opacity=dim?.42:.105;
   }
   // One light for the whole room, however many lamps are owned. It hangs between
-  // those that are lit, closest to the strongest, and reaches further the wider
+  // those that are lit, much closer to the strongest, and a little higher the wider
   // they stand. It is dark, never gone, when all are off: a change in the number
   // of lights rebuilds every material.
   if(gfxLow)return;
-  if(!room.decorLight){room.decorLight=new T.PointLight(0xffcb76,0,4.2);room.scene.add(room.decorLight);}
-  const light=room.decorLight;
-  light.intensity=0;
-  if(!lit.length)return;
-  light.position.set(0,0,0);light.color.setRGB(0,0,0);
-  const place=o=>{
-    const s=hmShines(o),at=hmTurned(o,0,s.out||0);
-    return mid.set(at.x,o.mesh.position.y+(s.y??(o.ceiling?-.16:.43)),at.z+(s.out?0:.13));
-  };
-  for(const o of lit){
-    const s=hmShines(o),power=dim?s.dim:s.day,w=power*power;
-    most=Math.max(most,power);sum+=power;share+=w;
-    if(hmKinds[o.kind].lamp?.fire)fire+=w;
-    light.position.addScaledVector(place(o),w);light.color.add(tone.setHex(s.tone).multiplyScalar(w));
-  }
-  light.position.multiplyScalar(1/share);light.color.multiplyScalar(1/share);
-  let reach=0,spread=0;
-  for(const o of lit){
-    const s=hmShines(o),power=dim?s.dim:s.day,w=power*power/share;
-    reach+=w*s.reach;spread+=w*place(o).distanceTo(light.position);
-  }
-  // Between lamps it hangs higher, or it would burn a spot on a floor with no lamp.
-  light.position.y+=Math.min(1.3,.55*spread);light.distance=reach+spread;
+  if(!room.decorLight){room.decorLight=new T.PointLight(0xffcb76,0,4.2);room.scene.add(room.decorLight);moved=true;}
+  if(moved){glow.dim=dim;hmRoomLight(room,glow);}
   // Firelight flickers as much as it is a part of the whole.
-  light.intensity=(most+Math.min(.9,.4*(sum-most)))*(1+fire/share*(.05*Math.sin(t*6.3)+.03*Math.sin(t*10.7)));
+  room.decorLight.intensity=glow.most*(1+glow.fire*(.05*Math.sin(t*6.3)+.03*Math.sin(t*10.7)));
 }

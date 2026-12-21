@@ -80,5 +80,20 @@ const version=room.pools.pool.instanceMatrix.version;tick();assert.equal(room.po
 lamps.get('reading#1').off=true;tick();assert.equal(room.pools.pool.count,1);
 for(const o of lamps.values())assert.equal(o.mesh.getObjectByName('lit').visible,!o.off);
 ctx.gfxLow=false;tick();assert(room.decorLight.intensity>0);
-lamps.get('reading#2').off=true;tick();assert(!room.pools.pool.visible&&!room.decorLight.intensity);
+assert(room.scene.userData.lamplight);
+lamps.get('reading#2').off=true;tick();assert(!room.scene.userData.lamplight&&!room.pools.pool.visible&&!room.decorLight.intensity);
 console.log('Packed lamp, separate switches, cached pools and Low light budget passed');
+// A fire on the edge, or facing a wall, keeps its glow and its light in the room.
+for(const kind of ['hearth','ember','chandelier','light'])for(const gfxLow of [true,false])for(let turn=0;turn<4;turn++)for(const x of [-9,0,9])for(const z of [-9,0,9]){
+ const mesh=new T.Group();for(const n of ['halo','lit','unlit']){const g=new T.Group();g.name=n;mesh.add(g);}
+ const o=ctx.hmSnap({key:kind,turn,mesh},x,z,6,6),only=new Map([[kind,o]]),say=[kind,turn,x,z].join();
+ ctx.gfxLow=gfxLow;room.poolsDirty=true;if(room.decorLight)room.decorLight.intensity=0;
+ ctx.hmTickDecor(room,only,null,false);
+ const {pool}=room.pools,m=pool.instanceMatrix.array;
+ for(let i=0;i<pool.count;i++){
+  const size=m[i*16];assert(size>0,say+' pool '+size);
+  assert(Math.abs(m[i*16+12])+size/2<room.w+.01&&Math.abs(m[i*16+14])+size/2<room.d+.01,say+' pool outside');
+ }
+ if(!gfxLow){const p=room.decorLight.position;assert(room.decorLight.intensity>0&&Math.abs(p.x)<room.w&&Math.abs(p.z)<room.d,say+' light outside '+[p.x,p.z]);}
+}
+console.log('Fires keep their glow inside the room, on every edge and turn');

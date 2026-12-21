@@ -7,9 +7,10 @@ const hmKit=['mat','table','mug','mug2'];
 // seats are where Pip sits, tall is how high a tap or the button should reach.
 // face turns the seat by quarters, for a stool that looks along the piece.
 // row fixes the height of a wall piece, swing turns it out from a side wall, and
-// high is how far up a floor piece reaches, when that is above Pip's head.
+// high is how far up a floor piece reaches, with what may stand on it, when that
+// is above Pip's head. low is how far down a ceiling piece hangs, if it is low.
 // lamp is the light of a lamp: which part of the model glows, in which colour,
-// and the height and size of its halo. fire adds flames to it: where, and how big.
+// and the height, size and distance forward of its halo. fire adds flames to it: where, and how big.
 // shine is what a piece gives the room: strength by day and with the lights
 // dimmed, reach, height above the piece, how far out in front, colour and the
 // size of the pool on the floor. A lamp without it shines like hmShine. hands are the hands of a clock: name,
@@ -36,11 +37,11 @@ const hmKinds={
   table:{top:.58,feet:[.315,.315,.38,.38]},
   mug:{small:true},
   light:{instead:'lantern',shine:{day:1.43,dim:1.43,reach:5.25,y:1.43,tone:0xffce81,pool:2.9}},
-  ember:{w:3,d:3,use:'lamp',tall:.8,lamp:{part:'ore',glow:0xff5a1c,halo:[.72,1.75],fire:[0,.47,0,.82]},shine:{day:.95,dim:1.6,reach:5,y:.95,tone:0xffa552,pool:3.9}},
-  hearth:{w:4,d:2,use:'lamp',tall:1.3,top:1.18,slots:[[-.7,-.08],[.7,-.08]],lamp:{part:'ore',glow:0xff5a1c,halo:[.5,1.6],fire:[0,.24,.12,.86]},shine:{day:1.1,dim:1.8,reach:5.5,y:.7,out:.95,tone:0xffa552,pool:4.3}},
+  ember:{w:3,d:3,use:'lamp',tall:.8,lamp:{part:'ore',glow:0xff5a1c,halo:[.72,1.75,0],fire:[0,.47,0,.82]},shine:{day:.95,dim:1.4,reach:5,y:.95,tone:0xffa552,pool:3.9}},
+  hearth:{w:4,d:2,use:'lamp',tall:1.3,high:2.05,top:1.18,slots:[[-.7,-.08],[.7,-.08]],lamp:{part:'ore',glow:0xff5a1c,halo:[.5,1.6],fire:[0,.24,.12,.86]},shine:{day:1.1,dim:1.5,reach:5.5,y:.7,out:.95,tone:0xffa552,pool:4.3}},
   reading:{small:true,use:'lamp',lamp:{part:'cloth',glow:0xffa238,halo:[.47,1.18]}},
-  pendant:{ceiling:true,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[-.12,1.39]}},
-  chandelier:{ceiling:true,w:4,d:4,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[.36,2.5]},shine:{day:1,dim:1.75,reach:7.5,y:-.3,tone:0xffd48a,pool:5.2}},
+  pendant:{ceiling:true,low:1.95,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[-.12,1.39]}},
+  chandelier:{ceiling:true,w:4,d:4,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[.36,2.5]},shine:{day:1,dim:1.45,reach:7.5,y:-.3,tone:0xffd48a,pool:5.2}},
   tide:{wall:true,hands:[['hour',.18,.047,.142],['minute',.26,.029,.153]]}
 };
 // Where the pieces of a first home are offered, before the child moves them.
@@ -51,8 +52,9 @@ const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
 function hmInstead(list,what){for(const o of list)if(hmKinds[o.key]?.instead===what)return o;}
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
+const hmQuarters=[[1,0],[0,1],[-1,0],[0,-1]];
 function hmTurned(o,x,z){
-  const [c,s]=[[1,0],[0,1],[-1,0],[0,-1]][o.turn];
+  const [c,s]=hmQuarters[o.turn];
   return {x:o.x+x*c+z*s,z:o.z-x*s+z*c};
 }
 const hmCentre=[[0,0]];
@@ -247,12 +249,12 @@ function hmBuild(craft,key){
   }
   if(lamp){
     // Share both shade materials across copies. Switch visibility per instance.
-    const shade=build(true),bright=shade.clone(),[y,size]=lamp.halo;
+    const shade=build(true),bright=shade.clone(),[y,size,z=.19]=lamp.halo;
     shade.name='unlit';bright.name='lit';
     const warm=islandTint(lamp.part,{vertexColors:true,emissive:lamp.glow});
     bright.traverse(o=>{if(o.isMesh)o.material=warm;});
     const glow=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xffb450,opacity:.26,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
+    glow.name='halo';glow.position.set(0,y,z);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
     if(lamp.fire)mesh.add(hmFire(craft,...lamp.fire));
   }
