@@ -257,6 +257,23 @@ outdoors, and a wall with a room behind it has no window. Floors under furniture
 The diff decides: only the four tables is lane 1, an entry in `hmActs` is lane 2, and any changed line
 in shared code is lane 3. If the contract test needs an edit for a piece to pass, the piece is in lane 3.
 
+## Choosing model and effort
+
+| Work | Model and effort |
+|---|---|
+| A small fix in code the working thread already has open | Same thread, Opus 5.6 low |
+| Separate simple work: text, colours, prices, captures, galleries, furniture data, running tests and summing them up | Sonnet 5.6 low |
+| A larger separate job with known behaviour | Sonnet 5.6 medium |
+| Blender models, architecture, new abilities, shared code, anything that touches saves | Opus 5.6 medium from the start, never low |
+| Reviews | Gemini Neon medium, high for shared code and saves |
+| Disputes, or a problem nobody else has solved | Astra (OpenAI). Credits are scarce |
+
+- When an attempt fails, raise the effort one step. If the second attempt fails too, switch model and pass on
+  what was tried. Use high only after medium has failed.
+- The checks follow the lane, never the model.
+- Collect small requests into one round and one review. Run focused tests while working and the full suite once.
+- Log each task: model, effort, attempts, elapsed time, and bugs found later.
+
 ## Double Pass and Triple Pass
 
 For substantial visual changes or when Leon requests a pass, follow the [review workflow](docs/DOUBLE-PASS.md).
