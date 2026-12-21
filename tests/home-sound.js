@@ -38,7 +38,7 @@ async function run(b,view,part){
     while(performance.now()<end){await new Promise(r=>setTimeout(r,60));a.getFloatTimeDomainData(d);for(const x of d)peak=Math.max(peak,Math.abs(x));}
     return peak;
   },ms);
-  const silent=async (label,wait=260)=>{assert.equal(await now(),null,label);await p.waitForTimeout(wait);assert((await listen(260))<1e-4,label+' can still be heard');};
+  const silent=async (label,wait=260)=>{/* The circle covers the change of room first. */await p.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit?.leaving);assert.equal(await now(),null,label);await p.waitForTimeout(wait);assert((await listen(260))<1e-4,label+' can still be heard');};
   const spot=key=>market((m,key)=>{
     const o=m.furniture.get(key),mesh=o.mesh.getObjectByName('swing')||o.mesh,v=m.homeCamera.position.clone();
     v.set(0,mesh===o.mesh?.25:0,0);mesh.localToWorld(v);v.project(m.homeCamera);return [(v.x+1)*innerWidth/2,(1-v.y)*innerHeight/2];

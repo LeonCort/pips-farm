@@ -76,7 +76,7 @@ function campFibres(material,kind,face,label,slot){
     // muzzle the nap is shorter. The blink and speech frames share this mask.
     const mask=face?`
       vec2 portrait=abs(vec2((vPileUV.x-.25)*${face==='Mayor'?'4.235':'3.456'},vPileUV.y*${face==='Duck'?'.56':face==='Mayor'?'1.34':'1.12'}));
-      float eye=length((portrait-vec2(.145,${face==='Mayor'?'.314':face==='Rabbit'?'.273':'.257'}))/vec2(.076,.077));
+      float eye=length((portrait-vec2(.145,${face==='Mayor'?'.314':face==='Rabbit'?'.283':'.257'}))/vec2(.08,.083));
       pileMask*=smoothstep(.94,1.24,eye);
       ${face==='Duck'?'':`pileMask*=mix(.04,1.,smoothstep(.8,1.3,length((portrait-vec2(0.,${face==='Mayor'?'.44':'.36'}))/vec2(.109,.079))));`}`:'';
     if(face)sh.vertexShader='varying vec2 vPileUV;\n'+islandPatch(sh.vertexShader,'#include <uv_vertex>','#include <uv_vertex>\n vPileUV=uv;');

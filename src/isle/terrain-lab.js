@@ -380,7 +380,9 @@ function terrainOcean(mesh,meadow){
     if(clear) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       // Draw the opaque sand, shells and legs first. Foam stays white.
       float shelfFade=smoothstep(${(tide.shallows-.65).toFixed(2)},${(tide.shallows+.22).toFixed(2)},d);
-      float lace=1.-smoothstep(.0,.105,abs(w1*.62+w2));
+      // A net of sunlight on the sand, stretched by the slow waves.
+      float netA=sin(p.x*3.1+1.25*sin(p.y*2.3+uSeaT*.42)+uSeaT*.21),netB=sin(p.y*3.6-1.2*sin(p.x*2.7-uSeaT*.36));
+      float lace=(1.-smoothstep(.05,.05+.13+fwidth(netA)*.5,abs(netA*netB)))*(.45+.55*smoothstep(-.6,.7,w1));
       vec3 tidalTint=mix(vec3(.39,.92,.79),vec3(.06,.73,.77),smoothstep(.2,3.9,d));
       diffuseColor.rgb=mix(tidalTint+lace*vec3(.23,.24,.18),diffuseColor.rgb,shelfFade);
       diffuseColor.a=mix(.28+.27*smoothstep(.15,4.,d)+.08*lace,1.,shelfFade);
@@ -396,11 +398,22 @@ function terrainOcean(mesh,meadow){
       /* ripples:`);
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
-      float oceanBand=smoothstep(shelfEnd-.22,shelfEnd+.22,d);
+      float shelfRim=shelfEnd+.10*w1+.07*w2;
+      float oceanBand=smoothstep(shelfRim-.26,shelfRim+.26,d);
       float whitewater=surfEnd+.17*w1+.11*w2;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.49,.59),oceanBand*(1.-smoothstep(surfEnd-.7,surfEnd,d))*.68);
-      diffuseColor.rgb+=vec3(.72,.85,.82)*(1.-smoothstep(.06,.32,abs(d-whitewater)))*(.71+.23*w2);
-      diffuseColor.rgb*=1.-.33*smoothstep(surfEnd,surfEnd+.64,d);
+      // A thin bright lip where the shelf drops, seen through the water.
+      diffuseColor.rgb+=vec3(.03,.10,.09)*(1.-smoothstep(.0,.30,abs(d-shelfRim)));
+      diffuseColor.rgb*=1.-.33*smoothstep(whitewater-.1,whitewater+.5,d);
+      // The breaker: a crisp front towards the beach and torn lace behind it.
+      // The front never breaks, since it also marks how far out Pip can wade.
+      float surf=d-whitewater,tear=sin(p.x*4.6+1.3*sin(p.y*3.1+uSeaT*.5))*sin(p.y*5.2-1.2*sin(p.x*3.7-uSeaT*.4));
+      float soften=fwidth(surf)+.02;
+      float front=smoothstep(-.20-soften,-.20+soften,surf)*(1.-smoothstep(-.03-soften,-.03+soften,surf-.05*w2));
+      float lacework=smoothstep(-.20,-.12,surf)*(1.-smoothstep(.15,.75,surf+.12*w1))*(1.-smoothstep(${(SEA.far-.5).toFixed(2)},${(SEA.far-.1).toFixed(2)},d));
+      lacework*=.82+.18*w1;
+      lacework*=1.-smoothstep(.06,.24+2.*soften,abs(tear)-.42*(1.-smoothstep(.0,.6,surf)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.98,.97),clamp(front*.94+lacework*.62,0.,.95));
       /* ripples:`);
     sh.fragmentShader=islandPatch(sh.fragmentShader,'* uSeaFoam *','* uSeaFoam * sht.g *');
   };
@@ -534,7 +547,7 @@ function terrainScene(meadow) {
     const tint=new T.Color();
     for(let i=0;i<p.count;i++){
       const d=t.band(p.getX(i),p.getZ(i));
-      tint.set(d<t.shallows?'#7ce4d0':Math.abs(d-t.breakers)<.62?'#d1fff6':d<t.breakers?'#279eae':'#245078');
+      tint.set(d<.7?'#b9efd8':d<t.shallows?'#7ce4d0':Math.abs(d-t.breakers)<.62?'#8fdfe0':d<t.breakers?'#279eae':'#245078');
       tint.toArray(colors,3*i);
     }
     sea.geometry.setAttribute('color',new T.BufferAttribute(colors,3));
@@ -849,14 +862,20 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
     const paint=ISL.paintSeason(s),winter=s==='winter';
     paintCrowns(paint,crowns);
     const fl=FALL[s];fallMat.color.set(fl.c);fallMat.size=fl.size;
-    tint.set(GRASS[paint]);
+    // Autumn turf is ochre, to go with the amber crowns; what shows under snow is frosted.
+    tint.set(paint==='autumn'&&turfRim?'#c9a94e':winter&&turfRim?'#b9bcae':GRASS[paint]);
     col.array.set(original);
     if(paint!=='spring') for(let i=0;i<layer.length;i++){
       if(layer[i]!==0) continue;
-      const blend=.48;
+      const blend=winter&&turfRim?.8:.48;
       col.setXYZ(i,col.getX(i)*(1-blend)+tint.r*blend,col.getY(i)*(1-blend)+tint.g*blend,col.getZ(i)*(1-blend)+tint.b*blend);
     }
-    col.needsUpdate=true;
+    if(winter&&turfRim){
+      const cold=new T.Color('#8795ab');
+      for(let i=0;i<layer.length;i++)if(layer[i]===3||layer[i]===1&&study?.ridge&&f.values[i]>.6)
+        col.setXYZ(i,col.getX(i)*.25+cold.r*.75,col.getY(i)*.25+cold.g*.75,col.getZ(i)*.25+cold.b*.75);
+    }
+    col.needsUpdate=true;meadow.rim?.();
     if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
     grass.visible=!winter;
     meadow.world?.yard?.study?.plantSeason?.(s);
@@ -2128,7 +2147,10 @@ function terrainLab(asset) {
       dir.set(at(v.x-.12,v.z)-at(v.x+.12,v.z),.24,at(v.x,v.z-.12)-at(v.x,v.z+.12)).normalize();
       m.quaternion.setFromUnitVectors(T.Object3D.DefaultUp,dir);
     }
-    focus.lerp(p,1-Math.exp(-dt*10));
+    // While Pip goes through a door the camera waits on the doorstep, or the
+    // roof would lift it into the sky.
+    const stand=yard?.doorstep||p;
+    focus.lerp(stand,1-Math.exp(-dt*10));
     if(wide) lift=0;
     const k=aspect<1?1.26:1;
     const scenic=deckMap && !wide && lens!=='standard';
@@ -2205,7 +2227,7 @@ function terrainLab(asset) {
         // Look over its bank without tilting inland views or river crossings.
         const shoreLift=world && p.z<world.lo+9 ? .29*world.shore(p.x,p.z) : 0;
         baseEye.set(focus.x,focus.y+radius*Math.sin(pitch),focus.z+radius*Math.cos(pitch));
-        const roofs=buildings?buildings.lift(p,baseEye,pitch):0;
+        const roofs=buildings?buildings.lift(stand,baseEye,pitch):0;
         const need=Math.max(.39*cave,.18*hollow,shoreLift,roofs,yard?.fishingLift||0);
         lift=Math.max(shoreLift,lift+(need-lift)*(1-Math.exp(-dt*9)));
       } else {
@@ -2265,7 +2287,7 @@ function terrainLab(asset) {
     if(sight) sight.update(p,sx(),sz(),!wide,dt);
     if(buildings){
       const enabled=!(placing||wide||vista);
-      buildings.reveal.update(p,0,1,enabled,dt,enabled&&buildings.lift(p,cam.position,0,.2)>0);
+      buildings.reveal.update(stand,0,1,enabled,dt,enabled&&buildings.lift(stand,cam.position,0,.2)>0);
     }
     if(meter){
       const label='Lift '+(lift*180/Math.PI).toFixed(1)+'° · Cutout '+Math.round(sight.mix.value*100)+'%';

@@ -677,6 +677,7 @@ function campHall(craft){
     oval(0,2.29,1.55,.24,.24,.06,'#ffbf49','brass');
     b(0,.014,morningFestival()?1.17:1.4,1.33,.03,morningFestival()?.8:1.22,'#bb5d40','cloth');
   }));
+  g.add(hmHallFlaps(craft));
   return g;
 }
 

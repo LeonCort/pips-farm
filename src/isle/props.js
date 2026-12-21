@@ -162,7 +162,7 @@ function propRuin(L, g, idx) {
 
 /* ----- the first two tents: cloth panels that sag between the poles (one sewn strip per stripe), crossed poles at each
    end with the ridge pole lying in them, rolled-back door flaps with ties, a door mat, a patch on the small one. ----- */
-function propTent(t, r, sy, len, big, cA = '#ee7a5a', cB = '#f6cf62') {
+function propTent(t, r, sy, len, big, cA = '#ee7a5a', cB = '#f6cf62', live = false) {
   const L = [], wood = campCraft ? [] : L, hw = r * 0.866, top = r * sy * 1.5, zf = len / 2, nb = big ? 6 : 4, nl = Math.hypot(top, hw), nx = top / nl, ny = hw / nl;
   const sideP = (s, z, b, off) => { const w = Math.sin(Math.PI * (z + zf) / len), sag = (-.105*w + .022*Math.cos(nb*6.283*(z+zf)/len))*Math.sin(Math.PI*b) + (off || 0), fl = b < 0.12 ? 0.05 * (1 - b / 0.12) * (0.3 + 0.7 * w) : 0; return [s * (hw * (1 - b) + nx * sag + fl), top * b + ny * sag, z]; };
   [-1, 1].forEach((s) => { for (let k = 0; k < nb; k++) { const z0 = -zf + k * len / nb, c = tone(k % 2 ? cB : cA, 1320 + k, 0.25);
@@ -194,14 +194,20 @@ function propTent(t, r, sy, len, big, cA = '#ee7a5a', cB = '#f6cf62') {
   }
   /* the back, the dark doorway, the ridge pole and its lashings, the mat */
   prGrid(L, (a, b) => [(-hw + 2 * hw * a) * (1 - b), top * b, -zf], 4, 4, [0, 0, -1], (cx, cy) => tone(Math.floor((cx + hw) / (hw / 2)) % 2 ? cB : cA, 7, 0.2).multiplyScalar(0.8 + 0.2 * cy / top), 1360);
-  prGrid(L, (a, b) => [(-hw + 2 * hw * a) * 0.5 * (1 - b), top * 0.78 * b, zf - 0.03], 2, 2, [0, 0, 1], prCol('#33241b'), 1361);
+  if(live) {
+    // Flaps that open need a room to open into: two canvas slopes, a warm back wall and a rug.
+    const deep=len*.72, half=hw*.47, high=top*.8;
+    for(const s of [-1,1])prGrid(L,(a,b)=>[s*half*(1-b),high*b,zf-.02-a*deep],3,3,[-s,-.4,0],(x,y,z)=>new T.Color('#7d4a35').lerp(new T.Color('#c98548'),clamp((zf-z)/deep,0,1)),1361);
+    prGrid(L,(a,b)=>[(2*a-1)*half*(1-b),high*b,zf-deep],2,3,[0,0,1],prCol('#d9984f'),1361);
+    prGrid(L,(a,b)=>[(2*a-1)*half,.014,zf-b*deep],2,2,[0,1,0],prCol('#a8583c'),1361);
+  } else prGrid(L, (a, b) => [(-hw + 2 * hw * a) * 0.5 * (1 - b), top * 0.78 * b, zf - 0.03], 2, 2, [0, 0, 1], prCol('#33241b'), 1361);
   let q = new T.CylinderGeometry(0.03, 0.03, len + 0.4, 7); q.rotateX(Math.PI / 2); q.translate(0, top + 0.055, 0); wood.push(fac(q, (cx, cy, cz, i) => tone('#7a5232', i % 2, 0.3), 1362));
   [-1, 1].forEach((e) => prBox(L, 0.1, 0.1, 0.11, 0, top + 0.035, e * (zf + 0.035), '#fff2c2', 1363 + e, { t: 0.15, j: 0.008 }));
   prBox(L, hw * 0.8, 0.022, 0.34, 0, 0.012, zf + 0.2, '#74a857', 1366, { t: 0.2 }); prBox(L, hw * 0.8 + 0.01, 0.024, 0.06, 0, 0.012, zf + 0.2, '#fff2c2', 1367, { t: 0.1 });
   if (!big && !campCraft) { prGrid(L, (a, b) => sideP(1, -0.12 + a * 0.26, 0.42 + b * 0.17, 0.012), 2, 2, [nx, ny, 0], prCol('#7fb4d6'), 1368);
     prGrid(L, (a, b) => sideP(-1, 0.2 + a * 0.2, 0.25 + b * 0.14, 0.012), 2, 2, [-nx, ny, 0], prCol('#fff2c2'), 1369); }
   if(campCraft) {
-    tentTrim(L,wood,sideP,hw,top,zf,nx,ny);
+    tentTrim(L,wood,sideP,hw,top,zf,nx,ny,live);
     islandMerge(wood,'wood',t);
   }
   const canvasMesh=islandMerge(L, 'cloth', t, 1.65);

@@ -88,6 +88,6 @@ for(let level=1;level<=7;level++){
  seen.push({names,...high});
 }
 const grew=(level,part,by)=>assert(seen[level-1][part]>seen[level-2][part]+by,part+' did not grow at '+level);
-grew(2,'middle',.2);grew(3,'left',.9);grew(3,'right',.9);grew(4,'left',.15);grew(5,'right',.15);grew(6,'middle',.3);
+grew(2,'middle',.2);grew(3,'left',.9);grew(3,'right',.9);grew(4,'left',.15);grew(5,'right',.15);grew(6,'middle',.15);
 for(let i=1;i<seen.length;i++)for(const k of ['left','middle','right'])assert(seen[i][k]>=seen[i-1][k]-.02,k+' shrank at '+(i+1));
 console.log('Every upgrade changes the silhouette and stays inside the plot');

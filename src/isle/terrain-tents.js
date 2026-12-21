@@ -79,7 +79,7 @@ function neighbourTent(craft,colour){
     // Arched doorway with contrasting rolled canvas and a small doorstep.
     for(const [w,depth,c] of [[.364,0,round?cloth:cream],[.303,.016,'#482b2c']]){
       const door=new T.Shape();
-      door.moveTo(-w,0);door.lineTo(-w,.344);door.absarc(0,.344,w,Math.PI,0,true);door.lineTo(w,0);door.closePath();
+      door.moveTo(-w,0);door.lineTo(-w,.42);door.absarc(0,.42,w,Math.PI,0,true);door.lineTo(w,0);door.closePath();
       add(new T.ExtrudeGeometry(door,{depth:.028,bevelEnabled:false,curveSegments:10}).translate(0,0,z+depth),c,'cloth');
     }
     add(box(.74,.026,.29).translate(0,.023,z+.101),round?cloth:'#d8513b','cloth');
@@ -93,6 +93,7 @@ function neighbourTent(craft,colour){
       }
     }
   }));
+  g.add(hmArchFlaps(craft,.303,.42,(round?.87:.818)+.046,round?'#f9a78e':cloth,cream));
   furnishTent(g,craft,false);
   return g;
 }

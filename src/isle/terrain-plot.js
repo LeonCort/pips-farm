@@ -35,12 +35,12 @@ function hmNearest(x,z,clear,reach=620){
   }
 }
 // Walls only. Circles include Pip's body and end where the open row begins.
-function hmPlotBlocks({x,z},level){
+function hmPlotBlocks({x,z},level,turned=false){
   if(!level)return [-.89,0,.89].map(dx=>[x+dx,z,1.23]);
   // The house grows sideways: a room behind, then the left wing and the right.
-  const sides=[[-1.5,level>3],[1.5,level>4]].flatMap(([dx,built])=>built?[[dx,-.65,.9],[dx,.55,.9]]:
-    [[Math.sign(dx)*1.73,.95,.62],...(level>2?[[dx,-.7,.95]]:[])]);
-  return [[-.5,-.05,.9],[.5,-.05,.9],[-.5,.75,.9],[.5,.75,.9],...(level>2?[[-.5,-.65,.9],[.5,-.65,.9]]:[]),...sides]
+  const sides=[[-1.6,level>3],[1.6,level>4]].flatMap(([dx,built])=>built?[[dx,-.65,.9],[dx,.55,.9]]:
+    [[Math.sign(dx)*1.85,.95,.62],...(level>2?[[dx,-.7,.95]]:[])]);
+  return [[-.5,-.05,.9],[.5,-.05,.9],[-.5,.75,.9],[.5,.75,.9],...(level>2?[[-.5,-.65,.9],[.5,-.65,.9]]:[]),...sides,...(level>6?[[(turned?-1:1)*1.7,1.05,.64]]:[])]
     .map(([dx,dz,r])=>[x+dx,z+dz,r]);
 }
 // Stepping stones to the door and a clipped hedge in both front corners. All
@@ -61,7 +61,7 @@ function hmFuse(model){
   const sets=new Map(),back=new T.Matrix4();
   model.updateMatrixWorld(true);back.copy(model.matrixWorld).invert();
   model.traverse(o=>{
-    if(!o.isMesh||o.isInstancedMesh||o.geometry.index)return;
+    if(!o.isMesh||o.isInstancedMesh||o.geometry.index||o.geometry.hmPose)return;
     const id=o.material.uuid+Object.keys(o.geometry.attributes);
     if(!sets.has(id))sets.set(id,[]);
     sets.get(id).push(o);
@@ -125,17 +125,17 @@ function hmSettlePlot({plan,m,blocks,craft,place,scene},home,model,{homes=[...pl
   }
   plan.homes.push(home);
   m.buildings.add(model);(plan.shelters??={})[home.owner]=model;
-  let solid=hmPlotBlocks(plot,0),built=0,shape='';
+  let solid=hmPlotBlocks(plot,0),built=0,flip=false,shape='';
   blocks.push(...solid);
   if(home.owner==='pip'){
     plan.pipShelter=model;
     // The cottage replaces the tent's collision and camera profile with its own.
     plan.refreshShelter=house=>{
-      const step=hmBefore&&house.level?7:house.level;
-      if(built!==step){
-        built=step;
+      const step=hmBefore&&house.level?7:house.level,turned=house.side===1;
+      if(built!==step||flip!==turned){
+        built=step;flip=turned;
         for(const b of solid)blocks.splice(blocks.indexOf(b),1);
-        solid=hmPlotBlocks(plot,built);blocks.push(...solid);
+        solid=hmPlotBlocks(plot,built,turned);blocks.push(...solid);
         plan.built=(plan.built||0)+1;
       }
       const now=house.level?plan.cottageVersion:'';

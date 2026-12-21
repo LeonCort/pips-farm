@@ -20,7 +20,7 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({stepOut,wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -1007,9 +1007,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
     if((pins||seaside)&&!edit&&!visit.tour){
-      button(nav,icon(wing==='loft'?'stepsDown':wing==='cellar'?'stepsUp':'door')+(pins?'':word(wing?'Tillbaka':'Ut')),leave,wing?'Till stora rummet':'Gå ut').setAttribute('aria-keyshortcuts','Esc');
+      button(nav,icon(wing==='loft'?'stepsDown':wing==='cellar'?'stepsUp':'door')+(pins?'':word(wing?'Tillbaka':'Ut')),()=>wing&&!dialog&&!edit?pass(''):exit(),wing?'Till stora rummet':'Gå ut').setAttribute('aria-keyshortcuts','Esc');
       if(owner==='pip'&&!visit.seat)for(const d of room.doors||[]){
-        const b=button(nav,icon(d.stairs?d.stairs>0?'up':'down':d.turn===0?'up':d.turn===1?'left':'right'),()=>changeRoom(d.id),d.name);
+        const b=button(nav,icon(d.stairs?d.stairs>0?'up':'down':d.turn===0?'up':d.turn===1?'left':'right'),()=>pass(d.id),d.name);
         b.className='hmPassage';b.portal=d;
       }
     }
@@ -1257,6 +1257,38 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Safari on a phone opens the sound when the finger lifts, not when it lands.
   for(const n of ['touchend','click'])panel.addEventListener(n,()=>player.unlock(),true);
   useButton.onclick=()=>{if(beside.o&&!useButton.hidden)use(beside.o,beside.seat);};
+  // The way out for a player: a circle over the change of scene, then the door.
+  // leave() itself stays immediate, for a dialogue, an edit and a restored save.
+  const spot=()=>visit&&room?hmPipOn(room.camera):null;
+  // Let go of every key and finger, so nothing steers Pip behind the circle.
+  function letGo(going){
+    // A held key repeats, so it must be released before it steers the next room.
+    for(const k of keys)stale.add(k);
+    going.leaving=true;keys.clear();target=going.walk=pointer=press=grab=null;
+  }
+  function exit(){
+    if(visit?.leaving)return true;
+    if(!visit||reduced||visit.phase!=='inside'||dialog||edit||wing){leave();return false;}
+    if(visit.seat){visit.seat.then=null;stand(true);}
+    const going=visit;
+    letGo(going);
+    hmIris.close(spot,()=>{
+      if(visit===going){going.leaving=false;leave();if(!visit)stepOut?.(going.owner);}
+      hmIris.open(()=>hmPipOn(cam));
+    },.46);
+    return true;
+  }
+  // The same circle, a little quicker, between the rooms of the house.
+  function pass(id){
+    if(visit?.leaving)return;
+    if(reduced||!visit||dialog||edit||visit.seat){changeRoom(id);return;}
+    const going=visit;
+    letGo(going);
+    hmIris.close(spot,()=>{
+      if(visit===going){going.leaving=false;changeRoom(id);}
+      hmIris.open(spot,.46);
+    },.42);
+  }
   function leave(){
     if(visit?.seat){visit.seat.then=null;stand(true);}
     if(!visit||visit.phase!=='inside')return;
@@ -1280,7 +1312,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   addEventListener('blur',()=>{keys.clear();stale.clear();digits.clear();fingers.clear();});
   function key(k,down){
     if(!down){keys.delete(k);stale.delete(k);digits.delete(k);return;}
-    if(stale.has(k))return;
+    if(stale.has(k)||visit?.leaving)return;
     if(!visit||visit.phase!=='inside')return;
     if(visit.seat){
       const focus=document.activeElement;
@@ -1290,7 +1322,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       else stand();
       return;
     }
-    if(k==='escape'){if(dialog?.back)dialog.back();else leave();return;}
+    if(k==='escape'){if(dialog?.back)dialog.back();else if(wing&&!dialog&&!edit)pass('');else exit();return;}
     if(dialog?.move){
       const step={a:-1,d:1,w:-2,s:2,arrowleft:-1,arrowright:1,arrowup:-2,arrowdown:2}[k];
       if(step){dialog.move(step);return;}
@@ -1437,7 +1469,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     }
   }
   panel.onpointerdown=e=>{
-    if(pointer!=null||dialog||e.target!==panel||visit?.phase!=='inside')return;
+    if(pointer!=null||dialog||e.target!==panel||visit?.phase!=='inside'||visit.leaving)return;
     panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
   };
   panel.onpointermove=e=>{if(pointer===e.pointerId&&visit?.phase==='inside')point(e);};
@@ -1559,10 +1591,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         if(free(pos.x,z))pos.z=z;
         pip.rotation.y=Math.atan2(dx,dz);moving=true;
         if(room.porch.rise)pos.y=.04+room.porch.rise*clamp((pos.z-room.d-.05)/.82,0,1);
-        if(pos.z>=room.d+room.porch.exit){leave();return true;}
+        if(pos.z>=room.d+room.porch.exit&&!visit.leaving&&!exit())return true;
         if(visit.owner==='pip'&&!visit.tour)for(const d of room.doors||[]){
           if(d.block?overlap(x,z,.23,.23,d.block)&&hmClimbs(d.block,dx,dz,target):hmAtDoor(d,pos.x,pos.z)){
-            changeRoom(d.id);return true;
+            pass(d.id);return true;
           }
         }
       }
@@ -1672,7 +1704,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-2,dawned:!!visit.dawned,still:reduced};
   }
-  return {player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {spot,house,player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }
