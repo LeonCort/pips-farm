@@ -11,7 +11,7 @@ vm.runInContext(['decor','home','rooms','cottage','keepsake'].map(k=>fs.readFile
   hmKinds.shelf={w:4,d:2,top:1.1,slots:[[-.62,-.13],[.62,-.13]]};
   hmKinds.screen={wall:true,w:4,d:2};
   Object.assign(hmCatalog,{cafe:{},shelf:{},screen:{}});
-  this.kinds=hmKinds;this.stages=hmStages;this.hmIsBed=hmIsBed;var islandFavours=[];`,c);
+  this.kinds=hmKinds;this.catalog=hmCatalog;this.stages=hmStages;this.hmIsBed=hmIsBed;var islandFavours=[];`,c);
 let seed=Number(process.argv[2]||7);
 const rnd=()=>{seed=seed*1664525+1013904223>>>0;return seed/4294967296;},pick=a=>a[Math.floor(rnd()*a.length)];
 const base=JSON.parse(fs.readFileSync('build/morning.json'));delete base.story.pin;base.story.offers=[];
@@ -85,7 +85,7 @@ for(let n=0;n<homes;n++){
   const room=makeRoom(level,wing),items=new Map(),position={x:0,z:room.d-.65};
   const e=c.hmEditor(null,items,position),decor=[];
   const own=['bed','plant','stool','light','mat','table','mug','mug2'];
-  for(let i=0;i<26;i++)decor.push(pick(['bed','quilt','quilt','sofa','sofa','monstera','smallMat','velvet','table','reading','plant','mug','mug','pendant','tide','cafe','cafe','shelf','shelf','screen','mat','piano','metronome','tape','tv'])+'#'+(i+1));
+  for(let i=0;i<26;i++)decor.push(pick(['bed','quilt','quilt','sofa','sofa','monstera','smallMat','velvet','table','reading','plant','mug','mug','pendant','tide','cafe','cafe','shelf','shelf','screen','mat','piano','metronome','tape','tv',...Object.keys(c.catalog)])+'#'+(i+1));
   e.restore(wing?[]:[{key:'bed',x:-1.1,z:-1.1,turn:0}],room.tiles,[],room.depthTiles);e.sync(room);
   const label='home '+n+' level '+level+' '+wing;
   for(let step=0;step<46;step++){

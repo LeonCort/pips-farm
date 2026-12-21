@@ -174,7 +174,7 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     // A placed floor lamp takes over from the portable lantern.
     lamp??={};
     lamp.update=()=>{
-      const placed=obstacles.find(o=>o.key==='light');
+      const placed=hmInstead(obstacles,'lantern');
       glow.visible=bulb.visible=!!(placed||lamp.mesh);
       if(!glow.visible)return;
       const {x,z}=placed||lamp;
@@ -205,18 +205,18 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       if(o.home&&o.mesh.visible===false)continue;
       if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
-      if(o.home&&hmKinds[hmKind(o.key)].small){
+      const kind=o.key?hmKinds[hmKind(o.key)]:{};
+      if(o.home&&kind.small){
         // The child's one-tile grab area is much wider than a cup's foot.
-        const width=hmKind(o.key)==='plant'?.87:.65;
+        const width=kind.foot||.65;
         contact(o.x,o.z,width,width);contact(o.x,o.z,width*.66,width*.66);continue;
       }
-      if(o.home&&hmKind(o.key)==='table')for(const s of [-1,1])for(const t of [-1,1])
-        contact(o.x+s*.315,o.z+t*.315,.38,.38);
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
-      if(o.key&&hmKind(o.key)==='bed')for(const s of [-1,1])for(const t of [-1,1]){
-        contact(o.x+s*(o.turn%2?.76:(o.home?.445:.5)),o.z+t*(o.turn%2?(o.home?.445:.5):.76),.49,.32);
+      if(kind.feet){
+        const [across,along,a,b]=kind.feet,side=across*(o.home&&kind.slim||1);
+        for(const s of [-1,1])for(const t of [-1,1])contact(o.x+s*(o.turn%2?along:side),o.z+t*(o.turn%2?side:along),a,b);
       }
     }
     if(guest){
@@ -574,30 +574,35 @@ function campCanvas(craft,key,house,wing=false){
   return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
-function campFurnishing(craft,key,owner='pip'){
-  return craft((add,oval,limb)=>{
-    const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
-    if(key==='bed'){
-      for(const s of [-1,1]){
-        for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
-        b(s*.55,.425,0,.064,.071,2.14,'#774934');
-      }
-      b(0,.43,0,1.1,.084,2,'#ac5934','cloth');
-      b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
-      b(0,.576,.28,1.09,.11,1.42,{pip:'#22827a',west:'#b95360',east:'#34648c'}[owner],'cloth');
-      for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
-      b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
-    }else if(key==='plant'){
-      disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
-      bunch(0,.4,0,3,.115);
-    }else if(key==='stool'){
-      for(const x of [-.18,.18])for(const z of [-.18,.18])b(x,.21,z,.078,.42,.078,'#86442a');
-      disk(0,.42,0,.34,.1,'#cb8348','wood');oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
-    }else{
-      disk(0,.04,0,.25,.07,'#935434','wood');disk(0,.55,0,.044,1,'#c78c42','brass');
-      disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
+// The furniture of the first tents. The bed takes the colours of its owner.
+const hmTentArt={
+  bed({add,b,limb},owner){
+    for(const s of [-1,1]){
+      for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
+      b(s*.55,.425,0,.064,.071,2.14,'#774934');
     }
-  });
+    b(0,.43,0,1.1,.084,2,'#ac5934','cloth');
+    b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
+    b(0,.576,.28,1.09,.11,1.42,{pip:'#22827a',west:'#b95360',east:'#34648c'}[owner],'cloth');
+    for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
+    b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
+  },
+  plant({disk,bunch}){
+    disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
+    bunch(0,.4,0,3,.115);
+  },
+  stool({b,disk,oval}){
+    for(const x of [-.18,.18])for(const z of [-.18,.18])b(x,.21,z,.078,.42,.078,'#86442a');
+    disk(0,.42,0,.34,.1,'#cb8348','wood');oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
+  },
+  light({disk}){
+    disk(0,.04,0,.25,.07,'#935434','wood');disk(0,.55,0,.044,1,'#c78c42','brass');
+    disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
+  }
+};
+function hmFurnishing(craft,key,owner='pip'){
+  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
+  return craft((add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner));
 }
 
 function hmPlacePost(plan,home,craft,place,m,blocks){

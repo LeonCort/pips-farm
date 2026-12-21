@@ -8,17 +8,40 @@ const hmKit=['mat','table','mug','mug2'];
 // face turns the seat by quarters, for a stool that looks along the piece.
 // row fixes the height of a wall piece, swing turns it out from a side wall, and
 // high is how far up a floor piece reaches, when that is above Pip's head.
+// lamp is the light of a lamp: which part of the model glows, in which colour,
+// and the height and size of its halo. hands are the hands of a clock: name,
+// length, width and depth. slim narrows the model to fit its footprint.
+// foot is the contact shadow of a small piece, feet those of four legs (offset
+// along and across, then size). instead names what the first such piece takes
+// the place of: the portable lantern, or the round rug painted on the floor.
 const hmKinds={
-  bed:{w:2,d:4,bed:true,use:'rest',tall:.7},plant:{small:true},light:{},stool:{use:'sit',seats:[[0,.186]],tall:.6},
-  velvet:{use:'sit',seats:[[0,.186]],tall:.66},reading:{small:true,use:'lamp'},pendant:{ceiling:true,use:'lamp'},tide:{wall:true},
-  table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true},
-  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
-  monstera:{},smallMat:{rug:true,w:3,d:3},
-  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},metronome:{small:true,use:'beat'},tape:{small:true,use:'tape'},
-  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true}
+  bed:{w:2,d:4,bed:true,use:'rest',tall:.7,slim:.89,feet:[.5,.76,.49,.32]},
+  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},
+  stool:{use:'sit',seats:[[0,.186]],tall:.6},
+  velvet:{use:'sit',seats:[[0,.186]],tall:.66},
+  sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
+  bookcase:{w:4,d:2},
+  mat:{rug:true,w:4,d:4,instead:'rug'},
+  smallMat:{rug:true,w:3,d:3},
+  plant:{small:true,foot:.87},
+  monstera:{},
+  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},
+  metronome:{small:true,use:'beat'},
+  tape:{small:true,use:'tape'},
+  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
+  table:{top:.58,feet:[.315,.315,.38,.38]},
+  mug:{small:true},
+  light:{instead:'lantern'},
+  reading:{small:true,use:'lamp',lamp:{part:'cloth',glow:0xffa238,halo:[.47,1.18]}},
+  pendant:{ceiling:true,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[-.12,1.39]}},
+  tide:{wall:true,hands:[['hour',.18,.047,.142],['minute',.26,.029,.153]]}
 };
+// Where the pieces of a first home are offered, before the child moves them.
+const hmStart={bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}};
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
+// Only the first piece counts, never a numbered copy.
+const hmInstead=(list,what)=>[...list].find(o=>hmKinds[o.key]?.instead===what);
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
 function hmTurned(o,x,z){
@@ -184,34 +207,30 @@ function hmThresholds(room){
   });
 }
 function hmBuild(craft,key){
-  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
+  const {lamp,hands}=hmKinds[key],parts=hmModels[key];
   if(Object.hasOwn(hmSoundArt,key))return hmSoundBuild(craft,key);
-  const parts=hmModels[hmKind(key)];
-  if(!parts)return campFurnishing(craft,key);
-  const lamp=key==='reading'||key==='pendant',reading=key==='reading';
+  if(!parts)return hmFurnishing(craft,key);
   const build=shade=>craft(add=>{
     for(const [color,coat,vertices,indices] of parts){
-      if((lamp&&coat===(reading?'cloth':'glass'))!==shade)continue;
+      if((!!lamp&&coat===lamp.part)!==shade)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
       g.setIndex(indices);g.scale(.001,.001,.001);add(g,color,coat);
     }
   });
   const mesh=build(false);
-  if(key==='tide'){
-    for(const [name,l,w,z] of [['hour',.18,.047,.142],['minute',.26,.029,.153]]){
-      const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
-      hand.name=name;mesh.add(hand);
-    }
+  for(const [name,l,w,z] of hands||[]){
+    const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
+    hand.name=name;mesh.add(hand);
   }
   if(lamp){
     // Share both shade materials across copies. Switch visibility per instance.
-    const shade=build(true),bright=shade.clone();
+    const shade=build(true),bright=shade.clone(),[y,size]=lamp.halo;
     shade.name='unlit';bright.name='lit';
-    const warm=islandTint(reading?'cloth':'glass',{vertexColors:true,emissive:reading?0xffa238:0xffdc83});
+    const warm=islandTint(lamp.part,{vertexColors:true,emissive:lamp.glow});
     bright.traverse(o=>{if(o.isMesh)o.material=warm;});
     const glow=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xffb450,opacity:.26,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.name='halo';glow.position.set(0,reading?.47:-.12,.19);glow.scale.setScalar(reading?1.18:1.39);
+    glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
   }
   return mesh;
@@ -268,7 +287,7 @@ function hmEditor(craft,items,position){
     const kind=hmKind(key);
     if(!templates.has(kind)){
       const mesh=hmBuild(craft,kind);
-      if(kind==='bed')mesh.scale.x=.89;
+      if(hmKinds[kind].slim)mesh.scale.x=hmKinds[kind].slim;
       templates.set(kind,mesh);
     }
     return templates.get(kind).clone();
@@ -293,7 +312,7 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       o.mesh.position.set(o.x,1.375-o.z,-distance).applyAxisAngle(hmAxis,angle);
-      if(o.key.startsWith('tv'))hmSwing(o);
+      if(hmKinds[hmKind(o.key)].swing)hmSwing(o);
       return;
     }
     o.mesh.position.set(o.x,o.ceiling?2.16:o.on?hmKinds[hmKind(o.on)].top:0,o.z);
@@ -301,15 +320,15 @@ function hmEditor(craft,items,position){
   function sync(room){
     room.poolsDirty=true;
     for(let i=room.obstacles.length-1;i>=0;i--)if(room.obstacles[i].home)room.obstacles.splice(i,1);
-    const lantern=room.obstacles.find(o=>o.portable);
+    const lantern=room.obstacles.find(o=>o.portable),placed=hmInstead(items.values(),'lantern');
     if(room.tiles>4)portable=null;else if(lantern)portable=lantern;
-    if(items.has('light')&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
-    if(!items.has('light')&&!lantern&&portable)room.obstacles.push(portable);
+    if(placed&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
+    if(!placed&&!lantern&&portable)room.obstacles.push(portable);
     for(const o of items.values()){
       room.scene.add(o.mesh);pose(o,room);
       if(!o.rug&&!o.on&&!o.wall&&!o.ceiling)room.obstacles.push(o);
     }
-    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!items.has('mat');});
+    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!hmInstead(items.values(),'rug');});
   }
   function snapshot(){
     return [...items.values()].map(({key,gx,gz,x,z,turn,on,off,slot})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{}),...(on&&slot?{slot}:{})}));
@@ -348,7 +367,7 @@ function hmEditor(craft,items,position){
     }
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
-    if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
+    if(lamp&&!hmInstead([o,...items.values()],'lantern'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
@@ -396,7 +415,7 @@ function hmEditor(craft,items,position){
     room.scene.add(o.mesh);mark(room);
     const tops=[...items.values()].filter(t=>hmSlots(t.key).length);
     const free=t=>[...items.values()].filter(v=>v.on===t.key).length<hmSlots(t.key).length;
-    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||({bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}}[key])||
+    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||hmStart[key]||
       ((hmKinds[hmKind(key)].small||hmKinds[hmKind(key)].ceiling)&&tops.find(t=>!hmKinds[hmKind(key)].small||free(t)))||{x:1.1,z:0};
     if(!adjust(o,room,start.x,start.z)&&!old){
       const wall=hmKinds[hmKind(key)].wall,tiles=room.tiles||4,candidates=[];

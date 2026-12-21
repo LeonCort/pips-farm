@@ -222,7 +222,9 @@ function hmReflow(data,level,bedFirst=false){
   const room={tiles,doors,w:tiles*hmStep+.08,d:tiles*hmStep+.12,porch:{half:1.04}};
   const entry={x:0,z:room.d-.5};
   const source=data.filter(o=>!o.on).map(o=>hmSnap({...o},o.x,o.z,tiles,tiles));
-  const floor=source.filter(hmSolid).sort((a,b)=>Number(b.key==='bed')-Number(a.key==='bed')||Number(hmIsBed(b))-Number(hmIsBed(a)));
+  // Beds choose first, and the child's own first bed before any other.
+  const rank=o=>hmIsBed(o)?o.key in hmFirst?2:1:0;
+  const floor=source.filter(hmSolid).sort((a,b)=>rank(b)-rank(a));
   let placed=[],pending=[],packed=[];
   function clear(o){
     return !(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&

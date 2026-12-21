@@ -1824,7 +1824,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221190656">
+<meta name="app-ver" content="20261221194533">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -31477,7 +31477,7 @@ async function morningStudio(query){
   const {craft,v}=brookResourceKit(),gear=morningToolKit(craft,v),roll=tentBundle(craft,0);
   gear.blade=landingBlade(craft);
   const bench=morningBench(craft,true);
-  const bed={mesh:campFurnishing(craft,'bed'),x:0,z:0};
+  const bed={mesh:hmFurnishing(craft,'bed'),x:0,z:0};
   const from=v(0,.04,1.52),origin=v(0,0,0);
   const stage=new T.Group();studio.add(stage);stage.add(pip,bed.mesh);
   const meal=morningApple(craft,v);
@@ -34639,7 +34639,7 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     // A placed floor lamp takes over from the portable lantern.
     lamp??={};
     lamp.update=()=>{
-      const placed=obstacles.find(o=>o.key==='light');
+      const placed=hmInstead(obstacles,'lantern');
       glow.visible=bulb.visible=!!(placed||lamp.mesh);
       if(!glow.visible)return;
       const {x,z}=placed||lamp;
@@ -34670,18 +34670,18 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       if(o.home&&o.mesh.visible===false)continue;
       if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
-      if(o.home&&hmKinds[hmKind(o.key)].small){
+      const kind=o.key?hmKinds[hmKind(o.key)]:{};
+      if(o.home&&kind.small){
         // The child's one-tile grab area is much wider than a cup's foot.
-        const width=hmKind(o.key)==='plant'?.87:.65;
+        const width=kind.foot||.65;
         contact(o.x,o.z,width,width);contact(o.x,o.z,width*.66,width*.66);continue;
       }
-      if(o.home&&hmKind(o.key)==='table')for(const s of [-1,1])for(const t of [-1,1])
-        contact(o.x+s*.315,o.z+t*.315,.38,.38);
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
-      if(o.key&&hmKind(o.key)==='bed')for(const s of [-1,1])for(const t of [-1,1]){
-        contact(o.x+s*(o.turn%2?.76:(o.home?.445:.5)),o.z+t*(o.turn%2?(o.home?.445:.5):.76),.49,.32);
+      if(kind.feet){
+        const [across,along,a,b]=kind.feet,side=across*(o.home&&kind.slim||1);
+        for(const s of [-1,1])for(const t of [-1,1])contact(o.x+s*(o.turn%2?along:side),o.z+t*(o.turn%2?side:along),a,b);
       }
     }
     if(guest){
@@ -35039,30 +35039,35 @@ function campCanvas(craft,key,house,wing=false){
   return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
-function campFurnishing(craft,key,owner='pip'){
-  return craft((add,oval,limb)=>{
-    const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
-    if(key==='bed'){
-      for(const s of [-1,1]){
-        for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
-        b(s*.55,.425,0,.064,.071,2.14,'#774934');
-      }
-      b(0,.43,0,1.1,.084,2,'#ac5934','cloth');
-      b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
-      b(0,.576,.28,1.09,.11,1.42,{pip:'#22827a',west:'#b95360',east:'#34648c'}[owner],'cloth');
-      for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
-      b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
-    }else if(key==='plant'){
-      disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
-      bunch(0,.4,0,3,.115);
-    }else if(key==='stool'){
-      for(const x of [-.18,.18])for(const z of [-.18,.18])b(x,.21,z,.078,.42,.078,'#86442a');
-      disk(0,.42,0,.34,.1,'#cb8348','wood');oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
-    }else{
-      disk(0,.04,0,.25,.07,'#935434','wood');disk(0,.55,0,.044,1,'#c78c42','brass');
-      disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
+// The furniture of the first tents. The bed takes the colours of its owner.
+const hmTentArt={
+  bed({add,b,limb},owner){
+    for(const s of [-1,1]){
+      for(const t of [-1,1])limb(new T.Vector3(.5*s,.045,.76*t),new T.Vector3(-.5*s,.42,.76*t),.046,.046,'#5e6b71','metal');
+      b(s*.55,.425,0,.064,.071,2.14,'#774934');
     }
-  });
+    b(0,.43,0,1.1,.084,2,'#ac5934','cloth');
+    b(0,.504,0,1.04,.096,1.94,'#ffecbb','cloth');
+    b(0,.576,.28,1.09,.11,1.42,{pip:'#22827a',west:'#b95360',east:'#34648c'}[owner],'cloth');
+    for(const z of [-.32,.78,.87])b(0,.636,z,1.08,.017,.041,'#ffe9b6','cloth');
+    b(0,.617,-.694,.89,.191,.47,'#fff5d9','cloth',.093);
+  },
+  plant({disk,bunch}){
+    disk(0,.18,0,.23,.36,'#dc673e','clay',.16);disk(0,.339,0,.25,.07,'#ffda88');
+    bunch(0,.4,0,3,.115);
+  },
+  stool({b,disk,oval}){
+    for(const x of [-.18,.18])for(const z of [-.18,.18])b(x,.21,z,.078,.42,.078,'#86442a');
+    disk(0,.42,0,.34,.1,'#cb8348','wood');oval(0,.49,0,.32,.077,.32,'#49b1a1','cloth');
+  },
+  light({disk}){
+    disk(0,.04,0,.25,.07,'#935434','wood');disk(0,.55,0,.044,1,'#c78c42','brass');
+    disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
+  }
+};
+function hmFurnishing(craft,key,owner='pip'){
+  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
+  return craft((add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner));
 }
 
 function hmPlacePost(plan,home,craft,place,m,blocks){
@@ -35333,6 +35338,50 @@ const hmRestArt={
       add(hmSplitLeaf(size).rotateX(.92).rotateY(a).translate(x,h,z),['#3f8b4d','#5aa552','#2f7646'][i%3],'leaf');
       add.endPlant?.(start);
     });
+  },
+  bookcase(add,oval){
+    const b=campJoinery(add,'sandedWood'),wood='#a7653a',light='#d69755',cream='#fff0cf',gold='#f0b54f';
+    const dyes=['#e4694f','#f6c25a','#4f9f92',cream,'#5a8fb0','#ef9d86'];
+    for(const x of [-.94,.94])for(const z of [-.14,.2])oval(x,.05,z,.075,.055,.075,'#7e4428','sandedWood');
+    b(0,.12,.02,2.1,.09,.5,wood);
+    // A sea-green back rises to a wave between two sturdy ends.
+    add(hmArch(1.96,1.3,.2,.04).translate(0,.13,-.2),wood,'sandedWood');
+    b(0,.63,-.165,1.86,.94,.03,'#2f8f86','satinEnamel');
+    // Behind, the sea is carved from the crest down to the floor.
+    add(hmArch(1.74,1.12,.17,.01).translate(0,.2,-.24),light,'sandedWood');
+    for(let row=0;row<3;row++)for(let i=0;i<4+row%2;i++)
+      add(new T.TorusGeometry(.17,.024,6,10,Math.PI).translate((i-1.5-row%2/2)*.37,.88-row*.25,-.262),'#fbe2ad','sandedWood');
+    for(const x of [-.99,.99]){
+      b(x,.64,.01,.09,1.02,.46,wood);oval(x,1.17,.01,.075,.06,.075,gold,'brass');
+    }
+    b(0,.63,.01,.06,.94,.42,wood);
+    for(const y of [.63,1.13])b(0,y,.02,1.98,.065,.47,light);
+    // A scallop is carved into the crest.
+    for(let i=-2;i<=2;i++)
+      add(hmPuff(.09,.21,.07,2.6,5).translate(0,.09,0).rotateZ(-i*.46).translate(i*.02,1.19,-.15),i%2?'#ffe3a3':'#f7b84d','satinEnamel');
+    const book=(x,y,w,h,c,lean=0)=>{
+      const place=g=>g.rotateZ(lean).translate(x,y,.03);
+      add(place(hmPuff(w,h,.27,9,3).translate(0,h/2,0)),c,'leather');
+      add(place(box(w*1.03,.022,.24).translate(0,h*.78,.022)),c===cream?'#e4694f':cream,'cloth');
+    };
+    // Rows of books leave room for something found on the beach.
+    const row=(x,y,sizes,shift)=>sizes.forEach(([w,h],i)=>{book(x+w/2,y,w,h,dyes[(i*2+shift+(i>2?1:0))%6]);x+=w+.008;});
+    row(-.92,.665,[[.1,.36],[.085,.31],[.12,.38],[.09,.33]],0);book(-.415,.67,.08,.33,'#e4694f',.2);
+    row(.42,.665,[[.11,.34],[.09,.38],[.12,.32],[.09,.36]],3);
+    row(-.42,.17,[[.12,.36],[.09,.32],[.1,.38]],5);
+    row(.06,.17,[[.1,.33],[.13,.37],[.09,.35],[.1,.3]],2);book(.565,.175,.08,.32,'#f6c25a',.2);
+    const scallop=(x,y,size,c)=>{
+      for(let i=-3;i<=3;i++)add(hmPuff(.07,.26-.012*i*i,.08,2.4,4).translate(0,.12,0).rotateZ(-i*.33).scale(size,size,size).rotateX(-.16).translate(x,y,.08),i%2?cream:c,'glaze');
+      oval(x,y+.02,.09,.06*size,.03,.05,c,'glaze');
+    };
+    scallop(.215,.67,1.15,'#ef9d86');scallop(-.7,.175,1.3,'#f6c25a');
+    // A spiral shell and a small starfish.
+    for(let i=0;i<5;i++)oval(.72+i*.045,.235+i*.012,.09,.05,.085-.014*i,.08-.013*i,i%2?cream:'#e8925a','glaze');
+    oval(-.13,.73,.1,.035,.035,.03,'#e4694f','glaze');
+    for(let i=0;i<5;i++)add(hmPuff(.05,.11,.04,2.4,4).translate(0,.045,0).rotateZ(i*Math.PI*.4).translate(-.13,.73,.1),'#e4694f','glaze');
+    // On top, a lying pile and one more shell.
+    [[.44,'#5a8fb0'],[.38,cream],[.32,'#e4694f']].forEach(([w,c],i)=>add(hmPuff(w,.062,.27,9,3).rotateY(.1*(i-1)).translate(-.55,1.195+i*.063,.05),c,'leather'));
+    for(let i=0;i<5;i++)oval(.5+i*.05,1.225+i*.012,.08,.055,.062-.01*i,.075-.012*i,i%2?cream:'#ef9d86','glaze');
   },
   smallMat(add,oval){
     // A woven sunflower: padded petals, a thick braid and a flower in the middle.
@@ -36042,10 +36091,44 @@ const hmCatalog={
   tape:{name:'Bandspelare',price:22,object:'bandspelaren'},
   tv:{name:'Teve',price:44,min:2,object:'teven'},
   table:{name:'Litet bord',cost:{wood:3},object:'bordet'},
+  bookcase:{name:'Bokhylla',cost:{wood:5},object:'bokhyllan'},
   mug:{name:'Mugg',cost:{stone:1},object:'muggen'},
   reading:{name:'Bordslampa',cost:{wood:1,stone:2},object:'lampan'},
   pendant:{name:'Taklampa',cost:{wood:2,stone:1},object:'taklampan'},
   tide:{name:'Havsklocka',cost:{wood:2,stone:2},object:'klockan'}
+};
+// Shop pictures, drawn in a 56 by 56 box. The first shop's pictures are in the
+// backpack, with everything else Pip can carry.
+const hmIcons={
+  quilt:'<path fill="#a7653a" d="M7 27V16Q28 1 49 16V27Z"/><path d="M8 44V50M48 44V50" stroke-width="6"/><rect x="11" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><rect x="30" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><path fill="#f6c25a" d="M5 27H51V45H5Z"/><path fill="#e4694f" d="M5 27H20V36H5ZM36 27H51V36H36ZM20 36H36V45H20Z"/><path fill="#4f9f92" d="M20 27H36V36H20Z"/>',
+  sofa:'<path d="M13 46V51M43 46V51" stroke-width="5"/><path fill="#55b0a4" d="M8 34Q5 9 18 8Q28 9 28 18Q28 9 38 8Q51 9 48 34Z"/><path d="M18 30V14M12 29L11 18M24 29L25 18M38 30V14M32 29L31 18M44 29L45 18" stroke-width="2"/><rect x="10" y="29" width="36" height="13" rx="5" fill="#2f918b"/><path d="M28 30V41"/><rect x="3" y="24" width="10" height="22" rx="5" fill="#2f918b"/><rect x="43" y="24" width="10" height="22" rx="5" fill="#2f918b"/>',
+  monstera:'<path d="M28 38Q27 26 17 18M28 38Q30 26 40 14M28 38Q34 30 45 30" stroke="#3f7a43" stroke-width="3"/><path fill="#5aa552" d="M4 22Q3 8 17 7L15 12L22 9L20 15L27 15Q25 28 11 28L12 22L7 25Z"/><path fill="#3f8b4d" d="M30 17Q28 4 42 2L41 8L48 5L46 11L53 13Q49 24 37 23L38 17L33 20Z"/><path fill="#5aa552" d="M38 34Q39 25 48 25L53 30Q50 38 42 38Z"/><path fill="#fff0d0" d="M16 37H40L36 53H20Z"/><path d="M18 45H38" stroke="#e4694f" stroke-width="4"/>',
+  smallMat:'<g fill="none" stroke-linecap="round" transform="matrix(1 0 0 .86 0 4)"><g stroke-width="10.5"><circle cx="28" cy="28" r="19.5" stroke="#e4694f" stroke-dasharray="0 20.42"/><circle cx="28" cy="28" r="19.5" stroke="#f6c25a" stroke-dasharray="0 20.42" stroke-dashoffset="10.21"/></g><circle cx="28" cy="28" r="17" fill="#2f918b"/><circle cx="28" cy="28" r="14.2" stroke="#8fd0bf" stroke-width="2.4" stroke-dasharray="0 7.44"/><circle cx="28" cy="28" r="11.4" fill="#fff0cf"/><circle cx="28" cy="28" r="5.7" stroke="#e4694f" stroke-width="6" stroke-dasharray="0 5.97"/><circle cx="28" cy="28" r="2.9" fill="#ffc84f"/></g>',
+  piano:'<path d="M12 44V52M42 40V52" stroke-width="5"/><path fill="#1f706c" d="M8 27L18 5Q34 3 41 10Q50 16 52 27Z"/><path fill="#ffc84f" stroke-width="2" d="M22 25A9 9 0 0 1 40 25Z"/><path fill="#2f8f86" d="M5 27H52V39Q44 44 34 41H5Z"/><path fill="#fff3d8" d="M5 31H28V39H5Z"/><path d="M11 31V36M17 31V36M23 31V36" stroke-width="3"/>',
+  metronome:'<path fill="#2f8f86" d="M20 6H36L47 50H9Z"/><path fill="#fff0cf" d="M23 13H33L39 40H17Z"/><path d="M28 39L41 9" stroke="#4b2f2a" stroke-width="4"/><circle cx="37" cy="18" r="6" fill="#e4694f"/><path d="M8 50H48" stroke-width="6"/>',
+  tape:'<path d="M14 15V7H42V15" stroke="#2f8f86" stroke-width="5"/><rect x="4" y="15" width="48" height="34" rx="8" fill="#e4694f"/><rect x="9" y="20" width="38" height="20" rx="4" fill="#fff0cf"/><circle cx="19" cy="30" r="7" fill="#7a4a35"/><circle cx="37" cy="30" r="7" fill="#7a4a35"/><path d="M19 30v.1M37 30v.1" stroke="#ffc84f" stroke-width="6"/><path d="M17 45H39" stroke="#ffc84f" stroke-width="4"/>',
+  tv:'<path d="M20 8Q28 0 36 8" fill="#f0b54f"/><rect x="3" y="8" width="50" height="38" rx="7" fill="#a7653a"/><rect x="8" y="13" width="40" height="25" rx="3" fill="#7fd2dc"/><path fill="#ffc84f" d="M20 33A8 8 0 0 1 36 33Z"/><path fill="#2f8f86" d="M8 32Q18 27 28 32T48 32V38H8Z" stroke-width="2"/><path d="M14 42H30M40 42h1" stroke="#ffe0a2" stroke-width="3"/>',
+  velvet:'<path d="M14 26L11 48M42 26L45 48M28 27V43" stroke-width="6"/><ellipse cx="28" cy="24" rx="22" ry="12" fill="#fdaf56"/><ellipse cx="28" cy="19" rx="22" ry="12" fill="#db495e"/><path d="M17 18H39" stroke-dasharray="2 7" stroke="#ffe0a2"/>',
+  tide:'<circle cx="28" cy="28" r="24" fill="#177974"/><circle cx="28" cy="28" r="19" fill="#fff3c6" stroke="#edb642" stroke-width="4"/><path d="M28 15V28L38 33" stroke-width="4"/>',
+  reading:'<ellipse cx="28" cy="46" rx="12" ry="4" fill="#f3b84f"/><circle cx="28" cy="37" r="10" fill="#299c9b"/><path fill="#ffc34c" d="M17 7H39L48 29H8Z"/><path d="M22 11L19 24" stroke="#fff4c4" stroke-width="4"/>',
+  pendant:'<path d="M20 5H36M28 5V24" stroke-width="5"/><circle cx="28" cy="39" r="10" fill="#ffdf78"/><path fill="#249d8a" d="M6 36L21 19H35L50 36Z"/><path d="M8 36H48" stroke="#ee9c3e" stroke-width="4"/>',
+  mat:'<path fill="#d6924a" d="M4 38L17 11H39L52 38Z"/><path fill="#fff1bc" d="M17 28L28 17L39 28L28 35Z"/><path d="M9 39v5m8-5v5m8-5v5m8-5v5m8-5v5m7-5v5"/>',
+  bookcase:'<path d="M10 48V53M46 48V53" stroke-width="5"/><path fill="#a7653a" d="M4 49V15Q28 -3 52 15V49Z"/><path fill="#2f8f86" d="M9 18H47V30H9ZM9 34H47V45H9Z" stroke-width="2"/><g stroke-width="2"><path fill="#e4694f" d="M11 19H16V30H11Z"/><path fill="#f6c25a" d="M16 21H21V30H16Z"/><path fill="#fff0cf" d="M21 19H25V30H21Z"/><path fill="#f6c25a" d="M31 35H36V45H31Z"/><path fill="#e4694f" d="M36 37H40V45H36Z"/><path fill="#fff0cf" d="M40 35H45V45H40Z"/><path fill="#ffe3a3" d="M30 30Q27 20 37 20T44 30ZM12 45Q9 36 19 36T26 45Z"/></g><path d="M37 21V29M33 23L35 29M41 23L39 29M19 37V44M15 39L17 44M23 39L21 44" stroke="#e8925a" stroke-width="2"/>',
+  table:'<path d="M12 21L11 46M44 21L45 46" stroke-width="6"/><path fill="#31958b" d="M9 18H47V33H9Z"/><ellipse cx="28" cy="17" rx="23" ry="9" fill="#edb870"/><circle cx="28" cy="29" r="2" fill="#ffdb74"/>',
+  mug:'<path d="M38 20Q56 16 48 32L39 36" stroke-width="5"/><path fill="#208781" d="M7 16Q8 51 24 46Q40 51 41 16Z"/><ellipse cx="24" cy="16" rx="17" ry="6" fill="#fff2cb"/><path d="M21 31h6" stroke="#ffd779" stroke-width="6"/>'
+};
+// The first of a kind can come another way: with the tent, from the first shop
+// or in the kit of a new house. It keeps the name it was given there. A price
+// here is the one in the first shop, where why is the reason to buy it.
+const hmFirst={
+  bed:{name:'Fältsäng',object:'sängen'},
+  plant:{name:'Blomkruka',object:'blomkrukan',price:8,why:'Fin vid sängen.'},
+  stool:{name:'Pall',object:'pallen',price:12,why:'Skön att sitta på.'},
+  light:{name:'Golvlampa',object:'lampan',price:20,why:'Lampa och ny hylla.',sold:'Lampmonter med golvlampa'},
+  mat:{name:'Vävd matta',object:'mattan'},
+  table:{name:'Litet bord',object:'bordet'},
+  mug:{name:'Mugg',object:'muggen'},
+  mug2:{name:'Mugg 2',object:'muggen'}
 };
 function hmStock(house,goods){
   return [...goods,...hmKit,...(house.decor||[])].filter(k=>k!=='goldRod');
@@ -36110,7 +36193,7 @@ function hmClash(o,v,room){
 }
 function hmSolid(o){return !o.rug&&!o.on&&!o.wall&&!o.ceiling;}
 function hmLampState(o){
-  if(o.kind!=='reading'&&o.kind!=='pendant')return;
+  if(!hmKinds[o.kind].lamp)return;
   const on=!o.off;
   if(o.mesh.userData.lit===on)return;
   o.mesh.userData.lit=on;
@@ -36135,16 +36218,16 @@ function hmTickDecor(room,items,edit,dim){
     mesh.getObjectByName('hour').rotation.z=-a;
     mesh.getObjectByName('minute').rotation.z=-a*12;
   }
-  if(edit?.kind==='tide')clock(edit.mesh);
+  if(edit&&hmKinds[edit.kind].hands)clock(edit.mesh);
   if(edit)hmLampState(edit);
   let changed=!!room.poolsDirty;
   let brightest=null;
   for(const o of items.values()){
-    const k=o.kind;
-    if(k==='tide')clock(o.mesh);
+    const k=hmKinds[o.kind];
+    if(k.hands)clock(o.mesh);
     if(o.wall)o.mesh.visible=o.key!==edit?.key&&(!edit?.wall||o.turn===edit.turn);
     if(o.ceiling)o.mesh.visible=!edit||!!edit.ceiling&&o.key!==edit.key;
-    if(k==='reading'||k==='pendant'){
+    if(k.lamp){
       if(hmLampState(o))changed=true;
       if(!o.off&&o.mesh.visible&&(!brightest||!o.ceiling))brightest=o;
     }
@@ -36156,7 +36239,7 @@ function hmTickDecor(room,items,edit,dim){
       pool.count=0;cells.clear();
       // The pendant has the wider beam, regardless of purchase order.
       for(let layer=0;layer<2;layer++)for(const o of items.values()){
-        if(o.off||o.kind!==(layer?'reading':'pendant'))continue;
+        if(o.off||!hmKinds[o.kind].lamp||o.ceiling===!!layer)continue;
         const id=o.gx*64+o.gz;
         if(cells.has(id))continue;
         cells.add(id);
@@ -36194,17 +36277,40 @@ const hmKit=['mat','table','mug','mug2'];
 // face turns the seat by quarters, for a stool that looks along the piece.
 // row fixes the height of a wall piece, swing turns it out from a side wall, and
 // high is how far up a floor piece reaches, when that is above Pip's head.
+// lamp is the light of a lamp: which part of the model glows, in which colour,
+// and the height and size of its halo. hands are the hands of a clock: name,
+// length, width and depth. slim narrows the model to fit its footprint.
+// foot is the contact shadow of a small piece, feet those of four legs (offset
+// along and across, then size). instead names what the first such piece takes
+// the place of: the portable lantern, or the round rug painted on the floor.
 const hmKinds={
-  bed:{w:2,d:4,bed:true,use:'rest',tall:.7},plant:{small:true},light:{},stool:{use:'sit',seats:[[0,.186]],tall:.6},
-  velvet:{use:'sit',seats:[[0,.186]],tall:.66},reading:{small:true,use:'lamp'},pendant:{ceiling:true,use:'lamp'},tide:{wall:true},
-  table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true},
-  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
-  monstera:{},smallMat:{rug:true,w:3,d:3},
-  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},metronome:{small:true,use:'beat'},tape:{small:true,use:'tape'},
-  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true}
+  bed:{w:2,d:4,bed:true,use:'rest',tall:.7,slim:.89,feet:[.5,.76,.49,.32]},
+  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},
+  stool:{use:'sit',seats:[[0,.186]],tall:.6},
+  velvet:{use:'sit',seats:[[0,.186]],tall:.66},
+  sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
+  bookcase:{w:4,d:2},
+  mat:{rug:true,w:4,d:4,instead:'rug'},
+  smallMat:{rug:true,w:3,d:3},
+  plant:{small:true,foot:.87},
+  monstera:{},
+  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},
+  metronome:{small:true,use:'beat'},
+  tape:{small:true,use:'tape'},
+  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
+  table:{top:.58,feet:[.315,.315,.38,.38]},
+  mug:{small:true},
+  light:{instead:'lantern'},
+  reading:{small:true,use:'lamp',lamp:{part:'cloth',glow:0xffa238,halo:[.47,1.18]}},
+  pendant:{ceiling:true,use:'lamp',lamp:{part:'glass',glow:0xffdc83,halo:[-.12,1.39]}},
+  tide:{wall:true,hands:[['hour',.18,.047,.142],['minute',.26,.029,.153]]}
 };
+// Where the pieces of a first home are offered, before the child moves them.
+const hmStart={bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}};
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
+// Only the first piece counts, never a numbered copy.
+const hmInstead=(list,what)=>[...list].find(o=>hmKinds[o.key]?.instead===what);
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
 function hmTurned(o,x,z){
@@ -36370,34 +36476,30 @@ function hmThresholds(room){
   });
 }
 function hmBuild(craft,key){
-  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
+  const {lamp,hands}=hmKinds[key],parts=hmModels[key];
   if(Object.hasOwn(hmSoundArt,key))return hmSoundBuild(craft,key);
-  const parts=hmModels[hmKind(key)];
-  if(!parts)return campFurnishing(craft,key);
-  const lamp=key==='reading'||key==='pendant',reading=key==='reading';
+  if(!parts)return hmFurnishing(craft,key);
   const build=shade=>craft(add=>{
     for(const [color,coat,vertices,indices] of parts){
-      if((lamp&&coat===(reading?'cloth':'glass'))!==shade)continue;
+      if((!!lamp&&coat===lamp.part)!==shade)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
       g.setIndex(indices);g.scale(.001,.001,.001);add(g,color,coat);
     }
   });
   const mesh=build(false);
-  if(key==='tide'){
-    for(const [name,l,w,z] of [['hour',.18,.047,.142],['minute',.26,.029,.153]]){
-      const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
-      hand.name=name;mesh.add(hand);
-    }
+  for(const [name,l,w,z] of hands||[]){
+    const hand=new T.Mesh(box(w,l,.012).translate(0,l/2,z),islandTint('satinEnamel',{color:0x173548}));
+    hand.name=name;mesh.add(hand);
   }
   if(lamp){
     // Share both shade materials across copies. Switch visibility per instance.
-    const shade=build(true),bright=shade.clone();
+    const shade=build(true),bright=shade.clone(),[y,size]=lamp.halo;
     shade.name='unlit';bright.name='lit';
-    const warm=islandTint(reading?'cloth':'glass',{vertexColors:true,emissive:reading?0xffa238:0xffdc83});
+    const warm=islandTint(lamp.part,{vertexColors:true,emissive:lamp.glow});
     bright.traverse(o=>{if(o.isMesh)o.material=warm;});
     const glow=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xffb450,opacity:.26,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-    glow.name='halo';glow.position.set(0,reading?.47:-.12,.19);glow.scale.setScalar(reading?1.18:1.39);
+    glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
   }
   return mesh;
@@ -36454,7 +36556,7 @@ function hmEditor(craft,items,position){
     const kind=hmKind(key);
     if(!templates.has(kind)){
       const mesh=hmBuild(craft,kind);
-      if(kind==='bed')mesh.scale.x=.89;
+      if(hmKinds[kind].slim)mesh.scale.x=hmKinds[kind].slim;
       templates.set(kind,mesh);
     }
     return templates.get(kind).clone();
@@ -36479,7 +36581,7 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       o.mesh.position.set(o.x,1.375-o.z,-distance).applyAxisAngle(hmAxis,angle);
-      if(o.key.startsWith('tv'))hmSwing(o);
+      if(hmKinds[hmKind(o.key)].swing)hmSwing(o);
       return;
     }
     o.mesh.position.set(o.x,o.ceiling?2.16:o.on?hmKinds[hmKind(o.on)].top:0,o.z);
@@ -36487,15 +36589,15 @@ function hmEditor(craft,items,position){
   function sync(room){
     room.poolsDirty=true;
     for(let i=room.obstacles.length-1;i>=0;i--)if(room.obstacles[i].home)room.obstacles.splice(i,1);
-    const lantern=room.obstacles.find(o=>o.portable);
+    const lantern=room.obstacles.find(o=>o.portable),placed=hmInstead(items.values(),'lantern');
     if(room.tiles>4)portable=null;else if(lantern)portable=lantern;
-    if(items.has('light')&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
-    if(!items.has('light')&&!lantern&&portable)room.obstacles.push(portable);
+    if(placed&&lantern)room.obstacles.splice(room.obstacles.indexOf(lantern),1);
+    if(!placed&&!lantern&&portable)room.obstacles.push(portable);
     for(const o of items.values()){
       room.scene.add(o.mesh);pose(o,room);
       if(!o.rug&&!o.on&&!o.wall&&!o.ceiling)room.obstacles.push(o);
     }
-    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!items.has('mat');});
+    room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!hmInstead(items.values(),'rug');});
   }
   function snapshot(){
     return [...items.values()].map(({key,gx,gz,x,z,turn,on,off,slot})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{}),...(on&&slot?{slot}:{})}));
@@ -36534,7 +36636,7 @@ function hmEditor(craft,items,position){
     }
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
-    if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
+    if(lamp&&!hmInstead([o,...items.values()],'lantern'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
@@ -36582,7 +36684,7 @@ function hmEditor(craft,items,position){
     room.scene.add(o.mesh);mark(room);
     const tops=[...items.values()].filter(t=>hmSlots(t.key).length);
     const free=t=>[...items.values()].filter(v=>v.on===t.key).length<hmSlots(t.key).length;
-    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||({bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}}[key])||
+    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||hmStart[key]||
       ((hmKinds[hmKind(key)].small||hmKinds[hmKind(key)].ceiling)&&tops.find(t=>!hmKinds[hmKind(key)].small||free(t)))||{x:1.1,z:0};
     if(!adjust(o,room,start.x,start.z)&&!old){
       const wall=hmKinds[hmKind(key)].wall,tiles=room.tiles||4,candidates=[];
@@ -36860,7 +36962,9 @@ function hmReflow(data,level,bedFirst=false){
   const room={tiles,doors,w:tiles*hmStep+.08,d:tiles*hmStep+.12,porch:{half:1.04}};
   const entry={x:0,z:room.d-.5};
   const source=data.filter(o=>!o.on).map(o=>hmSnap({...o},o.x,o.z,tiles,tiles));
-  const floor=source.filter(hmSolid).sort((a,b)=>Number(b.key==='bed')-Number(a.key==='bed')||Number(hmIsBed(b))-Number(hmIsBed(a)));
+  // Beds choose first, and the child's own first bed before any other.
+  const rank=o=>hmIsBed(o)?o.key in hmFirst?2:1:0;
+  const floor=source.filter(hmSolid).sort((a,b)=>rank(b)-rank(a));
   let placed=[],pending=[],packed=[];
   function clear(o){
     return !(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
@@ -37413,16 +37517,16 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const rooms={},keys=new Set(),stale=new Set(),furniture=new Map(),goods=new Set(['bed']);
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
-  const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
+  const shop={},shopWords={};
+  for(const [k,v] of Object.entries({...hmFirst,goldRod:{name:'Guldspö',price:32,why:'Spö och ny hylla.',sold:'Fiskemonter med guldspö, snabbare napp'}}))
+    if(v.price){shop[k]=[v.sold||v.name,v.price,!!v.sold];shopWords[k]=[v.name,v.why];}
   const recipes=plan.workshop?travelRecipes:islandRecipes;
   const materials=[...new Set(Object.values(recipes).flatMap(cost=>Object.keys(cost)))];
   const madeTool=k=>owned.has(k)||k==='incline'&&plan.inclineBuilt;
   const affordable=k=>Object.entries(recipes[k]).every(([item,num])=>bag[item]>=num);
   const canBuild=()=>Object.keys(recipes).some(k=>!madeTool(k)&&affordable(k));
-  // Short shop names and one reason to want each thing.
-  const shopWords={plant:['Blomkruka','Fin vid sängen.'],stool:['Pall','Skön att sitta på.'],light:['Golvlampa','Lampa och ny hylla.'],goldRod:['Guldspö','Spö och ny hylla.']};
+  // One reason to want each tool.
   const benchWords={pole:'Hoppa över ån.',ladder:'Klättra upp och ner.',incline:'Bygg en trappa som står kvar.',rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
-  const titles={bed:'Fältsäng',plant:'Blomkruka',stool:'Pall',light:'Golvlampa'};
   // Turned on and changed with a tap where they stand, like a lamp.
   const playable=kind=>['beat','tape','tv'].includes(kind);
   const player=hmPlayer(key=>furniture.get(key)),hands=hmPlayingHands(player);
@@ -37436,32 +37540,15 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const pos=pip.position;
   let house=hmHouse();
   const homeEditor=new URLSearchParams(location.search).get('home')==='previous'&&new URLSearchParams(location.search).has('practice')?null:hmEditor(craft,furniture,pos);
-  Object.assign(titles,{mat:'Vävd matta',table:'Litet bord',mug:'Mugg',mug2:'Mugg 2'});
-
 
   // Local pictures in the backpack's ink style, for controls the pack has no art for.
   const svg=inner=>'<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+inner+'</svg>';
   const arrow='<path d="M10 28H44M30 13L45 28L30 43" stroke-width="7"/>';
-  const art={
-    quilt:'<path fill="#a7653a" d="M7 27V16Q28 1 49 16V27Z"/><path d="M8 44V50M48 44V50" stroke-width="6"/><rect x="11" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><rect x="30" y="18" width="15" height="10" rx="4" fill="#fff9e8"/><path fill="#f6c25a" d="M5 27H51V45H5Z"/><path fill="#e4694f" d="M5 27H20V36H5ZM36 27H51V36H36ZM20 36H36V45H20Z"/><path fill="#4f9f92" d="M20 27H36V36H20Z"/>',
-    sofa:'<path d="M13 46V51M43 46V51" stroke-width="5"/><path fill="#55b0a4" d="M8 34Q5 9 18 8Q28 9 28 18Q28 9 38 8Q51 9 48 34Z"/><path d="M18 30V14M12 29L11 18M24 29L25 18M38 30V14M32 29L31 18M44 29L45 18" stroke-width="2"/><rect x="10" y="29" width="36" height="13" rx="5" fill="#2f918b"/><path d="M28 30V41"/><rect x="3" y="24" width="10" height="22" rx="5" fill="#2f918b"/><rect x="43" y="24" width="10" height="22" rx="5" fill="#2f918b"/>',
-    monstera:'<path d="M28 38Q27 26 17 18M28 38Q30 26 40 14M28 38Q34 30 45 30" stroke="#3f7a43" stroke-width="3"/><path fill="#5aa552" d="M4 22Q3 8 17 7L15 12L22 9L20 15L27 15Q25 28 11 28L12 22L7 25Z"/><path fill="#3f8b4d" d="M30 17Q28 4 42 2L41 8L48 5L46 11L53 13Q49 24 37 23L38 17L33 20Z"/><path fill="#5aa552" d="M38 34Q39 25 48 25L53 30Q50 38 42 38Z"/><path fill="#fff0d0" d="M16 37H40L36 53H20Z"/><path d="M18 45H38" stroke="#e4694f" stroke-width="4"/>',
-    smallMat:'<g fill="none" stroke-linecap="round" transform="matrix(1 0 0 .86 0 4)"><g stroke-width="10.5"><circle cx="28" cy="28" r="19.5" stroke="#e4694f" stroke-dasharray="0 20.42"/><circle cx="28" cy="28" r="19.5" stroke="#f6c25a" stroke-dasharray="0 20.42" stroke-dashoffset="10.21"/></g><circle cx="28" cy="28" r="17" fill="#2f918b"/><circle cx="28" cy="28" r="14.2" stroke="#8fd0bf" stroke-width="2.4" stroke-dasharray="0 7.44"/><circle cx="28" cy="28" r="11.4" fill="#fff0cf"/><circle cx="28" cy="28" r="5.7" stroke="#e4694f" stroke-width="6" stroke-dasharray="0 5.97"/><circle cx="28" cy="28" r="2.9" fill="#ffc84f"/></g>',
-    piano:'<path d="M12 44V52M42 40V52" stroke-width="5"/><path fill="#1f706c" d="M8 27L18 5Q34 3 41 10Q50 16 52 27Z"/><path fill="#ffc84f" stroke-width="2" d="M22 25A9 9 0 0 1 40 25Z"/><path fill="#2f8f86" d="M5 27H52V39Q44 44 34 41H5Z"/><path fill="#fff3d8" d="M5 31H28V39H5Z"/><path d="M11 31V36M17 31V36M23 31V36" stroke-width="3"/>',
-    metronome:'<path fill="#2f8f86" d="M20 6H36L47 50H9Z"/><path fill="#fff0cf" d="M23 13H33L39 40H17Z"/><path d="M28 39L41 9" stroke="#4b2f2a" stroke-width="4"/><circle cx="37" cy="18" r="6" fill="#e4694f"/><path d="M8 50H48" stroke-width="6"/>',
-    tape:'<path d="M14 15V7H42V15" stroke="#2f8f86" stroke-width="5"/><rect x="4" y="15" width="48" height="34" rx="8" fill="#e4694f"/><rect x="9" y="20" width="38" height="20" rx="4" fill="#fff0cf"/><circle cx="19" cy="30" r="7" fill="#7a4a35"/><circle cx="37" cy="30" r="7" fill="#7a4a35"/><path d="M19 30v.1M37 30v.1" stroke="#ffc84f" stroke-width="6"/><path d="M17 45H39" stroke="#ffc84f" stroke-width="4"/>',
-    tv:'<path d="M20 8Q28 0 36 8" fill="#f0b54f"/><rect x="3" y="8" width="50" height="38" rx="7" fill="#a7653a"/><rect x="8" y="13" width="40" height="25" rx="3" fill="#7fd2dc"/><path fill="#ffc84f" d="M20 33A8 8 0 0 1 36 33Z"/><path fill="#2f8f86" d="M8 32Q18 27 28 32T48 32V38H8Z" stroke-width="2"/><path d="M14 42H30M40 42h1" stroke="#ffe0a2" stroke-width="3"/>',
+  const art={...hmIcons,
     note:'<path d="M22 42V12L42 8V36" stroke-width="5"/><ellipse cx="16" cy="43" rx="8" ry="6" fill="#e4694f"/><ellipse cx="36" cy="38" rx="8" ry="6" fill="#e4694f"/>',
     halt:'<rect x="12" y="12" width="32" height="32" rx="6" fill="#e4694f"/>',
     hush:'<path fill="#fff6e4" d="M6 21H15L28 10V46L15 35H6Z"/><path d="M36 20L51 36M51 20L36 36" stroke="#c5523a" stroke-width="6"/>',
-    velvet:'<path d="M14 26L11 48M42 26L45 48M28 27V43" stroke-width="6"/><ellipse cx="28" cy="24" rx="22" ry="12" fill="#fdaf56"/><ellipse cx="28" cy="19" rx="22" ry="12" fill="#db495e"/><path d="M17 18H39" stroke-dasharray="2 7" stroke="#ffe0a2"/>',
-    tide:'<circle cx="28" cy="28" r="24" fill="#177974"/><circle cx="28" cy="28" r="19" fill="#fff3c6" stroke="#edb642" stroke-width="4"/><path d="M28 15V28L38 33" stroke-width="4"/>',
-    reading:'<ellipse cx="28" cy="46" rx="12" ry="4" fill="#f3b84f"/><circle cx="28" cy="37" r="10" fill="#299c9b"/><path fill="#ffc34c" d="M17 7H39L48 29H8Z"/><path d="M22 11L19 24" stroke="#fff4c4" stroke-width="4"/>',
-    pendant:'<path d="M20 5H36M28 5V24" stroke-width="5"/><circle cx="28" cy="39" r="10" fill="#ffdf78"/><path fill="#249d8a" d="M6 36L21 19H35L50 36Z"/><path d="M8 36H48" stroke="#ee9c3e" stroke-width="4"/>',
     cottage:'<path fill="#ffe5ae" d="M8 24L28 6L48 24V50H8Z"/><path d="M4 26L28 4L52 26" stroke="#df6947" stroke-width="7"/><path fill="#399187" d="M20 50V29H36V50Z"/><circle cx="28" cy="19" r="5" fill="#ffb940"/>',
-    mat:'<path fill="#d6924a" d="M4 38L17 11H39L52 38Z"/><path fill="#fff1bc" d="M17 28L28 17L39 28L28 35Z"/><path d="M9 39v5m8-5v5m8-5v5m8-5v5m8-5v5m7-5v5"/>',
-    table:'<path d="M12 21L11 46M44 21L45 46" stroke-width="6"/><path fill="#31958b" d="M9 18H47V33H9Z"/><ellipse cx="28" cy="17" rx="23" ry="9" fill="#edb870"/><circle cx="28" cy="29" r="2" fill="#ffdb74"/>',
-    mug:'<path d="M38 20Q56 16 48 32L39 36" stroke-width="5"/><path fill="#208781" d="M7 16Q8 51 24 46Q40 51 41 16Z"/><ellipse cx="24" cy="16" rx="17" ry="6" fill="#fff2cb"/><path d="M21 31h6" stroke="#ffd779" stroke-width="6"/>',
     undo:'<path d="M6 22H30Q50 22 45 38Q42 47 23 45M18 10L6 22L18 33" stroke-width="6"/>',
     host:'<circle cx="13" cy="17" r="8" fill="#a8693d"/><circle cx="43" cy="17" r="8" fill="#a8693d"/><circle cx="28" cy="31" r="21" fill="#c58550"/><ellipse cx="28" cy="38" rx="11" ry="8" fill="#ffe6b8"/><path d="M24 35H32L28 39Z" fill="#61432f"/><circle cx="19" cy="27" r="2" fill="#61432f"/><circle cx="37" cy="27" r="2" fill="#61432f"/><path d="M14 13H42L38 3H18Z" fill="#2c877b"/>',
     west:'<path d="M17 26Q6 0 16 3Q26 6 25 24M31 24Q30 6 40 3Q50 0 39 26" fill="#fff0dc"/><path d="M17 20Q13 9 17 8M39 20Q43 9 39 8" stroke="#f49a9a" stroke-width="4"/><ellipse cx="28" cy="36" rx="19" ry="16" fill="#fff0dc"/><circle cx="20" cy="33" r="2" fill="#61432f"/><circle cx="36" cy="33" r="2" fill="#61432f"/><path d="M25 39H31L28 42Z" fill="#f49a9a"/>',
@@ -37487,8 +37574,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     sun:'<circle cx="28" cy="28" r="12" fill="#ffdc61"/><path d="M28 4V11M28 45V52M4 28H11M45 28H52M11 11L16 16M40 40L45 45M45 11L40 16M16 40L11 45" stroke="#f0ad43" stroke-width="4"/>',
     fast:'<path d="M6 16H24M3 28H20M6 40H24" stroke-width="5" stroke="#2c877b"/><path d="M26 28Q34 14 46 24L53 19V37L46 32Q34 42 26 28Z" fill="#50bec7"/>'
   };
-  art.mug2=art.mug;
-  const icon=id=>{const k=String(id).split('#')[0];return pack.icons[k]||(art[k]?svg(art[k]):'');};
+  const icon=id=>{const k=hmKind(String(id));return pack.icons[k]||(art[k]?svg(art[k]):'');};
   const face=owner=>owner==='pip'?icon('door'):icon(owner||'mail');
   const then='<span class="tentThen">'+svg(arrow)+'</span>';
   // Serial IDs identify purchases. Display numbers count only matching pieces.
@@ -37507,7 +37593,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       if(id.includes('#'))copyNames.set(id,hmCatalog[k].name+(counts.get(k)>1?' '+n:''));
     }
   }
-  const names=k=>copyNames.get(k)||titles[k]||pack.names[k]||k;
+  const names=k=>copyNames.get(k)||hmFirst[k]?.name||pack.names[k]||k;
   const coins=n=>icon('coin')+'<b>'+n+'</b>';
   // Lesson 4 starts ordinary mornings. Older saves fall back on the calendar.
   const lesson=()=>wallet.lesson??(wallet.day>1?4:1);
@@ -37540,7 +37626,6 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const word=text=>'<small>'+text+'</small>';
   const singular={timber:'stock',granite:'granitbit',wood:'gren',stone:'sten',fish:'fisk',fossil:'fossil',bug:'fjäril',shell:'snäcka'};
   const counted=(k,n)=>n===1?singular[k]:names(k).toLowerCase();
-  const definite={mat:'mattan',table:'bordet',mug:'muggen',mug2:'muggen',bed:'sängen',plant:'blomkrukan',stool:'pallen',light:'lampan'};
   // A picture card with the same sentence written underneath and one tick.
   function note(html,label,title,reward){
     menu(label);
@@ -37616,8 +37701,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(k==='goldRod')wallet.goldRod=true;
     showcase();brookSound('basket');
     if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!',k);
-    else note((k==='light'?icon('shelf'):'')+icon(k)+then+icon('door'),
-      k==='light'?'Du köpte en golvlampa! Den väntar hemma.':'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar hemma.','Tack för köpet!');
+    else note((shop[k][2]?icon('shelf'):'')+icon(k)+then+icon('door'),
+      'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar hemma.','Tack för köpet!');
   }
   let bench;
   function craftTool(k){
@@ -38032,7 +38117,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       }else{
         const [title,price]=shop[k],wait=blocked(k);
         label=title;[name,why]=shopWords[k];
-        if(k==='light'||k==='goldRod')html='<span class="tentPair">'+icon('shelf')+icon(k)+'</span>';
+        if(shop[k][2])html='<span class="tentPair">'+icon('shelf')+icon(k)+'</span>';
         if(goods.has(k)){info=icon('ok')+'Köpt';label+=', köpt';off=true;}
         else if(wait){
           info=icon('lock')+icon(wait)+(wait==='rock'?icon('pick'):'');off=true;
@@ -38140,7 +38225,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(homeEditor){flash.hidden=true;flashTime=0;edit=homeEditor.begin(k,room);last='';return;}
     const old=furniture.get(k);
     if(old){room.obstacles.splice(room.obstacles.indexOf(old),1);old.mesh.visible=false;}
-    edit={key:k,x:old?.x??(k==='bed'?-.875:-1.5),z:old?.z??-1.125,turn:old?.turn||0,mesh:campFurnishing(craft,k)};
+    edit={key:k,x:old?.x??(k==='bed'?-.875:-1.5),z:old?.z??-1.125,turn:old?.turn||0,mesh:hmFurnishing(craft,k)};
     room.scene.add(edit.mesh);
     for(const o of edit.mesh.children)if(o.material){
       o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.72;
@@ -38177,7 +38262,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(cancel&&old){old.mesh.visible=true;room.obstacles.push(old);}
     if(!cancel){
       if(old)room.scene.remove(old.mesh);
-      const entry={...edit,mesh:campFurnishing(craft,edit.key)};
+      const entry={...edit,mesh:hmFurnishing(craft,edit.key)};
       resize(entry);settle(entry,room);furniture.set(edit.key,entry);
       brookSound('fabric');
       toast(icon(edit.key)+icon('ok'),edit.key==='bed'?'Sängen står på plats!':names(edit.key)+' står på plats!');
@@ -38286,7 +38371,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         d.g.position.set(x,0,z);
         d.block={x,z,a:d.a,b:d.b,action:2,height:d.height};
         if(k==='goods')d.samples=[['plant',-.36,.54,-.12],['stool',.34,.26,.06]].map(([key,sx,sy,sz])=>{
-          const mesh=campFurnishing(craft,key);
+          const mesh=hmFurnishing(craft,key);
           mesh.position.set(sx,sy,sz);mesh.scale.setScalar(.82);d.g.add(mesh);return {key,mesh};
         });
       }
@@ -38343,7 +38428,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const day=guidance?.()||job?.tip||'';
     const made=needs&&Object.entries(recipes[job.tool]).every(([k,n])=>bag[k]>=n);
     const tip=visit.seat?(visit.seat.cot?rested()&&!visit.woke?'Tryck på Sov och sov gott!':'Skönt att vila! Tryck för att gå upp.':visit.seat.play?'Tryck på tangenterna och spela!':'Tryck för att resa dig.'):visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
-      edit?(valid(edit)?'Flytta '+(definite[edit.key]||hmCatalog[hmKind(edit.key)]?.object||'saken')+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
+      edit?(valid(edit)?'Flytta '+(hmFirst[edit.key]||hmCatalog[hmKind(edit.key)]).object+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
       owner==='pip'&&wing&&!bedHere()?'Möblera eller gå tillbaka till stora rummet.':owner==='pip'?(!bedHere()?'Ställ ut din säng. Sedan kan du sova här.':
         visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
         rested()?'Nu är du trött. Tryck på Sov och sov gott!':day||'Här bor du. Kom hit och sov när dagen är slut.'):
@@ -38398,7 +38483,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function tour(owner){
     enter({owner,pos:[pos.x,pos.z],tour:true});
     if(owner==='pip'&&!bedHere()){
-      const bed=visit.sample={key:'bed',mesh:campFurnishing(craft,'bed'),x:-.875,z:-1.125,turn:1};
+      const bed=visit.sample={key:'bed',mesh:hmFurnishing(craft,'bed'),x:-.875,z:-1.125,turn:1};
       resize(bed);room.scene.add(bed.mesh);room.obstacles.push(bed);
     }
   }
@@ -38416,7 +38501,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       visitor={g,visible:g.visible,parent:g.parent,pos:g.position.clone(),yaw:g.rotation.y};
       room.scene.add(g);g.visible=true;g.position.set(room.resident[0],.03,room.resident[1]);g.rotation.y=0;
       if(owner!=='host'&&!room.bed){
-        room.bed={key:'bed',mesh:campFurnishing(craft,'bed',owner),x:-1.38,z:-1.125,turn:0};
+        room.bed={key:'bed',mesh:hmFurnishing(craft,'bed',owner),x:-1.38,z:-1.125,turn:0};
         resize(room.bed);room.scene.add(room.bed.mesh);room.obstacles.push(room.bed);
       }
     }
@@ -39032,7 +39117,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     else for(const item of Array.isArray(data.furniture)?data.furniture:[]){
       const k=item?.key;
       if(!goods.has(k)||k==='goldRod'||furniture.has(k)||!Number.isFinite(item.x)||!Number.isFinite(item.z))continue;
-      const entry={key:k,x:item.x,z:item.z,turn:((Math.round(item.turn)||0)%4+4)%4,mesh:campFurnishing(craft,k)};
+      const entry={key:k,x:item.x,z:item.z,turn:((Math.round(item.turn)||0)%4+4)%4,mesh:hmFurnishing(craft,k)};
       resize(entry,true,campHome);furniture.set(k,entry);
     }
     showcase();last='';
