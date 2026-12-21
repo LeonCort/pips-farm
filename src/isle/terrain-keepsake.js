@@ -63,7 +63,7 @@ function morningValidSave(s){
   // restoreState mutates the scene as it goes. Check every nested list it
   // walks before pitching tents, moving trees or assigning the wallet.
   const e=s?.errands,m=s?.market;
-  if(!record(e)||!record(m)||!record(s.wallet)||!record(s.story)||
+  if(!record(e)||!record(m)||(m.house!==undefined&&!hmHouseValid(m.house))||!record(s.wallet)||!record(s.story)||
     !list(s.wallet.fed,Number.isFinite)||!list(e.marked,point)||
     !list(e.apples,o=>located(o)&&point(o.tree))||
     !list(e.scraps,o=>o===null||located(o))||
@@ -115,6 +115,7 @@ function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects
     }
     const model=place(camps[colour].clone(),pos);
     model.name='Pitched tent';model.visible=true;
+    if(owner==='pip')plan.pipShelter=model;
     plan.homes.push({owner,pos,colour});
     place(campPost(craft),[x-1.19,z+1.57]);
     m.buildings.add(model);

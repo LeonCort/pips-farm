@@ -126,12 +126,13 @@ function campTextiles(){
 const campLens={fov:25,pitch:29,distance:12.8,height:.66};
 const campHome={w:2.24,d:2.32,eave:1.42,peak:2.65};
 const campOffice={w:4.35,d:3.4,eave:2.62,peak:4.2};
-function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
+function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
   const maps=campTextiles(),office=key==='host';
   const surface=(geo,map,color)=>{
     const mesh=new T.Mesh(geo,islandTint('cloth',{color,map,side:T.DoubleSide}));
     scene.add(mesh);return mesh;
   };
+  if(!house){
   const dye=office?'#dcae89':'#82694f';
   surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,dye);
   surface(new T.PlaneGeometry(2*porch.half,porch.length).rotateX(-Math.PI/2)
@@ -162,20 +163,24 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     surface(new T.PlaneGeometry(1.42,.74).translate(1.26,1.86,-d+.105),maps.chart,'#ffffff');
     surface(new T.PlaneGeometry(7.43,5.36).rotateX(-Math.PI/2).translate(0,.018,.036),maps.tarp,'#76acd6');
   }
-  if(!office){
+  }
+  if(lamp||house){
     const glow=new T.Sprite(new T.SpriteMaterial({map:maps.spot,color:0xffbe61,depthWrite:false,
       transparent:true,blending:T.AdditiveBlending,opacity:.42}));
     // Keep the billboard clear of the floor. The bulb lights the groundsheet.
     glow.scale.set(1.14,1.14,1);scene.add(glow);
     const bulb=new T.PointLight(0xffce81,1.43,5.25);
-    scene.add(bulb);
+    if(!house||!gfxLow)scene.add(bulb);
     // A placed floor lamp takes over from the portable lantern.
+    lamp??={};
     lamp.update=()=>{
       const placed=obstacles.find(o=>o.key==='light');
+      glow.visible=bulb.visible=!!(placed||lamp.mesh);
+      if(!glow.visible)return;
       const {x,z}=placed||lamp;
       const h=placed?1.14:.425;
       bulb.position.set(x,h+(placed?.29:.43),z+.04);glow.position.set(x,h,z+.25);
-      lamp.mesh.visible=!placed;
+      if(lamp.mesh)lamp.mesh.visible=!placed;
     };
   }
   // One instanced draw for soft contact shadows, including moved furniture.
@@ -343,19 +348,20 @@ function campWorkshop(add,oval,limb,obstacle){
 
 // Portable canvas shelters. Furnishings use floor coordinates, independent
 // of the size and position of the pitched shell on the island.
-function campCanvas(craft,key){
-  const office=key==='host',{w,d,eave,peak}=office?campOffice:campHome;
+function campCanvas(craft,key,house){
+  const tiles=house?hmStages[house.level].size:4;
+  const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:tiles*hmStep+.12}:office?campOffice:campHome;
   const porch={half:1.04,length:1.48,exit:.87};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
-  scene.add(office?new T.HemisphereLight(0xfff6e8,0xd7e2ee,.76):new T.HemisphereLight(0xffe6c6,0xc09894,.47));
+  const ambient=office?new T.HemisphereLight(0xfff6e8,0xd7e2ee,.76):new T.HemisphereLight(0xffe6c6,0xc09894,.47);scene.add(ambient);
   const sun=new T.DirectionalLight(office?0xffffff:0xffe0c3,office?.48:.23);
   sun.position.set(1,7,3);scene.add(sun);
   function obstacle(x,z,a,b,action,height){obstacles.push({x,z,a,b,action,height});}
   const resident=office?[-.71,-1.38]:[0,-1.43];
   let lamp=null;
-  if(!office){
+  if(!office&&!house){
     // A wire bail, rolled brim and fuel knob give the little light a silhouette
     // even against the brightest panel. Batch everything except the diffuser.
     lamp={x:-1.56,z:1.28,mesh:craft((add,oval,limb)=>{
@@ -383,7 +389,7 @@ function campCanvas(craft,key){
     lamp.mesh.position.set(lamp.x,0,lamp.z);scene.add(lamp.mesh);
     obstacles.push({x:lamp.x,z:lamp.z,a:.28,b:.28,portable:true});
   }
-  const shell=craft((add,oval,limb)=>{
+  const shell=house?new T.Group():craft((add,oval,limb)=>{
     const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
     const v=(...args)=>new T.Vector3(...args);
     const pole='#809297',joint='#35494a';
@@ -457,7 +463,9 @@ function campCanvas(craft,key){
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
-  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch);
+  const daylight=house?hmDaylight(scene,w,d,house):null;
+  const refresh=house?hmInterior(scene,craft,w,d,house):null;refresh?.();
+  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house);
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
@@ -516,15 +524,19 @@ function campCanvas(craft,key){
       // Frame the near corners in portrait. Only ease on release, so the first
       // touch in the editor is always projected through the fixed edit lens.
       overview=edit?.home?1:reduced?0:Math.max(0,overview-dt/.38);
-      const mix=smooth(0,1,overview),rest=Math.max(r,(w+.14)/(a*f)+back*d);
+      const mix=smooth(0,1,overview),rest=Math.max(r*tiles/4,(w+.14)/(a*f)+back*d);
       const tight=1-smooth(.6,1.05,a),focus=pan*(1-tight)*(1-mix);
-      const dist=Math.max(3.2,2.85/a)/f;
-      const cy=h*(1-mix),cz=depth*(1-tight)*(1-mix)+.45*mix;
-      camera.position.set(focus,cy+rest*up*(1-mix)+dist*.84*mix,cz+rest*back*(1-mix)+dist*.55*mix);
+      const dist=Math.max(house?3.53:3.2,2.85/a)/f*tiles/4;
+      const cy=h*(1-mix),cz=depth*(1-tight)*(1-mix)+(house&&a>1?.62:.45)*mix;
+      camera.position.set(focus,cy+rest*up*(1-mix)+dist*(house?.992:.84)*mix,cz+rest*back*(1-mix)+dist*(house?.13:.55)*mix);
       camera.lookAt(focus,cy,cz);
     }
     if(handoff)handoff();
     camera.updateProjectionMatrix();
+    if(house){
+      daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=house.dim?.095:.44;
+      ambient.color.set(house.dim?0xd4e1ff:0xffe6c6);
+    }
     lightRoom(orbit?guest:null,edit);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
@@ -537,7 +549,7 @@ function campCanvas(craft,key){
       }
     }
   }
-  return {scene,camera,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,camera,tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){

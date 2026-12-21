@@ -177,6 +177,7 @@ terrain-angling.js
 terrain-canvas.js
 terrain-home-models.js
 terrain-home.js
+terrain-cottage.js
 terrain-market.js
 terrain-dialogue.js
 terrain-keepsake.js

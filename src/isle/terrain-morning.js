@@ -459,6 +459,7 @@ function morningGame(scene,m,blocks,control,bar){
     const [x,z]=camp.pos;
     if(landing){
       const owner=stage().owner;
+      if(owner==='pip')plan.pipShelter=g;
       plan.homes.push({owner,pos:camp.pos,colour});
       if(days)place(campPost(craft),[x-1.19,z+1.57]);
       m.buildings.add(g);
@@ -544,7 +545,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.id==='rest'){
       const spare=market.goods.some(k=>k!=='bed'&&k!=='goldRod'&&!market.furniture.has(k));
       if(!market.furniture.has('bed'))return 'Gå in i ditt tält. Ställ upp sängen och sov.';
-      return spare?'Ställ din nya sak i ditt tält. Sov sedan när du vill.':job.tip;
+      return spare?'Ställ din nya sak hemma. Sov sedan när du vill.':job.tip;
     }
     if(job.id==='favour'){
       const offer=tale.state.offers[tale.state.pin];
@@ -1620,6 +1621,7 @@ function morningGame(scene,m,blocks,control,bar){
     cast:n=>{hold(true,n);hold(false);}
   }):null;
   function frame(dt,wide,t,moving){
+    if(plan.cottageGlow)plan.cottageGlow.visible=dayFrac()>.68||dayFrac()<.04;
     if(rushes)rushes(m.world.yard.wild);
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');

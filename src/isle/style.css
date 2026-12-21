@@ -1004,3 +1004,21 @@ body:has(.riverGuide[open]) #menuBtn,
   .tentRoom.hmInside>div.tentEdit:last-child button svg{width:30px;height:30px}
   .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px}
 }
+.tentRoom .hmDecor button{min-width:48px;min-height:48px;padding:4px 8px}
+.tentRoom .hmDecor i{display:block;width:21px;height:24px;border:2px solid #8a4b30;border-radius:6px;box-shadow:inset 4px 0 #fff6}
+.tentRoom.hmInside .tentStore>button{min-height:48px}
+@media(max-width:380px){.tentRoom .hmDecor button{padding:3px}.tentRoom .hmDecor button small{font-size:14px}}
+.tentRoom .hmAccept > svg:last-of-type path{stroke:#fff8df}
+@media(min-width:700px){
+  .tentRoom .tentStore:has(.hmDecor) section{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.tentRoom.hmInside .tentFlash.hmWelcome{top:auto;bottom:15%;width:max-content;max-width:86vw}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom.hmInside>div.tentStore:has(.hmDecor):first-child:not(:empty){grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;height:96vh}
+  .tentRoom .tentStore:has(.hmDecor) section{grid-auto-rows:max-content;align-content:start;overflow-y:auto;touch-action:pan-y;padding:4px}
+  .tentRoom.hmInside .tentFlash.hmWelcome{bottom:31%;left:auto;right:8px;transform:none;width:20vw}
+}
+/* The first-morning greeting temporarily occupies the tablet hint line. */
+@media(min-height:521px) and (orientation:landscape){
+  .tentRoom.hmInside:has(.hmWelcome:not([hidden])) .tentHint{visibility:hidden}
+}

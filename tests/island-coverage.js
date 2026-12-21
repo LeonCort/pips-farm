@@ -877,6 +877,26 @@ if(plan.days){
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    y.morning.market.leave();assert(!y.visit);
  }
+ // Keep fixture exports at the original tent. Exercise an ordered home on
+ // the real overnight transition in the regular coverage run.
+ if(!process.env.PIPS_MORNING_FIXTURE){
+   const {market,wallet}=y.morning,save=market.exportState(),coins=wallet.coins;
+   save.house.order={to:1,day:wallet.day+1};
+   assert(market.restoreState(JSON.parse(JSON.stringify(save))));
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(30);
+   market.sleep();wait(480);
+   const built=market.exportState();
+   assert.equal(built.house.level,1);assert.equal(built.house.balance,24);
+   assert.equal(wallet.coins,coins);assert.deepEqual(built.furniture,save.furniture);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+   market.key('arrowdown',true);market.key('arrowdown',false);assert(!market.dialog);
+   market.key('q',true);assert(market.dialog);market.leave();
+   market.decorate('light');market.confirm();wait(2);
+   assert(market.furniture.has('light'));
+   if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
+   market.leave();
+ }
  console.log('Days complete');
 }else if(plan.landing){
 
