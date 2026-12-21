@@ -2,7 +2,11 @@
 // Keep payment, order and appearance inside the existing journal transaction.
 const hmStages=[
   {size:4,slots:0,price:0},
-  {size:6,slots:80,price:24}
+  {size:6,slots:80,price:24,name:'Från tält till stuga'},
+  {size:8,slots:120,price:48,name:'Större rum'},
+  {size:8,slots:240,price:84,name:'Bakre rummet'},
+  {size:8,slots:320,price:132,name:'Vänstra rummet'},
+  {size:8,slots:400,price:184,name:'Högra rummet'}
 ];
 const hmWalls=['#91c7b9','#eebba1','#b3bfdd'],hmFloors=['#cf8c53','#f1c083','#9e6650'];
 function hmHouse(data={}){
@@ -10,7 +14,7 @@ function hmHouse(data={}){
 }
 function hmHouseValid(s){
   if(!s||!Number.isInteger(s.level)||!hmStages[s.level])return false;
-  return hmDecorValid(s)&&Number.isInteger(s.balance)&&s.balance>=0&&s.balance<=hmStages[s.level].price&&
+  return hmWingValid(s)&&hmDecorValid(s)&&Number.isInteger(s.balance)&&s.balance>=0&&s.balance<=hmStages[s.level].price&&
     Number.isInteger(s.wall)&&!!hmWalls[s.wall]&&Number.isInteger(s.floor)&&!!hmFloors[s.floor]&&
     (s.dim===undefined||typeof s.dim==='boolean')&&(!s.order||(!s.balance&&s.order.to===s.level+1&&
       !!hmStages[s.order.to]&&Number.isSafeInteger(s.order.day)&&s.order.day>0));
@@ -25,7 +29,7 @@ function hmProject(s,wallet,action){
     s.order={day:wallet.day+1,to:s.level+1};return true;
   }
   if(action==='pay'&&s.balance&&wallet.coins>0){
-    const give=Math.min(wallet.coins,s.balance,4);
+    const give=Math.min(wallet.coins,s.balance,s.level>1?24:4);
     s.balance-=give;wallet.coins-=give;return true;
   }
   return false;
@@ -34,39 +38,21 @@ function hmProject(s,wallet,action){
 function hmExterior(plan,craft,house){
   const tent=plan.pipShelter;
   if(!tent)return;
+  plan.refreshPost?.(house);
   // Restoring a journal in the same scene must also restore its original tent.
-  if(plan.cottageShell){
+  const signature=hmStyles.map(([k])=>house[k]||0).join('-')+'-'+Math.max(1,house.level);
+  if(plan.cottageShell&&(!house.level||signature===plan.cottageVersion)){
     plan.cottageShell(!!house.level);return;
   }
   if(!house.level)return;
-  const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
-  const cottage=craft((add,oval)=>{
-    const {board:b,windowAt,gable,bunch,lantern,cream,umber}=houseKit(add,oval);
-    b(0,.01,0,2.88,.35,2.36,'#826352','stone');
-    b(0,.98,0,2.78,1.76,2.27,'#f8db9e','stone');
-    for(let i=0;i<7;i++)b(0,.25+i*.224,1.139,2.76,.213,.04,i%2?'#f7d696':'#f3d091');
-    for(const a of [-1,1]){
-      b(a*1.35,1,1.14,.13,1.85,.13,cream);
-      b(a*1.39,.46,0,.065,.63,2.28,trim);
-      windowAt(a*.91,1.18,1.16,.52,.63,true);
-      b(a*.91,.72,1.275,.68,.16,.22,trim);
-      bunch(a*.91,.84,1.32,4,.075);
-    }
-    const face=new T.Shape();face.moveTo(-1.39,0);face.lineTo(1.39,0);face.lineTo(0,.98);
-    add(new T.ExtrudeGeometry(face,{depth:2.27,bevelEnabled:false}).translate(0,1.8,-1.135),cream,'boards');
-    gable(0,1.83,0,3.04,2.58,1.08,'#d15b3b');
-    b(-.95,2.44,-.45,.36,1.19,.4,'#a35740','clay');
-    b(-.95,3.05,-.45,.46,.15,.49,'#764332','stone');
-    b(0,.83,1.19,1,1.59,.13,umber);
-    b(0,.81,1.265,.86,1.48,.06,trim);
-    for(let i=0;i<5;i++)b((i-2)*.166,.81,1.306,.154,1.44,.03,trim);
-    b(0,.14,1.33,1.1,.12,.32,'#bd8b56');
-    oval(.29,.83,1.36,.063,.065,.067,'#ffcf53','brass');
-    for(const [r,z,c,k] of [[.27,1.17,trim,'boards'],[.205,1.2,'#ffca65','glass']])
-      add(cyl(r,r,.06,24).rotateX(Math.PI/2).translate(0,2.12,z),c,k);
-    b(0,2.12,1.238,.036,.41,.035,cream);b(0,2.12,1.238,.41,.036,.035,cream);
-    lantern(0,1.75,1.36,.69);
-  });
+  if(plan.cottageShell){
+    plan.cottageShell(false);
+    const old=plan.cottageGlow.parent;
+    tent.remove(old);old.traverse(o=>o.geometry?.dispose());
+    plan.cottageGlow.material.dispose();
+  }
+  plan.cottageVersion=signature;
+  const cottage=hmCottageModel(plan,craft,house);
   const pieces=tent.children.map(o=>[o,o.visible]),scale=tent.scale.clone(),name=tent.name;
   // The pane glow sits behind the wooden crossbars.
   const gleam=new T.InstancedMesh(new T.PlaneGeometry(.51,.62),new T.MeshBasicMaterial({color:0xffcb70}),2);
@@ -200,4 +186,88 @@ function hmDaylight(scene,w,d,house){
     }
     view.needsUpdate=true;
   };
+}
+
+function hmCottageModel(plan,craft,house){
+  const paint=k=>hmStyles.find(v=>v[0]===k)[3][house[k]||0];
+  const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
+  const door=paint("door")||trim;
+  return craft((add,oval)=>{
+    const {board:b,windowAt,gable,bunch,lantern,cream,umber}=houseKit(add,oval);
+    b(0,.01,0,2.88,.35,2.36,'#826352','stone');
+    b(0,.98,0,2.78,1.76,2.27,house.siding?paint('siding'):'#f8db9e','stone');
+    for(let i=0;i<7;i++)b(0,.25+i*.224,1.139,2.76,.213,.04,house.siding?paint('siding'):i%2?'#f7d696':'#f3d091');
+    for(const a of [-1,1]){
+      b(a*1.35,1,1.14,.13,1.85,.13,cream);
+      b(a*1.39,.46,0,.065,.63,2.28,trim);
+      windowAt(a*.91,1.18,1.16,.52,.63,true);
+      b(a*.91,.72,1.275,.68,.16,.22,trim);
+      bunch(a*.91,.84,1.32,4,.075);
+    }
+    const face=new T.Shape();face.moveTo(-1.39,0);face.lineTo(1.39,0);face.lineTo(0,.98);
+    add(new T.ExtrudeGeometry(face,{depth:2.27,bevelEnabled:false}).translate(0,1.8,-1.135),cream,'boards');
+    const roof=paint('roof'),shade=['#b55236','#28636d','#50477d'][house.roof||0];
+    const ridge=['#8e3c30','#254d54','#392f5d'][house.roof||0];
+    gable(0,1.83,0,3.04,2.58,1.08,roof,shade,ridge);
+    // Each new wing gets a projecting window gable within the tent plot.
+    for(const a of [-1,1])if(house.level>=(a<0?4:5)){
+      const x=a*.94;
+      b(x,1.69,1.08,1.01,.31,.39,paint('siding'));
+      const peak=new T.Shape();peak.moveTo(-.51,0);peak.lineTo(.51,0);peak.lineTo(0,.52);
+      add(new T.ExtrudeGeometry(peak,{depth:.65,bevelEnabled:false}).translate(x,1.82,.64),paint('siding'),'boards');
+      gable(x,1.82,.81,1.24,1.13,.61,roof,shade,ridge);
+      b(x,1.76,1.31,1.02,.09,.09,paint('style'));
+      for(let j=-1;j<=1;j++)b(x+j*.11,1.99,1.31,.054,.21-Math.abs(j)*.07,.05,umber);
+    }
+    b(-.95,2.44,-.45,.36,1.19,.4,'#a35740','clay');
+    b(-.95,3.05,-.45,.46,.15,.49,'#764332','stone');
+    b(0,.83,1.19,1,1.59,.13,umber);
+    b(0,.81,1.265,.86,1.48,.06,door);
+    for(let i=0;i<5;i++)b((i-2)*.166,.81,1.306,.154,1.44,.03,door);
+    b(0,.14,1.33,1.1,.12,.32,'#bd8b56');
+    oval(.29,.83,1.36,.063,.065,.067,'#ffcf53','brass');
+    for(const [r,z,c,k] of [[.27,1.17,trim,'boards'],[.205,1.2,'#ffca65','glass']])
+      add(cyl(r,r,.06,24).rotateX(Math.PI/2).translate(0,2.12,z),c,k);
+    b(0,2.12,1.238,.036,.41,.035,cream);b(0,2.12,1.238,.41,.036,.035,cream);
+    lantern(0,1.75,1.36,.69);
+    if(house.level>=3)b(0,1.57,1.37,1.15,.082,.23,cream);
+    if(house.level>=4){
+      for(const sign of [-1,1]){
+        b(sign*1.35,1.01,1.214,.095,1.75,.045,paint('style'));
+        if(house.style){
+          b(sign*.91,1.56,1.31,.87,.1,.16,umber);
+          for(const j of [-1,1])b(sign*.91+j*.34,1.19,1.24,.12,.57,.07,paint('style'));
+          b(sign*.49,.88,1.29,.109,1.54,.12,paint('style'));
+          b(sign*.34,1.54,1.34,.4,.09,.07,paint('style'),'boards',-sign*.76);
+        }
+      }
+    }
+    if(house.level>=5)for(const sign of [-1,1])b(sign*1.12,1.73,1.23,.38,.085,.13,trim);
+  });
+}
+
+// A postcard of the actual draft. Render only on a swatch tap, without
+// touching the saved shelter, the island camera or the indoor scene.
+function hmPostcard(canvas,plan,craft,draft){
+  const scene=new T.Scene(),camera=new T.OrthographicCamera(-3,3,2.15,-2.15,.1,30);
+  const post=campPost(craft,draft.mailbox);
+  post.position.set(draft.side?1.19:-1.19,0,1.57);
+  const sun=new T.DirectionalLight(0xffefd7,.46);
+  sun.position.set(-4,7,5);
+  scene.add(hmCottageModel(plan,craft,draft),post,sun,new T.HemisphereLight(0xfff8ea,0xffd5bd,.68));
+  camera.position.set(2.4,4.7,10);camera.lookAt(0,1.34,0);
+  const w=canvas.width,h=canvas.height,ctx=canvas.getContext('2d');
+  const target=new T.WebGLRenderTarget(w,h,{encoding:renderer.outputEncoding});
+  const old=renderer.getRenderTarget(),alpha=renderer.getClearAlpha(),bend=CURVE.u.strength.value;
+  const pixels=ctx.createImageData(w,h);
+  try{
+    CURVE.u.strength.value=0;
+    renderer.setRenderTarget(target);renderer.setClearAlpha(0);renderer.clear();
+    renderer.render(scene,camera);
+    renderer.readRenderTargetPixels(target,0,0,w,h,new Uint8Array(pixels.data.buffer));
+    ctx.putImageData(pixels,0,0);
+  }finally{
+    renderer.setRenderTarget(old);renderer.setClearAlpha(alpha);CURVE.u.strength.value=bend;
+    scene.traverse(o=>o.geometry?.dispose());target.dispose();
+  }
 }

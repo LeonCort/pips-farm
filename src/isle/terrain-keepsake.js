@@ -89,12 +89,13 @@ function morningValidSave(s){
       }
     }
     for(const o of m.furniture){
+      if(o.room!==undefined&&(!Object.hasOwn(m.house?.rooms||{},o.room)||o.key==='bed'))return false;
       if(o.turn>3||o.off!==undefined&&typeof o.off!=='boolean')return false;
       if(o.key.includes('#')&&!m.house?.decor?.includes(o.key))return false;
       if(m.house&&(!Object.hasOwn(hmKinds,hmKind(o.key))||hmKinds[hmKind(o.key)].wall&&o.turn===2))return false;
       if(o.on!==undefined){
         const parent=ids.get(o.on);
-        if(!parent||parent.key.split('#')[0]!=='table'||!['plant','mug','mug2','reading'].includes(o.key.split('#')[0])||
+        if(!parent||parent.room!==o.room||parent.key.split('#')[0]!=='table'||!['plant','mug','mug2','reading'].includes(o.key.split('#')[0])||
           occupied.has(o.on)||parent.x!==o.x||parent.z!==o.z)return false;
         occupied.add(o.on);
       }
@@ -129,7 +130,7 @@ function morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects
     model.name='Pitched tent';model.visible=true;
     if(owner==='pip')plan.pipShelter=model;
     plan.homes.push({owner,pos,colour});
-    place(campPost(craft),[x-1.19,z+1.57]);
+    hmPlacePost(plan,owner,craft,place,x,z);
     m.buildings.add(model);
     for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
     plan.mow(x,z,2.4);

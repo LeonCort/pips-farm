@@ -1,7 +1,7 @@
 // Home phase 3. Five independent grids, household copies and atomic purchases.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('../three.min.js'),ctx=vm.createContext({T});
-vm.runInContext(['decor','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
+vm.runInContext(['decor','rooms','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
   '\nhmBuild=(_,key)=>{const root=new T.Group();if(key==="reading"){for(const name of ["halo","lit","unlit"]){const part=new T.Group();part.name=name;root.add(part);}}return root;};hmMarks=()=>({grid:null,pad:null,top:null});',ctx);
 const wallet={coins:24},bag={wood:4,stone:2},goods=new Set(['bed']),house=ctx.hmHouse({level:1});
 const items=new Map(),e=ctx.hmEditor(null,items,{x:0,z:2});

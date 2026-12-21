@@ -1054,3 +1054,37 @@ body:has(.riverGuide[open]) #menuBtn,
 @media(max-height:500px) and (orientation:landscape){
   .tentRoom.hmInside .tentFlash.hmSwitch{top:42%;left:max(12px,env(safe-area-inset-left))}
 }
+/* Room arrows follow the doorway in world space, outside the toolbar flow. */
+.tentRoom.hmInside>div.sill:last-child button.hmPassage{
+  position:fixed;transform:translate(-50%,-50%);z-index:2;min-width:46px;width:46px;height:46px;
+  padding:4px;border-radius:50%;background:#ffdf89;margin:0;pointer-events:auto
+}
+.tentRoom.hmInside>div.sill:last-child button.hmPassage svg{width:29px;height:29px}
+.tentRoom .hmFacade i{display:block;width:52px;height:32px;border:3px solid #925735;border-radius:10px;box-shadow:inset 4px 4px #fff3}
+@media(max-height:500px) and (orientation:landscape) and (max-width:759px){
+  .tentRoom.hmInside>div.sill:last-child{top:auto;bottom:max(7px,env(safe-area-inset-bottom));justify-content:flex-start;gap:6px;padding:0 10px;box-sizing:border-box}
+  .tentRoom.hmInside>div.sill:last-child button{min-width:58px;padding:3px 6px}
+  .tentRoom.hmInside>div.sill:last-child button svg{width:32px;height:32px}
+  .tentRoom.hmInside>div.sill:last-child button[aria-keyshortcuts]{margin-left:auto}
+}
+
+.tentRoom .hmFacade .marketExtras button:last-child svg{filter:brightness(0) invert(1)}
+@media(min-width:760px) and (orientation:landscape){
+  .tentRoom.hmInside>div.sill:last-child button[aria-keyshortcuts]{margin-left:auto}
+}
+/* The canvas is a WebGL readback with its origin at bottom left. */
+.tentRoom .hmFacade canvas{display:block;width:100%;height:clamp(142px,31vh,270px);object-fit:contain;transform:scaleY(-1);border-radius:26px;background:radial-gradient(ellipse 30% 7% at 50% 20%,#53713d80 42%,transparent),linear-gradient(#a2ce79 21%,#cde999 23%,#fff5ce 23%,#a4e1ee 90%)}
+.tentRoom .hmFacade section{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tentRoom .hmFacade section button>svg{width:36px;height:36px}
+.tentRoom .hmFacade section button strong{font-size:clamp(14px,4vw,19px)}
+@media(max-height:680px){
+  .tentRoom .hmFacade section small{display:none}
+  .tentRoom .hmFacade section button{padding:4px 1px}
+  .tentRoom .hmFacade section button>svg,.tentRoom .hmFacade i{height:25px;width:36px;box-sizing:border-box}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom>div.hmFacade:first-child:not(:empty){grid-template-columns:37% 1fr;align-items:center}
+  .tentRoom .hmFacade .tentTitle,.tentRoom .hmFacade .marketExtras{grid-column:1/-1}
+  .tentRoom .hmFacade canvas{height:min(48vh,194px)}
+  .tentRoom .hmFacade section button strong{font-size:14px}
+}

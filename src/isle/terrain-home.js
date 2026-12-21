@@ -41,20 +41,27 @@ function hmConnect(list,room,x,z,p){
   return across||along;
 }
 function hmRoute(list,pipPos,room,w=room.tiles||4,d=w){
-  const bed=list.find(o=>o.key==='bed'),size=w*2,seen=new Uint8Array(size*d*2);
+  const beds=list.filter(o=>o.key==='bed'||o.kind==='bed'),size=w*2,seen=new Uint8Array(size*d*2);
   // Sample the outer columns just inside the walk limit. Dropping those
   // columns strands children who have stepped aside to decorate. Furniture
   // still needs full body clearance at these adjusted points.
   const side=hmSide(room)-.001;
-  const queue=[(2*d-1)*size+w];let access=!bed,returning=pipPos.z>d*hmStep;
+  const doors=room.doors||[];let reached=0;
+  const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
     const c=n%size,r=Math.floor(n/size),x=Math.max(-side,Math.min(side,(c-w+.5)*hmStep)),z=(r-d+.5)*hmStep;
     if(!hmInside(room,x,z)||list.some(o=>Math.abs(x-o.x)<o.a+.23&&Math.abs(z-o.z)<o.b+.23))continue;
     if(!returning&&hmConnect(list,room,x,z,pipPos))returning=true;
-    if(bed&&Math.abs(x-bed.x)<bed.a+.32&&Math.abs(z-bed.z)<bed.b+.32&&
-      (bed.turn%2?Math.abs(x-bed.x)<bed.a:Math.abs(z-bed.z)<bed.b))access=true;
-    if(access&&returning)return true;
+    // A guest cot can precede Pip's bed when moving furniture. Require a
+    // reachable long side for every bed, regardless of insertion order.
+    for(let j=beds.length-1;j>=0;j--){
+      const bed=beds[j];
+      if(Math.abs(x-bed.x)<bed.a+.32&&Math.abs(z-bed.z)<bed.b+.32&&
+        (bed.turn%2?Math.abs(x-bed.x)<bed.a:Math.abs(z-bed.z)<bed.b))beds.splice(j,1);
+    }
+    for(let j=0;j<doors.length;j++)if(Math.abs(x-doors[j].x)<.4&&Math.abs(z-doors[j].z)<.4)reached|=1<<j;
+    if(!beds.length&&returning&&reached===(1<<doors.length)-1)return true;
     if(c)queue.push(n-1);if(c<size-1)queue.push(n+1);
     if(r)queue.push(n-size);if(r<2*d-1)queue.push(n+size);
   }
@@ -212,7 +219,7 @@ function hmEditor(craft,items,position){
     else if(o.on)valid=!others.some(v=>v.on===o.on);
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v));
     else valid=!(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
-      !floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
+      !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
     checked=o;pose(o,room);
     if(held)held.mesh.position.set(o.x,hmKinds[hmKind(o.key)].top,o.z);
     plate.material.map=o.on?hmMarks().top:hmMarks().pad;

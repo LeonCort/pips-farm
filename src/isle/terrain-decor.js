@@ -1,6 +1,7 @@
 // First Morning phase 3. Repeatable furnishings live separately from one-off
 // workshop unlocks. Only a successful order consumes an ID or ingredients.
 const hmCatalog={
+  bed:{name:'Gästsäng',cost:{wood:4},min:3,object:'sängen'},
   velvet:{name:'Sammetspall',price:12,object:'pallen'},
   mat:{name:'Vävd matta',price:6,object:'mattan'},
   plant:{name:'Blomkruka',price:8,object:'blomkrukan'},
@@ -15,7 +16,7 @@ function hmStock(house,goods){
 }
 function hmAcquire(house,goods,items,wallet,bag,reserve,kind,commit=false){
   const k=hmCatalog[kind];
-  if(!house.level||!Object.hasOwn(hmCatalog,kind))return 'locked';
+  if(!house.level||!Object.hasOwn(hmCatalog,kind)||house.level<k.min)return 'locked';
   if(hmStock(house,goods).length-items.size>=hmStages[house.level].slots)return 'full';
   if(k.price&&wallet.coins<k.price)return 'coins';
   for(const [id,n] of Object.entries(k.cost||{})){
@@ -43,7 +44,7 @@ function hmWallFrame(o,room){
 }
 function hmWallFits(o,room){
   if(o.turn===0&&Math.abs(Math.abs(o.x)-room.w*.6)<o.a+.77&&Math.abs(1.375-o.z-1.8)<o.b+.84)return false;
-  if(o.turn===2)return false;
+  if(o.turn===2||room.doors?.some(d=>d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
   return true;
 }
 function hmSolid(o){return !o.rug&&!o.on&&!o.wall&&!o.ceiling;}
@@ -115,7 +116,7 @@ function hmTickDecor(room,items,edit,dim){
     room.decorLight=new T.PointLight(0xffcb76,.72,4.2);room.scene.add(room.decorLight);
   }
   if(room.decorLight){
-    room.decorLight.visible=!!brightest;
+    room.decorLight.visible=!gfxLow&&!!brightest;
     room.decorLight.intensity=dim?1.18:.57;
     if(brightest){
       const o=brightest;room.decorLight.position.set(o.x,o.mesh.position.y+(o.ceiling?-.16:.43),o.z+.13);

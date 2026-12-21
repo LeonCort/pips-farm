@@ -348,8 +348,8 @@ function campWorkshop(add,oval,limb,obstacle){
 
 // Portable canvas shelters. Furnishings use floor coordinates, independent
 // of the size and position of the pitched shell on the island.
-function campCanvas(craft,key,house){
-  const tiles=house?hmStages[house.level].size:4;
+function campCanvas(craft,key,house,wing=false){
+  const tiles=wing?6:house?hmStages[house.level].size:4;
   const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:tiles*hmStep+.12}:office?campOffice:campHome;
   const porch={half:1.04,length:1.48,exit:.87};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
@@ -463,6 +463,8 @@ function campCanvas(craft,key,house){
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
+  const doors=house&&!wing?hmDoors(house.level,tiles):[];
+  if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
   const daylight=house?hmDaylight(scene,w,d,house):null;
   const refresh=house?hmInterior(scene,craft,w,d,house):null;refresh?.();
   const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house);
@@ -559,7 +561,7 @@ function campCanvas(craft,key,house){
       }
     }
   }
-  return {scene,get camera(){return activeCamera;},tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,get camera(){return activeCamera;},tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){
@@ -588,12 +590,28 @@ function campFurnishing(craft,key,owner='pip'){
   });
 }
 
-function campPost(craft){
+function hmPlacePost(plan,owner,craft,place,x,z){
+  if(owner!=='pip')return place(campPost(craft),[x-1.19,z+1.57]);
+  let current,previous;
+  // Share the physical mailbox and the letter interaction target. Reuse
+  // place() so each new location reads the terrain beneath its own post.
+  plan.refreshPost=h=>{
+    const style=h.level>=2?h.mailbox||0:0,side=h.level>=5?h.side||0:0;
+    const id=style+'-'+side;
+    if(id===previous)return;
+    previous=id;
+    if(current){current.parent?.remove(current);current.traverse(o=>o.geometry?.dispose());}
+    plan.pipPost=[x+(side?1.19:-1.19),z+1.57];
+    current=place(campPost(craft,style),plan.pipPost);
+  };
+  plan.refreshPost({level:0});
+}
+function campPost(craft,style=0){
   return craft((add,oval)=>{
     const {board:b}=houseKit(add,oval);
     b(0,.39,0,.088,.78,.092,'#955734');
-    b(0,.81,0,.46,.32,.38,'#d95137','metal');
-    add(cyl(.246,.246,.42,16).rotateX(1.57).translate(0,.93,0),'#da553b','metal');
+    b(0,.81,0,.46,.32,.38,['#d95137','#298770','#375d91'][style],'metal');
+    add(cyl(.246,.246,.42,16).rotateX(1.57).translate(0,.93,0),['#da553b','#4da883','#5083b5'][style],'metal');
     b(0,.914,.218,.323,.154,.02,'#fff6d2');
     b(0,.936,.233,.232,.033,.014,'#67352b');
     b(.27,1.08,0,.044,.48,.034,'#ffb13a','metal');

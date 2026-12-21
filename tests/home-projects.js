@@ -1,7 +1,7 @@
 // Cottage loan, overnight cutover, storage and expanded-grid regressions.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('../three.min.js'),ctx=vm.createContext({T});
-vm.runInContext(['decor','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
+vm.runInContext(['decor','rooms','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
   '\nhmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});',ctx);
 let s=ctx.hmHouse(),w={day:5,coins:7,lesson:3};
 const act=a=>ctx.hmProject(s,w,a);
@@ -30,11 +30,12 @@ vm.runInContext('const box=(...a)=>new T.BoxGeometry(...a),cyl=(...a)=>new T.Cyl
   fs.readFileSync('src/isle/terrain-housing.js','utf8').split('function homePart(')[0],ctx);
 const shelter=new T.Group();shelter.scale.setScalar(1.5);
 const plan={pipShelter:shelter,homes:[{owner:'pip',colour:0}]};
-ctx.hmExterior(plan,build=>{
+const modelCraft=build=>{
  const root=new T.Group(),add=g=>root.add(new T.Mesh(g));
  build(add,(x,y,z,w,h,d)=>add(new T.IcosahedronGeometry(1,1).scale(w,h,d).translate(x,y,z)));
  return root;
-},s);
+};
+ctx.hmExterior(plan,modelCraft,s);
 const bounds=new T.Box3().setFromObject(shelter);
 for(const point of [bounds.min,bounds.max])assert(Math.abs(point.x)<=1.71&&Math.abs(point.z)<=1.5,JSON.stringify(point));
 console.log('Cottage fits the original plot');
@@ -58,3 +59,9 @@ wet=false;hour=.82;sky(false);assert(!sun.visible);
 s.dim=true;const dark=pane.material.map.version;hour=.26;sky(false);
 assert(pane.material.map.version>dark);assert(!sun.visible);
 console.log('Clock, switch, rain, sleeping dimmed and editor light checks passed');
+
+for(let level=2;level<=5;level++){
+ const model=ctx.hmCottageModel(plan,modelCraft,{level,style:level>=4?1:0,roof:2});
+ const plot=new T.Box3().setFromObject(model);
+ for(const point of [plot.min,plot.max])assert(Math.abs(point.x)<=1.71&&Math.abs(point.z)<=1.5,JSON.stringify(point));
+}

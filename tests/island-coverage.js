@@ -905,6 +905,19 @@ if(plan.days){
    assert.equal(market.furniture.get('reading#2').on,'table');
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    market.leave();
+   const main=plan.homes.find(h=>h.owner==='pip');
+   for(let level=2;level<=5;level++){
+     const house={level,balance:0,floor:1,wall:2,roof:2,mailbox:2};
+     if(level>=3)house.door=2;
+     if(level>=4){house.siding=2;house.style=1;}
+     if(level>=5)house.side=1;
+     market.restoreState({...save,house});market.enter(main);wait(25);
+     assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+     assert.equal(plan.pipPost[0],main.pos[0]+(level===5?1.19:-1.19));
+     market.leave();
+   }
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  }
  console.log('Days complete');
 }else if(plan.landing){

@@ -461,7 +461,7 @@ function morningGame(scene,m,blocks,control,bar){
       const owner=stage().owner;
       if(owner==='pip')plan.pipShelter=g;
       plan.homes.push({owner,pos:camp.pos,colour});
-      if(days)place(campPost(craft),[x-1.19,z+1.57]);
+      if(days)hmPlacePost(plan,owner,craft,place,x,z);
       m.buildings.add(g);
       for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
       plan.mow(x,z,2.4);
@@ -480,7 +480,7 @@ function morningGame(scene,m,blocks,control,bar){
     finish({n:{pos:camp.pos}});
   }
   function doors(){
-    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:[x-1.19,z+1.57]}));
+    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:owner==='pip'&&plan.pipPost||[x-1.19,z+1.57]}));
     if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:plan.post});
     return entries;
   }

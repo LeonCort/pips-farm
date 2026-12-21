@@ -18,7 +18,7 @@ const interrupt=process.argv.includes('--interrupt');
  await p.addInitScript(seed=>{window.__farmTest=1;localStorage.setItem('morning-look-v2-1','{"name":"Sol"}');if(!localStorage.getItem('pips-first-morning-v2'))localStorage.setItem('pips-first-morning-v2',JSON.stringify(seed))},seed);
  await p.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&projection=stable&opening=landing&season=summer&days=1');
  await p.locator('#boot').waitFor({state:'hidden',timeout:90000});
- const tap=s=>p.locator('button[aria-label="'+s+'"]').tap({timeout:8000});
+ const tap=s=>p.locator('.tentRoom button[aria-label="'+s+'"]').tap({timeout:8000});
  const state=()=>p.evaluate(()=>__farmTest.terrain.yard.morning.market.exportState());
  const enter=async owner=>{await p.evaluate(owner=>{const m=__farmTest.terrain.yard.morning;m.market.enter(owner==='pip'?m.plan.homes.find(h=>h.owner==='pip'):{owner,pos:[4,18]})},owner);await p.waitForTimeout(1700)};
  const shop=async()=>{await enter('host');await tap('Öboden');await tap('Din stuga')};
@@ -67,11 +67,11 @@ const interrupt=process.argv.includes('--interrupt');
    await tap('Okej');await tap('Öboden');
  }
  assert.equal(await p.evaluate(()=>__farmTest.terrain.yard.morning.wallet.coins),3);
- // The paid tick is ivory, while the original coral roof keeps its colour.
- const ink=await p.locator('button[aria-label="Din stuga"] svg').evaluateAll(icons=>
-   icons.map(svg=>getComputedStyle(svg.querySelector('path[stroke]')).stroke));
+ // The next expansion arrow is ivory, while the original coral roof keeps its colour.
+ const ink=await p.locator('.tentRoom button[aria-label="Din stuga"] svg').evaluateAll(icons=>
+   icons.map((svg,i)=>getComputedStyle(svg.querySelector(i?'path':'path[stroke]')).stroke));
  assert.deepEqual(ink,['rgb(223, 105, 71)','rgb(255, 248, 223)']);
- await tap('Din stuga');await tap('Okej');assert.equal((await state()).house.balance,0);
+ await tap('Din stuga');await tap('Tillbaka');assert.equal((await state()).house.balance,0);assert(!(await state()).house.order);
  console.log('Arrow exit, zero funds and complete payoff passed');
  console.log('Cottage order, wake, storage, undo, repayment and reload passed');
  assert.deepEqual(errors,[]);await p.close();
