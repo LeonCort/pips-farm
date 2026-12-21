@@ -162,8 +162,8 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         await page.evaluate(()=>{
           const lab=window.__farmTest.terrain;
           const [x,z]=lab.yard.morning.plan.sites[0];
-          window.__farmTest.isle().tp(x,z+2.36);
-          lab.goal.set(x,0,z+2.36);lab.focus.copy(lab.goal);
+          window.__farmTest.isle().tp(x,z+3.3);
+          lab.goal.set(x,0,z+3.3);lab.focus.copy(lab.goal);
           lab.yard.shortcut('t');
         });
         await page.locator('.pitchChoice.accept').click();

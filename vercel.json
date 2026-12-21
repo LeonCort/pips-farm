@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "codex/fishing-triple": false,
-      "codex/home-decor": false
+      "codex/home-decor": false,
+      "codex/home-plot": false
     }
   }
 }

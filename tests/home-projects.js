@@ -24,8 +24,7 @@ assert(!e.stow(room,'bed',80));assert(!e.stow(room,'table',1));assert(e.stow(roo
 assert.equal(items.size,1);e.undo(room);assert.deepEqual(e.snapshot(),saved);
 console.log('Overnight order, installments, expanded placement, grouped storage and undo passed');
 
-// The whole shell must fit the rectangle checked by positionTent, even
-// between a tree and a neighbouring plot. Measure the actual builder.
+// The whole shell must fit the back three rows of the reserved plot. Measure the actual builder.
 vm.runInContext('const box=(...a)=>new T.BoxGeometry(...a),cyl=(...a)=>new T.CylinderGeometry(...a),campFabrics=["#eee"];'+
   fs.readFileSync('src/isle/terrain-housing.js','utf8').split('function homePart(')[0],ctx);
 const shelter=new T.Group();shelter.scale.setScalar(1.5);
@@ -37,8 +36,10 @@ const modelCraft=build=>{
 };
 ctx.hmExterior(plan,modelCraft,s);
 const bounds=new T.Box3().setFromObject(shelter);
-for(const point of [bounds.min,bounds.max])assert(Math.abs(point.x)<=1.71&&Math.abs(point.z)<=1.5,JSON.stringify(point));
-console.log('Cottage fits the original plot');
+const inPlot=({min,max})=>assert(min.x>=-2.75&&max.x<=2.75&&min.z>=-1.65&&max.z<=2.35,JSON.stringify([min,max]));
+inPlot(bounds);
+let outline;
+console.log('Cottage fits the reserved plot');
 
 ctx.hmExterior(plan,null,ctx.hmHouse());
 assert(!shelter.children.at(-1).visible);assert.equal(shelter.scale.x,1.5);
@@ -60,8 +61,10 @@ s.dim=true;const dark=pane.material.map.version;hour=.26;sky(false);
 assert(pane.material.map.version>dark);assert(!sun.visible);
 console.log('Clock, switch, rain, sleeping dimmed and editor light checks passed');
 
-for(let level=2;level<=5;level++){
+for(let level=1;level<=7;level++){
  const model=ctx.hmCottageModel(plan,modelCraft,{level,style:level>=4?1:0,roof:2});
  const plot=new T.Box3().setFromObject(model);
- for(const point of [plot.min,plot.max])assert(Math.abs(point.x)<=1.71&&Math.abs(point.z)<=1.5,JSON.stringify(point));
+ inPlot(plot);outline??=plot;
+ // Rooms grow inside. The outline is the same at every level.
+ for(const k of ['x','y','z'])for(const end of ['min','max'])assert(Math.abs(plot[end][k]-outline[end][k])<.001,level+' '+end+k);
 }

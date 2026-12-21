@@ -110,6 +110,8 @@ const C = {
       this[k] = v;
       if(k==='pips-first-morning-v2'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        // The last journal before each tent, for tests/home-plot.js.
+        if(s.homes.length<3)fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.homes'+s.homes.length,v);
         if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
@@ -712,8 +714,13 @@ if(plan.days){
    const {tale,bag}=y.morning;
    if(y.morning.busy){wait(110);continue;}
    if(!visited&&stage.kind==='fire'){
+     // Let Rut reach the hearth, then stand on the far side. A branch beside
+     // the path, or wood for the fire, comes before a chat.
+     const seat=plan.help.west;
+     for(let i=0;i<60&&Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])>.6;i++)wait(10);
+     assert(Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])<.61,'Rut walks to the hearth');
      const [x,z]=plan.west;
-     viewAt(x,z+1);p.x=plan.west[0];p.z=plan.west[1]+1;lab.goal.copy(p);tap();wait(5);
+     viewAt(x-1.2,z);p.x=plan.west[0]-1.2;p.z=plan.west[1];lab.goal.copy(p);tap();wait(5);
      assert(y.morning.talking,'talk to a friend without an assignment');
      for(let i=0;i<8&&y.morning.talking;i++)tap();
      assert.equal(y.morning.stage,stage,'a hint must not advance the story');
@@ -751,7 +758,7 @@ if(plan.days){
      wait(43);
    }else if(stage.id==='pitch'){
      const [x,z]=plan.sites[plan.homes.length];
-     y.shortcut('t');viewAt(x,z+2.36);
+     y.shortcut('t');viewAt(x,z+3.3);
      assert(y.morning.candidate.valid,'bad site '+x);
      tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
    }else if(stage.id==='rest'){
@@ -914,7 +921,7 @@ if(plan.days){
      market.restoreState({...save,house});market.enter(main);wait(25);
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
      assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
-     assert.equal(plan.pipPost[0],main.pos[0]+(level>=5?1.19:-1.19));
+     assert.equal(plan.pipPost[0],main.pos[0]+(level>=5?2.25:-2.25));
      market.leave();
    }
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
@@ -1154,11 +1161,11 @@ if(plan.days){
  }
  function pitch(i){
    const [x,z]=plan.sites[i];
-   y.shortcut('q');y.shortcut('e');
-   viewAt(x,z+2.36);
-   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
    const mask=m.world.yard.wild.image.data,prior=mask.slice();
-   const centre=4*((z+48)*4*384+(x+48)*4);
+   y.shortcut('q');y.shortcut('e');
+   viewAt(x,z+3.3);
+   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
+   const centre=4*(Math.floor((z+48)*4)*384+Math.floor((x+48)*4));
    assert.equal(bundles()[0].userData.colour,i*2);
    y.morning.swap.onclick();wait(1);
    assert.equal(bundles()[0].userData.colour,i*2+1);
