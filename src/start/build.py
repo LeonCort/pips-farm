@@ -41,7 +41,10 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   }
   function progress(id){
     if(id==='bay')return [0,1,2,3].some(slotDay);
-    if(id==='morning')return false;
+    if(id==='morning'){
+      var journal=saved('pips-first-morning-v2');
+      return !!(journal&&journal.wallet&&Number.isInteger(journal.wallet.day)&&journal.wallet.day>0);
+    }
     if(id==='wake')return !!saved('pip-wake-1');
     var state=saved({farm:KEY,island:'pip-isle-v2',open:'pip-isle-open',sandbox:'pip-farm-sandbox-v1'}[id]);
     return !!(state&&state.v===1&&typeof state.coins==='number');
@@ -61,7 +64,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
       '<span class="view">'+modeArt(id)+'</span><strong>'+m[0]+'</strong><small>'+m[1]+'</small>'+
       (resume?'<b>▶ Fortsätt</b>':'')+'</a>';
   }
-  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&practice=1&creator=auto&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
+  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&creator=auto&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
   pick('bay','#westbay');
   pick('island','isle.html'+q);
   pick('farm','bondgard.html'+q);

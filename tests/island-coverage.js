@@ -108,8 +108,10 @@ const C = {
     },
     setItem(k, v) {
       this[k] = v;
-      if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
+      if(k==='pips-first-morning-v2'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        // The last journal before each tent, for tests/home-plot.js.
+        if(s.homes.length<3)fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.homes'+s.homes.length,v);
         if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
@@ -712,8 +714,13 @@ if(plan.days){
    const {tale,bag}=y.morning;
    if(y.morning.busy){wait(110);continue;}
    if(!visited&&stage.kind==='fire'){
+     // Let Rut reach the hearth, then stand on the far side. A branch beside
+     // the path, or wood for the fire, comes before a chat.
+     const seat=plan.help.west;
+     for(let i=0;i<60&&Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])>.6;i++)wait(10);
+     assert(Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])<.61,'Rut walks to the hearth');
      const [x,z]=plan.west;
-     viewAt(x,z+1);p.x=plan.west[0];p.z=plan.west[1]+1;lab.goal.copy(p);tap();wait(5);
+     viewAt(x-1.2,z);p.x=plan.west[0]-1.2;p.z=plan.west[1];lab.goal.copy(p);tap();wait(5);
      assert(y.morning.talking,'talk to a friend without an assignment');
      for(let i=0;i<8&&y.morning.talking;i++)tap();
      assert.equal(y.morning.stage,stage,'a hint must not advance the story');
@@ -751,7 +758,7 @@ if(plan.days){
      wait(43);
    }else if(stage.id==='pitch'){
      const [x,z]=plan.sites[plan.homes.length];
-     y.shortcut('t');viewAt(x,z+2.36);
+     y.shortcut('t');viewAt(x,z+3.3);
      assert(y.morning.candidate.valid,'bad site '+x);
      tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
    }else if(stage.id==='rest'){
@@ -781,9 +788,22 @@ if(plan.days){
        assert.equal(market.furniture.get('bed').turn,0);
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
+       const simpleRoom=market.exportState();
+       for(const id of ['mat','table','mug','mug2']){
+         market.decorate(id);market.confirm();assert(market.furniture.has(id),id);
+       }
+       assert.equal(market.furniture.get('mug').on,'table');
+       const fixed=JSON.stringify(market.exportState());
+       market.decorate('table');market.adjust(.25,0,1);
+       assert.equal(JSON.stringify(market.exportState()),fixed);
+       market.confirm(true);assert.equal(JSON.stringify(market.exportState()),fixed);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
-       exitRoom();viewAt(x,z);tap();wait(30);
+       exitRoom();
+       const decorated=market.exportState();assert(market.restoreState(decorated));
+       assert.deepEqual(market.exportState(),decorated);
+       assert(market.restoreState(simpleRoom));
+       viewAt(x,z);tap();wait(30);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
@@ -806,6 +826,10 @@ if(plan.days){
      assert(plan.office,'mayor built workshop overnight');
      wait(32);assert.equal(y.visit?.owner,'pip','wake up in bed');
      assert.equal(y.visit.phase,'inside');
+     // Pip walked to bed last night, so the morning starts beside it.
+     const cot=market.furniture.get('bed');
+     assert(Math.abs(pip.position.x-cot.x)<cot.a+.33&&Math.abs(pip.position.z-cot.z)<cot.b+.33,'wake beside the bed');
+     pip.position.set(0,pip.position.y,1.16);
      exitRoom();
    }else if(targets[0]?.door){
      office();market.buy('goldRod');assert(!wallet.goldRod);
@@ -863,6 +887,55 @@ if(plan.days){
    assert(Math.abs(homeHeight-pipHeight())<.01,'guest tent camera scale');
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    y.morning.market.leave();assert(!y.visit);
+ }
+ // Keep fixture exports at the original tent. Exercise an ordered home on
+ // the real overnight transition in the regular coverage run.
+ if(!process.env.PIPS_MORNING_FIXTURE){
+   const {market,wallet}=y.morning,save=market.exportState(),coins=wallet.coins;
+   save.house.order={to:1,day:wallet.day+1};
+   assert(market.restoreState(JSON.parse(JSON.stringify(save))));
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(30);
+   market.sleep();wait(480);
+   const built=market.exportState();
+   assert.equal(built.house.level,1);assert.equal(built.house.balance,24);
+   assert.equal(wallet.coins,coins);assert.deepEqual(built.furniture,save.furniture);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+   market.key('arrowdown',true);market.key('arrowdown',false);assert(!market.dialog);
+   market.key('q',true);assert(market.dialog);market.leave();
+   market.decorate('light');market.confirm();wait(2);
+   assert(market.furniture.has('light'));
+   if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
+   market.leave();
+   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4','quilt#5','sofa#6','monstera#7','smallMat#8'];
+   market.restoreState(built);market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['table',...built.house.decor]){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   assert.equal(market.furniture.get('reading#2').on,'table');
+   // Walk over, sit or lie down, and get up again on a free spot.
+   for(const [id,seat] of [['velvet#1',0],['sofa#6',0],['sofa#6',1],['quilt#5',0],['bed',0]]){
+     market.use(market.furniture.get(id),seat);wait(90);
+     assert.equal(market.visit.seat?.key,id);
+     market.key('w',true);market.key('w',false);wait(45);assert(!market.visit.seat,id);
+     assert(![...market.furniture.values()].some(o=>!o.rug&&!o.on&&!o.wall&&!o.ceiling&&Math.abs(pip.position.x-o.x)<o.a+.2&&Math.abs(pip.position.z-o.z)<o.b+.2),id);
+   }
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   market.leave();
+   const main=plan.homes.find(h=>h.owner==='pip');
+   for(let level=2;level<=7;level++){
+     const house={level,balance:0,floor:1,wall:2,roof:2,mailbox:2};
+     if(level>=3)house.door=2;
+     if(level>=4){house.siding=2;house.style=1;}
+     if(level>=5)house.side=1;
+     market.restoreState({...save,house});market.enter(main);wait(25);
+     assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+     assert.equal(plan.pipPost[0],main.pos[0]+(level>=5?2.25:-2.25));
+     market.leave();
+   }
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  }
  console.log('Days complete');
 }else if(plan.landing){
@@ -1099,11 +1172,11 @@ if(plan.days){
  }
  function pitch(i){
    const [x,z]=plan.sites[i];
-   y.shortcut('q');y.shortcut('e');
-   viewAt(x,z+2.36);
-   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
    const mask=m.world.yard.wild.image.data,prior=mask.slice();
-   const centre=4*((z+48)*4*384+(x+48)*4);
+   y.shortcut('q');y.shortcut('e');
+   viewAt(x,z+3.3);
+   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
+   const centre=4*(Math.floor((z+48)*4)*384+Math.floor((x+48)*4));
    assert.equal(bundles()[0].userData.colour,i*2);
    y.morning.swap.onclick();wait(1);
    assert.equal(bundles()[0].userData.colour,i*2+1);
@@ -3741,4 +3814,4 @@ if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
 
 // Use a real playthrough for the browser resume and daily offer review.
 if(process.argv[8]==='days'&&process.env.PIPS_MORNING_FIXTURE)
-  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v1'));
+  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v2'));

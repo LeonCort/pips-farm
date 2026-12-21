@@ -22,7 +22,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     const hat=process.argv.includes('knit')?'hat-3-0':process.argv.includes('sunhat')?'hat-0-1':null;
     await page.addInitScript(hat=>{
       window.__farmTest=1;
-      if(hat)localStorage.setItem('morning-look-v1-practice',JSON.stringify({cut:5,clothes:{hat:{id:hat}}}));
+      if(hat)localStorage.setItem('morning-look-v2-practice',JSON.stringify({cut:5,clothes:{hat:{id:hat}}}));
     },hat);
     const previous=process.argv.includes('previous'),rain=process.argv.includes('rain');
     page.setDefaultTimeout(90000);
@@ -90,7 +90,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     }
     await page.locator('#boot').waitFor({state:'hidden',timeout:120000});
     if(!previous){
-      const look=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')));
+      const look=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v2-practice')));
       assert.equal(look.name,'Maja');
       assert.equal(look.freckles,1);
       if(hat){assert.equal(look.clothes.hat.id,hat);assert.equal(look.cut,3);assert.equal(look.hair,3);}

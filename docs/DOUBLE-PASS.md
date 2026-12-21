@@ -121,7 +121,7 @@ Use the First Morning route above without an interior. Add `&creator=1` to edit
 the local player or `&creator=previous` to compare with the original Pip.
 The picker uses `creator=auto` for the first visit. The shirt on the pause sign
 reopens the mirror. Names and styles live separately from progress in
-`morning-look-v1-practice` or `morning-look-v1-<slot>`. No name goes into a URL.
+`morning-look-v2-practice` or `morning-look-v2-<slot>`. No name goes into a URL.
 
 Rebuild the five cuts with `Blender -b --factory-startup --python-exit-code 1 --python tools/morning_hair.py`.
 Commit the resulting `assets/isle/hair.json` with its generator. Each cut uses

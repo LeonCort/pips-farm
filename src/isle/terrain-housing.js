@@ -53,19 +53,19 @@ function houseKit(add,oval){
     ring(x,y+.235*r,z,.05*r,.014*r,umber,'metal');
     for(const a of [-1,1])board(x+a*.083*r,y,z+.05*r,.02*r,.25*r,.02*r,umber,'metal');
   }
-  function gable(x,y,z,w,d,rise,color){
+  function gable(x,y,z,w,d,rise,color,shade='#b55236',ridge='#8e3c30'){
     const ang=Math.atan2(rise,w/2),len=Math.hypot(w/2,rise),rows=Math.ceil(len/.36);
     for(const a of [-1,1]){
       const mid=x+a*w/4;
       board(mid,y+rise/2,z,len+.04,.14,d,umber,'shingle',-a*ang);
       for(let i=0;i<rows;i++){
         const t=(i+.5)/rows;
-        board(x+a*w*t/2,y+rise*(1-t)+.099,z,len/rows+.038,.074,d+.03,i%2?color:'#b55236','clay',-a*ang);
+        board(x+a*w*t/2,y+rise*(1-t)+.099,z,len/rows+.038,.074,d+.03,i%2?color:shade,'clay',-a*ang);
       }
       for(const b of [-1,1])board(mid,y+rise/2,z+b*(d/2+.033),len+.09,.145,.105,cream,'boards',-a*ang);
       board(x+a*w*.49,y-.07,z,.125,.135,d+.08,umber);
     }
-    add(cyl(.11,.11,d+.21,10).rotateX(Math.PI/2).translate(x,y+rise+.12,z),'#8e3c30','clay');
+    add(cyl(.11,.11,d+.21,10).rotateX(Math.PI/2).translate(x,y+rise+.12,z),ridge,'clay');
   }
   function windowAt(x,y,z,w,h,lit=false){
     board(x,y,z,w+.14,h+.14,.12,cream);

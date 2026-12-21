@@ -148,6 +148,7 @@ terrain-tide.js
 terrain-clearing.js
 terrain-tents.js
 terrain-festival.js
+terrain-plot.js
 terrain-landing.js
 terrain-headwaters.js
 terrain-harbour.js
@@ -175,6 +176,12 @@ terrain-fishbook.js
 terrain-reel.js
 terrain-angling.js
 terrain-canvas.js
+terrain-home-models.js
+terrain-home-rest.js
+terrain-decor.js
+terrain-home.js
+terrain-rooms.js
+terrain-cottage.js
 terrain-market.js
 terrain-dialogue.js
 terrain-keepsake.js

@@ -20,7 +20,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
 
     await page.addInitScript(()=>{
       window.__farmTest=1;
-      localStorage.setItem('pips-first-morning-v1','untouched');
+      localStorage.setItem('pips-first-morning-v2','untouched');
     });
     await page.goto('http://localhost/test-isle.html?'+query);
     await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
@@ -37,7 +37,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       await page.waitForFunction(()=>!window.__farmTest.terrain.yard.morning.busy,null,{timeout:60000});
       assert.deepEqual((await state()).slice(1),[tool,pits,fish,bugs]);
     }
-    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
     assert.deepEqual(errors,[]);
     // A wider canopy must not swallow a pickup or move its landing spot.
     const orchard=await page.evaluate(()=>{
@@ -77,7 +77,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await page.waitForFunction(()=>!!window.__farmTest.terrain.yard.morning.market.dialog);
     await page.evaluate(()=>window.__farmTest.terrain.yard.morning.market.dialog.ok());
     assert.equal(await page.evaluate(()=>window.__farmTest.terrain.yard.morning.market.visit.reward),null);
-    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
     assert.deepEqual(errors,[]);
     console.log('Riverbank, automatic workshop celebration and save isolation passed');
   }finally{await browser.close();}

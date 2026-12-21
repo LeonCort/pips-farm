@@ -126,12 +126,13 @@ function campTextiles(){
 const campLens={fov:25,pitch:29,distance:12.8,height:.66};
 const campHome={w:2.24,d:2.32,eave:1.42,peak:2.65};
 const campOffice={w:4.35,d:3.4,eave:2.62,peak:4.2};
-function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
+function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
   const maps=campTextiles(),office=key==='host';
   const surface=(geo,map,color)=>{
     const mesh=new T.Mesh(geo,islandTint('cloth',{color,map,side:T.DoubleSide}));
     scene.add(mesh);return mesh;
   };
+  if(!house){
   const dye=office?'#dcae89':'#82694f';
   surface(new T.PlaneGeometry(w*2,d*2).rotateX(-Math.PI/2),maps.floor,dye);
   surface(new T.PlaneGeometry(2*porch.half,porch.length).rotateX(-Math.PI/2)
@@ -155,49 +156,67 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
     // Keep the groundsheet's square hem out of the round rug.
     const coords=inner.attributes.uv;
     for(let i=0;i<coords.count;i++)coords.setXY(i,.14+.72*coords.getX(i),.14+.72*coords.getY(i));
-    surface(g.rotateX(-Math.PI/2).translate(0,.012,.28),maps.rug,'#ffedcb');
+    surface(g.rotateX(-Math.PI/2).translate(0,.012,.28),maps.rug,'#ffedcb').userData.hmRound=true;
     surface(inner.rotateX(-Math.PI/2).translate(0,.016,.28),maps.floor,
-      {pip:'#399289',west:'#9b4357',east:'#355e89'}[key]);
+      {pip:'#399289',west:'#9b4357',east:'#355e89'}[key]).userData.hmRound=true;
   }else{
     surface(new T.PlaneGeometry(1.42,.74).translate(1.26,1.86,-d+.105),maps.chart,'#ffffff');
     surface(new T.PlaneGeometry(7.43,5.36).rotateX(-Math.PI/2).translate(0,.018,.036),maps.tarp,'#76acd6');
   }
-  if(!office){
+  }
+  if(lamp||house){
     const glow=new T.Sprite(new T.SpriteMaterial({map:maps.spot,color:0xffbe61,depthWrite:false,
       transparent:true,blending:T.AdditiveBlending,opacity:.42}));
     // Keep the billboard clear of the floor. The bulb lights the groundsheet.
     glow.scale.set(1.14,1.14,1);scene.add(glow);
     const bulb=new T.PointLight(0xffce81,1.43,5.25);
-    scene.add(bulb);
+    if(!house||!gfxLow)scene.add(bulb);
     // A placed floor lamp takes over from the portable lantern.
+    lamp??={};
     lamp.update=()=>{
       const placed=obstacles.find(o=>o.key==='light');
+      glow.visible=bulb.visible=!!(placed||lamp.mesh);
+      if(!glow.visible)return;
       const {x,z}=placed||lamp;
       const h=placed?1.14:.425;
       bulb.position.set(x,h+(placed?.29:.43),z+.04);glow.position.set(x,h,z+.25);
-      lamp.mesh.visible=!placed;
+      if(lamp.mesh)lamp.mesh.visible=!placed;
     };
   }
   // One instanced draw for soft contact shadows, including moved furniture.
+  const shades=384;
   const shade=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),64);
+    new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),shades);
   shade.frustumCulled=false;scene.add(shade);
   const mat=new T.Matrix4();
-  function contact(x,z,a,b){
-    mat.makeScale(a,1,b).setPosition(x,.042,z);
+  function contact(x,z,a,b,y=.042){
+    if(shade.count===shades)return;
+    mat.makeScale(a,1,b).setPosition(x,y,z);
     shade.setMatrixAt(shade.count++,mat);
   }
-  return guest=>{
+  return (guest,edit)=>{
     shade.count=0;
     lamp?.update();
-    for(const o of obstacles){
+    // A held object still owns its saved position until confirmation.
+    // Draw only the moving shadow, keeping collision and save state intact.
+    const preview=edit?.home&&hmSolid(edit);
+    for(let i=0;i<obstacles.length+(preview?1:0);i++){
+      const o=obstacles[i]||edit;
+      if(o.home&&o.mesh.visible===false)continue;
       if(guest&&o.action===0)continue;
       if(o.portable){if(lamp.mesh.visible)contact(o.x,o.z,1.14,1.08);continue;}
+      if(o.home&&hmKinds[hmKind(o.key)].small){
+        // The child's one-tile grab area is much wider than a cup's foot.
+        const width=hmKind(o.key)==='plant'?.87:.65;
+        contact(o.x,o.z,width,width);contact(o.x,o.z,width*.66,width*.66);continue;
+      }
+      if(o.home&&hmKind(o.key)==='table')for(const s of [-1,1])for(const t of [-1,1])
+        contact(o.x+s*.315,o.z+t*.315,.38,.38);
       // Let the soft edge extend beyond the footprint even on wide desks.
       contact(o.x,o.z,o.a*3.5+.32,o.b*3.5+.34);
       contact(o.x,o.z,o.a*2.45,o.b*2.35);
-      if(o.key==='bed')for(const s of [-1,1])for(const t of [-1,1]){
-        contact(o.x+s*(o.turn%2?.76:.5),o.z+t*(o.turn%2?.5:.76),.49,.32);
+      if(o.key&&hmKind(o.key)==='bed')for(const s of [-1,1])for(const t of [-1,1]){
+        contact(o.x+s*(o.turn%2?.76:(o.home?.445:.5)),o.z+t*(o.turn%2?(o.home?.445:.5):.76),.49,.32);
       }
     }
     if(guest){
@@ -205,10 +224,14 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch){
       contact(x,z,office?1.64:1.35,1.02);
       contact(x,z,.85,.46);
     }else if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
-    if(pip.position.y<.3){
-      contact(pip.position.x,pip.position.z,1.31,.91);
-      contact(pip.position.x,pip.position.z,.76,.42);
+    // Follow the steps between floors, but never a jump or the bed.
+    const step=porch.rise&&pip.position.z>d?pip.position.y+.02:.042;
+    if(pip.position.y<.3||step!==.042){
+      contact(pip.position.x,pip.position.z,1.31,step===.042?.91:.4,step);
+      contact(pip.position.x,pip.position.z,.76,step===.042?.42:.3,step);
     }
+    // Send only the shadows in use, not the whole reserve.
+    shade.instanceMatrix.updateRange.count=shade.count*16;
     shade.instanceMatrix.needsUpdate=true;
   };
 }
@@ -331,19 +354,20 @@ function campWorkshop(add,oval,limb,obstacle){
 
 // Portable canvas shelters. Furnishings use floor coordinates, independent
 // of the size and position of the pitched shell on the island.
-function campCanvas(craft,key){
-  const office=key==='host',{w,d,eave,peak}=office?campOffice:campHome;
-  const porch={half:1.04,length:1.48,exit:.87};
+function campCanvas(craft,key,house,wing=false){
+  const tiles=house?hmWidth(wing,house.level):4,depthTiles=wing?6:tiles;
+  const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:depthTiles*hmStep+.12}:office?campOffice:campHome;
+  const porch={half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
-  scene.add(office?new T.HemisphereLight(0xfff6e8,0xd7e2ee,.76):new T.HemisphereLight(0xffe6c6,0xc09894,.47));
+  const ambient=office?new T.HemisphereLight(0xfff6e8,0xd7e2ee,.76):new T.HemisphereLight(0xffe6c6,0xc09894,.47);scene.add(ambient);
   const sun=new T.DirectionalLight(office?0xffffff:0xffe0c3,office?.48:.23);
   sun.position.set(1,7,3);scene.add(sun);
   function obstacle(x,z,a,b,action,height){obstacles.push({x,z,a,b,action,height});}
   const resident=office?[-.71,-1.38]:[0,-1.43];
   let lamp=null;
-  if(!office){
+  if(!office&&!house){
     // A wire bail, rolled brim and fuel knob give the little light a silhouette
     // even against the brightest panel. Batch everything except the diffuser.
     lamp={x:-1.56,z:1.28,mesh:craft((add,oval,limb)=>{
@@ -371,7 +395,7 @@ function campCanvas(craft,key){
     lamp.mesh.position.set(lamp.x,0,lamp.z);scene.add(lamp.mesh);
     obstacles.push({x:lamp.x,z:lamp.z,a:.28,b:.28,portable:true});
   }
-  const shell=craft((add,oval,limb)=>{
+  const shell=house?new T.Group():craft((add,oval,limb)=>{
     const {bunch,disk}=houseKit(add,oval),b=campJoinery(add);
     const v=(...args)=>new T.Vector3(...args);
     const pole='#809297',joint='#35494a';
@@ -445,12 +469,19 @@ function campCanvas(craft,key){
     b(0,-.036,d+porch.length/2,porch.half*2,.068,porch.length,'#34251e','cloth',.015);
   });
   scene.add(shell);
-  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch);
+  const doors=house&&!wing?hmDoors(house.level,tiles):[];
+  if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
+  const daylight=house?hmDaylight(scene,w,d,house,wing):null;
+  const refresh=house?hmInterior(scene,craft,w,d,house,doors,wing):null;refresh?.();
+  const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house);
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
   const travel=d-campHome.d;
-  let pan=0,depth=travel,orbit=0;
+  let pan=0,depth=travel,orbit=0,overview=0;
+  const fullTent=key==='pip'&&!(new URLSearchParams(location.search).get('home')==='previous'&&new URLSearchParams(location.search).has('practice'));
   const turnTo=(from,to,t)=>from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*t;
+  // A wall has its own vertical work plane. The front is normally cut away.
+  let wallLens,activeCamera=camera;
   function draw(dt,edit,talking,guest,benchTime=-1,handoff=null){
     // Pan only into the floor space beyond the starter room. On narrow
     // displays allow extra lateral travel to keep the far corners accessible.
@@ -499,13 +530,40 @@ function campCanvas(craft,key){
       camera.lookAt(x+.23*(1-pop),1.22+.16*pop,z-.19*(1-pop));
       camera.fov=Math.max(36+7*pop,2*Math.atan((.253-.03*pop)/a)*180/Math.PI);
     }
+    if(fullTent){
+      // Frame the near corners in portrait. Only ease on release, so the first
+      // touch in the editor is always projected through the fixed edit lens.
+      overview=edit?.home?1:reduced?0:Math.max(0,overview-dt/.38);
+      const mix=smooth(0,1,overview),rest=Math.max(r*tiles/4,(w+.14)/(a*f)+back*d);
+      const tight=1-smooth(.6,1.05,a),focus=pan*(1-tight)*(1-mix);
+      const dist=Math.max((house?3.53:3.2)*depthTiles,2.85*tiles/a)/(4*f);
+      // At phone aspect a 10-wide floor can sit beyond the old 65-unit far plane.
+      camera.far=Math.max(65,rest+12,dist+12);
+      const cy=h*(1-mix),cz=depth*(1-tight)*(1-mix)+(house&&a>1?.62:.45)*mix;
+      camera.position.set(focus,cy+rest*up*(1-mix)+dist*(house?.992:.84)*mix,cz+rest*back*(1-mix)+dist*(house?.13:.55)*mix);
+      camera.lookAt(focus,cy,cz);
+    }
     if(handoff)handoff();
     camera.updateProjectionMatrix();
-    lightRoom(orbit?guest:null);
+    if(house){
+      daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=house.dim?.095:.44;
+      ambient.color.set(house.dim?0xd4e1ff:wing==='cellar'?0xf3e4dc:0xffe6c6);
+      if(wing==='cellar'&&!house.dim)ambient.intensity=.72;
+    }
+    lightRoom(orbit?guest:null,edit);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
     renderer.info.reset();
     CURVE.u.strength.value=0;
-    try{renderer.render(scene,camera);}
+    activeCamera=camera;
+    if(edit?.wall){
+      const across=edit.turn%2?d:w,range=edit.turn%2?w:d;
+      const span=Math.max(2.42,(across+.36)/a),angle=edit.turn*Math.PI/2;
+      wallLens??=new T.OrthographicCamera();
+      Object.assign(wallLens,{left:-span*a,right:span*a,top:span,bottom:-span,near:range-.55,far:range+.6});
+      wallLens.position.set(0,1.12,0);wallLens.rotation.set(0,angle,0);wallLens.updateProjectionMatrix();
+      activeCamera=wallLens;
+    }
+    try{renderer.render(scene,activeCamera);}
     finally{
       if(orbit&&guest){
         pip.position.set(x,pip.position.y,z);pip.rotation.y=yaw;
@@ -513,7 +571,7 @@ function campCanvas(craft,key){
       }
     }
   }
-  return {scene,camera,draw,resetView(){orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,wing,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){
@@ -542,12 +600,57 @@ function campFurnishing(craft,key,owner='pip'){
   });
 }
 
-function campPost(craft){
+function hmPlacePost(plan,home,craft,place,m,blocks){
+  const {owner,pos}=home,own=hmPlot(owner,pos),z=own.z+2.1;
+  // Read the island each time. Homes, walls and trees come and go.
+  const dry=(u,v)=>!m.wall(u,v)&&plan.bank(u,v)>.75&&plan.edge(u,v)<-1.5;
+  const free=(u,v,pad)=>plan.homes.every(h=>h===home||!hmPlot(h.owner,h.pos).contains(u,v,pad));
+  const room=(u,v)=>Math.min(...blocks.map(([x,w,r])=>Math.hypot(u-x,v-w)-r));
+  // At the edge of the front row. An older home may stand close to a friend
+  // or the river. Then the box moves in toward the door, or to the other side.
+  const at=side=>{
+    const spots=[side,-side].flatMap(s=>[.5,1,1.4,1.6].map(inset=>[own.x+s*(own.w-inset),z]));
+    const open=spots.filter(o=>dry(...o)&&room(...o)>.25);
+    return open.find(o=>free(...o,.2))||open.find(o=>free(...o,0))||open[0]||spots[3];
+  };
+  // Seen from the usual way in, straight in front of the door.
+  const hidden=([u,v])=>m.trees.some(t=>{
+    const eye=own.z+14.3,near=(eye-t.z)/(eye-v);
+    return t.z>v&&near>0&&Math.abs(t.x-own.x-(u-own.x)*near)<t.radius+.25;
+  });
+  const open=(u,v)=>free(u,v,.15)&&dry(u,v)&&room(u,v)>-.2;
+  // Stepping stones and hedges belong to the home itself, in the same draw.
+  const garden=()=>craft((add,oval)=>hmEntrance(add,oval,own,open)),shelter=plan.shelters[owner],yard=garden();
+  yard.scale.divide(shelter.scale);shelter.add(yard);
+  m.buildings.refresh(shelter);hmFuse(shelter);
+  plan.posts??={};
+  if(owner!=='pip'){
+    // Remember the side, so a tree felled later never moves the box.
+    const pos=home.mail?at(home.mail):[-1,1].map(at).find(o=>!hidden(o))||at(-1);
+    home.mail=pos[0]<own.x?-1:1;
+    return place(campPost(craft),plan.posts[owner]=pos);
+  }
+  let current,previous;
+  plan.garden=garden;
+  // Share the physical mailbox and the letter interaction target. Reuse
+  // place() so each new location reads the terrain beneath its own post.
+  plan.refreshPost=h=>{
+    const style=h.level>=2?h.mailbox||0:0,side=h.level>=5?h.side||0:0;
+    const id=style+'-'+side;
+    if(id===previous)return;
+    previous=id;
+    if(current){current.parent?.remove(current);current.traverse(o=>o.geometry?.dispose());}
+    plan.pipPost=plan.posts.pip=at(side?1:-1);
+    current=place(campPost(craft,style),plan.pipPost);
+  };
+  plan.refreshPost({level:0});
+}
+function campPost(craft,style=0){
   return craft((add,oval)=>{
     const {board:b}=houseKit(add,oval);
     b(0,.39,0,.088,.78,.092,'#955734');
-    b(0,.81,0,.46,.32,.38,'#d95137','metal');
-    add(cyl(.246,.246,.42,16).rotateX(1.57).translate(0,.93,0),'#da553b','metal');
+    b(0,.81,0,.46,.32,.38,['#d95137','#298770','#375d91'][style],'metal');
+    add(cyl(.246,.246,.42,16).rotateX(1.57).translate(0,.93,0),['#da553b','#4da883','#5083b5'][style],'metal');
     b(0,.914,.218,.323,.154,.02,'#fff6d2');
     b(0,.936,.233,.232,.033,.014,'#67352b');
     b(.27,1.08,0,.044,.48,.034,'#ffb13a','metal');

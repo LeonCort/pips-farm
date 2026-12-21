@@ -104,7 +104,7 @@ body.dressing > #boot{display:block!important}
 // Leon's prototype picker. Inline the same little landscapes before Three.js
 // on direct visits, so the picture survives a slow or offline game startup.
 const modes={
-  morning:['Första morgonen','Res tält · Ny start','f9b37a','ffedb0','526645'],
+  morning:['Första morgonen','Bygg ditt hem','f9b37a','ffedb0','526645'],
   bay:['West Bay','Bygg en gård vid havet','6abdd7','fff3bf','156583'],
   island:['Pips ö','Lås upp öar','95c6ec','ffedbc','276f5a'],
   farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],
@@ -158,7 +158,10 @@ function modeArt(id){
   }
   function progress(id){
     if(id==='bay')return [0,1,2,3].some(slotDay);
-    if(id==='morning')return false;
+    if(id==='morning'){
+      var journal=saved('pips-first-morning-v2');
+      return !!(journal&&journal.wallet&&Number.isInteger(journal.wallet.day)&&journal.wallet.day>0);
+    }
     if(id==='wake')return !!saved('pip-wake-1');
     var state=saved({farm:KEY,island:'pip-isle-v2',open:'pip-isle-open',sandbox:'pip-farm-sandbox-v1'}[id]);
     return !!(state&&state.v===1&&typeof state.coins==='number');
@@ -178,7 +181,7 @@ function modeArt(id){
       '<span class="view">'+modeArt(id)+'</span><strong>'+m[0]+'</strong><small>'+m[1]+'</small>'+
       (resume?'<b>▶ Fortsätt</b>':'')+'</a>';
   }
-  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&practice=1&creator=auto&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
+  pick('morning','isle.html?terrain=northwest&brook=1&mill=1&start=home&creator=auto&projection=stable&opening=landing&season=summer&days=1&nolog=1&quality='+quality()+sub);
   pick('bay','#westbay');
   pick('island','isle.html'+q);
   pick('farm','bondgard.html'+q);
