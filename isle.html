@@ -1836,7 +1836,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221225040">
+<meta name="app-ver" content="20261221231412">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -36299,7 +36299,7 @@ function hmUnder(o,room){
 // hangs from the ceiling or sits round the corner cannot share the spot.
 function hmClash(o,v,room){
   const kind=p=>hmKinds[hmKind(p.key||'')]||{};
-  if(o.ceiling!==v.ceiling){
+  if(!o.ceiling!==!v.ceiling){
     const [lamp,floor]=o.ceiling?[o,v]:[v,o];
     if(kind(lamp).low<(floor.high||kind(floor).high)&&hmOverlap(o,v))return true;
   }

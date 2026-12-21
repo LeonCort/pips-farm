@@ -116,7 +116,7 @@ function hmUnder(o,room){
 // hangs from the ceiling or sits round the corner cannot share the spot.
 function hmClash(o,v,room){
   const kind=p=>hmKinds[hmKind(p.key||'')]||{};
-  if(o.ceiling!==v.ceiling){
+  if(!o.ceiling!==!v.ceiling){
     const [lamp,floor]=o.ceiling?[o,v]:[v,o];
     if(kind(lamp).low<(floor.high||kind(floor).high)&&hmOverlap(o,v))return true;
   }
