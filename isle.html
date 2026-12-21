@@ -1316,6 +1316,15 @@ body:has(.riverGuide[open]) #menuBtn,
   .tentRoom .hmFacade canvas{height:min(48vh,194px)}
   .tentRoom .hmFacade section button strong{font-size:14px}
 }
+
+.tentRoom .tentStrip.hmStorageCard{flex-wrap:nowrap;gap:4px}
+.tentRoom .tentStrip.hmStorageCard svg{width:clamp(35px,10vw,62px)}
+.tentRoom .hmShelf>section button{position:relative}
+.tentRoom .hmCount{position:absolute;top:7px;right:8px;padding:1px 7px;border-radius:10px;background:#fff8df;color:#4d3427;font-size:14px;white-space:nowrap}
+/* The cog and its wardrobe reminder cover the far corner of a wide floor.
+   They return as soon as the piece is placed or cancelled. */
+body:has(.tentRoom:not([hidden]) .tentEdit) #menuBtn{visibility:hidden}
+.tentRoom .hmBuyStore>svg:first-child path{stroke:#fff8df}
 </style>
 </head>
 <body>
@@ -1697,7 +1706,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221111115">
+<meta name="app-ver" content="20261221124304">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -34234,8 +34243,8 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),64);
   shade.frustumCulled=false;scene.add(shade);
   const mat=new T.Matrix4();
-  function contact(x,z,a,b){
-    mat.makeScale(a,1,b).setPosition(x,.042,z);
+  function contact(x,z,a,b,y=.042){
+    mat.makeScale(a,1,b).setPosition(x,y,z);
     shade.setMatrixAt(shade.count++,mat);
   }
   return (guest,edit)=>{
@@ -34268,9 +34277,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       contact(x,z,office?1.64:1.35,1.02);
       contact(x,z,.85,.46);
     }else if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
-    if(pip.position.y<.3){
-      contact(pip.position.x,pip.position.z,1.31,.91);
-      contact(pip.position.x,pip.position.z,.76,.42);
+    // Follow the steps between floors, but never a jump or the bed.
+    const step=porch.rise&&pip.position.z>d?pip.position.y+.02:.042;
+    if(pip.position.y<.3||step!==.042){
+      contact(pip.position.x,pip.position.z,1.31,step===.042?.91:.4,step);
+      contact(pip.position.x,pip.position.z,.76,step===.042?.42:.3,step);
     }
     shade.instanceMatrix.needsUpdate=true;
   };
@@ -34395,9 +34406,9 @@ function campWorkshop(add,oval,limb,obstacle){
 // Portable canvas shelters. Furnishings use floor coordinates, independent
 // of the size and position of the pitched shell on the island.
 function campCanvas(craft,key,house,wing=false){
-  const tiles=wing?6:house?hmStages[house.level].size:4;
-  const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:tiles*hmStep+.12}:office?campOffice:campHome;
-  const porch={half:1.04,length:1.48,exit:.87};
+  const tiles=house?hmWidth(wing,house.level):4,depthTiles=wing?6:tiles;
+  const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:depthTiles*hmStep+.12}:office?campOffice:campHome;
+  const porch={half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -34511,8 +34522,8 @@ function campCanvas(craft,key,house,wing=false){
   scene.add(shell);
   const doors=house&&!wing?hmDoors(house.level,tiles):[];
   if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
-  const daylight=house?hmDaylight(scene,w,d,house):null;
-  const refresh=house?hmInterior(scene,craft,w,d,house):null;refresh?.();
+  const daylight=house?hmDaylight(scene,w,d,house,wing):null;
+  const refresh=house?hmInterior(scene,craft,w,d,house,doors,wing):null;refresh?.();
   const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house);
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
@@ -34576,7 +34587,9 @@ function campCanvas(craft,key,house,wing=false){
       overview=edit?.home?1:reduced?0:Math.max(0,overview-dt/.38);
       const mix=smooth(0,1,overview),rest=Math.max(r*tiles/4,(w+.14)/(a*f)+back*d);
       const tight=1-smooth(.6,1.05,a),focus=pan*(1-tight)*(1-mix);
-      const dist=Math.max(house?3.53:3.2,2.85/a)/f*tiles/4;
+      const dist=Math.max((house?3.53:3.2)*depthTiles,2.85*tiles/a)/(4*f);
+      // At phone aspect a 10-wide floor can sit beyond the old 65-unit far plane.
+      camera.far=Math.max(65,rest+12,dist+12);
       const cy=h*(1-mix),cz=depth*(1-tight)*(1-mix)+(house&&a>1?.62:.45)*mix;
       camera.position.set(focus,cy+rest*up*(1-mix)+dist*(house?.992:.84)*mix,cz+rest*back*(1-mix)+dist*(house?.13:.55)*mix);
       camera.lookAt(focus,cy,cz);
@@ -34585,7 +34598,8 @@ function campCanvas(craft,key,house,wing=false){
     camera.updateProjectionMatrix();
     if(house){
       daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=house.dim?.095:.44;
-      ambient.color.set(house.dim?0xd4e1ff:0xffe6c6);
+      ambient.color.set(house.dim?0xd4e1ff:wing==='cellar'?0xf3e4dc:0xffe6c6);
+      if(wing==='cellar'&&!house.dim)ambient.intensity=.72;
     }
     lightRoom(orbit?guest:null,edit);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
@@ -34593,9 +34607,10 @@ function campCanvas(craft,key,house,wing=false){
     CURVE.u.strength.value=0;
     activeCamera=camera;
     if(edit?.wall){
-      const span=Math.max(2.42,(w+.36)/a),angle=edit.turn*Math.PI/2;
+      const across=edit.turn%2?d:w,range=edit.turn%2?w:d;
+      const span=Math.max(2.42,(across+.36)/a),angle=edit.turn*Math.PI/2;
       wallLens??=new T.OrthographicCamera();
-      Object.assign(wallLens,{left:-span*a,right:span*a,top:span,bottom:-span,near:d-.55,far:d+.6});
+      Object.assign(wallLens,{left:-span*a,right:span*a,top:span,bottom:-span,near:range-.55,far:range+.6});
       wallLens.position.set(0,1.12,0);wallLens.rotation.set(0,angle,0);wallLens.updateProjectionMatrix();
       activeCamera=wallLens;
     }
@@ -34607,7 +34622,7 @@ function campCanvas(craft,key,house,wing=false){
       }
     }
   }
-  return {scene,doors,get camera(){return activeCamera;},tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){
@@ -34777,7 +34792,7 @@ function hmStock(house,goods){
 function hmAcquire(house,goods,items,wallet,bag,reserve,kind,commit=false){
   const k=hmCatalog[kind];
   if(!house.level||!Object.hasOwn(hmCatalog,kind)||house.level<k.min)return 'locked';
-  if(hmStock(house,goods).length-items.size>=hmStages[house.level].slots)return 'full';
+  if(hmStock(house,goods).length-items.size>=hmCapacity(house))return 'full';
   if(k.price&&wallet.coins<k.price)return 'coins';
   for(const [id,n] of Object.entries(k.cost||{})){
     if((bag[id]||0)<n)return 'short';
@@ -34803,8 +34818,9 @@ function hmWallFrame(o,room){
   return {angle:o.turn*Math.PI/2,distance:axis-.18};
 }
 function hmWallFits(o,room){
-  if(o.turn===0&&Math.abs(Math.abs(o.x)-room.w*.6)<o.a+.77&&Math.abs(1.375-o.z-1.8)<o.b+.84)return false;
-  if(o.turn===2||room.doors?.some(d=>d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
+  const panes=room.windows||hmWindows(room.w);
+  if(o.turn===0&&panes.some(p=>Math.abs(o.x-p.x)<o.a+p.a&&Math.abs(1.375-o.z-p.y)<o.b+p.b))return false;
+  if(o.turn===2||room.doors?.some(d=>!d.stairs&&d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
   return true;
 }
 function hmSolid(o){return !o.rug&&!o.on&&!o.wall&&!o.ceiling;}
@@ -34906,6 +34922,8 @@ function hmSnap(o,x,z,w=4,d=4){
   return o;
 }
 function hmOverlap(u,v){return Math.abs(u.x-v.x)<u.a+v.a-.0001&&Math.abs(u.z-v.z)<u.b+v.b-.0001;}
+// A rug may lie anywhere else, even by a door, but never across the opening.
+function hmOverHole(o,doors){return !!doors?.some(d=>d.stairs<0&&hmOverlap(o,d.solid));}
 // Walk between half-cell centres, checking clearance for the actual .23 radius.
 function hmSide(room){return room.w-.42;}
 function hmInside(room,x,z){
@@ -34925,13 +34943,15 @@ function hmConnect(list,room,x,z,p){
   }
   return across||along;
 }
-function hmRoute(list,pipPos,room,w=room.tiles||4,d=w){
+function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   const beds=list.filter(o=>o.key==='bed'||o.kind==='bed'),size=w*2,seen=new Uint8Array(size*d*2);
   // Sample the outer columns just inside the walk limit. Dropping those
   // columns strands children who have stepped aside to decorate. Furniture
   // still needs full body clearance at these adjusted points.
   const side=hmSide(room)-.001;
-  const doors=room.doors||[];let reached=0;
+  const doors=(room.doors||[]).map(d=>d.landing||d);let reached=0;
+  // Steps are solid. Reach their landing without brushing the way upstairs.
+  list=list.concat((room.doors||[]).flatMap(d=>d.block||[]));
   const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
@@ -34984,18 +35004,18 @@ function hmBuild(craft,key){
   return mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
-function hmMarks(tiles=4,wall=false,ceiling=false){
+function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
   const maps=hmMarks.maps??={};
-  const id=tiles+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
+  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
   function paint(size,draw){
     const c=document.createElement('canvas');c.width=c.height=size;
     const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
     return new T.CanvasTexture(c);
   }
   const grid=paint(1024,g=>{
-    g.scale(4/tiles,wall?8/5:4/tiles);
+    g.scale(4/tiles,wall?8/5:4/depth);
     const stroke=tiles/4;
-    for(let i=0;i<=tiles*2;i++)for(let j=0;j<=tiles*2;j++){
+    for(let i=0;i<=tiles*2;i++)for(let j=0;j<=depth*2;j++){
       const x=i*128,y=j*128;
       g.globalAlpha=i%2||j%2?.65:1;
       g.fillRect(x-13,y-2*stroke,26,4*stroke);g.fillRect(x-2*stroke,y-13,4*stroke,26);
@@ -35004,7 +35024,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false){
     }
     if(wall||ceiling)return;
     // A stitched runner with two footprints marks the reserved entrance.
-    g.translate((tiles-4)*128,(tiles-4)*256);
+    g.translate((tiles-4)*128,(depth-4)*256);
     g.globalAlpha=.15;g.fillRect(384,768,256,256);
     g.globalAlpha=.8;
     for(const dir of [-1,1]){
@@ -35051,7 +35071,8 @@ function hmEditor(craft,items,position){
     grid.rotation.set(0,0,0);plate.rotation.set(0,0,0);
     grid.position.set(0,.045,0);
     grid.material.color.set(room.tiles>4&&room.gridDark?.()?0x38222a:0xffe6a1);
-    grid.material.map=hmMarks(room.tiles).grid;grid.scale.setScalar((room.tiles||4)/4);
+    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles).grid;
+    grid.scale.set((room.tiles||4)/4,1,(room.depthTiles||room.tiles||4)/4);
     room.scene.add(grid,plate);
   }
   function pose(o,room){
@@ -35079,11 +35100,11 @@ function hmEditor(craft,items,position){
   function snapshot(){
     return [...items.values()].map(({key,gx,gz,x,z,turn,on,off})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{})}));
   }
-  function reset(data,room,tiles=room?.tiles||4){
+  function reset(data,room,tiles=room?.tiles||4,depth=room?.depthTiles||tiles){
     for(const o of items.values())o.mesh.parent?.remove(o.mesh);
     items.clear();
     for(const o of data){
-      const entry=hmSnap({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,mesh:model(o.key)},o.x,o.z,tiles,tiles);
+      const entry=hmSnap({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,mesh:model(o.key)},o.x,o.z,tiles,depth);
       items.set(o.key,entry);
     }
     if(room)sync(room);
@@ -35092,18 +35113,19 @@ function hmEditor(craft,items,position){
     o.turn=(o.turn+spin+4)%4;
     // The front is cut away during play. Never offer an invisible mount.
     if(spin&&o.turn===2&&hmKinds[hmKind(o.key)].wall)o.turn=spin<0?1:3;
-    const tiles=room.tiles||4;hmSnap(o,x,z,tiles,tiles);delete o.on;
+    const tiles=room.tiles||4,depth=room.depthTiles||tiles;
+    hmSnap(o,x,z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth);delete o.on;
     const others=[...items.values()].filter(v=>v.key!==o.key&&v.on!==o.key);
     const parent=hmKinds[hmKind(o.key)].small&&others.find(v=>hmKinds[hmKind(v.key)].top&&Math.abs(v.x-o.x)<.4&&Math.abs(v.z-o.z)<.4);
-    if(parent){o.on=parent.key;hmSnap(o,parent.x,parent.z,tiles,tiles);}
+    if(parent){o.on=parent.key;hmSnap(o,parent.x,parent.z,tiles,depth);}
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
     if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on);
-    else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v));
-    else valid=!(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
+    else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
     checked=o;pose(o,room);
     if(held)held.mesh.position.set(o.x,hmKinds[hmKind(o.key)].top,o.z);
@@ -35113,14 +35135,15 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       for(const m of [grid,plate])m.rotation.set(Math.PI/2,angle,0,'YXZ');
-      grid.material.map=hmMarks(tiles,true).grid;grid.scale.z=5/8;grid.position.set(0,1.375,-distance-.1).applyAxisAngle(hmAxis,angle);
+      const across=o.turn%2?depth:tiles;
+      grid.material.map=hmMarks(across,true).grid;grid.scale.set(across/4,1,5/8);grid.position.set(0,1.375,-distance-.1).applyAxisAngle(hmAxis,angle);
       plate.position.copy(o.mesh.position);plate.position.z-=Math.cos(angle)*.095;plate.position.x-=Math.sin(angle)*.095;
     }
     // On a blocked wall a window or another clock can cover the
     // warning. Draw its translucent fill and solid outline over the obstacle.
     plate.material.depthTest=!(o.wall&&!valid);
     if(o.ceiling){
-      grid.material.map=hmMarks(tiles,false,true).grid;
+      grid.material.map=hmMarks(tiles,false,true,depth).grid;
       grid.position.y=2.12;
     }
     if(o.wall){
@@ -35163,13 +35186,13 @@ function hmEditor(craft,items,position){
       packed=packed.filter(v=>v.key!==o.key&&v.on!==o.key);
       if(old)room.scene.remove(old.mesh);
       items.set(o.key,o);
-      if(held)items.set(held.key,hmSnap(held,o.x,o.z,room.tiles,room.tiles));
+      if(held)items.set(held.key,hmSnap(held,o.x,o.z,room.tiles,room.depthTiles||room.tiles));
     }
     held=checked=null;sync(room);
   }
   return {begin,adjust,finish,sync,snapshot,valid:o=>checked===o&&valid,
     get packed(){return packed.map(o=>({...o}));},
-    restore(data,tiles=4,groups=[]){history.length=0;packed=groups.map(o=>({...o}));reset(data,null,tiles);},
+    restore(data,tiles=4,groups=[],depth=tiles){history.length=0;packed=groups.map(o=>({...o}));reset(data,null,tiles,depth);},
     stow(room,key,space){
       if(!items.has(key)||key==='bed')return false;
       const before=snapshot(),keep=before.filter(o=>o.key!==key&&o.on!==key);
@@ -35193,7 +35216,9 @@ function hmEditor(craft,items,position){
 const hmWings=[
   {id:'rear',name:'Bakre rummet',turn:0,level:3,ink:'#37776e'},
   {id:'left',name:'Vänstra rummet',turn:1,level:4,ink:'#a04d36'},
-  {id:'right',name:'Högra rummet',turn:3,level:5,ink:'#52619c'}
+  {id:'right',name:'Högra rummet',turn:3,level:5,ink:'#52619c'},
+  {id:'loft',name:'Övervåningen',turn:1,level:6,stairs:1,ink:'#26796b'},
+  {id:'cellar',name:'Källaren',turn:3,level:7,stairs:-1,ink:'#775392'}
 ];
 const hmStyles=[
   ['roof',2,'Tak',['#d15b3b','#387e84','#655b98']],
@@ -35203,23 +35228,184 @@ const hmStyles=[
   ['style',4,'Husstil',['#ffdfaa','#814531']],
   ['side',5,'Flytta lådan',['left','right']]
 ];
+function hmStyleOptions(s,key){
+  const options=hmStyles.find(o=>o[0]===key)[3];
+  const bonus={roof:'#46704b',door:'#7c4481',siding:'#a7c8e3'};
+  return s.level===7&&!s.balance&&bonus[key]?[...options,bonus[key]]:options;
+}
 function hmWingValid(s){
-  if(!hmStyles.every(([k,min,,choices])=>s[k]===undefined||s.level>=min&&Number.isInteger(s[k])&&s[k]>=0&&s[k]<choices.length))return false;
+  if(!hmStyles.every(([k,min,,choices])=>s[k]===undefined||s.level>=min&&Number.isInteger(s[k])&&s[k]>=0&&s[k]<hmStyleOptions(s,k).length))return false;
   if(s.rooms===undefined)return true;
   return !!s.rooms&&typeof s.rooms==='object'&&!Array.isArray(s.rooms)&&Object.entries(s.rooms).every(([id,o])=>
     hmWings.some(w=>w.id===id&&s.level>=w.level)&&o&&Number.isInteger(o.wall)&&!!hmWalls[o.wall]&&
     Number.isInteger(o.floor)&&!!hmFloors[o.floor]&&typeof o.dim==='boolean'&&
     (o.accent===undefined||Number.isInteger(o.accent)&&!!hmWalls[o.accent]));
 }
+function hmWidth(id,level){return !id?hmStages[level].size:id==='loft'||id==='cellar'?10:6;}
 function hmDoors(level,tiles){
   const reach=tiles*hmStep-.825;
   return hmWings.filter(w=>level>=w.level).map(w=>{
     const sign=w.turn===1?-1:w.turn===3?1:0;
+    // The reserved bay holds the steps and, behind them, one clear half-tile
+    // row. That landing is the walking goal and where Pip steps off again.
+    // solid is what is drawn. block also fills the sliver out to the side wall,
+    // so nobody can walk in behind the railing.
+    const inner=1.75,wall=tiles*hmStep+.08;
+    if(w.stairs)return {...w,x:sign*2.75,z:reach,a:1.1,b:.825,
+      solid:{x:sign*2.75,z:reach+.275,a:1,b:.55},
+      block:{x:sign*(inner+wall)/2,z:reach+.275,a:(wall-inner)/2,b:.55},landing:{x:sign*2.2,z:reach-.55}};
     return {...w,x:sign*reach,z:sign?0:-reach,a:sign?.825:1.1,b:sign?1.1:.825};
   });
 }
+// One list places the window art, its daylight and the wall space to keep free.
+// Every new pane stays inside the area the first windows already kept free, so
+// no placed clock can end up behind one.
+function hmWindows(w,wing){
+  const size=wing==='cellar'?{y:2.42,a:.5,b:.27}:{y:1.8,a:.77,b:.84};
+  return [-1,1].map(s=>({x:s*w*.6,...size}));
+}
+// Brushing past the steps is not a wish to climb them. A tap has to land on
+// them. Keys have to push straight in, or forward and toward the stair's side.
+// Anything else slides along the edge.
+function hmClimbs(s,dx,dz,target){
+  return target?Math.sign(s.x)*target.x>Math.abs(s.x)-s.a-.23&&target.z>s.z-s.b-.23:
+    !dx||!dz||Math.sign(s.x)*dx>0&&dz>0;
+}
+// Fieldstone up to the window line, laid in broken courses on three walls.
+function hmStoneWall(b,w,d){
+  const tones=['#9c8d86','#b3a398','#87797a','#a7978c','#93827c'];
+  const top=1.12,rows=4,h=top/rows;
+  const course=(length,put)=>{
+    for(let j=0;j<rows;j++){
+      const n=Math.round(length/.74),size=length/n;
+      for(let i=j%2?-1:0;i<n;i++){
+        const from=Math.max(0,(i+(j%2?.5:0))*size),to=Math.min(length,(i+(j%2?1.5:1))*size);
+        const cut=((i+2)*7+j*5)%5;
+        put((from+to)/2-length/2,(j+.5)*h,to-from-.028,h-.026,.012*(cut%3),tones[cut]);
+      }
+    }
+  };
+  b(0,top/2,-d+.012,w*2,top,.09,'#5f5352','stone');
+  course(w*2,(u,y,l,t,out,c)=>b(u,y,-d+.052+out/2,l,t,.06+out,c,'stone'));
+  for(const a of [-1,1]){
+    b(a*(w-.06),top/2,0,.045,top,2*d,'#5f5352','stone');
+    course(d*2,(u,y,l,t,out,c)=>b(a*(w-.09-out/2),y,u,.04+out,t,l,c,'stone'));
+  }
+}
+// One heavy beam above everything a child can hang, with cut joist ends.
+function hmCellarBeam(b,w,d){
+  const wood='#7a4a30',dark='#573a30';
+  b(0,2.92,-d+.13,w*2+.3,.25,.3,wood);
+  for(let x=-w+.56;x<w;x+=1.1)b(x,2.95,-d+.32,.17,.17,.13,dark);
+  for(const a of [-1,1]){
+    b(a*w,2.92,0,.27,.25,2*d+.24,wood);
+    b(a*(w-.04),1.38,d-.02,.2,2.76,.17,wood);
+  }
+}
+// The back wall climbs into a gable. Its roof only leans outward and upward,
+// so neither the floor grid nor a wall item is ever behind a rafter.
+function hmAttic(add,b,w,d){
+  const base=2.9,rise=1.2,ang=Math.atan2(rise,w),len=Math.hypot(w,rise),dark='#80492c',oak='#a86238';
+  const gable=new T.Shape();gable.moveTo(-w,0);gable.lineTo(w,0);gable.lineTo(0,rise);
+  add(new T.ExtrudeGeometry(gable,{depth:.09,bevelEnabled:false}).translate(0,base,-d-.05),'#f0cd97','boards');
+  for(let i=1;i<5;i++)b(0,base+i*.23,-d+.045,2*w*(1-i*.23/rise)-.1,.022,.012,'#d3a26c');
+  for(const a of [-1,1]){
+    const slope=(x,y,z,l,h,t,c,kind)=>b(a*x,y,z,l,h,t,c,kind,-a*ang);
+    slope(w/2+.12,base+rise/2+.09,-d+.05,len+.42,.15,.32,dark);
+    slope(w/2+.14,base+rise/2+.205,-d+.03,len+.52,.075,.42,'#c4583a','clay');
+    b(a*w*.3,base+rise*.33,-d+.1,.13,rise*.66,.1,oak);
+    // Sawn rafter ends continue the same pitch along both side walls.
+    for(let z=-d+.62;z<d;z+=.98)slope(w+.12,2.96,z,.62,.13,.13,oak);
+    b(a*w,2.86,0,.2,.12,2*d+.2,dark);
+  }
+  b(0,base+rise*.32,-d+.11,w*1.18,.12,.12,oak);
+  b(0,base+rise*.5,-d+.1,.16,rise*.95,.1,oak);
+}
+// Arrival from the stairs. Upstairs the steps sink away from the floor and Pip
+// follows them (porch.rise). Steps climbing toward the camera would hide their
+// own treads, so the cellar has a flat landing with its flight in profile.
+function hmArrival(add,oval,b,d,down){
+  const umber='#573a30',post=(x,y,z)=>{
+    b(x,y+.17,z,.1,.72,.1,umber);oval(x,y+.58,z,.088,.088,.088,'#ffb74c','brass');
+  };
+  if(down){
+    const run=.24,rise=.14;
+    for(let i=0;i<5;i++){
+      const z=d+.1+run*(i+.5),y=-rise*(i+1);
+      b(0,y,z,2.02,.075,run+.04,['#ffe5af','#efca93','#cfa67d','#a57f68','#7b5c55'][i]);
+      b(0,y+rise/2+.02,z-run/2,2.02,rise,.03,'#8a5236');
+    }
+    // A small edge closes the gap between the boards and the first step.
+    b(0,-.03,d+.09,2.02,.07,.07,umber);
+    for(const a of [-1,1]){post(a*1.09,0,d+.12);post(a*1.09,-.6,d+1.22);}
+    return;
+  }
+  b(0,-.13,d+.62,2.08,.22,1.14,'#8f8280','stone');
+  for(const x of [-.69,0,.69])for(const v of [0,1])b(x,-.005,d+.35+v*.54,.67,.05,.52,(x>0)===!!v?'#c0b0a1':'#ad9e93','stone');
+  for(let i=0;i<5;i++){
+    const x=-1.2-.31*i,h=.13*(i+1);
+    b(x,(h-.24)/2,d+.72,.31,h+.24,.9,['#7f7371','#877b77','#8f827d','#978a84','#9f928a'][i],'stone');
+    b(x,h,d+.72,.325,.055,.94,'#ecd8b8','stone');
+    if(i%2===0)post(x,h,d+1.16);
+  }
+}
+// The way down is a real opening. Everything laid on the floor goes around it.
+function hmWell(doors){
+  const s=doors?.find(d=>d.stairs<0)?.solid;
+  return s&&{left:s.x-s.a+.05,right:s.x+s.a-.05,back:s.z-s.b+.05,front:s.z+s.b-.05};
+}
+function hmAround(x1,x2,z1,z2,hole){
+  if(!hole||x2<=hole.left||x1>=hole.right||z2<=hole.back||z1>=hole.front)return [[x1,x2,z1,z2]];
+  const back=Math.max(z1,hole.back),front=Math.min(z2,hole.front);
+  return [[x1,x2,z1,back],[x1,x2,front,z2],[x1,hole.left,back,front],[hole.right,x2,back,front]]
+    .filter(([a,b,c,d])=>b-a>.004&&d-c>.004);
+}
+function hmStairwell(craft,room,door){
+  const h=hmWell([door]),w=h.right-h.left,d=h.front-h.back,x=(h.left+h.right)/2,z=(h.back+h.front)/2,deep=1.04;
+  room.scene.add(craft((add,oval)=>{
+    const {board:b,umber}=houseKit(add,oval);
+    // Steps start level with the floor by the entrance and sink into shadow.
+    ['#ffe5af','#cf9f5f','#80562f','#33251c','#15100e'].forEach((c,i)=>{
+      const y=-.09-.19*i,run=w/5;
+      b(h.left+run*(i+.5),(y-deep)/2,z,run,y+deep,d,c);
+      b(h.left+run*(i+1)-.03,y+.006,z,.06,.02,d,['#573a30','#573a30','#ecc68f','#b08d69','#2a1f1a'][i]);
+    });
+    // The camera sees only the upper half, so the dark has to start there.
+    for(let i=0;i<5;i++)b(x,-.13-.2*i,h.back+.012,w,.19,.024,['#6a5445','#382a23','#1c1512','#120d0c','#0d0a09'][i],'stone');
+    for(let i=0;i<5;i++)b(h.right-.012,-.13-.2*i,z,.024,.19,d,['#5c493d','#30241e','#181210','#100c0b','#0b0808'][i],'stone');
+    // A painted rim marks the edge. The far side stays open to the landing.
+    for(const [px,pz,pw,pd] of [[x,h.back-.03,w+.12,.06],[x,h.front+.03,w+.12,.06],[h.right+.03,z,.06,d]])
+      b(px,.022,pz,pw,.052,pd,umber);
+    // Guard the deep end only, so the sinking steps stay in plain view.
+    for(const pz of [h.back,h.front]){
+      b(h.right+.03,.27,pz,.08,.54,.08,umber);oval(h.right+.03,.57,pz,.078,.078,.078,'#ffb74c','brass');
+    }
+    b(h.right+.03,.44,z,.055,.065,d,'#ffe5af');
+  }));
+  // Below the cut-away front the shaft would hang in the dark. This sheet only
+  // writes depth, before the shaft draws, so the backdrop shows through.
+  const veil=new T.Mesh(new T.PlaneGeometry(w+.3,deep+.2).translate(x,-deep/2-.13,h.front+.02),
+    new T.MeshBasicMaterial({colorWrite:false}));
+  veil.renderOrder=-1;room.scene.add(veil);
+}
 function hmDoorArt(craft,room){
   for(const door of room.doors){
+    if(door.stairs<0){hmStairwell(craft,room,door);continue;}
+    if(door.stairs){
+      const stair=craft((add,oval)=>{
+        const {board:b,cream,umber}=houseKit(add,oval);
+        b(0,.044,0,1.99,.082,1.1,umber);
+        for(let i=0;i<5;i++){
+          const h=.14+.127*(4-i),x=(i-2)*.38;
+          b(x,h/2,0,.38,h,1.01,door.ink);
+          b(x,h,0,.385,.063,1.05,cream);
+          // Rail on the near side only, open toward the landing.
+          b(x,(h+.43)/2,.495,.085,h+.43,.085,umber);
+          oval(x,h+.46,.495,.078,.078,.078,'#ffb74c','brass');
+        }
+      });
+      stair.position.set(door.solid.x,0,door.solid.z);room.scene.add(stair);continue;
+    }
     const frame=craft((add,oval)=>{
       const {board:b}=houseKit(add,oval),z=-room.d+.21;
       b(0,1.07,z,1.83,2.14,.11,'#4c302d');
@@ -35279,19 +35465,32 @@ function hmReflow(data,level,bedFirst=false){
     else if(o.key==='bed')return bedFirst?null:hmReflow(data,level,true);
     else packed.push(...data.filter(v=>v.on===o.key));
   }
-  placed.push(...source.filter(o=>o.rug||o.ceiling));
+  // Slide a rug off a new opening. With no free floor left it goes to storage.
+  const rugs=source.filter(o=>o.rug),off=rugs.filter(o=>hmOverHole(o,doors));
+  const laid=rugs.filter(o=>!off.includes(o));
+  for(const o of off){
+    let best;
+    for(let x=1-tiles;x<tiles;x++)for(let z=1-tiles;z<tiles;z++){
+      const p=hmSnap({...o},x*hmStep,z*hmStep,tiles,tiles);
+      p.dist=(p.x-o.x)**2+(p.z-o.z)**2;
+      if((!best||p.dist<best.dist)&&!hmOverHole(p,doors)&&!laid.some(v=>hmOverlap(p,v)))best=p;
+    }
+    if(best)laid.push(best);
+  }
+  placed.push(...laid,...source.filter(o=>o.ceiling));
   const byKey=new Map(placed.map(o=>[o.key,o]));
   const pieces=[];
   for(const item of data){
     const host=byKey.get(item.on||item.key);
     if(host)pieces.push({...item,x:host.x,z:host.z,turn:item.on?item.turn:host.turn});
   }
-  return {pieces,packed,moved:pending.length};
+  return {pieces,packed,moved:pending.length+off.length};
 }
 // Use the same layout in the mayor's proposal and at home. Gold
 // marks the addition, teal marks the rooms the child already owns.
 function hmPlanIcon(level){
   let map='<svg viewBox="0 0 96 76" aria-hidden="true" fill="#68b8a7" stroke="#674231" stroke-width="3">';
+  if(level>=6)return map+'<rect x="10" y="13" width="76" height="48" rx="8" fill="#ffcc5e"/><path transform="rotate('+(level===6?0:180)+' 48 37)" d="M48 53V21M33 36L48 21L63 36" stroke-linejoin="round" stroke-width="7" fill="none"/></svg>';
   for(const [min,x,y,w] of [[2,31,34,34],[3,34,3,28],[4,1.5,37,26],[5,68.5,37,26]]){
     if(level<min)continue;
     map+='<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+w+'" rx="5" '+(level===min?'fill="#ffcc5e"':'')+'/>';
@@ -35307,14 +35506,21 @@ const hmStages=[
   {size:8,slots:120,price:48,name:'Större rum'},
   {size:8,slots:240,price:84,name:'Bakre rummet'},
   {size:8,slots:320,price:132,name:'Vänstra rummet'},
-  {size:8,slots:400,price:184,name:'Högra rummet'}
+  {size:8,slots:400,price:184,name:'Högra rummet'},
+  {size:8,slots:800,price:300,name:'Övervåningen'},
+  {size:8,slots:1600,price:600,name:'Källaren'}
 ];
+// Storage is bought outright. Never allocate one model per empty slot.
+const hmStorage=[[2400,72],[3200,96],[4000,120],[5000,144],[7000,168],[9000,192]];
+function hmCapacity(s){return s.storage?hmStorage[s.storage-1][0]:hmStages[s.level].slots;}
+function hmNextStorage(s){return s.level===7&&!s.balance&&hmStorage[s.storage||0];}
 const hmWalls=['#91c7b9','#eebba1','#b3bfdd'],hmFloors=['#cf8c53','#f1c083','#9e6650'];
 function hmHouse(data={}){
   return {level:0,balance:0,wall:0,floor:0,dim:false,...data};
 }
 function hmHouseValid(s){
   if(!s||!Number.isInteger(s.level)||!hmStages[s.level])return false;
+  if(s.storage!==undefined&&(!Number.isInteger(s.storage)||s.storage<1||s.storage>hmStorage.length||s.level!==7||s.balance!==0))return false;
   return hmWingValid(s)&&hmDecorValid(s)&&Number.isInteger(s.balance)&&s.balance>=0&&s.balance<=hmStages[s.level].price&&
     Number.isInteger(s.wall)&&!!hmWalls[s.wall]&&Number.isInteger(s.floor)&&!!hmFloors[s.floor]&&
     (s.dim===undefined||typeof s.dim==='boolean')&&(!s.order||(!s.balance&&s.order.to===s.level+1&&
@@ -35326,6 +35532,11 @@ function hmProject(s,wallet,action){
     s.level=s.order.to;s.balance=hmStages[s.level].price;delete s.order;return true;
   }
   if(wallet.lesson!==4||s.order)return false;
+  if(action==='storage'){
+    const next=hmNextStorage(s);
+    if(!next||wallet.coins<next[1])return false;
+    wallet.coins-=next[1];s.storage=(s.storage||0)+1;return true;
+  }
   if(action==='order'&&!s.balance&&hmStages[s.level+1]){
     s.order={day:wallet.day+1,to:s.level+1};return true;
   }
@@ -35368,22 +35579,46 @@ function hmExterior(plan,craft,house){
   plan.cottageShell(true);
 }
 // One reusable shell. Refresh the two finish meshes only when a swatch changes.
-function hmInterior(scene,craft,w,d,house){
-  const cream='#ffe5af',oak='#95502f',pine='#34786e';
+function hmInterior(scene,craft,w,d,house,doors,wing){
+  const cellar=wing==='cellar',loft=wing==='loft';
+  const hole=hmWell(doors);
+  const cream='#ffe5af',oak='#95502f',panel=loft?'#d99f62':'#34786e',groove=loft?'#efc48c':'#4e9083';
   scene.add(craft((add,oval)=>{
-    const {board:b,windowAt,bunch}=houseKit(add,oval);
-    b(0,-.14,0,w*2+.19,.24,d*2+.2,'#77442f');
+    const {board:b,windowAt,bunch,ring}=houseKit(add,oval);
+    for(const [x1,x2,z1,z2] of hmAround(-w-.095,w+.095,-d-.1,d+.1,hole))b((x1+x2)/2,-.14,(z1+z2)/2,x2-x1,.24,z2-z1,'#77442f');
     b(0,1.44,-d-.1,w*2+.3,2.99,.16,oak);
     for(const a of [-1,1]){
       b(a*w,1.39,0,.13,2.82,2*d+.08,cream);
       b(a*w,2.83,0,.2,.11,2*d+.2,oak);
-      b(a*(w-.075),.41,0,.05,.82,2*d,pine);
-      for(let z=-d+.15;z<d;z+=.31)b(a*(w-.103),.41,z,.017,.79,.032,'#4e9083');
-      b(a*(w-.07),.84,0,.105,.065,2*d,cream);
-      b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cream);
+      if(!cellar){
+        b(a*(w-.075),.41,0,.05,.82,2*d,panel);
+        for(let z=-d+.15;z<d;z+=.31)b(a*(w-.103),.41,z,.017,.79,.032,groove);
+        b(a*(w-.07),.84,0,.105,.065,2*d,cream);
+      }
+      b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cellar?'#7a4a30':cream);
       b(a*w,1.38,d,.18,2.8,.15,oak);
-      const x=a*w*.6;
-      windowAt(x,1.8,-d+.07,1.05,1.18);
+    }
+    for(const {x,y} of hmWindows(w,wing)){
+      if(cellar){
+        // A slit under the beam, set deep in a pale stone surround.
+        for(const s of [-1,1]){
+          b(x,y+s*.2,-d+.13,.9,.08,.2,'#c9b8a5','stone');
+          b(x+s*.41,y,-d+.13,.08,.33,.2,'#c9b8a5','stone');
+        }
+        for(const u of [-.12,.12])b(x+u,y,-d+.18,.028,.32,.028,'#4c4445','metal');
+        continue;
+      }
+      if(loft){
+        // The same round pane and brass sun as the gable outside.
+        ring(x,y,-d+.19,.55,.062,cream,'boards');ring(x,y,-d+.17,.635,.032,oak,'boards');
+        b(x,y,-d+.19,.04,1.08,.04,cream);b(x,y,-d+.19,1.08,.04,.04,cream);
+        for(let i=0;i<12;i++){
+          const t=i*Math.PI/6;
+          oval(x+.725*Math.cos(t),y+.725*Math.sin(t),-d+.13,.042,.042,.035,'#e5a839','brass');
+        }
+        continue;
+      }
+      windowAt(x,y,-d+.07,1.05,1.18);
       b(x,2.555,-d+.16,1.54,.06,.085,oak);
       for(const s of [-1,1]){
         for(let i=0;i<3;i++)b(x+s*(.48+i*.09),1.915,-d+.19+i%2*.035,.11,1.22,.075,i%2?'#e49545':'#ffc163','cloth');
@@ -35392,11 +35627,16 @@ function hmInterior(scene,craft,w,d,house){
       bunch(x,1.18,-d+.23,4,.073);
     }
     b(0,2.88,-d,w*2+.29,.15,.22,oak);
-    b(0,.41,-d+.025,w*2,.82,.1,pine);
-    b(0,.84,-d+.085,w*2,.08,.105,cream);
-    for(let x=-w+.15;x<w;x+=.31)b(x,.41,-d+.08,.032,.79,.028,'#4e9083');
-    b(0,.09,-d+.095,w*2,.145,.07,oak);
-    b(0,-.045,d+.73,2.08,.085,1.49,oak);
+    if(cellar){hmStoneWall(b,w,d);hmCellarBeam(b,w,d);}
+    else{
+      b(0,.41,-d+.025,w*2,.82,.1,panel);
+      b(0,.84,-d+.085,w*2,.08,.105,cream);
+      for(let x=-w+.15;x<w;x+=.31)b(x,.41,-d+.08,.032,.79,.028,groove);
+      b(0,.09,-d+.095,w*2,.145,.07,oak);
+    }
+    if(loft)hmAttic(add,b,w,d);
+    if(loft||cellar)hmArrival(add,oval,b,d,loft);
+    else b(0,-.045,d+.73,2.08,.085,1.49,oak);
     for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
   }));
   let old='',skin;
@@ -35410,16 +35650,19 @@ function hmInterior(scene,craft,w,d,house){
       for(const a of [-1,1])b(a*(w-.07),1.84,0,.025,1.94,d*2,hmWalls[house.wall],'cloth');
       for(const a of [-1,1])for(let z=-d+.24;z<d;z+=.39){
         b(a*(w-.089),1.85,z,.009,1.92,.027,'#fff0c8','cloth');
-        for(let i=0;i<4;i++)b(a*(w-.09),1.08+i*.49,z+.18,.009,.066,.066,cream,'cloth');
+        // Leave out a dot that would hang past the corner.
+        if(z+.21<d)for(let i=0;i<4;i++)b(a*(w-.09),1.08+i*.49,z+.18,.009,.066,.066,cream,'cloth');
       }
       for(let x=-w+.24;x<w;x+=.39){
         b(x,1.85,-d+.034,.027,1.96,.008,'#fff0c8','cloth');
-        for(let i=0;i<4;i++)b(x+.18,1.08+i*.49,-d+.038,.066,.066,.008,cream,'cloth',.785);
+        if(x+.23<w)for(let i=0;i<4;i++)b(x+.18,1.08+i*.49,-d+.038,.066,.066,.008,cream,'cloth',.785);
       }
       const rows=Math.ceil(2*d/.38),size=d*2/rows;
       for(let j=0;j<rows;j++){
         const z=-d+(j+.5)*size,cut=(j%3-1)*w*.55;
-        for(const [x1,x2] of [[-w,cut],[cut,w]])b((x1+x2)/2,-.019,z,x2-x1-.012,.038,size-.012,hmFloors[house.floor],'boards');
+        for(const [x1,x2] of [[-w,cut],[cut,w]])
+          for(const [l,r,n,f] of hmAround(x1+.006,x2-.006,z-size/2+.006,z+size/2-.006,hole))
+            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'boards');
       }
     });
     scene.add(skin);
@@ -35428,20 +35671,38 @@ function hmInterior(scene,craft,w,d,house){
 
 // A painted horizon behind the real window bars and a single sun mask for
 // both windows. No second camera, render target or additional scene lights.
-function hmDaylight(scene,w,d,house){
+function hmDaylight(scene,w,d,house,wing){
+  const cellar=wing==='cellar',loft=wing==='loft';
   const sky=document.createElement('canvas'),sun=document.createElement('canvas');
   sky.width=256;sky.height=144;sun.width=sun.height=128;
   const c=sky.getContext('2d'),g=sun.getContext('2d');
   g.fillStyle=g.shadowColor='#ffe29e';g.shadowBlur=9;
-  for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
+  if(cellar){
+    // Light from a slit fades down the wall. It never reaches the floor.
+    const fall=g.createLinearGradient(0,0,0,128);
+    fall.addColorStop(0,'#fff0c4');fall.addColorStop(1,'#fff0c400');
+    g.shadowBlur=0;g.fillStyle=fall;g.beginPath();
+    g.moveTo(34,0);g.lineTo(94,0);g.lineTo(122,128);g.lineTo(6,128);g.fill();
+  }else if(loft){
+    for(const x of [0,1])for(const y of [0,1]){
+      g.beginPath();g.moveTo(60+x*8,60+y*8);
+      g.arc(60+x*8,60+y*8,48,(x?y?0:-.5:y?.5:1)*Math.PI,(x?y?.5:0:y?1:1.5)*Math.PI);g.fill();
+    }
+  }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
   const view=new T.CanvasTexture(sky),windows=[],pools=[];
-  for(const a of [-1,1]){
-    const pane=new T.PlaneGeometry(1.05,1.18).translate(a*w*.6,1.8,-d+.167);
+  for(const {x,y} of hmWindows(w,wing)){
+    const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
+      .translate(x,y,-d+.167);
     const uv=pane.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.5+(a>0?.5:0));
+    for(let i=0;i<uv.count;i++){
+      uv.setX(i,uv.getX(i)*.5+(x>0?.5:0));
+      // Below ground only a strip of sky shows, never the sea.
+      if(cellar)uv.setY(i,.62+uv.getY(i)*.3);
+    }
     windows.push(pane);
-    pools.push(new T.PlaneGeometry(1.68,2.38).rotateX(-Math.PI/2)
-      .rotateY(-.21).translate(a*w*.6-.31,.007,-d+1.63));
+    if(cellar)pools.push(new T.PlaneGeometry(1.15,1.05).translate(x,y-.74,-d+.15));
+    else pools.push(new T.PlaneGeometry(1.68,2.38).rotateX(-Math.PI/2)
+      .rotateY(-.21).translate(x-.31,.007,-d+1.63));
   }
   const glass=new T.Mesh(mergeUV(windows),new T.MeshBasicMaterial({map:view}));
   const shafts=new T.Mesh(mergeUV(pools),new T.MeshBasicMaterial({map:new T.CanvasTexture(sun),
@@ -35490,7 +35751,7 @@ function hmDaylight(scene,w,d,house){
 }
 
 function hmCottageModel(plan,craft,house){
-  const paint=k=>hmStyles.find(v=>v[0]===k)[3][house[k]||0];
+  const paint=k=>hmStyleOptions(house,k)[house[k]||0];
   const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
   const door=paint("door")||trim;
   return craft((add,oval)=>{
@@ -35507,8 +35768,8 @@ function hmCottageModel(plan,craft,house){
     }
     const face=new T.Shape();face.moveTo(-1.39,0);face.lineTo(1.39,0);face.lineTo(0,.98);
     add(new T.ExtrudeGeometry(face,{depth:2.27,bevelEnabled:false}).translate(0,1.8,-1.135),cream,'boards');
-    const roof=paint('roof'),shade=['#b55236','#28636d','#50477d'][house.roof||0];
-    const ridge=['#8e3c30','#254d54','#392f5d'][house.roof||0];
+    const roof=paint('roof'),shade=['#b55236','#28636d','#50477d','#345339'][house.roof||0];
+    const ridge=['#8e3c30','#254d54','#392f5d','#243c2b'][house.roof||0];
     gable(0,1.83,0,3.04,2.58,1.08,roof,shade,ridge);
     // Each new wing gets a projecting window gable within the tent plot.
     for(const a of [-1,1])if(house.level>=(a<0?4:5)){
@@ -35541,6 +35802,17 @@ function hmCottageModel(plan,craft,house){
           b(sign*.49,.88,1.29,.109,1.54,.12,paint('style'));
           b(sign*.34,1.54,1.34,.4,.09,.07,paint('style'),'boards',-sign*.76);
         }
+      }
+    }
+    if(house.level>=6){
+      // A brass sun in the attic and a stone cellar vent at the step.
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        oval(.32*Math.cos(a),2.12+.32*Math.sin(a),1.25,.04,.04,.035,'#e5a839','brass');
+      }
+      if(house.level>=7)for(const side of [-1,1]){
+        b(side*.94,.16,1.2,.52,.21,.08,umber,'stone');
+        for(let i=-1;i<=1;i++)b(side*.94+i*.13,.16,1.26,.04,.2,.04,cream,'metal');
       }
     }
     if(house.level>=5)for(const sign of [-1,1])b(sign*1.12,1.73,1.23,.38,.085,.13,trim);
@@ -35609,7 +35881,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   veil.className='tentVeil';veil.setAttribute('aria-hidden','true');
   dream.className='tentNight';dream.hidden=true;dream.setAttribute('role','status');
   nav.setAttribute('role','toolbar');
-  const rooms={},keys=new Set(),furniture=new Map(),goods=new Set(['bed']);
+  const rooms={},keys=new Set(),stale=new Set(),furniture=new Map(),goods=new Set(['bed']);
   // Plant and stool are plain goods. The lamp and the golden rod come bundled
   // with a display that changes the workshop: one picture, one price.
   const shop={plant:['Blomkruka',8],stool:['Pall',12],light:['Lampmonter med golvlampa',20],goldRod:['Fiskemonter med guldspö, snabbare napp',32]};
@@ -35655,6 +35927,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     stall:'<path d="M6 22L11 6H45L50 22Z" fill="#e8674a"/><path d="M19 6L17 22M28 6V22M37 6L39 22" stroke="#fff6d2" stroke-width="4"/><path d="M10 22V50H46V22" fill="#fff0c9"/><circle cx="28" cy="36" r="9" fill="#ffdc61"/><path d="M23 39Q22 31 33 31Q32 41 23 39Z" fill="#f4a323"/>',
     furnish:'<path d="M17 21H39V37H17Z" fill="#60c5aa"/><path d="M28 4V14M23 9L28 4L33 9M28 52V42M23 47L28 52L33 47M4 29H12M8 24L4 29L8 34M52 29H44M48 24L52 29L48 34" stroke-width="4"/>',
     put:'<path d="M28 5V34M17 24L28 35L39 24" stroke-width="7"/><path d="M8 48H48" stroke-width="7" stroke="#2c877b"/>',
+    stepsDown:'<path d="M5 50V13H17V24H28V35H39V46H51V50Z" fill="#ffc863"/><path d="M32 8L47 23M47 9V23H33" stroke-width="6"/>',
+    stepsUp:'<path d="M51 50V13H39V24H28V35H17V46H5V50Z" fill="#ffc863"/><path d="M9 27L23 12M9 12H23V26" stroke-width="6"/>',
     left:'<g transform="rotate(180 28 28)">'+arrow+'</g>',up:'<g transform="rotate(-90 28 28)">'+arrow+'</g>',
     down:'<g transform="rotate(90 28 28)">'+arrow+'</g>',right:arrow,
     turn:'<path d="M44 30A16 16 0 1 1 33 13" stroke-width="7"/><path d="M27 4L38 13L28 22" stroke-width="6"/>',
@@ -35793,7 +36067,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   function buy(k){
     if(visit?.owner!=='host'||!shop[k]||goods.has(k)||blocked(k)||wallet.coins<shop[k][1])return;
-    if(house.level&&k!=='goldRod'&&hmStock(house,goods).length-furniture.size-away.length>=hmStages[house.level].slots)
+    if(house.level&&k!=='goldRod'&&hmStock(house,goods).length-furniture.size-away.length>=hmCapacity(house))
       return note(icon('shelf'),'Förvaringen är full.');
     homeEditor?.clear();wallet.coins-=shop[k][1];goods.add(k);
     if(k==='goldRod')wallet.goldRod=true;
@@ -35971,7 +36245,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function loadRoom(id,all,packed){
     wing=id;
     away=all.filter(o=>(o.room||'')!==id);
-    homeEditor.restore(all.filter(o=>(o.room||'')===id),id?6:hmStages[house.level].size,packed);
+    homeEditor.restore(all.filter(o=>(o.room||'')===id),hmWidth(id,house.level),packed,id?6:hmStages[house.level].size);
   }
   function changeRoom(id){
     if(visit?.owner!=='pip'||visit.phase!=='inside'||edit||dialog||visit.seat||visit.tour||id===wing)return;
@@ -35979,15 +36253,19 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(!door||wing&&id)return;
     if(id){
       house.rooms??={};
-      house.rooms[id]??={wall:door.turn===1?1:2,floor:door.turn%2,dim:false};
+      house.rooms[id]??={wall:door.turn===1?1:2,floor:id==='cellar'?2:door.turn%2,dim:false};
     }
     loadRoom(id,layout(),homeEditor.packed);
-    room=rooms[id||'pip']??=campCanvas(craft,'pip',homeFinish(),!!id);
+    room=rooms[id||'pip']??=campCanvas(craft,'pip',homeFinish(),id);
     room.scene.add(pip);room.furnished=true;homeEditor.sync(room);room.resetView();
     if(id)pos.set(0,.04,room.d-.65);
+    else if(door.landing)pos.set(door.landing.x,.04,door.landing.z);
     else pos.set(door.x*.9,.04,door.z*.9);
     pip.rotation.y=id?Math.PI:Math.atan2(-door.x,-door.z);
     panel.setAttribute('aria-label',id?door.name:'Stora rummet');
+    // A key still held from the last room must be released before it walks
+    // here, or its repeats would carry Pip straight back.
+    for(const k of keys)stale.add(k);
     visit.entry=false;keys.clear();pointer=target=null;last='';flash.hidden=true;
     brookSound('fabric');options();
   }
@@ -36001,7 +36279,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     rooms.pip=campCanvas(craft,'pip',house);
     room=wing?rooms[wing]:rooms.pip;
     homeEditor.sync(room);room.furnished=true;
-    if(!wing&&planMove.moved)visit.from.set(0,.04,room.d-.65);
+    // Pip may have fallen asleep where last night's builders put a door.
+    const fresh=room.doors.find(d=>d.level===house.level);
+    if(!wing&&(planMove.moved||fresh&&hmOverlap({x:visit.from.x,z:visit.from.z,a:.24,b:.24},fresh)))visit.from.set(0,.04,room.d-.65);
   }
   function styleHome(){
     menu('Husets utsida');words('Husets utsida','tentTitle');
@@ -36012,13 +36292,14 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const preview=()=>hmPostcard(card,plan,craft,draft);
     preview();
     const grid=document.createElement('section');rack.appendChild(grid);
-    for(const [id,min,label,options] of hmStyles){
+    for(const [id,min,label] of hmStyles){
+      const options=hmStyleOptions(house,id);
       if(house.level<min)continue;
       const paint=()=>{
         const i=draft[id]||0,c=options[i]||campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
         tile.innerHTML=(id==='side'?icon(c):'<i style="background:'+c+'"></i>')+'<strong>'+label+'</strong><small>'+(i+1)+' / '+options.length+'</small>';
       };
-      const tile=button(grid,'',()=>{draft[id]=((draft[id]||0)+1)%options.length;paint();preview();},label);
+      const tile=button(grid,'',()=>{i=choices.indexOf(tile);dialog.move(0);draft[id]=((draft[id]||0)+1)%options.length;paint();preview();},label);
       paint();choices.push(tile);
     }
     const row=strip('','marketExtras');row.removeAttribute('aria-hidden');
@@ -36034,12 +36315,29 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function project(){
     const next=hmStages[house.level+1],pay=house.balance>0;
     if(house.order)return note(icon('bed')+then+icon('cottage'),'Stugan är klar när du vaknar!','I morgon');
+    if(!pay&&!next&&hmNextStorage(house)){
+      const [slots,cost]=hmNextStorage(house);
+      menu('Mer förvaring');words('Mer förvaring','tentTitle');
+      strip(icon('shelf')+'<b>'+hmCapacity(house)+'</b>'+then+icon('shelf')+'<b>'+slots+'</b>','tentStrip tentCard hmStorageCard');
+      words('Betala '+cost+' mynt nu. Du har '+wallet.coins+'.');
+      const row=strip('','marketExtras');row.removeAttribute('aria-hidden');
+      const back=button(row,icon('no')+word('Tillbaka'),()=>store('shop'),'Tillbaka');
+      const buy=button(row,icon('shelf')+coins(cost),()=>{
+        if(!buy.isConnected||!hmProject(house,wallet,'storage'))return;
+        brookSound('basket');note(icon('shelf')+'<b>'+slots+'</b>','Nu får fler saker plats!','Mer förvaring');
+      },'Köp förvaring');
+      buy.className='hmBuyStore';buy.disabled=wallet.coins<cost;
+      let selected=back;
+      const pick=b=>{selected=b;for(const v of [back,buy])v.classList.toggle('campSelected',v===b);};
+      for(const b of [back,buy])b.onfocus=()=>pick(b);
+      dialog.move=()=>pick(selected===back&&!buy.disabled?buy:back);pick(back);dialog.ok=()=>selected.click();dialog.back=back.onclick;return;
+    }
     if(!pay&&!next)return note(icon('cottage')+icon('ok'),'Allt är betalt!','Din stuga');
     const amount=pay?Math.min(wallet.coins,house.balance,house.level>1?24:4):next.price;
     const preview=!pay&&house.level?hmReflow(homeEditor.snapshot(),house.level+1):null;
     menu('Din stuga');words(pay?'Din stuga':next.name,'tentTitle');
     strip((!pay&&house.level?hmPlanIcon(house.level+1):icon('cottage'))+then+coins(pay?house.balance:amount),'tentStrip tentCard');
-    words(pay?house.balance+' mynt kvar. Du har '+wallet.coins+'.':(house.level===1?'8 × 8':'6 × 6')+' rutor och '+next.slots+' förvaringsplatser. Sov en natt, betala sedan i din takt.');
+    words(pay?house.balance+' mynt kvar. Du har '+wallet.coins+'.':(house.level>=5?'10 × 6':house.level===1?'8 × 8':'6 × 6')+' rutor och '+next.slots+' förvaringsplatser. Sov en natt, betala sedan i din takt.');
     if(preview?.moved)words('Vi flyttar '+preview.moved+(preview.moved===1?' sak':' saker')+' för att göra plats.');
     const row=strip('','marketExtras');row.removeAttribute('aria-hidden');
     const back=button(row,icon('no')+word('Tillbaka'),()=>store('shop'),'Tillbaka');
@@ -36048,7 +36346,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       if(!yes.isConnected||!hmProject(house,wallet,pay?'pay':'order'))return;
       brookSound('basket');
       if(pay&&house.balance)note(coins(amount)+then+icon('cottage'),house.balance+' mynt kvar.','Tack!');
-      else note(icon('cottage')+icon('ok'),pay?'Hela stugan är betald!':'Sov i din säng så bygger vi stugan.','Din stuga');
+      else note(icon('cottage')+icon('ok'),pay?(house.level===7?'Nya färger till huset! Byt gratis när du vill.':'Hela stugan är betald!'):'Sov i din säng så bygger vi stugan.','Din stuga');
     },pay?label:'Beställ stuga');
     yes.className='hmAccept';yes.disabled=pay&&!amount;
     let selected=back;
@@ -36107,8 +36405,29 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const build=mode==='craft',packUp=mode==='pack',home=mode==='home'||packUp;
     const elsewhere=new Set(away.map(o=>o.key)),finish=homeFinish();
     const stock=hmStock(house,goods).filter(k=>!elsewhere.has(k)),used=stock.length-furniture.size;
-    if(home)labelCopies(hmStock(house,goods));
-    const capacity=hmStages[house.level].slots;
+    const copies=new Map();
+    if(home){
+      labelCopies(hmStock(house,goods));
+      // Stack interchangeable unused copies only. Never hide a packed pair.
+      if(stock.length>60&&!packUp){
+        const grouped=new Map(),first=new Map();
+        for(const child of homeEditor.packed){
+          const pair=hmKind(child.on)+'/'+hmKind(child.key)+'/'+child.turn+'/'+!!child.off;
+          grouped.set(child.key,'top/'+pair);grouped.set(child.on,'base/'+pair);
+        }
+        let write=0;
+        for(const k of stock){
+          if(!furniture.has(k)&&k.includes('#')){
+            const kind=grouped.get(k)||hmKind(k),id=first.get(kind);
+            if(id){copies.set(id,(copies.get(id)||1)+1);continue;}
+            first.set(kind,k);
+          }
+          stock[write++]=k;
+        }
+        stock.length=write;
+      }
+    }
+    const capacity=hmCapacity(house);
     menu(home?'Möblera':build?'Verkstaden':'Öboden, du har '+wallet.coins+' mynt');
     rack.className=build&&plan.workshop?'tentStore travelBench':'tentStore';
     const head=strip(home?icon('furnish'):build?icon('bench')+materials.map(k=>'<span class="tentCount">'+icon(k)+'<b>'+(bag[k]||0)+'</b>'+(plan.workshop?'':word(counted(k,bag[k])))+'</span>').join(''):
@@ -36123,7 +36442,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       rack.classList.add("hmShelf");
       const line=strip('','marketExtras hmDecor');line.removeAttribute('aria-hidden');rack.insertBefore(line,grid);
       const add=(html,fn,label)=>buttons.push(button(line,html,fn,label));
-      add(icon(packUp?'furnish':'shelf')+word(used+'/'+capacity),()=>store(packUp?'home':'pack'),packUp?'Möblera igen':'Förvaring');
+      if(capacity>=800){
+        const counter=document.createElement('b');counter.textContent=used+'/'+capacity;head.querySelector('svg').outerHTML=icon('shelf');head.appendChild(counter);
+      }
+      add(icon(packUp?'furnish':'shelf')+(capacity>=800?'':word(used+'/'+capacity)),()=>store(packUp?'home':'pack'),packUp?'Möblera igen':'Förvaring');
       for(const [k,colors,title] of [['wall',hmWalls,'Tapet'],['accent',hmWalls,'Fond'],['floor',hmFloors,'Golv']])
         add('<i style="background:'+colors[((finish[k]??finish.wall)+1)%colors.length]+'"></i>'+word(title),()=>{finish[k]=((finish[k]??finish.wall)+1)%colors.length;room.refresh();close();},title);
       add(icon(finish.dim?'sun':'light'),()=>{finish.dim=!finish.dim;close();},'Byt ljus');
@@ -36137,6 +36459,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       if(home){
         const placed=furniture.has(k);
         info=icon(placed?'furnish':'put')+(placed?'Flytta':'Ställ ut');label+=placed?', flytta':', placera';
+        if(copies.has(k)){name=hmCatalog[hmKind(k)].name;html+='<b class="hmCount">× '+copies.get(k)+'</b>';}
         if(packUp){info=icon('shelf')+'Lägg undan';label=name+', lägg undan';}
       }else if(build){
         const cost=Object.entries(recipes[k]);
@@ -36190,7 +36513,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     }
     if(!home&&!build&&homeEditor&&wallet.lesson===4&&(goods.size>1||house.level||house.order)){
       const line=strip('','marketExtras');line.removeAttribute('aria-hidden');
-      rows.push([buttons.length]);buttons.push(button(line,icon('cottage')+word('Din stuga')+(house.order?icon('sun'):house.balance?coins(house.balance):hmStages[house.level+1]?icon('right'):icon('ok')),project,'Din stuga'));
+      rows.push([buttons.length]);buttons.push(button(line,icon('cottage')+word('Din stuga')+(house.order?icon('sun'):house.balance?coins(house.balance):hmNextStorage(house)?icon('shelf'):hmStages[house.level+1]?icon('right'):icon('ok')),project,'Din stuga'));
       if(house.level&&!house.balance)buttons.at(-1).className='hmAccept';
     }
     if(home&&house.level>=2&&!packUp){
@@ -36484,9 +36807,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
     if((pins||seaside)&&!edit&&!visit.tour){
-      button(nav,icon('door')+(pins?'':word(wing?'Tillbaka':'Ut')),leave,wing?'Till stora rummet':'Gå ut').setAttribute('aria-keyshortcuts','Esc');
+      button(nav,icon(wing==='loft'?'stepsDown':wing==='cellar'?'stepsUp':'door')+(pins?'':word(wing?'Tillbaka':'Ut')),leave,wing?'Till stora rummet':'Gå ut').setAttribute('aria-keyshortcuts','Esc');
       if(owner==='pip'&&!visit.seat)for(const d of room.doors||[]){
-        const b=button(nav,icon(d.turn===0?'up':d.turn===1?'left':'right'),()=>changeRoom(d.id),d.name);
+        const b=button(nav,icon(d.stairs?d.stairs>0?'up':'down':d.turn===0?'up':d.turn===1?'left':'right'),()=>changeRoom(d.id),d.name);
         b.className='hmPassage';b.portal=d;
       }
     }
@@ -36572,10 +36895,13 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     }
     homeEditor?.clear();
     visit.parent.add(pip);pos.copy(visit.out);pip.rotation.set(0,0,0);
-    visit=null;keys.clear();target=pointer=null;panel.hidden=true;hud.hidden=bar.hidden=false;
+    visit=null;keys.clear();stale.clear();target=pointer=null;panel.hidden=true;hud.hidden=bar.hidden=false;
   }
+  // A key let go in another window never reports it.
+  addEventListener('blur',()=>{keys.clear();stale.clear();});
   function key(k,down){
-    if(!down){keys.delete(k);return;}
+    if(!down){keys.delete(k);stale.delete(k);return;}
+    if(stale.has(k))return;
     if(!visit||visit.phase!=='inside')return;
     if(visit.seat){stand();return;}
     if(k==='escape'){if(dialog?.back)dialog.back();else leave();return;}
@@ -36756,7 +37082,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       pos.copy(visit.from);pip.rotation.set(0,Math.atan2(-pos.x,room.d-pos.z),0);
       veil.style.opacity=0;nav.hidden=false;last='';
       for(const tool of Object.values(gear))tool.visible=false;
-      if(visit.newHome)toast(house.level===1?icon('cottage'):hmPlanIcon(house.level),house.level===1?'Din stuga är klar!':hmStages[house.level].name+' är klart!');
+      if(visit.newHome)toast(house.level===1?icon('cottage'):hmPlanIcon(house.level),house.level===1?'Din stuga är klar!':hmStages[house.level].name+(house.level>5?' är klar!':' är klart!'));
       else toast(icon('sun'),'God morgon, '+morningName+'!');
       flash.classList.toggle('hmWelcome',!!visit.newHome);
     }
@@ -36786,14 +37112,16 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       if(target){dx=target.x-pos.x;dz=target.z-pos.z;}
       const length=Math.hypot(dx,dz),step=Math.min(3.4*dt,length);
       if(length>.045){
-        const free=(x,z)=>hmInside(room,x,z)&&!room.obstacles.some(o=>overlap(x,z,.23,.23,o));
+        const free=(x,z)=>hmInside(room,x,z)&&!room.obstacles.some(o=>overlap(x,z,.23,.23,o))&&
+          !room.doors?.some(d=>d.block&&overlap(x,z,.23,.23,d.block));
         const x=pos.x+dx*step/length,z=pos.z+dz*step/length;
         if(free(x,pos.z))pos.x=x;
         if(free(pos.x,z))pos.z=z;
         pip.rotation.y=Math.atan2(dx,dz);moving=true;
+        if(room.porch.rise)pos.y=.04+room.porch.rise*clamp((pos.z-room.d-.05)/.82,0,1);
         if(pos.z>=room.d+room.porch.exit){leave();return true;}
         if(visit.owner==='pip'&&!visit.tour)for(const d of room.doors||[]){
-          if(d.turn===0?pos.z<d.z-.39&&Math.abs(pos.x)<.84:
+          if(d.block?overlap(x,z,.23,.23,d.block)&&hmClimbs(d.block,dx,dz,target):d.turn===0?pos.z<d.z-.39&&Math.abs(pos.x)<.84:
             Math.abs(pos.z)<.84&&Math.sign(d.x)*pos.x>Math.abs(d.x)+.31){
             changeRoom(d.id);return true;
           }
@@ -36836,7 +37164,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     pinActions();
     if(visit.owner==='pip'&&room.doors?.length&&!edit&&!dialog)for(const b of nav.children){
       const d=b.portal;if(!d)continue;
-      projected.set(d.x*1.16,2.12,d.z*1.14).project(room.camera);
+      // A stair's arrow sits at its foot, leaving the steps and Pip in view.
+      if(d.solid)projected.set(d.solid.x,0,room.d+.72);
+      else projected.set(d.x*1.16,2.12,d.z*1.14);
+      projected.project(room.camera);
       const x=Math.round(clamp((1+projected.x)*innerWidth/2,27,innerWidth-27));
       const y=Math.round(clamp((1-projected.y)*innerHeight/2,27,innerHeight-27));
       if(x!==b.pinX||y!==b.pinY){
@@ -36890,7 +37221,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-1.78,dawned:!!visit.dawned,still:reduced};
   }
   return {canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
-    get workshop(){return rooms.host;},get sleepView(){return sleepView();},
+    get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }
 // One exchange per card. Objectives use the same inventory keys as the

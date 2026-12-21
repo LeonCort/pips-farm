@@ -21,6 +21,8 @@ function hmSnap(o,x,z,w=4,d=4){
   return o;
 }
 function hmOverlap(u,v){return Math.abs(u.x-v.x)<u.a+v.a-.0001&&Math.abs(u.z-v.z)<u.b+v.b-.0001;}
+// A rug may lie anywhere else, even by a door, but never across the opening.
+function hmOverHole(o,doors){return !!doors?.some(d=>d.stairs<0&&hmOverlap(o,d.solid));}
 // Walk between half-cell centres, checking clearance for the actual .23 radius.
 function hmSide(room){return room.w-.42;}
 function hmInside(room,x,z){
@@ -40,13 +42,15 @@ function hmConnect(list,room,x,z,p){
   }
   return across||along;
 }
-function hmRoute(list,pipPos,room,w=room.tiles||4,d=w){
+function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   const beds=list.filter(o=>o.key==='bed'||o.kind==='bed'),size=w*2,seen=new Uint8Array(size*d*2);
   // Sample the outer columns just inside the walk limit. Dropping those
   // columns strands children who have stepped aside to decorate. Furniture
   // still needs full body clearance at these adjusted points.
   const side=hmSide(room)-.001;
-  const doors=room.doors||[];let reached=0;
+  const doors=(room.doors||[]).map(d=>d.landing||d);let reached=0;
+  // Steps are solid. Reach their landing without brushing the way upstairs.
+  list=list.concat((room.doors||[]).flatMap(d=>d.block||[]));
   const queue=[(2*d-1)*size+w];let returning=pipPos.z>d*hmStep;
   for(let i=0;i<queue.length;i++){
     const n=queue[i];if(seen[n])continue;seen[n]=1;
@@ -99,18 +103,18 @@ function hmBuild(craft,key){
   return mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
-function hmMarks(tiles=4,wall=false,ceiling=false){
+function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
   const maps=hmMarks.maps??={};
-  const id=tiles+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
+  const id=tiles+"x"+depth+(wall?":wall":ceiling?":ceiling":"");if(maps[id])return maps[id];
   function paint(size,draw){
     const c=document.createElement('canvas');c.width=c.height=size;
     const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';draw(g);
     return new T.CanvasTexture(c);
   }
   const grid=paint(1024,g=>{
-    g.scale(4/tiles,wall?8/5:4/tiles);
+    g.scale(4/tiles,wall?8/5:4/depth);
     const stroke=tiles/4;
-    for(let i=0;i<=tiles*2;i++)for(let j=0;j<=tiles*2;j++){
+    for(let i=0;i<=tiles*2;i++)for(let j=0;j<=depth*2;j++){
       const x=i*128,y=j*128;
       g.globalAlpha=i%2||j%2?.65:1;
       g.fillRect(x-13,y-2*stroke,26,4*stroke);g.fillRect(x-2*stroke,y-13,4*stroke,26);
@@ -119,7 +123,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false){
     }
     if(wall||ceiling)return;
     // A stitched runner with two footprints marks the reserved entrance.
-    g.translate((tiles-4)*128,(tiles-4)*256);
+    g.translate((tiles-4)*128,(depth-4)*256);
     g.globalAlpha=.15;g.fillRect(384,768,256,256);
     g.globalAlpha=.8;
     for(const dir of [-1,1]){
@@ -166,7 +170,8 @@ function hmEditor(craft,items,position){
     grid.rotation.set(0,0,0);plate.rotation.set(0,0,0);
     grid.position.set(0,.045,0);
     grid.material.color.set(room.tiles>4&&room.gridDark?.()?0x38222a:0xffe6a1);
-    grid.material.map=hmMarks(room.tiles).grid;grid.scale.setScalar((room.tiles||4)/4);
+    grid.material.map=hmMarks(room.tiles,false,false,room.depthTiles).grid;
+    grid.scale.set((room.tiles||4)/4,1,(room.depthTiles||room.tiles||4)/4);
     room.scene.add(grid,plate);
   }
   function pose(o,room){
@@ -194,11 +199,11 @@ function hmEditor(craft,items,position){
   function snapshot(){
     return [...items.values()].map(({key,gx,gz,x,z,turn,on,off})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{})}));
   }
-  function reset(data,room,tiles=room?.tiles||4){
+  function reset(data,room,tiles=room?.tiles||4,depth=room?.depthTiles||tiles){
     for(const o of items.values())o.mesh.parent?.remove(o.mesh);
     items.clear();
     for(const o of data){
-      const entry=hmSnap({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,mesh:model(o.key)},o.x,o.z,tiles,tiles);
+      const entry=hmSnap({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,mesh:model(o.key)},o.x,o.z,tiles,depth);
       items.set(o.key,entry);
     }
     if(room)sync(room);
@@ -207,18 +212,19 @@ function hmEditor(craft,items,position){
     o.turn=(o.turn+spin+4)%4;
     // The front is cut away during play. Never offer an invisible mount.
     if(spin&&o.turn===2&&hmKinds[hmKind(o.key)].wall)o.turn=spin<0?1:3;
-    const tiles=room.tiles||4;hmSnap(o,x,z,tiles,tiles);delete o.on;
+    const tiles=room.tiles||4,depth=room.depthTiles||tiles;
+    hmSnap(o,x,z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth);delete o.on;
     const others=[...items.values()].filter(v=>v.key!==o.key&&v.on!==o.key);
     const parent=hmKinds[hmKind(o.key)].small&&others.find(v=>hmKinds[hmKind(v.key)].top&&Math.abs(v.x-o.x)<.4&&Math.abs(v.z-o.z)<.4);
-    if(parent){o.on=parent.key;hmSnap(o,parent.x,parent.z,tiles,tiles);}
+    if(parent){o.on=parent.key;hmSnap(o,parent.x,parent.z,tiles,depth);}
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
     if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
     else if(o.on)valid=!others.some(v=>v.on===o.on);
-    else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v));
-    else valid=!(o.z+o.b>(tiles-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
+    else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
+    else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
     checked=o;pose(o,room);
     if(held)held.mesh.position.set(o.x,hmKinds[hmKind(o.key)].top,o.z);
@@ -228,14 +234,15 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       for(const m of [grid,plate])m.rotation.set(Math.PI/2,angle,0,'YXZ');
-      grid.material.map=hmMarks(tiles,true).grid;grid.scale.z=5/8;grid.position.set(0,1.375,-distance-.1).applyAxisAngle(hmAxis,angle);
+      const across=o.turn%2?depth:tiles;
+      grid.material.map=hmMarks(across,true).grid;grid.scale.set(across/4,1,5/8);grid.position.set(0,1.375,-distance-.1).applyAxisAngle(hmAxis,angle);
       plate.position.copy(o.mesh.position);plate.position.z-=Math.cos(angle)*.095;plate.position.x-=Math.sin(angle)*.095;
     }
     // On a blocked wall a window or another clock can cover the
     // warning. Draw its translucent fill and solid outline over the obstacle.
     plate.material.depthTest=!(o.wall&&!valid);
     if(o.ceiling){
-      grid.material.map=hmMarks(tiles,false,true).grid;
+      grid.material.map=hmMarks(tiles,false,true,depth).grid;
       grid.position.y=2.12;
     }
     if(o.wall){
@@ -278,13 +285,13 @@ function hmEditor(craft,items,position){
       packed=packed.filter(v=>v.key!==o.key&&v.on!==o.key);
       if(old)room.scene.remove(old.mesh);
       items.set(o.key,o);
-      if(held)items.set(held.key,hmSnap(held,o.x,o.z,room.tiles,room.tiles));
+      if(held)items.set(held.key,hmSnap(held,o.x,o.z,room.tiles,room.depthTiles||room.tiles));
     }
     held=checked=null;sync(room);
   }
   return {begin,adjust,finish,sync,snapshot,valid:o=>checked===o&&valid,
     get packed(){return packed.map(o=>({...o}));},
-    restore(data,tiles=4,groups=[]){history.length=0;packed=groups.map(o=>({...o}));reset(data,null,tiles);},
+    restore(data,tiles=4,groups=[],depth=tiles){history.length=0;packed=groups.map(o=>({...o}));reset(data,null,tiles,depth);},
     stow(room,key,space){
       if(!items.has(key)||key==='bed')return false;
       const before=snapshot(),keep=before.filter(o=>o.key!==key&&o.on!==key);

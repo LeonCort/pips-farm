@@ -1088,3 +1088,12 @@ body:has(.riverGuide[open]) #menuBtn,
   .tentRoom .hmFacade canvas{height:min(48vh,194px)}
   .tentRoom .hmFacade section button strong{font-size:14px}
 }
+
+.tentRoom .tentStrip.hmStorageCard{flex-wrap:nowrap;gap:4px}
+.tentRoom .tentStrip.hmStorageCard svg{width:clamp(35px,10vw,62px)}
+.tentRoom .hmShelf>section button{position:relative}
+.tentRoom .hmCount{position:absolute;top:7px;right:8px;padding:1px 7px;border-radius:10px;background:#fff8df;color:#4d3427;font-size:14px;white-space:nowrap}
+/* The cog and its wardrobe reminder cover the far corner of a wide floor.
+   They return as soon as the piece is placed or cancelled. */
+body:has(.tentRoom:not([hidden]) .tentEdit) #menuBtn{visibility:hidden}
+.tentRoom .hmBuyStore>svg:first-child path{stroke:#fff8df}

@@ -17,7 +17,7 @@ function hmStock(house,goods){
 function hmAcquire(house,goods,items,wallet,bag,reserve,kind,commit=false){
   const k=hmCatalog[kind];
   if(!house.level||!Object.hasOwn(hmCatalog,kind)||house.level<k.min)return 'locked';
-  if(hmStock(house,goods).length-items.size>=hmStages[house.level].slots)return 'full';
+  if(hmStock(house,goods).length-items.size>=hmCapacity(house))return 'full';
   if(k.price&&wallet.coins<k.price)return 'coins';
   for(const [id,n] of Object.entries(k.cost||{})){
     if((bag[id]||0)<n)return 'short';
@@ -43,8 +43,9 @@ function hmWallFrame(o,room){
   return {angle:o.turn*Math.PI/2,distance:axis-.18};
 }
 function hmWallFits(o,room){
-  if(o.turn===0&&Math.abs(Math.abs(o.x)-room.w*.6)<o.a+.77&&Math.abs(1.375-o.z-1.8)<o.b+.84)return false;
-  if(o.turn===2||room.doors?.some(d=>d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
+  const panes=room.windows||hmWindows(room.w);
+  if(o.turn===0&&panes.some(p=>Math.abs(o.x-p.x)<o.a+p.a&&Math.abs(1.375-o.z-p.y)<o.b+p.b))return false;
+  if(o.turn===2||room.doors?.some(d=>!d.stairs&&d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
   return true;
 }
 function hmSolid(o){return !o.rug&&!o.on&&!o.wall&&!o.ceiling;}

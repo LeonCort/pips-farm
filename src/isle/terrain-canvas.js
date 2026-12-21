@@ -188,8 +188,8 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     new T.MeshBasicMaterial({map:maps.spot,color:0x230f18,transparent:true,opacity:.78,depthWrite:false}),64);
   shade.frustumCulled=false;scene.add(shade);
   const mat=new T.Matrix4();
-  function contact(x,z,a,b){
-    mat.makeScale(a,1,b).setPosition(x,.042,z);
+  function contact(x,z,a,b,y=.042){
+    mat.makeScale(a,1,b).setPosition(x,y,z);
     shade.setMatrixAt(shade.count++,mat);
   }
   return (guest,edit)=>{
@@ -222,9 +222,11 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
       contact(x,z,office?1.64:1.35,1.02);
       contact(x,z,.85,.46);
     }else if(!office&&key!=='pip')contact(0,-1.43,1.35,.86);
-    if(pip.position.y<.3){
-      contact(pip.position.x,pip.position.z,1.31,.91);
-      contact(pip.position.x,pip.position.z,.76,.42);
+    // Follow the steps between floors, but never a jump or the bed.
+    const step=porch.rise&&pip.position.z>d?pip.position.y+.02:.042;
+    if(pip.position.y<.3||step!==.042){
+      contact(pip.position.x,pip.position.z,1.31,step===.042?.91:.4,step);
+      contact(pip.position.x,pip.position.z,.76,step===.042?.42:.3,step);
     }
     shade.instanceMatrix.needsUpdate=true;
   };
@@ -349,9 +351,9 @@ function campWorkshop(add,oval,limb,obstacle){
 // Portable canvas shelters. Furnishings use floor coordinates, independent
 // of the size and position of the pitched shell on the island.
 function campCanvas(craft,key,house,wing=false){
-  const tiles=wing?6:house?hmStages[house.level].size:4;
-  const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:tiles*hmStep+.12}:office?campOffice:campHome;
-  const porch={half:1.04,length:1.48,exit:.87};
+  const tiles=house?hmWidth(wing,house.level):4,depthTiles=wing?6:tiles;
+  const office=key==='host',{w,d,eave,peak}=house?{w:tiles*hmStep+.08,d:depthTiles*hmStep+.12}:office?campOffice:campHome;
+  const porch={half:1.04,length:1.48,exit:.87,rise:wing==='loft'?-.47:0};
   const fabric={pip:'#f79a47',host:'#368e81',west:'#e78274',east:'#4889ac'}[key];
   const obstacles=[],scene=new T.Scene(),camera=new T.PerspectiveCamera(campLens.fov,1,.1,65);
   scene.background=new T.Color('#080709');
@@ -465,8 +467,8 @@ function campCanvas(craft,key,house,wing=false){
   scene.add(shell);
   const doors=house&&!wing?hmDoors(house.level,tiles):[];
   if(doors.length)hmDoorArt(craft,{scene,w,d,doors});
-  const daylight=house?hmDaylight(scene,w,d,house):null;
-  const refresh=house?hmInterior(scene,craft,w,d,house):null;refresh?.();
+  const daylight=house?hmDaylight(scene,w,d,house,wing):null;
+  const refresh=house?hmInterior(scene,craft,w,d,house,doors,wing):null;refresh?.();
   const lightRoom=campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house);
   const r=campLens.distance,h=campLens.height,pitch=campLens.pitch*Math.PI/180;
   const up=Math.sin(pitch),back=Math.cos(pitch),f=Math.tan(campLens.fov*Math.PI/360);
@@ -530,7 +532,9 @@ function campCanvas(craft,key,house,wing=false){
       overview=edit?.home?1:reduced?0:Math.max(0,overview-dt/.38);
       const mix=smooth(0,1,overview),rest=Math.max(r*tiles/4,(w+.14)/(a*f)+back*d);
       const tight=1-smooth(.6,1.05,a),focus=pan*(1-tight)*(1-mix);
-      const dist=Math.max(house?3.53:3.2,2.85/a)/f*tiles/4;
+      const dist=Math.max((house?3.53:3.2)*depthTiles,2.85*tiles/a)/(4*f);
+      // At phone aspect a 10-wide floor can sit beyond the old 65-unit far plane.
+      camera.far=Math.max(65,rest+12,dist+12);
       const cy=h*(1-mix),cz=depth*(1-tight)*(1-mix)+(house&&a>1?.62:.45)*mix;
       camera.position.set(focus,cy+rest*up*(1-mix)+dist*(house?.992:.84)*mix,cz+rest*back*(1-mix)+dist*(house?.13:.55)*mix);
       camera.lookAt(focus,cy,cz);
@@ -539,7 +543,8 @@ function campCanvas(craft,key,house,wing=false){
     camera.updateProjectionMatrix();
     if(house){
       daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=house.dim?.095:.44;
-      ambient.color.set(house.dim?0xd4e1ff:0xffe6c6);
+      ambient.color.set(house.dim?0xd4e1ff:wing==='cellar'?0xf3e4dc:0xffe6c6);
+      if(wing==='cellar'&&!house.dim)ambient.intensity=.72;
     }
     lightRoom(orbit?guest:null,edit);
     // fxCompose disables autoReset. Advance the frame here too so Three refreshes bone textures.
@@ -547,9 +552,10 @@ function campCanvas(craft,key,house,wing=false){
     CURVE.u.strength.value=0;
     activeCamera=camera;
     if(edit?.wall){
-      const span=Math.max(2.42,(w+.36)/a),angle=edit.turn*Math.PI/2;
+      const across=edit.turn%2?d:w,range=edit.turn%2?w:d;
+      const span=Math.max(2.42,(across+.36)/a),angle=edit.turn*Math.PI/2;
       wallLens??=new T.OrthographicCamera();
-      Object.assign(wallLens,{left:-span*a,right:span*a,top:span,bottom:-span,near:d-.55,far:d+.6});
+      Object.assign(wallLens,{left:-span*a,right:span*a,top:span,bottom:-span,near:range-.55,far:range+.6});
       wallLens.position.set(0,1.12,0);wallLens.rotation.set(0,angle,0);wallLens.updateProjectionMatrix();
       activeCamera=wallLens;
     }
@@ -561,7 +567,7 @@ function campCanvas(craft,key,house,wing=false){
       }
     }
   }
-  return {scene,doors,get camera(){return activeCamera;},tiles,refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
+  return {scene,doors,get camera(){return activeCamera;},tiles,depthTiles,windows:hmWindows(w,wing),refresh,gridDark:()=>house&&!house.dim,draw,resetView(){overview=0;orbit=0;pan=0;depth=travel;},w,d,porch,obstacles,resident};
 }
 
 function campFurnishing(craft,key,owner='pip'){

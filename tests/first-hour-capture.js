@@ -27,6 +27,8 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
         return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
       });
       await page.addInitScript(()=>window.__farmTest=1);
+      // A new child names Pip first. Resume tests the journal after that step.
+      if(id==='resume')await page.addInitScript(()=>localStorage.setItem('morning-look-v2-1',JSON.stringify({name:'Liv'})));
       if(daily)await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v2',raw),
         fs.readFileSync(path.join(root,'build/morning.json'),'utf8'));
       if(fixture){

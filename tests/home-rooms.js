@@ -57,3 +57,103 @@ for(const key of ['bed','bed#5']){
  assert(editor.adjust(next,room,2.2,2.2));editor.finish(next,room,true);
 }
 console.log('Main and guest beds both require a reachable side in either order');
+// The last two builds reserve one stair per floor. Packed pieces must stay together.
+wallet.coins=2000;
+for(const level of [6,7]){
+ assert(c.hmProject(h,wallet,'order'));wallet.day++;assert(c.hmProject(h,wallet,'dawn'));
+ assert.equal(c.hmCapacity(h),level===6?800:1600);
+ assert(!c.hmProject(h,wallet,'storage'));
+ const stair=c.hmDoors(level,8).at(-1);
+ const pos={x:stair.x,z:3.85,turn:0};
+ const moved=c.hmReflow([{key:'table',...pos},{key:'mug',on:'table',...pos}],level);
+ assert.equal(moved.moved,1);assert.equal(moved.pieces[0].x,moved.pieces[1].x);
+ assert(!c.hmOverlap(c.hmSnap(moved.pieces[0],moved.pieces[0].x,moved.pieces[0].z,8,8),stair));
+ assert(!c.hmHouseValid({...h,roof:3}));
+ while(c.hmProject(h,wallet,'pay')){}
+ assert.equal(h.balance,0);
+}
+assert(c.hmHouseValid({...h,roof:3}));
+const first=wallet.coins;
+for(const cap of [2400,3200,4000,5000,7000,9000]){
+ const broke={...wallet,coins:1},before=JSON.stringify(h);
+ assert(!c.hmProject(h,broke,'storage'));assert.equal(broke.coins,1);assert.equal(JSON.stringify(h),before);
+ assert(c.hmProject(h,wallet,'storage'));assert.equal(c.hmCapacity(h),cap);
+ assert(c.hmHouseValid(JSON.parse(JSON.stringify(h))));
+}
+assert.equal(first-wallet.coins,792);assert(!c.hmProject(h,wallet,'storage'));assert(!c.hmProject(h,wallet,'order'));
+assert(!c.hmHouseValid({...h,storage:7}));assert(!c.hmHouseValid({...h,storage:1.5}));
+console.log('Loft, basement, final finishes, upfront storage to 9000 passed');
+// Pip needs the landing behind each stair, not merely a cell inside its steps.
+{
+ const room={tiles:8,w:4.48,d:4.52,porch:{half:1.04},doors:c.hmDoors(7,8)},entry={x:0,z:4};
+ for(const d of room.doors.filter(d=>d.stairs)){
+  const body={...d.landing,a:.23,b:.23};
+  assert(!c.hmOverlap(body,d.solid));
+  assert(d.solid.z-d.solid.b>=d.z-d.b&&d.solid.z+d.solid.b<=d.z+d.b+.001&&d.solid.a<=d.a);
+  assert(body.z-body.b>=d.z-d.b,'landing stays inside the reserved bay');
+  assert(c.hmRoute([],entry,room)&&c.hmRoute([],d.landing,room));
+  // Wall off the landing on the room side and from the entrance.
+  const s=Math.sign(d.x),wall=[[1.1,2.75],[1.1,1.65],[2.2,2.2],[3.3,2.2],[3.85,2.2]].map(([x,z],i)=>({key:'velvet#'+(i+1),x:s*x,z,turn:0}));
+  const snapped=wall.map(o=>c.hmSnap(o,o.x,o.z,8,8));
+  assert(!snapped.some(o=>c.hmOverlap(o,d)));
+  assert(!c.hmRoute(snapped,entry,room),d.id+' landing must be reachable');
+ }
+}
+console.log('Both stair landings are clear, reserved and reachable');
+// New panes may free wall space but never claim it. Every spot the first
+// windows allowed must stay valid, and no legal spot may cover a new pane.
+{
+ const pane={loft:[1.8,.767,.767],cellar:[2.42,.45,.24]};
+ for(const id of ['loft','cellar']){
+  const room={tiles:10,depthTiles:6,w:5.58,d:3.42,windows:c.hmWindows(5.58,id)};
+  let kept=0,freed=0;
+  for(const turn of [0,1,3])for(let x=-10;x<=10;x++)for(let z=-3;z<=3;z++){
+   const o=c.hmSnap({key:'tide#1',turn},x*.55,z*.55,turn?6:10,6);
+   const was=c.hmWallFits(o,{...room,windows:undefined}),now=c.hmWallFits(o,room);
+   assert(!was||now,id+' lost a wall spot');kept+=was;freed+=now&&!was;
+   if(turn||!now)continue;
+   const [y,a,b]=pane[id];
+   assert(Math.abs(Math.abs(o.x)-room.w*.6)>=a+.4||Math.abs(1.375-o.z-y)>=b+.4,id+' clock covers a window');
+  }
+  assert(kept>50);assert(id==='loft'?freed===0:freed>0);
+ }
+}
+console.log('Loft and cellar windows keep every existing wall spot');
+// The cellar opening pushes rugs aside. Nothing may cover it or disappear.
+{
+ const doors=c.hmDoors(7,8),snap=o=>c.hmSnap({...o},o.x,o.z,8,8);
+ const bed={key:'bed',x:-1.1,z:-1.1,turn:0},near={key:'mat',x:2.75,z:3.3,turn:0},far={key:'mat#1',x:-2.75,z:0,turn:0};
+ assert(c.hmOverHole(snap(near),doors)&&!c.hmOverHole(snap(far),doors));
+ assert(!c.hmOverHole(snap(near),c.hmDoors(6,8)),'only the way down is open');
+ const before=JSON.stringify([bed,near,far]),r=c.hmReflow([bed,near,far],7);
+ assert.equal(JSON.stringify([bed,near,far]),before);
+ assert.equal(r.pieces.length,3);assert.equal(r.moved,1);
+ assert.deepEqual({...r.pieces[0]},bed);assert.deepEqual({...r.pieces[2]},far);
+ const rugs=r.pieces.slice(1).map(snap);
+ assert(!rugs.some(o=>c.hmOverHole(o,doors)));assert(!c.hmOverlap(...rugs));
+ assert(Math.hypot(rugs[0].x-near.x,rugs[0].z-near.z)<=1.2,'moves to the nearest free floor');
+ assert.equal(c.hmReflow([bed,near,far],6).moved,0);
+ // A floor covered in rugs has no free spot. The rug waits in storage, unplaced.
+ const all=[];for(let x=-3.3;x<4;x+=2.2)for(let z=-3.3;z<4;z+=2.2)all.push({key:'mat#'+(all.length+1),x,z,turn:0});
+ const full=c.hmReflow([bed,...all],7),lost=all.filter(o=>!full.pieces.some(v=>v.key===o.key));
+ assert.equal(lost.length,2);assert(lost.every(o=>c.hmOverHole(snap(o),doors)));
+ assert(!full.pieces.some(o=>c.hmOverHole(snap(o),doors)&&o.key!=='bed'));
+}
+console.log('Rugs clear the cellar opening and are never lost');
+// Climbing takes intent. Walking past from the landing or the front mat does not.
+for(const {solid,block:s,landing:l} of c.hmDoors(7,8).filter(d=>d.stairs)){
+ const to=(x,z,from=l)=>c.hmClimbs(s,x-from.x,z-from.z,{x,z});
+ for(const [x,z] of [[0,3.9],[0,4.2],[0,6],[0,1],[l.x,l.z]])assert(!to(x,z),'tap '+x+','+z);
+ for(const x of [s.x-.7,s.x,s.x+.9,Math.sign(s.x)*4.4])assert(to(x,3.9)&&to(x,3.9,{x:0,z:3.9}));
+ assert(!to(l.x,l.z,{x:0,z:3.9}),'a tap on the landing goes round');
+ const side=Math.sign(s.x);
+ assert(c.hmClimbs(s,0,1)&&c.hmClimbs(s,side,0)&&c.hmClimbs(s,side,1));
+ assert(!c.hmClimbs(s,-side,1)&&!c.hmClimbs(s,side,-1)&&!c.hmClimbs(s,-side,-1));
+ // The walking footprint starts at the drawn steps and ends at the side wall.
+ assert(Math.abs(Math.abs(s.x)-s.a-1.75)<1e-9&&Math.abs(Math.abs(s.x)+s.a-4.48)<1e-9);
+ assert(s.z===solid.z&&s.b===solid.b&&Math.abs(Math.abs(solid.x)-solid.a-1.75)<1e-9);
+ // The route planner agrees with movement: nobody stands behind the railing.
+ const room={tiles:8,w:4.48,d:4.52,porch:{half:1.04},doors:c.hmDoors(7,8)};
+ assert(!c.hmRoute([],{x:side*4.05,z:4.2},room));assert(c.hmRoute([],{x:side*4.05,z:3.0},room));
+}
+console.log('Only a step into the stairs changes floor');

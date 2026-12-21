@@ -6,14 +6,21 @@ const hmStages=[
   {size:8,slots:120,price:48,name:'Större rum'},
   {size:8,slots:240,price:84,name:'Bakre rummet'},
   {size:8,slots:320,price:132,name:'Vänstra rummet'},
-  {size:8,slots:400,price:184,name:'Högra rummet'}
+  {size:8,slots:400,price:184,name:'Högra rummet'},
+  {size:8,slots:800,price:300,name:'Övervåningen'},
+  {size:8,slots:1600,price:600,name:'Källaren'}
 ];
+// Storage is bought outright. Never allocate one model per empty slot.
+const hmStorage=[[2400,72],[3200,96],[4000,120],[5000,144],[7000,168],[9000,192]];
+function hmCapacity(s){return s.storage?hmStorage[s.storage-1][0]:hmStages[s.level].slots;}
+function hmNextStorage(s){return s.level===7&&!s.balance&&hmStorage[s.storage||0];}
 const hmWalls=['#91c7b9','#eebba1','#b3bfdd'],hmFloors=['#cf8c53','#f1c083','#9e6650'];
 function hmHouse(data={}){
   return {level:0,balance:0,wall:0,floor:0,dim:false,...data};
 }
 function hmHouseValid(s){
   if(!s||!Number.isInteger(s.level)||!hmStages[s.level])return false;
+  if(s.storage!==undefined&&(!Number.isInteger(s.storage)||s.storage<1||s.storage>hmStorage.length||s.level!==7||s.balance!==0))return false;
   return hmWingValid(s)&&hmDecorValid(s)&&Number.isInteger(s.balance)&&s.balance>=0&&s.balance<=hmStages[s.level].price&&
     Number.isInteger(s.wall)&&!!hmWalls[s.wall]&&Number.isInteger(s.floor)&&!!hmFloors[s.floor]&&
     (s.dim===undefined||typeof s.dim==='boolean')&&(!s.order||(!s.balance&&s.order.to===s.level+1&&
@@ -25,6 +32,11 @@ function hmProject(s,wallet,action){
     s.level=s.order.to;s.balance=hmStages[s.level].price;delete s.order;return true;
   }
   if(wallet.lesson!==4||s.order)return false;
+  if(action==='storage'){
+    const next=hmNextStorage(s);
+    if(!next||wallet.coins<next[1])return false;
+    wallet.coins-=next[1];s.storage=(s.storage||0)+1;return true;
+  }
   if(action==='order'&&!s.balance&&hmStages[s.level+1]){
     s.order={day:wallet.day+1,to:s.level+1};return true;
   }
@@ -67,22 +79,46 @@ function hmExterior(plan,craft,house){
   plan.cottageShell(true);
 }
 // One reusable shell. Refresh the two finish meshes only when a swatch changes.
-function hmInterior(scene,craft,w,d,house){
-  const cream='#ffe5af',oak='#95502f',pine='#34786e';
+function hmInterior(scene,craft,w,d,house,doors,wing){
+  const cellar=wing==='cellar',loft=wing==='loft';
+  const hole=hmWell(doors);
+  const cream='#ffe5af',oak='#95502f',panel=loft?'#d99f62':'#34786e',groove=loft?'#efc48c':'#4e9083';
   scene.add(craft((add,oval)=>{
-    const {board:b,windowAt,bunch}=houseKit(add,oval);
-    b(0,-.14,0,w*2+.19,.24,d*2+.2,'#77442f');
+    const {board:b,windowAt,bunch,ring}=houseKit(add,oval);
+    for(const [x1,x2,z1,z2] of hmAround(-w-.095,w+.095,-d-.1,d+.1,hole))b((x1+x2)/2,-.14,(z1+z2)/2,x2-x1,.24,z2-z1,'#77442f');
     b(0,1.44,-d-.1,w*2+.3,2.99,.16,oak);
     for(const a of [-1,1]){
       b(a*w,1.39,0,.13,2.82,2*d+.08,cream);
       b(a*w,2.83,0,.2,.11,2*d+.2,oak);
-      b(a*(w-.075),.41,0,.05,.82,2*d,pine);
-      for(let z=-d+.15;z<d;z+=.31)b(a*(w-.103),.41,z,.017,.79,.032,'#4e9083');
-      b(a*(w-.07),.84,0,.105,.065,2*d,cream);
-      b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cream);
+      if(!cellar){
+        b(a*(w-.075),.41,0,.05,.82,2*d,panel);
+        for(let z=-d+.15;z<d;z+=.31)b(a*(w-.103),.41,z,.017,.79,.032,groove);
+        b(a*(w-.07),.84,0,.105,.065,2*d,cream);
+      }
+      b(a*(w-.04),1.43,-d+.07,.175,2.9,.17,cellar?'#7a4a30':cream);
       b(a*w,1.38,d,.18,2.8,.15,oak);
-      const x=a*w*.6;
-      windowAt(x,1.8,-d+.07,1.05,1.18);
+    }
+    for(const {x,y} of hmWindows(w,wing)){
+      if(cellar){
+        // A slit under the beam, set deep in a pale stone surround.
+        for(const s of [-1,1]){
+          b(x,y+s*.2,-d+.13,.9,.08,.2,'#c9b8a5','stone');
+          b(x+s*.41,y,-d+.13,.08,.33,.2,'#c9b8a5','stone');
+        }
+        for(const u of [-.12,.12])b(x+u,y,-d+.18,.028,.32,.028,'#4c4445','metal');
+        continue;
+      }
+      if(loft){
+        // The same round pane and brass sun as the gable outside.
+        ring(x,y,-d+.19,.55,.062,cream,'boards');ring(x,y,-d+.17,.635,.032,oak,'boards');
+        b(x,y,-d+.19,.04,1.08,.04,cream);b(x,y,-d+.19,1.08,.04,.04,cream);
+        for(let i=0;i<12;i++){
+          const t=i*Math.PI/6;
+          oval(x+.725*Math.cos(t),y+.725*Math.sin(t),-d+.13,.042,.042,.035,'#e5a839','brass');
+        }
+        continue;
+      }
+      windowAt(x,y,-d+.07,1.05,1.18);
       b(x,2.555,-d+.16,1.54,.06,.085,oak);
       for(const s of [-1,1]){
         for(let i=0;i<3;i++)b(x+s*(.48+i*.09),1.915,-d+.19+i%2*.035,.11,1.22,.075,i%2?'#e49545':'#ffc163','cloth');
@@ -91,11 +127,16 @@ function hmInterior(scene,craft,w,d,house){
       bunch(x,1.18,-d+.23,4,.073);
     }
     b(0,2.88,-d,w*2+.29,.15,.22,oak);
-    b(0,.41,-d+.025,w*2,.82,.1,pine);
-    b(0,.84,-d+.085,w*2,.08,.105,cream);
-    for(let x=-w+.15;x<w;x+=.31)b(x,.41,-d+.08,.032,.79,.028,'#4e9083');
-    b(0,.09,-d+.095,w*2,.145,.07,oak);
-    b(0,-.045,d+.73,2.08,.085,1.49,oak);
+    if(cellar){hmStoneWall(b,w,d);hmCellarBeam(b,w,d);}
+    else{
+      b(0,.41,-d+.025,w*2,.82,.1,panel);
+      b(0,.84,-d+.085,w*2,.08,.105,cream);
+      for(let x=-w+.15;x<w;x+=.31)b(x,.41,-d+.08,.032,.79,.028,groove);
+      b(0,.09,-d+.095,w*2,.145,.07,oak);
+    }
+    if(loft)hmAttic(add,b,w,d);
+    if(loft||cellar)hmArrival(add,oval,b,d,loft);
+    else b(0,-.045,d+.73,2.08,.085,1.49,oak);
     for(const a of [-1,1])b(a*(w+1.04)/2,.023,d,w-1.04,.07,.095,cream);
   }));
   let old='',skin;
@@ -109,16 +150,19 @@ function hmInterior(scene,craft,w,d,house){
       for(const a of [-1,1])b(a*(w-.07),1.84,0,.025,1.94,d*2,hmWalls[house.wall],'cloth');
       for(const a of [-1,1])for(let z=-d+.24;z<d;z+=.39){
         b(a*(w-.089),1.85,z,.009,1.92,.027,'#fff0c8','cloth');
-        for(let i=0;i<4;i++)b(a*(w-.09),1.08+i*.49,z+.18,.009,.066,.066,cream,'cloth');
+        // Leave out a dot that would hang past the corner.
+        if(z+.21<d)for(let i=0;i<4;i++)b(a*(w-.09),1.08+i*.49,z+.18,.009,.066,.066,cream,'cloth');
       }
       for(let x=-w+.24;x<w;x+=.39){
         b(x,1.85,-d+.034,.027,1.96,.008,'#fff0c8','cloth');
-        for(let i=0;i<4;i++)b(x+.18,1.08+i*.49,-d+.038,.066,.066,.008,cream,'cloth',.785);
+        if(x+.23<w)for(let i=0;i<4;i++)b(x+.18,1.08+i*.49,-d+.038,.066,.066,.008,cream,'cloth',.785);
       }
       const rows=Math.ceil(2*d/.38),size=d*2/rows;
       for(let j=0;j<rows;j++){
         const z=-d+(j+.5)*size,cut=(j%3-1)*w*.55;
-        for(const [x1,x2] of [[-w,cut],[cut,w]])b((x1+x2)/2,-.019,z,x2-x1-.012,.038,size-.012,hmFloors[house.floor],'boards');
+        for(const [x1,x2] of [[-w,cut],[cut,w]])
+          for(const [l,r,n,f] of hmAround(x1+.006,x2-.006,z-size/2+.006,z+size/2-.006,hole))
+            b((l+r)/2,-.019,(n+f)/2,r-l,.038,f-n,hmFloors[house.floor],'boards');
       }
     });
     scene.add(skin);
@@ -127,20 +171,38 @@ function hmInterior(scene,craft,w,d,house){
 
 // A painted horizon behind the real window bars and a single sun mask for
 // both windows. No second camera, render target or additional scene lights.
-function hmDaylight(scene,w,d,house){
+function hmDaylight(scene,w,d,house,wing){
+  const cellar=wing==='cellar',loft=wing==='loft';
   const sky=document.createElement('canvas'),sun=document.createElement('canvas');
   sky.width=256;sky.height=144;sun.width=sun.height=128;
   const c=sky.getContext('2d'),g=sun.getContext('2d');
   g.fillStyle=g.shadowColor='#ffe29e';g.shadowBlur=9;
-  for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
+  if(cellar){
+    // Light from a slit fades down the wall. It never reaches the floor.
+    const fall=g.createLinearGradient(0,0,0,128);
+    fall.addColorStop(0,'#fff0c4');fall.addColorStop(1,'#fff0c400');
+    g.shadowBlur=0;g.fillStyle=fall;g.beginPath();
+    g.moveTo(34,0);g.lineTo(94,0);g.lineTo(122,128);g.lineTo(6,128);g.fill();
+  }else if(loft){
+    for(const x of [0,1])for(const y of [0,1]){
+      g.beginPath();g.moveTo(60+x*8,60+y*8);
+      g.arc(60+x*8,60+y*8,48,(x?y?0:-.5:y?.5:1)*Math.PI,(x?y?.5:0:y?1:1.5)*Math.PI);g.fill();
+    }
+  }else for(const x of [13,68])for(const y of [13,68])g.fillRect(x,y,47,47);
   const view=new T.CanvasTexture(sky),windows=[],pools=[];
-  for(const a of [-1,1]){
-    const pane=new T.PlaneGeometry(1.05,1.18).translate(a*w*.6,1.8,-d+.167);
+  for(const {x,y} of hmWindows(w,wing)){
+    const pane=(cellar?new T.PlaneGeometry(.76,.34):loft?new T.CircleGeometry(.54,32):new T.PlaneGeometry(1.05,1.18))
+      .translate(x,y,-d+.167);
     const uv=pane.attributes.uv;
-    for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*.5+(a>0?.5:0));
+    for(let i=0;i<uv.count;i++){
+      uv.setX(i,uv.getX(i)*.5+(x>0?.5:0));
+      // Below ground only a strip of sky shows, never the sea.
+      if(cellar)uv.setY(i,.62+uv.getY(i)*.3);
+    }
     windows.push(pane);
-    pools.push(new T.PlaneGeometry(1.68,2.38).rotateX(-Math.PI/2)
-      .rotateY(-.21).translate(a*w*.6-.31,.007,-d+1.63));
+    if(cellar)pools.push(new T.PlaneGeometry(1.15,1.05).translate(x,y-.74,-d+.15));
+    else pools.push(new T.PlaneGeometry(1.68,2.38).rotateX(-Math.PI/2)
+      .rotateY(-.21).translate(x-.31,.007,-d+1.63));
   }
   const glass=new T.Mesh(mergeUV(windows),new T.MeshBasicMaterial({map:view}));
   const shafts=new T.Mesh(mergeUV(pools),new T.MeshBasicMaterial({map:new T.CanvasTexture(sun),
@@ -189,7 +251,7 @@ function hmDaylight(scene,w,d,house){
 }
 
 function hmCottageModel(plan,craft,house){
-  const paint=k=>hmStyles.find(v=>v[0]===k)[3][house[k]||0];
+  const paint=k=>hmStyleOptions(house,k)[house[k]||0];
   const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
   const door=paint("door")||trim;
   return craft((add,oval)=>{
@@ -206,8 +268,8 @@ function hmCottageModel(plan,craft,house){
     }
     const face=new T.Shape();face.moveTo(-1.39,0);face.lineTo(1.39,0);face.lineTo(0,.98);
     add(new T.ExtrudeGeometry(face,{depth:2.27,bevelEnabled:false}).translate(0,1.8,-1.135),cream,'boards');
-    const roof=paint('roof'),shade=['#b55236','#28636d','#50477d'][house.roof||0];
-    const ridge=['#8e3c30','#254d54','#392f5d'][house.roof||0];
+    const roof=paint('roof'),shade=['#b55236','#28636d','#50477d','#345339'][house.roof||0];
+    const ridge=['#8e3c30','#254d54','#392f5d','#243c2b'][house.roof||0];
     gable(0,1.83,0,3.04,2.58,1.08,roof,shade,ridge);
     // Each new wing gets a projecting window gable within the tent plot.
     for(const a of [-1,1])if(house.level>=(a<0?4:5)){
@@ -240,6 +302,17 @@ function hmCottageModel(plan,craft,house){
           b(sign*.49,.88,1.29,.109,1.54,.12,paint('style'));
           b(sign*.34,1.54,1.34,.4,.09,.07,paint('style'),'boards',-sign*.76);
         }
+      }
+    }
+    if(house.level>=6){
+      // A brass sun in the attic and a stone cellar vent at the step.
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        oval(.32*Math.cos(a),2.12+.32*Math.sin(a),1.25,.04,.04,.035,'#e5a839','brass');
+      }
+      if(house.level>=7)for(const side of [-1,1]){
+        b(side*.94,.16,1.2,.52,.21,.08,umber,'stone');
+        for(let i=-1;i<=1;i++)b(side*.94+i*.13,.16,1.26,.04,.2,.04,cream,'metal');
       }
     }
     if(house.level>=5)for(const sign of [-1,1])b(sign*1.12,1.73,1.23,.38,.085,.13,trim);
