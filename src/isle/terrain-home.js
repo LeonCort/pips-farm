@@ -2,15 +2,40 @@
 // so expanding the room never shifts the child's corner.
 const hmStep=.55,hmAxis=new T.Vector3(0,1,0);
 const hmKit=['mat','table','mug','mug2'];
+// top holds small pieces, one per place in slots (offsets in metres before the
+// piece is turned, one centred place when left out). use names what a tap does.
+// seats are where Pip sits, tall is how high a tap or the button should reach.
 const hmKinds={
-  bed:{w:2,d:4},plant:{small:true},light:{},stool:{},
-  velvet:{seat:true},reading:{small:true},pendant:{ceiling:true},tide:{wall:true},
-  table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true}
+  bed:{w:2,d:4,bed:true,use:'rest',tall:.7},plant:{small:true},light:{},stool:{use:'sit',seats:[[0,.186]],tall:.6},
+  velvet:{use:'sit',seats:[[0,.186]],tall:.66},reading:{small:true,use:'lamp'},pendant:{ceiling:true,use:'lamp'},tide:{wall:true},
+  table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true},
+  quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
+  monstera:{},smallMat:{rug:true,w:3,d:3}
 };
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
+const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
+// Turn a local offset by whole quarters without rounding, so the editor, the
+// overnight move and the save check always land on exactly the same numbers.
+function hmTurned(o,x,z){
+  const [c,s]=[[1,0],[0,1],[-1,0],[0,-1]][o.turn];
+  return {x:o.x+x*c+z*s,z:o.z-x*s+z*c};
+}
+const hmCentre=[[0,0]];
+function hmSlots(key){const k=hmKinds[hmKind(key)];return k?.top?k.slots||hmCentre:[];}
+function hmSlotPos(parent,slot=0){
+  const [x,z]=hmSlots(parent.key)[slot];
+  return hmTurned(parent,x,z);
+}
+// Put a small piece in its place on top. The grid cell is only kept for display.
+function hmRest(o,parent,tiles,depth){
+  const p=hmSlotPos(parent,o.slot);
+  hmSnap(o,p.x,p.z,tiles,depth);o.x=p.x;o.z=p.z;
+  return o;
+}
 function hmSnap(o,x,z,w=4,d=4){
   o.kind=hmKind(o.key);
-  const k=hmKinds[o.kind],odd=o.turn%2;
+  // A turned wall piece hangs on the next wall. It is never tipped on its side.
+  const k=hmKinds[o.kind],odd=!k.wall&&o.turn%2;
   if(k.wall)d=2.5;
   const a=(odd?k.d:k.w)||2,b=(odd?k.w:k.d)||2;
   o.gx=Math.max(-w,Math.min(w-a,Math.round(x/hmStep-a/2)));
@@ -43,7 +68,7 @@ function hmConnect(list,room,x,z,p){
   return across||along;
 }
 function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
-  const beds=list.filter(o=>o.key==='bed'||o.kind==='bed'),size=w*2,seen=new Uint8Array(size*d*2);
+  const beds=list.filter(hmIsBed),size=w*2,seen=new Uint8Array(size*d*2);
   // Sample the outer columns just inside the walk limit. Dropping those
   // columns strands children who have stepped aside to decorate. Furniture
   // still needs full body clearance at these adjusted points.
@@ -71,7 +96,80 @@ function hmRoute(list,pipPos,room,w=room.tiles||4,d=room.depthTiles||w){
   }
   return false;
 }
+// Can Pip's body go straight from p to q?
+function hmClear(list,p,q){
+  const dx=q.x-p.x,dz=q.z-p.z;
+  return !list.some(o=>{
+    let from=0,to=1;
+    for(const [at,step,mid,half] of [[p.x,dx,o.x,o.a+.2299],[p.z,dz,o.z,o.b+.2299]]){
+      if(Math.abs(step)<1e-9){if(Math.abs(at-mid)>=half)return false;continue;}
+      const u=(mid-half-at)/step,v=(mid+half-at)/step;
+      from=Math.max(from,Math.min(u,v));to=Math.min(to,Math.max(u,v));
+    }
+    return from<to;
+  });
+}
+// Which free spot beside a piece is best to use it from? Zero is best. Pip
+// sits down from the front and climbs into bed from a long side.
+function hmBeside(o,x,z,seat){
+  if(Math.abs(x-o.x)>=o.a+.32||Math.abs(z-o.z)>=o.b+.32||Math.abs(x-o.x)>=o.a&&Math.abs(z-o.z)>=o.b)return;
+  const p=hmTurned({x:0,z:0,turn:(4-o.turn)%4},x-o.x,z-o.z),k=hmKinds[hmKind(o.key)];
+  const end=o.turn%2?o.a:o.b,side=Math.abs(p.z)<end;
+  if(k.bed)return side?0:p.z>0?1.4:4;
+  return Math.abs(p.x-k.seats[seat][0])*1.5+(side?1.5:p.z>0?0:4);
+}
+// The short way round the furniture to a spot beside o, or null.
+function hmPath(solid,room,from,o,seat=0){
+  const w=room.tiles||4,d=room.depthTiles||w,size=w*2,side=hmSide(room)-.001;
+  const list=solid.concat((room.doors||[]).flatMap(v=>v.block||[]));
+  const cells=[],open=[];
+  for(let r=0;r<2*d;r++)for(let c=0;c<size;c++){
+    const x=Math.max(-side,Math.min(side,(c-w+.5)*hmStep)),z=(r-d+.5)*hmStep;
+    const free=hmInside(room,x,z)&&!list.some(v=>Math.abs(x-v.x)<v.a+.23&&Math.abs(z-v.z)<v.b+.23);
+    cells.push(free?{x,z,far:Infinity}:null);
+  }
+  cells.forEach((n,i)=>{
+    const far=n&&Math.hypot(n.x-from.x,n.z-from.z);
+    if(n&&far<1.4&&hmClear(list,from,n)){n.far=far;open.push(i);}
+  });
+  let best=null;
+  while(open.length){
+    let at=0;
+    for(let i=1;i<open.length;i++)if(cells[open[i]].far<cells[open[at]].far)at=i;
+    const i=open.splice(at,1)[0],n=cells[i];
+    if(n.done)continue;
+    n.done=true;
+    const extra=hmBeside(o,n.x,n.z,seat);
+    if(extra!==undefined&&(!best||n.far+extra<best.cost))best={n,cost:n.far+extra};
+    for(const [j,ok] of [[i-1,i%size],[i+1,i%size<size-1],[i-size,true],[i+size,true]]){
+      const m=ok&&cells[j];
+      if(!m||m.done||!hmClear(list,n,m))continue;
+      const far=n.far+Math.hypot(m.x-n.x,m.z-n.z);
+      if(far<m.far){m.far=far;m.back=n;open.push(j);}
+    }
+  }
+  if(!best)return null;
+  const steps=[];
+  for(let n=best.n;n;n=n.back)steps.unshift({x:n.x,z:n.z});
+  // Cut the corners a grid leaves, as far as the furniture allows.
+  const path=[];
+  for(let p=from,i=0;i<steps.length;i++){
+    let j=steps.length-1;
+    while(j>i&&!hmClear(list,p,steps[j]))j--;
+    path.push(p=steps[i=j]);
+  }
+  return path;
+}
+// Walking through a door changes room. Keep a walk to a chair out of there.
+function hmThresholds(room){
+  return (room.doors||[]).filter(d=>!d.stairs).map(d=>{
+    const wall=d.turn?room.w:room.d,near=d.turn?Math.abs(d.x)+.31:-d.z+.39;
+    const mid=(wall+1+near)/2,half=(wall+1-near)/2-.23;
+    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:.61}:{x:0,z:-mid,a:.61,b:half};
+  });
+}
 function hmBuild(craft,key){
+  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
   const parts=hmModels[hmKind(key)];
   if(!parts)return campFurnishing(craft,key);
   const lamp=key==='reading'||key==='pendant',reading=key==='reading';
@@ -146,7 +244,7 @@ function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
 }
 function hmEditor(craft,items,position){
   const templates=new Map(),history=[];
-  let plate,grid,checked,valid,held,portable,packed=[];
+  let plate,grid,checked,valid,held=[],portable,packed=[];
   function remember(before){
     history.push({before,packed});if(history.length>10)history.shift();
   }
@@ -197,14 +295,18 @@ function hmEditor(craft,items,position){
     room.scene.children.forEach(o=>{if(o.userData.hmRound)o.visible=!items.has('mat');});
   }
   function snapshot(){
-    return [...items.values()].map(({key,gx,gz,x,z,turn,on,off})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{})}));
+    return [...items.values()].map(({key,gx,gz,x,z,turn,on,off,slot})=>({key,gx,gz,x,z,turn,...(off?{off:true}:{}),...(on?{on}:{}),...(on&&slot?{slot}:{})}));
   }
   function reset(data,room,tiles=room?.tiles||4,depth=room?.depthTiles||tiles){
     for(const o of items.values())o.mesh.parent?.remove(o.mesh);
     items.clear();
-    for(const o of data){
-      const entry=hmSnap({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,mesh:model(o.key)},o.x,o.z,tiles,depth);
-      items.set(o.key,entry);
+    const fresh=o=>({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,slot:o.slot,mesh:model(o.key)});
+    // Keep the saved order, but wait for every table before setting it.
+    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,tiles,depth));
+    for(const o of items.values())if(o.on){
+      const parent=items.get(o.on);
+      // A piece whose table is gone goes back on the shelf.
+      if(parent&&hmSlots(o.on)[o.slot||0])hmRest(o,parent,tiles,depth);else items.delete(o.key);
     }
     if(room)sync(room);
   }
@@ -213,21 +315,33 @@ function hmEditor(craft,items,position){
     // The front is cut away during play. Never offer an invisible mount.
     if(spin&&o.turn===2&&hmKinds[hmKind(o.key)].wall)o.turn=spin<0?1:3;
     const tiles=room.tiles||4,depth=room.depthTiles||tiles;
-    hmSnap(o,x,z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth);delete o.on;
+    const from={x:o.x,z:o.z};
+    hmSnap(o,x,z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth);delete o.on;delete o.slot;
     const others=[...items.values()].filter(v=>v.key!==o.key&&v.on!==o.key);
-    const parent=hmKinds[hmKind(o.key)].small&&others.find(v=>hmKinds[hmKind(v.key)].top&&Math.abs(v.x-o.x)<.4&&Math.abs(v.z-o.z)<.4);
-    if(parent){o.on=parent.key;hmSnap(o,parent.x,parent.z,tiles,depth);}
+    const parent=hmKinds[hmKind(o.key)].small&&others.find(v=>hmSlots(v.key).length&&Math.abs(v.x-o.x)<v.a-.15&&Math.abs(v.z-o.z)<v.b-.15);
+    if(parent){
+      // Nearest free place first. On a tie keep going the way the child pushed.
+      const taken=new Set(others.filter(v=>v.on===parent.key).map(v=>v.slot||0));
+      const best=hmSlots(parent.key).map((_,slot)=>{
+        const p=hmSlotPos(parent,slot);
+        return {slot,rank:(taken.has(slot)?100:0)+Math.hypot(p.x-o.x,p.z-o.z)-(Math.hypot(p.x-from.x,p.z-from.z)>.1?.001:0)};
+      }).reduce((a,b)=>b.rank<a.rank?b:a);
+      o.on=parent.key;if(best.slot)o.slot=best.slot;
+      hmRest(o,parent,tiles,depth);
+    }
     const floor=others.filter(v=>!v.rug&&!v.on&&!v.wall&&!v.ceiling);
     const lamp=room.obstacles.find(v=>v.portable);
     if(lamp&&o.key!=='light'&&!items.has('light'))floor.push(lamp);
     if(o.wall)valid=hmWallFits(o,room)&&!others.some(v=>v.wall&&v.turn===o.turn&&hmOverlap(o,v));
     else if(o.ceiling)valid=!others.some(v=>v.ceiling&&hmOverlap(o,v));
-    else if(o.on)valid=!others.some(v=>v.on===o.on);
+    else if(o.on)valid=!others.some(v=>v.on===o.on&&(v.slot||0)===(o.slot||0));
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
     else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
     checked=o;pose(o,room);
-    if(held)held.mesh.position.set(o.x,hmKinds[hmKind(o.key)].top,o.z);
+    for(const child of held){
+      const p=hmSlotPos(o,child.slot);child.mesh.position.set(p.x,hmKinds[hmKind(o.key)].top,p.z);
+    }
     plate.material.map=o.on?hmMarks().top:hmMarks().pad;
     plate.scale.set(o.on?.84:o.a*2,1,o.on?.84:o.b*2);
     plate.position.set(o.x,o.mesh.position.y+(o.on?.008:.052),o.z);
@@ -255,21 +369,27 @@ function hmEditor(craft,items,position){
   }
   function begin(key,room){
     const old=items.get(key),o={key,home:true,mesh:model(key),off:old?.off,turn:old?.turn||0};
-    held=[...items.values()].find(v=>v.on===key);
-    const child=packed.find(v=>v.on===key);
-    if(!held&&child){
-      held={...child,home:true,kind:hmKind(child.key),mesh:model(child.key)};
-      hmLampState(held);room.scene.add(held.mesh);
+    held=[...items.values()].filter(v=>v.on===key);
+    if(!held.length)for(const child of packed)if(child.on===key){
+      const top={...child,home:true,kind:hmKind(child.key),mesh:model(child.key)};
+      hmLampState(top);room.scene.add(top.mesh);held.push(top);
     }
     if(old)old.mesh.visible=false;
     room.scene.add(o.mesh);mark(room);
-    const start=old||(hmKind(key)==='tide'?{x:0,z:-.275}:null)||({bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}}[key])||
-      ((hmKinds[hmKind(key)].small||hmKinds[hmKind(key)].ceiling)&&[...items.values()].find(t=>hmKind(t.key)==='table'&&(!hmKinds[hmKind(key)].small||![...items.values()].some(child=>child.on===t.key))))||{x:1.1,z:0};
+    const tops=[...items.values()].filter(t=>hmSlots(t.key).length);
+    const free=t=>[...items.values()].filter(v=>v.on===t.key).length<hmSlots(t.key).length;
+    const start=old||(hmKinds[hmKind(key)].wall?{x:0,z:-.275}:null)||({bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:{x:1.1,z:.55}}[key])||
+      ((hmKinds[hmKind(key)].small||hmKinds[hmKind(key)].ceiling)&&tops.find(t=>!hmKinds[hmKind(key)].small||free(t)))||{x:1.1,z:0};
     if(!adjust(o,room,start.x,start.z)&&!old){
-      const candidates=[],edge=(room.tiles||4)-1;
-      for(let x=-edge;x<=edge;x++)for(let z=-edge;z<=edge;z++)candidates.push({x:x*hmStep,z:z*hmStep});
-      const dist=p=>Math.hypot(p.x-start.x,p.z-start.z);
-      for(const p of candidates.sort((a,b)=>dist(a)-dist(b)))if(adjust(o,room,p.x,p.z))break;
+      const wall=hmKinds[hmKind(key)].wall,tiles=room.tiles||4,candidates=[];
+      const ends=wall?2:(room.depthTiles||tiles)-1;
+      // A full back wall is no dead end. Try the side walls as well.
+      for(const turn of wall?[0,1,3]:[0]){
+        const edge=(turn?room.depthTiles||tiles:tiles)-1;
+        for(let x=-edge;x<=edge;x++)for(let z=-ends;z<=ends;z++)
+          candidates.push({x:x*hmStep,z:z*hmStep,turn,dist:turn*100+Math.hypot(x*hmStep-start.x,z*hmStep-start.z)});
+      }
+      for(const p of candidates.sort((a,b)=>a.dist-b.dist)){o.turn=p.turn;if(adjust(o,room,p.x,p.z))break;}
     }
     return o;
   }
@@ -278,22 +398,24 @@ function hmEditor(craft,items,position){
     const old=items.get(o.key);
     if(cancel){
       room.scene.remove(o.mesh);if(old)old.mesh.visible=true;
-      if(held&&!items.has(held.key))room.scene.remove(held.mesh);
+      for(const child of held)if(!items.has(child.key))room.scene.remove(child.mesh);
     }
     else{
       remember(snapshot());
       packed=packed.filter(v=>v.key!==o.key&&v.on!==o.key);
       if(old)room.scene.remove(old.mesh);
       items.set(o.key,o);
-      if(held)items.set(held.key,hmSnap(held,o.x,o.z,room.tiles,room.depthTiles||room.tiles));
+      for(const child of held)items.set(child.key,hmRest(child,o,room.tiles,room.depthTiles||room.tiles));
     }
-    held=checked=null;sync(room);
+    held=[];checked=null;sync(room);
   }
   return {begin,adjust,finish,sync,snapshot,valid:o=>checked===o&&valid,
     get packed(){return packed.map(o=>({...o}));},
     restore(data,tiles=4,groups=[],depth=tiles){history.length=0;packed=groups.map(o=>({...o}));reset(data,null,tiles,depth);},
+    // The main room always keeps one bed. Any other bed may go in storage.
+    keeps:(room,key)=>!room.wing&&hmIsBed({key})&&[...items.values()].filter(hmIsBed).length<2,
     stow(room,key,space){
-      if(!items.has(key)||key==='bed')return false;
+      if(!items.has(key)||this.keeps(room,key))return false;
       const before=snapshot(),keep=before.filter(o=>o.key!==key&&o.on!==key);
       if(before.length-keep.length>space)return false;
       remember(before);

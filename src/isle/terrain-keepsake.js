@@ -76,29 +76,32 @@ function morningValidSave(s){
   if(s.wallet.riverBook!==undefined&&!record(s.wallet.riverBook))return false;
   if(Array.isArray(m.furniture)){
     const ids=new Map(m.furniture.map(o=>[o.key,o]));
-    if(ids.size!==m.furniture.length)return false;
+    if(ids.size!==m.furniture.length||m.furniture.some(o=>o.turn>3))return false;
     const occupied=new Set();
+    // Every small piece has a place of its own on top of a larger one.
+    const place=o=>o.on+':'+(o.slot||0);
+    const rests=(o,parent)=>!!hmKinds[hmKind(o.key)]?.small&&(o.slot===undefined||count(o.slot))&&(o.slot||0)<hmSlots(parent).length;
     if(m.packed!==undefined){
       if(!m.house?.level||!Array.isArray(m.packed))return false;
       const owned=new Set(hmStock(m.house,m.goods||[])),seen=new Set();
       for(const o of m.packed){
         if(!owned.has(o?.key)||!owned.has(o.on)||!count(o.turn)||o.turn>3||
-          !hmKinds[hmKind(o.key)]?.small||!hmKinds[hmKind(o.on)]?.top||
-          ids.has(o.key)||ids.has(o.on)||seen.has(o.key)||occupied.has(o.on))return false;
-        seen.add(o.key);occupied.add(o.on);
+          !rests(o,o.on)||ids.has(o.key)||ids.has(o.on)||seen.has(o.key)||occupied.has(place(o)))return false;
+        seen.add(o.key);occupied.add(place(o));
       }
     }
     for(const o of m.furniture){
-      if(o.room!==undefined&&(!Object.hasOwn(m.house?.rooms||{},o.room)||o.key==='bed'))return false;
-      if(o.turn>3||o.off!==undefined&&typeof o.off!=='boolean')return false;
+      if(o.room!==undefined&&!Object.hasOwn(m.house?.rooms||{},o.room))return false;
+      if(o.off!==undefined&&typeof o.off!=='boolean')return false;
       if(o.key.includes('#')&&!m.house?.decor?.includes(o.key))return false;
       if(m.house&&(!Object.hasOwn(hmKinds,hmKind(o.key))||hmKinds[hmKind(o.key)].wall&&o.turn===2))return false;
       if(o.on!==undefined){
         const parent=ids.get(o.on);
-        if(!parent||parent.room!==o.room||parent.key.split('#')[0]!=='table'||!['plant','mug','mug2','reading'].includes(o.key.split('#')[0])||
-          occupied.has(o.on)||parent.x!==o.x||parent.z!==o.z)return false;
-        occupied.add(o.on);
-      }
+        if(!parent||parent.room!==o.room||!rests(o,parent.key)||occupied.has(place(o)))return false;
+        const at=hmSlotPos(parent,o.slot);
+        if(Math.abs(at.x-o.x)>.002||Math.abs(at.z-o.z)>.002)return false;
+        occupied.add(place(o));
+      }else if(o.slot!==undefined)return false;
     }
   }
   if(![1,2,3,4].includes(s.wallet?.lesson)||!point(s.position)||!Number.isFinite(s.clock)||

@@ -2,9 +2,13 @@
 // workshop unlocks. Only a successful order consumes an ID or ingredients.
 const hmCatalog={
   bed:{name:'Gästsäng',cost:{wood:4},min:3,object:'sängen'},
+  quilt:{name:'Dubbelsäng',cost:{wood:6,stone:2},min:2,object:'sängen'},
   velvet:{name:'Sammetspall',price:12,object:'pallen'},
+  sofa:{name:'Soffa',price:28,object:'soffan'},
   mat:{name:'Vävd matta',price:6,object:'mattan'},
+  smallMat:{name:'Liten matta',price:8,object:'mattan'},
   plant:{name:'Blomkruka',price:8,object:'blomkrukan'},
+  monstera:{name:'Monstera',price:10,object:'monsteran'},
   table:{name:'Litet bord',cost:{wood:3},object:'bordet'},
   mug:{name:'Mugg',cost:{stone:1},object:'muggen'},
   reading:{name:'Bordslampa',cost:{wood:1,stone:2},object:'lampan'},
