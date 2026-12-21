@@ -5,12 +5,17 @@ const hmKit=['mat','table','mug','mug2'];
 // top holds small pieces, one per place in slots (offsets in metres before the
 // piece is turned, one centred place when left out). use names what a tap does.
 // seats are where Pip sits, tall is how high a tap or the button should reach.
+// face turns the seat by quarters, for a stool that looks along the piece.
+// row fixes the height of a wall piece, swing turns it out from a side wall, and
+// high is how far up a floor piece reaches, when that is above Pip's head.
 const hmKinds={
   bed:{w:2,d:4,bed:true,use:'rest',tall:.7},plant:{small:true},light:{},stool:{use:'sit',seats:[[0,.186]],tall:.6},
   velvet:{use:'sit',seats:[[0,.186]],tall:.66},reading:{small:true,use:'lamp'},pendant:{ceiling:true,use:'lamp'},tide:{wall:true},
   table:{top:.58},mat:{rug:true,w:4,d:4},mug:{small:true},
   quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},sofa:{w:4,d:2,use:'sit',seats:[[-.47,.24],[.47,.24]],tall:.95},
-  monstera:{},smallMat:{rug:true,w:3,d:3}
+  monstera:{},smallMat:{rug:true,w:3,d:3},
+  piano:{w:4,d:4,use:'piano',seats:[[-.8,0]],face:1,tall:1.25,high:1.95},metronome:{small:true,use:'beat'},tape:{small:true,use:'tape'},
+  tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true}
 };
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
@@ -39,7 +44,7 @@ function hmSnap(o,x,z,w=4,d=4){
   if(k.wall)d=2.5;
   const a=(odd?k.d:k.w)||2,b=(odd?k.w:k.d)||2;
   o.gx=Math.max(-w,Math.min(w-a,Math.round(x/hmStep-a/2)));
-  o.gz=Math.max(-d,Math.min(d-b,Math.round(z/hmStep-b/2+d)-d));
+  o.gz=k.row??Math.max(-d,Math.min(d-b,Math.round(z/hmStep-b/2+d)-d));
   o.a=a*hmStep/2;o.b=b*hmStep/2;
   o.x=(o.gx+a/2)*hmStep;o.z=(o.gz+b/2)*hmStep;
   o.rug=!!k.rug;o.wall=!!k.wall;o.ceiling=!!k.ceiling;
@@ -116,6 +121,8 @@ function hmBeside(o,x,z,seat){
   const p=hmTurned({x:0,z:0,turn:(4-o.turn)%4},x-o.x,z-o.z),k=hmKinds[hmKind(o.key)];
   const end=o.turn%2?o.a:o.b,side=Math.abs(p.z)<end;
   if(k.bed)return side?0:p.z>0?1.4:4;
+  // Up on the piano stool from its own end, or from beside it. Never across.
+  if(k.face)return side?p.x<0?Math.abs(p.z)*.5:undefined:p.x<-.2?.5+Math.abs(p.x-k.seats[seat][0]):undefined;
   return Math.abs(p.x-k.seats[seat][0])*1.5+(side?1.5:p.z>0?0:4);
 }
 // The short way round the furniture to a spot beside o, or null.
@@ -161,15 +168,24 @@ function hmPath(solid,room,from,o,seat=0){
   return path;
 }
 // Walking through a door changes room. Keep a walk to a chair out of there.
+// The solid part is just narrow enough for a body in the first grid column
+// beside the door, so hmPath finds the same ways as hmRoute. The opening that
+// changes room is a little narrower still: walking past never leads through.
+const hmDoorHalf=.59;
+function hmAtDoor(d,x,z){
+  const [along,out]=d.turn?[z,Math.sign(d.x)*x-Math.abs(d.x)-.31]:[x,d.z-.39-z];
+  return !d.stairs&&out>0&&Math.abs(along)<hmDoorHalf+.22;
+}
 function hmThresholds(room){
   return (room.doors||[]).filter(d=>!d.stairs).map(d=>{
     const wall=d.turn?room.w:room.d,near=d.turn?Math.abs(d.x)+.31:-d.z+.39;
     const mid=(wall+1+near)/2,half=(wall+1-near)/2-.23;
-    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:.61}:{x:0,z:-mid,a:.61,b:half};
+    return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:hmDoorHalf}:{x:0,z:-mid,a:hmDoorHalf,b:half};
   });
 }
 function hmBuild(craft,key){
   if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
+  if(Object.hasOwn(hmSoundArt,key))return hmSoundBuild(craft,key);
   const parts=hmModels[hmKind(key)];
   if(!parts)return campFurnishing(craft,key);
   const lamp=key==='reading'||key==='pendant',reading=key==='reading';
@@ -277,6 +293,7 @@ function hmEditor(craft,items,position){
     if(o.wall){
       const {angle,distance}=hmWallFrame(o,room);
       o.mesh.position.set(o.x,1.375-o.z,-distance).applyAxisAngle(hmAxis,angle);
+      if(o.key.startsWith('tv'))hmSwing(o);
       return;
     }
     o.mesh.position.set(o.x,o.ceiling?2.16:o.on?hmKinds[hmKind(o.on)].top:0,o.z);
@@ -302,7 +319,7 @@ function hmEditor(craft,items,position){
     items.clear();
     const fresh=o=>({key:o.key,turn:o.turn,home:true,off:o.off,on:o.on,slot:o.slot,mesh:model(o.key)});
     // Keep the saved order, but wait for every table before setting it.
-    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,tiles,depth));
+    for(const o of data)items.set(o.key,o.on?fresh(o):hmSnap(fresh(o),o.x,o.z,hmKinds[hmKind(o.key)].wall&&o.turn%2?depth:tiles,depth));
     for(const o of items.values())if(o.on){
       const parent=items.get(o.on);
       // A piece whose table is gone goes back on the shelf.
@@ -338,6 +355,7 @@ function hmEditor(craft,items,position){
     else if(o.rug)valid=!others.some(v=>v.rug&&hmOverlap(o,v))&&!hmOverHole(o,room.doors);
     else valid=!(o.z+o.b>(depth-2)*hmStep+.001&&Math.abs(o.x)<.55+o.a-.001)&&
       !room.doors?.some(d=>hmOverlap(o,d))&&!floor.some(v=>hmOverlap(o,v))&&!hmOverlap(o,{x:position.x,z:position.z,a:.24,b:.24})&&hmRoute([...floor,o],position,room);
+    valid&&=!others.some(v=>hmClash(o,v,room));
     checked=o;pose(o,room);
     for(const child of held){
       const p=hmSlotPos(o,child.slot);child.mesh.position.set(p.x,hmKinds[hmKind(o.key)].top,p.z);

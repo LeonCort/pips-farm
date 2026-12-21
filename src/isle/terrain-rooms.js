@@ -234,7 +234,7 @@ function hmReflow(data,level,bedFirst=false){
     for(const o of floor)(clear(o)&&hmRoute([...placed,o],entry,room)?placed:pending).push(o);
   }
   for(const o of source.filter(o=>o.wall)){
-    if(hmWallFits(o,room))placed.push(o);else pending.push(o);
+    if(hmWallFits(o,room)&&!placed.some(v=>hmClash(o,v,room)))placed.push(o);else pending.push(o);
   }
   for(const [n,o] of pending.entries()){
     const spots=[];
@@ -246,8 +246,8 @@ function hmReflow(data,level,bedFirst=false){
       }
     }
     const match=spots.sort((a,b)=>a.dist-b.dist).find(p=>p.wall?
-      hmWallFits(p,room)&&!placed.some(v=>v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
-      clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
+      hmWallFits(p,room)&&!placed.some(v=>hmClash(p,v,room)||v.wall&&v.turn===p.turn&&hmOverlap(p,v)):
+      !placed.some(v=>hmClash(p,v,room))&&clear(p)&&hmRoute([...placed.filter(hmSolid),p],entry,room));
     if(match)placed.push(match);
     else if(hmIsBed(o)&&!placed.some(hmIsBed)&&!pending.slice(n+1).some(hmIsBed))return bedFirst?null:hmReflow(data,level,true);
     else packed.push(...data.filter(v=>v.on===o.key));

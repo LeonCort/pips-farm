@@ -5,7 +5,7 @@
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('../three.min.js'),c=vm.createContext({T,console});
 vm.runInContext(['decor','home','rooms','cottage','keepsake'].map(k=>fs.readFileSync('src/isle/terrain-'+k+'.js','utf8')).join('\n')+`
-  hmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});hmLampState=()=>{};
+  hmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});hmLampState=()=>{};hmSwing=()=>{};
   // Stand-ins for the wider tables of later phases, one with places off the grid.
   hmKinds.cafe={w:4,d:4,top:.7,slots:[[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]};
   hmKinds.shelf={w:4,d:2,top:1.1,slots:[[-.62,-.13],[.62,-.13]]};
@@ -41,7 +41,7 @@ function check(level,decor,e,room,items,position,label){
   const solid=room.obstacles.concat(c.hmThresholds(room)),free=(p,pad=.2298)=>c.hmInside(room,p.x,p.z)&&!room.obstacles.some(o=>Math.abs(p.x-o.x)<o.a+pad&&Math.abs(p.z-o.z)<o.b+pad);
   for(const o of items.values()){
     const k=c.kinds[c.hmKind(o.key)];
-    if(!k.use||k.use==='lamp')continue;
+    if(!k.use||!k.seats&&!k.bed)continue;
     for(let seat=0;seat<(k.seats?.length||1);seat++){
       const path=c.hmPath(solid,room,position,o,seat);
       if(!path){
@@ -60,6 +60,8 @@ function check(level,decor,e,room,items,position,label){
       }
       counts.walks++;counts.turned|=1<<o.turn;
       let at=position;
+      const door=room.doors.find(d=>path.some(p=>c.hmAtDoor(d,p.x,p.z)));
+      assert(!door,label+' walks out through the '+door?.id+' door on the way to '+o.key);
       for(const p of path){
         assert(free(p),label+' stops inside furniture');
         for(let i=0;i<=20;i++)assert(free({x:at.x+(p.x-at.x)*i/20,z:at.z+(p.z-at.z)*i/20}),label+' walks through furniture to '+o.key);
@@ -70,13 +72,20 @@ function check(level,decor,e,room,items,position,label){
     }
   }
 }
+{
+  // Found in review: the only way to this stool runs right beside the back door.
+  const room=makeRoom(5),items=new Map(),e=c.hmEditor(null,items,{x:0,z:0});
+  const pieces=[['bed',-3.3,2.2],['table',1.65,-3.3],['table#1',2.75,-2.75],['table#2',3.85,-2.75],['stool',2.75,-3.85]].map(([key,x,z])=>({key,x,z,turn:0}));
+  e.restore(pieces,room.tiles,[],room.depthTiles);e.sync(room);
+  check(5,['table#1','table#2'],e,room,items,{x:0,z:0},'beside the door');
+}
 const homes=Number(process.argv[3]||110);
 for(let n=0;n<homes;n++){
   const level=1+n%7,wing=level>2&&rnd()<.35?pick(['rear','left','right','loft','cellar'].filter((_,i)=>level>=3+i)):'';
   const room=makeRoom(level,wing),items=new Map(),position={x:0,z:room.d-.65};
   const e=c.hmEditor(null,items,position),decor=[];
   const own=['bed','plant','stool','light','mat','table','mug','mug2'];
-  for(let i=0;i<26;i++)decor.push(pick(['bed','quilt','quilt','sofa','sofa','monstera','smallMat','velvet','table','reading','plant','mug','mug','pendant','tide','cafe','cafe','shelf','shelf','screen','mat'])+'#'+(i+1));
+  for(let i=0;i<26;i++)decor.push(pick(['bed','quilt','quilt','sofa','sofa','monstera','smallMat','velvet','table','reading','plant','mug','mug','pendant','tide','cafe','cafe','shelf','shelf','screen','mat','piano','metronome','tape','tv'])+'#'+(i+1));
   e.restore(wing?[]:[{key:'bed',x:-1.1,z:-1.1,turn:0}],room.tiles,[],room.depthTiles);e.sync(room);
   const label='home '+n+' level '+level+' '+wing;
   for(let step=0;step<46;step++){

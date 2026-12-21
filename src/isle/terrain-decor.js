@@ -9,6 +9,10 @@ const hmCatalog={
   smallMat:{name:'Liten matta',price:8,object:'mattan'},
   plant:{name:'Blomkruka',price:8,object:'blomkrukan'},
   monstera:{name:'Monstera',price:10,object:'monsteran'},
+  piano:{name:'Flygel',price:96,min:2,object:'flygeln'},
+  metronome:{name:'Metronom',price:14,object:'metronomen'},
+  tape:{name:'Bandspelare',price:22,object:'bandspelaren'},
+  tv:{name:'Teve',price:44,min:2,object:'teven'},
   table:{name:'Litet bord',cost:{wood:3},object:'bordet'},
   mug:{name:'Mugg',cost:{stone:1},object:'muggen'},
   reading:{name:'Bordslampa',cost:{wood:1,stone:2},object:'lampan'},
@@ -50,7 +54,31 @@ function hmWallFits(o,room){
   const panes=room.windows||hmWindows(room.w);
   if(o.turn===0&&panes.some(p=>Math.abs(o.x-p.x)<o.a+p.a&&Math.abs(1.375-o.z-p.y)<o.b+p.b))return false;
   if(o.turn===2||room.doors?.some(d=>!d.stairs&&d.turn===o.turn&&Math.abs(o.x)<1.1+o.a-.001))return false;
-  return true;
+  return !room.doors?.some(d=>d.stairs>0&&hmClash(o,{...d.solid,high:3},room));
+}
+// A wide screen on a side wall turns on its near edge to face the room. The
+// numbers are in the wall's own frame: along it, and out from it.
+function hmSwung(o){
+  const side=!hmKinds[hmKind(o.key)].swing?0:o.turn===1?-1:o.turn===3?1:0,edge=side*.94,a=side*.5;
+  return {a,x:edge-edge*Math.cos(a),z:edge*Math.sin(a)+(side?.06:0),edge};
+}
+// The floor under a wall piece, turned screen and all.
+function hmUnder(o,room){
+  const w=hmSwung(o),half=hmKinds[hmKind(o.key)].swing?.94:o.a,{angle,distance}=hmWallFrame(o,room),xs=[],zs=[];
+  for(const u of [-half,half])for(const v of [-.08,.17]){
+    const x=o.x+w.x+u*Math.cos(w.a)+v*Math.sin(w.a),z=w.z-u*Math.sin(w.a)+v*Math.cos(w.a)-distance;
+    xs.push(x*Math.cos(angle)+z*Math.sin(angle));zs.push(z*Math.cos(angle)-x*Math.sin(angle));
+  }
+  const l=Math.min(...xs),r=Math.max(...xs),b=Math.min(...zs),f=Math.max(...zs);
+  return {x:(l+r)/2,z:(b+f)/2,a:(r-l)/2,b:(f-b)/2};
+}
+// The screen hangs above Pip and most furniture. A piece that reaches up to it,
+// hangs from the ceiling or sits round the corner cannot share the spot.
+function hmClash(o,v,room){
+  const kind=p=>hmKinds[hmKind(p.key||'')]||{};
+  if(!kind(o).swing)[o,v]=[v,o];
+  if(!kind(o).swing||!(v.ceiling||(v.high||kind(v).high)>1.6||v.wall&&v.turn!==o.turn))return false;
+  return hmOverlap(hmUnder(o,room),v.wall?hmUnder(v,room):v);
 }
 function hmSolid(o){return !o.rug&&!o.on&&!o.wall&&!o.ceiling;}
 function hmLampState(o){

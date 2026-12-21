@@ -96,6 +96,7 @@ node tests/morning-ui.js                   # First Morning touch and keyboard af
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/home-rest.js                    # First Morning furniture core: random homes against the save check, tabletop places, ways to every seat and bed
 node tests/home-use.js                     # First Morning furniture by touch: tap or drag, sofa, beds, lamps, getting up (tablet, phone, Low)
+node tests/home-sound.js                   # First Morning piano, metronome, tape player and screen: what is really heard, when it stops, muted, on every wall (tablet, phone, Low)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions

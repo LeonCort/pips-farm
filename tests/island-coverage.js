@@ -921,8 +921,33 @@ if(plan.days){
      market.key('w',true);market.key('w',false);wait(45);assert(!market.visit.seat,id);
      assert(![...market.furniture.values()].some(o=>!o.rug&&!o.on&&!o.wall&&!o.ceiling&&Math.abs(pip.position.x-o.x)<o.a+.2&&Math.abs(pip.position.z-o.z)<o.b+.2),id);
    }
-   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    market.leave();
+   // The pieces that sound, in the full-size home. Every setting plays and
+   // moves, one piece at a time, and leaving stops it.
+   market.restoreState({...built,furniture:[{key:'bed',x:3.3,z:-3.3,turn:0},{key:'table',x:1.65,z:-2.75,turn:0}],house:{...built.house,level:5,decor:['piano#1','metronome#2','tape#3','tv#4']}});
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['tape#3','piano#1','tv#4']){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   for(const [id,steps] of [['tape#3',3],['tv#4',4]])for(let i=0;i<=steps;i++){
+     market.player.press(market.furniture.get(id));wait(20);
+     assert.equal(market.player.now?.key,i<steps?id:undefined);
+     if(i===steps-1)assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   }
+   market.player.press(market.furniture.get('tape#3'));wait(5);
+   market.decorate('tape#3');assert(!market.player.now);market.confirm(true);
+   market.use(market.furniture.get('piano#1'),0);wait(120);
+   assert.equal(market.visit.seat?.key,'piano#1');
+   for(let i=0;i<5;i++){market.player.key(market.furniture.get('piano#1'),i);wait(4);}
+   assert.equal(market.player.now.key,'piano#1');
+   market.key('w',true);market.key('w',false);wait(45);
+   assert(!market.visit.seat&&!market.player.now);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   market.decorate('metronome#2');wait(2);market.confirm();
+   if(market.editing)market.confirm(true);
+   else{market.player.press(market.furniture.get('metronome#2'));wait(20);assert.equal(market.player.now.key,'metronome#2');}
+   market.leave();assert(!market.player.now);
    const main=plan.homes.find(h=>h.owner==='pip');
    for(let level=2;level<=7;level++){
      const house={level,balance:0,floor:1,wall:2,roof:2,mailbox:2};
