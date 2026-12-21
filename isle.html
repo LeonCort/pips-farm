@@ -1400,6 +1400,18 @@ body:has(.riverGuide[open]) #menuBtn,
   /* The way to the back room sits top centre. The corner is free. */
   .tentRoom>button.hmHush{left:max(12px,var(--safe-left));transform:none;min-height:46px;font-size:16px;padding:3px 5px 3px 10px}
 }
+/* A narrow window has its toolbar and the way out along the top edge. Beside
+   them there is room for the crossed-out speaker and the switch. */
+@media(orientation:landscape) and (max-width:759px) and (min-height:501px){
+  .tentRoom>button.hmHush{left:max(8px,var(--safe-left));transform:none;min-height:46px;font-size:15px;gap:4px;padding:2px 4px 2px 6px}
+  .tentRoom>button.hmHush span{display:none}
+  .tentRoom>button.hmHush svg{width:28px;height:28px}
+  .tentRoom>button.hmHush b{padding:9px 10px}
+}
+/* Lying down, or in a narrow window, the notice and the tip share a corner. */
+@media(orientation:landscape) and (max-height:500px),(orientation:landscape) and (max-width:759px){
+  .tentRoom:has(>.hmHush:not([hidden])) .tentHint{opacity:0}
+}
 /* Room arrows follow the doorway in world space, outside the toolbar flow. */
 .tentRoom.hmInside>div.sill:last-child button.hmPassage{
   position:fixed;transform:translate(-50%,-50%);z-index:2;min-width:46px;width:46px;height:46px;
@@ -1824,7 +1836,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261221194533">
+<meta name="app-ver" content="20261221202900">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -35065,11 +35077,6 @@ const hmTentArt={
     disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
   }
 };
-function hmFurnishing(craft,key,owner='pip'){
-  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
-  return craft((add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner));
-}
-
 function hmPlacePost(plan,home,craft,place,m,blocks){
   const {owner,pos}=home,own=hmPlot(owner,pos),z=own.z+2.1;
   // Read the island each time. Homes, walls and trees come and go.
@@ -35871,34 +35878,62 @@ function hmScreen(){
   map.minFilter=T.LinearFilter;map.generateMipmaps=false;
   return hmScreen.now={g:c.getContext('2d'),map,frame:-1,material:new T.MeshBasicMaterial({map})};
 }
-function hmSoundBuild(craft,key){
-  const mesh=craft(hmSoundArt[key]);
-  if(key==='metronome'){
-    const arm=craft(hmSoundArt.arm),lean=new T.Group();
-    arm.name='arm';lean.position.set(0,.16,.206);lean.rotation.x=-.144;lean.add(arm);mesh.add(lean);
+// What each playing use does, whichever piece has it. Notes rise from a point on
+// the piece: across and along before it is turned, then height and spread.
+const hmUses={
+  piano:{song:hmPianoTune,hands:true,sings:true,notes:[.2,.35,1.2,.42]},
+  beat:{tunes:hmTicks},
+  tape:{tunes:hmTapes,sings:true},
+  tv:{tunes:hmShows,paint:hmClips.paint}
+};
+// What only one piece has: its own moving parts, tunes or picture. Any field of
+// hmUses can be given here too, and then goes before it.
+// build(craft,mesh) adds parts to the finished model, and may return a new root.
+// pose(mesh,score,t) moves them. Without t everything stands still.
+const hmActs={
+  metronome:{
+    build(craft,mesh){
+      const arm=craft(hmSoundArt.arm),lean=new T.Group();
+      arm.name='arm';lean.position.set(0,.16,.206);lean.rotation.x=-.144;lean.add(arm);mesh.add(lean);
+    },
+    pose(mesh,score,t){mesh.getObjectByName('arm').rotation.z=t===undefined?0:.44*Math.cos(Math.PI*t/(score.length/2));}
+  },
+  tape:{
+    build(craft,mesh){
+      for(const x of hmReels){
+        const reel=craft(hmSoundArt.reel);
+        reel.name='reel';reel.position.set(x,.355,.16);mesh.add(reel);
+      }
+    },
+    pose(mesh,score,t){for(const m of mesh.children)if(m.name==='reel')m.rotation.z=t===undefined?0:-t*2.2;}
+  },
+  tv:{
+    // On a side wall the set swings out on its arm, so the picture faces the room.
+    build(craft,mesh){
+      const root=new T.Group(),swing=new T.Group();
+      const mount=craft(hmSoundArt.mount);mount.name='mount';
+      swing.name='swing';swing.add(mesh);root.add(mount,swing);
+      const glass=new T.PlaneGeometry(1.28,.72).translate(-.17,0,.143);
+      const blank=new T.Mesh(glass,islandTint('glass',{color:0x35585f})),picture=new T.Mesh(glass,hmScreen().material);
+      // A dark screen still shows the light of the window across it.
+      const gleam=new T.Shape();
+      gleam.moveTo(-.6,.36);gleam.lineTo(-.32,.36);gleam.lineTo(-.68,-.36);gleam.lineTo(-.81,-.36);gleam.lineTo(-.81,-.06);
+      const shine=new T.Mesh(new T.ShapeGeometry(gleam).translate(0,0,.145),new T.MeshBasicMaterial({color:0xcfeee6,transparent:true,opacity:.17,depthWrite:false}));
+      const halo=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0x9fdcff,opacity:.24,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      // Behind the set, so it lights the wall and never fogs the picture.
+      halo.scale.set(3.1,2.1,1);halo.position.set(-.1,0,-.08);
+      blank.name=shine.name='blank';picture.name=halo.name='picture';picture.visible=halo.visible=false;
+      swing.add(blank,shine,picture,halo);
+      return root;
+    },
+    pose(mesh,score,t){
+      for(const m of mesh.getObjectByName('swing').children)
+        if(m.name)m.visible=(t!==undefined)===(m.name==='picture');
+    }
   }
-  if(key==='tape')for(const x of hmReels){
-    const reel=craft(hmSoundArt.reel);
-    reel.name='reel';reel.position.set(x,.355,.16);mesh.add(reel);
-  }
-  if(key!=='tv')return mesh;
-  // On a side wall the set swings out on its arm, so the picture faces the room.
-  const root=new T.Group(),swing=new T.Group();
-  const mount=craft(hmSoundArt.mount);mount.name='mount';
-  swing.name='swing';swing.add(mesh);root.add(mount,swing);
-  const glass=new T.PlaneGeometry(1.28,.72).translate(-.17,0,.143);
-  const blank=new T.Mesh(glass,islandTint('glass',{color:0x35585f})),picture=new T.Mesh(glass,hmScreen().material);
-  // A dark screen still shows the light of the window across it.
-  const gleam=new T.Shape();
-  gleam.moveTo(-.6,.36);gleam.lineTo(-.32,.36);gleam.lineTo(-.68,-.36);gleam.lineTo(-.81,-.36);gleam.lineTo(-.81,-.06);
-  const shine=new T.Mesh(new T.ShapeGeometry(gleam).translate(0,0,.145),new T.MeshBasicMaterial({color:0xcfeee6,transparent:true,opacity:.17,depthWrite:false}));
-  const halo=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0x9fdcff,opacity:.24,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-  // Behind the set, so it lights the wall and never fogs the picture.
-  halo.scale.set(3.1,2.1,1);halo.position.set(-.1,0,-.08);
-  blank.name=shine.name='blank';picture.name=halo.name='picture';picture.visible=halo.visible=false;
-  swing.add(blank,shine,picture,halo);
-  return root;
-}
+};
+const hmNotesUp=[0,0,.8,.26];
+const hmHow=(o,what)=>hmActs[o.kind]?.[what]??hmUses[hmKinds[o.kind].use]?.[what];
 function hmSwing(o){
   const swing=o.mesh.getObjectByName('swing');
   if(!swing)return;
@@ -35908,13 +35943,7 @@ function hmSwing(o){
   o.mesh.getObjectByName('mount').position.x=w.edge*.84;
 }
 // Still, or as it stands t seconds into its tune.
-function hmPlayPose(o,score,t){
-  const on=t!==undefined;
-  if(o.kind==='metronome')o.mesh.getObjectByName('arm').rotation.z=on?.44*Math.cos(Math.PI*t/(score.length/2)):0;
-  if(o.kind==='tape')for(const m of o.mesh.children)if(m.name==='reel')m.rotation.z=on?-t*2.2:0;
-  if(o.kind==='tv')for(const m of o.mesh.getObjectByName('swing').children)
-    if(m.name)m.visible=on===(m.name==='picture');
-}
+function hmPlayPose(o,score,t){hmActs[o.kind]?.pose?.(o.mesh,score,t);}
 // Notes drift up from whatever plays. With the sound off they are grey and
 // crossed out, so a silent piece never looks broken.
 function hmNotes(){
@@ -35977,7 +36006,7 @@ function hmPlayer(find){
   }
   // Tap through the settings and back to off. Returns the name of the new one.
   function press(o){
-    const list=o.kind==='metronome'?hmTicks:o.kind==='tape'?hmTapes:hmShows;
+    const list=hmHow(o,'tunes');
     const step=now?.key===o.key?now.step+1:0;
     if(step>=list.length){stop();return null;}
     start(o,step,list[step]);
@@ -35998,7 +36027,7 @@ function hmPlayer(find){
   }
   function song(o){
     if(now?.key===o.key&&now.score){stop();return false;}
-    start(o,0,hmPianoTune);return true;
+    start(o,0,hmHow(o,'song'));return true;
   }
   function tick(dt,room,shown){
     if(!now)return;
@@ -36024,23 +36053,24 @@ function hmPlayer(find){
       }
       while(now.seen<end&&time(now.seen)<=now.clock){
         const n=score.notes[now.seen%score.notes.length];
-        if(o.kind==='piano')hit(n.note);
-        if(n.loud>=.8&&o.kind!=='tv'&&o.kind!=='metronome')beat=true;
+        if(hmHow(o,'hands'))hit(n.note);
+        if(n.loud>=.8&&hmHow(o,'sings'))beat=true;
         now.seen++;
       }
       if(!score.loop&&now.clock>score.length+1){now.score=null;now.idle=0;}
     }else if((now.idle+=dt)>2.4){stop();return;}
     hmPlayPose(o,score,now.clock);
-    if(o.kind==='tv'&&shown&&o.mesh.visible){
+    const paint=hmHow(o,'paint');
+    if(paint&&score&&shown&&o.mesh.visible){
       const screen=hmScreen(),frame=Math.floor(now.clock*10);
-      if(screen.frame!==frame||screen.clip!==now.step){
-        screen.frame=frame;screen.clip=now.step;
-        hmClips.paint(screen.g,now.step,frame/10/score.length);screen.map.needsUpdate=true;
+      if(screen.frame!==frame||screen.score!==score){
+        screen.frame=frame;screen.score=score;
+        paint(screen.g,now.step,frame/10/score.length);screen.map.needsUpdate=true;
       }
     }
     if(beat&&!reduced&&o.mesh.visible){
-      const p=o.mesh.position,at=o.kind==='piano'?hmTurned(o,.2,.35):p;
-      (floating??=hmNotes()).add(room.scene,at.x,p.y+(o.kind==='piano'?1.2:.8),at.z+.1,!live,o.kind==='piano'?.42:.26);
+      const p=o.mesh.position,[x,z,up,wide]=hmHow(o,'notes')||hmNotesUp,at=hmTurned(o,x,z);
+      (floating??=hmNotes()).add(room.scene,at.x,p.y+up,at.z+.1,!live,wide);
     }
     floating?.tick(dt);
   }
@@ -36283,6 +36313,7 @@ const hmKit=['mat','table','mug','mug2'];
 // foot is the contact shadow of a small piece, feet those of four legs (offset
 // along and across, then size). instead names what the first such piece takes
 // the place of: the portable lantern, or the round rug painted on the floor.
+// Moving parts and tunes of a single piece are in hmActs, terrain-home-sound.js.
 const hmKinds={
   bed:{w:2,d:4,bed:true,use:'rest',tall:.7,slim:.89,feet:[.5,.76,.49,.32]},
   quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},
@@ -36310,7 +36341,7 @@ const hmStart={bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
 // Only the first piece counts, never a numbered copy.
-const hmInstead=(list,what)=>[...list].find(o=>hmKinds[o.key]?.instead===what);
+function hmInstead(list,what){for(const o of list)if(hmKinds[o.key]?.instead===what)return o;}
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
 function hmTurned(o,x,z){
@@ -36475,17 +36506,25 @@ function hmThresholds(room){
     return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:hmDoorHalf}:{x:0,z:-mid,a:hmDoorHalf,b:half};
   });
 }
-function hmBuild(craft,key){
-  const {lamp,hands}=hmKinds[key],parts=hmModels[key];
-  if(Object.hasOwn(hmSoundArt,key))return hmSoundBuild(craft,key);
-  if(!parts)return hmFurnishing(craft,key);
-  const build=shade=>craft(add=>{
+// Where the picture of a piece is drawn. Every source works with every property.
+function hmDraw(key,owner){
+  const parts=hmModels[key],art=hmRestArt[key]||hmSoundArt[key];
+  if(art)return art;
+  if(!parts)return (add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner);
+  return add=>{
     for(const [color,coat,vertices,indices] of parts){
-      if((!!lamp&&coat===lamp.part)!==shade)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
       g.setIndex(indices);g.scale(.001,.001,.001);add(g,color,coat);
     }
+  };
+}
+const hmFurnishing=(craft,key,owner='pip')=>craft(hmDraw(key,owner));
+function hmBuild(craft,key){
+  const {lamp,hands}=hmKinds[key],draw=hmDraw(key,'pip');
+  // The part that glows is a mesh of its own. The finish is the last argument.
+  const build=shade=>craft((...pens)=>{
+    draw(...pens.map((pen,i)=>!lamp?pen:(...a)=>{if((a[[2,7,5][i]]===lamp.part)===shade)pen(...a);}));
   });
   const mesh=build(false);
   for(const [name,l,w,z] of hands||[]){
@@ -36502,7 +36541,7 @@ function hmBuild(craft,key){
     glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
   }
-  return mesh;
+  return hmActs[key]?.build?.(craft,mesh)||mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
 function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){
@@ -36822,11 +36861,11 @@ function hmStoneWall(b,w,d){
 // One heavy beam above everything a child can hang, with cut joist ends.
 function hmCellarBeam(b,w,d){
   const wood='#7a4a30',dark='#573a30';
-  b(0,2.92,-d+.13,w*2+.3,.25,.3,wood);
-  for(let x=-w+.56;x<w;x+=1.1)b(x,2.95,-d+.32,.17,.17,.13,dark);
+  b(0,3.05,-d+.13,w*2+.3,.25,.3,wood);
+  for(let x=-w+.56;x<w;x+=1.1)b(x,3.08,-d+.32,.17,.17,.13,dark);
   for(const a of [-1,1]){
-    b(a*w,2.92,0,.27,.25,2*d+.24,wood);
-    b(a*(w-.04),1.38,d-.02,.2,2.76,.17,wood);
+    b(a*w,3.03,0,.27,.29,2*d+.24,wood);
+    b(a*(w-.04),1.45,d-.02,.2,2.9,.17,wood);
   }
 }
 // The back wall climbs into a gable. Its roof only leans outward and upward,
@@ -36975,6 +37014,8 @@ function hmReflow(data,level,bedFirst=false){
     placed=[];pending=[];
     for(const o of floor)(clear(o)&&hmRoute([...placed,o],entry,room)?placed:pending).push(o);
   }
+  // Lamps in the ceiling never move. A wide screen has to keep clear of them.
+  placed.push(...source.filter(o=>o.ceiling));
   for(const o of source.filter(o=>o.wall)){
     if(hmWallFits(o,room)&&!placed.some(v=>hmClash(o,v,room)))placed.push(o);else pending.push(o);
   }
@@ -37006,7 +37047,7 @@ function hmReflow(data,level,bedFirst=false){
     }
     if(best)laid.push(best);
   }
-  placed.push(...laid,...source.filter(o=>o.ceiling));
+  placed.push(...laid);
   const byKey=new Map(placed.map(o=>[o.key,o]));
   const pieces=[];
   for(const item of data){
@@ -37528,7 +37569,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // One reason to want each tool.
   const benchWords={pole:'Hoppa över ån.',ladder:'Klättra upp och ner.',incline:'Bygg en trappa som står kvar.',rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
   // Turned on and changed with a tap where they stand, like a lamp.
-  const playable=kind=>['beat','tape','tv'].includes(kind);
+  const playable=kind=>!!hmUses[kind]?.tunes;
   const player=hmPlayer(key=>furniture.get(key)),hands=hmPlayingHands(player);
   let room,visit,dialog,edit,visitor,pointer,target,clock=0,last='',current,flashTime=0;
   // Seconds for each part of the night, and the hours it covers (0 sunrise,
@@ -37865,7 +37906,12 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // never cloned inventory. Cached room shells have no furniture while away.
   let wing='',away=[];
   const homeFinish=()=>wing?house.rooms[wing]:house;
-  const bedHere=()=>furniture.get('bed')||[...furniture.values()].find(hmIsBed);
+  // The child's own first bed goes before any other.
+  function bedHere(){
+    let bed;
+    for(const o of furniture.values())if(hmIsBed(o)){if(o.key in hmFirst)return o;bed??=o;}
+    return bed;
+  }
   function layout(){
     const here=homeEditor.snapshot();
     return away.concat(wing?here.map(o=>({...o,room:wing})):here);
@@ -38634,6 +38680,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return best;
   }
   // Offer the closest piece while Pip stands still beside it.
+  const hung={};
   function offerUse(moving){
     let best=null,score=Infinity;
     if(house.level&&visit.owner==='pip'&&visit.phase==='inside'&&!visit.tour&&!visit.entry&&!visit.seat&&!visit.walk&&!moving&&!dialog&&!edit){
@@ -38642,7 +38689,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         const kind=hmKinds[hmKind(o.key)].use;
         if(!kind||kind==='rest'&&bedtime)continue;
         // A wall piece keeps its height in z. Measure to the wall itself.
-        const p=o.wall?{x:o.mesh.position.x,z:o.mesh.position.z,a:o.turn%2?.1:o.a,b:o.turn%2?o.a:.1}:o.on&&furniture.get(o.on)||o;
+        const p=o.wall?hung:o.on&&furniture.get(o.on)||o;
+        if(o.wall){hung.x=o.mesh.position.x;hung.z=o.mesh.position.z;hung.a=o.turn%2?.1:o.a;hung.b=o.turn%2?o.a:.1;}
         const gap=Math.max(Math.abs(pos.x-p.x)-p.a,Math.abs(pos.z-p.z)-p.b,0);
         if(gap>(o.ceiling?.1:o.wall?1.05:.55))continue;
         const n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-p.x,pos.z-p.z)-(o===beside.o?.08:0);
@@ -38658,7 +38706,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(mark!==beside.mark){
       beside.mark=mark;
       const verb=kind==='sit'?'Sitt':kind==='rest'?'Vila':kind==='piano'?'Spela':kind==='lamp'?best.off?'Tänd':'Släck':
-        step===(kind==='tv'?hmShows:kind==='tape'?hmTapes:hmTicks).length-1?'Stäng av':step<0?kind==='tape'?'Spela':'Sätt på':kind==='beat'?'Snabbare':'Nästa';
+        step===hmHow(best,'tunes')?.length-1?'Stäng av':step<0?kind==='tape'?'Spela':'Sätt på':kind==='beat'?'Snabbare':'Nästa';
       useButton.innerHTML=icon(kind==='lamp'?best.off?'sun':'moon':hmKind(best.key))+word(verb);
       useButton.setAttribute('aria-label',verb+', '+names(best.key));
     }
@@ -38739,7 +38787,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     visit=null;keys.clear();stale.clear();target=pointer=null;panel.hidden=true;hud.hidden=bar.hidden=false;
   }
   // A key let go in another window never reports it.
-  addEventListener('blur',()=>{keys.clear();stale.clear();});
+  addEventListener('blur',()=>{keys.clear();stale.clear();digits.clear();fingers.clear();});
   function key(k,down){
     if(!down){keys.delete(k);stale.delete(k);digits.delete(k);return;}
     if(stale.has(k))return;

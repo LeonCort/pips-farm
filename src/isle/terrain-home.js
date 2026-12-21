@@ -14,6 +14,7 @@ const hmKit=['mat','table','mug','mug2'];
 // foot is the contact shadow of a small piece, feet those of four legs (offset
 // along and across, then size). instead names what the first such piece takes
 // the place of: the portable lantern, or the round rug painted on the floor.
+// Moving parts and tunes of a single piece are in hmActs, terrain-home-sound.js.
 const hmKinds={
   bed:{w:2,d:4,bed:true,use:'rest',tall:.7,slim:.89,feet:[.5,.76,.49,.32]},
   quilt:{w:4,d:4,bed:true,berth:.5,use:'rest',tall:.72},
@@ -41,7 +42,7 @@ const hmStart={bed:{x:-1.1,z:-1.1},table:{x:1.1,z:-1.1},mat:{x:.55,z:-.55},mug2:
 function hmKind(id){return id==='mug2'?'mug':id.split('#',1)[0];}
 const hmIsBed=o=>!!o.key&&!!hmKinds[hmKind(o.key)]?.bed;
 // Only the first piece counts, never a numbered copy.
-const hmInstead=(list,what)=>[...list].find(o=>hmKinds[o.key]?.instead===what);
+function hmInstead(list,what){for(const o of list)if(hmKinds[o.key]?.instead===what)return o;}
 // Turn a local offset by whole quarters without rounding, so the editor, the
 // overnight move and the save check always land on exactly the same numbers.
 function hmTurned(o,x,z){
@@ -206,17 +207,25 @@ function hmThresholds(room){
     return d.turn?{x:Math.sign(d.x)*mid,z:0,a:half,b:hmDoorHalf}:{x:0,z:-mid,a:hmDoorHalf,b:half};
   });
 }
-function hmBuild(craft,key){
-  const {lamp,hands}=hmKinds[key],parts=hmModels[key];
-  if(Object.hasOwn(hmSoundArt,key))return hmSoundBuild(craft,key);
-  if(!parts)return hmFurnishing(craft,key);
-  const build=shade=>craft(add=>{
+// Where the picture of a piece is drawn. Every source works with every property.
+function hmDraw(key,owner){
+  const parts=hmModels[key],art=hmRestArt[key]||hmSoundArt[key];
+  if(art)return art;
+  if(!parts)return (add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner);
+  return add=>{
     for(const [color,coat,vertices,indices] of parts){
-      if((!!lamp&&coat===lamp.part)!==shade)continue;
       const g=new T.BufferGeometry();
       g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
       g.setIndex(indices);g.scale(.001,.001,.001);add(g,color,coat);
     }
+  };
+}
+const hmFurnishing=(craft,key,owner='pip')=>craft(hmDraw(key,owner));
+function hmBuild(craft,key){
+  const {lamp,hands}=hmKinds[key],draw=hmDraw(key,'pip');
+  // The part that glows is a mesh of its own. The finish is the last argument.
+  const build=shade=>craft((...pens)=>{
+    draw(...pens.map((pen,i)=>!lamp?pen:(...a)=>{if((a[[2,7,5][i]]===lamp.part)===shade)pen(...a);}));
   });
   const mesh=build(false);
   for(const [name,l,w,z] of hands||[]){
@@ -233,7 +242,7 @@ function hmBuild(craft,key){
     glow.name='halo';glow.position.set(0,y,.19);glow.scale.setScalar(size);
     mesh.add(shade,bright,glow);
   }
-  return mesh;
+  return hmActs[key]?.build?.(craft,mesh)||mesh;
 }
 // These are temporary editing marks. Paint once per page, never per drag.
 function hmMarks(tiles=4,wall=false,ceiling=false,depth=tiles){

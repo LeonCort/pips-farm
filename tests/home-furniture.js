@@ -121,12 +121,16 @@ function rules(){
     }
     // Alone in the middle of the smallest house that sells it. Pip walks all the way round a
     // piece on the floor, and over or under any other.
-    const level=entry.min||1,small=setup(Math.max(2,level),[{...bed,x:3.3,z:-3.3}]);
+    // A house of six by six is tried as well as one of eight by eight.
+    const level=entry.min||1;let small;
+    for(const at of new Set([level,Math.max(2,level)])){
+    const corner=g.stages[at].size*.55-1.1;
+    small=setup(at,[{...bed,x:corner,z:-corner}]);
     for(const turn of turns){
       const v=small.e.begin(key,small.room);
       while(v.turn!==turn)small.e.adjust(v,small.room,v.x,v.z,1);
       if(!small.e.adjust(v,small.room,0,k.wall?-.275:0)){
-        fail(kind,'placement','does not fit in the middle of the room with turn '+turn);
+        fail(kind,'placement','does not fit in the middle of the room with turn '+turn+' at level '+at);
         small.e.finish(v,small.room,true);continue;
       }
       small.e.finish(v,small.room,false);
@@ -138,11 +142,12 @@ function rules(){
         if(k.seats){const s=c.hmTurned(v,...k.seats[i]);if(Math.abs(s.x-v.x)>v.a||Math.abs(s.z-v.z)>v.b)fail(kind,'use','place '+(i+1)+' is beside it');}
       }
       // Bigger houses keep it, or put it in storage. The save stays good.
-      for(let next=Math.max(3,level+1);next<g.stages.length;next++){
+      for(let next=at+1;next<g.stages.length;next++){
         const plan=c.hmReflow(small.e.snapshot(),next);
         if(!plan){fail(kind,'growing','no place for the bed at level '+next);continue;}
         const bigger=setup(next,plan.pieces);keeps(next,bigger,'after building to level '+next);
       }
+    }
     }
     // Into storage and out again. The last bed can never go there.
     if(small.items.has(key)){
@@ -151,6 +156,27 @@ function rules(){
       if(!fits)fail(kind,'storage','cannot be placed again');
       small.e.finish(v,small.room,!fits);keeps(Math.max(2,level),small,'placed again');
       if(g.isBed(v)&&(!small.e.stow(small.room,'bed',99)||small.e.stow(small.room,key,99)))fail(kind,'storage','as the last bed it can be put away');
+    }
+    // A build moves pieces about. None may end up inside another.
+    if(k.wall||k.ceiling||k.high)for(const other of kinds){
+      const v=g.kinds[other];
+      if(!v||!(v.wall||v.ceiling||v.high)||!(k.swing||v.swing))continue;
+      for(let at=Math.max(2,level,g.catalog[other]?.min||1);at<g.stages.length-1;at++)for(const turn of k.wall?[0,1,3]:[0]){
+        const s=setup(at,[{...bed,x:3.3,z:3.3}]),mate=keyOf(g,other,2);
+        const u=s.e.begin(key,s.room);while(u.turn!==turn)s.e.adjust(u,s.room,u.x,u.z,1);
+        if(!s.e.adjust(u,s.room,0,k.wall?-.825:0))s.e.adjust(u,s.room,1.1,k.wall?-.825:0);
+        if(!s.e.valid(u))continue;s.e.finish(u,s.room,false);
+        // Beside every wall in turn, just where a new door or wall meets it.
+        for(const [x,z] of [[-3.85,0],[3.85,0],[0,-3.85],[-3.85,-3.85],[3.85,-3.85]]){
+          const w=s.e.begin(mate,s.room);
+          if(!s.e.adjust(w,s.room,x,v.wall?-.825:z)){s.e.finish(w,s.room,true);continue;}
+          s.e.finish(w,s.room,false);
+          const plan=c.hmReflow(s.e.snapshot(),at+1);s.e.undo(s.room);
+          if(!plan)continue;
+          const next=makeRoom(at+1),got=plan.pieces.map(o=>c.hmSnap({...o},o.x,o.z,next.tiles,next.tiles)),a=got.find(o=>o.key===key),b=got.find(o=>o.key===mate);
+          if(a&&b&&c.hmClash(a,b,next))fail(kind,'growing','ends up inside '+mate+' at level '+(at+1));
+        }
+      }
     }
     // A small piece rests on a table, and is packed away with it.
     if(k.small){
@@ -174,7 +200,7 @@ async function play(b,quality){
     if(!localStorage.getItem('pips-first-morning-v2'))localStorage.setItem('pips-first-morning-v2',JSON.stringify(s));
   },seed);
   const boot=async()=>{
-    await p.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality='+quality+'&nolog=1&start=home&projection=stable&opening=landing&season=summer&days=1');
+    await p.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality='+quality+'&nolog=1&start=home&projection=stable&opening=landing&season=summer&days=1',{timeout:60000});
     await p.locator('#boot').waitFor({state:'hidden',timeout:90000});
     await p.evaluate(()=>{
       window.game=s=>__farmTest.isle().run(s);window.market=__farmTest.terrain.yard.morning.market;
@@ -182,7 +208,13 @@ async function play(b,quality){
       window.until=async(test,ms=6000)=>{for(const end=performance.now()+ms;performance.now()<end;await frames())if(test())return true;return false;};
       window.kinds=[...new Set([...game('Object.keys(hmKinds)'),...game('Object.keys(hmCatalog)')])];window.catalog=game('hmCatalog');
       // The picture comes first on a card. The rest can be coins, wood and stone.
-      window.drawn=e=>e.firstElementChild?.tagName==='svg'&&!!e.firstElementChild.children.length;
+      window.drawn=e=>{
+        const pic=e.firstElementChild;if(pic?.tagName!=='svg')return false;
+        const b=pic.getBoundingClientRect(),ink=pic.getBBox();return b.width>=20&&b.height>=20&&ink.width>=20&&ink.height>=12;
+      };
+      window.broke=[];addEventListener('error',e=>broke.push(e.message));
+      // The game keeps running with the piece in the room. Its own error is its own fault.
+      window.steady=async(n=3)=>{broke.length=0;await frames(n);return broke[0];};
       window.standing=()=>[...market.furniture.values()].map(o=>[o.key,o.x,o.z,o.turn,o.on,o.slot||0,!!o.off]);
       window.goHome=async()=>{market.enter(__farmTest.terrain.yard.morning.plan.homes.find(h=>h.owner==='pip'));await until(()=>!market.visit.entry);};
     });
@@ -208,20 +240,56 @@ async function play(b,quality){
     market.leave();await until(()=>!market.visit);
     return bad;
   }));
-  else await p.evaluate(()=>{const s=market.exportState();s.house.decor=Object.keys(catalog).map((k,i)=>k+'#'+(i+1));market.restoreState(s);});
+  const own=()=>p.evaluate(()=>{const s=market.exportState();s.house.decor=Object.keys(catalog).map((k,i)=>k+'#'+(i+1));market.restoreState(s);});
+  if(quality!=='ultra')await own();
   await p.evaluate(()=>goHome());
-  report(await p.evaluate(async quality=>{
+  // A piece can stop the whole game. Then name it, start again and go on.
+  const sick=[];
+  for(let todo=await p.evaluate(()=>kinds);todo;){
+    const {bad,broken}=await p.evaluate(inspect,todo);
+    report(bad);if(!broken)break;
+    sick.push(broken);todo=todo.slice(todo.indexOf(broken)+1);
+    await boot();await own();await p.evaluate(()=>goHome());
+  }
+  if(quality==='full')report(await p.evaluate(useAll,sick));
+  if(quality!=='ultra')return;
+  // Every piece out in the room and a real reload. What does not fit beside
+  // the others comes in the next round, until each has been there once.
+  const left=await p.evaluate(()=>{return ['plant','stool','light',...market.exportState().house.decor];}).then(l=>l.filter(k=>!sick.includes(k.split('#')[0])));
+  for(let round=0;left.length;round++){
+    const put=await p.evaluate(async([left,bed])=>{
+      const s0=market.exportState();market.restoreState({...s0,furniture:[bed],packed:[]});await goHome();
+      const out=[];
+      for(const key of left){market.decorate(key);market.confirm();if(market.editing)market.confirm(true);if(market.furniture.has(key))out.push(key);}
+      const s=market.exportState(),stood=standing();market.leave();await until(()=>!market.visit);
+      const all=JSON.parse(localStorage.getItem('pips-first-morning-v2'));all.market=s;
+      if(!game('morningValidSave')(all))return null;
+      Storage.prototype.setItem.call(localStorage,'pips-first-morning-v2',JSON.stringify(all));Storage.prototype.setItem=()=>{};
+      return {s,stood,out};
+    },[left,seed.market.furniture[0]]);
+    if(!put)return fail('all','save','a house with every piece is refused');
+    if(!put.out.length||round>4){for(const key of left)fail(key.split('#')[0],'placement','finds no place in an empty room');return;}
+    await boot();
+    const got=await p.evaluate(async()=>{const r={s:market.exportState(),stood:standing()};await goHome();r.sick=await steady(5);r.home=standing();return r;});
+    if(got.sick)fail(left.length===1?left[0].split('#')[0]:'all','running','the room breaks after a reload: '+got.sick);
+    const lost=put.stood.find((o,i)=>!same(o,got.stood[i])||!same(o,got.home[i])||!same(put.s.furniture[i],got.s.furniture[i]));
+    if(lost||put.stood.length!==got.stood.length||put.stood.length!==got.home.length||!same(put.s.house,got.s.house))fail((lost?.[0]||'all').split('#')[0],'save','is different after a reload');
+    for(const key of put.out)left.splice(left.indexOf(key),1);
+  }
+}
+// Runs in the page: pick up each piece, look at it, and let it stand in the room.
+async function inspect(todo){
     const bad=[],decor=market.exportState().house.decor||[],{Box3,Vector3,Raycaster}=game('T'),say=n=>n.toFixed(2);
     document.querySelector('.tentRoom button[aria-label="Möblera"]').click();await frames();
     const cards=[...document.querySelectorAll('.tentRoom section button')];
     for(const kind of kinds){
       const k=game('hmKinds')[kind],key=decor.find(id=>id.split('#')[0]===kind)||kind,name=(catalog[kind]||game('hmFirst')[kind])?.name;
-      const card=cards.find(b=>b.getAttribute('aria-label').startsWith(name));
+      const card=cards.find(b=>b.getAttribute('aria-label').replace(/( \d+)?, (placera|flytta)$/,'')===name);
       if(card&&!drawn(card))bad.push([kind,'icon','has no picture under Möblera']);
       if(!card)bad.push([kind,'entry','is not under Möblera']);
     }
     market.dialog?.back?.();document.querySelector('.tentRoom button[aria-label="Stäng"]')?.click();await frames();
-    for(const kind of kinds){
+    for(const kind of todo){
       const k=game('hmKinds')[kind],key=decor.find(id=>id.split('#')[0]===kind)||kind;
       if(!k)continue;
       try{market.decorate(key);}catch(e){bad.push([kind,'model','cannot be built: '+e.message]);continue;}
@@ -259,14 +327,39 @@ async function play(b,quality){
       if(draws>8||triangles>12000)bad.push([kind,'budget',draws+' draws and '+Math.round(triangles)+' triangles, the most is 8 and 12000']);
       const audit=game('islandFinishAudit')(o.mesh);
       if(audit.gaps.length||!Object.keys(audit.counts).length)bad.push([kind,'finish',audit.gaps.map(g=>g.reason).join(', ')||'has no lit surface']);
-      market.confirm(true);
+      let sick=await steady();if(sick){bad.push([kind,'running','breaks the game while it is moved: '+sick]);return {bad,broken:kind};}
+      // Really in the room, with everything its data promises.
+      const old=market.exportState(),count=()=>{const {geometries,textures}=game('renderer').info.memory;return [geometries,textures];};
+      market.confirm(true);market.decorate(key);
+      market.confirm();if(market.editing){market.confirm(true);bad.push([kind,'placement','has no place in an empty room']);continue;}
+      const set=market.furniture.get(key),part=n=>set.mesh.getObjectByName(n),solid=n=>{let t=0;part(n)?.traverse(m=>{if(m.isMesh)t+=m.geometry.attributes.position?.count||0;});return t;};
+      sick=await steady();if(sick){bad.push([kind,'running','breaks the game when it stands in the room: '+sick]);return {bad,broken:kind};}
+      if(k.lamp){
+        if(!solid('lit')||!solid('unlit')||!part('halo'))bad.push([kind,'lamp','no part of the model is made of '+k.lamp.part+', so nothing glows']);
+        else{
+          const shows=()=>['lit','halo','unlit'].map(n=>part(n).visible).join();
+          const on=shows();market.use(set);await frames(3);const off=shows();market.use(set);await frames(3);
+          if(on!=='true,true,false'||off!=='false,false,true'||shows()!==on)bad.push([kind,'lamp','does not go on and off: '+on+' / '+off]);
+        }
+      }
+      if(k.hands)for(const [name] of k.hands)if(!part(name)||!part(name).rotation.z)bad.push([kind,'hands','the '+name+' hand does not show the time']);
+      if(k.swing&&!part('swing'))bad.push([kind,'use','swings out from the wall but has no swing part, see hmActs']);
+      if(k.use==='tv'&&!part('picture'))bad.push([kind,'use','has no picture to show, see hmActs']);
+      // Moving it again and again costs nothing that is left behind.
+      const again=async()=>{for(let i=0;i<3;i++){market.decorate(key);market.confirm();await frames(1);}};
+      await again();const before=count();await again();const after=count();
+      if(after[0]>before[0]||after[1]>before[1])bad.push([kind,'leak','three moves leave '+(after[0]-before[0])+' geometries and '+(after[1]-before[1])+' textures behind']);
+      // Out of the way of the next piece.
+      market.restoreState(old);await goHome();
     }
-    if(quality!=='full')return bad;
-    // Pip uses every piece that can be used, by the button beside it.
-    const pip=game('pip'),start=market.exportState();
+    return {bad};
+}
+// Runs in the page: Pip uses every piece that can be used, by the button beside it.
+async function useAll(sick){
+    const bad=[],decor=market.exportState().house.decor,pip=game('pip'),start=market.exportState();
     for(const kind of kinds){
       const k=game('hmKinds')[kind],key=decor.find(id=>id.split('#')[0]===kind)||kind;
-      if(!k?.use)continue;
+      if(!k?.use||sick.includes(kind))continue;
       market.leave();await until(()=>!market.visit);market.restoreState({...start,furniture:start.furniture});await goHome();
       market.decorate(key);
       const e=market.editing;if(!k.wall)market.adjust(-e.x,-e.z);market.confirm();
@@ -282,6 +375,14 @@ async function play(b,quality){
         button.click();
       }
       if(!await until(()=>state()!==was))bad.push([kind,'use','nothing happens']);
+      // Its own tunes, or those of its use. Never those of another piece.
+      const how=n=>game('hmActs')[kind]?.[n]??game('hmUses')[k.use]?.[n],plays=market.player;
+      if(how('tunes')&&plays.now?.score!==how('tunes')[0])bad.push([kind,'use','plays the wrong tune: '+plays.now?.score?.name]);
+      if(how('song')){
+        plays.song(o);await until(()=>plays.now?.clock>.6,4000);
+        if(plays.now?.score!==how('song')||how('hands')&&!plays.now.hits.length)bad.push([kind,'use','Pip does not play the song on it']);
+        plays.stop();
+      }
       if(market.visit.seat){
         await until(()=>market.visit.seat.time>.7);document.querySelector('.tentRoom button[aria-label="Res dig"]')?.click();
         if(!await until(()=>!market.visit.seat,8000))bad.push([kind,'use','Pip cannot get up']);
@@ -289,22 +390,6 @@ async function play(b,quality){
       market.player.stop();
     }
     return bad;
-  },quality));
-  if(quality!=='ultra')return;
-  // Everything out on the floor, as far as the room holds it, then a real reload.
-  const put=await p.evaluate(async()=>{
-    for(const key of ['plant','stool','light',...market.exportState().house.decor]){market.decorate(key);market.confirm();if(market.editing)market.confirm(true);}
-    const s=market.exportState(),out=standing();market.leave();await until(()=>!market.visit);
-    const all=JSON.parse(localStorage.getItem('pips-first-morning-v2'));all.market=s;
-    if(!game('morningValidSave')(all))return null;
-    const old=Storage.prototype.setItem;old.call(localStorage,'pips-first-morning-v2',JSON.stringify(all));Storage.prototype.setItem=()=>{};
-    return {s,out};
-  });
-  if(!put)return fail('all','save','a house with every piece is refused');
-  await boot();
-  const got=await p.evaluate(()=>({s:market.exportState(),out:standing()}));
-  const lost=put.out.find((o,i)=>!same(o,got.out[i])||!same(put.s.furniture[i],got.s.furniture[i]));
-  if(lost||!same(put.s.house,got.s.house))fail((lost?.[0]||'all').split('#')[0],'save','is different after a reload');
 }
 (async()=>{
   const began=Date.now(),run=parts.length?parts:all;

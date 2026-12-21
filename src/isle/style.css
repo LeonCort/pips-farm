@@ -1172,6 +1172,18 @@ body:has(.riverGuide[open]) #menuBtn,
   /* The way to the back room sits top centre. The corner is free. */
   .tentRoom>button.hmHush{left:max(12px,var(--safe-left));transform:none;min-height:46px;font-size:16px;padding:3px 5px 3px 10px}
 }
+/* A narrow window has its toolbar and the way out along the top edge. Beside
+   them there is room for the crossed-out speaker and the switch. */
+@media(orientation:landscape) and (max-width:759px) and (min-height:501px){
+  .tentRoom>button.hmHush{left:max(8px,var(--safe-left));transform:none;min-height:46px;font-size:15px;gap:4px;padding:2px 4px 2px 6px}
+  .tentRoom>button.hmHush span{display:none}
+  .tentRoom>button.hmHush svg{width:28px;height:28px}
+  .tentRoom>button.hmHush b{padding:9px 10px}
+}
+/* Lying down, or in a narrow window, the notice and the tip share a corner. */
+@media(orientation:landscape) and (max-height:500px),(orientation:landscape) and (max-width:759px){
+  .tentRoom:has(>.hmHush:not([hidden])) .tentHint{opacity:0}
+}
 /* Room arrows follow the doorway in world space, outside the toolbar flow. */
 .tentRoom.hmInside>div.sill:last-child button.hmPassage{
   position:fixed;transform:translate(-50%,-50%);z-index:2;min-width:46px;width:46px;height:46px;

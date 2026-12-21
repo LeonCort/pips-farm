@@ -5,7 +5,8 @@
       "codex/fishing-triple": false,
       "codex/home-decor": false,
       "codex/home-plot": false,
-      "codex/home-rest": false
+      "codex/home-rest": false,
+      "codex/home-sound": false
     }
   }
 }

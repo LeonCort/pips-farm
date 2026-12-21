@@ -600,11 +600,6 @@ const hmTentArt={
     disk(0,1.14,0,.19,.39,'#ffd877','cloth',.32);
   }
 };
-function hmFurnishing(craft,key,owner='pip'){
-  if(Object.hasOwn(hmRestArt,key))return craft(hmRestArt[key]);
-  return craft((add,oval,limb)=>hmTentArt[key]({add,oval,limb,b:campJoinery(add),...houseKit(add,oval)},owner));
-}
-
 function hmPlacePost(plan,home,craft,place,m,blocks){
   const {owner,pos}=home,own=hmPlot(owner,pos),z=own.z+2.1;
   // Read the island each time. Homes, walls and trees come and go.

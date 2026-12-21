@@ -58,7 +58,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // One reason to want each tool.
   const benchWords={pole:'Hoppa över ån.',ladder:'Klättra upp och ner.',incline:'Bygg en trappa som står kvar.',rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
   // Turned on and changed with a tap where they stand, like a lamp.
-  const playable=kind=>['beat','tape','tv'].includes(kind);
+  const playable=kind=>!!hmUses[kind]?.tunes;
   const player=hmPlayer(key=>furniture.get(key)),hands=hmPlayingHands(player);
   let room,visit,dialog,edit,visitor,pointer,target,clock=0,last='',current,flashTime=0;
   // Seconds for each part of the night, and the hours it covers (0 sunrise,
@@ -395,7 +395,12 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // never cloned inventory. Cached room shells have no furniture while away.
   let wing='',away=[];
   const homeFinish=()=>wing?house.rooms[wing]:house;
-  const bedHere=()=>furniture.get('bed')||[...furniture.values()].find(hmIsBed);
+  // The child's own first bed goes before any other.
+  function bedHere(){
+    let bed;
+    for(const o of furniture.values())if(hmIsBed(o)){if(o.key in hmFirst)return o;bed??=o;}
+    return bed;
+  }
   function layout(){
     const here=homeEditor.snapshot();
     return away.concat(wing?here.map(o=>({...o,room:wing})):here);
@@ -1164,6 +1169,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return best;
   }
   // Offer the closest piece while Pip stands still beside it.
+  const hung={};
   function offerUse(moving){
     let best=null,score=Infinity;
     if(house.level&&visit.owner==='pip'&&visit.phase==='inside'&&!visit.tour&&!visit.entry&&!visit.seat&&!visit.walk&&!moving&&!dialog&&!edit){
@@ -1172,7 +1178,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         const kind=hmKinds[hmKind(o.key)].use;
         if(!kind||kind==='rest'&&bedtime)continue;
         // A wall piece keeps its height in z. Measure to the wall itself.
-        const p=o.wall?{x:o.mesh.position.x,z:o.mesh.position.z,a:o.turn%2?.1:o.a,b:o.turn%2?o.a:.1}:o.on&&furniture.get(o.on)||o;
+        const p=o.wall?hung:o.on&&furniture.get(o.on)||o;
+        if(o.wall){hung.x=o.mesh.position.x;hung.z=o.mesh.position.z;hung.a=o.turn%2?.1:o.a;hung.b=o.turn%2?o.a:.1;}
         const gap=Math.max(Math.abs(pos.x-p.x)-p.a,Math.abs(pos.z-p.z)-p.b,0);
         if(gap>(o.ceiling?.1:o.wall?1.05:.55))continue;
         const n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-p.x,pos.z-p.z)-(o===beside.o?.08:0);
@@ -1188,7 +1195,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(mark!==beside.mark){
       beside.mark=mark;
       const verb=kind==='sit'?'Sitt':kind==='rest'?'Vila':kind==='piano'?'Spela':kind==='lamp'?best.off?'Tänd':'Släck':
-        step===(kind==='tv'?hmShows:kind==='tape'?hmTapes:hmTicks).length-1?'Stäng av':step<0?kind==='tape'?'Spela':'Sätt på':kind==='beat'?'Snabbare':'Nästa';
+        step===hmHow(best,'tunes')?.length-1?'Stäng av':step<0?kind==='tape'?'Spela':'Sätt på':kind==='beat'?'Snabbare':'Nästa';
       useButton.innerHTML=icon(kind==='lamp'?best.off?'sun':'moon':hmKind(best.key))+word(verb);
       useButton.setAttribute('aria-label',verb+', '+names(best.key));
     }
@@ -1269,7 +1276,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     visit=null;keys.clear();stale.clear();target=pointer=null;panel.hidden=true;hud.hidden=bar.hidden=false;
   }
   // A key let go in another window never reports it.
-  addEventListener('blur',()=>{keys.clear();stale.clear();});
+  addEventListener('blur',()=>{keys.clear();stale.clear();digits.clear();fingers.clear();});
   function key(k,down){
     if(!down){keys.delete(k);stale.delete(k);digits.delete(k);return;}
     if(stale.has(k))return;

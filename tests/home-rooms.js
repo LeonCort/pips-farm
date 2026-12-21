@@ -39,6 +39,15 @@ const room={tiles:8,w:4.48,d:4.52,porch:{half:1.04},doors:c.hmDoors(5,8)};
 const fence=Array.from({length:8},(_,n)=>({key:'velvet#'+(n+1),x:(n-3.5)*1.1,z:-2.2,turn:0}));
 assert(!c.hmRoute(fence.map(o=>c.hmSnap(o,o.x,o.z,8,8)),{x:0,z:4},room));
 assert(c.hmReflow(fence,5).moved>0);
+{
+ // A wide screen on the back wall moves when the back room is built. It must
+ // not end up in a lamp that hangs from the ceiling, whatever the saved order.
+ const list=[{key:'bed',x:-1.1,z:1.1,turn:0},{key:'tv#2',x:0,z:-.825,turn:0},{key:'pendant#1',x:-3.85,z:0,turn:0}];
+ for(const data of [list,[list[0],list[2],list[1]]]){
+  const r={...room,doors:c.hmDoors(3,8)},got=c.hmReflow(data,3).pieces.map(o=>c.hmSnap({...o},o.x,o.z,8,8)),find=k=>got.find(o=>o.key.startsWith(k));
+  assert(find('tv')&&find('pendant'));assert(!c.hmClash(find('tv'),find('pendant'),r),'the screen hangs in the lamp');
+ }
+}
 console.log('Four expansions, full store, clock and occupied table relocation, route and payments passed');
 // A second bed must never mask an inaccessible cot. Moving either bed puts
 // it last in the candidate list, but must not change the reachability rule.

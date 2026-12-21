@@ -230,19 +230,26 @@ The shop, the bench, storage, placement, saving and shadows follow from the data
 one key in shared code. If a piece needs something new, add a property to `hmKinds` that any piece can use.
 Keys are saved in children's homes: never rename or remove one.
 
+What only one piece has goes in a fifth table, `hmActs` in `src/isle/terrain-home-sound.js`: moving parts
+(`build`, `pose`), its own `tunes` or `song`, and what its screen shows (`paint`). Without an entry a piece
+takes the tunes of its `use` from `hmUses` and stands still while it plays.
+
 **Pick the lane.** Look at what the change touches, and take the slowest lane that fits.
 
-1. **Design only.** The change adds entries in the table with properties that already exist, and nothing else.
+1. **Design only.** The change adds entries in the four tables and nothing else. Free to use: `w`, `d`, `small`,
+   `rug`, `wall`, `ceiling`, `top`, `tall`, `row`, `high`, `slim`, `foot`, `feet`, `lamp`, `hands`, `bed`, `berth`, `seats`,
+   and `use` as `sit`, `rest`, `lamp`, `beat` or `tape`.
    Run the furniture contract (`tests/home-furniture.js`), `tools/check.py`, `smoke.js` for the island on Low,
    Full and Ultra, and take frames from all four sides, in a furnished room on tablet and phone, and on Low.
    Several pieces can share one PR and one review.
-2. **Known behaviour with its own motion or sound.** The piece has a `use` that already exists, but its own
-   animation, tune or picture (as `terrain-home-sound.js` has). Everything in lane 1, plus a test for that piece
-   that shows it start, stop and stay still when idle. For sound, also run `tests/home-sound.js`.
-3. **A new ability or another save format.** A new `use`, property, layer or way to be placed, anything new in
-   the save, or any edit to shared home code. The full process: Double Pass, tests for the ability and the full suite.
+2. **Known behaviour with its own motion, tune or picture.** Lane 1 plus an entry in `hmActs`. That includes every
+   `use:'tv'` (it needs a `picture` part), `swing` (a `swing` part), and `use:'piano'` with `face`, where the keys must
+   lie where Pip's hands reach: .3 in front of the hips and .77 above the floor. Everything in lane 1, plus a test for
+   that piece that shows it start, stop and stay still when idle. For sound, also run `tests/home-sound.js`.
+3. **A new ability or another save format.** A new `use`, property, layer or way to be placed, `slots` or `instead`,
+   anything new in the save, or any edit to shared home code. The full process: Double Pass, tests for the ability and the full suite.
 
-The diff decides: only the four tables is lane 1, a new function for one piece is lane 2, and any changed line
+The diff decides: only the four tables is lane 1, an entry in `hmActs` is lane 2, and any changed line
 in shared code is lane 3. If the contract test needs an edit for a piece to pass, the piece is in lane 3.
 
 ## Double Pass and Triple Pass

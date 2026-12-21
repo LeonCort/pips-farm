@@ -170,7 +170,7 @@ async function run(b,view,part){
     }
     assert.equal(await made(),0);await tap('tape#3');
     // The notice never lies on top of another button, and can be tapped.
-    const clear=()=>p.evaluate(()=>{const h=document.querySelector('.hmHush').getBoundingClientRect();return h.left>=0&&h.right<=innerWidth&&h.height>=42&&![...document.querySelectorAll('.tentRoom button:not(.hmHush),#menuBtn')].some(b=>{const r=b.getBoundingClientRect();return r.width&&r.left<h.right&&r.right>h.left&&r.top<h.bottom&&r.bottom>h.top;});});
+    const clear=()=>p.evaluate(()=>{const h=document.querySelector('.hmHush').getBoundingClientRect();window.covered='';return h.left>=0&&h.right<=innerWidth&&h.height>=42&&![...document.querySelectorAll('.tentRoom button:not(.hmHush),#menuBtn,.tentHint')].filter(b=>getComputedStyle(b).opacity>0).some(b=>{const r=b.getBoundingClientRect();return r.width&&r.left<h.right&&r.right>h.left&&r.top<h.bottom&&r.bottom>h.top&&(window.covered=b.getAttribute('aria-label')||b.className);});});
     assert(await clear());await hush.tap();await p.waitForTimeout(500);
     assert(await hush.isHidden());assert((await listen(900))>.004,'turned on');
     assert.equal(await p.evaluate(()=>JSON.parse(localStorage.getItem('pips-morning-settings')).sound),true);
@@ -179,7 +179,7 @@ async function run(b,view,part){
     assert((await still()).some(Boolean));await hush.tap();await p.waitForTimeout(400);assert(await hush.isHidden());assert((await listen(900))>.004,'resumed');
     // Upright and lying down, on phones and tablets.
     await game('state.sound=false,Snd.set(false)');
-    const sizes=async label=>{const home=p.viewportSize();for(const [w,h] of [[768,1024],[834,1194],[1024,1366],[390,844],[320,568],[844,390],[1024,768]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(350);assert(await hush.isVisible());assert(await clear(),label+' notice covers a button at '+w+'x'+h);}await p.setViewportSize(home);await p.waitForTimeout(350);};
+    const sizes=async label=>{const home=p.viewportSize();for(const [w,h] of [[768,1024],[834,1194],[1024,1366],[390,844],[320,568],[844,390],[667,375],[740,560],[700,520],[1024,768]]){await p.setViewportSize({width:w,height:h});await p.waitForTimeout(350);assert(await hush.isVisible());assert(await clear(),label+' notice covers '+await p.evaluate(()=>covered)+' at '+w+'x'+h);}await p.setViewportSize(home);await p.waitForTimeout(350);};
     await sizes('standing');
     // A key pressed while the clock sleeps rings once, not as a pile.
     for(let i=0;i<4&&await now();i++)await tap((await now()).key);

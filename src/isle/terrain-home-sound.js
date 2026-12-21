@@ -151,34 +151,62 @@ function hmScreen(){
   map.minFilter=T.LinearFilter;map.generateMipmaps=false;
   return hmScreen.now={g:c.getContext('2d'),map,frame:-1,material:new T.MeshBasicMaterial({map})};
 }
-function hmSoundBuild(craft,key){
-  const mesh=craft(hmSoundArt[key]);
-  if(key==='metronome'){
-    const arm=craft(hmSoundArt.arm),lean=new T.Group();
-    arm.name='arm';lean.position.set(0,.16,.206);lean.rotation.x=-.144;lean.add(arm);mesh.add(lean);
+// What each playing use does, whichever piece has it. Notes rise from a point on
+// the piece: across and along before it is turned, then height and spread.
+const hmUses={
+  piano:{song:hmPianoTune,hands:true,sings:true,notes:[.2,.35,1.2,.42]},
+  beat:{tunes:hmTicks},
+  tape:{tunes:hmTapes,sings:true},
+  tv:{tunes:hmShows,paint:hmClips.paint}
+};
+// What only one piece has: its own moving parts, tunes or picture. Any field of
+// hmUses can be given here too, and then goes before it.
+// build(craft,mesh) adds parts to the finished model, and may return a new root.
+// pose(mesh,score,t) moves them. Without t everything stands still.
+const hmActs={
+  metronome:{
+    build(craft,mesh){
+      const arm=craft(hmSoundArt.arm),lean=new T.Group();
+      arm.name='arm';lean.position.set(0,.16,.206);lean.rotation.x=-.144;lean.add(arm);mesh.add(lean);
+    },
+    pose(mesh,score,t){mesh.getObjectByName('arm').rotation.z=t===undefined?0:.44*Math.cos(Math.PI*t/(score.length/2));}
+  },
+  tape:{
+    build(craft,mesh){
+      for(const x of hmReels){
+        const reel=craft(hmSoundArt.reel);
+        reel.name='reel';reel.position.set(x,.355,.16);mesh.add(reel);
+      }
+    },
+    pose(mesh,score,t){for(const m of mesh.children)if(m.name==='reel')m.rotation.z=t===undefined?0:-t*2.2;}
+  },
+  tv:{
+    // On a side wall the set swings out on its arm, so the picture faces the room.
+    build(craft,mesh){
+      const root=new T.Group(),swing=new T.Group();
+      const mount=craft(hmSoundArt.mount);mount.name='mount';
+      swing.name='swing';swing.add(mesh);root.add(mount,swing);
+      const glass=new T.PlaneGeometry(1.28,.72).translate(-.17,0,.143);
+      const blank=new T.Mesh(glass,islandTint('glass',{color:0x35585f})),picture=new T.Mesh(glass,hmScreen().material);
+      // A dark screen still shows the light of the window across it.
+      const gleam=new T.Shape();
+      gleam.moveTo(-.6,.36);gleam.lineTo(-.32,.36);gleam.lineTo(-.68,-.36);gleam.lineTo(-.81,-.36);gleam.lineTo(-.81,-.06);
+      const shine=new T.Mesh(new T.ShapeGeometry(gleam).translate(0,0,.145),new T.MeshBasicMaterial({color:0xcfeee6,transparent:true,opacity:.17,depthWrite:false}));
+      const halo=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0x9fdcff,opacity:.24,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+      // Behind the set, so it lights the wall and never fogs the picture.
+      halo.scale.set(3.1,2.1,1);halo.position.set(-.1,0,-.08);
+      blank.name=shine.name='blank';picture.name=halo.name='picture';picture.visible=halo.visible=false;
+      swing.add(blank,shine,picture,halo);
+      return root;
+    },
+    pose(mesh,score,t){
+      for(const m of mesh.getObjectByName('swing').children)
+        if(m.name)m.visible=(t!==undefined)===(m.name==='picture');
+    }
   }
-  if(key==='tape')for(const x of hmReels){
-    const reel=craft(hmSoundArt.reel);
-    reel.name='reel';reel.position.set(x,.355,.16);mesh.add(reel);
-  }
-  if(key!=='tv')return mesh;
-  // On a side wall the set swings out on its arm, so the picture faces the room.
-  const root=new T.Group(),swing=new T.Group();
-  const mount=craft(hmSoundArt.mount);mount.name='mount';
-  swing.name='swing';swing.add(mesh);root.add(mount,swing);
-  const glass=new T.PlaneGeometry(1.28,.72).translate(-.17,0,.143);
-  const blank=new T.Mesh(glass,islandTint('glass',{color:0x35585f})),picture=new T.Mesh(glass,hmScreen().material);
-  // A dark screen still shows the light of the window across it.
-  const gleam=new T.Shape();
-  gleam.moveTo(-.6,.36);gleam.lineTo(-.32,.36);gleam.lineTo(-.68,-.36);gleam.lineTo(-.81,-.36);gleam.lineTo(-.81,-.06);
-  const shine=new T.Mesh(new T.ShapeGeometry(gleam).translate(0,0,.145),new T.MeshBasicMaterial({color:0xcfeee6,transparent:true,opacity:.17,depthWrite:false}));
-  const halo=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0x9fdcff,opacity:.24,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-  // Behind the set, so it lights the wall and never fogs the picture.
-  halo.scale.set(3.1,2.1,1);halo.position.set(-.1,0,-.08);
-  blank.name=shine.name='blank';picture.name=halo.name='picture';picture.visible=halo.visible=false;
-  swing.add(blank,shine,picture,halo);
-  return root;
-}
+};
+const hmNotesUp=[0,0,.8,.26];
+const hmHow=(o,what)=>hmActs[o.kind]?.[what]??hmUses[hmKinds[o.kind].use]?.[what];
 function hmSwing(o){
   const swing=o.mesh.getObjectByName('swing');
   if(!swing)return;
@@ -188,13 +216,7 @@ function hmSwing(o){
   o.mesh.getObjectByName('mount').position.x=w.edge*.84;
 }
 // Still, or as it stands t seconds into its tune.
-function hmPlayPose(o,score,t){
-  const on=t!==undefined;
-  if(o.kind==='metronome')o.mesh.getObjectByName('arm').rotation.z=on?.44*Math.cos(Math.PI*t/(score.length/2)):0;
-  if(o.kind==='tape')for(const m of o.mesh.children)if(m.name==='reel')m.rotation.z=on?-t*2.2:0;
-  if(o.kind==='tv')for(const m of o.mesh.getObjectByName('swing').children)
-    if(m.name)m.visible=on===(m.name==='picture');
-}
+function hmPlayPose(o,score,t){hmActs[o.kind]?.pose?.(o.mesh,score,t);}
 // Notes drift up from whatever plays. With the sound off they are grey and
 // crossed out, so a silent piece never looks broken.
 function hmNotes(){
@@ -257,7 +279,7 @@ function hmPlayer(find){
   }
   // Tap through the settings and back to off. Returns the name of the new one.
   function press(o){
-    const list=o.kind==='metronome'?hmTicks:o.kind==='tape'?hmTapes:hmShows;
+    const list=hmHow(o,'tunes');
     const step=now?.key===o.key?now.step+1:0;
     if(step>=list.length){stop();return null;}
     start(o,step,list[step]);
@@ -278,7 +300,7 @@ function hmPlayer(find){
   }
   function song(o){
     if(now?.key===o.key&&now.score){stop();return false;}
-    start(o,0,hmPianoTune);return true;
+    start(o,0,hmHow(o,'song'));return true;
   }
   function tick(dt,room,shown){
     if(!now)return;
@@ -304,23 +326,24 @@ function hmPlayer(find){
       }
       while(now.seen<end&&time(now.seen)<=now.clock){
         const n=score.notes[now.seen%score.notes.length];
-        if(o.kind==='piano')hit(n.note);
-        if(n.loud>=.8&&o.kind!=='tv'&&o.kind!=='metronome')beat=true;
+        if(hmHow(o,'hands'))hit(n.note);
+        if(n.loud>=.8&&hmHow(o,'sings'))beat=true;
         now.seen++;
       }
       if(!score.loop&&now.clock>score.length+1){now.score=null;now.idle=0;}
     }else if((now.idle+=dt)>2.4){stop();return;}
     hmPlayPose(o,score,now.clock);
-    if(o.kind==='tv'&&shown&&o.mesh.visible){
+    const paint=hmHow(o,'paint');
+    if(paint&&score&&shown&&o.mesh.visible){
       const screen=hmScreen(),frame=Math.floor(now.clock*10);
-      if(screen.frame!==frame||screen.clip!==now.step){
-        screen.frame=frame;screen.clip=now.step;
-        hmClips.paint(screen.g,now.step,frame/10/score.length);screen.map.needsUpdate=true;
+      if(screen.frame!==frame||screen.score!==score){
+        screen.frame=frame;screen.score=score;
+        paint(screen.g,now.step,frame/10/score.length);screen.map.needsUpdate=true;
       }
     }
     if(beat&&!reduced&&o.mesh.visible){
-      const p=o.mesh.position,at=o.kind==='piano'?hmTurned(o,.2,.35):p;
-      (floating??=hmNotes()).add(room.scene,at.x,p.y+(o.kind==='piano'?1.2:.8),at.z+.1,!live,o.kind==='piano'?.42:.26);
+      const p=o.mesh.position,[x,z,up,wide]=hmHow(o,'notes')||hmNotesUp,at=hmTurned(o,x,z);
+      (floating??=hmNotes()).add(room.scene,at.x,p.y+up,at.z+.1,!live,wide);
     }
     floating?.tick(dt);
   }

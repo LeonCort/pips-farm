@@ -82,11 +82,11 @@ function hmStoneWall(b,w,d){
 // One heavy beam above everything a child can hang, with cut joist ends.
 function hmCellarBeam(b,w,d){
   const wood='#7a4a30',dark='#573a30';
-  b(0,2.92,-d+.13,w*2+.3,.25,.3,wood);
-  for(let x=-w+.56;x<w;x+=1.1)b(x,2.95,-d+.32,.17,.17,.13,dark);
+  b(0,3.05,-d+.13,w*2+.3,.25,.3,wood);
+  for(let x=-w+.56;x<w;x+=1.1)b(x,3.08,-d+.32,.17,.17,.13,dark);
   for(const a of [-1,1]){
-    b(a*w,2.92,0,.27,.25,2*d+.24,wood);
-    b(a*(w-.04),1.38,d-.02,.2,2.76,.17,wood);
+    b(a*w,3.03,0,.27,.29,2*d+.24,wood);
+    b(a*(w-.04),1.45,d-.02,.2,2.9,.17,wood);
   }
 }
 // The back wall climbs into a gable. Its roof only leans outward and upward,
@@ -235,6 +235,8 @@ function hmReflow(data,level,bedFirst=false){
     placed=[];pending=[];
     for(const o of floor)(clear(o)&&hmRoute([...placed,o],entry,room)?placed:pending).push(o);
   }
+  // Lamps in the ceiling never move. A wide screen has to keep clear of them.
+  placed.push(...source.filter(o=>o.ceiling));
   for(const o of source.filter(o=>o.wall)){
     if(hmWallFits(o,room)&&!placed.some(v=>hmClash(o,v,room)))placed.push(o);else pending.push(o);
   }
@@ -266,7 +268,7 @@ function hmReflow(data,level,bedFirst=false){
     }
     if(best)laid.push(best);
   }
-  placed.push(...laid,...source.filter(o=>o.ceiling));
+  placed.push(...laid);
   const byKey=new Map(placed.map(o=>[o.key,o]));
   const pieces=[];
   for(const item of data){
