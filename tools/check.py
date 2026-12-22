@@ -32,7 +32,7 @@ if bad:
     sys.exit(1)
 
 # Coverage loads the committed Island bundle. Check its source parity first.
-for test in ('first-hour-path', 'first-hour-save', 'story-system', 'island-finishes', 'stone', 'island-coverage'):
+for test in ('first-hour-path', 'first-hour-save', 'recipes', 'story-system', 'island-finishes', 'stone', 'island-coverage'):
     print('Running', test, flush=True)
     subprocess.run(['node', 'tests/' + test + '.js'], cwd=ROOT, check=True)
 

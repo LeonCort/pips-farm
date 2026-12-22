@@ -251,6 +251,8 @@ function islandOutdoorLight(sun,hemi,horizon,open,nightAmt,rainAmt,snowAmt) {
   hemi.intensity*=1-.15*day;
   islandLight.fill.value=open && islandFinish.lighting ? .92-.36*nightAmt : 0;
   islandLight.rim.value.copy(sun.color).multiplyScalar(open?.36*sun.intensity:0);
+  // A cool edge keeps Pip and the animals readable by moonlight.
+  if(open){const k=nightAmt*(1-.5*rainAmt);islandLight.rim.value.r+=.10*k;islandLight.rim.value.g+=.15*k;islandLight.rim.value.b+=.27*k;}
   if(open) horizon.lerp(islandLight.air,.48*day);
 }
 function woodlandStep() {

@@ -241,22 +241,18 @@ function islandTurf() {
       c.restore();
     }
   }
-  // Small colonies share the existing mipmapped tile and never add draws.
-  for(let i=0;i<32;i++) for(let j=0;j<7;j++) {
-    const a=hash(i,j+340)*Math.PI*2, r=4+j*3.4;
-    const x=(n+n*hash(i,335)+Math.cos(a)*r)%n;
-    const y=(n+n*hash(i,336)+Math.sin(a)*r)%n;
-    const size=2.6+hash(i,j+350)*3.2;
+  // Low clover used to sit here as round discs, and thin turf read as cobbles.
+  // Small soft flecks in two tones instead, after Leon's reference (2026-12-21).
+  for(let i=0;i<150;i++) {
+    const x=n*hash(i,335), y=n*hash(i,336), r=5+6*hash(i,340), turn=6.283*hash(i,341);
     for(const dx of x<16?[0,n]:x>n-16?[0,-n]:[0])
       for(const dy of y<16?[0,n]:y>n-16?[0,-n]:[0]) {
-        c.save(); c.translate(x+dx,y+dy); c.rotate(a);
-        for(let l=0;l<3;l++) {
-          c.rotate(Math.PI*2/3);
-          c.fillStyle='#418080';
-          c.beginPath(); c.arc(0,size,size,0,Math.PI*2); c.fill();
-          c.fillStyle=['#bc5187','#989ad2','#d4bb45'][l];
-          c.beginPath(); c.arc(0,size*1.25,size*.82,0,Math.PI*2); c.fill();
-        }
+        c.save(); c.translate(x+dx,y+dy); c.rotate(turn);
+        c.fillStyle=i%3?'rgba(168,128,128,.75)':'rgba(92,128,128,.6)';
+        c.lineJoin='round'; c.lineWidth=2.4; c.strokeStyle=c.fillStyle;
+        c.beginPath();
+        for(let l=0;l<3;l++) c.lineTo(Math.cos(l*2.094)*r*(l?.8:1),Math.sin(l*2.094)*r*(l?.8:1));
+        c.closePath(); c.fill();
         c.restore();
       }
   }

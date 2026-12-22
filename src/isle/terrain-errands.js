@@ -883,7 +883,7 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
   const [x,z]=plan.host;
   const centre=[plan.booth.position.x,plan.booth.position.z];
   scene.remove(plan.booth);
-  const hall=place(campHall(craft),centre);m.buildings.add(hall);
+  const hall=plan.hall=place(campHall(craft),centre);m.buildings.add(hall);
   people.host.visible=false;
   const i=blocks.findIndex(b=>b[0]===x&&b[1]===z&&b[2]===.45);
   if(i>=0)blocks.splice(i,1);

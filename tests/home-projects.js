@@ -1,7 +1,7 @@
 // Cottage loan, overnight cutover, storage and expanded-grid regressions.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
-const T=require('../three.min.js'),ctx=vm.createContext({T});
-vm.runInContext(['decor','rooms','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
+const T=require('../three.min.js'),ctx=vm.createContext({T,atob});
+vm.runInContext(['decor','rooms','cottage-models','cottage','home'].map(n=>fs.readFileSync('src/isle/terrain-'+n+'.js','utf8')).join('\n')+
   '\nhmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});',ctx);
 let s=ctx.hmHouse(),w={day:5,coins:7,lesson:3};
 const act=a=>ctx.hmProject(s,w,a);
@@ -38,7 +38,6 @@ ctx.hmExterior(plan,modelCraft,s);
 const bounds=new T.Box3().setFromObject(shelter);
 const inPlot=({min,max})=>assert(min.x>=-2.75&&max.x<=2.75&&min.z>=-1.65&&max.z<=2.35,JSON.stringify([min,max]));
 inPlot(bounds);
-let outline;
 console.log('Cottage fits the reserved plot');
 
 ctx.hmExterior(plan,null,ctx.hmHouse());
@@ -61,10 +60,34 @@ s.dim=true;const dark=pane.material.map.version;hour=.26;sky(false);
 assert(pane.material.map.version>dark);assert(!sun.visible);
 console.log('Clock, switch, rain, sleeping dimmed and editor light checks passed');
 
+// Leon, 2026-12-21: every upgrade must show from the path. Compare what the
+// walking camera sees: how wide the walls are, how high the roof goes on each
+// side, and how much is built. The house may grow but never shrink.
+const seen=[];
 for(let level=1;level<=7;level++){
  const model=ctx.hmCottageModel(plan,modelCraft,{level,style:level>=4?1:0,roof:2});
- const plot=new T.Box3().setFromObject(model);
- inPlot(plot);outline??=plot;
- // Rooms grow inside. The outline is the same at every level.
- for(const k of ['x','y','z'])for(const end of ['min','max'])assert(Math.abs(plot[end][k]-outline[end][k])<.001,level+' '+end+k);
+ inPlot(new T.Box3().setFromObject(model));
+ model.updateMatrixWorld(true);
+ const high={left:0,middle:0,right:0},at=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3();let corners=0,size=0;
+ model.traverse(o=>{
+  if(!o.isMesh)return;
+  const {index,attributes:{position:p}}=o.geometry,n=index?index.count:p.count,q=k=>index?index.getX(k):k;corners+=n;
+  for(let i=0;i<n;i+=3){
+   for(let k=0;k<3;k++){
+    at.fromBufferAttribute(p,q(i+k)).applyMatrix4(o.matrixWorld);
+    assert(Number.isFinite(at.x+at.y+at.z));
+    const part=at.x<-1.75?'left':at.x>1.75?'right':'middle';high[part]=Math.max(high[part],at.y);
+   }
+   // Signed volume. A mirrored wing turned inside out would come out negative.
+   at.fromBufferAttribute(p,q(i));a.fromBufferAttribute(p,q(i+1));b.fromBufferAttribute(p,q(i+2));size+=at.dot(a.cross(b));
+  }
+ });
+ assert(size>0,'inside out at '+level);assert(corners/3<27000,'too heavy at '+level);
+ const names=ctx.hmStagePieces(level).map(o=>o.join()).join(' ');
+ for(const old of seen)assert.notEqual(old.names,names,'step '+level+' looks like an earlier one');
+ seen.push({names,...high});
 }
+const grew=(level,part,by)=>assert(seen[level-1][part]>seen[level-2][part]+by,part+' did not grow at '+level);
+grew(2,'middle',.2);grew(3,'left',.9);grew(3,'right',.9);grew(4,'left',.15);grew(5,'right',.15);grew(6,'middle',.15);
+for(let i=1;i<seen.length;i++)for(const k of ['left','middle','right'])assert(seen[i][k]>=seen[i-1][k]-.02,k+' shrank at '+(i+1));
+console.log('Every upgrade changes the silhouette and stays inside the plot');

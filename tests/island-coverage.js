@@ -649,6 +649,8 @@ if(plan.days){
    lab.home();
  }else assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
+ // No browser frames here, so the circle between scenes shuts at once. The walk through the door is played.
+ hmIris.close=(point,then)=>{then();return true;};hmIris.open=()=>true;
  // Measure a standing Pip at the same point in the entrance animation.
  const pipHeight=()=>{
    const camera=pip.parent.userData.testCamera;
@@ -699,7 +701,7 @@ if(plan.days){
    }
    assert(++turns<200,'loop '+stage.id+' '+stage.kind+' day '+wallet.day);
    const office=()=>{
-     viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
+     viewAt(...plan.host);tap();wait(45);assert.equal(y.visit?.owner,'host');
      assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
      assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
@@ -709,7 +711,7 @@ if(plan.days){
      const start=pip.position.z;
      y.roomKey('s',true);wait(9);
      assert(y.visit&&pip.position.z>start+1.3,'walk onto the porch before exiting');
-     wait(10);y.roomKey('s',false);assert(!y.visit);
+     wait(10);y.roomKey('s',false);assert(!y.visit);wait(30);
    };
    const {tale,bag}=y.morning;
    if(y.morning.busy){wait(110);continue;}
@@ -780,7 +782,7 @@ if(plan.days){
        assert.deepEqual(market.exportState(),saved);
        assert(market.furniture.has('plant'));
      }
-     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
+     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(45);assert(y.visit);
      if(wallet.day===1){
        assert.equal(wallet.coins,12);market.sleep();assert.equal(y.visit.phase,'inside');
        homeHeight=pipHeight();assert(homeHeight>.25&&homeHeight<.35);
@@ -803,7 +805,7 @@ if(plan.days){
        const decorated=market.exportState();assert(market.restoreState(decorated));
        assert.deepEqual(market.exportState(),decorated);
        assert(market.restoreState(simpleRoom));
-       viewAt(x,z);tap();wait(30);
+       viewAt(x,z);tap();wait(45);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }

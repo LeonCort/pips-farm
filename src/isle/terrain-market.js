@@ -20,7 +20,7 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({stepOut,recipeBook,wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -50,10 +50,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   const shop={},shopWords={};
   for(const [k,v] of Object.entries({...hmFirst,goldRod:{name:'Guldspö',price:32,why:'Spö och ny hylla.',sold:'Fiskemonter med guldspö, snabbare napp'}}))
     if(v.price){shop[k]=[v.sold||v.name,v.price,!!v.sold];shopWords[k]=[v.name,v.why];}
-  const recipes=plan.workshop?travelRecipes:islandRecipes;
+  const recipes=recipeBook.costs;
   const materials=[...new Set(Object.values(recipes).flatMap(cost=>Object.keys(cost)))];
   const madeTool=k=>owned.has(k)||k==='incline'&&plan.inclineBuilt;
-  const affordable=k=>Object.entries(recipes[k]).every(([item,num])=>bag[item]>=num);
+  const affordable=k=>recipeBook.available(k)&&recipeBook.collection.inspect(k).ready;
   const canBuild=()=>Object.keys(recipes).some(k=>!madeTool(k)&&affordable(k));
   // One reason to want each tool.
   const benchWords={pole:'Hoppa över ån.',ladder:'Klättra upp och ner.',incline:'Bygg en trappa som står kvar.',rod:'Fånga fisk i ån.',net:'Fånga fjärilar.'};
@@ -125,8 +125,6 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   }
   const names=k=>copyNames.get(k)||hmFirst[k]?.name||pack.names[k]||k;
   const coins=n=>icon('coin')+'<b>'+n+'</b>';
-  // Lesson 4 starts ordinary mornings. Older saves fall back on the calendar.
-  const lesson=()=>wallet.lesson??(wallet.day>1?4:1);
   const rested=()=>!!wallet.supper||stage()?.id==='rest';
 
   function clear(el){while(el.firstChild)el.removeChild(el.firstChild);el.innerHTML='';}
@@ -238,7 +236,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function craftTool(k){
     if(!Object.prototype.hasOwnProperty.call(recipes,k))return;
     const cost=recipes[k];
-    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||madeTool(k)||k==='rod'&&lesson()<2)return;
+    if(visit?.owner!=='host'||visit.phase!=='inside'||!cost||madeTool(k))return;
     if(!affordable(k))return;
     for(const [item,num] of Object.entries(cost))bag[item]-=num;
     equip(k);
@@ -642,7 +640,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         const cost=Object.entries(recipes[k]);
         why=benchWords[k];
         if(madeTool(k)){info=icon('ok')+'Klar';label+=', klar';off=true;}
-        else if(k==='rod'&&lesson()<2){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
+        else if(!recipeBook.available(k)){info=face('host')+icon('talk')+'Fråga först';label+=', fråga borgmästaren först';off=true;}
         else{
           info=cost.map(([item,num])=>'<span class="ingredient">'+icon(item)+'<b class="'+((bag[item]||0)<num?'short':'met')+'">'+Math.min(bag[item]||0,num)+'/'+num+'</b> '+counted(item,num)+'</span>').join(' ');
           label+=', '+cost.map(([item,num])=>(bag[item]||0)+' av '+num+' '+counted(item,num)).join(', ');
@@ -956,7 +954,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(!visit.seat&&!edit&&!visit.tour)add('mail',icon(seaside&&owner==='host'?'chest':'mail'),'Läs brev',()=>letter(owner),'','Brev');
     const by=id=>choices.find(c=>c.id===id);
     // One pictured lead at once: the next useful thing in this room.
-    const needs=!plan.workshop&&['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&(job.tool!=='rod'||lesson()>=2);
+    const needs=!plan.workshop&&['rod','net'].includes(job?.tool)&&!owned.has(job.tool)&&recipeBook.available(job.tool);
     const bought=!islandOldVoices&&job?.kind==='shop'&&goods.size>1;
     current=edit?choices[5]:by('bed')||by('sleep')||(owner==='host'&&(needs?by('craft'):job?.kind==='shop'&&!bought?by('shop'):job?.actor==='host'?by('talk'):null))||choices[0];
     // One written hint for the room, about the same thing the lead button shows.
@@ -1007,9 +1005,9 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       b.className=(c.cls+(c===current&&!visit.tour?' tentLead':'')).trim();
     }
     if((pins||seaside)&&!edit&&!visit.tour){
-      button(nav,icon(wing==='loft'?'stepsDown':wing==='cellar'?'stepsUp':'door')+(pins?'':word(wing?'Tillbaka':'Ut')),leave,wing?'Till stora rummet':'Gå ut').setAttribute('aria-keyshortcuts','Esc');
+      button(nav,icon(wing==='loft'?'stepsDown':wing==='cellar'?'stepsUp':'door')+(pins?'':word(wing?'Tillbaka':'Ut')),()=>wing&&!dialog&&!edit?pass(''):exit(),wing?'Till stora rummet':'Gå ut').setAttribute('aria-keyshortcuts','Esc');
       if(owner==='pip'&&!visit.seat)for(const d of room.doors||[]){
-        const b=button(nav,icon(d.stairs?d.stairs>0?'up':'down':d.turn===0?'up':d.turn===1?'left':'right'),()=>changeRoom(d.id),d.name);
+        const b=button(nav,icon(d.stairs?d.stairs>0?'up':'down':d.turn===0?'up':d.turn===1?'left':'right'),()=>pass(d.id),d.name);
         b.className='hmPassage';b.portal=d;
       }
     }
@@ -1264,6 +1262,38 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   // Safari on a phone opens the sound when the finger lifts, not when it lands.
   for(const n of ['touchend','click'])panel.addEventListener(n,()=>player.unlock(),true);
   useButton.onclick=()=>{if(beside.o&&!useButton.hidden)use(beside.o,beside.seat);};
+  // The way out for a player: a circle over the change of scene, then the door.
+  // leave() itself stays immediate, for a dialogue, an edit and a restored save.
+  const spot=()=>visit&&room?hmPipOn(room.camera):null;
+  // Let go of every key and finger, so nothing steers Pip behind the circle.
+  function letGo(going){
+    // A held key repeats, so it must be released before it steers the next room.
+    for(const k of keys)stale.add(k);
+    going.leaving=true;keys.clear();target=going.walk=pointer=press=grab=null;
+  }
+  function exit(){
+    if(visit?.leaving)return true;
+    if(!visit||reduced||visit.phase!=='inside'||dialog||edit||wing){leave();return false;}
+    if(visit.seat){visit.seat.then=null;stand(true);}
+    const going=visit;
+    letGo(going);
+    hmIris.close(spot,()=>{
+      if(visit===going){going.leaving=false;leave();if(!visit)stepOut?.(going.owner);}
+      hmIris.open(()=>hmPipOn(cam));
+    },.46);
+    return true;
+  }
+  // The same circle, a little quicker, between the rooms of the house.
+  function pass(id){
+    if(visit?.leaving)return;
+    if(reduced||!visit||dialog||edit||visit.seat){changeRoom(id);return;}
+    const going=visit;
+    letGo(going);
+    hmIris.close(spot,()=>{
+      if(visit===going){going.leaving=false;changeRoom(id);}
+      hmIris.open(spot,.46);
+    },.42);
+  }
   function leave(){
     if(visit?.seat){visit.seat.then=null;stand(true);}
     if(!visit||visit.phase!=='inside')return;
@@ -1287,7 +1317,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   addEventListener('blur',()=>{keys.clear();stale.clear();digits.clear();fingers.clear();});
   function key(k,down){
     if(!down){keys.delete(k);stale.delete(k);digits.delete(k);return;}
-    if(stale.has(k))return;
+    if(stale.has(k)||visit?.leaving)return;
     if(!visit||visit.phase!=='inside')return;
     if(visit.seat){
       const focus=document.activeElement;
@@ -1297,7 +1327,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       else stand();
       return;
     }
-    if(k==='escape'){if(dialog?.back)dialog.back();else leave();return;}
+    if(k==='escape'){if(dialog?.back)dialog.back();else if(wing&&!dialog&&!edit)pass('');else exit();return;}
     if(dialog?.move){
       const step={a:-1,d:1,w:-2,s:2,arrowleft:-1,arrowright:1,arrowup:-2,arrowdown:2}[k];
       if(step){dialog.move(step);return;}
@@ -1444,7 +1474,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     }
   }
   panel.onpointerdown=e=>{
-    if(pointer!=null||dialog||e.target!==panel||visit?.phase!=='inside')return;
+    if(pointer!=null||dialog||e.target!==panel||visit?.phase!=='inside'||visit.leaving)return;
     panel.setPointerCapture(e.pointerId);pointer=e.pointerId;point(e);
   };
   panel.onpointermove=e=>{if(pointer===e.pointerId&&visit?.phase==='inside')point(e);};
@@ -1566,10 +1596,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         if(free(pos.x,z))pos.z=z;
         pip.rotation.y=Math.atan2(dx,dz);moving=true;
         if(room.porch.rise)pos.y=.04+room.porch.rise*clamp((pos.z-room.d-.05)/.82,0,1);
-        if(pos.z>=room.d+room.porch.exit){leave();return true;}
+        if(pos.z>=room.d+room.porch.exit&&!visit.leaving&&(!exit()||!visit))return true;
         if(visit.owner==='pip'&&!visit.tour)for(const d of room.doors||[]){
           if(d.block?overlap(x,z,.23,.23,d.block)&&hmClimbs(d.block,dx,dz,target):hmAtDoor(d,pos.x,pos.z)){
-            changeRoom(d.id);return true;
+            pass(d.id);return true;
           }
         }
       }
@@ -1679,7 +1709,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-2,dawned:!!visit.dawned,still:reduced};
   }
-  return {player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {spot,get house(){return house;},player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }

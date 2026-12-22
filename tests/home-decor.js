@@ -18,7 +18,7 @@ const views=process.argv.length>2?process.argv.slice(2):['tablet','phone'];
  await p.locator('#boot').waitFor({state:'hidden',timeout:90000});
  const shot=async n=>{await p.waitForTimeout(1400);console.log(view,n)};
  const tap=s=>p.locator('button[aria-label="'+s+'"]').tap({timeout:8000});
- const enter=async owner=>{await p.evaluate(owner=>{const m=__farmTest.terrain.yard.morning;m.market.enter(owner==='pip'?m.plan.homes.find(h=>h.owner==='pip'):{owner,pos:[4,18]})},owner);await p.waitForTimeout(1400)};
+ const enter=async owner=>{await p.waitForFunction(()=>{const m=__farmTest.terrain.yard.morning;return !m.market.visit&&!m.busy;});await p.evaluate(owner=>{const m=__farmTest.terrain.yard.morning;m.market.enter(owner==='pip'?m.plan.homes.find(h=>h.owner==='pip'):{owner,pos:[4,18]})},owner);await p.waitForTimeout(1400)};
  await enter('host');await tap('Öboden');await shot('shop');await tap('Stäng');await tap('Tillverka verktyg');await shot('bench');await tap('Stäng');
  const state=()=>p.evaluate(()=>__farmTest.terrain.yard.morning.market.exportState());
  const acquire=async (k,b=true,n)=>{
