@@ -81,7 +81,7 @@ function hmFuse(model){
   const sets=new Map(),back=new T.Matrix4();
   model.updateMatrixWorld(true);back.copy(model.matrixWorld).invert();
   model.traverse(o=>{
-    if(!o.isMesh||o.isInstancedMesh||o.geometry.index||o.geometry.hmPose)return;
+    if(!o.isMesh||o.isInstancedMesh||o.geometry.index||o.geometry.hmPose||o.name==='Tent shine')return;
     const id=o.material.uuid+Object.keys(o.geometry.attributes);
     if(!sets.has(id))sets.set(id,[]);
     sets.get(id).push(o);

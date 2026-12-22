@@ -100,7 +100,7 @@ function hmTentModel(craft,colour){
   const body=craft(add=>hmStagePiece((shape,...more)=>add(shape.scale(u,u,u),...more),name,false,paints,.1));
   body.add(hmTentGlow(name,paints));g.add(body);
   const flaps=name==='ridge'?hmTentFlaps(craft,1.52*u,2.3*u,1.16*u,paints.pale,'canvas'):
-    name==='dome'?hmArchFlaps(craft,.54*u,.9*u,1.4*u,paints.pale,'#fff1c9','canvas',.98):
+    name==='dome'?hmArchFlaps(craft,.54*u,.9*u,1.37*u,paints.pale,'#fff1c9','canvas',.98):
     hmArchFlaps(craft,.54*u,.92*u,1.17*u,paints.pale,'#fff1c9','canvas');
   const curtains=[];flaps.traverse(o=>{if(o.geometry?.hmPose)curtains.push(o);});
   for(const o of curtains)o.add(hmFlapGlow(o.geometry,paints.pale));

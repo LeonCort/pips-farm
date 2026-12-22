@@ -54,6 +54,16 @@ const quality=process.argv[2]||'low';
    assert.deepEqual(errors,[]);
    console.log('level',level,JSON.stringify(night));await p.close();
   }
+  // The mat ends before the first stepping stone (its corner is at 1.82).
+  const models=JSON.parse(fs.readFileSync('src/isle/terrain-cottage-models.js','utf8').split('const hmStageModels=')[1].replace(/;\s*$/,''));
+  for(const name of ['ridge','dome','tunnel']){
+   let front=0;
+   for(const [,,points] of models[name][0]){
+    const raw=Buffer.from(points,'base64');
+    for(let i=0;i<raw.length;i+=6)if(Math.abs(raw.readInt16LE(i))<600)front=Math.max(front,raw.readInt16LE(i+4));
+   }
+   assert(front<1780,name+' leaves grass before the first stone: '+front);
+  }
   console.log('Tents passed '+quality);
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exit(1);});

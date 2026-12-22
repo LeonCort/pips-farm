@@ -771,8 +771,8 @@ def tent_dome():
         # The rib between two panels.
         cord([skin(a0,roof(k/10)[0]+.006,roof(k/10)[1]+.006) for k in range(11)],.015,'deep','canvas',4)
     opening=False
-    porch(.54,.9,.95,1.58)
-    inner(.54,.9,1.52,1.45)
+    porch(.54,.9,.95,1.55)
+    inner(.54,.9,1.49,1.42)
     # Two soft ears on the crown, one of them folded, so everyone sees who lives here.
     y=H+.03
     ball(0,y-.01,0,.17,.1,.17,'deep','canvas',12,6);cord([(.165*math.cos(i*math.pi/8),y-.035,.165*math.sin(i*math.pi/8)) for i in range(16)],.022,PIPING,n=4,close=True)
@@ -802,7 +802,7 @@ def tent_dome():
         now['glow']+=[[warp(*v) for v in f] for f in [[at(*q[0],.06),at(*q[k],.06),at(*q[k+1],.06)] for k in range(1,11)]]
     for x,z in ((1.93,.5),(-1.93,.5),(1.72,-.95),(-1.72,-.95)):
         d=Vector((x,0,z)).normalized();peg(x,z,(d.x*1.62,E+.05,d.z*1.44),.6)
-    doormat(1.6,'deep',.34)
+    doormat(1.565,'deep',.25)
 
 def tent_tunnel():
     module('tunnel')
