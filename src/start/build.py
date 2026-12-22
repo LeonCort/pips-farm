@@ -45,6 +45,7 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
       var journal=saved('pips-first-morning-v2');
       return !!(journal&&journal.wallet&&Number.isInteger(journal.wallet.day)&&journal.wallet.day>0);
     }
+    if(id==='wake')return !!saved('pip-wake-1');
     var state=saved({farm:KEY,island:'pip-isle-v2',open:'pip-isle-open',sandbox:'pip-farm-sandbox-v1'}[id]);
     return !!(state&&state.v===1&&typeof state.coins==='number');
   }
@@ -69,6 +70,8 @@ html, body { margin: 0; height: 100%; background: #1a2045; }
   pick('farm','bondgard.html'+q);
   pick('sandbox','bondgard.html?sandbox=1'+sub);
   pick('open','isle.html?open=1'+sub);
+  /* the wake-up island, the new mode (isle.html?wake=1, src/isle/wake.js): its own world and save */
+  pick('wake','isle.html?wake=1'+sub);
 
   /* settings: the same cream page as in the game (isle/menu2.js). Everything here is read by the game when it starts:
      pips-gfx, pips-fps, pips-draw, pips-cam. */

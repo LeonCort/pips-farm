@@ -183,7 +183,14 @@ the peaks switch relief. Add `&capture=1` for a frame download button. Changes b
 `src/isle/terrain.js` (height grid and sample map), `src/isle/terrain-bridge.js` (two levels) and `src/isle/terrain-lab.js` (preview).
 
 Useful URL flags: `isle.html?new=1` (wipe the save), `?open=1` (whole island unlocked, own save),
-`?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending).
+`?show=1` (asset yard), `bondgard.html?sandbox=1`, `?nolog` (no log sending),
+`isle.html?wake=1` (the wake-up island mode, own save `pip-wake-1`, `&fresh=1` restarts it).
+
+Wake-up island mode (start page "Väck ön"): `src/isle/wake-map.js` is its own 96 m map (four 48 m
+quarters, river from the NE falls splitting west and south round the SW Landing) built on the terrain
+pieces; `src/isle/wake.js` runs it (twigs/pebbles tutorial, camp, crude tools, first bridge). No auto pickup or
+auto work there: a tool bar (hands/axe/hammer, keys 1-3, Q) and one contextual action (button or Space). It does not
+use the area grid, the main save or Codex's terrain test maps; keep the northwest lab map for engine work.
 
 For First Morning, use `&heights=previous` on the landing route with `days=1` to compare
 the original coast, flat north bank, river and pickups. Add `&practice=1&moves=1` to start
