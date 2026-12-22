@@ -151,7 +151,8 @@ python3 stamp.py                            # new app-ver in every page + versio
 ```
 
 Pip's cottage is modelled in Blender, one piece per paid step: `tools/home_stages.py` writes
-`src/isle/terrain-cottage-models.js` (run line at the top of the script). `?cottage=previous` shows the earlier house.
+`src/isle/terrain-cottage-models.js` (run line at the top of the script). `?cottage=previous` shows the earlier house
+and workshop. The workshop on the square is the module `hall` in the same script.
 
 Tree crowns are baked leaves from Blender: `tools/crowns.py` writes `src/isle/terrain-crown-models.js`, and
 `src/isle/terrain-crowns.js` draws them (Low gets the same crown with four triangles a leaf). `?trees=previous` shows the

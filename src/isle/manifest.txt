@@ -190,6 +190,7 @@ terrain-rooms.js
 terrain-cottage-models.js
 terrain-cottage.js
 terrain-doorway.js
+terrain-smoke.js
 terrain-market.js
 terrain-dialogue.js
 terrain-keepsake.js

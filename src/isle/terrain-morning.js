@@ -1702,10 +1702,13 @@ function morningGame(scene,m,blocks,control,bar){
     available:(display=false)=>fishingTool()&&!busy&&!talk&&!preview&&(display||!pockets)&&!reviewing&&!chartOpen&&!market.visit,
     cast:n=>{hold(true,n);hold(false);}
   }):null;
+  const smoke=hmChimneySmoke(scene);
   const doorPools=hmDoorPools(scene,(x,z)=>m.field.at(x,z));
   function frame(dt,wide,t,moving){
     const hour=dayFrac(),dark=Math.max(smooth(.62,.72,hour),1-smooth(.01,.05,hour));
     doorPools(dark>0?doors().map(d=>d.pos):[],dark);
+    if(market)smoke(plan.pipShelter,market.house,dt,dark,season==='winter');
+    if(plan.hall){const lamps=plan.hall.getObjectByName('Workshop lamps');if(lamps)lamps.visible=dark>.3;}
     if(plan.cottageGlow){
       plan.cottageGlow.visible=dayFrac()>.68||dayFrac()<.04;
       if(plan.doorGlow)plan.doorGlow.visible=plan.cottageGlow.visible;

@@ -315,6 +315,8 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
     const mesh=new T.Mesh(g,material);mesh.receiveShadow=!gfxLow;mesh.renderOrder=fall?2:1;
     material.userData.noSnow=1;
     if(optics) optics.surface(mesh,kind);
+    // Falling water scatters light. A mirror finish drew one hard bar along the lip.
+    if(fall)material.roughness=Math.max(material.roughness,.46);
     parent.add(mesh);return mesh;
   }
   if(!world) ribbon(scene,132,18,(u,v)=>{
@@ -350,7 +352,13 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
   }
   const n=gfxLow?72:216,geo=new T.BufferGeometry(),buf=new T.BufferAttribute(new Float32Array(n*18),3);
   geo.setAttribute('position',buf.setUsage(T.DynamicDrawUsage));
-  const flecks=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#e4ffff',side:T.DoubleSide,transparent:true,opacity:.79,depthWrite:false}));
+  // Round, soft drops. Bare corners read as splinters in the pool.
+  const dot=[0,0,1,0,1,1,0,0,1,1,0,1],round=new Float32Array(n*12),d8=new Uint8Array(32*32*4).fill(255);
+  for(let i=0;i<round.length;i++)round[i]=dot[i%12];
+  for(let i=0;i<1024;i++)d8[i*4+3]=255*(1-smooth(.45,1,Math.hypot(i%32-15.5,(i>>5)-15.5)/15.5));
+  geo.setAttribute('uv',new T.BufferAttribute(round,2));
+  const soft=new T.DataTexture(d8,32,32,T.RGBAFormat);soft.magFilter=soft.minFilter=T.LinearFilter;soft.needsUpdate=true;
+  const flecks=new T.Mesh(geo,new T.MeshBasicMaterial({map:soft,color:'#e4ffff',side:T.DoubleSide,transparent:true,opacity:.79,depthWrite:false}));
   flecks.frustumCulled=false;flecks.renderOrder=3;scene.add(flecks);
   function tick(time,open){
     if(optics) optics.tick(time);
@@ -361,13 +369,13 @@ function terraceWater(scene,upper,falls,front,channel,width,water,ford,discovery
       let x,y,z,w,h,d;
       if(mode===0){
         x=t*15.3-7.65;z=channel(x)+a*width(x)*.85;y=water+.018;
-        w=.046+.125*hash(i,11);d=.018;h=0;
+        w=.05+.13*hash(i,11);d=.05;h=0;
       }else if(mode===1){
         x=f.x+a*(f.w-.1);y=water+f.h*(1-t*t)+.014;z=front-.45+1.69*t+bow(f,t);
-        w=open && f===falls[1]?0:.012;h=-.045-.26*t;d=.05;
+        w=open && f===falls[1]?0:.02;h=-.06-.3*t;d=.05;
       }else{
         x=f.x+a*f.w;z=front+1.12+.55*t;y=water+.036+1.44*t*(1-t)*hash(i,34);
-        w=.024+.046*(1-t);h=.052;d=.036;
+        w=.05+.075*(1-t);h=.11;d=.05;
       }
       const k=i*6;
       buf.setXYZ(k,x-w,y,z);buf.setXYZ(k+1,x+w,y,z);buf.setXYZ(k+2,x+w,y+h,z+d);

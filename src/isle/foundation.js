@@ -36,7 +36,7 @@ function islandKeyFill(sun,hemi,day,f,nightAmt,outside,lanterns){
   hemi.intensity*=1-.19*day;
 
 }
-const islandWarm=new T.Color('#ffcd8b');
+const islandWarm=new T.Color('#ffcd8b'),rainAir=new T.Color('#6f8799');
 const islandBlue=new T.Color('#8aaff4');
 const islandSkyGLSL=`
   uniform vec3 uKeyDir,uHorizon,uZenith,uKeyTint,uCampFlame;

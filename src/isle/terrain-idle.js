@@ -10,7 +10,7 @@ function hmIdlePose(r,free,name,u){
   const arms=[]; // each arm swings up from the side, clear of Pip's big head
   if(name==='wave'){
     const swing=Math.sin(u*Math.PI*7)*on,s=free.s;
-    roll=-s*.07*on;twist=-s*.12*on;look=.1*s*on;nod-=.05*on;hip+=.008*Math.abs(swing);
+    roll=-s*.12*on;twist=-s*.2*on;look=.14*s*on;nod-=.05*on;hip+=.008*Math.abs(swing);
     face=u>.36&&u<.62?1:0;
     for(const l of limbs)if(l.arm)arms.push(l===free?[l,.2+2.02*on+.3*swing,.18-.22*on,-.21+.1*on,-.1-.1*on]:[l,.2,.2,-.2,-.06]);
   }else if(name==='stretch'){
@@ -20,12 +20,12 @@ function hmIdlePose(r,free,name,u){
     for(const l of limbs)if(l.arm)arms.push([l,.18+2.2*up,.18-.3*up,-.21-.15*up,-.1-.3*up]);
   }else if(name==='look'){
     const pan=Math.sin((u-.2)/.6*Math.PI*2)*on;
-    lean+=.13*on;look=.62*pan;twist=.2*pan;nod+=.03*on;hip-=.014*on;
+    lean+=.13*on;look=.78*pan;twist=.27*pan;roll=-.05*pan;nod+=.03*on;hip-=.014*on;
     face=u>.47&&u<.53?1:u>.6&&u<.8?3:2;
     for(const l of limbs)if(l.arm)arms.push(l===free?[l,.2+.5*on,.18-1.95*on,-.21-2.75*on,-.1-3.1*on]:[l,.24,.16+.2*on,-.2+.1*on,-.06]);
   }else{
     const beat=(u*2)%1,air=Math.sin(Math.PI*clamp((beat-.24)/.52,0,1)),squash=Math.max(0,Math.cos(Math.PI*2*beat));
-    lift=.15*air*(u<.98?1:0);hip=.624-.06*squash;lean=.04+.08*squash;nod=-.2+.16*squash;roll=.05*(u<.5?1:-1)*air;foot=-.3*air;face=air>.1?1:0;
+    lift=.24*air*(u<.98?1:0);hip=.624-.06*squash;lean=.04+.08*squash;nod=-.2+.16*squash;roll=.05*(u<.5?1:-1)*air;foot=-.3*air;face=air>.1?1:0;
     for(const l of limbs)if(l.arm)arms.push([l,.3+1.35*air,.18-.3*air,-.3-.2*air,-.2-.2*air]);
   }
   strideBody(r,hip,lean,twist,roll,.014,nod,look);

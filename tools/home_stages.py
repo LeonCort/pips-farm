@@ -443,7 +443,7 @@ def annex():
 def wing():
     """Four and five. Built to the right here, mirrored for the left."""
     module('wing')
-    X,inner,E,R,front,back=2.32,1.1,1.5,2.52,1.0,-1.24
+    X,inner,E,R,front,back=2.32,1.1,1.5,2.52,1.0,-1.29
     zc,half=(front+back)/2,(front-back)/2
     r=Roof(half,E,R,over=.22,sway=.07)
     at=lambda u,y,v:(v,y,zc+u)
@@ -561,10 +561,75 @@ def cellar():
         pts=[(.14*c-.032*s,.14*s+.032*c),(.14*c+.032*s,.14*s-.032*c),(l*c,l*s)]
         extrude([(u,y+v) for u,v in pts],z-.02,z+.02,'#ffc23f','satinEnamel')
 
+def hall():
+    """The mayor's workshop on the square, from the same kit as the cottage. A
+    deep porch roof carries the fair's banners, and the wall stands well back."""
+    module('hall')
+    W,E,R,z,back=2.28,1.96,3.08,1.14,-1.34
+    r=Roof(W,E,R,over=.3,sway=.06)
+    TEAL=['#4eab94','#58b89f','#48a18b','#5dc0a5']
+    LIP='#fff0c4';CREAM='#ffe4ab'
+    # Upright boards, each a little proud of the next. They stop above the door.
+    n=18
+    for i in range(n):
+        a,b=-W+.04+i*(2*W-.08)/n+.005,-W+.04+(i+1)*(2*W-.08)/n-.005
+        foot=1.9 if abs(a+b)/2<.8 else .12
+        proud=rnd.uniform(0,.022)
+        extrude([(a,foot),(b,foot),(b,r.y(b)-.05),(a,r.y(a)-.05)],z-.05,z+proud,TEAL[(i*3+i//4)%4],'boards',.012)
+    for s in (-1,1):
+        for i in range(8):
+            h=(E-.1)/8
+            box(s*W,.12+(i+.5)*h,(z+back)/2,.08,h-.014,z-back-.06,TEAL[(i*3+(s>0))%4],'boards',.012)
+        # A plinth of river stones, broken by the doorway.
+        for i in range(4):
+            w=(W-.8)/4
+            box(s*(.84+(i+.5)*w),.08,z+.03,w-.02,.2+rnd.uniform(0,.03),.17,rnd.choice(['#a99a92','#96867f','#b7a597','#c2b09c']),'stone',.04)
+        box(s*(W-.01),E/2+.03,z+.02,.19,E-.1,.19,CREAM,bevel=.03)
+        box(s*(W-.01),E/2+.03,back,.17,E-.1,.17,CREAM,bevel=0)
+        # The doorway is a portal of its own, a hand deeper than the wall.
+        box(s*.81,.97,1.33,.2,1.94,.36,LIP,bevel=.03)
+        box(s*.81,.1,1.36,.27,.2,.42,CREAM,bevel=.03);box(s*.81,1.8,1.36,.27,.09,.42,CREAM,bevel=.025)
+        # Curved knees hold the porch roof: from the corner posts and the portal.
+        for x in (s*(W-.03),):
+            k=lambda u,v,d,x=x:(x+d,v,u)
+            pts=[(z+.08,1.42),(z+.17,1.62),(z+.33,1.80),(z+.55,1.92)]
+            for p,q in zip(pts,pts[1:]):beam(p,q,.11,0,.12,CREAM,at=k)
+        lantern(s*1.24,1.36,z+.01)
+    gable(r,lambda u,y:(u,y,back-.03),.0,'boards',TEAL[2],True,4)
+    gable(r,lambda u,y:(u,y,back+.02),.0,'boards','#184b47',cols=4)
+    box(0,2.0,1.35,1.98,.2,.42,LIP,bevel=.035);box(0,2.13,1.37,2.1,.07,.5,CREAM,bevel=.02)
+    # The open truss: a tie beam, two struts and the medal of the island.
+    f=1.66
+    box(0,2.03,f,2*W+.34,.16,.15,CREAM,bevel=.03)
+    for s in (-1,1):
+        beam((s*1.42,2.1),(s*.62,2.62),.11,f,.1,CREAM)
+        for x in (.45,1.2,2.0):cylinder(s*x,2.03,f+.08,.028,.03,'#dba13c','brass',axis='z',n=8)
+    cylinder(0,2.52,f+.0,.335,.12,LIP,'satinEnamel',axis='z',n=24,bevel=.025)
+    cylinder(0,2.52,f+.07,.262,.05,'#e9a92f','satinEnamel',axis='z',n=24,bevel=.012)
+    cylinder(0,2.52,f+.1,.215,.03,'#ffcf59','satinEnamel',axis='z',n=24)
+    # A leaf in relief, like the one on every coin.
+    leaf_=[(0,-.15),(.07,-.075),(.1,.01),(.07,.09),(0,.165),(-.07,.09),(-.1,.01),(-.07,-.075)]
+    c,s_=math.cos(-.5),math.sin(-.5)
+    extrude([(u*c-v*s_,2.52+u*s_+v*c) for u,v in leaf_],f+.11,f+.135,'#c97a1c','satinEnamel',.008)
+    beam((-.15*-s_*-1,2.52-.15*c),(.13*-s_,2.52+.13*c),.016,f+.139,.014,'#ffdf86','brass')
+    r.tiles(back-.16,f+.07,CORE,7,.36)
+    r.verge(f+.05,CORE,.13,LIP,high=.17);r.verge(back-.12,CORE,.1,CREAM)
+    # A bell on the ridge calls everyone to the market.
+    x,b=0,.35
+    box(x,R+.12,b,.46,.14,.46,CREAM,bevel=.02)
+    for s in (-1,1):
+        for t in (-1,1):box(x+s*.16,R+.34,b+t*.16,.055,.36,.055,LIP,bevel=0)
+    cylinder(x,R+.35,b,.13,.17,'#e9a92f','brass',.06,n=12);cylinder(x,R+.262,b,.15,.025,'#ffcf59','brass',n=12);ball(x,R+.24,b,.035,.035,.035,'#8a5a22','brass',6,4)
+    e=.31;y=R+.51;top=(x,y+.27,b)
+    solid([(x-e,y,b-e),(x+e,y,b-e),(x+e,y,b+e),(x-e,y,b+e),top],[[0,1,2,3],[0,1,4],[1,2,4],[2,3,4],[3,0,4]],'roof1','shingle',.018)
+    ball(x,y+.3,b,.045,.05,.045,'#ffcf59','brass',8,5)
+
 cabin()
 timber('house',1.32,1.62,2.96,False)
 timber('tall',1.32,1.93,3.28,True)
 annex();wing();bed();cellar();leaf()
+rnd=random.Random(11)
+hall()
 
 # ---- hidden faces, occlusion and export ----
 def mirror(tris):return [[(-x,y,z) for x,y,z in t[::-1]] for t in tris]
@@ -580,7 +645,7 @@ def dirs(n):
     return out
 RAYS=dirs(36)
 ground=[[(-9,0,9),(9,0,9),(9,0,-9)],[(-9,0,9),(9,0,-9),(-9,0,-9)]]
-beside={'cabin':[],'house':[],'tall':[],'rear':['house'],'wing':['house'],'bed':['cabin','house'],'hatch':['wing','tall'],'leaf':[]}
+beside={'cabin':[],'house':[],'tall':[],'rear':['house'],'wing':['house'],'bed':['cabin','house'],'hatch':['wing','tall'],'leaf':[],'hall':[]}
 stats={}
 packed={}
 for name,m in modules.items():

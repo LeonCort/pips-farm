@@ -299,6 +299,19 @@ function hmLeafGlow(){
   g.setAttribute('position',new T.Float32BufferAttribute(hmStageModels.leaf[1].map(v=>v*.001),3));
   return g;
 }
+// One module from tools/home_stages.py, painted and shaded.
+function hmStagePiece(add,name,mirror,paints){
+  const shade=new T.Color('#5d3a4e');
+  for(const [ink,coat,points,corners,light] of hmStageModels[name][0]){
+    const base=paints[ink]||ink,dim=hmBytes(light,Uint8Array);
+    // Baked occlusion pulls a face towards plum, never towards grey.
+    add(hmStageShape(hmBytes(points,Int16Array),hmBytes(corners,Uint16Array),mirror),(x,y,z,i)=>{
+      const c=tone(base,x*31.1+y*53.3+z*77.7,.45),k=1-.54*(1-dim[i]/255);
+      const r=c.r,g=c.g,b=c.b;
+      return c.setRGB(r*(shade.r+(1-shade.r)*k),g*(shade.g+(1-shade.g)*k),b*(shade.b+(1-shade.b)*k));
+    },coat);
+  }
+}
 function hmCottageModel(plan,craft,house){
   if(hmBefore)return hmCottageClassic(plan,craft,house);
   const {level}=house,turned=house.side===1,paint=k=>hmStyleOptions(house,k)[house[k]||0];
@@ -309,17 +322,9 @@ function hmCottageModel(plan,craft,house){
     door,door2:mix(door,'#5a2320',.26),ridge:mix(roof,dusk,.36),
     roof0:mix(roof,'#ffe3bd',.13),roof1:roof,roof2:mix(roof,dusk,.13),roof3:mix(roof,dusk,.25)};
   const build=pieces=>craft((add,oval)=>{
-    const {bunch}=houseKit(add,oval),shade=new T.Color('#5d3a4e');
+    const {bunch}=houseKit(add,oval);
     for(const [name,mirror] of pieces){
-      for(const [ink,coat,points,corners,light] of hmStageModels[name][0]){
-        const base=paints[ink]||ink,dim=hmBytes(light,Uint8Array);
-        // Baked occlusion pulls a face towards plum, never towards grey.
-        add(hmStageShape(hmBytes(points,Int16Array),hmBytes(corners,Uint16Array),mirror),(x,y,z,i)=>{
-          const c=tone(base,x*31.1+y*53.3+z*77.7,.45),k=1-.54*(1-dim[i]/255);
-          const r=c.r,g=c.g,b=c.b;
-          return c.setRGB(r*(shade.r+(1-shade.r)*k),g*(shade.g+(1-shade.g)*k),b*(shade.b+(1-shade.b)*k));
-        },coat);
-      }
+      hmStagePiece(add,name,mirror,paints);
       const s=mirror?-1:1;
       if(name==='wing')bunch(s*1.79,.72,1.2,5,.074);
       if(name==='tall')bunch(0,2.14,1.69,5,.08);

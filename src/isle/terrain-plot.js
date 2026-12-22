@@ -43,6 +43,23 @@ function hmPlotBlocks({x,z},level,turned=false){
   return [[-.5,-.05,.9],[.5,-.05,.9],[-.5,.75,.9],[.5,.75,.9],...(level>2?[[-.5,-.65,.9],[.5,-.65,.9]]:[]),...sides,...(level>6?[[(turned?-1:1)*1.7,1.05,.64]]:[])]
     .map(([dx,dz,r])=>[x+dx,z+dz,r]);
 }
+// One ball of a clipped hedge: small pointed leaves, folded along the middle,
+// so it belongs with the tree crowns.
+function hmClipped(r,seed){
+  const v=[],n=gfxLow?22:46,at=new T.Vector3(),down=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(0,1,0);
+  for(let i=0;i<n;i++){
+    const h=1-1.55*(i+.5)/n,a=i*2.39996+seed,d=Math.sqrt(1-h*h);
+    at.set(Math.cos(a)*d,h,Math.sin(a)*d);side.crossVectors(up,at).normalize();down.crossVectors(at,side).normalize().negate();
+    if(h>.86)down.set(Math.cos(a),0,Math.sin(a)); // the top leaves fan outwards
+    const l=r*(.62+.2*hash(i,seed)),w=l*.36,p=(f,s,o)=>{
+      const q=at.clone().multiplyScalar(r*(.9+o)).addScaledVector(down,f*l).addScaledVector(side,s*w);
+      return [q.x,q.y*.9,q.z*.92];
+    };
+    const base=p(-.45,0,.02),left=p(.02,-1,.04),right=p(.02,1,.04),mid=p(.05,0,.13),tip=p(.62,0,.16);
+    v.push(...base,...left,...mid,...left,...tip,...mid,...tip,...right,...mid,...right,...base,...mid);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();return g;
+}
 // Stepping stones to the door and a clipped hedge in both front corners. All
 // flat or evergreen, so nothing here looks like a find to pick up.
 function hmEntrance(add,oval,plot,open){
@@ -51,7 +68,10 @@ function hmEntrance(add,oval,plot,open){
   for(const s of [-1,1]){
     for(const [x,z,r] of [[.24,2.5,.2],[.56,2.55,.17],[.84,2.57,.135],[.2,2.2,.15]]){
       const u=s*(plot.w-x);
-      if(open(plot.x+u,plot.z+z))oval(u,r*.72,z,r,r*.9,r*.92,x<.3?'#4d8442':'#639a4b','leaf',x*9);
+      if(open(plot.x+u,plot.z+z)){
+        oval(u,r*.72,z,r*.9,r*.82,r*.84,'#2f5f33','leaf',x*9);
+        add(hmClipped(r,x*9+s).translate(u,r*.72,z),(a,b,c,i)=>new T.Color(x<.3?'#4d8442':'#639a4b').multiplyScalar(.8+.4*clamp(b/(r*1.7),0,1)+.14*hash(i>>2,31)),'leaf');
+      }
     }
   }
 }

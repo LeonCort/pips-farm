@@ -399,12 +399,12 @@ function terrainOcean(mesh,meadow){
     if(tide) sh.fragmentShader=islandPatch(sh.fragmentShader,'/* ripples:',`
       float shelfEnd=${tide.shallows.toFixed(2)}, surfEnd=${tide.breakers.toFixed(2)};
       float shelfRim=shelfEnd+.10*w1+.07*w2;
-      float oceanBand=smoothstep(shelfRim-.26,shelfRim+.26,d);
+      float oceanBand=smoothstep(shelfRim-.55-.2*w2,shelfRim+.75+.3*w1,d);
       float whitewater=surfEnd+.17*w1+.11*w2;
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035,.49,.59),oceanBand*(1.-smoothstep(surfEnd-.7,surfEnd,d))*.68);
       // A thin bright lip where the shelf drops, seen through the water.
       diffuseColor.rgb+=vec3(.03,.10,.09)*(1.-smoothstep(.0,.30,abs(d-shelfRim)));
-      diffuseColor.rgb*=1.-.33*smoothstep(whitewater-.1,whitewater+.5,d);
+      diffuseColor.rgb*=1.-.27*smoothstep(whitewater-.2,whitewater+1.1,d);
       // The breaker: a crisp front towards the beach and torn lace behind it.
       // The front never breaks, since it also marks how far out Pip can wade.
       float surf=d-whitewater,tear=sin(p.x*4.6+1.3*sin(p.y*3.1+uSeaT*.5))*sin(p.y*5.2-1.2*sin(p.x*3.7-uSeaT*.4));
@@ -413,7 +413,7 @@ function terrainOcean(mesh,meadow){
       float lacework=smoothstep(-.20,-.12,surf)*(1.-smoothstep(.15,.75,surf+.12*w1))*(1.-smoothstep(${(SEA.far-.5).toFixed(2)},${(SEA.far-.1).toFixed(2)},d));
       lacework*=.82+.18*w1;
       lacework*=1.-smoothstep(.06,.24+2.*soften,abs(tear)-.42*(1.-smoothstep(.0,.6,surf)));
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.98,.97),clamp(front*.94+lacework*.62,0.,.95));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.90,.98,.97),clamp(front*.94+lacework*.5,0.,.95));
       /* ripples:`);
     sh.fragmentShader=islandPatch(sh.fragmentShader,'* uSeaFoam *','* uSeaFoam * sht.g *');
   };
@@ -518,6 +518,7 @@ function terrainScene(meadow) {
     });
   }
   ground.receiveShadow=true; ground.castShadow=!gfxLow; scene.add(ground);
+  if(meadow.rim?.pebbles)scene.add(meadow.pebbles=terrainPebbles(meadow.rim.pebbles));
   const paramsForTerrain=new URLSearchParams(location.search);
   if(mobileIsland && !gfxLow && paramsForTerrain.get('terrainDraw')!=='previous' && paramsForTerrain.get('tiles')!=='off'){
     // r128 shadow draws bypass object callbacks. Leave the sun range in
@@ -875,7 +876,7 @@ function terrainClimate(meadow,layer,col,grass,crowns,targets,rocks){
       for(let i=0;i<layer.length;i++)if(layer[i]===3||layer[i]===1&&study?.ridge&&f.values[i]>.6)
         col.setXYZ(i,col.getX(i)*.25+cold.r*.75,col.getY(i)*.25+cold.g*.75,col.getZ(i)*.25+cold.b*.75);
     }
-    col.needsUpdate=true;meadow.rim?.();
+    col.needsUpdate=true;meadow.rim?.();if(meadow.pebbles)meadow.pebbles.visible=!winter;
     if(grass.geometry.isInstancedBufferGeometry) GR.tex.needsUpdate=true;
     grass.visible=!winter;
     meadow.world?.yard?.study?.plantSeason?.(s);
@@ -951,6 +952,10 @@ function terrainAtmosphere(scene,light,fill,direction,initial,climate,sea,film,c
           const clear=day*(1-veil);
           scene.fog.near+=Math.min(5*clear,Math.max(0,scene.fog.far-scene.fog.near-9));
           scene.fog.far+=8*clear+5*rainAmt*(1-fogAmt);
+          // Keep the next home readable. In rain the air is as dark as the clouds
+          // behind it, so houses never glow in front of them.
+          const open=(1-fogAmt)*Math.max(day,.7*night);scene.fog.near+=3.5*open;scene.fog.far+=9*open;
+          scene.fog.color.lerp(rainAir,.88*rainAmt*(1-night));
           light.intensity*=1-.14*clear;
           fill.intensity*=1+.29*clear+.12*rainAmt*(1-night);
           fill.groundColor.lerp(islandWarm,.16*clear);

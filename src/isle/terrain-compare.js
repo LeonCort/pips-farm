@@ -295,8 +295,18 @@ function terrainRim(geo,original,field){
   }
   const turf=new T.BufferAttribute(new Uint8Array(count*4),4,true),earth=new T.BufferAttribute(new Uint8Array(count*4),4,true);
   geo.setAttribute('rimTurf',turf);geo.setAttribute('rimEarth',earth);
+  // Small half-sunk pebbles gather where a path meets the grass. They are far
+  // smaller and flatter than anything Pip can pick up.
+  const pebbles=[];
+  for(let j=2;j<m-2;j++)for(let i=2;i<n-2;i++){
+    const k=j*n+i;
+    if(share[k]>.5||share[k]<.08||wear[k]<.2||hash(i,j+811)>.34)continue;
+    const p=geo.attributes.position,rise=Math.max(Math.abs(p.getY(k+1)-p.getY(k-1)),Math.abs(p.getY(k+n)-p.getY(k-n)));
+    if(rise<.12)pebbles.push([p.getX(k),p.getY(k),p.getZ(k),i*31+j]);
+  }
   // Called again whenever a season repaints the ground.
-  return function paint(){
+  paint.pebbles=pebbles;return paint;
+  function paint(){
     const c=geo.attributes.color.array,g=turf.array,e=earth.array,byte=v=>Math.max(0,Math.min(255,Math.round(v*255)));
     for(let k=0;k<count;k++){
       const mud=share[k]<.5?worn(k):0;
@@ -318,6 +328,26 @@ function terrainRim(geo,original,field){
     }
     turf.needsUpdate=earth.needsUpdate=true;
   };
+}
+// One draw for every pebble on the island.
+function terrainPebbles(spots){
+  const g=new T.IcosahedronGeometry(1,0),p=g.attributes.position,v=new T.Vector3();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(.9+.16*Math.sin(v.x*2.7+v.z*3.1));p.setXYZ(i,v.x,v.y*.62,v.z*.84);}
+  g.computeVertexNormals();
+  // Rounded by the water: light it as a smooth stone, not as facets.
+  const o=g.attributes.normal;
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.y*=1.9;v.normalize();o.setXYZ(i,v.x,v.y,v.z);}
+  g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(p.count*3).fill(1),3));
+  const list=gfxLow?spots.filter((_,i)=>i%2):spots,mesh=new T.InstancedMesh(g,islandScatterFinish('stone'),Math.max(1,list.length*2));
+  const pose=new T.Object3D(),tone=new T.Color(),tones=['#cdbb9f','#b3a593','#dccdb0','#a3978d'];let n=0;
+  for(const [x,y,z,s] of list)for(let k=0;k<1+(hash(s,3)>.55);k++){
+    const r=.035+.05*hash(s,k+17)**2+(k?0:.012);
+    pose.position.set(x+.24*(hash(s,k+5)-.5),y+r*.12,z+.24*(hash(s,k+9)-.5));
+    pose.rotation.set(0,hash(s,k)*6.28,0);pose.scale.setScalar(r);pose.updateMatrix();
+    mesh.setMatrixAt(n,pose.matrix);mesh.setColorAt(n++,tone.set(tones[Math.floor(hash(s,k+41)*4)]));
+  }
+  mesh.count=n;mesh.name='Path pebbles';mesh.receiveShadow=true;mesh.frustumCulled=false;
+  return mesh;
 }
 function terrainHillsideMaterials(geo,layer,names,meadow){
   const rim=!!meadow&&turfRim&&islandCinema&&islandCoats;

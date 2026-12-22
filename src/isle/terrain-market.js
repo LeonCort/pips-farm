@@ -1591,7 +1591,7 @@ function islandMarket({stepOut,wares,basketMode,earn,reserve,awards,craft,hud,ba
         if(free(pos.x,z))pos.z=z;
         pip.rotation.y=Math.atan2(dx,dz);moving=true;
         if(room.porch.rise)pos.y=.04+room.porch.rise*clamp((pos.z-room.d-.05)/.82,0,1);
-        if(pos.z>=room.d+room.porch.exit&&!visit.leaving&&!exit())return true;
+        if(pos.z>=room.d+room.porch.exit&&!visit.leaving&&(!exit()||!visit))return true;
         if(visit.owner==='pip'&&!visit.tour)for(const d of room.doors||[]){
           if(d.block?overlap(x,z,.23,.23,d.block)&&hmClimbs(d.block,dx,dz,target):hmAtDoor(d,pos.x,pos.z)){
             pass(d.id);return true;
@@ -1704,7 +1704,7 @@ function islandMarket({stepOut,wares,basketMode,earn,reserve,awards,craft,hud,ba
     return {phase:visit.phase,time:visit.time,u:Math.min(1,(before+visit.time)/total),
       x:home?home[0]:visit.x,z:home?home[1]:visit.z-2,dawned:!!visit.dawned,still:reduced};
   }
-  return {spot,house,player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
+  return {spot,get house(){return house;},player,canBuild,saleBasket,tour,enter,frame,key,leave,buy,craftTool,furniture,use,get hasBed(){return !!bedHere();},decorate,adjust,confirm,sleep,speak,converse,exportState,restoreState,
     get homeCamera(){return room?.camera;},get workshop(){return rooms.host;},get sleepView(){return sleepView();},
     get visit(){return visit;},get editing(){return edit;},get dialog(){return dialog;},get goods(){return [...goods];}};
 }
