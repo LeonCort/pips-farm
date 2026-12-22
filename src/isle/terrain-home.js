@@ -6,7 +6,7 @@ const hmKit=['mat','table','mug','mug2'];
 // piece is turned, one centred place when left out). use names what a tap does.
 // seats are where Pip sits, tall is how high a tap or the button should reach.
 // face turns the seat by quarters, for a stool that looks along the piece.
-// row fixes the height of a wall piece, swing turns it out from a side wall, and
+// closed means the only way in is from the front. row fixes the height of a wall piece, swing turns it out from a side wall, and
 // high is how far up a floor piece reaches, with what may stand on it, when that
 // is above Pip's head. low is how far down a ceiling piece hangs, if it is low.
 // lamp is the light of a lamp: which part of the model glows, in which colour,
@@ -35,6 +35,9 @@ const hmKinds={
   tape:{small:true,use:'tape'},
   tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
   table:{top:.58,feet:[.315,.315,.38,.38]},
+  cafe:{w:4,d:4,top:.66,slots:[[-.43,-.36],[.43,-.36],[-.43,.36],[.43,.36]]},
+  island:{w:4,d:4,top:.86,slots:[[-.5,-.45],[.5,-.45],[-.5,.45],[.5,.45]]},
+  shower:{w:3,d:3,use:'wash',seats:[[0,.04]],closed:true,tall:1.2,high:2},
   mug:{small:true},
   light:{instead:'lantern',shine:{day:1.43,dim:1.43,reach:5.25,y:1.43,tone:0xffce81,pool:2.9}},
   ember:{w:3,d:3,use:'lamp',tall:.8,lamp:{part:'ore',glow:0xff5a1c,halo:[.72,1.75,0],fire:[0,.47,0,.82]},shine:{day:.95,dim:1.4,reach:5,y:.95,tone:0xffa552,pool:3.9}},
@@ -160,6 +163,7 @@ function hmBeside(o,x,z,seat){
   const p=hmTurned({x:0,z:0,turn:(4-o.turn)%4},x-o.x,z-o.z),k=hmKinds[hmKind(o.key)];
   const end=o.turn%2?o.a:o.b,side=Math.abs(p.z)<end;
   if(k.bed)return side?0:p.z>0?1.4:4;
+  if(k.closed)return !side&&p.z>0?Math.abs(p.x):undefined;
   // Up on the piano stool from its own end, or from beside it. Never across.
   if(k.face)return side?p.x<0?Math.abs(p.z)*.5:undefined:p.x<-.2?.5+Math.abs(p.x-k.seats[seat][0]):undefined;
   return Math.abs(p.x-k.seats[seat][0])*1.5+(side?1.5:p.z>0?0:4);

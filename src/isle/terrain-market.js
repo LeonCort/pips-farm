@@ -944,7 +944,8 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       add('no',icon('no'),'Avbryt',()=>confirm(true),'','Avbryt');
     }else if(visit.seat){
       if(visit.seat.cot&&rested()&&!visit.woke)add('sleep',icon('rest'),'Sov till nästa morgon',sleep,'','Sov');
-      add('stand',icon('up'),'Res dig',()=>stand(),'','Res dig');
+      const say=visit.seat.wash?'Kliv ut':'Res dig';
+      add('stand',icon('up'),say,()=>stand(),'',say);
     }else if(owner==='host'){
       add('talk',icon('talk'),'Prata med borgmästaren',speak,'','Prata');add('craft',icon('bench'),'Tillverka verktyg',()=>store('craft'),'','Bygg');
       add('shop',icon(seaside?'kiosk':'stall'),'Öboden',()=>store('shop'),'','Öboden');add('finds',icon('lens'),'Fynd på ön',finds,'','Fynd');
@@ -963,7 +964,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     // The day's own instruction is guidance(), shared with the outdoor lead.
     const day=guidance?.()||job?.tip||'';
     const made=needs&&Object.entries(recipes[job.tool]).every(([k,n])=>bag[k]>=n);
-    const tip=visit.seat?(visit.seat.cot?rested()&&!visit.woke?'Tryck på Sov och sov gott!':'Skönt att vila! Tryck för att gå upp.':visit.seat.play?'Tryck på tangenterna och spela!':'Tryck för att resa dig.'):visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
+    const tip=visit.seat?(visit.seat.cot?rested()&&!visit.woke?'Tryck på Sov och sov gott!':'Skönt att vila! Tryck för att gå upp.':visit.seat.wash?'Plask, plask! Skönt med en dusch.':visit.seat.play?'Tryck på tangenterna och spela!':'Tryck för att resa dig.'):visit.tour?'Titta runt! Tryck på en vän för att hälsa på.':
       edit?(valid(edit)?'Flytta '+(hmFirst[edit.key]||hmCatalog[hmKind(edit.key)]).object+' dit du vill. Tryck sedan på Klar!':'Här får den inte plats. Flytta lite till!'):
       owner==='pip'&&wing&&!bedHere()?'Möblera eller gå tillbaka till stora rummet.':owner==='pip'?(!bedHere()?'Ställ ut din säng. Sedan kan du sova här.':
         visit.woke?('Dag '+wallet.day+'. Gå ut när du vill. '+day.replace(/^God morgon[^.!]*[.!]\s*/,'')).trim():
@@ -1072,7 +1073,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const way=hmTurned({x:0,z:0,turn:(4-o.turn)%4},pos.x-o.x,pos.z-o.z);
     const leap=kind.face||way.z>kind.seats?.[index][1]+.2||kind.tall<.7?.2:way.z<-.2?.78:.5;
     visit.seat={key:o.key,index,from:pos.clone(),yaw:pip.rotation.y,time:0,up:false,then:null,
-      ...(rest?{cot:berth(o,pos)}:{spot,leap,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
+      ...(rest?{cot:berth(o,pos)}:{spot,leap,wash:kind.use==='wash',stay:0,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
     if(rest)visit.seat.cot.yaw=pip.rotation.y;
     keys.clear();target=press=pointer=null;last='';brookSound('fabric');
   }
@@ -1093,7 +1094,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
   function stand(now=false){
     const s=visit?.seat;
     if(!s)return;
-    if(s.play)player.stop(s.key);
+    if(s.play||s.wash)player.stop(s.key);
     if(!now){
       // Still turning on the floor beside the bed: just stop there.
       if(!s.up&&s.cot&&s.time<.42)s.hold=pip.rotation.y;
@@ -1117,6 +1118,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(reduced)s.time=s.up?0:s.cot?settleTime:sitTime;
     if(s.up&&s.time<=0){stand(true);return;}
     if(s.cot){lieDown(s.cot,s.from,s.time,s.up);if(s.hold!==undefined)pip.rotation.y=s.hold;return;}
+    if(s.wash&&!s.up&&s.time>=sitTime){
+      // The water runs for one tune. Then Pip steps out again.
+      if(!s.stay)player.song(furniture.get(s.key));
+      if((s.stay+=dt)>hmWashTune.length+.2){stand();return;}
+    }
     const k=smooth(.24,sitTime-.04,s.time),turn=s.turn-s.yaw;
     pos.set(s.from.x+(s.spot.x-s.from.x)*k,s.from.y+s.leap*Math.sin(Math.PI*smooth(.2,sitTime,s.time)),s.from.z+(s.spot.z-s.from.z)*k);
     if(!s.up)pip.rotation.y=s.yaw+Math.atan2(Math.sin(turn),Math.cos(turn))*smooth(0,.27,s.time);
@@ -1202,7 +1208,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const step=playable(kind)?player.now?.key===best.key?player.now.step:-1:'',mark=best.key+kind+!!best.off+step;
     if(mark!==beside.mark){
       beside.mark=mark;
-      const verb=kind==='sit'?'Sitt':kind==='rest'?'Vila':kind==='piano'?'Spela':kind==='lamp'?best.off?'Tänd':'Släck':
+      const verb=kind==='sit'?'Sitt':kind==='wash'?'Duscha':kind==='rest'?'Vila':kind==='piano'?'Spela':kind==='lamp'?best.off?'Tänd':'Släck':
         step===hmHow(best,'tunes')?.length-1?'Stäng av':step<0?kind==='tape'?'Spela':'Sätt på':kind==='beat'?'Snabbare':'Nästa';
       useButton.innerHTML=icon(kind==='lamp'?best.off?'sun':'moon':hmKind(best.key))+word(verb);
       useButton.setAttribute('aria-label',verb+', '+names(best.key));
@@ -1588,6 +1594,10 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
         morningBedPose(r,seat.time,seat.up,seat.cot.near);
         // Awake and content. Sleeping has its own button.
         if(seat.time>1.8&&!seat.up)r.expression(morningBlink(clock+1.63)<.48?1:0);
+      }else if(seat?.wash){
+        // Up with both arms, and rub the hair in small circles.
+        const k=smooth(0,.35,seat.stay)*(seat.up?smooth(.1,sitTime,seat.time):1);
+        if(k)for(const l of limbs)if(l.arm)hmLather(l,k,reduced?0:seat.stay);
       }else if(seat){
         const k=sitFold(seat.time),dip=Math.sin(Math.PI*smooth(.06,.32,seat.time))-.4*Math.sin(Math.PI*smooth(.5,sitTime,seat.time));
         strideBody(r,.624+.166*k-.045*dip,.095*k+.13*Math.max(0,dip),0,0,0,-.045*k,0);

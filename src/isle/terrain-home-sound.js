@@ -157,7 +157,8 @@ const hmUses={
   piano:{song:hmPianoTune,hands:true,sings:true,notes:[.2,.35,1.2,.42]},
   beat:{tunes:hmTicks},
   tape:{tunes:hmTapes,sings:true},
-  tv:{tunes:hmShows,paint:hmClips.paint}
+  tv:{tunes:hmShows,paint:hmClips.paint},
+  wash:{song:hmWashTune,sings:true,notes:[0,.2,1.75,.4]}
 };
 // What only one piece has: its own moving parts, tunes or picture. Any field of
 // hmUses can be given here too, and then goes before it.
@@ -205,8 +206,66 @@ const hmActs={
     }
   }
 };
+// A shower: glass above the tiles, and water that only runs while it is used.
+// The rain is one mesh. It slides down by one gap and starts over, so nothing
+// is made or thrown away.
+const hmRain={gap:.24,rows:5};
+hmActs.shower={
+  build(craft,mesh){
+    const clear=o=>islandTint('glass',{color:0xc9f0ec,transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide,...o});
+    const pane=(w,h,x,y,z,turn)=>new T.PlaneGeometry(w,h).rotateY(turn).translate(x,y,z);
+    const glass=new T.Mesh(hmJoin([pane(1.36,1.2,0,1.16,-.7,0),pane(1.36,1.2,-.7,1.16,0,Math.PI/2),pane(1.36,1.2,.7,1.16,0,Math.PI/2)]),clear());
+    const drops=[];
+    for(let i=0;i<30;i++){
+      const a=i*2.4,r=.066*Math.sqrt(i+.5),shift=hmRain.gap*(i*.618%1);
+      for(let j=0;j<hmRain.rows;j++)drops.push(new T.SphereGeometry(.0135,5,3).scale(1,5.4,1).translate(r*Math.sin(a),1.53-shift-j*hmRain.gap,r*Math.cos(a)));
+    }
+    const water=new T.Mesh(hmJoin(drops),new T.MeshBasicMaterial({color:0xbfeefb,transparent:true,opacity:.9}));
+    const splash=[];
+    for(let i=0;i<18;i++){const a=i*2.4,r=.14+.024*i;splash.push(new T.SphereGeometry(.028+.011*(i%3),6,4).translate(r*Math.sin(a),.03,r*Math.cos(a)));}
+    const foam=new T.Mesh(hmJoin(splash),new T.MeshBasicMaterial({color:0xf2fdff,transparent:true,opacity:.9}));
+    // Two slanting gleams on every pane, or the glass could not be seen.
+    const gleams=[];
+    for(const [turn,x,z] of [[0,0,-.69],[Math.PI/2,-.69,0],[Math.PI/2,.69,0]])for(const [u,w] of [[-.28,.13],[-.09,.05]]){
+      const s=new T.Shape();s.moveTo(u,.6);s.lineTo(u+w,.6);s.lineTo(u+w-.34,-.5);s.lineTo(u-.34,-.5);s.lineTo(u,.6);
+      gleams.push(new T.ShapeGeometry(s).rotateY(turn).translate(x,1.14,z));
+    }
+    const gleam=new T.Mesh(hmJoin(gleams),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.2,depthWrite:false,side:T.DoubleSide}));
+    mesh.add(gleam);
+    glass.name='glass';water.name='water';foam.name='foam';foam.position.y=.06;mesh.add(glass,water,foam);
+    for(let i=0;i<3;i++){
+      const steam=new T.Sprite(new T.SpriteMaterial({map:campTextiles().spot,color:0xf4fbff,opacity:.4,transparent:true,depthWrite:false}));
+      steam.name='steam';mesh.add(steam);
+    }
+    this.pose(mesh);
+  },
+  pose(mesh,score,t){
+    const on=t!==undefined,at=on&&!reduced?t:.8;
+    let i=0;
+    for(const m of mesh.children){
+      if(m.name==='water'){m.visible=on;m.position.y=-(at*2.6%hmRain.gap);}
+      else if(m.name==='foam'){m.visible=on;m.scale.y=1+.7*Math.abs(Math.sin(at*13));}
+      else if(m.name==='steam'){
+        const u=(at*.42+i/3)%1;
+        m.visible=on;m.position.set(.34*Math.sin(i*2.1+at*.5),.45+1.45*u,.3*Math.cos(i*2.4));
+        m.scale.setScalar(.7+.7*u);m.material.opacity=.6*Math.sin(Math.PI*u)*Math.min(1,at*1.2);i++;
+      }
+    }
+  }
+};
 const hmNotesUp=[0,0,.8,.26];
 const hmHow=(o,what)=>hmActs[o.kind]?.[what]??hmUses[hmKinds[o.kind].use]?.[what];
+// One geometry out of many small ones that share a material.
+function hmJoin(list){
+  const flat=list.map(g=>g.index?g.toNonIndexed():g),out=new T.BufferGeometry();
+  for(const [name,size] of [['position',3],['normal',3],['uv',2]]){
+    const all=new Float32Array(flat.reduce((n,g)=>n+g.attributes[name].array.length,0));
+    let at=0;
+    for(const g of flat){all.set(g.attributes[name].array,at);at+=g.attributes[name].array.length;}
+    out.setAttribute(name,new T.BufferAttribute(all,size));
+  }
+  return out;
+}
 function hmSwing(o){
   const swing=o.mesh.getObjectByName('swing'),mount=o.mesh.getObjectByName('mount');
   if(!swing)return;
@@ -377,4 +436,12 @@ function hmPlayingHands(player){
     at.multiplyScalar(Math.min(1,.352/reach)).add(l.g.position);
     morningHands.reach(l,at);
   }};
+}
+// Both mittens up beside the hair, rubbing in small circles.
+function hmLather(l,k,t){
+  const at=hmLather.at??=new T.Vector3(),{x,y,z}=l.g.position,out=-l.s,a=t*8.5+l.s*.8;
+  at.set(x+out*(.02+.13*k+.025*Math.cos(a)*k),y-.36+(.62+.04*Math.sin(a))*k,z+.05+.13*k);
+  const reach=at.sub(l.g.position).length();
+  at.multiplyScalar(Math.min(1,.352/reach)).add(l.g.position);
+  morningHands.reach(l,at);
 }

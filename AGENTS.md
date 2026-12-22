@@ -100,6 +100,7 @@ node tests/home-sound.js                   # First Morning piano, metronome, tap
 node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-warmth.js                  # First Morning fires and lamps: one room light, none on Low, switches, the mantel, saves (ultra, low)
+node tests/home-wash.js                    # First Morning shower and big tables: in from the front, one tune, out again, dry and silent after, four things on a table (tablet, phone, Low)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
@@ -249,6 +250,7 @@ outdoors, and a wall with a room behind it has no window. Floors under furniture
    Full and Ultra, and take frames from all four sides, in a furnished room on tablet and phone, and on Low.
    Several pieces can share one PR and one review.
 2. **Known behaviour with its own motion, tune or picture.** Lane 1 plus an entry in `hmActs`. That includes every
+   `use:'wash'` (it needs moving water, and `closed` when it has walls), every
    `use:'tv'` (it needs a `picture` part), `swing` (a `swing` part), and `use:'piano'` with `face`, where the keys must
    lie where Pip's hands reach: .3 in front of the hips and .77 above the floor. Everything in lane 1, plus a test for
    that piece that shows it start, stop and stay still when idle. For sound, also run `tests/home-sound.js`.

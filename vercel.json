@@ -7,7 +7,8 @@
       "codex/home-plot": false,
       "codex/home-rest": false,
       "codex/home-sound": false,
-      "codex/home-warmth": false
+      "codex/home-warmth": false,
+      "codex/home-kitchen": false
     }
   }
 }
