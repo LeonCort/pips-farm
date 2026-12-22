@@ -94,13 +94,20 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await key('Enter');await key('q');
     assert.equal(await page.locator('.tentStore section button:disabled').count(),2);
     await key('Enter');await tap('.sill [aria-label="Gå ut"]');
+    // Exit now goes through a closing iris and an outdoor step. Wait for
+    // both before staging the next visit, so the prior exit cannot close it.
+    const outside=()=>page.waitForFunction(()=>{
+      const m=__farmTest.terrain.yard.morning;
+      return !m.market.visit&&!m.busy&&!document.querySelector('.hmIris:not([hidden])');
+    },null,{timeout:60000});
+    await outside();
     for(const owner of ['west','east']){
       await page.evaluate(owner=>__farmTest.terrain.yard.morning.market.enter({owner,pos:[0,0]}),owner);
       await page.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.entry);
       await page.touchscreen.tap(512,288);await closed();
       await tap('.pins [aria-label^="Prata"]');
       await page.locator('.tentTalk .story').waitFor();
-      await key('Escape');await tap('.pins [aria-label="Gå ut"]');
+      await key('Escape');await tap('.pins [aria-label="Gå ut"]');await outside();
     }
     // Give the tent using the normal dialogue completion path.
     await tap('.speech.greet');

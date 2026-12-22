@@ -108,8 +108,10 @@ const C = {
     },
     setItem(k, v) {
       this[k] = v;
-      if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
+      if(k==='pips-first-morning-v2'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        // The last journal before each tent, for tests/home-plot.js.
+        if(s.homes.length<3)fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.homes'+s.homes.length,v);
         if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
@@ -751,6 +753,8 @@ if(plan.days){
    lab.home();
  }else assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
+ // No browser frames here, so the circle between scenes shuts at once. The walk through the door is played.
+ hmIris.close=(point,then)=>{then();return true;};hmIris.open=()=>true;
  // Measure a standing Pip at the same point in the entrance animation.
  const pipHeight=()=>{
    const camera=pip.parent.userData.testCamera;
@@ -801,7 +805,7 @@ if(plan.days){
    }
    assert(++turns<200,'loop '+stage.id+' '+stage.kind+' day '+wallet.day);
    const office=()=>{
-     viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
+     viewAt(...plan.host);tap();wait(45);assert.equal(y.visit?.owner,'host');
      assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
      assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
@@ -811,13 +815,18 @@ if(plan.days){
      const start=pip.position.z;
      y.roomKey('s',true);wait(9);
      assert(y.visit&&pip.position.z>start+1.3,'walk onto the porch before exiting');
-     wait(10);y.roomKey('s',false);assert(!y.visit);
+     wait(10);y.roomKey('s',false);assert(!y.visit);wait(30);
    };
    const {tale,bag}=y.morning;
    if(y.morning.busy){wait(110);continue;}
    if(!visited&&stage.kind==='fire'){
+     // Let Rut reach the hearth, then stand on the far side. A branch beside
+     // the path, or wood for the fire, comes before a chat.
+     const seat=plan.help.west;
+     for(let i=0;i<60&&Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])>.6;i++)wait(10);
+     assert(Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])<.61,'Rut walks to the hearth');
      const [x,z]=plan.west;
-     viewAt(x,z+1);p.x=plan.west[0];p.z=plan.west[1]+1;lab.goal.copy(p);tap();wait(5);
+     viewAt(x-1.2,z);p.x=plan.west[0]-1.2;p.z=plan.west[1];lab.goal.copy(p);tap();wait(5);
      assert(y.morning.talking,'talk to a friend without an assignment');
      for(let i=0;i<8&&y.morning.talking;i++)tap();
      assert.equal(y.morning.stage,stage,'a hint must not advance the story');
@@ -866,7 +875,7 @@ if(plan.days){
      wait(43);
    }else if(stage.id==='pitch'){
      const [x,z]=plan.sites[plan.homes.length];
-     y.shortcut('t');viewAt(x,z+2.36);
+     y.shortcut('t');viewAt(x,z+3.3);
      assert(y.morning.candidate.valid,'bad site '+x);
      tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
    }else if(stage.id==='rest'){
@@ -892,7 +901,7 @@ if(plan.days){
        }
        assert(market.furniture.has('plant'));
      }
-     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
+     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(45);assert(y.visit);
      if(wallet.day===1){
        assert.equal(wallet.coins,12);market.sleep();assert.equal(y.visit.phase,'inside');
        homeHeight=pipHeight();assert(homeHeight>.25&&homeHeight<.35);
@@ -900,9 +909,22 @@ if(plan.days){
        assert.equal(market.furniture.get('bed').turn,0);
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
+       const simpleRoom=market.exportState();
+       for(const id of ['mat','table','mug','mug2']){
+         market.decorate(id);market.confirm();assert(market.furniture.has(id),id);
+       }
+       assert.equal(market.furniture.get('mug').on,'table');
+       const fixed=JSON.stringify(market.exportState());
+       market.decorate('table');market.adjust(.25,0,1);
+       assert.equal(JSON.stringify(market.exportState()),fixed);
+       market.confirm(true);assert.equal(JSON.stringify(market.exportState()),fixed);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
-       exitRoom();viewAt(x,z);tap();wait(30);
+       exitRoom();
+       const decorated=market.exportState();assert(market.restoreState(decorated));
+       assert.deepEqual(market.exportState(),decorated);
+       assert(market.restoreState(simpleRoom));
+       viewAt(x,z);tap();wait(45);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
@@ -925,6 +947,10 @@ if(plan.days){
      assert(plan.office,'mayor built workshop overnight');
      wait(32);assert.equal(y.visit?.owner,'pip','wake up in bed');
      assert.equal(y.visit.phase,'inside');
+     // Pip walked to bed last night, so the morning starts beside it.
+     const cot=market.furniture.get('bed');
+     assert(Math.abs(pip.position.x-cot.x)<cot.a+.33&&Math.abs(pip.position.z-cot.z)<cot.b+.33,'wake beside the bed');
+     pip.position.set(0,pip.position.y,1.16);
      exitRoom();
    }else if(targets[0]?.door){
      office();market.buy('goldRod');assert(!wallet.goldRod);
@@ -982,6 +1008,80 @@ if(plan.days){
    assert(Math.abs(homeHeight-pipHeight())<.01,'guest tent camera scale');
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    y.morning.market.leave();assert(!y.visit);
+ }
+ // Keep fixture exports at the original tent. Exercise an ordered home on
+ // the real overnight transition in the regular coverage run.
+ if(!process.env.PIPS_MORNING_FIXTURE){
+   const {market,wallet}=y.morning,save=market.exportState(),coins=wallet.coins;
+   save.house.order={to:1,day:wallet.day+1};
+   assert(market.restoreState(JSON.parse(JSON.stringify(save))));
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(30);
+   market.sleep();wait(480);
+   const built=market.exportState();
+   assert.equal(built.house.level,1);assert.equal(built.house.balance,24);
+   assert.equal(wallet.coins,coins);assert.deepEqual(built.furniture,save.furniture);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+   market.key('arrowdown',true);market.key('arrowdown',false);assert(!market.dialog);
+   market.key('q',true);assert(market.dialog);market.leave();
+   market.decorate('light');market.confirm();wait(2);
+   assert(market.furniture.has('light'));
+   if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
+   market.leave();
+   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4','quilt#5','sofa#6','monstera#7','smallMat#8'];
+   market.restoreState(built);market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['table',...built.house.decor]){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   assert.equal(market.furniture.get('reading#2').on,'table');
+   // Walk over, sit or lie down, and get up again on a free spot.
+   for(const [id,seat] of [['velvet#1',0],['sofa#6',0],['sofa#6',1],['quilt#5',0],['bed',0]]){
+     market.use(market.furniture.get(id),seat);wait(90);
+     assert.equal(market.visit.seat?.key,id);
+     market.key('w',true);market.key('w',false);wait(45);assert(!market.visit.seat,id);
+     assert(![...market.furniture.values()].some(o=>!o.rug&&!o.on&&!o.wall&&!o.ceiling&&Math.abs(pip.position.x-o.x)<o.a+.2&&Math.abs(pip.position.z-o.z)<o.b+.2),id);
+   }
+   market.leave();
+   // The pieces that sound, in the full-size home. Every setting plays and
+   // moves, one piece at a time, and leaving stops it.
+   market.restoreState({...built,furniture:[{key:'bed',x:3.3,z:-3.3,turn:0},{key:'table',x:1.65,z:-2.75,turn:0}],house:{...built.house,level:5,decor:['piano#1','metronome#2','tape#3','tv#4']}});
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['tape#3','piano#1','tv#4']){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   for(const [id,steps] of [['tape#3',3],['tv#4',4]])for(let i=0;i<=steps;i++){
+     market.player.press(market.furniture.get(id));wait(20);
+     assert.equal(market.player.now?.key,i<steps?id:undefined);
+     if(i===steps-1)assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   }
+   market.player.press(market.furniture.get('tape#3'));wait(5);
+   market.decorate('tape#3');assert(!market.player.now);market.confirm(true);
+   market.use(market.furniture.get('piano#1'),0);wait(120);
+   assert.equal(market.visit.seat?.key,'piano#1');
+   for(let i=0;i<5;i++){market.player.key(market.furniture.get('piano#1'),i);wait(4);}
+   assert.equal(market.player.now.key,'piano#1');
+   market.key('w',true);market.key('w',false);wait(45);
+   assert(!market.visit.seat&&!market.player.now);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   market.decorate('metronome#2');wait(2);market.confirm();
+   if(market.editing)market.confirm(true);
+   else{market.player.press(market.furniture.get('metronome#2'));wait(20);assert.equal(market.player.now.key,'metronome#2');}
+   market.leave();assert(!market.player.now);
+   const main=plan.homes.find(h=>h.owner==='pip');
+   for(let level=2;level<=7;level++){
+     const house={level,balance:0,floor:1,wall:2,roof:2,mailbox:2};
+     if(level>=3)house.door=2;
+     if(level>=4){house.siding=2;house.style=1;}
+     if(level>=5)house.side=1;
+     market.restoreState({...save,house});market.enter(main);wait(25);
+     assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+     assert.equal(plan.pipPost[0],main.pos[0]+(level>=5?2.25:-2.25));
+     market.leave();
+   }
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  }
  // Exercise every family on the same staggered beds, then return to wood.
  const garden=y.morning.errands,origin={x:-1.35,z:16};
@@ -1242,11 +1342,11 @@ if(plan.days){
  }
  function pitch(i){
    const [x,z]=plan.sites[i];
-   y.shortcut('q');y.shortcut('e');
-   viewAt(x,z+2.36);
-   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
    const mask=m.world.yard.wild.image.data,prior=mask.slice();
-   const centre=4*((z+48)*4*384+(x+48)*4);
+   y.shortcut('q');y.shortcut('e');
+   viewAt(x,z+3.3);
+   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
+   const centre=4*(Math.floor((z+48)*4)*384+Math.floor((x+48)*4));
    assert.equal(bundles()[0].userData.colour,i*2);
    y.morning.swap.onclick();wait(1);
    assert.equal(bundles()[0].userData.colour,i*2+1);
@@ -3884,4 +3984,4 @@ if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
 
 // Use a real playthrough for the browser resume and daily offer review.
 if(process.argv[8]==='days'&&process.env.PIPS_MORNING_FIXTURE)
-  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v1'));
+  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v2'));

@@ -9,7 +9,7 @@ below using the current build and stop at recommendations.
 ## 1. Challenge the approved result
 
 Keep the original baseline. Save the first approved build as **A** with its source revision
-or a restorable patch and its numbered captures. Astra, Gemini and, on Triple Pass, Claude
+or a restorable patch and its numbered captures. The builder, Gemini and, on Triple Pass, Claude
 each answer independently, even if they already voted APPROVE.
 
 > If you had one more opportunity to substantially improve this scene, what would you change?
@@ -31,7 +31,7 @@ Use these questions to look beyond fixing defects.
 
 ## 2. Build and compare
 
-Astra chooses the most promising in-scope idea, records the expected improvement and names a
+The builder chooses the most promising in-scope idea, records the expected improvement and names a
 specific regression to watch for. Implement it locally as **B**. A list of suggestions alone
 does not complete this stage for an implementation task. If the leading idea breaks a constraint,
 try another approach, such as simplifying the background or adjusting timing.
@@ -54,7 +54,7 @@ at noon, dusk, night and in rain. Preserve the game's clock and weather transiti
 
 ## 3. Keep the stronger build
 
-Astra weighs the evidence against the original goal. Keep B only for a clear gain that preserves
+The builder weighs the evidence against the original goal. Keep B only for a clear gain that preserves
 child readability, controls, Pips' visual identity and the iPad performance budget. Keep A if the
 gain is unclear or B introduces a regression. Restore the selected source and remove discarded
 experiments while retaining the project's required comparison switches.

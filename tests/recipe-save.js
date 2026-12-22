@@ -13,13 +13,13 @@ const {chromium}=require('playwright'),assert=require('assert');
  return r.fulfill({path:file==='test-isle.html'?'build/test-isle.html':file});
  });
 
- await page.addInitScript(()=>{window.__farmTest=1;localStorage.setItem('morning-look-v1-1',JSON.stringify({name:'Liv'}))});
+ await page.addInitScript(()=>{window.__farmTest=1;localStorage.setItem('morning-look-v2-1',JSON.stringify({name:'Liv'}))});
  await page.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality=low&nolog=1&start=home&projection=stable&opening=landing&season=summer&days=1&angling=1');
  const boot=()=>page.locator('#boot').waitFor({state:'hidden',timeout:120000});
  await boot();
  const read=()=>page.evaluate(()=>{
    const y=__farmTest.terrain.yard;y.checkpoint(1);
-   return JSON.parse(localStorage.getItem('pips-first-morning-v1')).recipes;
+   return JSON.parse(localStorage.getItem('pips-first-morning-v2')).recipes;
  });
  assert.deepEqual(await read(),{known:['net'],fresh:[]});
  assert.deepEqual(await page.evaluate(()=>{
@@ -36,7 +36,7 @@ const {chromium}=require('playwright'),assert=require('assert');
  assert.deepEqual(await read(),{known:pending.known,fresh:[]});
  await page.reload();await boot();
  assert.deepEqual(await read(),{known:pending.known,fresh:[]});
- const raw=await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1'));
+ const raw=await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2'));
  await page.goto(page.url()+'&practice=1&recipes=1');await boot();
  await tap('button.pack');await tap('.recipeTab');
  assert.equal(await page.locator('.recipeCount').textContent(),'6 / 30');
@@ -82,7 +82,7 @@ const {chromium}=require('playwright'),assert=require('assert');
  assert.deepEqual(stats,[30,5,0,true,6]);
  await tap('.recipePrev');await page.keyboard.press('Escape');
  assert(await page.locator('.recipeShade').isHidden());
- assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),raw);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),raw);
  assert.deepEqual(errors,[]);
  console.log('Story journal kept a recipe through suspension and remembered reading it');
  }finally{await browser.close();}

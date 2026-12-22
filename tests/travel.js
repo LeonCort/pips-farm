@@ -40,7 +40,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       const fitted=()=>page.evaluate(()=>__farmTest.terrain.yard.morning.routes.sites.filter(s=>s.model).map(s=>s.id));
       assert.deepEqual(await fitted(),[]);
       await page.evaluate(()=>{
-        localStorage.setItem('pips-first-morning-v1','untouched');
+        localStorage.setItem('pips-first-morning-v2','untouched');
         const lab=__farmTest.terrain;
         for(const site of lab.yard.morning.routes.sites){
           site.button.click();site.button.click();
@@ -55,7 +55,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       assert.deepEqual(await fitted(),ids);
       await page.reload();await loaded();
       assert.deepEqual(await fitted(),ids);
-      assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
       const climb=page.locator('.yardAction');
       await climb.tap({timeout:30000});
       assert(await page.evaluate(()=>{

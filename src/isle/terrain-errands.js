@@ -141,7 +141,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     const pit=pits.find(o=>Math.hypot(o.pos[0]-x,o.pos[1]-z)<.72);
     if(pit)return {kind:'fill',pos:pit.pos,tool:active,pit,errand:true,model:pit.model};
     if((!plan.ridge||Math.abs(at(x,z)-p.y)<.2&&m.field.walkable(x,z))&&plan.edge(x,z)<-5&&plan.bank(x,z)>1&&!plan.bare(x,z)&&free(x,z)&&
-      !plan.homes.some(h=>Math.hypot(x-h.pos[0],z-h.pos[1]-1.7)<2)){
+      !hmOnPlot(plan,x,z,.5)){
       return {kind:'dig',pos:[x,z],tool:active,errand:true};
     }
   }
@@ -360,9 +360,9 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     if(n.shadow)scene.remove(n.shadow);
     sites.splice(sites.indexOf(n),1);
   }
-  function free(x,z){
-    return !m.wall(x,z)&&blocks.every(([u,w,r])=>Math.hypot(u-x,w-z)>r+.87)&&
-      sites.every(s=>s.kind==='bug'||s.done||Math.hypot(x-s.pos[0],z-s.pos[1])>1.8)&&
+  function free(x,z,skip,plots=true){
+    return !m.wall(x,z)&&!(plots&&hmOnPlot(plan,x,z,.45))&&blocks.every(([u,w,r])=>Math.hypot(u-x,w-z)>r+.87)&&
+      sites.every(s=>s===skip||s.kind==='bug'||s.done||Math.hypot(x-s.pos[0],z-s.pos[1])>1.8)&&
       growing.every(t=>Math.hypot(x-t.x,z-t.z)>1.8)&&pits.every(o=>Math.hypot(x-o.pos[0],z-o.pos[1])>1.02);
   }
   function spot(x,z){
@@ -375,12 +375,22 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
   // Same search as spot(), but also clear of branches, stones, tent lots and the hearth.
   function tidy(x,z){
     const clear=(u,w)=>free(u,w)&&plan.bank(u,w)>1&&plan.edge(u,w)<-5&&Math.hypot(u-centre[0],w-centre[1])>3&&
-      drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.6)&&(plan.sites||[]).every(([a,b])=>Math.hypot(u-a,w-b)>2.6);
+      drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.6)&&(plan.sites||[]).every((pos,i)=>!hmPlot(i?'west':'pip',pos).contains(u,w,.5));
     for(let i=0;i<260;i++){
       const u=x+.46*Math.sqrt(i)*Math.cos(i*2.4),w=z+.46*Math.sqrt(i)*Math.sin(i*2.4);
       if(clear(u,w))return [u,w];
     }
     return [x,z];
+  }
+  // The nearest open ground on the same level, for a find on a new plot.
+  // Never across the river, up a ledge or onto the paved square.
+  function outside(x,z,skip,kept=[]){
+    const side=plan.startBank?.(x,z);
+    const near=(u,w)=>free(u,w,skip)&&Math.abs(at(u,w)-at(x,z))<.3&&plan.bank(u,w)>1&&plan.edge(u,w)<-5&&
+      plan.startBank?.(u,w)===side&&!(plan.plaza?plan.plaza(u,w)<1.12:plan.bare(u,w))&&
+      kept.every(o=>Math.hypot(u-o[0],w-o[1])>1.3);
+    const clear=(u,w)=>near(u,w)&&Math.hypot(u-centre[0],w-centre[1])>2.4&&drops.every(d=>Math.hypot(u-d.pos[0],w-d.pos[1])>1.2);
+    return hmNearest(x,z,clear)||hmNearest(x,z,near,7000)||spot(x,z);
   }
   // Day 2 onwards. Safe to repeat: slots already out are left alone.
   function litter(){
@@ -396,13 +406,48 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     });
   }
   const alive=t=>m.trees.includes(t)&&!t.cut;
+  // Six apple trees on this island. A tree can make way for a home or fall to
+  // the axe, but never the fruit: supper needs three and favours ask for more.
+  const orchard=Math.min(8,Math.ceil(near().length/2));
+  const fruit=()=>sites.filter(n=>n.tree&&(n.kind==='shake'||n.kind==='apple'));
+  // The nearest standing tree with the least fruit, without a ribbon if possible.
+  function branch(n,[x,z]){
+    const load=t=>fruit().filter(o=>o!==n&&o.tree===t).length+(sites.some(o=>o.kind==='tree'&&!o.done&&o.tree===t)?.5:0);
+    const list=near(),rest=list.length?list:m.trees.filter(t=>t.g.userData.campTree&&alive(t)&&(!plan.startBank||plan.startBank(t.x,t.z)));
+    return rest.map(t=>[load(t),Math.hypot(t.x-x,t.z-z),t]).sort((a,b)=>a[0]-b[0]||a[1]-b[1])[0]?.[2];
+  }
+  function bear(tree){
+    const n=add('shake',[tree.x,tree.z],tree.g);
+    n.tree=tree;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);
+    hang(n);return n;
+  }
+  // Hanging, fallen and picked fruit alike always has a living tree to return to.
+  function tend(){
+    for(const n of fruit())if(!alive(n.tree)){
+      const tree=branch(n,[n.tree.x,n.tree.z]);
+      if(!tree)continue;
+      n.tree=tree;
+      if(n.kind==='shake')hang(n);
+    }
+    for(let i=fruit().length;i<orchard;i++){
+      const tree=branch(null,[0,9]);
+      if(tree)bear(tree);
+    }
+  }
+  // Where shaken fruit comes to rest: in front, beside or behind the trunk,
+  // but never in somebody's yard.
+  function landing({tree:{x,z},prop,pos}){
+    const side=prop.position.x-x,dry=([u,w])=>!hmOnPlot(plan,u,w,.35)&&!m.wall(u,w)&&plan.bank(u,w)>.6&&plan.edge(u,w)<-3;
+    return [[x+side,z+1.45],[x+1.5,z+.5],[x-1.5,z+.5],[x,z-1.5]].find(dry)||outside(...pos);
+  }
   function hang(n){
     // Fruit always returns to the same branch it fell from.
-    const {x,z}=n.tree;
+    const {x,z}=n.tree,taken=fruit().filter(o=>o!==n&&o.tree===n.tree&&o.kind==='shake').map(o=>o.side||0);
+    n.side=[0,.6,-.6].find(s=>!taken.includes(s))??0;
     n.kind='shake';n.model=n.tree.g;n.pos=[x,z];n.size=n.model.scale.x;n.done=false;
     n.reach=plan.festival?1.54*n.size:1.28;
     n.prop.visible=true;
-    n.prop.position.set(x,at(x,z)+(plan.festival?1.39*n.size:1.63),z+n.reach);
+    n.prop.position.set(x+n.side,at(x,z)+(plan.festival?1.39*n.size:1.63),z+n.reach);
   }
   function setup(){
     ready=true;
@@ -413,7 +458,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       while(z> -14&&plan.bank(x,z)>.05)z-=.1;
       const waterZ=z-1.72;
       z+=1.18;
-      while(z<4&&!free(x,z))z+=.1;
+      while(z<4&&!free(x,z,null,false))z+=.1;
       const pos=[x,z],model=place(ring.clone(),pos),n=add('fish',pos,model,'rod');
       n.prop=model;model.position.set(x,m.sea+.086,waterZ);n.water=model.position;
       n.shadow=place(shoal.clone(),pos);n.shadow.position.copy(n.water);n.shadow.position.y+=.027;
@@ -444,12 +489,8 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       const pos=[x,z],model=place(shell.clone(),pos);
       add('shell',pos,model).prop=model;
     }
-    const trees=near();
-    for(const tree of trees.filter((t,i)=>i%2===0).slice(0,8)){
-      const n=add('shake',[tree.x,tree.z],tree.g);
-      n.tree=tree;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);
-      hang(n);
-    }
+    for(const tree of near().filter((t,i)=>i%2===0).slice(0,orchard))bear(tree);
+    tend();
     hearth(false);
     if(wallet.lesson===1&&given.wood>=5&&given.stone>=2)hearth(true);
   }
@@ -572,6 +613,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
         const copy=splash.clone();copy.visible=false;scene.add(copy);showers.push(copy);
       }
     }
+    if(n.kind==='shake'){b.from=[n.prop.position.x,n.prop.position.z];b.land=landing(n);}
     if(n.kind==='fish'){
       pip.rotation.y=Math.atan2(n.water.x-pip.position.x,n.water.z-pip.position.z);
       if(angling){
@@ -768,8 +810,10 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       if(!reduced)model.rotation.z=.11*Math.sin(22*u)*(1-smooth(.54,.91,u));
       const t=smooth(.41,.89,u);
       const start=plan.festival?1.39*n.size:1.49;
-      n.prop.position.y=at(...n.pos)+start+(.03-start)*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
-      n.prop.position.z=n.pos[1]+n.reach+(1.45-n.reach)*t;
+      n.prop.position.x=b.from[0]+(b.land[0]-b.from[0])*t;
+      n.prop.position.z=b.from[1]+(b.land[1]-b.from[1])*t;
+      const low=at(n.prop.position.x,n.prop.position.z)+.03,high=at(...n.pos)+start;
+      n.prop.position.y=high+(low-high)*t+.21*Math.sin(Math.PI*smooth(.89,1,u));
     }
     if(k==='dinner'){
       state.clock=(.57+.23*smooth(0,.87,u))*DAY;
@@ -805,7 +849,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       plan.mow(...n.pos,.87);brookSound('lift');return true;
     }
     if(k==='tree'){
-      fell(n.tree,n.pos);model.rotation.z=0;model.scale.setScalar(n.size);
+      fell(n.tree,n.pos);tend();model.rotation.z=0;model.scale.setScalar(n.size);
     }
     if(k==='fossil')scene.remove(b.find);
     if(k==='dig'||k==='fossil')dig(n.pos);
@@ -844,7 +888,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
   function fell(tree,pos){
     tree.g.parent?.remove(tree.g);tree.g.visible=false;tree.cut=true;
     const i=blocks.indexOf(tree.block);if(i>=0)blocks.splice(i,1);
-    holes.push(pos);growing.push(tree);
+    holes.push(pos);growing.push(tree);tree.hole=pos;
   }
   function plant(tree){
     const i=holes.findIndex(([x,z])=>x===tree.x&&z===tree.z);
@@ -866,7 +910,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
     const stage=tale.stage(),keep=wallet.lesson<4&&stage.kind==='seed';
     for(const t of growing.slice()){
       if(keep&&!t.shoot)continue;
-      if(t.shoot)scene.remove(t.shoot);
+      if(t.shoot){scene.remove(t.shoot);t.planted=true;}
       t.shoot=null;scene.add(t.g);t.g.visible=true;t.cut=false;blocks.push(t.block);
       growing.splice(growing.indexOf(t),1);
       const i=holes.findIndex(([x,z])=>x===t.x&&z===t.z);
@@ -890,39 +934,33 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       marked:list('tree').filter(n=>!n.done).map(n=>n.pos.slice()),
       scraps:scraps.map((s,i)=>{const n=sites.find(o=>o.kind==='scrap'&&o.slot===i);return n&&{pos:n.pos.slice(),done:!!n.done};}),
       pits:pits.map(o=>({pos:o.pos.slice(),planted:!!o.planted,wet:!!o.wet})),
+      planted:m.trees.filter(t=>t.planted).map(t=>[t.x,t.z]),
       trees:growing.map(t=>({pos:[t.x,t.z],shoot:!!t.shoot}))};
   }
   function restoreState(data){
     if(!data)return;
     if(!ready)setup();
-    const same=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.01;
-    const treeAt=pos=>{
-      const moved=plan.treeMoves?.find(t=>same(t,pos));
-      const target=moved?moved.slice(2):pos;
-      return m.trees.find(t=>same([t.x,t.z],target));
-    };
+    const treeAt=pos=>hmTreeAt(plan,m,pos);
     round=data.round||0;
     sites.filter(n=>n.kind==='shell').forEach((n,i)=>{n.done=!!data.shells?.[i];n.prop.visible=!n.done;});
     bugs.forEach((n,i)=>{n.done=!!data.bugs?.[i];n.model.visible=!n.done;});
     for(const n of sites.slice())if(['fossil','rock','tree','seed','scrap'].includes(n.kind)||n.tree)drop(n);
     savedScraps=data.scraps||null;
-    for(const {pos,planted,wet} of data.pits||[]){
-      dig(pos);
-      const pit=pits.at(-1);
-      pit.wet=!!wet;
-      if(planted)pit.planted=place((wet?flower:sprout).clone(),pos);
-    }
     for(const {pos,shoot} of data.trees||[]){
       const tree=treeAt(pos);
       if(!tree||tree.cut)continue;
       fell(tree,[tree.x,tree.z]);
       if(shoot)plant(tree);
     }
-    for(const {tree,pos,down,done} of data.apples||[]){
-      const t=treeAt(tree);
+    for(const pos of data.planted||[]){const tree=treeAt(pos);if(tree)tree.planted=true;}
+    // Fruit from a tree that made way for a home finds another branch, after
+    // everything that still has its own.
+    const crop=(data.apples||[]).map(o=>({...o,home:treeAt(o.tree)}));
+    crop.sort((a,b)=>!!(b.home&&alive(b.home))-!!(a.home&&alive(a.home)));
+    for(const {tree,home,pos,down,done} of crop){
+      const t=home&&alive(home)?home:branch(null,tree);
       if(!t)continue;
-      const n=add('shake',[t.x,t.z],t.g);
-      n.tree=t;n.prop=place(apple.clone(),n.pos);n.prop.scale.setScalar(1.25);hang(n);
+      const n=bear(t);
       if(!down)continue;
       n.kind='apple';n.model=n.prop;n.pos=pos.slice();n.done=done;n.prop.visible=!done;
       n.prop.position.set(pos[0],at(...pos)+.03,pos[1]);
@@ -942,23 +980,49 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       const n=add('tree',[tree.x,tree.z],tree.g,'axe');
       n.tree=tree;n.prop=place(band.clone(),n.pos);
     }
+    // Beds last, so one that has to move keeps clear of every saved find.
+    const beds=data.pits||[],stay=beds.filter(o=>!hmOnPlot(plan,...o.pos,.45));
+    const kept=(savedScraps||[]).filter(o=>o&&!o.done).map(o=>o.pos);
+    for(const {pos:was,planted,wet} of [...stay,...beds.filter(o=>!stay.includes(o))]){
+      const pos=hmOnPlot(plan,...was,.45)?outside(...was,null,kept):was;
+      dig(pos);
+      const pit=pits.at(-1);
+      pit.wet=!!wet;
+      if(planted)pit.planted=place((wet?flower:sprout).clone(),pos);
+    }
     start(tale.stage());
+    tend();
     savedScraps=null;
   }
-  // A new tent can land on fallen fruit, or take an apple tree away.
-  function settle(contains,[x,z]){
+  // A new tent can land on fallen fruit or take an apple tree away.
+  function settle(){
+    // A felled tree must not grow back through the floor.
+    for(const t of growing.slice())if(!m.trees.includes(t)){
+      growing.splice(growing.indexOf(t),1);
+      if(t.shoot)scene.remove(t.shoot);
+      const i=holes.findIndex(([x,z])=>x===t.x&&z===t.z);
+      if(i<0)continue;
+      const n=sites.find(n=>n.kind==='seed'&&n.pos===holes[i]);
+      if(n)drop(n);
+      holes.splice(i,1);
+    }
+    // Stumps, shoots, fruit and markings follow a tree that moved.
+    for(const t of growing)if(t.hole&&(t.hole[0]!==t.x||t.hole[1]!==t.z)){
+      t.hole[0]=t.x;t.hole[1]=t.z;
+      t.shoot?.position.set(t.x,at(t.x,t.z),t.z);
+      sites.find(n=>n.kind==='seed'&&n.pos===t.hole)?.model.position.set(t.x,at(t.x,t.z),t.z);
+    }
+    tend();
+    for(const n of sites)if(n.tree&&n.kind!=='apple'&&(n.pos[0]!==n.tree.x||n.pos[1]!==n.tree.z)){
+      if(n.kind==='shake')hang(n);
+      else{n.pos=[n.tree.x,n.tree.z];n.prop?.position.set(n.tree.x,at(...n.pos),n.tree.z);}
+    }
     for(const n of sites.slice()){
-      if(n.kind==='scrap'&&!n.done&&contains(...n.pos)){
-        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
-        n.prop.position.set(n.pos[0],at(...n.pos),n.pos[1]);
-        continue;
-      }
-      if(!n.tree||n.kind==='tree')continue;
-      if(n.kind==='shake'&&!alive(n.tree))drop(n);
-      else if(n.kind==='apple'&&!n.done&&contains(...n.pos)){
-        n.pos=[x+(n.pos[0]<x?-1.5:1.5),z+2];
-        n.prop.position.set(n.pos[0],at(...n.pos)+.03,n.pos[1]);
-      }
+      if(n.kind==='tree'&&!n.done&&!m.trees.includes(n.tree)){drop(n);continue;}
+      if(n.done||!['scrap','apple','fossil','rock'].includes(n.kind)||!hmOnPlot(plan,...n.pos,.35))continue;
+      n.pos=outside(...n.pos,n);
+      n.prop.position.set(n.pos[0],at(...n.pos)+(n.kind==='apple'?.03:0),n.pos[1]);
+      plan.mow(...n.pos,.8);
     }
   }
   function tick(dt,t){
@@ -992,7 +1056,7 @@ function islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,ar
       }
     }
   }
-  return {useRod,useGarden,canReach,wateringBeds,practicePlot,wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,settle,hearth,canStoke,centre,
+  return {useRod,useGarden,canReach,wateringBeds,practicePlot,wares:{apple,shell,scrap:weeds},openOffice:()=>morningOffice(plan,scene,m,blocks,people,place,craft),start,begin,bugs,pits,holes,gardenAction,pose,tick,morning,sites,find,free,spot,outside,settle,hearth,canStoke,centre,
     exportState,restoreState,get dinner(){return dinner;}};
 }
 
@@ -1003,7 +1067,7 @@ function morningOffice(plan,scene,m,blocks,people,place,craft){
   const [x,z]=plan.host;
   const centre=[plan.booth.position.x,plan.booth.position.z];
   scene.remove(plan.booth);
-  const hall=place(campHall(craft),centre);m.buildings.add(hall);
+  const hall=plan.hall=place(campHall(craft),centre);m.buildings.add(hall);
   people.host.visible=false;
   const i=blocks.findIndex(b=>b[0]===x&&b[1]===z&&b[2]===.45);
   if(i>=0)blocks.splice(i,1);

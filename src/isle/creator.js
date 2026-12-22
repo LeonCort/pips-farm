@@ -30,7 +30,7 @@ function creatorLocks(){
 let creatorMagic=null,creatorReopen=null,creatorDawn=null,creatorHatCuts=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
-  const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
+  const slot=q.get('slot'),key='morning-look-v2-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
   const fitting=q.get('practice')==='1'&&q.get('fitting')==='1';
   let saved;
   try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}

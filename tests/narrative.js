@@ -25,9 +25,9 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       });
       await page.addInitScript(()=>{
         window.__farmTest=1;
-        localStorage.setItem('morning-look-v1-1',JSON.stringify({name:'Liv'}));
+        localStorage.setItem('morning-look-v2-1',JSON.stringify({name:'Liv'}));
       });
-      await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v1',raw),fs.readFileSync(path.join(root,'build/morning.json.dinner'),'utf8'));
+      await page.addInitScript(raw=>localStorage.setItem('pips-first-morning-v2',raw),fs.readFileSync(path.join(root,'build/morning.json.dinner'),'utf8'));
       await page.goto('http://localhost/test-isle.html?'+query.replace('practice=1&',''));
       await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
       await page.waitForFunction(()=>{const m=__farmTest.terrain.yard.morning;return m.stage.kind==='dinner'&&['west','east'].every(k=>Math.hypot(m.plan[k][0]-m.plan.help[k][0],m.plan[k][1]-m.plan.help[k][1])<.7)},null,{timeout:100000});

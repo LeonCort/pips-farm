@@ -21,9 +21,10 @@ function landingIsland(lineup=false,days=false){
     [-17,-5],[-7,-6],[2,-10],[12,-6],[25,-7],[29,1],[25,8],[14,9],[9,-1],[-3,0],[5,-3],[-19,11]];
   const wood=[[2,14],[-5,12],[-8,2],[-16,9],[11,8],[17,2],[8,-6],[24,5],[-13,-7],[0,19]];
   const stone=[[-3,15],[7,12],[-11,8],[14,1],[-18,-2],[3,-5],[21,12],[26,-4]];
-  const sites=[[0,-6],[-16,-2],[20,-2]];
+  // Building centres on the shared tile grid, each with room for a whole plot.
+  const sites=[[.55,-6.05],[-17.6,-1.65],[19.8,-1.65]];
   if(days){
-    sites.splice(0,3,[0,16],[-16,11],[20,12]);
+    sites.splice(0,3,[.55,15.95],[-16.5,10.45],[19.8,11.55]);
     wood.splice(6,1,[8,1]);wood.splice(8,1,[-13,0]);
     stone.splice(5,1,[3,1]);stone.splice(7,1,[26,2]);
     for(const t of trees)if(t[1]<0&&bank(...t)<1.5)t[1]=0;
@@ -45,7 +46,7 @@ function landingIsland(lineup=false,days=false){
   if(plan.ridge&&new URLSearchParams(location.search).get('meadow')!=='previous'){
     // Keep tree identities for saved stumps and jobs. Frame the water from
     // both sides of the old crossing without moving either fishing spot.
-    sites[0]=[4.25,15.25];
+    sites[0]=[3.85,14.85];
     plan.treeMoves=[[9,-1,7.3,-1],[-7,0,-9,-1.2],[-3,0,-20,0],[2,0,20,0],[12,0,14.8,-1.8],[8,6,6.9,3.3]];
     for(const [a,b,x,z] of plan.treeMoves){
       const tree=trees.find(t=>t[0]===a&&t[1]===b);
@@ -220,20 +221,29 @@ function landingGrass(plan){
   };
   // Hide both growth layers during setup. Keep the exact pre-build values
   // (including earlier machete strokes) until the player accepts the site.
-  plan.clearSite=(x,z,contains)=>{
+  // The optional yard is only cut short, so lawn still frames the building.
+  plan.clearSite=(x,z,contains,yard)=>{
     const saved=[];
-    for(let i=-8;i<=8;i++)for(let j=-7;j<=7;j++){
-      const u=x+(i+.5)/4,v=z+(j+.5)/4;
-      if(!contains(u,v))continue;
+    for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){
+      const u=x+(i+.5)/4,v=z+(j+.5)/4,bare=contains(u,v);
+      if(!bare&&!yard?.(u,v))continue;
       const k=pixel(u,v);
       saved.push([k,data[k],data[k+1]]);
-      data[k]=0;data[k+1]=255;
+      data[k]=0;if(bare)data[k+1]=255;
     }
     tex.needsUpdate=true;
     return ()=>{
       for(const [k,h,mask] of saved){data[k]=h;data[k+1]=mask;}
       tex.needsUpdate=true;
     };
+  };
+  // While a plot is being drawn, its grass only looks shorter. The heights that
+  // hide finds and hold earlier strokes stay exactly as they are.
+  const drawn=plan.plotFade=new T.Vector4(0,0,0,0);
+  plan.fadeGrass=plot=>{
+    if(plot)drawn.set(plot.x-plot.w,plot.z-plot.back,plot.x+plot.w,plot.z+plot.front);
+    else drawn.set(0,0,0,0);
+    return plan.lowerTurf?.(plot?.contains);
   };
   plan.mow=(x,z,r)=>{
     for(let i=Math.floor((x-r)*4);i<=(x+r)*4;i++)for(let j=Math.floor((z-r)*4);j<=(z+r)*4;j++){
@@ -351,9 +361,10 @@ function landingRoutes(plan,blocks,walkers){
           if((i*.5-u)**2+(j*.5-v)**2<d*d)from[mid+j*w+i]=-2;
     }
     for(const home of plan.homes){
-      const [u,v]=home.pos;
-      for(let j=Math.ceil(2*(v-1.91));j<=2*(v+1.91);j++)
-        for(let i=Math.ceil(2*(u-2.06));i<=2*(u+2.06);i++)from[mid+j*w+i]=-2;
+      // Friends may cross the open front row, never the building area.
+      const [u,v]=home.pos,half=hmPlot(home.owner,home.pos).w;
+      for(let j=Math.ceil(2*(v-1.65));j<=2*(v+1.65);j++)
+        for(let i=Math.ceil(2*(u-half));i<=2*(u+half);i++)from[mid+j*w+i]=-2;
     }
     if(avoid){
       for(let j=Math.ceil(2*(avoid.z-1));j<=2*(avoid.z+1);j++)
@@ -390,9 +401,9 @@ function landingRoutes(plan,blocks,walkers){
   }
   return (walker,dt,p,paused,home)=>{
     const pos=plan[walker.key],goal=plan.help?.[walker.key];
-    const u=goal?goal[0]:home.pos[0]+1.25,v=goal?goal[1]:home.pos[1]+2.1;
-    if(walker.u!==u||walker.v!==v||walker.count!==blocks.length){
-      walker.u=u;walker.v=v;walker.count=blocks.length;
+    const [u,v]=goal||hmIdle(plan,home),count=blocks.length+1000*(plan.built||0);
+    if(walker.u!==u||walker.v!==v||walker.count!==count){
+      walker.u=u;walker.v=v;walker.count=count;
       walker.path=route(pos,[u,v]);walker.wait=0;
     }
     const path=walker.path;
@@ -442,7 +453,7 @@ function landingPeople(plan,place,blocks){
         for(let i=0;i<2;i++)pos[i]=dest[i]+.23*Math.sin(walker.phase+i*1.6);
         if(!paused)walker.phase+=dt*.85;
       }else if(home){
-        pos[0]=home.pos[0]+1.25;pos[1]=home.pos[1]+1.91;
+        [pos[0],pos[1]]=hmIdle(plan,home);
       }else if(stroll){
         walker.phase+=dt*.67;
         pos[0]=base[0]+1.13*Math.sin(walker.phase);

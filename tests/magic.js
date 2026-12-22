@@ -32,8 +32,8 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
 
     await page.addInitScript(()=>{
       window.__farmTest=1;
-      localStorage.setItem('pips-first-morning-v1','untouched');
-      localStorage.setItem('morning-look-v1-1','untouched');
+      localStorage.setItem('pips-first-morning-v2','untouched');
+      localStorage.setItem('morning-look-v2-1','untouched');
     });
     const url=process.env.PIPS_MAGIC_URL||'http://localhost/test-isle.html?'+query+'&magic=1';
     const load=async()=>{
@@ -71,7 +71,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     assert.deepEqual((await slots())[7],saved[1]);
     await load();
     assert.deepEqual((await slots())[0],saved[4]);assert.deepEqual((await slots())[7],saved[1]);
-    assert.deepEqual(await page.evaluate(()=>['pips-first-morning-v1','morning-look-v1-1','morning-look-v1-practice']
+    assert.deepEqual(await page.evaluate(()=>['pips-first-morning-v2','morning-look-v2-1','morning-look-v2-practice']
       .map(k=>localStorage.getItem(k))),['untouched','untouched',null]);
     assert.deepEqual(errors,[]);
     assert((await Promise.all(heads)).every(Boolean));

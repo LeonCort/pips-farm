@@ -51,11 +51,11 @@ def iris(c,x,y,w,h,ink='49251f',human=False):
     c.shade(-28*fade((y/h-.44)*2)*fade((1-(x/w)**2-(y/h)**2)*12))
     u=(x+.1*w)/w
     v=y/h
-    r=(u/.764)**2+(v/.923)**2
+    r=(u/.82)**2+(v/.945)**2
     c.over(fade((1-r)*12),'42231f')
-    c.over(fade((.82-r)*10)*fade((.86-v)*.85),'897365' if human else '78432d')
+    c.over(fade((.82-r)*10)*fade((.86-v)*.85),'7a5442' if human else '78432d')
     c.oval(u,v-.035,.43 if human else .61,.58 if human else .76,'30211f',.16)
-    c.oval(u+.25,v-.38,.16,.145,'fffcef',.22)
+    c.oval(u+.25,v-.38,.185,.165,'fffcef',.22)
 
 def material(name,path=None):
     m=bpy.data.materials.new(name)
