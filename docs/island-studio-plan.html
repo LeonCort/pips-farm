@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Island Studio · First Morning development plan</title>
+<style>
+:root{color-scheme:light dark;--sea:#126b62;--ink:#193f3c;--soft:#516a67;--line:#cbded8;--wash:#edf7f1}
+@media(prefers-color-scheme:dark){:root{--sea:#82dbc8;--ink:#edf6f1;--soft:#b6cac4;--line:#415b57;--wash:#163831}}
+body{margin:0;color:var(--foreground,var(--ink));font:15px/1.44 var(--font-sans,system-ui,sans-serif)}
+main{max-width:760px;margin:auto;padding-block:10px 18px}
+header,section,footer{margin-inline:2%}
+h1,h2,h3,p{margin:0}h1{font:700 clamp(30px,5vw,43px)/1.12 Georgia,serif;letter-spacing:-.03em;margin:8px 0 12px}
+h2{font-size:21px;letter-spacing:-.025em;margin-bottom:12px}h3{font-size:16px}
+.kicker,small{color:var(--sea);font-weight:750;font-size:12px;letter-spacing:.085em;text-transform:uppercase}
+.lead{font-size:17px;max-width:65ch}
+section,footer{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+aside{background:var(--wash);border-radius:var(--radius,14px);padding:16px;margin:18px 0 0;color:var(--ink)}
+aside h2{color:var(--sea);font-size:17px;margin-bottom:4px}
+code{font: .92em var(--font-mono,monospace);overflow-wrap:anywhere}
+nav{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:16px}
+a{color:var(--sea);text-underline-offset:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:15px 26px}
+article p,footer,p.note{color:var(--muted-foreground,var(--soft));font-size:14px}
+article p{margin-top:3px}
+ol{list-style:none;padding:0;counter-reset:phase;margin:0}
+li{counter-increment:phase;position:relative;padding-left:44px;margin:0 0 16px}
+li:before{content:counter(phase,decimal-leading-zero);position:absolute;left:0;top:0;font:italic 24px/1 Georgia;color:var(--sea)}
+li p{margin-top:3px}li strong{color:var(--sea)}
+p.note{margin-top:10px}footer p+p{margin-top:7px}
+@media print{ :root{color-scheme:light;--ink:#111;--sea:#15433d;--soft:#333;--line:#aaa;--wash:#eee}body{font-size:11pt}nav{display:none}article,li,aside,footer{break-inside:avoid}h2{break-after:avoid}}
+</style>
+</head>
+<body><main>
+<header>
+<p class="kicker">First Morning &nbsp; / &nbsp; Developer handoff &nbsp; / &nbsp; 22 Dec 2026</p>
+<h1>Island Studio</h1>
+<p class="lead">Build one continuous home island by hand. The local editor can shape and play-test it today. The next milestone is to reopen the same island on a newer game build without losing the author’s work.</p>
+<nav aria-label="On this page"><a href="#resume">Resume</a><a href="#built">Working today</a><a href="#plan">Next milestones</a><a href="#checks">Verification</a></nav>
+</header>
+<aside id="resume">
+<h2>Start here next session</h2>
+<p>Open the local <code>codex/island-studio</code> checkout at checkpoint <code>cac7fbe</code>, based on game revision <code>9476f44</code>. Run <code>python3 studio/serve.py</code> from its root and open <a href="http://127.0.0.1:8786/">First Morning Studio</a> in the original browser profile.</p>
+<p class="note"><b>Export the draft before updating the game.</b> The layout and local locks live in browser storage, separately from the source commit. Keep a copy of the JSON. Restore it in an isolated profile and compare the terrain, trees, water and permissions before changing the baseline.</p>
+</aside>
+<section id="built">
+<h2>Working today</h2>
+<div class="cards">
+<article><h3>Land and water</h3><p>Extend from either bank on a 3 m grid within a 120 × 120 m field. Raise flat terraces, lower land to beach or sea, edit the river and connect water across levels to form falls.</p></article>
+<article><h3>Natural edges</h3><p>The grid controls placement. Grass, sand, shallows and surf curve around the tiles. Narrow inlets stay open. Older local releases retain their square shoreline profile.</p></article>
+<article><h3>Living landscape</h3><p>Move, add, duplicate and delete editable trees. Paths and wild areas guide flowers and loose resources. Twigs, stones and neighbour starts can move when terrain changes.</p></article>
+<article><h3>Editing and rehearsal</h3><p>Pan with WASD or Space and drag, undo strokes, export and import. Play uses an isolated practice session. Routes samples paths to key targets and flags unverified access.</p></article>
+<article><h3>Local release safeguards</h3><p>Paint player rights, reserve future land and mark entrances. Rehearse player edits before locking. A local lock freezes the baseline and limits subsequent changes to the active reserve.</p></article>
+<article><h3>Scope</h3><p>Studio is a developer tool. The separate Pips Island area planner and event preview are experiments. First Morning uses one editable map with no required eastward expansion or seed selection.</p></article>
+</div>
+</section>
+<section id="plan">
+<h2>Next milestones, in order</h2>
+<ol>
+<li><h3>Make the project portable</h3><p>Use a separate integration branch to test the current game against the pinned editor. Replace fragile source hooks with explicit game interfaces. Give objects stable IDs and version the map independently of the game bundle.</p><p class="note"><strong>Done when</strong> an old export opens on the new build with identical placements and lock history, or reports an incompatibility without writing anything.</p></li>
+<li><h3>Finish the first island</h3><p>Choose the main coastline, arrival, plaza, camps and trail network. Add reusable opening objectives that refer to roles and reachable resources. Keep room for players to choose a tent site. Reserve future bays before the first lock.</p><p class="note"><strong>Done when</strong> a fresh player can find the mayor, pitch a tent, collect supplies and return from every required destination. Test from the play camera and inspect ladder access in both directions.</p></li>
+<li><h3>Prove a safe release</h3><p>Compile deterministic, validated map data. Keep Studio, fixtures and drafts out of public builds. Test the deployment contents. Back up saves, validate before writing, and refuse unknown versions safely.</p><p class="note"><strong>Done when</strong> a clean game and representative existing saves load correctly, retain progress on reload and recover from an interrupted update. A Studio lock alone cannot establish this.</p></li>
+<li><h3>Rehearse the first expansion</h3><p>Open one reserved area through its fixed entrance. Check the full affected footprint, including beach, water, ladders and relocated objects. Preserve built homes, player edits and existing rights. Keep a return route across fixed terrain.</p><p class="note"><strong>Done when</strong> fresh and heavily edited saves can enter and leave, and a change spilling into released land is rejected. Unreserved older saves need a separate compatibility decision.</p></li>
+<li><h3>Try a reversible seasonal event</h3><p>Start with a visual frost rule on eligible water. Before allowing travel on ice, prove safe thaw and recovery for anyone standing on it. Use trusted time and stable reward IDs. Skip the event when conditions are uncertain.</p><p class="note"><strong>Done when</strong> start, reload, expiry and replay leave terrain and permanent progress intact, with no duplicate claims or stranded players.</p></li>
+</ol>
+</section>
+<footer id="checks">
+<h2>Verification and limits</h2>
+<p><b>Checked on the pinned build.</b> Shoreline review approved the rounded meadow corners and open inlet. Desktop Chrome tests covered both banks, paths, ladders, pickups, editing, export, restore and release rights. Low, Full and Ultra agreed on the sampled inlet heights in Edit and Play. Repository checks passed.</p>
+<p><b>Still open.</b> Test actual iPad and phone performance, weather, night, new game revisions and production save upgrades. No player release or migration has been made.</p>
+<p>Local references include <code>studio/README.md</code>, <code>docs/ISLAND-AREAS.md</code> and <code>docs/ISLAND-STUDIO.md</code>. The source checkpoint remains local. This handoff contains no island draft or player data.</p>
+</footer>
+</main></body></html>
