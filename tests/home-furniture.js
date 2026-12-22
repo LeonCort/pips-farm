@@ -321,7 +321,8 @@ async function inspect(todo){
       if(!k.wall&&!k.ceiling&&(min.y<-.03||min.y>.03))bad.push([kind,'model','stands '+say(min.y)+' above the floor']);
       if(!k.wall&&!k.ceiling&&max.y>1.6&&!(k.high>=max.y-.01))bad.push([kind,'height','is '+say(max.y)+' high and needs high, so nothing hangs in it']);
       if(k.top)for(const [x,z] of game('hmSlots')(key)){
-        const hit=new Raycaster(o.mesh.position.clone().add(new Vector3(x,3,z)),new Vector3(0,-1,0)).intersectObject(o.mesh,true)[0];
+        const down=new Raycaster(o.mesh.position.clone().add(new Vector3(x,3,z)),new Vector3(0,-1,0));down.camera=market.homeCamera;
+        const hit=down.intersectObject(o.mesh,true).find(h=>h.object.isMesh);
         if(!hit||Math.abs(hit.point.y-o.mesh.position.y-k.top)>.03)bad.push([kind,'height','the top is at '+say(hit?hit.point.y-o.mesh.position.y:0)+', not '+k.top]);
       }
       if(draws>8||triangles>12000)bad.push([kind,'budget',draws+' draws and '+Math.round(triangles)+' triangles, the most is 8 and 12000']);
