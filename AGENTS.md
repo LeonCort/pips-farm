@@ -96,12 +96,15 @@ node tests/morning-ui.js                   # First Morning touch and keyboard af
 node tests/first-hour-path.js              # Tage navigates around the workshop and homes
 node tests/home-rest.js                    # First Morning furniture core: random homes against the save check, tabletop places, ways to every seat and bed
 node tests/home-use.js                     # First Morning furniture by touch: tap or drag, sofa, beds, lamps, getting up (tablet, phone, Low)
+node tests/home-moments.js                 # First Morning: Pip's wave, stretch, look and hop when standing still; a step ends them; none with reduced motion
+node tests/tents.js                        # First Morning: three tent outlines, moving flaps, glow only after dark, gone once Pip has a cottage
 node tests/home-sound.js                   # First Morning piano, metronome, tape player and screen: what is really heard, when it stops, muted, on every wall (tablet, phone, Low)
-node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
+node tests/home-wings.js                   # First Morning side rooms: arrival, ways out (also from a seat), closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-warmth.js                  # First Morning fires and lamps: one room light, none on Low, switches, the mantel, saves (ultra, low)
 node tests/home-wash.js                    # First Morning shower and big tables: in from the front, one tune, out again, dry and silent after, every early way out, side room, saving, four things on a table (tablet, phone, Low)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
+node tests/home-projects.js                # First Morning cottage: loan, storage, and every upgrade must change the silhouette (no browser)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
 node tests/story-system.js                 # objective progress, event counting and resident replies
@@ -149,6 +152,23 @@ node tests/mine.js | lagoon.js | frogs.js | maptodo.js | orders.js   # island fe
 node tests/radio.js | logsend.js | compare.js            # farm checks
 python3 stamp.py                            # new app-ver in every page + version.json; run right before committing
 ```
+
+Pip's cottage is modelled in Blender, one piece per paid step: `tools/home_stages.py` writes
+`src/isle/terrain-cottage-models.js` (run line at the top of the script). `?cottage=previous` shows the earlier house
+and workshop. The workshop on the square is the module `hall` in the same script.
+
+Tree crowns are baked leaves from Blender: `tools/crowns.py` writes `src/isle/terrain-crown-models.js`, and
+`src/isle/terrain-crowns.js` draws them (Low gets the same crown with four triangles a leaf). `?trees=previous` shows the
+old crowns. `?rim=previous` shows the old soft edge between turf, earth and paths.
+
+The three pitched tents come from the same Blender script (`ridge`, `dome`, `tunnel`) and are dyed and lit in
+`src/isle/terrain-tents.js`. The outline tells whose tent it is and the swatch only changes the dye, so keep the triangle,
+the dome with ears and the tunnel with a mast apart. Only `cloth`, `pale`, `cream`, `inside` and `room` glow after dark.
+`?tents=previous` shows the earlier tents.
+
+Every way in or out goes through `src/isle/terrain-doorway.js`: the door or the tent flaps open, Pip steps through, they
+close, and a circle shuts on Pip and opens in the next place. Wait for `visit.leaving` to clear before testing what is
+outside. Pip's small moments when standing still are in `src/isle/terrain-idle.js` (`tests/home-moments.js`).
 
 The material tests run in Node with the bundled Three.js. Browser tests run Chromium with SwiftShader (`--use-gl=swiftshader`), take 10–90 s each, and drive the game through a test
 hook: pages loaded with `window.__farmTest = 1` replace it with helpers; on the island

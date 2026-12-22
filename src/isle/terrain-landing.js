@@ -37,7 +37,9 @@ function landingIsland(lineup=false,days=false){
   plan.travel=!!plan.ridge&&dev.get('practice')==='1'&&dev.get('travel')==='1';
   plan.workshop=plan.travel&&dev.get('workshop')==='1';
   plan.inclines=plan.travel&&(plan.workshop||dev.get('incline')==='1');
-  if(plan.workshop)spawn.splice(0,2,-14.18,-1.18);
+  plan.routes=plan.travel&&!plan.inclines&&dev.get('routes')==='1';
+  if(plan.routes)spawn.splice(0,2,-15,-11.8);
+  else if(plan.workshop)spawn.splice(0,2,-14.18,-1.18);
   else if(plan.inclines)spawn.splice(0,2,-13,-10.17);
   else if(plan.travel)spawn.splice(0,2,-13,-4.2);
   plan.festival=!!plan.ridge&&morningFestival();
@@ -525,7 +527,8 @@ function morningAwards(gear,arm,craft,fair=false){
   function show(item,raise,reveal=null,progress=0){
     if(!arm)return;
     const key=item==='goldRod'?'rod':item;
-    if(!models.has(key)){
+    const variant=key==='rod'?gear.rod?.userData.rod||key:key+(gear[key]?.userData.gardenLevel||'');
+    if(!models.has(variant)){
       if(!gear[key]&&key!=='coin')return;
       const model=key==='coin'?craft(add=>{
         add(cyl(.18,.18,.05,24).rotateX(Math.PI/2),'#ffbd30','brass');
@@ -540,9 +543,9 @@ function morningAwards(gear,arm,craft,fair=false){
       const group=new T.Group();
       group.name='Raised gift';group.userData.item=key;
       group.userData.size=Math.min(1.35,1.3/box.getSize(new T.Vector3()).length());
-      group.add(model);pip.add(group);models.set(key,group);
+      group.add(model);pip.add(group);models.set(variant,group);
     }
-    shown=models.get(key);shown.visible=true;
+    shown=models.get(variant);shown.visible=true;
     shown.scale.setScalar(shown.userData.size*(reveal??1));
     const p=shown.position,hand=arm.chain?.[2]||arm.g;
     if(!reduced){

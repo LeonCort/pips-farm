@@ -589,9 +589,7 @@ function brookCamp(scene,m,blocks,control,bar,home){
     }
     if(u===1) reveal=null;
   }
-  const chips=craft(add=>{
-    for(let i=0;i<7;i++) add(box(.105,.048,.045).rotateY(i).translate(.38*Math.sin(i),.21*hash(i,8),.4*Math.cos(i)),'#ffd991','wood');
-  });
+  const chips=campWoodChips(craft);
   scene.add(chips);chips.visible=false;
   const target=document.createElement('div');target.id='yardTarget';
   const action=control('Plocka upp','',act);action.className='yardAction';
@@ -1513,4 +1511,11 @@ function brookCamp(scene,m,blocks,control,bar,home){
   else if(!key && params.has('dock'))home(28.5,8.4);
   return {tufts,dogTarget,mallet,flock:expansion.flock,get carrying(){return !!s.crate && !s.crate.placed;},
     get building(){return !!(busy?.gesture||busy?.gather);},get outingGoal(){return outingGoal;},get delivery(){return delivery;},fatigue,placing,bed,exit,roomKey,roomFrame,get visit(){return visit;},ui,saveSettings,village:trade.village,store:trade.store,rules,nodes,hold,frame,act,tap,perform,action,sleep,marker,star,pig,tents,garden,bench,fire,layout,locate,planKey,accept,cancel,stakes,get finishing(){return !!busy?.n.edge;},get planning(){return planning;},get current(){return current;}};
+}
+
+// The workshop and felling rehearsal share the same batched wood flakes.
+function campWoodChips(craft){
+  return craft(add=>{
+    for(let i=0;i<7;i++) add(box(.105,.048,.045).rotateY(i).translate(.38*Math.sin(i),.21*hash(i,8),.4*Math.cos(i)),'#ffd991','wood');
+  });
 }

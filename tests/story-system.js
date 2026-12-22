@@ -465,3 +465,12 @@ for(const actor of ['west','east']){
     assert(card.lines.at(-1).includes('Visa '+voices[actor].name));
   }
 }
+// Recipe sources follow completed story keys, never a generic "work" ID.
+{
+  const log=[],stock={apple:1};
+  const story=C.islandTale({lesson:1},stock,new Set(),undefined,undefined,(source,key)=>log.push([source,key]));
+  story.state.step=11;
+  const key=story.stage().key;
+  assert(key);assert(!story.advance());assert(!log.length);
+  stock.apple=3;assert(story.advance());assert.deepEqual(log,[['quest',key]]);
+}

@@ -94,13 +94,20 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     await key('Enter');await key('q');
     assert.equal(await page.locator('.tentStore section button:disabled').count(),2);
     await key('Enter');await tap('.sill [aria-label="Gå ut"]');
+    // Exit now goes through a closing iris and an outdoor step. Wait for
+    // both before staging the next visit, so the prior exit cannot close it.
+    const outside=()=>page.waitForFunction(()=>{
+      const m=__farmTest.terrain.yard.morning;
+      return !m.market.visit&&!m.busy&&!document.querySelector('.hmIris:not([hidden])');
+    },null,{timeout:60000});
+    await outside();
     for(const owner of ['west','east']){
       await page.evaluate(owner=>__farmTest.terrain.yard.morning.market.enter({owner,pos:[0,0]}),owner);
       await page.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.entry);
       await page.touchscreen.tap(512,288);await closed();
       await tap('.pins [aria-label^="Prata"]');
       await page.locator('.tentTalk .story').waitFor();
-      await key('Escape');await tap('.pins [aria-label="Gå ut"]');
+      await key('Escape');await tap('.pins [aria-label="Gå ut"]');await outside();
     }
     // Give the tent using the normal dialogue completion path.
     await tap('.speech.greet');
@@ -119,10 +126,10 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
     // Check the blade direction in Pip's frame, independent of camera yaw.
     // The old grip followed the palm but always aimed the axe forward.
     const axe=await page.evaluate(()=>__farmTest.isle().run(`(()=>{
-      // First Morning adds the wrapped grip to a clone of the shared axe.
-      // Identify that exact head on the wrist, even while the tool is hidden.
-      const lab=__farmTest.terrain,head=TOOL.axe.children[0].geometry;
-      const tool=TOOL.axe.parent.children.find(g=>g!==TOOL.axe&&g.children[0]?.geometry===head);
+      // The tiered head is batched separately from the shared engine axe.
+      // Find the actual iron model on Pip's wrist before drawing it.
+      const lab=__farmTest.terrain;
+      const tool=TOOL.axe.parent.children.find(g=>g.userData.axe==='iron');
       if(!tool)throw Error('Missing First Morning axe on wrist');
       function sample(n){
         for(let i=0;i<n;i++)lab.tick(.05);

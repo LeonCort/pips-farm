@@ -81,7 +81,7 @@ function morningTravel(scene,m,craft,gear,arm,place){
     if(pole){tool.children[0].rotation.x=Math.PI;tool.children[0].position.y=3.6;}
     tool.visible=false;tool.scale.setScalar(pole?poleScale:.56);arm.g.add(tool);
     scene.add(model);model.visible=false;
-    if(plan.workshop)continue;
+    if(plan.workshop||plan.routes)continue;
     const pos=[plan.spawn[0]+(pole?1.39:.73),plan.spawn[1]-.12];
     const prop=place(tool.clone(),pos);prop.visible=true;prop.rotation.z=pole?-.24:.05;
     pickups.push({pickTravel:true,kind,pos,prop});
@@ -177,11 +177,26 @@ function morningTravel(scene,m,craft,gear,arm,place){
     lead.chain[2].updateWorldMatrix(true,false);
     lead.chain[2].localToWorld(hand.set(-lead.s*.054,-.056,.003));
   }
+  // Brace the feet at the cliff, then raise both hands as the sections
+  // open. Keep the final rail transform identical to a restored installation.
+  function fit(site,f){
+    const model=site.model,lift=smooth(.08,.89,f);
+    model.scale.set(.7+.3*lift,.27+.73*lift,.7+.3*lift);
+    model.rotation.x=.31*lift;
+    if(reduced||!PIP2.refs?.active||!arm.chain)return;
+    const r=PIP2.refs,reach=Math.sin(Math.PI*f),hip=.624-.12*reach*(1-lift);
+    strideBody(r,hip,.26*reach,0,0,0,(.21-.48*lift)*reach,0);
+    for(const l of limbs){
+      if(l.arm)morningHands.reach(l,hand.set(-l.s*(.24+.085*reach),.67+reach*(.14+.44*lift),.06+.29*reach));
+      else strideLeg(l,hip,0,0,0);
+    }
+    r.pack.group.position.copy(r.torso.position);r.pack.group.rotation.copy(r.torso.rotation);
+  }
   function pose(b,phase){
-    const {n,start:s}=b,{dx,dz,d,h,cx,cz}=n,pole=n.kind==='pole',down=h<0;
+    const {n}=b,s=n.fixed?n.origin:b.start,{dx,dz,d,h,cx,cz}=n,pole=n.kind==='pole',down=h<0;
     // Reserve the last third for the turn and retrieval. The dog completes
     // its bound before Pip steps back towards the edge.
-    const u=pole?phase:Math.min(1,phase/.68);
+    const u=pole||n.fixed?phase:Math.min(1,phase/.68);
     const lead=dx<-.45?arm.partner:arm,side=lead===arm?1:-1;
     const r=PIP2.refs,live=r?.active&&arm.chain&&!morningPrevious;
     const t=smooth(.16,.86,u),arc=4*t*(1-t),plant=smooth(0,.19,u)-smooth(.77,1,u);
@@ -240,11 +255,12 @@ function morningTravel(scene,m,craft,gear,arm,place){
       const along=(n.mid-sign*(.94-.49*level))*approach;
       const dist=along+(d-along)*exit;
       p.set(s.x+dx*dist,base+1.5*level,s.z+dz*dist);
-      const turn=smooth(.68,.81,phase),reach=smooth(.76,.85,phase)-smooth(.855,.965,phase);
+      if(n.fixed)p.lerp(b.start,1-approach);
+      const turn=n.fixed?0:smooth(.68,.81,phase),reach=n.fixed?0:smooth(.76,.85,phase)-smooth(.855,.965,phase);
       const lift=smooth(.855,.985,phase);
       // Step off facing away on either bank, then turn to face the rail.
       // Coming down, turn out only after both boots clear the last rung.
-      pip.rotation.y=n.yaw+Math.PI*(turn+(down?1-smooth(.53,.68,phase):0));
+      pip.rotation.y=n.yaw+Math.PI*(turn+(down?1-(n.fixed?smooth(.81,1,u):smooth(.53,.68,phase)):0));
       const lean=down?.36:.86,stoop=hip-(down?.09:.24)*reach;
       if(live){
         const beat=reduced?0:Math.sin(level*5*Math.PI)*plant;
@@ -258,29 +274,31 @@ function morningTravel(scene,m,craft,gear,arm,place){
           }else strideLeg(l,stoop,.14*plant,.12*plant-.11*l.s*beat,0);
         }
       }
-      ladder.visible=phase<1;
-      ladder.rotation.set(.31,n.yaw+(down?Math.PI:0),0,'YXZ');
-      ladder.scale.setScalar((.01+.99*smooth(0,.17,u))*(1-.44*lift));
-      ladder.position.set(cx-sign*dx*.61,base,cz-sign*dz*.61);
-      if(phase>.76){
-        // Pivot around the rung within reach, so collecting from above
-        // pulls the ladder up over the lip instead of through the cliff.
-        const rung=down?.83:1.79;
-        tip.set(0,rung,0).applyQuaternion(ladder.quaternion).add(ladder.position);
-        if(live){
-          arm.chain[2].updateWorldMatrix(true,false);
-          arm.chain[2].localToWorld(hand.set(-arm.s*.054,-.056,.003));
-        }else hand.set(p.x+.32*dz,p.y+.72,p.z-.32*dx);
-        if(live){
-          const other=arm.partner.chain[2];
-          other.updateWorldMatrix(true,false);
-          other.localToWorld(lower.set(arm.s*.054,-.056,.003));
-          hand.lerp(lower,.5*(1-smooth(.855,.92,phase)));
+      if(!n.fixed){
+        ladder.visible=phase<1;
+        ladder.rotation.set(.31,n.yaw+(down?Math.PI:0),0,'YXZ');
+        ladder.scale.setScalar((.01+.99*smooth(0,.17,u))*(1-.44*lift));
+        ladder.position.set(cx-sign*dx*.61,base,cz-sign*dz*.61);
+        if(phase>.76){
+          // Pivot around the rung within reach, so collecting from above
+          // pulls the ladder up over the lip instead of through the cliff.
+          const rung=down?.83:1.79;
+          tip.set(0,rung,0).applyQuaternion(ladder.quaternion).add(ladder.position);
+          if(live){
+            arm.chain[2].updateWorldMatrix(true,false);
+            arm.chain[2].localToWorld(hand.set(-arm.s*.054,-.056,.003));
+          }else hand.set(p.x+.32*dz,p.y+.72,p.z-.32*dx);
+          if(live){
+            const other=arm.partner.chain[2];
+            other.updateWorldMatrix(true,false);
+            other.localToWorld(lower.set(arm.s*.054,-.056,.003));
+            hand.lerp(lower,.5*(1-smooth(.855,.92,phase)));
+          }
+          tip.lerp(hand,smooth(.805,.86,phase));
+          ladder.rotation.set(-.31*sign+(.18+.31*sign)*lift,n.yaw+Math.PI-1.42*smooth(.855,.929,phase),0,'YXZ');
+          ladder.position.copy(tip).sub(axis.set(0,(rung+(.83-rung)*lift)*ladder.scale.y,0).applyQuaternion(ladder.quaternion));
+          if(!b.packed&&phase>=.855){b.packed=true;brookSound('basket');}
         }
-        tip.lerp(hand,smooth(.805,.86,phase));
-        ladder.rotation.set(-.31*sign+(.18+.31*sign)*lift,n.yaw+Math.PI-1.42*smooth(.855,.929,phase),0,'YXZ');
-        ladder.position.copy(tip).sub(axis.set(0,(rung+(.83-rung)*lift)*ladder.scale.y,0).applyQuaternion(ladder.quaternion));
-        if(!b.packed&&phase>=.855){b.packed=true;brookSound('basket');}
       }
     }
     if(!b.hit&&u>=.18){brookSound(pole?'water':'basket');b.hit=true;}
@@ -316,7 +334,7 @@ function morningTravel(scene,m,craft,gear,arm,place){
     tool.position.add(axis.set(0,.87*(tool.scale.y-scale),0).applyQuaternion(tool.quaternion));
     tool.scale.y=scale;
   }
-  return {aim,pose,frame,carryPole};
+  return {aim,pose,frame,carryPole,fit};
 }
 
 // Apply after normal gait has sampled the route so its planted stance

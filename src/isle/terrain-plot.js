@@ -35,9 +35,30 @@ function hmNearest(x,z,clear,reach=620){
   }
 }
 // Walls only. Circles include Pip's body and end where the open row begins.
-function hmPlotBlocks({x,z},cottage){
-  if(!cottage)return [-.89,0,.89].map(dx=>[x+dx,z,1.23]);
-  return [-1.5,-.5,.5,1.5].flatMap(dx=>[-.65,.75].map(dz=>[x+dx,z+dz,.9]));
+function hmPlotBlocks({x,z},level,turned=false){
+  if(!level)return [-.89,0,.89].map(dx=>[x+dx,z,1.23]);
+  // The house grows sideways: a room behind, then the left wing and the right.
+  const sides=[[-1.6,level>3],[1.6,level>4]].flatMap(([dx,built])=>built?[[dx,-.65,.9],[dx,.55,.9]]:
+    [[Math.sign(dx)*1.85,.95,.62],...(level>2?[[dx,-.7,.95]]:[])]);
+  return [[-.5,-.05,.9],[.5,-.05,.9],[-.5,.75,.9],[.5,.75,.9],...(level>2?[[-.5,-.65,.9],[.5,-.65,.9]]:[]),...sides,...(level>6?[[(turned?-1:1)*1.7,1.05,.64]]:[])]
+    .map(([dx,dz,r])=>[x+dx,z+dz,r]);
+}
+// One ball of a clipped hedge: small pointed leaves, folded along the middle,
+// so it belongs with the tree crowns.
+function hmClipped(r,seed){
+  const v=[],n=gfxLow?22:46,at=new T.Vector3(),down=new T.Vector3(),side=new T.Vector3(),up=new T.Vector3(0,1,0);
+  for(let i=0;i<n;i++){
+    const h=1-1.55*(i+.5)/n,a=i*2.39996+seed,d=Math.sqrt(1-h*h);
+    at.set(Math.cos(a)*d,h,Math.sin(a)*d);side.crossVectors(up,at).normalize();down.crossVectors(at,side).normalize().negate();
+    if(h>.86)down.set(Math.cos(a),0,Math.sin(a)); // the top leaves fan outwards
+    const l=r*(.62+.2*hash(i,seed)),w=l*.36,p=(f,s,o)=>{
+      const q=at.clone().multiplyScalar(r*(.9+o)).addScaledVector(down,f*l).addScaledVector(side,s*w);
+      return [q.x,q.y*.9,q.z*.92];
+    };
+    const base=p(-.45,0,.02),left=p(.02,-1,.04),right=p(.02,1,.04),mid=p(.05,0,.13),tip=p(.62,0,.16);
+    v.push(...base,...left,...mid,...left,...tip,...mid,...tip,...right,...mid,...right,...base,...mid);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.computeVertexNormals();return g;
 }
 // Stepping stones to the door and a clipped hedge in both front corners. All
 // flat or evergreen, so nothing here looks like a find to pick up.
@@ -47,7 +68,10 @@ function hmEntrance(add,oval,plot,open){
   for(const s of [-1,1]){
     for(const [x,z,r] of [[.24,2.5,.2],[.56,2.55,.17],[.84,2.57,.135],[.2,2.2,.15]]){
       const u=s*(plot.w-x);
-      if(open(plot.x+u,plot.z+z))oval(u,r*.72,z,r,r*.9,r*.92,x<.3?'#4d8442':'#639a4b','leaf',x*9);
+      if(open(plot.x+u,plot.z+z)){
+        oval(u,r*.72,z,r*.9,r*.82,r*.84,'#2f5f33','leaf',x*9);
+        add(hmClipped(r,x*9+s).translate(u,r*.72,z),(a,b,c,i)=>new T.Color(x<.3?'#4d8442':'#639a4b').multiplyScalar(.8+.4*clamp(b/(r*1.7),0,1)+.14*hash(i>>2,31)),'leaf');
+      }
     }
   }
 }
@@ -57,7 +81,7 @@ function hmFuse(model){
   const sets=new Map(),back=new T.Matrix4();
   model.updateMatrixWorld(true);back.copy(model.matrixWorld).invert();
   model.traverse(o=>{
-    if(!o.isMesh||o.isInstancedMesh||o.geometry.index)return;
+    if(!o.isMesh||o.isInstancedMesh||o.geometry.index||o.geometry.hmPose||o.name==='Tent shine')return;
     const id=o.material.uuid+Object.keys(o.geometry.attributes);
     if(!sets.has(id))sets.set(id,[]);
     sets.get(id).push(o);
@@ -121,16 +145,17 @@ function hmSettlePlot({plan,m,blocks,craft,place,scene},home,model,{homes=[...pl
   }
   plan.homes.push(home);
   m.buildings.add(model);(plan.shelters??={})[home.owner]=model;
-  let solid=hmPlotBlocks(plot,false),cottage=false,shape='';
+  let solid=hmPlotBlocks(plot,0),built=0,flip=false,shape='';
   blocks.push(...solid);
   if(home.owner==='pip'){
     plan.pipShelter=model;
     // The cottage replaces the tent's collision and camera profile with its own.
     plan.refreshShelter=house=>{
-      if(cottage!==!!house.level){
-        cottage=!!house.level;
+      const step=hmBefore&&house.level?7:house.level,turned=house.side===1;
+      if(built!==step||flip!==turned){
+        built=step;flip=turned;
         for(const b of solid)blocks.splice(blocks.indexOf(b),1);
-        solid=hmPlotBlocks(plot,cottage);blocks.push(...solid);
+        solid=hmPlotBlocks(plot,built,turned);blocks.push(...solid);
         plan.built=(plan.built||0)+1;
       }
       const now=house.level?plan.cottageVersion:'';

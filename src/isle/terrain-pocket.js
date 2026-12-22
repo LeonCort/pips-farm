@@ -39,11 +39,17 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     art.incline='<path fill="#d88342" d="M5 46V34H17V23H29V12H48V46Z"/><path stroke="#ffda86" stroke-width="6" d="M6 33H19M18 22H31M30 11H48"/><path stroke="#178f80" stroke-width="5" d="M39 14V44"/>';
     names.buildIncline='Bygg trappa';
     art.buildIncline=art.incline+'<circle cx="40" cy="39" r="14" fill="#14896d"/><path stroke="white" stroke-width="5" d="M33 39L38 44L47 34"/>';
+  }
+  if(days||travel){
     names.ladder='Stege';
     art.ladder='<g transform="rotate(32 28 28)" stroke-width="7"><path d="M17 7V49M39 7V49M17 15H39M17 28H39M17 41H39" stroke="#874526"/><path d="M17 7V49M39 7V49M17 15H39M17 28H39M17 41H39" stroke="#ffba59" stroke-width="4"/><path d="M17 9V13M39 9V13" stroke="#26a799"/></g>';
   }
   const icons={};
   for(const k in art)icons[k]='<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+art[k]+'</svg>';
+  if(days){
+    for(const k of ['rod','can','net','shovel'])icons[k]=morningTierArt(k,0);
+    icons.reelRod=morningTierArt('rod',1);icons.goldRod=morningTierArt('rod',2);
+  }
   const shade=document.createElement('div');shade.className='pocketShade';shade.hidden=true;hud.appendChild(shade);
   shade.onclick=e=>{if(e.target===shade)close();};
   const panel=document.createElement('div');panel.className='pocketPanel';shade.appendChild(panel);
@@ -161,7 +167,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     });
     return {copy,items};
   }
-  return {tools,icons,names,slots,fishSlot:slots[keys.indexOf('fish')],saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  return {panel,tools,icons,names,slots,fishSlot:slots[keys.indexOf('fish')],saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.
