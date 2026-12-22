@@ -300,13 +300,13 @@ function hmLeafGlow(){
   return g;
 }
 // One module from tools/home_stages.py, painted and shaded.
-function hmStagePiece(add,name,mirror,paints){
+function hmStagePiece(add,name,mirror,paints,speck=.45){
   const shade=new T.Color('#5d3a4e');
   for(const [ink,coat,points,corners,light] of hmStageModels[name][0]){
     const base=paints[ink]||ink,dim=hmBytes(light,Uint8Array);
     // Baked occlusion pulls a face towards plum, never towards grey.
     add(hmStageShape(hmBytes(points,Int16Array),hmBytes(corners,Uint16Array),mirror),(x,y,z,i)=>{
-      const c=tone(base,x*31.1+y*53.3+z*77.7,.45),k=1-.54*(1-dim[i]/255);
+      const c=tone(base,x*31.1+y*53.3+z*77.7,speck),k=1-.54*(1-dim[i]/255);
       const r=c.r,g=c.g,b=c.b;
       return c.setRGB(r*(shade.r+(1-shade.r)*k),g*(shade.g+(1-shade.g)*k),b*(shade.b+(1-shade.b)*k));
     },coat);

@@ -123,6 +123,8 @@ const islandProfiles={...islandFinishes,paint:islandPaint,
   bill:islandProfile(islandPaint,{rough:.97,depth:.06,absorb:.03,gloss:.04}),
   down:islandProfile(islandFinishes.cloth,{rough:1,depth:.48,contrast:.34,fibre:.66,scale:1.56,absorb:.12,gloss:.06}),
   puffer:islandProfile(islandFinishes.cloth,{rough:.86,depth:.05,contrast:.04,fibre:.1,scale:1.65,absorb:.05,gloss:.08}),
+  // Taut tent canvas: smooth from the play camera, a fine weave close by.
+  canvas:islandProfile(islandFinishes.cloth,{rough:.9,depth:.07,contrast:.06,fibre:.12,scale:1.65,absorb:.16,gloss:.1}),
   castKnit:islandProfile(islandFinishes.cloth,{rough:.98,depth:.29,contrast:.22,fibre:.38,scale:1.65,absorb:.15,gloss:.06}),
   fur:islandProfile(islandFinishes.cloth,{rough:.93,fibre:.88,depth:.88,absorb:.19,gloss:.18}),
   hair:islandProfile(islandFinishes.cloth,{rough:.62,fibre:.68,depth:.68,absorb:.14,gloss:.23}),

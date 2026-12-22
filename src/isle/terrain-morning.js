@@ -162,7 +162,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(landing){g.add(hmTentFlaps(craft,1.04*.866,1.04*.87*1.5,.75,color));g.scale.setScalar(1.5);}
     return g;
   }
-  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>i<2?tent(c):neighbourTent(craft,i));
+  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>landing&&!hmTentsBefore?hmTentModel(craft,i):i<2?tent(c):neighbourTent(craft,i));
   const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
   for(const roll of rolls){roll.visible=false;pip.add(roll);}
 
@@ -1707,6 +1707,7 @@ function morningGame(scene,m,blocks,control,bar){
   function frame(dt,wide,t,moving){
     const hour=dayFrac(),dark=Math.max(smooth(.62,.72,hour),1-smooth(.01,.05,hour));
     doorPools(dark>0?doors().map(d=>d.pos):[],dark);
+    hmTentLights(plan.shelters,dark);
     if(market)smoke(plan.pipShelter,market.house,dt,dark,season==='winter');
     if(plan.hall){const lamps=plan.hall.getObjectByName('Workshop lamps');if(lamps)lamps.visible=dark>.3;}
     if(plan.cottageGlow){

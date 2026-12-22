@@ -28,6 +28,70 @@ function tentBundle(craft,colour){
   return roll;
 }
 
+// The pitched tents, modelled in tools/home_stages.py. Pip has the triangle, the
+// rabbit a plump dome with ears and the duck a sailor's tunnel with a mast. The
+// swatch only changes the dye. ?tents=previous shows the earlier ones.
+const hmTentsBefore=typeof location!=='undefined'&&new URLSearchParams(location.search).get('tents')==='previous';
+const hmTentKinds=['ridge','dome','tunnel'];
+// Canvas lets the lamp inside shine through, but seams, rope and poles do not,
+// as in Leon's night picture (2026-12-21). One additive draw, only after dark.
+function hmTentShine(shape,cool){
+  // Opacity is the dimmer. The camera cutaway keeps resetting the colour.
+  const mesh=new T.Mesh(shape,new T.MeshBasicMaterial({vertexColors:true,color:cool?'#c2d0bd':'#ffb765',opacity:0,transparent:true,depthWrite:false,fog:false,
+    blending:T.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
+  mesh.name='Tent shine';mesh.visible=false;mesh.renderOrder=2;
+  return mesh;
+}
+function hmTentGlow(name,paints){
+  const pos=[],ink=[],c=new T.Color(),lamp=new T.Vector3(0,.8,0),q=new T.Vector3();
+  for(const [key,,points,corners,light] of hmStageModels[name][0]){
+    const k={cloth:1,pale:1,cream:.72,inside:1.1,room:1.5}[key];
+    if(!k)continue;
+    c.set(paints[key]);
+    const p=hmBytes(points,Int16Array),order=hmBytes(corners,Uint16Array),dim=hmBytes(light,Uint8Array);
+    order.forEach((n,i)=>{
+      q.set(p[n*3],p[n*3+1],p[n*3+2]).multiplyScalar(.001);
+      // Brightest beside the lamp, dim towards the ground and the crown.
+      const near=k*Math.exp(-(q.distanceToSquared(lamp)-1)*.42)*smooth(-.25,.5,q.y);
+      pos.push(q.x/1.5,q.y/1.5,q.z/1.5);ink.push(c.r*near,c.g*near,c.b*near);
+    });
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(ink,3));
+  return hmTentShine(g,paints.cool);
+}
+function hmTentPaints(colour){
+  const dye=campFabrics[colour],mix=(to,k)=>'#'+new T.Color(dye).lerp(new T.Color(to),k).getHexString();
+  // Cream thread turns a blue dye grey, so the cool ones fade towards sky.
+  const cool=colour===1||colour>3;
+  return {cool,cloth:dye,pale:mix(cool?colour===1?'#a5f2d2':'#9fe2ff':'#fff0c4',cool?.36:.3),deep:mix('#4a1f3c',.3),cream:'#ffedc6',inside:'#b9713f',room:'#eaa455'};
+}
+function hmTentModel(craft,colour){
+  const name=hmTentKinds[colour>>1],paints=hmTentPaints(colour),g=new T.Group(),u=1/1.5;
+  // The model is in metres of the island. The plot, the camera and the bag all
+  // know a tent as one and a half times its own drawing.
+  g.scale.setScalar(1.5);
+  const body=craft(add=>hmStagePiece((shape,...more)=>add(shape.scale(u,u,u),...more),name,false,paints,.1));
+  body.add(hmTentGlow(name,paints));g.add(body);
+  const lamp=new T.BufferGeometry();
+  lamp.setAttribute('position',new T.Float32BufferAttribute(hmStageModels[name][1].map(v=>v*.001*u),3));
+  const light=new T.Mesh(lamp,new T.MeshBasicMaterial({color:0xffcb70}));
+  light.name='Tent lamp';light.visible=false;body.add(light);
+  const flaps=name==='ridge'?hmTentFlaps(craft,1.52*u,2.3*u,1.16*u,paints.pale,'canvas'):
+    hmArchFlaps(craft,(name==='dome'?.54:.53)*u,(name==='dome'?.9:.92)*u,(name==='dome'?1.6:1.17)*u,paints.pale,'#fff1c9','canvas');
+  const curtains=[];flaps.traverse(o=>{if(o.geometry?.hmPose)curtains.push(o);});
+  for(const o of curtains)o.add(hmTentShine(o.geometry,paints.cool));
+  g.add(flaps);
+  return g;
+}
+// Every lamp on the island goes on at dusk. A tent still in the bag stays dark.
+function hmTentLights(shelters,dark){
+  for(const g of Object.values(shelters||{}))g.traverse(o=>{
+    if(o.name==='Tent shine'){o.visible=dark>.02;o.material.opacity=.62*dark;}
+    else if(o.name==='Tent lamp')o.visible=dark>.3;
+  });
+}
+
 function neighbourTent(craft,colour){
   const round=colour<4,cloth=campFabrics[colour],cream='#ffedc6',wood='#925634';
   const g=new T.Group();

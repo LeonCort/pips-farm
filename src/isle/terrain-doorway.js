@@ -8,7 +8,7 @@
 
 // A cloth panel whose every corner follows pose(a,b,open). a runs from the
 // opening (0) to the side (1), b from the ground (0) to the top (1).
-function hmCurtain(craft,s,cols,rows,pose,paint){
+function hmCurtain(craft,s,cols,rows,pose,paint,coat='cloth'){
   const at=[],param=[],closed=(a,b)=>pose(a,b,0);
   const put=(...list)=>{for(const [i,j] of list){param.push(i/cols,j/rows);at.push(...closed(i/cols,j/rows));}};
   for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
@@ -21,7 +21,7 @@ function hmCurtain(craft,s,cols,rows,pose,paint){
     // The colour callback counts triangles in the order they were built.
     const k=i*6;
     return new T.Color(paint((param[k]+param[k+2]+param[k+4])/3,(param[k+1]+param[k+3]+param[k+5])/3));
-  },'cloth'));
+  },coat));
   let mesh=null;made.traverse(o=>{if(o.isMesh)mesh=o;});
   const g=mesh.geometry,pos=g.attributes.position,nor=g.attributes.normal,e=.012;
   if(pos.count*2!==param.length)throw Error('Curtain lost its corners');
@@ -46,25 +46,25 @@ function hmCurtain(craft,s,cols,rows,pose,paint){
 }
 const hmGather=(from,to,t)=>from+(to-from)*t;
 // The two flaps of an A-frame tent. Tied back they flare out like curtains.
-function hmTentFlaps(craft,hw,top,zf,cloth){
+function hmTentFlaps(craft,hw,top,zf,cloth,coat){
   const g=new T.Group(),dw=hw*.44,dh=top*.74;
   for(const s of [-1,1])g.add(hmCurtain(craft,s,10,8,(a,b,t)=>{
     const w=hw*(1-b),lift=Math.sin(Math.PI*b);
     return [s*hmGather(dw*(1-b)*(a*1.05-(s>0?.04:0)),w*(.439+.315*a+.045*Math.sin(b*5)),t),
       hmGather(.016+b*dh*.99,.016+b*dh,t),
       zf+.03+(s>0?.008:0)+.014*(1-t)*Math.sin(a*8)*(1-b)+t*(.022*Math.sin(a*14)+.05)*lift+.2*Math.sin(Math.PI*t)*(1-b)*(1-a*.6)];
-  },(a,b)=>a<.12||b<.1?'#fff1c9':cloth));
+  },(a,b)=>a<.12||b<.1?'#fff1c9':cloth,coat));
   return g;
 }
 // An arched door of canvas, for the round and the square tent.
-function hmArchFlaps(craft,w,shoulder,z,cloth,trim){
+function hmArchFlaps(craft,w,shoulder,z,cloth,trim,coat){
   const g=new T.Group(),high=x=>shoulder+w*Math.sqrt(Math.max(0,1-Math.min(1,x/w)**2));
   for(const s of [-1,1])g.add(hmCurtain(craft,s,10,8,(a,b,t)=>{
     // Tied at a third of the height, so the cloth narrows there.
     const tie=1-.5*Math.exp(-(((b-.42)/.24)**2)),x0=w*(a*1.02-(s>0?.05:0)),x1=w*(1.24-.52*(1-a)*tie);
     return [s*hmGather(x0,x1,t),.012+b*hmGather(high(Math.max(0,x0))*.985,high(Math.max(0,x0)*.4+w*.5)*.99,t),
       z+.012+(s>0?.006:0)+.01*(1-t)*Math.sin(a*9)*(1-b)+t*(.03+.018*Math.sin(a*15))+.15*Math.sin(Math.PI*t)*(1-b)*(1-a*.6)];
-  },(a,b)=>a<.12||b<.1?trim:cloth));
+  },(a,b)=>a<.12||b<.1?trim:cloth,coat));
   return g;
 }
 // The workshop is a shop: its curtains always stand a little open.
