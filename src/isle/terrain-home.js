@@ -36,7 +36,7 @@ const hmKinds={
   tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
   table:{top:.58,feet:[.315,.315,.38,.38]},
   cafe:{w:4,d:4,top:.66,slots:[[-.43,-.36],[.43,-.36],[-.43,.36],[.43,.36]]},
-  island:{w:4,d:4,top:.86,slots:[[-.5,-.45],[.5,-.45],[-.5,.45],[.5,.45]]},
+  island:{w:4,d:4,top:.86,high:1.72,slots:[[-.5,-.45],[.5,-.45],[-.5,.45],[.5,.45]]},
   shower:{w:3,d:3,use:'wash',seats:[[0,.04]],closed:true,tall:1.2,high:2},
   mug:{small:true},
   light:{instead:'lantern',shine:{day:1.43,dim:1.43,reach:5.25,y:1.43,tone:0xffce81,pool:2.9}},

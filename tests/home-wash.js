@@ -8,9 +8,10 @@ async function run(b,view){
   p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200));});
   await p.route('**/*',r=>{const u=new URL(r.request().url()),file=u.pathname.slice(1);return u.origin==='http://localhost'&&!file.includes('..')?r.fulfill({path:file==='test-isle.html'?'build/test-isle.html':file}):r.abort();});
   const seed=JSON.parse(fs.readFileSync('build/morning.json')),m=seed.market;seed.position=[4.25,18.55];seed.active=null;
-  const decor=['shower','cafe','island','mug','reading','tape','plant','velvet'].map((k,i)=>k+'#'+(i+1));
+  const decor=['shower','cafe','island','mug','reading','tape','plant','velvet','shower'].map((k,i)=>k+'#'+(i+1));
   m.goods=['bed','plant'];m.packed=[];m.house={level:5,balance:0,wall:0,floor:0,decor};
-  m.furniture=[{key:'bed',x:3.3,z:-3.3,turn:0},{key:'shower#1',x:.275,z:-.275,turn:0}];
+  m.furniture=[{key:'bed',x:3.3,z:-3.3,turn:0},{key:'shower#1',x:.275,z:-.275,turn:0},{key:'shower#9',x:.275,z:-.275,turn:0,room:'rear'}];
+  m.house.rooms={rear:{wall:1,floor:0,dim:false}};
   await p.addInitScript(s=>{window.__farmTest=1;localStorage.setItem('morning-look-v2-1','{"name":"Sol"}');localStorage.setItem('pips-morning-settings','{"sound":true}');if(!localStorage.getItem('pips-first-morning-v2'))localStorage.setItem('pips-first-morning-v2',JSON.stringify(s));},seed);
   const boot=async()=>{
     await p.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality='+quality+'&nolog=1&start=home&projection=stable&opening=landing&season=summer&days=1',{timeout:90000});
@@ -21,9 +22,24 @@ async function run(b,view){
   const enter=async()=>{await p.evaluate(()=>{const m=__farmTest.terrain.yard.morning;m.market.enter(m.plan.homes.find(h=>h.owner==='pip'));});await p.waitForFunction(()=>{const v=__farmTest.terrain.yard.morning.market.visit;return v&&!v.entry;});await p.waitForTimeout(700);};
   const put=(key,x,z,turn=0)=>market((m,[key,x,z,turn])=>{m.decorate(key);while(m.editing.turn!==turn)m.adjust(0,0,1);m.adjust(x-m.editing.x,z-m.editing.z);m.confirm();const ok=!m.editing;if(!ok)m.confirm(true);return ok;},[key,x,z,turn]);
   const stand=async(x,z)=>{await game('pip.position.set('+x+',.04,'+z+');1');await p.waitForTimeout(400);};
-  const tap=async()=>{const at=await market(m=>{const v=m.furniture.get('shower#1').mesh.position.clone();v.y+=.3;v.project(m.homeCamera);return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2];});await p.touchscreen.tap(...at);};
+  const tap=async(key='shower#1')=>{const at=await market((m,key)=>{const v=m.furniture.get(key).mesh.position.clone();v.y+=key[0]==='s'?.3:.12;v.project(m.homeCamera);return [(1+v.x)*innerWidth/2,(1-v.y)*innerHeight/2];},key);await p.touchscreen.tap(...at);};
   const wet=()=>market(m=>['water','foam','steam'].map(n=>m.furniture.get('shower#1').mesh.getObjectByName(n).visible));
-  const washing=()=>p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.visit?.seat?.stay>0);
+  // Everything about the shower is noted in the page the moment the water runs. On
+  // a busy computer the whole tune can be over before the next question gets there.
+  const washing=()=>p.waitForFunction(()=>{
+    const m=__farmTest.terrain.yard.morning.market,s=m.visit?.seat;if(!(s?.stay>0))return false;
+    const g=m.furniture.get(s.key).mesh,at=__farmTest.isle().run('[pip.position.x,pip.position.z]');
+    window.bath=s;window.noted={at,from:[s.from.x,s.from.z],wet:['water','foam','steam'].map(n=>g.getObjectByName(n).visible)};return true;
+  });
+  const noted=()=>p.evaluate(()=>noted);
+  // On the way out: how long the water ran, and how long the tune is.
+  const left=async()=>{await p.waitForFunction(()=>bath.up);return p.evaluate(()=>[bath.stay,bath.limit]);};
+  const whole=async label=>{const [stay,limit]=await left();assert(limit>3&&stay>limit&&stay<limit+.5,label+': the water ran for '+stay+' of '+limit);};
+  // Ended by something. If the tune was over before that got there, try again.
+  const early=async(label,begin,act)=>{
+    for(let i=0;i<4;i++){await begin();await act();const [stay,limit]=await left();await out();if(stay<=limit)return;}
+    assert.fail(label+' does not end the shower');
+  };
   const out=()=>p.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.seat);
   const at=async()=>(await game('[pip.position.x,pip.position.y,pip.position.z].join()')).split(',').map(Number);
   const dry=async label=>{assert.deepEqual(await wet(),[false,false,false],label+': the water still runs');assert.equal(await market(m=>m.player.now),null,label+': still sounds');};
@@ -34,15 +50,18 @@ async function run(b,view){
   for(let turn=0;turn<4;turn++){
     if(turn)assert(await put('shower#1',.275,-.275,turn));
     const [dx,dz]=[[0,1],[1,0],[0,-1],[-1,0]][turn];
-    await stand(.275-dx*1.5,-.275-dz*1.5);await tap();await p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.visit.seat);
-    const from=await market(m=>[m.visit.seat.from.x,m.visit.seat.from.z]);
-    assert((from[0]-.275)*dx+(from[1]+.275)*dz>.82,'turn '+turn+': steps in through the wall from '+from);
-    await washing();assert.deepEqual(await wet(),[true,true,true],'turn '+turn+': no water');
-    const [x,,z]=await at();assert(Math.hypot(x-.275,z+.275)<.1,'turn '+turn+': Pip is not under the water');
-    if(!turn){assert(await loud()>.004,'the shower makes no sound');assert.equal(await p.locator('.tentRoom button[aria-label="Kliv ut"]').count(),1);}
-    const began=await market(m=>m.visit.seat.stay);assert(began<4);
+    const go=async()=>{
+      await stand(.275-dx*1.5,-.275-dz*1.5);await tap();await washing();
+      const {from,at,wet}=await noted();
+      assert((from[0]-.275)*dx+(from[1]+.275)*dz>.82,'turn '+turn+': steps in through the wall from '+from);
+      assert.deepEqual(wet,[true,true,true],'turn '+turn+': no water');
+      assert(Math.hypot(at[0]-.275,at[1]+.275)<.1,'turn '+turn+': Pip is not under the water');
+    };
+    if(turn===2)await early('Kliv ut',go,()=>p.locator('.tentRoom button[aria-label="Kliv ut"]').tap({timeout:2500}).catch(()=>{}));
+    else if(turn===3)await early('Escape',go,()=>p.keyboard.press('Escape'));
     // Nobody touches anything. Pip comes out again.
-    if(turn<2)await out();else{await p.keyboard.press('Escape');await out();}
+    else{await go();if(!turn)assert(await loud()>.004,'the shower makes no sound');await whole('turn '+turn);await out();}
+    const {from}=await noted();
     await p.waitForTimeout(200);await dry('turn '+turn);
     const now=await at();assert(Math.hypot(now[0]-from[0],now[2]-from[1])<.02&&Math.abs(now[1]-.04)<.01,'turn '+turn+': Pip ends up at '+now);
   }
@@ -53,6 +72,31 @@ async function run(b,view){
   await market(m=>m.leave());await p.waitForTimeout(200);
   assert.equal(await market(m=>m.player.now),null);assert.equal(await market(m=>m.furniture.get('shower#1').mesh.getObjectByName('water').visible),false,'the water runs in an empty house');
   await enter();
+  // Whatever else stops the water sends Pip out. Nobody scrubs dry hair.
+  assert(await put('tape#6',2.475,1.375));
+  const wash=async()=>{await market(m=>m.player.stop());await stand(.275,1);await tap();await washing();};
+  await early('another tune',wash,()=>tap('tape#6'));await p.waitForTimeout(100);
+  assert.deepEqual(await wet(),[false,false,false]);assert.equal(await market(m=>m.player.now?.key),'tape#6','the tape stops too');
+  await early('a pause',wash,async()=>{await p.evaluate(()=>document.querySelector('#menuBtn').click());await p.waitForTimeout(250);await dry('paused');await p.keyboard.press('Escape');});
+  await dry('after the pause');
+  // The page is hidden: Pip steps out, and what is saved then is a whole home.
+  await early('a hidden page',wash,()=>p.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));window.kept=localStorage.getItem('pips-first-morning-v2');delete document.hidden;}));
+  await dry('after hiding');
+  assert.equal(await game('!!morningValidSave(JSON.parse(window.kept))'),true);
+  const bathed=await p.evaluate(()=>JSON.parse(kept));assert(bathed.position[1]>10,'saved inside the shower: '+bathed.position);
+  assert(bathed.market.furniture.some(o=>o.key==='tape#6')&&!/began|stay|seat/.test(JSON.stringify(bathed.market)),'the shower is in the save');
+  // A frame without time must not turn the water off again.
+  await stand(.275,1);await tap();
+  await p.waitForFunction(()=>{const m=__farmTest.terrain.yard.morning.market,s=m.visit.seat;if(!s||s.began)return false;s.time=.7;for(let i=0;i<2;i++)m.frame(0);window.empty=[s.up,m.player.now?.key];return true;},null,{polling:'raf'});
+  assert.deepEqual(await p.evaluate(()=>empty),[false,'shower#1'],'an empty frame stops the water');
+  await washing();await p.keyboard.press('Escape');await out();
+  // In a side room: walk out of the room in the middle of it.
+  await p.evaluate(()=>[...document.querySelectorAll('.hmPassage')].find(b=>b.portal.id==='rear').click());await p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.furniture.has('shower#9'));
+  await p.waitForTimeout(400);await stand(.275,1);await market(m=>{window.side=m.furniture.get('shower#9').mesh;});
+  await tap('shower#9');await washing();await p.evaluate(()=>document.querySelector('.tentRoom button[aria-label="Till stora rummet"]').click());
+  await p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.furniture.has('shower#1'));
+  assert.deepEqual(await market(m=>[m.visit.seat,m.player.now,side.getObjectByName('water').visible]),[null,null,false],'the water runs in the side room');
+  await dry('back in the main room');assert(await put('tape#6',3.575,3.575));
   // Something in front of the opening: say so, and stay outside.
   assert(await put('cafe#2',.55,1.65));await stand(-1.6,-.3);await tap();await p.waitForTimeout(500);
   assert.equal(await market(m=>!!(m.visit.seat||m.visit.walk)),false,'Pip gets into a blocked shower');await dry('blocked');
@@ -73,8 +117,9 @@ async function run(b,view){
   assert.deepEqual(spots((await market(m=>m.exportState())).furniture),spots(kept),'a reload keeps the tables as they were');
   // With less motion Pip still gets wet, and still gets out.
   await enter();await stand(-2.2,2.4);await tap();await washing();
+  assert.deepEqual((await noted()).wet,[true,true,true],'no water with less motion');
   const still=()=>market(m=>m.furniture.get('shower#1').mesh.getObjectByName('water').position.y),y=await still();await p.waitForTimeout(150);assert.equal(await still(),y);
-  await out();await p.waitForTimeout(200);await dry('with less motion');
+  await whole('with less motion');await out();await p.waitForTimeout(200);await dry('with less motion');
   assert.deepEqual(errors,[]);await p.close();console.log(view,'passed');
 }
 (async()=>{

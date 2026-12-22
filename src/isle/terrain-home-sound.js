@@ -218,7 +218,7 @@ hmActs.shower={
     const drops=[];
     for(let i=0;i<30;i++){
       const a=i*2.4,r=.066*Math.sqrt(i+.5),shift=hmRain.gap*(i*.618%1);
-      for(let j=0;j<hmRain.rows;j++)drops.push(new T.SphereGeometry(.0135,5,3).scale(1,5.4,1).translate(r*Math.sin(a),1.53-shift-j*hmRain.gap,r*Math.cos(a)));
+      for(let j=0;j<hmRain.rows;j++)drops.push(new T.OctahedronGeometry(.0145).scale(1,5.4,1).translate(r*Math.sin(a),1.53-shift-j*hmRain.gap,r*Math.cos(a)));
     }
     const water=new T.Mesh(hmJoin(drops),new T.MeshBasicMaterial({color:0xbfeefb,transparent:true,opacity:.9}));
     const splash=[];

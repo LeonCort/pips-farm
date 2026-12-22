@@ -1073,7 +1073,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const way=hmTurned({x:0,z:0,turn:(4-o.turn)%4},pos.x-o.x,pos.z-o.z);
     const leap=kind.face||way.z>kind.seats?.[index][1]+.2||kind.tall<.7?.2:way.z<-.2?.78:.5;
     visit.seat={key:o.key,index,from:pos.clone(),yaw:pip.rotation.y,time:0,up:false,then:null,
-      ...(rest?{cot:berth(o,pos)}:{spot,leap,wash:kind.use==='wash',stay:0,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
+      ...(rest?{cot:berth(o,pos)}:{spot,leap,wash:kind.use==='wash',began:false,stay:0,limit:kind.use==='wash'?hmHow(o,'song').length+.2:0,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
     if(rest)visit.seat.cot.yaw=pip.rotation.y;
     keys.clear();target=press=pointer=null;last='';brookSound('fabric');
   }
@@ -1119,9 +1119,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(s.up&&s.time<=0){stand(true);return;}
     if(s.cot){lieDown(s.cot,s.from,s.time,s.up);if(s.hold!==undefined)pip.rotation.y=s.hold;return;}
     if(s.wash&&!s.up&&s.time>=sitTime){
-      // The water runs for one tune. Then Pip steps out again.
-      if(!s.stay)player.song(furniture.get(s.key));
-      if((s.stay+=dt)>hmWashTune.length+.2){stand();return;}
+      // The water runs for one tune. Then Pip steps out again, and at once when
+      // something else stopped it: a pause, another tune or a hidden page.
+      if(!s.began){s.began=true;player.song(furniture.get(s.key));}
+      else if(player.now?.key!==s.key){stand();return;}
+      if((s.stay+=dt)>s.limit){stand();return;}
     }
     const k=smooth(.24,sitTime-.04,s.time),turn=s.turn-s.yaw;
     pos.set(s.from.x+(s.spot.x-s.from.x)*k,s.from.y+s.leap*Math.sin(Math.PI*smooth(.2,sitTime,s.time)),s.from.z+(s.spot.z-s.from.z)*k);
@@ -1597,7 +1599,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       }else if(seat?.wash){
         // Up with both arms, and rub the hair in small circles.
         const k=smooth(0,.35,seat.stay)*(seat.up?smooth(.1,sitTime,seat.time):1);
-        if(k)for(const l of limbs)if(l.arm)hmLather(l,k,reduced?0:seat.stay);
+        if(k)for(const l of limbs)if(l.arm)hmLather(l,k,seat.stay);
       }else if(seat){
         const k=sitFold(seat.time),dip=Math.sin(Math.PI*smooth(.06,.32,seat.time))-.4*Math.sin(Math.PI*smooth(.5,sitTime,seat.time));
         strideBody(r,.624+.166*k-.045*dip,.095*k+.13*Math.max(0,dip),0,0,0,-.045*k,0);

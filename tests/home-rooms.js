@@ -56,6 +56,12 @@ assert(c.hmReflow(fence,5).moved>0);
  assert(!c.hmClash(at('pendant',2.75,0),low,room)&&!c.hmClash(at('chandelier',0,0),low,room),'nothing else is in the way');
  assert(!c.hmClash(at('pendant',0,0),at('piano',0,0),room),'older homes keep a lamp over the piano');
 }
+{
+ // A metronome on the kitchen island reaches up to a screen turned out over it.
+ const at=(key,x,z,turn=0)=>c.hmSnap({key,turn},x,z,8,8),island=at('island',-3.3,-2.2);
+ assert(c.hmClash(at('tv',2.2,-.825,1),island,{...room,windows:[]}),'a screen hangs over the island');
+ assert(!c.hmClash(at('pendant',-3.3,-2.2),island,room),'a lamp may hang over the island');
+}
 console.log('Four expansions, full store, clock and occupied table relocation, route and payments passed');
 // A second bed must never mask an inaccessible cot. Moving either bed puts
 // it last in the candidate list, but must not change the reachability rule.

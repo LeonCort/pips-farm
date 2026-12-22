@@ -238,7 +238,7 @@ const hmRestArt={
   cafe(add,oval,limb){
     const v=(x,y,z)=>new T.Vector3(x,y,z),wood='#a7653a',gold='#f0b54f',cream='#fff0cf',teal='#2f8f86';
     const disk=(r,h,y,c,f)=>add(cyl(r,r,h,48).translate(0,y,0),c,f);
-    // Three bentwood legs sweep out from a turned column.
+    // Four bentwood legs sweep out from a turned column.
     add(new T.LatheGeometry([[0,.06],[.1,.07],[.13,.14],[.075,.22],[.06,.36],[.1,.47],[.21,.55],[.22,.57],[0,.57]].map(p=>new T.Vector2(...p)),20),teal,'satinEnamel');
     add(new T.TorusGeometry(.105,.022,8,24).rotateX(Math.PI/2).translate(0,.14,0),gold,'brass');
     for(let i=0;i<4;i++){

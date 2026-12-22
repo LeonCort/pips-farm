@@ -100,7 +100,7 @@ node tests/home-sound.js                   # First Morning piano, metronome, tap
 node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-warmth.js                  # First Morning fires and lamps: one room light, none on Low, switches, the mantel, saves (ultra, low)
-node tests/home-wash.js                    # First Morning shower and big tables: in from the front, one tune, out again, dry and silent after, four things on a table (tablet, phone, Low)
+node tests/home-wash.js                    # First Morning shower and big tables: in from the front, one tune, out again, dry and silent after, every early way out, side room, saving, four things on a table (tablet, phone, Low)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
 node tests/first-hour-save.js              # isolated First Morning save and interrupted actions
@@ -244,7 +244,7 @@ outdoors, and a wall with a room behind it has no window. Floors under furniture
 **Pick the lane.** Look at what the change touches, and take the slowest lane that fits.
 
 1. **Design only.** The change adds entries in the four tables and nothing else. Free to use: `w`, `d`, `small`,
-   `rug`, `wall`, `ceiling`, `top`, `tall`, `row`, `high`, `slim`, `foot`, `feet`, `lamp`, `hands`, `bed`, `berth`, `seats`,
+   `rug`, `wall`, `ceiling`, `top`, `tall`, `row`, `high`, `closed`, `slim`, `foot`, `feet`, `lamp`, `hands`, `bed`, `berth`, `seats`,
    and `use` as `sit`, `rest`, `lamp`, `beat` or `tape`.
    Run the furniture contract (`tests/home-furniture.js`), `tools/check.py`, `smoke.js` for the island on Low,
    Full and Ultra, and take frames from all four sides, in a furnished room on tablet and phone, and on Low.

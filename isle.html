@@ -1836,7 +1836,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261222060723">
+<meta name="app-ver" content="20261222063325">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="pips-farm.vercel.app"||h==="localhost"||h==="127.0.0.1"))return;
@@ -35469,7 +35469,7 @@ const hmRestArt={
   cafe(add,oval,limb){
     const v=(x,y,z)=>new T.Vector3(x,y,z),wood='#a7653a',gold='#f0b54f',cream='#fff0cf',teal='#2f8f86';
     const disk=(r,h,y,c,f)=>add(cyl(r,r,h,48).translate(0,y,0),c,f);
-    // Three bentwood legs sweep out from a turned column.
+    // Four bentwood legs sweep out from a turned column.
     add(new T.LatheGeometry([[0,.06],[.1,.07],[.13,.14],[.075,.22],[.06,.36],[.1,.47],[.21,.55],[.22,.57],[0,.57]].map(p=>new T.Vector2(...p)),20),teal,'satinEnamel');
     add(new T.TorusGeometry(.105,.022,8,24).rotateX(Math.PI/2).translate(0,.14,0),gold,'brass');
     for(let i=0;i<4;i++){
@@ -36127,7 +36127,7 @@ hmActs.shower={
     const drops=[];
     for(let i=0;i<30;i++){
       const a=i*2.4,r=.066*Math.sqrt(i+.5),shift=hmRain.gap*(i*.618%1);
-      for(let j=0;j<hmRain.rows;j++)drops.push(new T.SphereGeometry(.0135,5,3).scale(1,5.4,1).translate(r*Math.sin(a),1.53-shift-j*hmRain.gap,r*Math.cos(a)));
+      for(let j=0;j<hmRain.rows;j++)drops.push(new T.OctahedronGeometry(.0145).scale(1,5.4,1).translate(r*Math.sin(a),1.53-shift-j*hmRain.gap,r*Math.cos(a)));
     }
     const water=new T.Mesh(hmJoin(drops),new T.MeshBasicMaterial({color:0xbfeefb,transparent:true,opacity:.9}));
     const splash=[];
@@ -36665,7 +36665,7 @@ const hmKinds={
   tv:{wall:true,w:4,d:2,use:'tv',row:-2.5,swing:true},
   table:{top:.58,feet:[.315,.315,.38,.38]},
   cafe:{w:4,d:4,top:.66,slots:[[-.43,-.36],[.43,-.36],[-.43,.36],[.43,.36]]},
-  island:{w:4,d:4,top:.86,slots:[[-.5,-.45],[.5,-.45],[-.5,.45],[.5,.45]]},
+  island:{w:4,d:4,top:.86,high:1.72,slots:[[-.5,-.45],[.5,-.45],[-.5,.45],[.5,.45]]},
   shower:{w:3,d:3,use:'wash',seats:[[0,.04]],closed:true,tall:1.2,high:2},
   mug:{small:true},
   light:{instead:'lantern',shine:{day:1.43,dim:1.43,reach:5.25,y:1.43,tone:0xffce81,pool:2.9}},
@@ -38962,7 +38962,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     const way=hmTurned({x:0,z:0,turn:(4-o.turn)%4},pos.x-o.x,pos.z-o.z);
     const leap=kind.face||way.z>kind.seats?.[index][1]+.2||kind.tall<.7?.2:way.z<-.2?.78:.5;
     visit.seat={key:o.key,index,from:pos.clone(),yaw:pip.rotation.y,time:0,up:false,then:null,
-      ...(rest?{cot:berth(o,pos)}:{spot,leap,wash:kind.use==='wash',stay:0,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
+      ...(rest?{cot:berth(o,pos)}:{spot,leap,wash:kind.use==='wash',began:false,stay:0,limit:kind.use==='wash'?hmHow(o,'song').length+.2:0,turn:(o.turn+(kind.face||0))*Math.PI/2,play:kind.use==='piano'})};
     if(rest)visit.seat.cot.yaw=pip.rotation.y;
     keys.clear();target=press=pointer=null;last='';brookSound('fabric');
   }
@@ -39008,9 +39008,11 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
     if(s.up&&s.time<=0){stand(true);return;}
     if(s.cot){lieDown(s.cot,s.from,s.time,s.up);if(s.hold!==undefined)pip.rotation.y=s.hold;return;}
     if(s.wash&&!s.up&&s.time>=sitTime){
-      // The water runs for one tune. Then Pip steps out again.
-      if(!s.stay)player.song(furniture.get(s.key));
-      if((s.stay+=dt)>hmWashTune.length+.2){stand();return;}
+      // The water runs for one tune. Then Pip steps out again, and at once when
+      // something else stopped it: a pause, another tune or a hidden page.
+      if(!s.began){s.began=true;player.song(furniture.get(s.key));}
+      else if(player.now?.key!==s.key){stand();return;}
+      if((s.stay+=dt)>s.limit){stand();return;}
     }
     const k=smooth(.24,sitTime-.04,s.time),turn=s.turn-s.yaw;
     pos.set(s.from.x+(s.spot.x-s.from.x)*k,s.from.y+s.leap*Math.sin(Math.PI*smooth(.2,sitTime,s.time)),s.from.z+(s.spot.z-s.from.z)*k);
@@ -39486,7 +39488,7 @@ function islandMarket({wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet
       }else if(seat?.wash){
         // Up with both arms, and rub the hair in small circles.
         const k=smooth(0,.35,seat.stay)*(seat.up?smooth(.1,sitTime,seat.time):1);
-        if(k)for(const l of limbs)if(l.arm)hmLather(l,k,reduced?0:seat.stay);
+        if(k)for(const l of limbs)if(l.arm)hmLather(l,k,seat.stay);
       }else if(seat){
         const k=sitFold(seat.time),dip=Math.sin(Math.PI*smooth(.06,.32,seat.time))-.4*Math.sin(Math.PI*smooth(.5,sitTime,seat.time));
         strideBody(r,.624+.166*k-.045*dip,.095*k+.13*Math.max(0,dip),0,0,0,-.045*k,0);
