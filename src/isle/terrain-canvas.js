@@ -170,7 +170,8 @@ function campInterior(scene,key,w,d,fabric,obstacles,lamp,porch,house){
     // Keep the billboard clear of the floor. The bulb lights the groundsheet.
     glow.scale.set(1.14,1.14,1);scene.add(glow);
     const bulb=new T.PointLight(0xffce81,1.43,5.25);
-    if(!house||!gfxLow)scene.add(bulb);
+    // At home hmTickDecor has the one light of the room.
+    if(!house)scene.add(bulb);
     // A placed floor lamp takes over from the portable lantern.
     lamp??={};
     lamp.update=()=>{
@@ -546,7 +547,7 @@ function campCanvas(craft,key,house,wing=false){
     if(handoff)handoff();
     camera.updateProjectionMatrix();
     if(house){
-      daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=house.dim?.095:.44;
+      daylight(edit);ambient.intensity=house.dim?.39:.78;sun.intensity=!house.dim?.44:scene.userData.lamplight?.27:.095;
       ambient.color.set(house.dim?0xd4e1ff:wing==='cellar'?0xf3e4dc:0xffe6c6);
       if(wing==='cellar'&&!house.dim)ambient.intensity=.72;
     }

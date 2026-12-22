@@ -1141,16 +1141,22 @@ function islandMarket({stepOut,wares,basketMode,earn,reserve,awards,craft,hud,ba
     let best=null,near=Infinity;
     for(const o of furniture.values()){
       const k=hmKinds[hmKind(o.key)];
-      if(!o.mesh.visible||o.rug||o.wall&&!k.use||k.top)continue;
+      if(!o.mesh.visible||o.rug||(o.wall||k.top)&&!k.use)continue;
       let far=Infinity;
       if(k.use){
         // Small things get a finger-sized box, even where the shape is thin.
-        const h=o.mesh.position.y,small=k.use==='lamp'||!k.w;
+        const h=o.mesh.position.y,small=!k.w;
         const a=small?.45:o.a,b=small?.45:o.b;
         hitBox.min.set(o.x-a,h-(small?.11:0),o.z-b);hitBox.max.set(o.x+a,h+(small?.66:.52),o.z+b);
         // A screen is big enough to hit by its own shape. A box around it, turned
-        // out from a side wall, would also catch what stands next to it.
-        if(!o.wall&&ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
+        // out from a side wall, would also catch what stands next to it. A wide
+        // lamp in the ceiling would catch the floor behind it.
+        if(!o.wall&&(small||!o.ceiling)&&ray.ray.intersectBox(hitBox,spot3))far=spot3.distanceTo(ray.ray.origin);
+        // A wide lamp is mostly air. Its wheel counts as whole.
+        if(o.ceiling&&!small){
+          hitBox.min.set(o.x-a*.88,h+.12,o.z-b*.88);hitBox.max.set(o.x+a*.88,h+.22,o.z+b*.88);
+          if(ray.ray.intersectBox(hitBox,spot3)&&Math.hypot(spot3.x-o.x,spot3.z-o.z)<a*.92)far=spot3.distanceTo(ray.ray.origin);
+        }
         if(!small){
           const hit=struck(o);
           if(hit&&hit.distance<far){far=hit.distance;spot3.copy(hit.point);}
@@ -1183,7 +1189,8 @@ function islandMarket({stepOut,wares,basketMode,earn,reserve,awards,craft,hud,ba
         if(o.wall){hung.x=o.mesh.position.x;hung.z=o.mesh.position.z;hung.a=o.turn%2?.1:o.a;hung.b=o.turn%2?o.a:.1;}
         const gap=Math.max(Math.abs(pos.x-p.x)-p.a,Math.abs(pos.z-p.z)-p.b,0);
         if(gap>(o.ceiling?.1:o.wall?1.05:.55))continue;
-        const n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-p.x,pos.z-p.z)-(o===beside.o?.08:0);
+        // What stands on something is reached from its edge, but is itself the nearest.
+        const at=o.wall?hung:o,n=gap+(o.ceiling?.4:o.wall?.15:0)+.06*Math.hypot(pos.x-at.x,pos.z-at.z)-(o===beside.o?.08:0);
         if(n<score){score=n;best=o;}
       }
     }
@@ -1640,7 +1647,7 @@ function islandMarket({stepOut,wares,basketMode,earn,reserve,awards,craft,hud,ba
         visit.reward=null;
       }else awards.show(b.item,landingPose(b,b.time/b.duration));
     }
-    if(visit.owner==='pip'&&house.level)hmTickDecor(room,furniture,edit,homeFinish().dim);
+    if(visit.owner==='pip'&&house.level)hmTickDecor(room,furniture,edit,homeFinish().dim,reduced?0:clock);
     player.tick(dt,room,!edit);
     offerUse(moving);soundRow();
     options();room.draw(dt,edit,roomPins&&rack.className==='tentTalk',visitor?.g);

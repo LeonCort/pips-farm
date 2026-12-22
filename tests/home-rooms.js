@@ -48,6 +48,14 @@ assert(c.hmReflow(fence,5).moved>0);
   assert(find('tv')&&find('pendant'));assert(!c.hmClash(find('tv'),find('pendant'),r),'the screen hangs in the lamp');
  }
 }
+{
+ // What stands on a mantel reaches up to a screen on a side wall and to a low lamp.
+ const at=(key,x,z,turn=0)=>c.hmSnap({key,turn},x,z,8,8),hearth=at('hearth',-3.6,0,1),low=at('hearth',0,0);
+ assert(c.hmClash(at('tv',0,-.825,1),hearth,{...room,windows:[]}),'a screen hangs over the mantel');
+ assert(c.hmClash(at('pendant',.55,0),low,room)&&c.hmClash(low,at('pendant',.55,0),room),'a low lamp hangs over the mantel');
+ assert(!c.hmClash(at('pendant',2.75,0),low,room)&&!c.hmClash(at('chandelier',0,0),low,room),'nothing else is in the way');
+ assert(!c.hmClash(at('pendant',0,0),at('piano',0,0),room),'older homes keep a lamp over the piano');
+}
 console.log('Four expansions, full store, clock and occupied table relocation, route and payments passed');
 // A second bed must never mask an inaccessible cot. Moving either bed puts
 // it last in the candidate list, but must not change the reachability rule.
