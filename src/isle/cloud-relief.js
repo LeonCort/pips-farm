@@ -67,6 +67,11 @@ if(uSkyBend.z>0.){
 }
 float e=(d.y-hz)/(1.-hz);`)
 .replace(/\/\* clouds on a flat[\s\S]*?(?=\/\* stars behind)/,'')
+.replace(/vec3 q = floor\(d \* 220\.0\);[^\n]*/,`vec2 cell=d.xz/(d.y+.55)*17.,id=floor(cell),jig=vec2(h2(id+3.1),h2(id+7.7))*.6-.3;
+        // Round stars of different sizes. The old ones were square cells.
+        float big=pow(h2(id+1.3),3.),far=length(fract(cell)-.5-jig),q0=.055+.085*big;
+        vec3 q=vec3(id,id.x);
+        float st=step(.52,h2(id+5.9))*(.45+.55*big)*(1.-smoothstep(q0*.45,q0,far))*uNight*smoothstep(.05,.3,e);`)
 .replace('col = mix(col, cc, a);',`
 float rain=uSkyWeather.x,snow=uSkyWeather.y,warm=uSkyWeather.z;
 float cover=max(smoothstep(.2,.98,uCover),max(rain,snow)*.94),side=smoothstep(-.65,.65,uSun.x);

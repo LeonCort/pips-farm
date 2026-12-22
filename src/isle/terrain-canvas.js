@@ -661,6 +661,19 @@ function campPost(craft,style=0){
 
 function campHall(craft){
   const g=new T.Group();
+  if(!hmBefore){
+    // The Blender workshop. ?cottage=previous shows the earlier one.
+    const paints={umber:'#1f4c4a',ridge:'#1f6a66',roof0:'#3f9c8c',roof1:'#2f8a7e',roof2:'#2a7c74',roof3:'#256f6b'};
+    g.add(craft(add=>{
+      hmStagePiece(add,'hall',false,paints);
+      houseKit(add).board(0,.014,morningFestival()?1.17:1.4,1.24,.03,morningFestival()?.8:1.22,'#bb5d40','cloth');
+    }),hmHallFlaps(craft));
+    const shine=new T.BufferGeometry();
+    shine.setAttribute('position',new T.Float32BufferAttribute(hmStageModels.hall[1].map(v=>v*.001),3));
+    const lamps=new T.Mesh(shine,new T.MeshBasicMaterial({color:0xffcb70}));
+    lamps.name='Workshop lamps';lamps.visible=false;g.add(lamps);
+    return g;
+  }
   g.add(craft((add,oval,limb)=>{
     const {board:b,lantern}=houseKit(add,oval);
     for(const s of [-1,1]){
@@ -678,6 +691,7 @@ function campHall(craft){
     oval(0,2.29,1.55,.24,.24,.06,'#ffbf49','brass');
     b(0,.014,morningFestival()?1.17:1.4,1.33,.03,morningFestival()?.8:1.22,'#bb5d40','cloth');
   }));
+  g.add(hmHallFlaps(craft));
   return g;
 }
 

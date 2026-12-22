@@ -158,11 +158,11 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function tent(color){
     const g=new T.Group();
-    propTent(g,1.04,.87,1.5,false,color,'#ffe5ad');furnishTent(g,craft,false);
-    if(landing)g.scale.setScalar(1.5);
+    propTent(g,1.04,.87,1.5,false,color,'#ffe5ad',landing);furnishTent(g,craft,false);
+    if(landing){g.add(hmTentFlaps(craft,1.04*.866,1.04*.87*1.5,.75,color));g.scale.setScalar(1.5);}
     return g;
   }
-  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>i<2?tent(c):neighbourTent(craft,i));
+  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>landing&&!hmTentsBefore?hmTentModel(craft,i):i<2?tent(c):neighbourTent(craft,i));
   const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
   for(const roll of rolls){roll.visible=false;pip.add(roll);}
 
@@ -336,7 +336,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const ghost=new T.Group();scene.add(ghost);ghost.name="Tent placement";
   ghost.visible=false;
-  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:T.DoubleSide});
+  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:landing&&!hmTentsBefore?T.FrontSide:T.DoubleSide});
   const tint=new T.MeshBasicMaterial({transparent:true,opacity:.7,depthWrite:false,color:'#8ff3b4'});
   const invalid=new T.MeshBasicMaterial({transparent:true,opacity:.56,depthWrite:false,color:'#ff6254'});
   const shade=camps.map(g=>{
@@ -974,7 +974,21 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function enterDoor(n){
     pip.rotation.y=Math.PI;
-    busy={id:'enter',n,time:0,duration:reduced?.05:.54,from:p.clone()};
+    const walk=reduced?null:hmDoorwalk(shelterOf(n.owner),stepUp(n.owner),at);
+    busy={id:'enter',n,time:0,duration:reduced?.05:walk?hmEnterTime.iris+1:.54,from:p.clone(),walk};
+    if(busy.walk)walk.step=new T.Vector3(n.pos[0],at(n.pos[0],n.pos[1]+.65),n.pos[1]+.65);
+  }
+  const stepUp=owner=>owner==='pip'&&market.house.level?.3:owner==='host'&&plan.festival?.24:0;
+  const shelterOf=owner=>owner==='host'?plan.hall:plan.shelters?.[owner];
+  // Coming home from a room: the door opens, Pip steps out and it shuts again.
+  // A workshop opened from the bag has no door behind Pip, only the circle.
+  function stepOut(owner){
+    const n=doors().find(d=>d.owner===owner);
+    const walk=n&&distance([n.pos[0],n.pos[1]+.65])<.8?hmDoorwalk(shelterOf(owner),stepUp(owner),at):null;
+    if(!busy&&walk){
+      busy={id:'exit',n,walk,time:0,duration:hmExitTime.all,to:p.clone()};
+      walk.step=busy.to;pip.rotation.y=0;walk.exit(p,busy);
+    }
   }
   // Let the player move or start the next action as soon as the item is theirs.
   // Recovery is cosmetic and must never commit a second inventory change.
@@ -983,6 +997,26 @@ function morningGame(scene,m,blocks,control,bar){
     const b=busy,id=b.id,phase=Math.min(1,(b.time+=dt)/b.duration);
     const pickup=id==='pickup'&&landing&&!morningPrevious;
     const u=b.fishing?riverAdvance(b.fishing,dt):pickup?morningPickupPhase(phase):phase;
+    if(id==='exit'){
+      strideStep(dt,b.walk.exit(p,b));
+      if(phase===1){b.walk.rest();busy=null;}
+      return;
+    }
+    if(id==='enter'&&b.walk){
+      strideStep(dt,b.walk.enter(p,b));b.walk.reach(b);
+      if(b.time>hmEnterTime.iris&&!b.shut){
+        b.shut=true;
+        hmIris.close(()=>hmPipOn(cam),()=>{
+          if(busy===b){
+            b.walk.rest();
+            p.set(b.n.pos[0],at(b.n.pos[0],b.n.pos[1]+.65),b.n.pos[1]+.65);
+            busy=null;market.enter(b.n);
+          }
+          hmIris.open(market.spot);
+        });
+      }
+      return;
+    }
     if(id==='enter'){
       p.x=b.from.x+(b.n.pos[0]-b.from.x)*u;
       p.z=b.from.z+(b.n.pos[1]-.86-b.from.z)*u;
@@ -1191,7 +1225,7 @@ function morningGame(scene,m,blocks,control,bar){
     tentSlot.setAttribute('aria-keyshortcuts','T');
   }
   const errands=days?islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
-  const market=days?islandMarket({wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
+  const market=days?islandMarket({stepOut,wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){
@@ -1532,6 +1566,7 @@ function morningGame(scene,m,blocks,control,bar){
     bubble.style.top=clamp(top,bubbleHeight+above,innerHeight-110)+'px';
   }
   const listen=morningListener(plan.outfit);
+  const idle=hmMoments();
   const cast=Object.entries(people);
   let supperProps;
   function supperHands(){
@@ -1667,8 +1702,18 @@ function morningGame(scene,m,blocks,control,bar){
     available:(display=false)=>fishingTool()&&!busy&&!talk&&!preview&&(display||!pockets)&&!reviewing&&!chartOpen&&!market.visit,
     cast:n=>{hold(true,n);hold(false);}
   }):null;
+  const smoke=hmChimneySmoke(scene);
+  const doorPools=hmDoorPools(scene,(x,z)=>m.field.at(x,z));
   function frame(dt,wide,t,moving){
-    if(plan.cottageGlow)plan.cottageGlow.visible=dayFrac()>.68||dayFrac()<.04;
+    const hour=dayFrac(),dark=Math.max(smooth(.62,.72,hour),1-smooth(.01,.05,hour));
+    doorPools(dark>0?doors().map(d=>d.pos):[],dark);
+    hmTentLights(plan.shelters,dark);
+    if(market)smoke(plan.pipShelter,market.house,dt,dark,season==='winter');
+    if(plan.hall){const lamps=plan.hall.getObjectByName('Workshop lamps');if(lamps)lamps.visible=dark>.3;}
+    if(plan.cottageGlow){
+      plan.cottageGlow.visible=dayFrac()>.68||dayFrac()<.04;
+      if(plan.doorGlow)plan.doorGlow.visible=plan.cottageGlow.visible;
+    }
     if(rushes)rushes(m.world.yard.wild);
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');
@@ -1756,6 +1801,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
+    idle(dt,!walking&&!moving&&!busy&&!reviewing&&!preview&&!talk&&!approaching&&!pockets&&!chartOpen&&!recovery,arm,cam.position,dark);
     if(talk?.job.actor&&!moving&&(morningOldAttention||talk.pipSpeaking))morningConversation(PIP2.refs,talk,dt,.76*sightline);
     if(recovery&&(moving||busy||talk||preview||reviewing||pockets||chartOpen))recovery=null;
     carry(t,moving,dt);
@@ -1853,6 +1899,9 @@ function morningGame(scene,m,blocks,control,bar){
   function menuView(dt,aspect){
     camera(cam,talk,dt,aspect);
     if(landing)plotView(dt,aspect);
+    // A phone held upright needs a few steps back to fit a house with wings.
+    const wings=aspect<1&&market?.house.level>3&&plan.homes.find(h=>h.owner==='pip');
+    if(wings)cam.translateZ(2.4*smooth(.2,1,(1-aspect)*1.9)*(1-smooth(4.5,8,distance(wings.pos))));
     const pose=busy?.fishing?.pose;
     if(pose>.846){
       const blend=reduced?+(pose>=.858):smooth(.846,.895,pose)*(1-smooth(.94,1,pose));
@@ -1901,7 +1950,7 @@ function morningGame(scene,m,blocks,control,bar){
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
-    get crossing(){return busy?.id==='crossing'?busy:null;},
+    get crossing(){return busy?.id==='crossing'?busy:null;},get doorstep(){return busy?.walk?.step||null;},
     dogTarget:()=>talk?.pup||fieldPup,
     get pupAction(){return !morningPrevious&&(busy?.watch||busy?.id==='receive')?busy:null;},
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):menuView(dt,aspect),project:draw,hold,shortcut,dismissMap,baitTap:ray=>riverFrame?.water(ray),reelTap(){

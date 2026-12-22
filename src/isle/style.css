@@ -34,7 +34,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.morningToken,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.hmIris,.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.morningToken,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -172,7 +172,7 @@ body.yardMode #ward{z-index:165}
 .brookCourier img,.brookParcel img{width:26px;height:26px}
 .brookParcel{left:0;top:0}
 .brookBedtime{display:none}
-body.terrainLab.atHome > :not(#scene):not(.brookBedtime){visibility:hidden!important}
+body.terrainLab.atHome > :not(#scene):not(.brookBedtime,.hmIris){visibility:hidden!important}
 body.atHome .brookBedtime{display:block;pointer-events:auto;touch-action:none}
 .brookBedtime button{position:absolute;transform:translate(-50%,-50%);background:#fff0c9;border:3px solid #714724;border-radius:50%;width:66px;height:66px;font-size:31px;box-shadow:0 4px #693b20,0 6px 15px #27132466}
 .brookBedtime .brookExit{left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));transform:none}
@@ -465,6 +465,9 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom section small b{font-weight:700}
 .tentRoom button.dialogue.story{display:block;width:100%;margin:0;font-size:clamp(18px,4vw,23px);line-height:1.4;border-radius:0}
 .tentRoom button.dialogue.story:enabled:is(:hover,:focus-visible){background:transparent}
+/* The circle that closes on Pip at a door and opens in the next scene. */
+.hmIris{position:fixed;inset:0;z-index:95;touch-action:none}
+.hmIris[hidden]{display:none}
 /* The night outside: the room's panel turns into a clear window that still swallows every tap. */
 .tentRoom .tentVeil{position:absolute;inset:0;background:#080709;opacity:0;pointer-events:none;z-index:4}
 .tentRoom.tentAsleep{cursor:default}

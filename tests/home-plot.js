@@ -149,10 +149,13 @@ const read=n=>JSON.parse(fs.readFileSync('build/plot/morning.json'+n));
      await p.done();
    }));
    console.log(outlines.map((o,i)=>i+' '+o).join('\n'));
-   for(let i=2;i<=7;i++)assert.deepEqual(outlines[i],outlines[1],'level '+i+' changed the outline');
+   // Rooms now show outside. The outline may only ever grow, always on the
+   // plot. tests/home-projects.js checks that each step also looks different.
+   for(let i=2;i<=7;i++)
+     for(const k of [0,1,2])assert(outlines[i][k]<=outlines[i-1][k]+.02&&outlines[i][k+3]>=outlines[i-1][k+3]-.02,'level '+i+' shrank');
    for(const o of outlines){assert(o[0]>=-2.75&&o[3]<=2.75&&o[2]>=-1.65&&o[5]<=2.75);}
-   for(const k of [2,6])assert(Math.abs(outlines[0][k])<Math.abs(outlines[1][k]),'the tent stays inside the cottage '+k);
-   console.log('One outline and open doorsteps at every level');
+   for(const k of [2,6])assert(Math.abs(outlines[0][k])<Math.abs(outlines[7][k]),'the tent stays inside the finished house '+k);
+   console.log('A growing outline and open doorsteps at every level');
  };
  const saves=async()=>{
    // The previous release, exactly as saved. Then its tightest neighbours, a

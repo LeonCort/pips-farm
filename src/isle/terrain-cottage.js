@@ -51,7 +51,7 @@ function hmExterior(plan,craft,house){
   if(!tent)return;
   plan.refreshPost?.(house);
   // Restoring a journal in the same scene must also restore its original tent.
-  const signature=hmStyles.map(([k])=>house[k]||0).join('-')+'-'+Math.max(1,house.level);
+  const signature=hmStyles.filter(([k])=>k!=='mailbox').map(([k])=>house[k]||0).join('-')+'-'+Math.max(1,house.level);
   if(plan.cottageShell&&(!house.level||signature===plan.cottageVersion)){
     plan.cottageShell(!!house.level);plan.refreshShelter?.(house);return;
   }
@@ -64,11 +64,19 @@ function hmExterior(plan,craft,house){
   }
   plan.cottageVersion=signature;
   const cottage=hmCottageModel(plan,craft,house);
+  // The door is hung after the walls are fused, or it would be nailed shut.
+  const leaf=cottage.getObjectByName('Door leaf');
+  if(leaf)cottage.remove(leaf);
   if(plan.garden){cottage.add(plan.garden());hmFuse(cottage);}
+  if(leaf)cottage.add(leaf);
+  plan.doorGlow=leaf?.getObjectByName('Door light');
   const pieces=tent.children.map(o=>[o,o.visible]),scale=tent.scale.clone(),name=tent.name;
-  // The pane glow sits behind the wooden crossbars.
-  const {panes}=hmShell(),pose=new T.Object3D();
-  const gleam=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0xffcb70}),panes.length);
+  // The pane glow sits behind the wooden crossbars. Baked panes are one shape.
+  const panes=hmBefore?hmShell().panes:[],pose=new T.Object3D();
+  const gleam=new T.InstancedMesh(hmBefore?new T.PlaneGeometry(1,1):hmStageGlow(house.level,house.side===1),
+    new T.MeshBasicMaterial({color:0xffcb70}),panes.length||1);
+  if(!hmBefore)gleam.setMatrixAt(0,pose.matrix);
+  gleam.frustumCulled=false;
   for(const [i,[x,y,z,w,h,turn]] of panes.entries()){
     pose.position.set(x,y,z);pose.rotation.y=turn;pose.scale.set(w-.01,h-.01,1);pose.updateMatrix();
     gleam.setMatrixAt(i,pose.matrix);
@@ -256,8 +264,81 @@ function hmDaylight(scene,w,d,house,wing){
   };
 }
 
-// One outline from the first cottage to the last. It fills the back three rows
-// of the reserved plot. New rooms grow inside, so the outside never moves.
+// Leon, 2026-12-21: "our home looks the same despite new upgrades being done."
+// Every paid step now changes the silhouette. The pieces are modelled and shaded
+// in tools/home_stages.py. All of them stay inside the reserved plot.
+const hmBefore=typeof location!=='undefined'&&new URLSearchParams(location.search).get('cottage')==='previous';
+// The cellar stair keeps to the side without the mailbox.
+function hmStagePieces(level,turned=false){
+  // A finished wing swallows the shoulder of the room behind on its side.
+  return [[level<2?'cabin':level<6?'house':'tall'],level===3&&['rear',true],(level===3||level===4)&&['rear'],
+    level>=4?['wing',true]:['bed',true],level>=5?['wing']:['bed'],level>=7&&['hatch',turned]].filter(Boolean);
+}
+const hmBytes=(text,Type)=>new Type(Uint8Array.from(atob(text),c=>c.charCodeAt(0)).buffer);
+// Mirroring turns every triangle inside out, so its corners change order too.
+function hmStageShape(points,corners,mirror){
+  const g=new T.BufferGeometry(),pos=new Float32Array(points.length),order=Uint16Array.from(corners);
+  for(let i=0;i<pos.length;i++)pos[i]=points[i]*(mirror&&i%3===0?-.001:.001);
+  if(mirror)for(let i=0;i<order.length;i+=3)[order[i],order[i+1]]=[order[i+1],order[i]];
+  g.setAttribute('position',new T.BufferAttribute(pos,3));g.setIndex(new T.BufferAttribute(order,1));
+  return g;
+}
+// The panes of this step, for the glow after dark.
+function hmStageGlow(level,turned){
+  const pos=[];
+  for(const [name,mirror] of hmStagePieces(level,turned)){
+    const list=hmStageModels[name][1];
+    for(let i=0;i<list.length;i+=9)for(const k of mirror?[3,0,6]:[0,3,6])
+      pos.push(list[i+k]*(mirror?-.001:.001),list[i+k+1]*.001,list[i+k+2]*.001);
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  return g;
+}
+function hmLeafGlow(){
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(hmStageModels.leaf[1].map(v=>v*.001),3));
+  return g;
+}
+// One module from tools/home_stages.py, painted and shaded.
+function hmStagePiece(add,name,mirror,paints,speck=.45){
+  const shade=new T.Color('#5d3a4e');
+  for(const [ink,coat,points,corners,light] of hmStageModels[name][0]){
+    const base=paints[ink]||ink,dim=hmBytes(light,Uint8Array);
+    // Baked occlusion pulls a face towards plum, never towards grey.
+    add(hmStageShape(hmBytes(points,Int16Array),hmBytes(corners,Uint16Array),mirror),(x,y,z,i)=>{
+      const c=tone(base,x*31.1+y*53.3+z*77.7,speck),k=1-.54*(1-dim[i]/255);
+      const r=c.r,g=c.g,b=c.b;
+      return c.setRGB(r*(shade.r+(1-shade.r)*k),g*(shade.g+(1-shade.g)*k),b*(shade.b+(1-shade.b)*k));
+    },coat);
+  }
+}
+function hmCottageModel(plan,craft,house){
+  if(hmBefore)return hmCottageClassic(plan,craft,house);
+  const {level}=house,turned=house.side===1,paint=k=>hmStyleOptions(house,k)[house[k]||0];
+  const mix=(c,to,k)=>'#'+new T.Color(c).lerp(new T.Color(to),k).getHexString();
+  const wall=paint('siding'),roof=paint('roof'),beam=paint('style'),dusk='#3b1f45';
+  const door=paint('door')||campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
+  const paints={wall,beam,umber:'#573a30',jamb:mix(beam,'#3b1f2c',.5),hall:'#c98d55',halllight:'#ffd58c',
+    door,door2:mix(door,'#5a2320',.26),ridge:mix(roof,dusk,.36),
+    roof0:mix(roof,'#ffe3bd',.13),roof1:roof,roof2:mix(roof,dusk,.13),roof3:mix(roof,dusk,.25)};
+  const build=pieces=>craft((add,oval)=>{
+    const {bunch}=houseKit(add,oval);
+    for(const [name,mirror] of pieces){
+      hmStagePiece(add,name,mirror,paints);
+      const s=mirror?-1:1;
+      if(name==='wing')bunch(s*1.79,.72,1.2,5,.074);
+      if(name==='tall')bunch(0,2.14,1.69,5,.08);
+    }
+  });
+  const cottage=build(hmStagePieces(level,turned));
+  // The door hangs on its own hinge, just inside the frame.
+  const leaf=new T.Group();leaf.name='Door leaf';leaf.position.set(.46,0,1.45);leaf.add(build([['leaf']]));
+  const light=new T.Mesh(hmLeafGlow(),plan.leafGlow??=new T.MeshBasicMaterial({color:0xffcb70}));
+  light.name='Door light';light.visible=false;leaf.add(light);cottage.add(leaf);
+  return cottage;
+}
+// The earlier cottage. Compare with ?cottage=previous. It has one outline from
+// the first level to the last and fills the back three rows of the plot.
 function hmShell(){
   const w=2.1,front=1.35,window={x:1.43,y:1.17,w:.8,h:.76},dormer={x:1.5,y:2.5,z:1,w:.36,h:.32};
   // Every pane, for the glow after dark: x, y, z, width, height and turn.
@@ -292,14 +373,14 @@ function hmTiledRoof(add,color,shade,ridge,umber){
     add(cyl(i%2?.125:.14,i%2?.125:.14,wide+.02,10).rotateZ(Math.PI/2).translate(x,base+rise+.1+sag(x),0),ridge,'clay');
   }
 }
-function hmCottageModel(plan,craft,house){
+function hmCottageClassic(plan,craft,house){
   const paint=k=>hmStyleOptions(house,k)[house[k]||0],level=house.level;
   const trim=campFabrics[plan.homes.find(o=>o.owner==='pip').colour];
   const door=paint("door")||trim,{w,front,back,bay,window:pane,dormer}=hmShell();
   const deep=front-back,mid=(front+back)/2;
   return craft((add,oval)=>{
     const {board:b,windowAt,gable,bunch,blossom,lantern,cream,umber}=houseKit(add,oval);
-    const wall=house.siding?paint('siding'):'#f8db9e',beam=level>=4?paint('style'):'#a8683c';
+    const wall=house.siding?paint('siding'):'#f8db9e',beam=level>=4?['#ffdfaa','#814531'][house.style||0]:'#a8683c';
     const roof=paint('roof'),shade=['#b55236','#28636d','#50477d','#345339'][house.roof||0];
     const ridge=['#8e3c30','#254d54','#392f5d','#243c2b'][house.roof||0];
     b(0,.01,mid,2*w+.14,.35,deep+.12,'#826352','stone');
