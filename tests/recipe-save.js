@@ -39,9 +39,9 @@ const {chromium}=require('playwright'),assert=require('assert');
  const raw=await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2'));
  await page.goto(page.url()+'&practice=1&recipes=1');await boot();
  await tap('button.pack');await tap('.recipeTab');
- assert.equal(await page.locator('.recipeCount').textContent(),'6 / 10');
+ assert.equal(await page.locator('.recipeCount').textContent(),'6 / 30');
  await tap('[data-recipe="rod.reel"]');await tap('.recipeAccept');
- assert.equal(await page.locator('.recipeCount').textContent(),'7 / 10');
+ assert.equal(await page.locator('.recipeCount').textContent(),'7 / 30');
  assert.equal(await page.locator('.recipeBase svg').count(),1);
  assert.equal(await page.locator('.recipeSamples span').count(),2);
  assert.equal(await page.locator('.recipeSamples .absent').count(),1);
@@ -53,8 +53,33 @@ const {chromium}=require('playwright'),assert=require('assert');
    return info.ready&&!info.made&&bag.flower===2;
  }));
  await tap('.recipeMark:last-child');assert.equal(await page.locator('[data-recipe=plant]').count(),1);
- assert.equal(await page.locator('[data-recipe=plant] .recipeDone').count(),0);
+ assert.equal(await page.locator('[data-recipe=plant][data-state=owned]').count(),0);
  assert.equal(await page.locator('.recipeSamples .absent').count(),0);
+ // Walk every album slot, including locked cards and all demo reward types.
+ await tap('.recipeMark:first-child');
+ const stats=await page.evaluate(()=>{
+  const game=__farmTest.terrain.yard.morning,book=game.recipeBook;
+  const items=new Set(),orig=JSON.stringify([game.bag,[...game.owned]]);
+  const click=s=>document.querySelector(s).click();
+  let gifts=0,stops=0;
+  do{
+    for(const id of Array.from(document.querySelectorAll('[data-recipe]'),b=>b.dataset.recipe)){
+      const card=document.querySelector('[data-recipe="'+id+'"]');
+      items.add(id);
+      if(!card.querySelector('svg'))throw Error('Missing picture '+id);
+      card.click();
+      if(!document.querySelector('.recipeVeil').hidden){
+        click('.recipeAccept');gifts++;
+      }
+      if(!document.querySelector('.recipeHero svg'))throw Error('Missing detail '+id);
+      if(document.querySelector('.recipeBook').innerHTML.includes('undefined'))throw Error('Bad content '+id);
+    }
+    if(document.querySelector('.recipeNext').disabled)break;
+    click('.recipeNext');
+  }while(++stops<12);
+  return [items.size,gifts,book.collection.pending,orig===JSON.stringify([game.bag,[...game.owned]]),book.save().sources.length];
+ });
+ assert.deepEqual(stats,[30,5,0,true,6]);
  await tap('.recipePrev');await page.keyboard.press('Escape');
  assert(await page.locator('.recipeShade').isHidden());
  assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),raw);

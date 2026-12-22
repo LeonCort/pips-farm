@@ -168,8 +168,11 @@ if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&p
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(process.argv[8]==='days'){
  C.location.search+='&days=1';
+ if(process.argv[9]==='magic')C.location.search+='&magic=1';
+ if(process.argv[9]==='axes')C.location.search+='&axes=1';
  if(process.argv[9]==='workshop')C.location.search+='&travel=1&workshop=1';
  if(process.argv[9]==='incline')C.location.search+='&travel=1&incline=1';
+ if(process.argv[9]==='routes')C.location.search+='&travel=1&routes=1';
  if(process.argv[9]==='travel')C.location.search+='&travel=1';
  if(process.env.PIPS_MORNING_FIXTURE)C.location.search=C.location.search.replace('&practice=1','');
 }
@@ -189,6 +192,75 @@ const test = fit && process.argv[6]==='opening' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
 lab.tick(.02);
 const plan=y.morning.plan,other='${level}'==='full';
+if(y.morning.magic){
+ const {deck,rail,slots,balloon,box}=y.morning.magic;
+ assert.equal(slots.length,8);
+ function play(i,hit){
+   deck.children[i].onclick();const b=y.morning.busy;
+   assert.equal(b.hit,hit);
+   for(const u of [.38,.5,.75,1.01]){
+     b.time=b.duration*u-.001;lab.tick(.001);
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+     assert(b.tool.visible);assert(b.tool.position.toArray().every(Number.isFinite));
+   }
+   assert(!y.morning.busy);
+ }
+ play(0,true);assert(!balloon.visible&&box.visible);
+ play(0,false);assert(balloon.visible);
+ play(1,true);assert(!balloon.visible);
+ play(2);play(3);assert(!rail.hidden);
+ // The VM has no creator mirror. Record the outfits passed to the live rig.
+ let worn,count=0;
+ creatorMagic={wear(s){worn=s;count++;},read(){return closetRead(worn);}};
+ for(let i=0;i<8;i++){
+   rail.children[i].onclick();const b=y.morning.busy;
+   for(const u of [.32,.55,.72,1.01]){b.time=b.duration*u-.001;lab.tick(.001);}
+   assert.equal(worn,slots[i]);assert.equal(count,i+1);
+ }
+ rail.children[8].onclick();rail.children[0].onclick();assert.deepEqual(slots[0],slots[7]);
+ assert(!y.morning.busy);assert.equal(y.magicPortrait,1);
+ play(1,true);assert.equal(y.magicPortrait,0);
+ console.log('Magic equipment audit passed');return;
+}
+if(y.morning.grove){
+ const {tree,deck,stock}=y.morning.grove;
+ const source=lab.meadow.trees.find(t=>t.g.name==='Cove linden'&&t.g.userData.campTree).g;
+ assert.notEqual(tree,source);
+ for(let i=0;i<2;i++){
+   assert.equal(tree.children[i].geometry,source.children[i].geometry);
+   assert.equal(tree.children[i].material,source.children[i].material);
+ }
+ function edge(u){
+   const b=y.morning.busy;b.time=b.duration*u-.001;lab.tick(.001);
+   let tool;lab.scene.traverseVisible(n=>{if(n.userData.axe)tool=n;});
+   assert(tool,'axe must stay in the hands');tool.updateWorldMatrix(true,false);
+   const id=tool.userData.axe,h=id==='twig'?-1.01:id==='stone'?-1.04:-1.06;
+   const head=tool.localToWorld(new T.Vector3(0,h,0));
+   const bit=tool.localToWorld(new T.Vector3(0,h,id==='twig'?.35:id==='stone'?.39:.42));
+   return {head,bit,dist:Math.hypot(bit.x-tree.position.x,bit.z-tree.position.z)};
+ }
+ const check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ for(const button of deck.children){
+   button.onclick();check();
+   if(button.dataset.axe){
+     const wind=edge(.38),mid=edge(.52),hit=edge(.59),release=edge(.87);
+     const right=new T.Vector3(-1,0,0).applyQuaternion(pip.quaternion);
+     const across=v=>v.clone().sub(pip.position).dot(right);
+     assert(across(wind.bit)<-.8&&across(mid.bit)>across(wind.bit)+.22,'load on Pip’s left');
+     assert(across(hit.bit)>across(mid.bit)+.4,'accelerate to the right');
+     assert(Math.abs(wind.bit.y-hit.bit.y)<.22&&Math.abs(hit.bit.y-hit.head.y)<.08,'horizontal felling stroke');
+     assert(across(hit.bit)>across(hit.head)+.18,'cutting edge leads');
+     assert(hit.dist>.18&&hit.dist<.38,'edge meets the bark');
+     assert(release.dist>hit.dist+.1,'pull free');
+   }
+   for(let i=0;i<30&&y.morning.busy;i++)lab.tick(.05);
+   check();assert(tree.visible);
+   tree.traverse(n=>assert(n.matrixWorld.elements.every(Number.isFinite)));
+ }
+ assert.equal(stock.vine,2);
+ console.log('Axe grove audit passed');
+ return;
+}
 if(plan.workshop){
  const {harvest,bag,market,pack,owned,chart}=y.morning;
  const tick=n=>{for(let i=0;i<n;i++)lab.tick(.05);};
@@ -285,6 +357,38 @@ if(plan.inclines){
    }
  }
  const count=m.anchors.length;use();assert.equal(m.anchors.length,count);
+ return;
+}
+if(plan.routes){
+ const routes=y.morning.routes,m=lab.meadow;
+ const finish=()=>{
+   assert(y.morning.busy);
+   for(let i=0;i<70&&y.morning.busy;i++){
+     lab.tick(.05);
+     assert(Number.isFinite(dog.g.position.y)&&Number.isFinite(dog.body.position.y));
+     if(i===9)assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+   }
+   assert(!y.morning.busy);
+ };
+ assert.equal(routes.sites.length,6);
+ for(const site of routes.sites){
+   const {up,top,bottom,button}=site;
+   button.onclick();button.onclick();finish();
+   assert(p.distanceTo(top)<.05,'wrong landing '+site.id);
+   if(up.fixed){
+     assert(!y.morning.active);
+     assert(site.model.visible&&site.model.scale.y===1);
+     assert(m.support.blocked(bottom,site.model.position.x+.345,site.model.position.z));
+     assert(!Number.isFinite(m.support.step(bottom,up.cx,up.cz)));
+     assert(routes.aim()===site.down);
+     y.hold(true);y.hold(false);finish();
+     assert(routes.aim()===up);
+     assert.equal(lab.scene.children.filter(o=>o.name==='Fixed ladder '+site.id).length,1);
+   }else{button.onclick();finish();}
+   assert(p.distanceTo(bottom)<.05,'wrong return '+site.id);
+ }
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ console.log('Six crossings, four fixed ladders and return paths passed');
  return;
 }
 if(plan.travel){
@@ -732,6 +836,17 @@ if(plan.days){
      wait(205);
      assert(Math.hypot(plan.east[0]-plan.help.east[0],plan.east[1]-plan.help.east[1])<1.4,'Tage arrives beside the water');
      assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+     const e=y.morning.errands;
+     const schools=e.sites.filter(n=>n.water&&n.pos[0]===-11);
+     assert.equal(schools.length,3);
+     for(const [id,count] of [['twig',1],['reel',2],['gold',3],['twig',1]]){
+       e.useRod(id);
+       assert.equal(schools.filter(n=>e.canReach(n)).length,count);
+       assert.equal(schools.filter(n=>n.model.visible).length,count,'only reachable fish get rings');
+       assert(schools.every(n=>n.shadow.visible&&plan.bank(n.water.x,n.water.z)<0));
+       assert.equal(e.find('fish').filter(n=>schools.includes(n)).length,count);
+       assert.deepEqual(islandFinishAudit(pip).gaps,[]);
+     }
      checkedBank=true;
    }
    if(stage.actor==='host'&&plan.office){
@@ -780,6 +895,10 @@ if(plan.days){
        const saved=market.exportState();
        exitRoom();assert(market.restoreState(saved));
        assert.deepEqual(market.exportState(),saved);
+       if(key==='goldRod'){
+         assert.equal(y.morning.pack.icons.rod,y.morning.pack.icons.goldRod);
+         assert(y.morning.errands.sites.filter(n=>n.water).every(n=>y.morning.errands.canReach(n)));
+       }
        assert(market.furniture.has('plant'));
      }
      const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(45);assert(y.visit);
@@ -964,6 +1083,30 @@ if(plan.days){
    }
    assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
  }
+ // Exercise every family on the same staggered beds, then return to wood.
+ const garden=y.morning.errands,origin={x:-1.35,z:16};
+ for(const level of [0,1,2,0]){
+   for(const key of ['can','net','shovel']){
+     garden.useGarden(key,level);
+     const action=garden.practicePlot(key,level,origin);
+     assert(garden.canReach(action));
+     if(key==='can'){
+       const wet=garden.wateringBeds(action.pit);
+       assert.equal(wet.length,[1,6,9][level]);
+       assert(wet.every(o=>o.planted&&!o.wet));
+     }else{
+       for(let other=0;other<3;other++){
+         const test=key==='net'?{flight:[1,1.55,2.2][other]}:{hardness:other+1};
+         assert.equal(garden.canReach(test),other<=level);
+         if(other>level)assert.equal(garden.begin(test),null);
+       }
+     }
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+   }
+ }
+ const kit=brookResourceKit(true);
+ for(const id of Object.keys(morningTools.axe))assert.deepEqual(islandFinishAudit(morningAxe(kit.craft,kit.v,id)).gaps,[]);
+ for(const id of woodcraftSamples)assert.deepEqual(islandFinishAudit(morningMaterial(kit.craft,kit.v,id)).gaps,[]);
  console.log('Days complete');
 }else if(plan.landing){
 

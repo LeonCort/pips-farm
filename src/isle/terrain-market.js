@@ -20,7 +20,7 @@
 // and wallet.lesson (1-4, the rod bench opens at 2). Written here:
 // wallet.coins and wallet.goldRod. exportState/restoreState carry purchases,
 // furniture and upgrades for the landing save.
-function islandMarket({stepOut,recipeBook,wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
+function islandMarket({stepOut,recipeBook,setRod,wares,basketMode,earn,reserve,awards,craft,hud,bar,wallet,pack,stage,dawn,people,gear,bag,owned,complete,equip,mail,plan,chat,guidance}){
   const panel=document.createElement('div');
   panel.className='tentRoom';panel.hidden=true;panel.setAttribute('lang','sv');document.body.appendChild(panel);
   const roomPins=new URLSearchParams(location.search).get('room')!=='previous';
@@ -206,6 +206,7 @@ function islandMarket({stepOut,recipeBook,wares,basketMode,earn,reserve,awards,c
   const speak=()=>converse('host');
   // Mail shows the neighbour's portrait and favourite thing, or the current goal.
   function letter(owner){
+    recipeBook.receive('mail',owner);
     const sent=mail(owner),text=typeof sent==='string'?sent:sent?.label||'Brev';
     const pictures=sent?.html||(owner==='west'?face('west')+icon('book'):owner==='east'?face('east')+icon('spoon'):
       owner==='pip'&&!bedHere()?icon('bed')+icon('turn')+then+icon('put'):lead(stage()));
@@ -226,9 +227,9 @@ function islandMarket({stepOut,recipeBook,wares,basketMode,earn,reserve,awards,c
     if(house.level&&k!=='goldRod'&&hmStock(house,goods).length-furniture.size-away.length>=hmCapacity(house))
       return note(icon('shelf'),'Förvaringen är full.');
     homeEditor?.clear();wallet.coins-=shop[k][1];goods.add(k);
-    if(k==='goldRod')wallet.goldRod=true;
+    if(k==='goldRod'){wallet.goldRod=true;setRod('gold');}
     showcase();brookSound('basket');
-    if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu nappar fisken fortare.','Tack för köpet!',k);
+    if(k==='goldRod')note(icon('goldRod')+then+icon('fast'),'Du köpte guldspöt! Nu kan du kasta längre och få napp snabbare.','Tack för köpet!',k);
     else note((shop[k][2]?icon('shelf'):'')+icon(k)+then+icon('door'),
       'Du köpte en '+shopWords[k][0].toLowerCase()+'! Den väntar hemma.','Tack för köpet!');
   }
@@ -1684,6 +1685,7 @@ function islandMarket({stepOut,recipeBook,wares,basketMode,earn,reserve,awards,c
     // The fishing display stands on the lamp display's purchase.
     if(goods.has('goldRod'))goods.add('light');
     wallet.goldRod=goods.has('goldRod');
+    setRod(wallet.goldRod?'gold':'twig');
     // Rebuild Pip's room on the next visit, portable lantern included.
     furniture.clear();delete rooms.pip;
     for(const w of hmWings)delete rooms[w.id];

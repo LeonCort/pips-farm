@@ -22,12 +22,101 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       window.__farmTest=1;
       localStorage.setItem('pips-first-morning-v2','untouched');
     });
-    await page.goto('http://localhost/test-isle.html?'+query);
+    const axes=process.argv.includes('axes'),rods=process.argv.includes('rods'),garden=process.argv.includes('garden');
+    await page.goto('http://localhost/test-isle.html?'+(axes?query.replace('moves=1','axes=1'):garden?query.replace('moves=1','garden=1'):rods?query.replace('moves=1','rods=1'):query));
     await page.locator('#boot').waitFor({state:'hidden',timeout:90000});
     const state=()=>page.evaluate(()=>{
       const m=window.__farmTest.terrain.yard.morning;
       return [m.busy?.n?.kind,m.active,m.errands.pits.length,m.bag.fish||0,m.bag.bug||0];
     });
+    if(axes){
+      await page.locator('[data-axe=twig]').waitFor();
+      const results=await page.evaluate(()=>{
+        const lab=window.__farmTest.terrain,rows=[],browse=document.querySelector('[data-material]');
+        const samples=new Set();
+        for(let i=0;i<9;i++){samples.add(browse.dataset.material);browse.click();}
+        for(const id of ['twig','twig','stone','stone','stone','iron','iron','iron','gold','gold','twig']){
+          const button=document.querySelector('[data-axe='+id+']');
+          button.click();button.click();
+          const b=lab.yard.morning.busy;
+          if(b?.id!=='grove')throw Error('Missing axe swing');
+          for(const u of [.61,.85,1.01]){
+            b.time=u*b.duration-.001;lab.tick(.001);
+          }
+          if(lab.yard.morning.busy)throw Error('Swing still active');
+          rows.push([b.reward,lab.yard.morning.grove.tree.visible]);
+        }
+        return [samples.size,rows,lab.yard.morning.grove.stock];
+      });
+      assert.deepEqual(results,[9,[['softwood',true],['softwood',true],['wood',true],['hardwood',true],['wood',true],
+        ['wood',true],['hardwood',true],['wood',false],['vine',true],['hardwood',false],['softwood',true]],
+        {softwood:3,wood:4,hardwood:4,vine:2}]);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
+      assert.deepEqual(errors,[]);
+      console.log('All nine samples, safe axes, felling, double taps, reset and save isolation passed');
+      return;
+    }
+    if(garden){
+      await page.locator('[data-garden=can0]').waitFor();
+      const results=await page.evaluate(()=>{
+        const lab=window.__farmTest.terrain,rows=[];
+        for(const family of ['can','shovel','net'])for(const tier of [0,1,2,0]){
+          document.querySelector('[data-garden='+family+tier+']').click();
+          const m=lab.yard.morning,b=m.busy;
+          if(!b||m.active!==family)throw Error('Missing action '+family+tier);
+          // Sample contact and release in the actual game loop. Wall time
+          // under software rendering varies too much for fixed sleeps.
+          for(const phase of [.2,.45,.6,.81,1]){
+            b.time=phase*b.duration-.001;
+            lab.tick(.001);
+            if(family==='net'&&phase===.81){
+              let pouch;
+              lab.scene.traverseVisible(o=>{if(o.name==='Butterfly pouch')pouch=o;});
+              if(!pouch)throw Error('Missing open net');
+              const centre=b.n.model.position.clone();
+              const mouth=pouch.localToWorld(centre.clone().set(0,0,0));
+              if(centre.y>=mouth.y)throw Error('Lifted pouch must hang below the hoop');
+              const inside=pouch.worldToLocal(centre);
+              if(Math.hypot(inside.x,inside.y)>.12||inside.z>-.18||inside.z<-.6)
+                throw Error('Butterfly missed the bag: '+inside.toArray());
+            }
+          }
+          if(lab.yard.morning.busy)throw Error('Action did not finish');
+          rows.push(family==='can'?m.errands.pits.filter(o=>o.wet).length:
+            family==='shovel'?m.errands.pits.length:m.bag.bug);
+        }
+        return rows;
+      });
+      assert.deepEqual(results,[1,6,9,1,1,1,1,1,1,2,3,4]);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
+      assert.deepEqual(errors,[]);
+      console.log('Garden tier actions, return to starter and save isolation passed');
+      return;
+    }
+    if(rods){
+      let caught=0;
+      for(const [id,count,duration] of [['twig',1,3.26],['reel',2,3.26],['gold',3,2.16],['twig',1,3.26]]){
+        await page.locator('[data-move='+id+']').tap();
+        const cast=await page.evaluate(()=>{
+          const {busy,errands}=window.__farmTest.terrain.yard.morning;
+          const bank=errands.sites.filter(n=>n.water&&n.pos===busy.n.pos);
+          return [bank.indexOf(busy.n)+1,bank.filter(n=>errands.canReach(n)).length,busy.duration];
+        });
+        assert.deepEqual(cast,[count,count,duration]);
+        // Drive the real simulation in fixed steps so SwiftShader throughput
+        // does not decide how many casts the browser can exercise.
+        await page.evaluate(()=>{
+          const lab=window.__farmTest.terrain;
+          for(let frame=0;frame<120&&lab.yard.morning.busy;frame++)lab.tick(.05);
+          if(lab.yard.morning.busy)throw Error('Cast did not finish in six simulated seconds');
+        });
+        assert.equal((await state())[3],++caught);
+      }
+      assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
+      assert.deepEqual(errors,[]);
+      console.log('Permanent rods, cast range and save isolation passed');
+      return;
+    }
     for(const [kind,action,tool,pits,fish,bugs] of [
       ['dig','dig','shovel',1,0,0],['fish','fish','rod',1,1,0],
       ['bug','bug','net',1,1,1],['dig','fill','shovel',0,1,1]

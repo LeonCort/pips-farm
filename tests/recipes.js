@@ -1,6 +1,6 @@
 // Exercise recipe rewards, migration and the book/bench contract without WebGL.
 const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
-const ctx=vm.createContext({islandRecipes:{net:{wood:1,stone:1},rod:{wood:2}},travelRecipes:{pole:{timber:1}}});
+const ctx=vm.createContext({morningEquipment:()=>[],islandRecipes:{net:{wood:1,stone:1},rod:{wood:2}},travelRecipes:{pole:{timber:1}}});
 vm.runInContext(fs.readFileSync(__dirname+'/../src/isle/terrain-recipes.js','utf8'),ctx);
 const items={apple:2},owned=new Set(),owns=k=>owned.has(k);
 const pie={id:'pie',output:'pie',cost:{apple:2},repeatable:true};
@@ -34,3 +34,26 @@ assert(!copy.grant('pie'));assert(!copy.grant('net'));
 const route=ctx.morningRecipes({...game,plan:{workshop:true}});
 assert(route.available('pole'));assert(!route.available('rod'));
 console.log('Recipe rewards, ingredients, upgrades, repeat items and migration passed');
+// Different sources can share a reward. A repeated event must not replace
+// the stamp, spend materials, revive a read card or enable a preview craft.
+const sources=['quest','islander','mail','season','discovery','balloon'];
+ctx.morningEquipment=()=>sources.map(id=>({id}));
+const rules=sources.map(source=>({source,key:'a',id:source}));
+rules.push({source:'quest',key:'a',id:'mail'},{source:'quest',key:'a',id:'bad'});
+const options={...game,plan:{recipeRewards:rules}};
+const gifts=ctx.morningRecipes(options);
+assert.equal(gifts.receive('quest','b'),0);
+assert.equal(gifts.receive('quest','a'),2);
+assert.equal(gifts.receive('quest','a'),0);
+for(const source of sources)gifts.receive(source,'a');
+gifts.collection.read('mail');
+const loaded=ctx.morningRecipes(options);
+loaded.load(JSON.parse(JSON.stringify(gifts.save())));
+for(const source of sources){
+  assert.equal(loaded.receive(source,'a'),0);
+  assert.equal(loaded.collection.source(source),source==='mail'?'quest':source);
+  assert(!loaded.available(source));assert(!loaded.collection.inspect(source).ready);
+}
+assert(!loaded.collection.unread('mail'));
+assert.deepEqual(game.bag,{wood:2,stone:1});assert.equal(game.owned.size,0);
+console.log('Six delivery paths, first source, multiple rewards and read-only previews passed');
