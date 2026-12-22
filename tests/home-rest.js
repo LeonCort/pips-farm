@@ -6,11 +6,10 @@ const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
 const T=require('../three.min.js'),c=vm.createContext({T,console});
 vm.runInContext(['decor','home','rooms','cottage','keepsake'].map(k=>fs.readFileSync('src/isle/terrain-'+k+'.js','utf8')).join('\n')+`
   hmBuild=()=>new T.Group();hmMarks=()=>({grid:null,pad:null,top:null});hmLampState=()=>{};hmSwing=()=>{};
-  // Stand-ins for the wider tables of later phases, one with places off the grid.
-  hmKinds.cafe={w:4,d:4,top:.7,slots:[[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]};
+  // Stand-ins: a shelf with places off the grid and a plain wide wall piece.
   hmKinds.shelf={w:4,d:2,top:1.1,slots:[[-.62,-.13],[.62,-.13]]};
   hmKinds.screen={wall:true,w:4,d:2};
-  Object.assign(hmCatalog,{cafe:{},shelf:{},screen:{}});
+  Object.assign(hmCatalog,{shelf:{},screen:{}});
   this.kinds=hmKinds;this.catalog=hmCatalog;this.stages=hmStages;this.hmIsBed=hmIsBed;var islandFavours=[];`,c);
 let seed=Number(process.argv[2]||7);
 const rnd=()=>{seed=seed*1664525+1013904223>>>0;return seed/4294967296;},pick=a=>a[Math.floor(rnd()*a.length)];
@@ -120,6 +119,8 @@ console.log('Random homes always pass the save check, and every reachable seat h
 // Side rooms saved before they had a door of their own were entered from the
 // front. Whatever stands in the new way in moves over or goes to storage.
 {
+  // Its own rooms, whatever the loop above used up. A new piece must not change them.
+  seed=Number(process.argv[2]||7)^0x5a5a5a5a;
   const sum={rooms:0,moved:0,stored:0,onDoor:0,packedTops:0};
   const own=o=>[o.key,o.x.toFixed(3),o.z.toFixed(3),o.turn].join(),json=o=>JSON.parse(JSON.stringify(o));
   for(let n=0;n<(homes>99?160:40);n++){

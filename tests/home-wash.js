@@ -26,18 +26,28 @@ async function run(b,view){
   const wet=()=>market(m=>['water','foam','steam'].map(n=>m.furniture.get('shower#1').mesh.getObjectByName(n).visible));
   // Everything about the shower is noted in the page the moment the water runs. On
   // a busy computer the whole tune can be over before the next question gets there.
-  const washing=()=>p.waitForFunction(()=>{
+  // leave ends it in that same moment: 'out' of the house or 'back' to the main room.
+  const washing=leave=>p.waitForFunction(leave=>{
     const m=__farmTest.terrain.yard.morning.market,s=m.visit?.seat;if(!(s?.stay>0))return false;
     const g=m.furniture.get(s.key).mesh,at=__farmTest.isle().run('[pip.position.x,pip.position.z]');
-    window.bath=s;window.noted={at,from:[s.from.x,s.from.z],wet:['water','foam','steam'].map(n=>g.getObjectByName(n).visible)};return true;
-  });
+    window.bath=s;window.noted={at,from:[s.from.x,s.from.z],wet:['water','foam','steam'].map(n=>g.getObjectByName(n).visible)};
+    if(leave==='out')m.leave();if(leave==='back')document.querySelector('.tentRoom button[aria-label="Till stora rummet"]').click();
+    return true;
+  },leave);
   const noted=()=>p.evaluate(()=>noted);
   // On the way out: how long the water ran, and how long the tune is.
   const left=async()=>{await p.waitForFunction(()=>bath.up);return p.evaluate(()=>[bath.stay,bath.limit]);};
   const whole=async label=>{const [stay,limit]=await left();assert(limit>3&&stay>limit&&stay<limit+.5,label+': the water ran for '+stay+' of '+limit);};
   // Ended by something. If the tune was over before that got there, try again.
+  const cut=async label=>{const [stay,limit]=await p.evaluate(()=>[bath.stay,bath.limit]);assert(stay<=limit,label+' only after the whole tune');};
   const early=async(label,begin,act)=>{
-    for(let i=0;i<4;i++){await begin();await act();const [stay,limit]=await left();await out();if(stay<=limit)return;}
+    for(let i=0;i<4;i++){
+      await begin();const landed=await act();
+      // Still running well before the end, after it got there: it does nothing.
+      const now=await p.evaluate(()=>bath.up?null:bath.stay),[stay,limit]=await left();await out();
+      if(stay<=limit)return;
+      assert(landed===false||now===null||now>limit-.5,label+' lets the water run on');
+    }
     assert.fail(label+' does not end the shower');
   };
   const out=()=>p.waitForFunction(()=>!__farmTest.terrain.yard.morning.market.visit.seat);
@@ -57,7 +67,7 @@ async function run(b,view){
       assert.deepEqual(wet,[true,true,true],'turn '+turn+': no water');
       assert(Math.hypot(at[0]-.275,at[1]+.275)<.1,'turn '+turn+': Pip is not under the water');
     };
-    if(turn===2)await early('Kliv ut',go,()=>p.locator('.tentRoom button[aria-label="Kliv ut"]').tap({timeout:2500}).catch(()=>{}));
+    if(turn===2)await early('Kliv ut',go,()=>p.locator('.tentRoom button[aria-label="Kliv ut"]').tap({timeout:2500}).catch(()=>false));
     else if(turn===3)await early('Escape',go,()=>p.keyboard.press('Escape'));
     // Nobody touches anything. Pip comes out again.
     else{await go();if(!turn)assert(await loud()>.004,'the shower makes no sound');await whole('turn '+turn);await out();}
@@ -67,9 +77,9 @@ async function run(b,view){
   }
   // The button offers it, and says what it does.
   assert(await put('shower#1',.275,-.275,0));await stand(.275,1);
-  assert.match(await p.locator('.hmUse').getAttribute('aria-label'),/^Duscha/);await p.locator('.hmUse').tap();await washing();
+  assert.match(await p.locator('.hmUse').getAttribute('aria-label'),/^Duscha/);await p.locator('.hmUse').tap();
   // Going outdoors in the middle of it turns the water off.
-  await market(m=>m.leave());await p.waitForTimeout(200);
+  await washing('out');await p.waitForTimeout(200);await cut('going outdoors');
   assert.equal(await market(m=>m.player.now),null);assert.equal(await market(m=>m.furniture.get('shower#1').mesh.getObjectByName('water').visible),false,'the water runs in an empty house');
   await enter();
   // Whatever else stops the water sends Pip out. Nobody scrubs dry hair.
@@ -93,8 +103,9 @@ async function run(b,view){
   // In a side room: walk out of the room in the middle of it.
   await p.evaluate(()=>[...document.querySelectorAll('.hmPassage')].find(b=>b.portal.id==='rear').click());await p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.furniture.has('shower#9'));
   await p.waitForTimeout(400);await stand(.275,1);await market(m=>{window.side=m.furniture.get('shower#9').mesh;});
-  await tap('shower#9');await washing();await p.evaluate(()=>document.querySelector('.tentRoom button[aria-label="Till stora rummet"]').click());
+  await tap('shower#9');await washing('back');
   await p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.furniture.has('shower#1'));
+  await cut('leaving the side room');
   assert.deepEqual(await market(m=>[m.visit.seat,m.player.now,side.getObjectByName('water').visible]),[null,null,false],'the water runs in the side room');
   await dry('back in the main room');assert(await put('tape#6',3.575,3.575));
   // Something in front of the opening: say so, and stay outside.
