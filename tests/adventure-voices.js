@@ -7,6 +7,9 @@ const out=path.join(root,'build/double-pass/adventure-'+label);
  const browser=await chromium.launch({channel:process.env.PIPS_BROWSER||undefined,args:['--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
  try{
   for(const scenario of [
+    {suffix:'',id:'stoneLast',kind:'stone',bag:{stone:1},actors:['east'],giver:'east',expect:/Den kan hålla ena hörnet/},
+    {suffix:'',id:'appleReady',kind:'apple',bag:{apple:2},actors:['east'],giver:'west',expect:/Ge äpplena till Rut/},
+    {suffix:'',id:'shellReady',kind:'shell',bag:{shell:2},actors:['east'],giver:'west',expect:/Ge snäckorna till Rut/},
     {suffix:'.dinner',key:'fire',bag:{wood:1,stone:0},actors:['west','east','host']},
     {suffix:'.dawn',key:'fish',bag:{wood:1},actors:['east']},
     {suffix:'.dawn',key:'grow',bag:{},actors:['west']},
@@ -44,7 +47,7 @@ const out=path.join(root,'build/double-pass/adventure-'+label);
      save.story.offers[1]={slot:1,kind:'bug',actor:'east',count:2,pay:8,done:false,progress:1};
      save.story.pin=1;
    }else{
-     save.story.offers[0]={slot:0,kind:'shell',actor:'west',count:2,pay:4,done:false,progress:0};
+     save.story.offers[0]={slot:0,kind:scenario.kind,actor:scenario.giver||'west',count:2,pay:4,done:false,progress:0};
      save.story.offers[1].done=true;save.story.pin=0;
    }
    await page.addInitScript(raw=>{
@@ -77,7 +80,7 @@ const out=path.join(root,'build/double-pass/adventure-'+label);
        const expected={fire:/2 grenar/,fish:/1 gren från/,grow:/Så ett frö/,shell:/1 snäcka till/,bug:/1 fjäril till/};
        if(scenario.id==='watered'){
          assert.match(text,/Visa Tage/);assert.doesNotMatch(text,/spaden|ryggsäcken/);
-       }else assert.match(text,expected[scenario.key||scenario.kind]);
+       }else assert.match(text,scenario.expect||expected[scenario.key||scenario.kind]);
        assert.doesNotMatch(text,/undefined|[{}]/);
      }
      console.log(width,scenario.key||scenario.kind,who,text);

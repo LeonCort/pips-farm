@@ -455,3 +455,5 @@ Read [docs/NARRATIVE.md](docs/NARRATIVE.md) before changing player-facing writin
 Open tools/dialogue/index.html for isolated Swedish conversation comparisons. Run node tests/dialogue-studio.js with Playwright for changes to this tool or the shared line selection. Keep the studio out of the game manifests.
 
 For the authoring tool in tools/dialogue/editor.html run node tests/story-editor.js followed by node tests/quest-picnic.js --draft, node tests/quest-picnic.js --draft --maximum and node tests/gathering.js --draft after a local build. Draft validation and isolated event progress are covered in tests/story-system.js.
+
+For changes to First Morning dialogue, run `node tools/narrative-review.js` after fetching main. See [the Narrative Pass](docs/NARRATIVE.md) for when to review the resulting exchanges and which runtime changes require a manual check.
