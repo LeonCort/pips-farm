@@ -380,12 +380,16 @@ async function useAll(sick){
       const how=n=>game('hmActs')[kind]?.[n]??game('hmUses')[k.use]?.[n],plays=market.player;
       if(how('tunes')&&plays.now?.score!==how('tunes')[0])bad.push([kind,'use','plays the wrong tune: '+plays.now?.score?.name]);
       if(how('song')){
-        plays.song(o);await until(()=>plays.now?.clock>.6,4000);
+        // A shower starts by itself. On anything else Pip is asked to play.
+        if(k.use!=='wash')plays.song(o);await until(()=>plays.now?.clock>.6,4000);
         if(plays.now?.score!==how('song')||how('hands')&&!plays.now.hits.length)bad.push([kind,'use','Pip does not play the song on it']);
-        plays.stop();
+        if(k.use!=='wash')plays.stop();
       }
       if(market.visit.seat){
-        await until(()=>market.visit.seat.time>.7);document.querySelector('.tentRoom button[aria-label="Res dig"]')?.click();
+        await until(()=>market.visit.seat.time>.7);
+        const seat=market.visit.seat,up=document.querySelector('.tentRoom button[aria-label="'+(k.use==='wash'?'Kliv ut':'Res dig')+'"]');
+        if(!up){bad.push([kind,'use','has no button to get up']);continue;}
+        up.click();if(!seat.up)bad.push([kind,'use','the button does not get Pip up']);
         if(!await until(()=>!market.visit.seat,8000))bad.push([kind,'use','Pip cannot get up']);
       }
       market.player.stop();

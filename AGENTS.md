@@ -99,9 +99,11 @@ node tests/home-use.js                     # First Morning furniture by touch: t
 node tests/home-moments.js                 # First Morning: Pip's wave, stretch, look and hop when standing still; a step ends them; none with reduced motion
 node tests/tents.js                        # First Morning: three tent outlines, moving flaps, glow only after dark, gone once Pip has a cottage
 node tests/home-sound.js                   # First Morning piano, metronome, tape player and screen: what is really heard, when it stops, muted, on every wall (tablet, phone, Low)
-node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
+node tests/home-wings.js                   # First Morning side rooms: arrival, ways out (also from a seat), closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-warmth.js                  # First Morning fires and lamps: one room light, none on Low, switches, the mantel, saves (ultra, low)
+node tests/home-wash.js                    # First Morning shower and big tables: in from the front, one tune, out again, dry and silent after, every early way out, side room, saving, four things on a table (tablet, phone, Low)
+node tests/home-try.js                     # First Morning furnished practice home: opens inside, every new piece, real saves untouched (tablet, phone)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-projects.js                # First Morning cottage: loan, storage, and every upgrade must change the silhouette (no browser)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
@@ -215,6 +217,11 @@ On that route, `&festival=previous` restores the previous square, trees, ground,
 tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,
 `autumn` or `winter` with `&practice=1` to compare each fair without writing a save.
 
+To try furniture without playing up to it, add `&practice=1&interior=pip&home=furnished` to that route
+(with `start=home&projection=stable&days=1`). It opens inside a level 5 home with side rooms, the newest
+pieces in place and plenty of coins, wood and stone, and never writes a save. Reloading starts it afresh.
+The furniture is listed in `furnishedHome` in `src/isle/terrain-morning.js`: add new pieces there.
+
 Before animating First Morning, read [the acting rules](docs/ANIMATION.md).
 Use `&practice=1&fitting=1` for the save-free mirror rehearsal and
 `&fittingMotion=previous` for the old bounce. Run `node tests/mirror-acting.js`
@@ -263,12 +270,13 @@ outdoors, and a wall with a room behind it has no window. Floors under furniture
 **Pick the lane.** Look at what the change touches, and take the slowest lane that fits.
 
 1. **Design only.** The change adds entries in the four tables and nothing else. Free to use: `w`, `d`, `small`,
-   `rug`, `wall`, `ceiling`, `top`, `tall`, `row`, `high`, `slim`, `foot`, `feet`, `lamp`, `hands`, `bed`, `berth`, `seats`,
+   `rug`, `wall`, `ceiling`, `top`, `tall`, `row`, `high`, `closed`, `slim`, `foot`, `feet`, `lamp`, `hands`, `bed`, `berth`, `seats`,
    and `use` as `sit`, `rest`, `lamp`, `beat` or `tape`.
    Run the furniture contract (`tests/home-furniture.js`), `tools/check.py`, `smoke.js` for the island on Low,
    Full and Ultra, and take frames from all four sides, in a furnished room on tablet and phone, and on Low.
    Several pieces can share one PR and one review.
 2. **Known behaviour with its own motion, tune or picture.** Lane 1 plus an entry in `hmActs`. That includes every
+   `use:'wash'` (it needs moving water, and `closed` when it has walls), every
    `use:'tv'` (it needs a `picture` part), `swing` (a `swing` part), and `use:'piano'` with `face`, where the keys must
    lie where Pip's hands reach: .3 in front of the hips and .77 above the floor. Everything in lane 1, plus a test for
    that piece that shows it start, stop and stay still when idle. For sound, also run `tests/home-sound.js`.

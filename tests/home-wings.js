@@ -78,7 +78,11 @@ async function run(b,view){
     assert.equal((await put(table,s.x*2.75,0)).ok,false,view+' '+id+' table in the door');
     assert.equal((await put(clock,0,0,s.x>0?3:1)).ok,false,view+' '+id+' clock on the door');
     const low=await put(table,-s.x*.55,2.75);assert(low.ok&&Math.abs(low.at[1]-2.75)<.01,view+' '+id+' table at the old entrance '+JSON.stringify(low));
+    // The way back also works from the sofa: Pip gets up and goes.
+    await market((m,k)=>{m.use(m.furniture.get(k));},find('sofa').key);
+    await p.waitForFunction(()=>__farmTest.terrain.yard.morning.market.visit.seat?.time>.7);
     await tap('Till stora rummet');await inside('Stora rummet');
+    assert.equal(await market(m=>m.visit.seat),null,view+' '+id+' still sits');
   }
   // What is saved now comes back as it is.
   const kept=(await market(m=>m.exportState())).furniture;await tap('Gå ut');

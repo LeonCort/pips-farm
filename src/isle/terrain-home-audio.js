@@ -17,6 +17,7 @@ const hmNoises={
   tack:{band:[980,1.3],a:.001,fade:.014,gain:.24,tone:[590,370]},
   shake:{band:[3300,.9],a:.008,fade:.022,gain:.055},
   drop:{a:.002,fade:.03,gain:.06,tone:[640,980]},
+  rain:{band:[2300,.35],a:.35,fade:2.6,gain:.05},
   wave:{band:[520,.5],a:1.3,fade:.75,gain:.12}
 };
 const hmHz=n=>440*2**(n.at(-1)-4+('C.D.EF.G.A.B'.indexOf(n[0])+(n[1]==='#'?1:n[1]==='b'?-1:0)-9)/12);
@@ -134,6 +135,12 @@ const hmPianoTune=hmTune('Pips visa',.3,[
     G4 - - B4 E5 -  D5 - - - C5 B4  C5 - A4 - F#4 -  G4 - - B4 D5 -  G5 - - - - - - -`],
   ['piano',1.1,.42,`G3 - B3 - D4 -  C3 - G3 - E4 -  G3 - D4 - B3 -  D3 - A3 - F#3 -
     E3 - B3 - G3 -  C3 - G3 - E4 -  A3 - E3 - D3 -  G3 - D4 - B3 -  G3 - D4 - - - - -`]
+],false);
+// Humming in the shower: water, a small tune and the last drops.
+const hmWashTune=hmTune('Duschvisa',.3,[
+  ['rain',1,.7,'x'],
+  ['pluck',.6,.8,'- - E5 - G5 - A5 G5 E5 - D5 G5 E5 -'],
+  ['drop',1,.6,'- - - - - - - - - x - x - x']
 ],false);
 const hmTapes=[
   hmTune('Havsbris',.357,[

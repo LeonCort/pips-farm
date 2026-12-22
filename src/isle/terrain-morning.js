@@ -1801,6 +1801,19 @@ function morningGame(scene,m,blocks,control,bar){
     }
   }
   let interior=days&&query.get('practice')==='1'&&query.get('interior');
+  // Practice only, never saved: a grown home with the newest furniture in it,
+  // and enough of everything to buy and build more.
+  function furnishedHome(){
+    const at=(key,x,z,turn=0,more)=>({key,x,z,turn,...more});
+    Object.assign(wallet,{day:5,coins:999,lesson:4});Object.assign(bag,{wood:99,stone:99});
+    market.restoreState({goods:['bed','plant','light'],packed:[],upgrades:{light:true},
+      house:{level:5,balance:0,wall:0,floor:0,rooms:{left:{wall:1,floor:1,dim:false}},
+        decor:['shower#1','cafe#2','island#3','ember#4','hearth#5','chandelier#6','velvet#7','velvet#8','reading#9','tape#10','sofa#11','metronome#12']},
+      furniture:[at('bed',-3.85,2.75),at('shower#1',-3.575,-3.575),at('island#3',-1.65,-1.65),at('hearth#5',2.2,-3.85),at('cafe#2',1.65,1.1),
+        at('chandelier#6',0,0),at('ember#4',3.575,3.025),at('velvet#7',0,1.1,1),at('velvet#8',1.65,2.75,2),
+        at('plant',-2.15,-2.1,0,{on:'island#3'}),at('mug',-1.15,-1.2,0,{on:'island#3',slot:3}),
+        at('reading#9',1.22,.74,0,{on:'cafe#2'}),at('tape#10',2.08,1.46,0,{on:'cafe#2',slot:3}),at('sofa#11',-1.1,-1.1,0,{room:'left'})]});
+  }
 
   if(query.get('angling')==='demo'&&fieldMoves){
     active='rod';wallet.coins=6;
@@ -1838,6 +1851,8 @@ function morningGame(scene,m,blocks,control,bar){
         bag.wood=4;bag.stone=3;wallet.lesson=3;
         market.enter({owner:interior,pos:[p.x,p.z]});
         market.visit.demo=demo;
+      }else if(interior==='pip'&&query.get('home')==='furnished'){
+        furnishedHome();market.enter({owner:interior,pos:[p.x,p.z]});
       }else if(query.get('visit')==='1')market.enter({owner:interior,pos:[p.x,p.z]});
       else market.tour(interior);
       interior=null;return;
