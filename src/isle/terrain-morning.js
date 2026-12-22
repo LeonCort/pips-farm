@@ -718,8 +718,9 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function advance(){
     if(!days){index++;return;}
-    const {after}=stage();
-    tale.advance();brief();
+    const {after,recipe}=stage();
+    if(tale.advance()&&recipe)recipeBook.grant(recipe);
+    recipeBook.sync();brief();
     if(after)view.shout(after.actor,after.line,after.scene);
   }
   const person=k=>({kind:k,pos:plan[k]});
@@ -1225,7 +1226,9 @@ function morningGame(scene,m,blocks,control,bar){
     tentSlot.setAttribute('aria-keyshortcuts','T');
   }
   const errands=days?islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
-  const market=days?islandMarket({stepOut,wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
+  const recipeTrial=days&&!plan.travel&&query.get('practice')==='1'&&query.get('recipes')==='1';
+  const recipeBook=days?morningRecipes({wallet,bag,owned,plan,trial:recipeTrial,pack,hud,backpack,reduced}):null;
+  const market=days?islandMarket({stepOut,recipeBook,wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){
@@ -1235,7 +1238,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     clearPlots();
     if(rushes)rushes(m.world.yard.wild,true);
-    wallet.day++;tale.dawn();creatorDawn?.(wallet.day);
+    wallet.day++;tale.dawn();recipeBook.sync();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
     errands.morning();brief();brookSound('morning');
   }}):null;
@@ -1277,10 +1280,11 @@ function morningGame(scene,m,blocks,control,bar){
   // First Morning starts with an empty bag. The mayor grants the tent,
   // while older rehearsals still introduce the bag with their first gift.
   const packLocked=()=>!days&&fresh();
-  function closePack(){pockets=false;pack.hide();}
+  function closePack(){recipeBook?.close();pockets=false;pack.hide();}
   function openPack(needed,quick=false){
     if(preview||reviewing||talk||chartOpen||packLocked()||riverFrame?.throwing())return;
     pockets=true;approaching=null;held=false;
+    recipeBook?.sync();
     pack.show(owned,active,bag,colour,needed,seaside&&quick,baitCount());
     brookSound('fabric');
   }
@@ -1383,6 +1387,7 @@ function morningGame(scene,m,blocks,control,bar){
     cancelTent.hidden=confirmTent.hidden=!preview||chartOpen;
   }
   function shortcut(k){
+    if(recipeBook?.visible())return recipeBook.key(k);
     if(reviewing){
       if(k==='escape')choose(-1);
       if(choice)return;
@@ -1597,7 +1602,7 @@ function morningGame(scene,m,blocks,control,bar){
     // A night is one step. Never resume halfway through it in the dark.
     if(market.visit&&market.visit.phase!=='inside')return;
     const pos=market.visit?.out||p;
-    return {wallet,index:tale.index,story:tale.save(),bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
+    return {wallet,index:tale.index,story:tale.save(),recipes:recipeBook.save(),bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
       homes:plan.homes,moved:m.trees.filter(t=>t.home).map(t=>({from:t.home,to:[t.x,t.z]})),
       office:!!plan.office,position:[pos.x,pos.z],
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
@@ -1607,6 +1612,7 @@ function morningGame(scene,m,blocks,control,bar){
     // The chapter in the wallet decides how an older story step is read.
     Object.assign(wallet,s.wallet,{flash:0});tale.load(s.story);Object.assign(bag,s.bag);
     for(const k of s.owned)owned.add(k);
+    recipeBook.load(s.recipes);
     active=s.active==='bait'&&baitCount()?'bait':owned.has(s.active)?s.active:null;colour=s.colour;
     for(const pos of s.cuts){cuts.push(pos);plan.mow(...pos,1.58);}
     morningRebuild({plan,m,blocks,camps,people,craft,place,scene,homes:s.homes,office:s.office,moved:s.moved,
@@ -1645,6 +1651,7 @@ function morningGame(scene,m,blocks,control,bar){
     active='rod';
   }
   let fieldPup;
+  if(recipeTrial){bag.wood=2;bag.stone=1;owned.add('rod');}
   const fieldMoves=days&&query.get('practice')==='1'&&query.get('moves')==='1';
   if(fieldMoves){
     errands.start(stage());
@@ -1962,5 +1969,5 @@ function morningGame(scene,m,blocks,control,bar){
     if(pockets){closePack();return true;}
     return !!talk;
   },get speaker(){return talk?.job.actor?talk.n.pos:plan.film&&stage()?.joke==='wobble'&&!busy?plan.host:null;},get choosing(){return reviewing||!!talk;},get inventoryOpen(){return pockets;},get vaulting(){return busy?.id==='vault'||busy?.id==='crossing';},get building(){return !!busy&&!busy.gift&&busy.id!=='vault'&&busy.id!=='crossing';},get finishing(){return !!riverFrame?.throwing()||plan.lineup||pockets||reviewing||!!busy||!!talk||chartOpen;},
-    get morning(){return {harvest,wallet,errands,market,tale,hud:view,owned,colour,snapshot:snapshot(),stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
+    get morning(){return {recipeBook,harvest,wallet,errands,market,tale,hud:view,owned,colour,snapshot:snapshot(),stage:stage(),busy,plan,drops,bubble,talking:!!talk,job:stage()?.id,targets:targets(),bag,camp,preview,candidate,reviewing,keepTent,packTent,accepted,hits,tentSlot,confirmTent,cancelTent,chart,backpack,pack,pockets,active,swap,bed};}};
 }

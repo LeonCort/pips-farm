@@ -1230,3 +1230,100 @@ body:has(.riverGuide[open]) #menuBtn,
    They return as soon as the piece is placed or cancelled. */
 body:has(.tentRoom:not([hidden]) .tentEdit) #menuBtn{visibility:hidden}
 .tentRoom .hmBuyStore>svg:first-child path{stroke:#fff8df}
+
+/* First Morning recipe album. The backpack tab stays outside the numbered slots. */
+.brookUI.morning button.recipeTab{left:6%;top:6%;width:56px;height:56px;transform:translate(-50%,-50%) rotate(-9deg);padding:3px;border-radius:50%;background:#ffdf82;border:3px solid ivory;box-shadow:0 4px #b17542}
+.wheel .recipeTab{display:none}
+.recipeShade,.recipeVeil{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(#4933223d,#16352fd4);pointer-events:auto;z-index:8}
+.recipeBook{position:relative;width:min(88vw,850px,153vh);height:min(68vh,478px,54vw);display:grid;grid-template-columns:1fr 1fr;padding:12px;border-radius:26px;background:#1f877b;box-shadow:inset 0 0 0 3px #105d53,inset 0 -7px #13675d,0 12px 25px #321b1861;box-sizing:border-box;font:900 20px system-ui;color:#764832}
+.recipeLeaf{min-width:0;min-height:0;display:grid;grid-template-rows:auto 1fr auto;justify-items:center;gap:8px;padding:5% 7%;box-sizing:border-box;background:linear-gradient(90deg,transparent 90%,#bb844832),#fff6d8;border-radius:16px 6px 6px 16px;box-shadow:0 4px #ddb379}
+.recipeDetail{background:linear-gradient(90deg,#bd824537,transparent 11%),#fff9e5;border-radius:6px 16px 16px 6px;border-left:2px solid #bd8f57;grid-template-rows:1fr auto;align-items:center}
+.recipeTop,.recipeFoot,.recipeParts{display:flex;align-items:center;justify-content:space-between;width:100%}
+.recipeTop{height:clamp(35px,6vh,52px);border-bottom:2px dashed #ca985466;padding-bottom:5px}
+.recipeBadge{height:100%;aspect-ratio:1}
+.recipeCount{padding:4px 14px;border-radius:30px;background:#f6dfa7;font-size:clamp(15px,2.4vh,20px)}
+.recipeBook svg,.recipeGift svg,.recipeTab svg{width:100%;height:100%;display:block;max-width:none;max-height:none}
+.recipeCards{width:100%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:10px;align-content:center;min-height:0}
+.brookUI.morning .recipeShade button{position:relative;transform:none;padding:0;min-width:44px;min-height:44px;border:0;border-radius:50%;box-shadow:0 4px #14665e;background:#21897b;color:#fff9d8;font:bold 32px/1 system-ui}
+.brookUI.morning .recipeCards button{width:100%;height:100%;max-height:130px;align-self:center;box-sizing:border-box;border-radius:14px;background:#fffcf0;padding:9%;border:2px solid #e6c895;box-shadow:0 4px #dbb984}
+.brookUI.morning .recipeCards button[aria-pressed=true]{background:#ffdf7b;border-color:#a86a31;box-shadow:0 4px #ad7438,inset 0 0 0 3px #fff3bd}
+.brookUI.morning .recipeCards button:disabled{background:#ebd6a4;box-shadow:inset 0 3px #d9b677;opacity:.7;padding:21%}
+body:has(.recipeShade:not([hidden])) #menuBtn,
+.brookUI:has(> .recipeShade:not([hidden])) > :not(.recipeShade){visibility:hidden!important}
+.brookUI.morning button.recipeNew:not(.speech):after{display:block;content:"";position:absolute;inset:-6px -5px auto auto;background:#f36632;width:16px;height:16px;border:3px solid #fff9db;border-radius:50%}
+.recipeDone{position:absolute;width:32%;aspect-ratio:1;right:-5%;bottom:-6%}
+.recipeFoot button:disabled{opacity:.36}
+.recipeDots{display:flex;gap:8px}.recipeDots i{width:12px;height:12px;border-radius:50%;background:#e2c390}.recipeDots i.current{background:#278679}
+.recipeIllustration{height:100%;width:80%;min-height:0;position:relative;display:grid;place-items:center;background:radial-gradient(circle,#ffe9a4 0 48%,transparent 49%)}
+.recipeIllustration svg{position:absolute;width:82%;height:82%;filter:drop-shadow(0 5px 0 #b5753729)}
+.recipeIllustration .recipeDone{width:24%;height:24%;right:5%;bottom:8%}
+.recipeParts{justify-content:center;gap:10px;flex-wrap:wrap;border-top:2px dashed #d0a56291;padding-top:12px}
+.recipePart{display:grid;justify-items:center;gap:3px}
+.recipePart svg{width:clamp(42px,8vh,77px);height:clamp(42px,8vh,77px)}
+.recipePart b{background:#b04a32;color:#fffce3;border-radius:20px;padding:2px 12px;font-size:clamp(15px,2.4vh,21px)}
+.recipePart.met b{background:#197965}
+.brookUI.morning .recipeShade .recipeExit{position:absolute;top:-15px;right:-12px;border:3px solid #fffae5;font-size:21px}
+.recipeVeil{background:#203633ad}
+.recipeGift{position:relative;display:grid;place-items:center;width:min(62vw,40vh,308px);aspect-ratio:4/5;border-radius:24px;border:6px solid #fffbdb;background:repeating-linear-gradient(-40deg,#fbd572 0 13px,#ffd983 13px 25px);box-shadow:0 7px #bc783b,0 0 68px #fff6ae93}
+.brookUI.morning .recipeShade .recipeAccept{width:64px;height:64px;position:absolute;bottom:-26px}
+@media (prefers-reduced-motion:no-preference){
+ .recipeGift{animation:recipeLift .54s cubic-bezier(.16,.88,.36,1.26)}
+ @keyframes recipeLift{from{transform:translateY(25%) rotate(-16deg) scale(.5);opacity:0}}
+}
+@media(max-aspect-ratio:4/5){
+ .recipeBook{width:min(90vw,520px);height:min(84vh,810px);grid-template-columns:1fr;grid-template-rows:1.16fr 1fr}
+ .recipeLeaf{border-radius:16px 16px 4px 4px;padding:12px 6%}
+ .recipeDetail{border-radius:4px 4px 16px 16px;border:0;border-top:2px solid #bd8f57}
+ .recipeTop{height:32px}.recipeCards{gap:7px}.recipePart svg{width:48px;height:48px}
+ .recipeParts{padding-top:6px}.recipeIllustration{width:68%}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .recipeBook{height:86vh;width:min(84vw,850px,153vh)}.recipeLeaf{padding:10px 6%;gap:5px}.recipeTop{height:26px}.recipeCards{gap:6px}
+ .recipeParts{padding-top:5px}.recipePart svg{width:41px;height:41px}
+}
+/* A stitched binding, section ribbons, and impressions of missing materials. */
+.recipeLeaf{box-shadow:0 2px #d3b075,0 4px #fff3c9,0 6px #c09961;background-color:#fff8df}
+.recipeBook:before{content:'';position:absolute;inset:8% auto 8% 50%;width:2px;border-left:2px dashed #aa7c4875;z-index:1;pointer-events:none}
+.recipeTabs{display:flex;gap:7px;position:absolute;left:5%;top:-39px}
+.brookUI.morning button.recipeMark{border-radius:13px 13px 0 0;background:#e3ba82;width:59px;height:48px;padding:4px 8px 8px;box-shadow:inset 0 -7px #71442342}
+.brookUI.morning button.recipeMark[aria-pressed=true]{background:#ffdf72;transform:translateY(-5px);height:53px;border:2px solid #fff4bb}
+.recipeHero{display:flex;width:100%;height:100%;min-height:0;align-items:center;justify-content:center;gap:3%}
+.recipeHero .recipeIllustration{background:radial-gradient(circle,#ffe9a4 0 46%,#fdf1c8 46% 49%,#efd48c 49% 50%,transparent 50.5%)}
+.recipeBase{width:30%;border-radius:50%;background:#ffedbb;box-shadow:0 0 0 2px #e6c588;aspect-ratio:1;padding:3%;box-sizing:border-box}
+.recipeArrow{width:14%}.recipeHero:has(.recipeBase) .recipeIllustration{width:50%}
+.recipeSamples{display:flex;justify-content:center;gap:3px}
+.recipeSamples span{display:block;width:clamp(38px,7vh,65px);aspect-ratio:1}
+.recipeSamples span svg{width:100%;height:100%}
+.recipeSamples:has(>span:nth-child(3)) span{width:clamp(27px,4.7vh,45px)}
+.recipePlus{font-size:30px;font-weight:900;color:#ab7641}
+.absent{border:2px dashed #b88259;background:#f0dfc3;box-sizing:border-box;border-radius:30%}
+.absent svg{filter:grayscale(1);opacity:.32}
+.recipeGift{background:radial-gradient(circle,#fffae4 0 41%,#edbb56 41.5% 42%,#ffe490 42.5% 45%,transparent 45.5%),repeating-conic-gradient(#ffda79 0 12deg,#ffce62 12deg 24deg);cursor:pointer}
+.recipeGift:before{content:'';position:absolute;inset:7px;border:2px dashed #a75c2f80;border-radius:16px}
+.recipeGift:after{content:'✦';position:absolute;top:15%;left:10%;color:white;font-size:clamp(25px,5vh,47px);text-shadow:1px 2px #c57d2b;pointer-events:none}
+.recipeGift .recipeIllustration{background:none}
+.recipeGift .recipeIllustration:after{content:'✦';position:absolute;bottom:15%;right:1%;font-size:clamp(23px,4vh,40px);color:#fffce3;text-shadow:1px 2px #c57d2b}
+.recipeCrest{width:37%;position:absolute;top:-11%;transform:rotate(-8deg);filter:drop-shadow(0 3px 0 #91513555)}
+.brookUI.morning .recipeShade .recipeAccept{padding:7px;border:3px solid ivory}
+.recipeCards.shortList{grid-template-columns:repeat(2,1fr);grid-template-rows:1fr;align-self:center}
+.recipeCards.shortList:has(>button:nth-child(3)){grid-template-columns:repeat(3,1fr)}
+.recipeCards.shortList button{aspect-ratio:1;height:auto}
+@media(max-aspect-ratio:4/5){
+ .recipeBook:before{inset:53% 8% auto;width:auto;height:0;border-left:0;border-top:2px dashed #aa7c4875}
+ .recipeTabs{top:-34px}
+ .brookUI.morning button.recipeMark{width:54px;height:44px}
+ .brookUI.morning button.recipeMark[aria-pressed=true]{height:49px}
+ .recipeSamples span{width:min(12vw,48px)}
+ .recipeParts{gap:6px}
+ .recipeCards.shortList button{max-height:92px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .recipeTabs{left:max(-37px,calc(5px - 6vw));top:8%;flex-direction:column}
+ .brookUI.morning button.recipeMark{width:47px;height:47px;border-radius:14px 0 0 14px}
+ .brookUI.morning button.recipeMark[aria-pressed=true]{height:47px;transform:translateX(-4px)}
+ .recipeSamples span{width:34px}
+ .recipeGift:after,.recipeGift .recipeIllustration:after{display:none}
+}
+@media(max-width:540px){
+ .brookUI.morning.seaside .pocketShade:not(.wheel) .pocketClose{right:12%}
+}
