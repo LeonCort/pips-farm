@@ -636,7 +636,7 @@ hall()
 # lit from inside. The dye comes from the tent the player picked: cloth is that
 # dye, pale and deep are its light and dark thread (terrain-tents.js).
 WOOD='#a2673a';PIPING='#fff0c9'
-def cord(points,r,color,coat='rope',n=6,close=False):
+def cord(points,r,color,coat='rope',n=4,close=False):
     """A sewn edge or a rope: a round tube through the points."""
     ps=[Vector(p) for p in points];rows=[];side=None
     for i,p in enumerate(ps):
@@ -665,9 +665,9 @@ def inner(half,shoulder,z,deep,top=1):
     n=len(ring)
     sheet([[(u*(1-j/3),.01+(v-.01)*(1-j/3) if j else v,z-deep) for u,v in ring] for j in range(4)],'room','canvas',False)
     box(0,.012,z-deep/2+.05,half*1.9,.024,deep-.05,'#b95a41','cloth',0)
-def doormat(z,color):
-    box(0,.018,z+.23,1.04,.036,.42,color,'cloth',.01)
-    for s in (-1,1):box(0,.03,z+.23+s*.15,1.05,.022,.035,PIPING,'cloth',0)
+def doormat(z,color,deep=.42):
+    box(0,.018,z+.02+deep/2,1.04,.036,deep,color,'cloth',.01)
+    for s in (-1,1):box(0,.03,z+.02+deep/2+s*deep*.36,1.05,.022,.035,PIPING,'cloth',0)
 def lamp_post(x,z):
     cylinder(x,.5,z,.042,1.06,WOOD,'boards',.034,n=8)
     s=-math.copysign(1,x)
@@ -692,13 +692,13 @@ def tent_ridge():
         return f
     for s in (-1,1):
         f=side_(s)
-        cloth(f,18,9,'cloth',s>0)
+        cloth(f,12,7,'cloth',s>0)
         out=lambda a,b,h,f=f,s=s:(f(a,b)[0]+s*h*.83,f(a,b)[1]+h*.55,f(a,b)[2])
         # A sewn hem, three flat seams and piping along both open edges.
-        cloth(lambda a,b:out(a,.0+b*.1,.012),18,1,'deep',s>0)
-        cord([out(i/16,.1,.012) for i in range(17)],.013,PIPING,n=5)
+        cloth(lambda a,b:out(a,.0+b*.1,.012),12,1,'deep',s>0)
+        cord([out(i/12,.1,.012) for i in range(13)],.013,PIPING,n=4)
         for a0 in (1/3,2/3):cloth(lambda a,b:out(a0-.013+a*.026,.1+b*.88,.02),1,9,'deep',s>0)
-        for a0 in (0,1):cord([out(a0,i/10,.0) for i in range(11)],.026,PIPING,n=6)
+        for a0 in (0,1):cord([out(a0,i/10,.0) for i in range(11)],.026,PIPING,n=5)
         # The underside of the little porch the roof makes over the door.
         cloth(lambda a,b:(f(.94+.06*a,b)[0]-s*.02,f(.94+.06*a,b)[1]-.02,f(.94+.06*a,b)[2]),1,8,'deep',s<0)
         bulge=lambda x,y:.055*math.sin(math.pi*min(1,y/H))*math.sin(math.pi*min(1,abs(x)/W))
@@ -708,7 +708,7 @@ def tent_ridge():
             return s*x,y,Z+bulge(x,y)*(1-a)
         cloth(front,5,8,'pale',s>0)
         cloth(lambda a,b:(lambda p:(p[0],p[1],p[2]+.012))(front(a,b*.105)),5,1,'cloth',s>0)
-        cord([(lambda p:(p[0],p[1],p[2]+.012))(front(1,i/8)) for i in range(9)],.018,'deep','canvas',5)
+        cord([(lambda p:(p[0],p[1],p[2]+.012))(front(1,i/8)) for i in range(9)],.018,'deep','canvas',4)
         cloth(lambda a,b:(s*W*(1-b)*a*.985,.012+H*b*.985,-Z-bulge(W*(1-b)*a,H*b)),5,8,'pale',s>0)
         # Crossed poles, lashed where the ridge pole rests.
         for e in (-1,1):
@@ -716,7 +716,7 @@ def tent_ridge():
         for z,v in ((.86,.9),(-.86,.1)):peg(s*(W+.4),z,f(v,.36))
     cord([(0,H+.03,-Z-.36),(0,H+.03,Z+.36)],.036,WOOD,'boards',7)
     for e in (-1,1):
-        for k in (-1,0,1):cord([(.075*math.cos(t),H+.03+.075*math.sin(t),e*(Z+.17)+k*.028) for t in [i*math.pi/4 for i in range(8)]],.017,PIPING,n=5,close=True)
+        for k in (-1,0,1):cord([(.075*math.cos(t),H+.03+.075*math.sin(t),e*(Z+.17)+k*.028) for t in [i*math.pi/4 for i in range(8)]],.017,PIPING,n=4,close=True)
     # A star patch on the front, where an old hole was mended.
     def star(x,y,r,z,color):
         pts=[(r*(1 if i%2==0 else .54)*math.sin(i*math.pi/5+.2),r*(1 if i%2==0 else .54)*math.cos(i*math.pi/5+.2)) for i in range(10)]
@@ -738,11 +738,11 @@ def porch(half,shoulder,z0,z1,frame='pale'):
     sheet([[(u,v,z1) for u,v in out],[(u,v,z1+.012) for u,v in inn]],frame,'canvas',False)
     sheet([[(u,v,z1+.012) for u,v in inn],[(u,v,z0) for u,v in inn]],'inside','canvas',False)
     cord([(u*1.0,max(.02,v),z1+.0) for u,v in out],.04,'deep','canvas',7)
-    cord([(u,max(.02,v),z1+.012) for u,v in inn],.017,PIPING,n=5)
+    cord([(u,max(.02,v),z1+.012) for u,v in inn],.017,PIPING,n=4)
 
 def tent_dome():
-    global opening
-    module('dome')
+    global opening,warp
+    module('dome');warp=lambda x,y,z:(x,y,z-.12)
     G=12;R=1.5;E=1.06;H=2.46
     def wall(t,y):
         return R+.05*math.sin(math.pi*min(1,y/E))+.07*max(0,1-y/.2)**2
@@ -753,29 +753,29 @@ def tent_dome():
         return r,y
     def skin(a,r,y,puff=0,mid=.5):
         r+=puff*math.sin(math.pi*mid)
-        return r*math.sin(a),y,r*math.cos(a)*.93
+        return r*math.sin(a),y,r*math.cos(a)*.88
     # The roof stops at the porch, or it would hang in front of whoever walks in.
     opening=(.6,-.1,.9,0)
     for g in range(G):
         a0=(g-.5)*2*math.pi/G;step=2*math.pi/G;ink='cloth' if g%2==0 else 'cream'
         if g:
-            cloth(lambda a,b:skin(a0+step*a,wall(0,b*E),b*E+.012,.03,a),4,5,'pale',False)
-            cloth(lambda a,b:skin(a0+step*a,wall(0,b*.13)+.012,b*.13+.012,.03,a),4,1,'deep',False)
-        cloth(lambda a,b:skin(a0+step*a,roof(b)[0],roof(b)[1],.085*math.sin(math.pi*min(1,b*1.1+.05)) if b<.9 else 0,a),6,12,ink,False)
+            cloth(lambda a,b:skin(a0+step*a,wall(0,b*E),b*E+.012,.03,a),3,4,'pale',False)
+            cloth(lambda a,b:skin(a0+step*a,wall(0,b*.13)+.012,b*.13+.012,.03,a),3,1,'deep',False)
+        cloth(lambda a,b:skin(a0+step*a,roof(b)[0],roof(b)[1],.085*math.sin(math.pi*min(1,b*1.1+.05)) if b<.9 else 0,a),6,10,ink,False)
         # One rounded tongue of the valance under every panel.
         def tongue(a,b,h=0):
             hem=.07+.17*math.sin(math.pi*min(.97,max(.03,a)))**.6
             return skin(a0+step*a,roof(0)[0]+.018+h-.03*b,E-.0+.01-hem*b,.03,a)
-        cloth(lambda a,b:tongue(a,1-b),8,2,ink,False);cloth(lambda a,b:tongue(a,1-b,-.014),8,2,'deep',True)
-        cord([tongue(i/8,1,.004) for i in range(9)],.017,PIPING if g%2==0 else 'deep','canvas',5)
+        cloth(lambda a,b:tongue(a,1-b),8,1,ink,False)
+        cord([tongue(i/8,1,.004) for i in range(9)],.017,PIPING if g%2==0 else 'deep','canvas',4)
         # The rib between two panels.
-        cord([skin(a0,roof(k/12)[0]+.006,roof(k/12)[1]+.006) for k in range(13)],.015,'deep','canvas',5)
+        cord([skin(a0,roof(k/10)[0]+.006,roof(k/10)[1]+.006) for k in range(11)],.015,'deep','canvas',4)
     opening=False
-    porch(.54,.9,.95,1.66)
-    inner(.54,.9,1.6,1.5)
+    porch(.54,.9,.95,1.58)
+    inner(.54,.9,1.52,1.45)
     # Two soft ears on the crown, one of them folded, so everyone sees who lives here.
     y=H+.03
-    ball(0,y-.01,0,.17,.1,.17,'deep','canvas',12,6);cord([(.165*math.cos(i*math.pi/8),y-.035,.165*math.sin(i*math.pi/8)) for i in range(16)],.022,PIPING,n=5,close=True)
+    ball(0,y-.01,0,.17,.1,.17,'deep','canvas',12,6);cord([(.165*math.cos(i*math.pi/8),y-.035,.165*math.sin(i*math.pi/8)) for i in range(16)],.022,PIPING,n=4,close=True)
     def ear(s,bend):
         spine=[];p=Vector((s*.1,y+.02,0));lean_=.16
         for i in range(10):
@@ -792,17 +792,17 @@ def tent_dome():
     ear(-1,False);ear(1,True)
     # A round flower window on both sides of the porch.
     for s in (-1,1):
-        t=s*.80;c=Vector(skin(t,R+.085,.57));o=Vector((math.sin(t),0,math.cos(t)/.93)).normalized();r=Vector((o.z,0,-o.x))
+        t=s*.80;c=Vector(skin(t,R+.085,.57));o=Vector((math.sin(t),0,math.cos(t)/.88)).normalized();r=Vector((o.z,0,-o.x))
         at=lambda u,v,h:tuple(c+r*u+Vector((0,v,0))+o*h)
         for i in range(6):
-            a=i*math.pi/3+.52;q=[(.118*math.cos(a)+.085*math.cos(b),.118*math.sin(a)+.085*math.sin(b)) for b in [k*math.pi/5 for k in range(10)]]
-            solid([at(u,v,0) for u,v in q]+[at(u,v,.036) for u,v in q],[list(range(10)),list(range(10,20))]+[[k,(k+1)%10,10+(k+1)%10,10+k] for k in range(10)],PIPING,'cloth',.01)
+            a=i*math.pi/3+.52;q=[(.118*math.cos(a)+.085*math.cos(b),.118*math.sin(a)+.085*math.sin(b)) for b in [k*math.pi/3 for k in range(6)]]
+            solid([at(u,v,0) for u,v in q]+[at(u,v,.036) for u,v in q],[list(range(6)),list(range(6,12))]+[[k,(k+1)%6,6+(k+1)%6,6+k] for k in range(6)],PIPING,'cloth')
         q=[(.105*math.cos(b),.105*math.sin(b)) for b in [k*math.pi/6 for k in range(12)]]
         solid([at(u,v,0) for u,v in q]+[at(u,v,.055) for u,v in q],[list(range(12)),list(range(12,24))]+[[k,(k+1)%12,12+(k+1)%12,12+k] for k in range(12)],'#ffd07a','glass')
-        now['glow']+=[[at(*q[0],.06),at(*q[k],.06),at(*q[k+1],.06)] for k in range(1,11)]
+        now['glow']+=[[warp(*v) for v in f] for f in [[at(*q[0],.06),at(*q[k],.06),at(*q[k+1],.06)] for k in range(1,11)]]
     for x,z in ((1.93,.5),(-1.93,.5),(1.72,-.95),(-1.72,-.95)):
-        d=Vector((x,0,z)).normalized();peg(x,z,(d.x*1.62,E+.05,d.z*1.52),.6)
-    doormat(1.68,'deep')
+        d=Vector((x,0,z)).normalized();peg(x,z,(d.x*1.62,E+.05,d.z*1.44),.6)
+    doormat(1.6,'deep',.34)
 
 def tent_tunnel():
     module('tunnel')
@@ -820,13 +820,12 @@ def tent_tunnel():
     n=22
     for i,(a,b) in enumerate(zip(ribs,ribs[1:])):
         # A cream sail between two dyed ones.
-        cloth(lambda u,v:skin(u,b+(a-b)*v),n,5,['cloth','cream','cloth'][i],True)
+        cloth(lambda u,v:skin(u,b+(a-b)*v),n,4,['cloth','cream','cloth'][i],True)
         for lo in (0,1):cloth(lambda u,v:skin(lo*.945+u*.055,b+(a-b)*v,.012),1,5,'deep',True)
-    for z in ribs[1:3]:cord([skin(i/n,z,.012) for i in range(n+1)],.024,'deep','canvas',6)
+    for z in ribs[1:3]:cord([skin(i/n,z,.012) for i in range(n+1)],.024,'deep','canvas',5)
     # The front: a flat panel round an open door, under a deep rolled hood.
     m=12;half,sh=.54,.92
     door_=[(half,.012),(half,sh*.5)]+[(half*math.cos(i*math.pi/m),sh+half*.94*math.sin(i*math.pi/m)) for i in range(m+1)]+[(-half,sh*.5),(-half,.012)]
-    N=len(door_)-1
     ts=[0,.075]+[.15+.7*i/m for i in range(m+1)]+[.925,1]
     outer=[(lambda p:(p[0]*.985,max(.012,p[1]*.985)))(hoop(t)) for t in ts]
     def face(z,front):
@@ -835,23 +834,23 @@ def tent_tunnel():
             k=j/4;rows.append([(o[0]+(d[0]-o[0])*k,o[1]+(d[1]-o[1])*k,z+(.05*math.sin(math.pi*k) if front else 0)) for o,d in zip(outer,door_)])
         return rows
     sheet(face(Z-.05,True),'pale','canvas',False)
-    cord([(u,v,Z-.04) for u,v in door_],.024,PIPING,n=6)
+    cord([(u,v,Z-.04) for u,v in door_],.024,PIPING,n=5)
     # A brass-bright porthole on both sides of the door.
     for s in (-1,1):
         x,y,z=s*.98,1.0,Z+.0
-        cylinder(x,y,z+.02,.2,.09,PIPING,'satinEnamel',.185,n=20,axis='z',bevel=.012)
-        cylinder(x,y,z+.05,.135,.05,'#ffd07a','glass',n=20,axis='z')
+        cylinder(x,y,z+.02,.2,.09,PIPING,'satinEnamel',.185,n=14,axis='z')
+        cylinder(x,y,z+.05,.135,.05,'#ffd07a','glass',n=14,axis='z')
         ring_=[(x+.128*math.cos(k*math.pi/8),y+.128*math.sin(k*math.pi/8)) for k in range(16)]
         pane(ring_,z+.08)
         for u,v,w,h in ((x,y,.27,.028),(x,y,.028,.27)):box(u,v,z+.085,w,h,.02,PIPING,'satinEnamel',0)
     hood=lambda t,h,z:(lambda p:(p[0],p[1]+.012,z))(hoop(t,W+h,H+h))
-    cloth(lambda u,v:hood(u,.035-.0*v,Z+.17-.24*v),n,1,'deep',True)
+    cloth(lambda u,v:hood(u,.035,Z+.17-.24*v),n,1,'deep',True)
     cloth(lambda u,v:hood(u,-.01,Z-.06+.23*v),n,1,'deep',True)
-    cord([hood(i/n,.012,Z+.17) for i in range(n+1)],.036,PIPING,n=6)
+    cord([hood(i/n,.012,Z+.17) for i in range(n+1)],.036,PIPING,n=7)
     # The back is a plain rounded panel.
     pts=[skin(i/n,-Z) for i in range(n+1)]
     sheet([[(p[0]*(1-k),.012+(p[1]-.012)*(1-k),-Z-.12*math.sin(math.pi/2*k)) for p in pts] for k in (0,.34,.67,1)],'pale','canvas',True)
-    cord(pts,.03,'deep','canvas',6)
+    cord(pts,.03,'deep','canvas',5)
     inner(half,sh,Z-.06,1.3)
     # A life ring over the door, tied on with a rope.
     y,z,q,t=1.83,Z+.055,.205,.066;cx=lambda i:i*2*math.pi/24
@@ -861,6 +860,7 @@ def tent_tunnel():
             a=cx(i)-math.pi/24*3;c=Vector((math.cos(a),math.sin(a),0))
             rows.append([tuple(Vector((0,y,z))+c*(q+t*math.cos(b))+Vector((0,0,t*.8*math.sin(b)))) for b in [j*math.pi/4 for j in range(9)]])
         sheet(rows,'#ee5a42' if k%2 else '#fff4dc','satinEnamel',True)
+    cord([(-.05,y+.2,z+.03),(0,y+.33,z-.02),(.05,y+.2,z+.03)],.014,PIPING)
     # A mast with a pennant that anyone can find from the beach.
     x,zb=0,-Z+.18
     cylinder(x,H+.42,zb,.036,1.1,WOOD,'boards',.026,n=8);ball(x,H+1.0,zb,.055,.055,.055,'#ffcf59','brass',8,5)

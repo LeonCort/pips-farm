@@ -336,7 +336,7 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const ghost=new T.Group();scene.add(ghost);ghost.name="Tent placement";
   ghost.visible=false;
-  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:T.DoubleSide});
+  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:landing&&!hmTentsBefore?T.FrontSide:T.DoubleSide});
   const tint=new T.MeshBasicMaterial({transparent:true,opacity:.7,depthWrite:false,color:'#8ff3b4'});
   const invalid=new T.MeshBasicMaterial({transparent:true,opacity:.56,depthWrite:false,color:'#ff6254'});
   const shade=camps.map(g=>{

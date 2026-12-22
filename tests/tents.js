@@ -21,17 +21,18 @@ const quality=process.argv[2]||'low';
     return p.evaluate(()=>{
      const out={};
      for(const [owner,g] of Object.entries(__farmTest.terrain.yard.morning.plan.shelters)){
-      const seen={shine:0,lamp:0,flaps:0,moved:0,scale:g.scale.x,low:0,wide:0,tall:0};
+      const seen={shine:0,flaps:0,moved:0,scale:g.scale.x,wide:0,back:0,front:0,tall:0};
       g.updateMatrixWorld(true);
       g.traverseVisible(o=>{
        if(o.name==='Tent shine'&&o.material.opacity>0)seen.shine++;
-       if(o.name==='Tent lamp')seen.lamp++;
        if(o.name==='Door flap'){
         seen.flaps++;const q=o.geometry,a=q.attributes.position.array.slice();q.hmPose(1);
         seen.moved=Math.max(seen.moved,...a.map((v,i)=>Math.abs(v-q.attributes.position.array[i])));q.hmPose(0);
        }
-       if(o.isMesh&&!o.isInstancedMesh){o.geometry.computeBoundingBox();const {min,max}=o.geometry.boundingBox;
-        seen.wide=Math.max(seen.wide,max.x*g.scale.x,-min.x*g.scale.x);seen.tall=Math.max(seen.tall,max.y*g.scale.x);}
+       if(o.isMesh&&!o.isInstancedMesh){o.geometry.computeBoundingBox();
+        const {min,max}=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld),at=g.position;
+        seen.wide=Math.max(seen.wide,max.x-at.x,at.x-min.x);seen.back=Math.max(seen.back,at.z-min.z);
+        seen.front=Math.max(seen.front,max.z-at.z);seen.tall=Math.max(seen.tall,max.y-at.y);}
       });
       out[owner]=seen;
      }
@@ -41,12 +42,13 @@ const quality=process.argv[2]||'low';
    const day=await look(.3),night=await look(.92);
    for(const owner of ['pip','west','east']){
     const d=day[owner],n=night[owner],home=owner==='pip'&&level>0;
-    assert.equal(d.shine+d.lamp,0,owner+' is dark by day');
-    if(home){assert.equal(n.shine+n.lamp,0,'a cottage leaves no tent light behind');continue;}
+    assert.equal(d.shine,0,owner+' is dark by day');
+    if(home){assert.equal(n.shine,0,'a cottage leaves no tent light behind');continue;}
     assert.equal(d.flaps,2,owner+' has two flaps');assert(d.moved>.1,owner+' flaps open');
-    assert.equal(d.scale,1.5);assert(n.shine>=3&&n.lamp===1,owner+' glows after dark');
+    assert.equal(d.scale,1.5);assert(n.shine===3,owner+' glows after dark');
     // Pegs, ropes and hedges stay inside the plot (Pip's has one tile more).
     assert(d.wide<(owner==='pip'?2.76:2.21),owner+' fits its plot: '+d.wide);
+    assert(d.back<1.66&&d.front<2.84,owner+' keeps to its rows: '+d.back+' '+d.front);
    }
    if(!level)assert(new Set(Object.values(day).map(d=>d.tall.toFixed(2))).size===3,'three outlines');
    assert.deepEqual(errors,[]);

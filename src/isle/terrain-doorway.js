@@ -40,7 +40,7 @@ function hmCurtain(craft,s,cols,rows,pose,paint,coat='cloth'){
     }
     pos.needsUpdate=nor.needsUpdate=true;
   };
-  g.hmPose(0);g.computeBoundingSphere();g.boundingSphere.radius*=1.5;
+  g.hmParam=param;g.hmPose(0);g.computeBoundingSphere();g.boundingSphere.radius*=1.5;
   mesh.name='Door flap';
   return made;
 }
@@ -57,11 +57,12 @@ function hmTentFlaps(craft,hw,top,zf,cloth,coat){
   return g;
 }
 // An arched door of canvas, for the round and the square tent.
-function hmArchFlaps(craft,w,shoulder,z,cloth,trim,coat){
+// spread: how far a tied flap reaches past the opening. Inside a porch it stays below 1.
+function hmArchFlaps(craft,w,shoulder,z,cloth,trim,coat,spread=1.24){
   const g=new T.Group(),high=x=>shoulder+w*Math.sqrt(Math.max(0,1-Math.min(1,x/w)**2));
   for(const s of [-1,1])g.add(hmCurtain(craft,s,10,8,(a,b,t)=>{
     // Tied at a third of the height, so the cloth narrows there.
-    const tie=1-.5*Math.exp(-(((b-.42)/.24)**2)),x0=w*(a*1.02-(s>0?.05:0)),x1=w*(1.24-.52*(1-a)*tie);
+    const tie=1-.5*Math.exp(-(((b-.42)/.24)**2)),x0=w*(a*(s>0?1.07:1.02)-(s>0?.05:0)),x1=w*(spread-(spread<1?.34:.52)*(1-a)*tie);
     return [s*hmGather(x0,x1,t),.012+b*hmGather(high(Math.max(0,x0))*.985,high(Math.max(0,x0)*.4+w*.5)*.99,t),
       z+.012+(s>0?.006:0)+.01*(1-t)*Math.sin(a*9)*(1-b)+t*(.03+.018*Math.sin(a*15))+.15*Math.sin(Math.PI*t)*(1-b)*(1-a*.6)];
   },(a,b)=>a<.12||b<.1?trim:cloth,coat));
