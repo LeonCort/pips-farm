@@ -3,6 +3,7 @@
   "git": {
     "deploymentEnabled": {
       "claude/home-stages": false,
+      "codex/fishing-save-menu": false,
       "codex/fishing-triple": false,
       "codex/home-decor": false,
       "codex/home-plot": false,
