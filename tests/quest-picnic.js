@@ -21,7 +21,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
           !/^(test-isle\.html|version\.json|bondgard\.html|three\.min\.js|(assets|audio)\/.*)$/.test(file))return route.abort();
         return route.fulfill({path:path.join(root,file==='test-isle.html'?'build':'',file)});
       });
-      await page.addInitScript(()=>{window.__farmTest=1;localStorage.setItem('pips-first-morning-v1','untouched')});
+      await page.addInitScript(()=>{window.__farmTest=1;localStorage.setItem('pips-first-morning-v2','untouched')});
       const link=draft?new URL(fs.readFileSync(path.join(out,'author/link.txt'),'utf8')):null;
       const count=maximum?(kind==='shell'?4:5):2;
       if(maximum){
@@ -60,7 +60,7 @@ const query='terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&p
       await page.waitForFunction(()=>__farmTest.terrain.yard.morning.stage.actor==='west');
       await action('west');await action('east');
       await page.waitForFunction(()=>__farmTest.terrain.yard.morning.wallet.coins===6);
-      require('node:assert/strict').equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+      require('node:assert/strict').equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
       if(errors.length)throw Error(errors.join());
       await page.waitForFunction(([id,item])=>{const m=__farmTest.terrain.yard.morning;return m.stage.id==='free'&&m.bag[item]===0&&m.tale.state.receipts.includes(id)},[draft?'pay:draft.talk2':'picnicPaid',kind]);
       console.log(kind,count,'passed');

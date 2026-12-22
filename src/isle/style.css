@@ -34,7 +34,7 @@ body.terrainSky .m2bar {top:calc(68px + env(safe-area-inset-top));bottom:auto}
 #terrainDev {position:fixed;left:max(12px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));z-index:32;border:none;border-radius:20px;background:#22303ce0;color:#fff6e4;font:bold 13px system-ui;padding:13px}
 body.m2dev #terrainDev {display:none}
 body.terrainLab:not(.terrainSky) > :is(.m2bar,#fpsMeter,#curvePan),
-body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.morningToken,.islandMenu) { display:none!important }
+body.terrainLab > :not(.m2bar):not(#fpsMeter):not(#curvePan):not(#terrainDev):not(#terrainHeat):not(#terrainCompare):not(#valleyGems):not(#scene):not(#boot):not(#terrainControls):not(#retreatStages):not(#homeStudy):not(.hmIris,.pipDeck,.brookUI,.tentRoom,.inv,.h2v,.h2pop,.h2dock,.invfly,.morningToken,.islandMenu) { display:none!important }
 #terrainControls {position:fixed;z-index:20;display:flex;gap:clamp(4px,1vw,12px);left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));}
 #terrainControls button {display:grid;place-items:center;width:clamp(44px,13vw,56px);aspect-ratio:1;border:3px solid #fff9dc;border-radius:50%;color:#60422f;background:var(--camp-ivory);box-shadow:var(--camp-edge);padding:0;touch-action:manipulation}
 #terrainControls svg {stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
@@ -172,7 +172,7 @@ body.yardMode #ward{z-index:165}
 .brookCourier img,.brookParcel img{width:26px;height:26px}
 .brookParcel{left:0;top:0}
 .brookBedtime{display:none}
-body.terrainLab.atHome > :not(#scene):not(.brookBedtime){visibility:hidden!important}
+body.terrainLab.atHome > :not(#scene):not(.brookBedtime,.hmIris){visibility:hidden!important}
 body.atHome .brookBedtime{display:block;pointer-events:auto;touch-action:none}
 .brookBedtime button{position:absolute;transform:translate(-50%,-50%);background:#fff0c9;border:3px solid #714724;border-radius:50%;width:66px;height:66px;font-size:31px;box-shadow:0 4px #693b20,0 6px 15px #27132466}
 .brookBedtime .brookExit{left:max(18px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));transform:none}
@@ -358,16 +358,19 @@ body.yardMode #terrainControls.morningBar .yardAction{width:72px;font-size:32px;
 .brookUI.morning .daily svg,.tentRoom svg{width:1.55em;height:1.55em;vertical-align:middle}
 .brookUI.morning .dayPack{--cell:min(12vw,76px,15vh)}
 @media(max-width:600px){.brookUI.morning .dayPack{--cell:min(17vw,64px,12vh)}}
+/* The notch, the island and the home bar. Indoor rules read them from here, so
+   that tests can set them: a desktop browser always reports nothing. */
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}
 .tentRoom{position:fixed;inset:0;touch-action:none;z-index:90;text-align:center;color:#563c2b;font:bold 17px ui-rounded,system-ui,sans-serif}
-.tentRoom>div:last-child{position:absolute;bottom:max(6vh,env(safe-area-inset-bottom));width:100%}
-.tentRoom>div:first-child:not(:empty){position:absolute;top:6%;left:50%;transform:translateX(-50%);background:#fff5da;padding:18px;border-radius:32px;display:grid;gap:8px;width:min(78vw,320px);max-height:70vh;overflow:auto;z-index:2;touch-action:pan-y}
+.tentRoom>div:last-child{position:absolute;bottom:max(6vh,var(--safe-bottom));width:100%}
+.tentRoom>div:first-child:not(:empty){position:absolute;top:max(6%,var(--safe-top));left:50%;transform:translateX(-50%);background:#fff5da;padding:18px;border-radius:32px;display:grid;gap:8px;width:min(78vw,320px);max-height:70vh;overflow:auto;z-index:2;touch-action:pan-y}
 .tentRoom button{font:inherit;border:0;border-radius:26px;background:#ffe3a2;color:inherit;box-shadow:0 3px #a06239;padding:11px 16px;margin:4px;cursor:pointer}
 .tentRoom button:disabled{opacity:.52}
 .tentRoom button:enabled:is(:hover,:focus-visible){background:#89dec1}
 .brookUI.morning .daily b{color:#197a70;background:#ffdd79;border-radius:20px;padding:2px 6px}
 body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;color:#154e43;outline:4px solid #fff9dd}
 .tentRoom{font-family:Fredoka,system-ui,sans-serif}
-.tentRoom>div:last-child{bottom:max(12px,env(safe-area-inset-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:4px;pointer-events:none}
+.tentRoom>div:last-child{bottom:max(12px,var(--safe-bottom));display:flex;justify-content:center;flex-wrap:wrap;gap:4px;pointer-events:none}
 .tentRoom button{pointer-events:auto;font:600 clamp(15px,2.4vw,19px) Fredoka,system-ui}
 .tentRoom>div:first-child:not(:empty){width:min(84vw,508px);padding:22px;border-radius:32px;background:#fff8df;box-shadow:0 6px #dfba86,0 16px 42px #24172050;overflow-y:auto;gap:14px}
 .tentRoom strong{font:600 1.28em Fredoka,sans-serif}
@@ -388,11 +391,11 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 
 /* Keep the projecting walkway clear, including when workshop actions wrap. */
 @media(max-width:759px),(orientation:portrait){
-  .tentRoom>div.sill:last-child{bottom:auto;top:max(8px,env(safe-area-inset-top));gap:0}
+  .tentRoom>div.sill:last-child{bottom:auto;top:max(8px,var(--safe-top));gap:0}
   .tentRoom .sill button{padding-inline:10px}
 }
 @media(min-width:760px) and (orientation:landscape){
-  .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:2vw;box-sizing:border-box}
+  .tentRoom>div.sill:last-child{justify-content:flex-start;padding-inline:max(2vw,var(--safe-left)) max(2vw,var(--safe-right));box-sizing:border-box}
   .tentRoom .sill button:last-child,.tentRoom .sill button:nth-child(4){margin-left:auto}
   .tentRoom .sill button:nth-child(4)+button{margin-left:4px}
 }
@@ -443,12 +446,12 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom>div:last-child button:has(svg+svg) small{grid-column:1/-1}
 .tentRoom>div:last-child button small{font:600 clamp(13px,3.2vw,16px)/1.15 Fredoka,system-ui;white-space:nowrap}
 .tentRoom>div.tentEdit:last-child button:not(:has(small)){min-width:0;width:clamp(48px,12.4vw,64px);aspect-ratio:1;padding:0;border-radius:50%}
-.tentRoom .tentHint{position:absolute;left:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + clamp(74px,19vw,96px));transform:translateX(-50%);
+.tentRoom .tentHint{position:absolute;left:50%;bottom:calc(max(12px,var(--safe-bottom)) + clamp(74px,19vw,96px));transform:translateX(-50%);
   box-sizing:border-box;width:max-content;max-width:min(92vw,560px);margin:0;padding:8px 18px;border-radius:22px;background:#fff8dfee;
   box-shadow:0 3px #dfba86;font:600 clamp(16px,3.6vw,20px)/1.3 Fredoka,system-ui;pointer-events:none;text-wrap:balance}
 .tentRoom .tentHint[hidden],.tentRoom .tentNight[hidden]{display:none}
 @media(max-width:759px),(orientation:portrait){
-  .tentRoom .tentHint{bottom:auto;top:calc(max(8px,env(safe-area-inset-top)) + clamp(74px,19vw,96px))}
+  .tentRoom .tentHint{bottom:auto;top:calc(max(8px,var(--safe-top)) + clamp(74px,19vw,96px))}
   .tentRoom .tentFlash{top:max(190px,30vh)}
 }
 .tentRoom .tentFlash span{font:600 clamp(17px,4vw,22px)/1.25 Fredoka,system-ui;max-width:min(60vw,360px);text-align:left}
@@ -462,16 +465,21 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom section small b{font-weight:700}
 .tentRoom button.dialogue.story{display:block;width:100%;margin:0;font-size:clamp(18px,4vw,23px);line-height:1.4;border-radius:0}
 .tentRoom button.dialogue.story:enabled:is(:hover,:focus-visible){background:transparent}
+/* The circle that closes on Pip at a door and opens in the next scene. */
+.hmIris{position:fixed;inset:0;z-index:95;touch-action:none}
+.hmIris[hidden]{display:none}
 /* The night outside: the room's panel turns into a clear window that still swallows every tap. */
 .tentRoom .tentVeil{position:absolute;inset:0;background:#080709;opacity:0;pointer-events:none;z-index:4}
 .tentRoom.tentAsleep{cursor:default}
-.tentRoom .tentNight{position:absolute;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:5;
+.tentRoom .tentNight{position:absolute;left:50%;bottom:max(26px,var(--safe-bottom));transform:translateX(-50%);z-index:5;
   display:flex;align-items:center;gap:10px;box-sizing:border-box;width:max-content;max-width:92vw;margin:0;padding:8px 22px 8px 12px;border-radius:40px;
   background:#fff8df;color:#49322d;box-shadow:0 4px #dfba86,0 12px 30px #24172070;font:600 clamp(19px,4.4vw,25px)/1.2 Fredoka,system-ui;pointer-events:none}
 .tentRoom .tentNight svg{width:46px;height:46px;flex:none}
-.tentRoom>div.tentTalk:first-child:not(:empty){top:auto;bottom:max(12px,env(safe-area-inset-bottom));box-sizing:border-box;width:min(94vw,640px);max-height:46vh;padding:16px 20px 12px}
+.tentRoom>div.tentTalk:first-child:not(:empty){top:auto;bottom:max(12px,var(--safe-bottom));box-sizing:border-box;width:min(94vw,640px);max-height:46vh;padding:16px 20px 12px}
 /* Shop, bench and furniture: four things fit as two by two without scrolling. */
-.tentRoom>div.tentStore:first-child:not(:empty){top:max(8px,3vh);max-height:92vh;gap:8px;padding:14px 16px}
+.tentRoom>div.tentStore:first-child:not(:empty){
+  --gap:max(8px,3vh,var(--safe-top) + 4px);--room:calc(100% - var(--gap) - max(4px,var(--safe-bottom) + 4px));--span:calc(100vw - var(--safe-left) - var(--safe-right) - 8px);
+  left:calc(50% + (var(--safe-left) - var(--safe-right))/2);top:var(--gap);width:min(84vw,508px,var(--span));max-height:min(92vh,var(--room));gap:8px;padding:14px 16px}
 .tentRoom .travelBench section button:last-child{grid-column:1/-1}
 .tentRoom .travelBench section button:last-child em{max-width:none}
 .tentRoom .tentStore .tentHead{justify-content:space-between;gap:8px}
@@ -483,7 +491,7 @@ body.yardMode #terrainControls.morningBar .yardAction.bite{background:#65dec7;co
 .tentRoom .tentStore section small svg{width:24px;height:24px}
 .tentRoom .tentStore .tentOk:has(small){height:48px}
 @media(max-height:520px) and (orientation:landscape){
-  .tentRoom>div.tentStore:first-child:not(:empty){width:min(96vw,780px);top:4px;max-height:96vh;padding:8px 12px;gap:5px}
+  .tentRoom>div.tentStore:first-child:not(:empty){--gap:max(4px,var(--safe-top));width:min(96vw,780px,var(--span));max-height:min(96vh,var(--room));padding:8px 12px;gap:5px}
   .tentRoom .tentStore section{grid-template-columns:repeat(4,minmax(0,1fr))}
   .tentRoom .tentStore .tentOk:has(small){height:40px}
 }
@@ -632,7 +640,7 @@ body.terrainLab.pipStudio > .pipDeck,body.terrainLab > .pipDeck.fieldMoves {disp
 .tentRoom.seaside>div.islandNotice:first-child:not(:empty),.tentRoom.seaside .tentFlash,.tentRoom.seaside .tentNight{
   background:#153953f5;color:#fffbe8;border:2px solid #c3f4ea66;box-shadow:0 6px 24px #14293854
 }
-.tentRoom.seaside>div.islandNotice:first-child:not(:empty){top:auto;bottom:max(5vh,env(safe-area-inset-bottom));border-radius:46px 54px 43px 52px}
+.tentRoom.seaside>div.islandNotice:first-child:not(:empty){top:auto;bottom:max(5vh,var(--safe-bottom));border-radius:46px 54px 43px 52px}
 .tentRoom.seaside .islandNotice .tentTitle{color:#77f2dd}
 .tentRoom.seaside .islandNotice .tentOk{background:#ffdf80;color:#513524;box-shadow:0 3px #d69944}
 @media(max-height:480px){
@@ -659,10 +667,10 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 .tentRoom.pinnedRoom>div.pins:last-child[hidden]{display:none}
 .tentRoom.pinnedRoom>div.pins:last-child button{position:absolute;left:0;top:0;width:clamp(46px,7.8vh,64px);height:clamp(46px,7.8vh,64px);min-width:0;margin:0;padding:0;border-radius:50%;animation:none}
 .tentRoom.pinnedRoom>div.pins:last-child button svg{width:68%;height:68%;pointer-events:none}
-.tentRoom.pinnedRoom>div.pins:last-child button[aria-keyshortcuts]{left:auto;top:auto;bottom:max(14px,env(safe-area-inset-bottom));right:max(14px,env(safe-area-inset-right))}
+.tentRoom.pinnedRoom>div.pins:last-child button[aria-keyshortcuts]{left:auto;top:auto;bottom:max(14px,var(--safe-bottom));right:max(14px,var(--safe-right))}
 .tentRoom.pinnedRoom .pins [aria-keyshortcuts]:before{display:none}
-.tentRoom.pinnedRoom>div.pins:last-child button[data-mail]{left:14px;top:auto;bottom:max(14px,env(safe-area-inset-bottom))}
-.tentRoom.pinnedRoom .tentHint{top:auto;bottom:max(16px,env(safe-area-inset-bottom));max-width:calc(100vw - 184px);pointer-events:none}
+.tentRoom.pinnedRoom>div.pins:last-child button[data-mail]{left:max(14px,var(--safe-left));top:auto;bottom:max(14px,var(--safe-bottom))}
+.tentRoom.pinnedRoom .tentHint{top:auto;bottom:max(16px,var(--safe-bottom));max-width:calc(100vw - 184px);pointer-events:none}
 .tentRoom .pinWord{white-space:nowrap}
 .tentRoom .pinWord svg{vertical-align:-.34em;padding:.1em;background:#ffe69d;border-radius:50%;width:1.25em;height:1.25em}
 .tentRoom .pins button:is([data-edge=left],[data-edge=right]):after{content:'';position:absolute;top:50%;width:0;height:0;border:12px solid transparent;transform:translateY(-50%);filter:drop-shadow(0 1px 1px #fff);pointer-events:none}
@@ -678,12 +686,12 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 .tentRoom .marketExtras button svg,.selling .saleRow button svg{width:30px;height:30px}
 .tentRoom .marketExtras button small{font-size:18px}
 .tentRoom>div.saleRack:first-child:not(:empty){position:absolute;inset:0;transform:none;width:auto;height:auto;max-width:none;max-height:none;background:transparent;box-shadow:none;border:0;padding:0}
-.tentRoom .selling.brookUI.morning{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:auto;background:#2438294a;gap:9px}
+.tentRoom .selling.brookUI.morning{position:absolute;inset:0;box-sizing:border-box;padding:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);display:flex;flex-direction:column;justify-content:center;align-items:center;pointer-events:auto;background:#2438294a;gap:9px}
 .selling .saleTitle{order:-1;background:#fff9dd;border-radius:24px;padding:8px 18px;font:600 18px Fredoka,system-ui;color:#66432a;text-align:center;max-width:90%}
 .selling .pocketItem:disabled,.selling .saleRow button:disabled{opacity:.52}
 .selling .saleRow button:focus-visible{outline:4px solid #fff}
 @media(max-height:520px){.tentRoom .selling .dayPack{--cell:min(11vw,14vh)}.tentRoom .selling.brookUI.morning{gap:2px}.selling .saleTitle{margin:0;padding:4px 10px}}
-.tentRoom .handoffPurse{position:absolute;top:max(22px,env(safe-area-inset-top));right:5%;display:flex;align-items:center;gap:8px;padding:7px 14px;border:3px solid white;border-radius:32px;background:#fff2cf;color:#64442e;font:600 24px Fredoka,system-ui;box-shadow:0 4px #a9633180}
+.tentRoom .handoffPurse{position:absolute;top:max(22px,var(--safe-top));right:5%;display:flex;align-items:center;gap:8px;padding:7px 14px;border:3px solid white;border-radius:32px;background:#fff2cf;color:#64442e;font:600 24px Fredoka,system-ui;box-shadow:0 4px #a9633180}
 .handoffPurse svg{width:36px}
 .handoffPurse span{color:#137564;background:#ffdd79;border-radius:24px;padding:3px 8px}
 .tentRoom .marketExtras{min-width:0;gap:6px}
@@ -704,11 +712,11 @@ body.terrainLab > .pipDeck.fieldMoves{inset:auto 50% max(10px,env(safe-area-inse
 
 /* Keep the shared pause cog below First Morning's map and backpack row. */
 body.morningMode #menuBtn{
-  top:calc(86px + env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));
+  top:calc(86px + var(--safe-top));right:max(16px,var(--safe-right));
   width:56px;height:56px;padding:8px
 }
 @media(max-width:600px),(max-height:490px){
-  body.morningMode #menuBtn{top:calc(74px + env(safe-area-inset-top));width:46px;height:46px;padding:6px}
+  body.morningMode #menuBtn{top:calc(74px + var(--safe-top));width:46px;height:46px;padding:6px}
 }
 #morningMirror{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;border:0;padding:4vmin;overflow:auto;background:radial-gradient(circle,#fff8df 2px,transparent 3px) 0 0/24px 24px,#ffe6ae;color:#30595a;font:700 28px Fredoka,system-ui}
 #morningMirror[open]{display:grid;grid-template-columns:46% 50%;gap:4%;align-items:center}
@@ -977,6 +985,251 @@ body:has(.riverGuide[open]) #menuBtn,
   .tentRoom .tentStore.travelBench section{grid-template-columns:repeat(3,minmax(0,1fr))}
   .tentRoom .travelBench section button:last-child{grid-column:auto}
 }
+/* Keep the settings sign clear while placing in a narrow tent. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom.hmInside .tentHint{max-width:min(560px,calc(100vw - 146px));left:calc(50% - 55px)}
+  .tentRoom.hmInside>div.tentEdit:last-child{gap:4px;width:100%;left:0;transform:none;display:grid;grid-template-columns:repeat(4,64px);justify-items:center}
+  .tentRoom.hmInside>div.tentEdit:last-child button{width:62px;min-width:0;height:62px;padding:3px}
+  .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){grid-column:span 2;width:98px}
+}
+/* The glyph and label must fit together even as the shared menu type scales. */
+@media(max-width:759px),(orientation:portrait){
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:29px;height:29px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px;line-height:1}
+}
+@media(min-width:600px) and (orientation:portrait){
+  .tentRoom.hmInside>div.tentEdit:last-child{grid-template-columns:repeat(4,80px);gap:10px;bottom:max(18px,var(--safe-bottom))}
+  .tentRoom.hmInside>div.tentEdit:last-child button{width:78px;height:76px}
+  .tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){width:136px}
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:36px;height:36px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:15px}
+}
+/* A landscape phone has room beside the tent for the hint, but little below. */
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom.hmInside .tentHint{left:max(10px,var(--safe-left));top:12px;bottom:auto;transform:none;max-width:calc((100vw - 83vh)/2 - 20px);padding:8px;font-size:15px}
+  .tentRoom.hmInside>div.tentEdit:last-child{display:flex;left:50%;transform:translateX(-50%);width:100%;gap:6px;bottom:max(7px,var(--safe-bottom))}
+  .tentRoom.hmInside>div.tentEdit:last-child button,.tentRoom.hmInside>div.tentEdit:last-child button:nth-child(6){width:66px;height:62px;min-width:0;padding:2px}
+  .tentRoom.hmInside>div.tentEdit:last-child button svg{width:30px;height:30px}
+  .tentRoom.hmInside>div.tentEdit:last-child button small{font-size:13px}
+}
+.tentRoom .hmDecor button{min-width:48px;min-height:48px;padding:4px 8px}
+.tentRoom .hmDecor i{display:block;width:21px;height:24px;border:2px solid #8a4b30;border-radius:6px;box-shadow:inset 4px 0 #fff6}
+.tentRoom.hmInside .tentStore>button{min-height:48px}
+@media(max-width:380px){.tentRoom .hmDecor button{padding:3px}.tentRoom .hmDecor button small{font-size:14px}}
+.tentRoom .hmAccept > svg:last-of-type path{stroke:#fff8df}
+@media(min-width:700px){
+  .tentRoom .tentStore:has(.hmDecor) section{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+.tentRoom.hmInside .tentFlash.hmWelcome{top:auto;bottom:15%;width:max-content;max-width:86vw}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom.hmInside>div.tentStore:has(.hmDecor):first-child:not(:empty){grid-template-rows:auto auto minmax(0,1fr) auto;overflow:hidden;height:min(96vh,var(--room))}
+  .tentRoom .tentStore:has(.hmDecor) section{grid-auto-rows:max-content;align-content:start;overflow-y:auto;touch-action:pan-y;padding:4px}
+  .tentRoom.hmInside .tentFlash.hmWelcome{bottom:31%;left:auto;right:max(8px,var(--safe-right));transform:none;width:20vw}
+}
+/* The first-morning greeting temporarily occupies the tablet hint line. */
+@media(min-height:521px) and (orientation:landscape){
+  .tentRoom.hmInside:has(.hmWelcome:not([hidden])) .tentHint{visibility:hidden}
+}
+.tentRoom .hmDecor{flex-wrap:wrap}
+.tentRoom .hmCatalog .tentStrip svg{width:36px}
+@media(max-width:540px){
+  .tentRoom .hmDecor{gap:3px}
+  .tentRoom .hmDecor button{margin:0;padding:3px;flex-direction:column;min-width:44px}
+  .tentRoom .hmDecor button small{font-size:13px}
+  .tentRoom .hmDecor i{height:20px}
+}
+/* Only the cards scroll. The title and the way back stay, however many there are. */
+.tentRoom>div.tentStore.hmShelf:first-child:not(:empty){
+  display:flex;flex-direction:column;overflow:hidden;align-items:stretch;box-sizing:border-box
+}
+.tentRoom .tentStore.hmShelf>section{min-height:0;overflow-y:auto;grid-auto-rows:max-content;align-content:start;touch-action:pan-y;padding:5px}
+.tentRoom .tentStore.hmShelf>:not(section){flex-shrink:0;align-self:center}
+.tentRoom .tentStore.hmShelf>.tentHead{align-self:stretch}
+.tentRoom .tentStore.hmShelf>button{display:flex;align-items:center;justify-content:center;gap:6px;margin:0 auto}
+.tentRoom .tentStore.hmShelf>button svg{width:30px}
+
+/* The furniture shop and workshop fit as many columns as the screen allows. */
+.tentRoom .tentStore.hmCatalog>section{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
+@media(min-width:600px) and (min-height:521px){
+  .tentRoom>div.tentStore.hmCatalog:first-child:not(:empty){width:min(92vw,840px,var(--span))}
+  .tentRoom .tentStore.hmCatalog>section{grid-template-columns:repeat(auto-fill,minmax(168px,1fr))}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom>div.tentStore.hmCatalog:first-child:not(:empty){display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) auto auto;align-items:center}
+  .tentRoom .tentStore.hmCatalog>section{grid-area:2/1/3/4;align-self:stretch;height:100%;box-sizing:border-box;grid-template-columns:repeat(auto-fill,minmax(118px,1fr))}
+  .tentRoom .tentStore.hmCatalog>.tentTitle{justify-self:start;margin:0 0 0 8px}
+  .tentRoom .tentStore.hmCatalog>.tentStrip{margin-right:10px}
+  .tentRoom .tentStore.hmCatalog>section button{padding-inline:8px}
+  .tentRoom .tentStore.hmCatalog>section button strong{font-size:17px}
+  .tentRoom .tentStore.hmCatalog>.tentOk{grid-area:1/3}
+  /* Öboden and the bench: the way out joins the title, the extras share a row. */
+  .tentRoom>div.tentStore.hmShelf:not(.hmCatalog):not(:has(.hmDecor)):first-child{display:grid;grid-template:auto auto minmax(0,1fr)/1fr auto auto;align-items:center;column-gap:8px}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog):not(:has(.hmDecor))>section{grid-area:3/1/4/4;align-self:stretch}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog):not(:has(.hmDecor))>.tentHead{grid-area:1/1/2/3}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog):not(:has(.hmDecor))>.tentOk{grid-area:1/3}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog):not(:has(.hmDecor))>.tentHead{flex-wrap:nowrap;justify-content:flex-start}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog)>.marketExtras:not(.hmDecor){grid-row:2;margin:0;gap:4px;flex-wrap:nowrap}
+  /* Möblera has one more row for the walls and floor. */
+  .tentRoom.hmInside>div.tentStore.hmShelf:has(.hmDecor):first-child:not(:empty){display:grid;grid-template:auto auto minmax(0,1fr) auto/1fr auto auto;align-items:center;column-gap:8px}
+  .tentRoom .tentStore.hmShelf:has(.hmDecor)>.tentHead{grid-area:1/1/2/3}
+  .tentRoom .tentStore.hmShelf:has(.hmDecor)>.tentOk{grid-area:1/3}
+  .tentRoom .tentStore.hmShelf:has(.hmDecor)>.hmDecor{grid-area:2/1/3/4;justify-self:center}
+  .tentRoom .tentStore.hmShelf:has(.hmDecor)>section{grid-area:3/1/4/4;align-self:stretch}
+  .tentRoom .tentStore.hmShelf:has(.hmDecor)>button:not(.tentOk){grid-row:4}
+}
+@media(max-height:520px) and (max-width:700px) and (orientation:landscape){
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog)>.marketExtras:not(.hmDecor) button{padding:4px 6px;gap:2px;white-space:nowrap}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog)>.marketExtras:not(.hmDecor) button small{font-size:14px;padding:0}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog)>.marketExtras:not(.hmDecor) button svg{width:22px;height:22px}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog):not(:has(.hmDecor)){column-gap:4px}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog) section button strong{font-size:15px}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog)>.tentHead>svg,.tentRoom .tentStore.travelBench>.tentHead .tentCount span{display:none}
+  .tentRoom .tentStore.hmShelf:not(.hmCatalog)>.tentHead .tentCount{padding:3px 8px;gap:3px}
+}
+@media(max-width:540px){
+  .tentRoom.hmInside .hmShelf>.hmDecor{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));align-self:stretch;padding-inline:0}
+  .tentRoom.hmInside .hmDecor button{width:100%;padding-inline:1px}
+}
+
+.tentRoom.hmInside .tentFlash.hmSwitch{left:12px;top:15%;transform:none;padding:5px 10px}
+.tentRoom.hmInside .hmSwitch svg{width:32px;height:32px}
+@media(orientation:portrait){
+  .tentRoom.hmInside .tentFlash.hmSwitch{top:auto;bottom:9%}
+}
+/* Leave the upper-left corner for the bedtime hint on short phones. */
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom.hmInside .tentFlash.hmSwitch{top:42%;left:max(12px,var(--safe-left))}
+}
+/* One action for the furniture beside Pip, in the gap before the way out. */
+.tentRoom>button.hmUse{
+  position:absolute;right:calc(max(20px,var(--safe-right)) + 96px);bottom:max(20px,var(--safe-bottom));z-index:2;margin:0;
+  display:flex;align-items:center;gap:8px;min-width:124px;min-height:62px;
+  padding:5px 16px 5px 9px;border:3px solid #fffdf0;border-radius:29px;background:#ffde72;color:#51311f;box-shadow:var(--lift);
+  font:700 22px/1 Fredoka,system-ui;cursor:pointer;touch-action:manipulation
+}
+/* An upright phone keeps its toolbar at the top, so the thumb has the floor. */
+@media(max-width:759px) and (orientation:portrait){
+  .tentRoom>button.hmUse{right:auto;left:50%;transform:translateX(-50%);bottom:max(34px,calc(var(--safe-bottom) + 14px))}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom>button.hmUse{bottom:max(7px,var(--safe-bottom));min-height:54px;min-width:104px;font-size:18px}
+}
+.tentRoom>button.hmUse[hidden]{display:none}
+.tentRoom>button.hmUse svg{width:38px;height:38px}
+.tentRoom>button.hmUse small{font:inherit;background:none;padding:0}
+/* Five keys big enough for a whole thumb, and one for a tune. */
+.tentRoom>div.hmKeys{
+  position:absolute;left:50%;bottom:max(20px,var(--safe-bottom));transform:translateX(-50%);z-index:2;display:flex;align-items:flex-end;gap:8px;
+  padding:10px 12px 12px;border-radius:30px;background:#1f706c;box-shadow:0 6px #14514e,0 14px 30px #1d141855;touch-action:none;user-select:none;-webkit-user-select:none
+}
+.tentRoom>div.hmKeys[hidden],.tentRoom>button.hmHush[hidden]{display:none}
+.tentRoom>div.hmKeys button{
+  --tone:#e4694f;position:relative;width:76px;height:116px;margin:0;padding:0 0 12px;display:flex;align-items:flex-end;justify-content:center;
+  border:0;border-radius:10px 10px 20px 20px;background:linear-gradient(var(--tone) 0 26px,#fff9e8 26px);box-shadow:0 6px #d9bd8c;color:#61432f;
+  font:700 24px/1 Fredoka,system-ui;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent
+}
+.tentRoom>div.hmKeys button:nth-child(2){--tone:#f0a13c}
+.tentRoom>div.hmKeys button:nth-child(3){--tone:#ffd35c}
+.tentRoom>div.hmKeys button:nth-child(4){--tone:#5fb59f}
+.tentRoom>div.hmKeys button:nth-child(5){--tone:#5aa7c9}
+.tentRoom>div.hmKeys button:nth-child(-n+5):is(:hover,:active,:focus){background:linear-gradient(var(--tone) 0 26px,#fff9e8 26px)}
+.tentRoom>div.hmKeys button *{pointer-events:none}
+.tentRoom>div.hmKeys button:focus-visible{outline:4px solid #fff6dc;outline-offset:2px}
+.tentRoom>div.hmKeys button:active{transform:translateY(4px);box-shadow:0 2px #d9bd8c}
+.tentRoom>div.hmKeys button.hit{animation:hmStrike .32s ease-out}
+.tentRoom>div.hmKeys button:last-child{flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:0;border-radius:20px;background:#ffde72;box-shadow:0 6px #d9a33f}
+.tentRoom>div.hmKeys button:last-child svg{width:44px;height:44px}
+.tentRoom>div.hmKeys button:last-child small{font:600 18px/1 Fredoka,system-ui;padding:0;background:none}
+/* The keys explain themselves, and need the room. */
+.tentRoom.hmPlaying .tentHint{opacity:0;pointer-events:none}
+@keyframes hmStrike{0%{filter:brightness(1.14);transform:translateY(5px)}100%{filter:none;transform:none}}
+.tentRoom>button.hmHush{
+  position:absolute;left:50%;top:max(16px,var(--safe-top));transform:translateX(-50%);z-index:3;margin:0;display:flex;align-items:center;gap:10px;
+  min-height:56px;padding:6px 8px 6px 14px;border:3px solid #fffdf0;border-radius:32px;background:#fff6dc;color:#51311f;box-shadow:var(--lift);
+  font:600 20px/1.1 Fredoka,system-ui;white-space:nowrap;cursor:pointer;touch-action:manipulation
+}
+.tentRoom>button.hmHush svg{width:34px;height:34px}
+.tentRoom>button.hmHush b{padding:10px 14px;border-radius:22px;background:#23806f;color:#fffdf0;font-weight:700}
+/* Upright, the toolbar and the tip share the top edge. */
+@media(orientation:portrait){
+  .tentRoom>button.hmHush{top:calc(max(8px,var(--safe-top)) + 178px)}
+}
+@media(max-width:759px) and (orientation:portrait){
+  .tentRoom>div.hmKeys{bottom:max(26px,calc(var(--safe-bottom) + 8px));gap:5px;padding:8px 8px 11px;width:min(96vw,430px);box-sizing:border-box}
+  .tentRoom>div.hmKeys button{width:auto;flex:1;min-width:0;height:112px}
+  .tentRoom>div.hmKeys button:last-child{flex:1.15}
+  .tentRoom>button.hmHush{top:calc(max(8px,var(--safe-top)) + 178px);font-size:18px}
+}
+/* Between the toolbar and the room on the shortest phones. */
+@media(max-width:759px) and (max-height:640px) and (orientation:portrait){
+  .tentRoom>button.hmHush{top:calc(max(8px,var(--safe-top)) + 116px);min-height:42px;padding:1px 3px 1px 10px;font-size:15px}
+  .tentRoom>button.hmHush b{padding:7px 11px}
+  .tentRoom:has(>.hmHush:not([hidden])) .tentHint{opacity:0}
+}
+@media(max-height:500px) and (orientation:landscape){
+  .tentRoom>div.hmKeys{bottom:max(9px,var(--safe-bottom));gap:6px;padding:6px 8px 9px;border-radius:22px}
+  .tentRoom>div.hmKeys button{width:58px;height:76px;padding-bottom:8px;background:linear-gradient(var(--tone) 0 18px,#fff9e8 18px);font-size:20px}
+  .tentRoom>div.hmKeys button:nth-child(-n+5):is(:hover,:active,:focus){background:linear-gradient(var(--tone) 0 18px,#fff9e8 18px)}
+  .tentRoom>div.hmKeys button:last-child svg{width:30px;height:30px}
+  .tentRoom>div.hmKeys button:last-child small{font-size:15px}
+  /* The way to the back room sits top centre. The corner is free. */
+  .tentRoom>button.hmHush{left:max(12px,var(--safe-left));transform:none;min-height:46px;font-size:16px;padding:3px 5px 3px 10px}
+}
+/* A narrow window has its toolbar and the way out along the top edge. Beside
+   them there is room for the crossed-out speaker and the switch. */
+@media(orientation:landscape) and (max-width:759px) and (min-height:501px){
+  .tentRoom>button.hmHush{left:max(8px,var(--safe-left));transform:none;min-height:46px;font-size:15px;gap:4px;padding:2px 4px 2px 6px}
+  .tentRoom>button.hmHush span{display:none}
+  .tentRoom>button.hmHush svg{width:28px;height:28px}
+  .tentRoom>button.hmHush b{padding:9px 10px}
+}
+/* Lying down, or in a narrow window, the notice and the tip share a corner. */
+@media(orientation:landscape) and (max-height:500px),(orientation:landscape) and (max-width:759px){
+  .tentRoom:has(>.hmHush:not([hidden])) .tentHint{opacity:0}
+}
+/* Room arrows follow the doorway in world space, outside the toolbar flow. */
+.tentRoom.hmInside>div.sill:last-child button.hmPassage{
+  position:fixed;transform:translate(-50%,-50%);z-index:2;min-width:46px;width:46px;height:46px;
+  padding:4px;border-radius:50%;background:#ffdf89;margin:0;pointer-events:auto
+}
+.tentRoom.hmInside>div.sill:last-child button.hmPassage svg{width:29px;height:29px}
+.tentRoom .hmFacade i{display:block;width:52px;height:32px;border:3px solid #925735;border-radius:10px;box-shadow:inset 4px 4px #fff3}
+@media(max-height:500px) and (orientation:landscape) and (max-width:759px){
+  .tentRoom.hmInside>div.sill:last-child{top:auto;bottom:max(7px,var(--safe-bottom));justify-content:flex-start;gap:6px;padding:0 max(10px,var(--safe-right)) 0 max(10px,var(--safe-left));box-sizing:border-box}
+  .tentRoom.hmInside>div.sill:last-child button{min-width:58px;padding:3px 6px}
+  .tentRoom.hmInside>div.sill:last-child button svg{width:32px;height:32px}
+  .tentRoom.hmInside>div.sill:last-child button[aria-keyshortcuts]{margin-left:auto}
+}
+
+.tentRoom .hmFacade .marketExtras button:last-child svg{filter:brightness(0) invert(1)}
+@media(min-width:760px) and (orientation:landscape){
+  .tentRoom.hmInside>div.sill:last-child button[aria-keyshortcuts]{margin-left:auto}
+}
+/* The canvas is a WebGL readback with its origin at bottom left. */
+.tentRoom .hmFacade canvas{display:block;width:100%;height:clamp(142px,31vh,270px);object-fit:contain;transform:scaleY(-1);border-radius:26px;background:radial-gradient(ellipse 30% 7% at 50% 20%,#53713d80 42%,transparent),linear-gradient(#a2ce79 21%,#cde999 23%,#fff5ce 23%,#a4e1ee 90%)}
+.tentRoom .hmFacade section{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tentRoom .hmFacade section button>svg{width:36px;height:36px}
+.tentRoom .hmFacade section button strong{font-size:clamp(14px,4vw,19px)}
+@media(max-height:680px){
+  .tentRoom .hmFacade section small{display:none}
+  .tentRoom .hmFacade section button{padding:4px 1px}
+  .tentRoom .hmFacade section button>svg,.tentRoom .hmFacade i{height:25px;width:36px;box-sizing:border-box}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .tentRoom>div.hmFacade:first-child:not(:empty){grid-template-columns:37% 1fr;align-items:center}
+  .tentRoom .hmFacade .tentTitle,.tentRoom .hmFacade .marketExtras{grid-column:1/-1}
+  .tentRoom .hmFacade canvas{height:min(48vh,194px)}
+  .tentRoom .hmFacade section button strong{font-size:14px}
+}
+
+.tentRoom .tentStrip.hmStorageCard{flex-wrap:nowrap;gap:4px}
+.tentRoom .tentStrip.hmStorageCard svg{width:clamp(35px,10vw,62px)}
+.tentRoom .hmShelf>section button{position:relative}
+.tentRoom .hmCount{position:absolute;top:7px;right:8px;padding:1px 7px;border-radius:10px;background:#fff8df;color:#4d3427;font-size:14px;white-space:nowrap}
+/* The cog and its wardrobe reminder cover the far corner of a wide floor.
+   They return as soon as the piece is placed or cancelled. */
+body:has(.tentRoom:not([hidden]) .tentEdit) #menuBtn{visibility:hidden}
+.tentRoom .hmBuyStore>svg:first-child path{stroke:#fff8df}
 
 /* First Morning recipe album. The backpack tab stays outside the numbered slots. */
 .brookUI.morning button.recipeTab{left:6%;top:6%;width:56px;height:56px;transform:translate(-50%,-50%) rotate(-9deg);padding:3px;border-radius:50%;background:#ffdf82;border:3px solid ivory;box-shadow:0 4px #b17542}

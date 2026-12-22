@@ -153,13 +153,17 @@ function fairCourt(plan,place){
       pattern.forEach((row,i)=>{
         for(let j=0;j<5;j++)if(row[j]==='1'){
           c.fillStyle=i===2&&j===2?thread:dye;
-          c.fillRect(a+13*(j-2)-6,620+i*26,12,24);
+          // Small set tiles with cut corners.
+          const l=a+13*(j-2)-6,m=620+i*26;
+          c.beginPath();c.moveTo(l+3,m);c.lineTo(l+9,m);c.lineTo(l+12,m+5);c.lineTo(l+12,m+19);c.lineTo(l+9,m+24);c.lineTo(l+3,m+24);c.lineTo(l,m+19);c.lineTo(l,m+5);c.closePath();c.fill();
         }
       });
       for(let j=0;j<58;j++){
         const u=512+side*(120+hash(j,41+side)*291),v=800+hash(j,76)*148-75*Math.sin(j*.33);
-        c.fillStyle=j%3?dye:thread;
-        c.fillRect(u,v,6,9);c.fillRect(u+4,v-5,5,8);
+        // Fallen petals, each turned its own way.
+        c.save();c.translate(u+4,v+2);c.rotate(hash(j,19)*6.28);c.fillStyle=j%3?dye:thread;
+        for(const q of [-.42,.42]){c.beginPath();c.ellipse(4,q*7,7,3.6,q,0,6.29);c.fill();}
+        c.restore();
       }
     }
     map.needsUpdate=true;

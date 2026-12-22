@@ -48,8 +48,8 @@ const out=path.join(root,'build/double-pass/adventure-'+label);
      save.story.offers[1].done=true;save.story.pin=0;
    }
    await page.addInitScript(raw=>{
-     window.__farmTest=1;localStorage.setItem('morning-look-v1-1',JSON.stringify({name:'Liv'}));
-     const key='pips-first-morning-v1';
+     window.__farmTest=1;localStorage.setItem('morning-look-v2-1',JSON.stringify({name:'Liv'}));
+     const key='pips-first-morning-v2';
      if(!localStorage.getItem(key))localStorage.setItem(key,raw);
    },JSON.stringify(save));
    await page.goto('http://localhost/test-isle.html?terrain=northwest&brook=1&mill=1&quality=ultra&nolog=1&start=home&projection=stable&opening=landing&season=summer&days=1');

@@ -158,11 +158,11 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function tent(color){
     const g=new T.Group();
-    propTent(g,1.04,.87,1.5,false,color,'#ffe5ad');furnishTent(g,craft,false);
-    if(landing)g.scale.setScalar(1.5);
+    propTent(g,1.04,.87,1.5,false,color,'#ffe5ad',landing);furnishTent(g,craft,false);
+    if(landing){g.add(hmTentFlaps(craft,1.04*.866,1.04*.87*1.5,.75,color));g.scale.setScalar(1.5);}
     return g;
   }
-  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>i<2?tent(c):neighbourTent(craft,i));
+  const camps=campFabrics.slice(0,landing?6:2).map((c,i)=>landing&&!hmTentsBefore?hmTentModel(craft,i):i<2?tent(c):neighbourTent(craft,i));
   const rolls=landing?campFabrics.map((_,i)=>tentBundle(craft,i)):[];
   for(const roll of rolls){roll.visible=false;pip.add(roll);}
 
@@ -336,19 +336,22 @@ function morningGame(scene,m,blocks,control,bar){
   }
   const ghost=new T.Group();scene.add(ghost);ghost.name="Tent placement";
   ghost.visible=false;
-  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:T.DoubleSide});
+  const wash=new T.MeshBasicMaterial({transparent:true,opacity:.59,depthWrite:false,vertexColors:true,side:landing&&!hmTentsBefore?T.FrontSide:T.DoubleSide});
   const tint=new T.MeshBasicMaterial({transparent:true,opacity:.7,depthWrite:false,color:'#8ff3b4'});
   const invalid=new T.MeshBasicMaterial({transparent:true,opacity:.56,depthWrite:false,color:'#ff6254'});
   const shade=camps.map(g=>{
     const mesh=g.clone();mesh.name="Tent canopy";ghost.add(mesh);return mesh;
   });
   const hearth=fire.clone();hearth.visible=!landing;hearth.children.forEach(o=>{if(o.material?.isMeshBasicMaterial)o.visible=false;});ghost.add(hearth);
-  const corners=[];
-  for(const a of [-1,1])for(const b of [-1,1]){
+  const corners=[],flat=o=>new T.MeshBasicMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,...o});
+  const paint=landing&&{fill:flat({opacity:.4}),open:flat({opacity:.62}),line:flat({opacity:.95}),door:flat({opacity:.92})};
+  const plots=landing&&{pip:hmPlotDrawing('pip',paint),friend:hmPlotDrawing('west',paint)};
+  if(landing)for(const g of Object.values(plots)){
+    ghost.add(g);g.traverse(o=>{if(o.isMesh)corners.push(o);});
+  }else for(const a of [-1,1])for(const b of [-1,1]){
     for(const along of [false,true]){
       const corner=new T.Mesh(box(along?.4:.065,.034,along?.065:.4),tint);
       corner.position.set(a*(along?.97:1.14),.054,b*(along?.99:.82));
-      if(landing){corner.position.multiplyScalar(1.5);corner.scale.setScalar(1.5);}
     corners.push(corner);ghost.add(corner);
     }
   }
@@ -361,6 +364,23 @@ function morningGame(scene,m,blocks,control,bar){
   function intersects(x,z,w,h,u,v,r){
     return Math.max(0,Math.abs(u-x)-w)**2+Math.max(0,Math.abs(v-z)-h)**2<r*r;
   }
+  // Every half tile of the reserved plot must be flat, dry and inland.
+  function plotFits(plot,trees){
+    const y=at(plot.x,plot.z);
+    for(let i=0;i<=Math.round(plot.w/.275);i++)for(let j=0;j<=8;j++){
+      const u=plot.x-plot.w+i*.55,v=plot.z-plot.back+j*.55;
+      if(m.wall(u,v)||Math.abs(at(u,v)-y)>.085||m.world.brook.inside(u,v,.16)||
+        plan.edge(u,v)>-5||plan.bank(u,v)<1||plan.ridge&&v< -8)return false;
+    }
+    if(blocks.some(b=>plot.touches(b[0],b[1],b[2]+.24)&&!trees.some(t=>t.block===b)))return false;
+    // Leave the square, the fishing bank and anything Pip has planted. Loose
+    // finds never block a site: they move aside once the tent is kept.
+    if(days&&[[...errands.centre,1.7],[0,7.6,1.9],[0,4.2,2.9],...errands.sites.filter(n=>n.water).map(n=>[...n.pos,.8]),
+      ...errands.pits.map(o=>[...o.pos,.6])].some(k=>plot.touches(...k)))return false;
+    // One whole tile between yards, so everyone can always walk between homes.
+    if(hmPlots(plan).some(o=>hmPlotGap(o,plot)<1.09))return false;
+    return !Object.entries(plan.centres).some(([k,pos])=>!plan.homes.some(h=>h.owner===k)&&plot.touches(...pos,1.65));
+  }
   function fits(x,z,w,h,trees){
     const y=at(x,z);
     for(const u of [x-w,x,x+w])for(const v of [z-h,z,z+h]){
@@ -368,15 +388,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     const overlaps=(u,v,r)=>intersects(x,z,w,h,u,v,r);
     if(blocks.some(b=>overlaps(b[0],b[1],b[2]+.24)&&!trees.some(t=>t.block===b)))return false;
-    // Leave the square and the fishing bank open for everyone.
-    if(days&&[[...errands.centre,1.7],[0,7.6,1.9],[0,4.2,2.9],...errands.sites.filter(n=>n.water).map(n=>[...n.pos,.8])].some(k=>overlaps(...k)))return false;
-    if(drops.some(d=>d.g.visible&&(!days||plan.height(...d.pos)<.2)&&overlaps(...d.pos,.62)))return false;
-    if(landing){
-      if(plan.ridge&&z< -8)return false;
-      if(plan.edge(x,z)>-6.9||plan.bank(x,z)<2.6)return false;
-      if(plan.homes.some(h=>Math.abs(h.pos[0]-x)<3.95&&Math.abs(h.pos[1]-z)<4.2))return false;
-      return !Object.entries(plan.centres).some(([k,pos])=>!plan.homes.some(h=>h.owner===k)&&overlaps(...pos,1.65));
-    }
+    if(drops.some(d=>d.g.visible&&overlaps(...d.pos,.62)))return false;
     if(plan.signs.some(([u,v])=>overlaps(u,v,.47)))return false;
     if(plan.landings.some(pos=>overlaps(...pos,1.64))||overlaps(...plan.gate,2.1))return false;
     // Keep the main trail and village doors open. Side paths may end at camp.
@@ -385,16 +397,40 @@ function morningGame(scene,m,blocks,control,bar){
     }
     return true;
   }
+  // The grass and flowers under the drawing step aside, and return exactly.
+  let lawn=[];
+  function showYard(plot){
+    for(const restore of lawn)restore?.();
+    lawn=plot?[plan.fadeGrass(plot),plan.clearPlants(plot.contains)]:[];
+    if(!plot)plan.fadeGrass?.();
+  }
+  function positionPlot(){
+    const owner=stage().owner,pos=hmPlotSnap(owner,p.x,p.z-3.3);
+    if(candidate&&candidate.pos[0]===pos[0]&&candidate.pos[1]===pos[1])return;
+    const plot=hmPlot(owner,pos),trees=hmPlotTrees(m,plot),valid=plotFits(plot,trees);
+    showYard(plot);
+    fadeTrees(false);
+    candidate={pos,plot,colour,fire:pos,valid,trees:valid?trees:[]};
+    fadeTrees(true);
+    // Lie on the highest corner, never cut into the lawn.
+    ghost.position.set(pos[0],Math.max(m.sea+.12,at(...pos),...plot.corners.map(c=>valid?at(...c):-9))+.045,pos[1]);
+    plots.pip.visible=owner==='pip';plots.friend.visible=owner!=='pip';
+    for(const mesh of pieces)mesh.material=valid?(mesh.geometry.attributes.color?wash:tint):invalid;
+    paint.fill.color.set(valid?'#7df0a4':'#ff5b48');paint.open.color.set(valid?'#ffd45a':'#ff5b48');
+    paint.line.color.set(valid?'#fffbe2':'#ffd8c9');paint.door.color.set(valid?'#fff3bd':'#ffd8c9');
+    confirmTent.disabled=!valid;
+  }
   function positionTent(){
-    const x=Math.round(p.x*4)/4,z=Math.round((p.z-(landing?2.36:1.6))*4)/4;
+    if(landing)return positionPlot();
+    const x=Math.round(p.x*4)/4,z=Math.round((p.z-1.6)*4)/4;
     if(candidate&&candidate.pos[0]===x&&candidate.pos[1]===z)return;
     const pos=[x,z],y=at(x,z);
     // Only the tent can displace a trunk. The hearth still needs open ground.
-    const trees=campTrees.filter(t=>intersects(x,z,landing?1.71:1.14,landing?1.5:1,...t.block));
+    const trees=campTrees.filter(t=>intersects(x,z,1.14,1,...t.block));
     const preferred=x<6?1:-1;
     const spots=[preferred,-preferred].map(s=>[x+s*1.65,z+1.35]);
-    const firePos=landing?null:spots.find(([u,v])=>fits(u,v,.56,.56,trees)&&Math.abs(at(u,v)-y)<.12);
-    const valid=landing?fits(x,z,1.71,1.5,trees):!!firePos&&fits(x,z,1.14,1,trees)&&fits(x-1.12,z+.84,.16,.16,trees);
+    const firePos=spots.find(([u,v])=>fits(u,v,.56,.56,trees)&&Math.abs(at(u,v)-y)<.12);
+    const valid=!!firePos&&fits(x,z,1.14,1,trees)&&fits(x-1.12,z+.84,.16,.16,trees);
     fadeTrees(false);
     candidate={pos,colour,fire:firePos||spots[0],valid,trees:valid?trees:[]};
     fadeTrees(true);
@@ -410,13 +446,13 @@ function morningGame(scene,m,blocks,control,bar){
       const base={pip:0,west:2,east:4}[stage().owner];
       if(colour>>1!==base>>1)colour=base;
     }
-    pockets=false;approaching=null;candidate=null;
+    pockets=false;approaching=null;candidate=null;showYard();
     preview=ghost.visible=true;
     shade.forEach((g,i)=>g.visible=i===colour);
     positionTent();brookSound('fabric');
   }
   function cancelPlacement(){
-    fadeTrees(false);preview=ghost.visible=false;candidate=null;
+    showYard();fadeTrees(false);preview=ghost.visible=false;candidate=null;
   }
   function confirmPlacement(){
     if(!preview)return;
@@ -425,8 +461,8 @@ function morningGame(scene,m,blocks,control,bar){
     pending=candidate;cancelPlacement();
     const [x,z]=pending.pos;
     if(landing){
-      const footprint=pending.footprint=(u,v)=>Math.abs(u-x)<1.76&&Math.abs(v-z)<1.57;
-      pending.restore=[plan.clearSite(x,z,footprint),m.clearTurf?.(footprint),plan.clearPlants(footprint)];
+      const {soil,contains}=pending.plot;
+      pending.restore=[plan.clearSite(x,z,soil,contains),m.clearTurf?.(soil),plan.clearPlants(contains)];
     }
     for(const tree of pending.trees)tree.g.visible=false;
     // Keep the templates free of the camera cutaway shader installed on
@@ -436,6 +472,19 @@ function morningGame(scene,m,blocks,control,bar){
     pip.rotation.y=Math.atan2(x-p.x,z-p.z);
     busy={id:'pitch',n:{pos:pending.pos,kind:'tent'},time:0,duration:5.4,distance:distance(pending.pos),
       gesture:'cloth',impact:5.4*.36,beats:4,period:5.4*.16};
+  }
+  // Loose finds on a reserved plot move to the nearest open ground outside it.
+  function clearPlots(){
+    for(const d of drops)if(hmOnPlot(plan,...d.pos,.35)){
+      const dry=(u,v)=>!m.wall(u,v)&&Math.abs(at(u,v)-at(...d.pos))<.3&&plan.bank(u,v)>1&&plan.edge(u,v)<-5&&!hmOnPlot(plan,u,v,.5)&&
+        blocks.every(([a,b,r])=>Math.hypot(u-a,v-b)>r+.6)&&drops.every(o=>o===d||Math.hypot(u-o.pos[0],v-o.pos[1])>1.2);
+      d.pos=errands?.outside(...d.pos)||hmNearest(...d.pos,dry)||d.pos;
+      d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
+      // Short grass around it keeps the moved find in plain view.
+      if(!d.taken)plan.mow(...d.pos,.8);
+    }
+    plan.packSnow?.(drops.map(d=>d.pos));
+    errands?.settle();
   }
   function reviewTent(keep){
     if(!reviewing)return;
@@ -449,27 +498,18 @@ function morningGame(scene,m,blocks,control,bar){
       pending=null;brookSound('fabric');
       return;
     }
-    for(const tree of pending.trees){
+    if(!landing)for(const tree of pending.trees){
       scene.remove(tree.g);
       blocks.splice(blocks.indexOf(tree.block),1);
       m.trees.splice(m.trees.indexOf(tree),1);
     }
-    const footprint=pending.footprint;
     camp={pos:pending.pos,fire:pending.fire,colour};pending=null;
     const [x,z]=camp.pos;
     if(landing){
-      const owner=stage().owner;
-      plan.homes.push({owner,pos:camp.pos,colour});
-      if(days)place(campPost(craft),[x-1.19,z+1.57]);
-      m.buildings.add(g);
-      for(const dx of [-.89,0,.89])blocks.push([x+dx,z,1.23]);
-      plan.mow(x,z,2.4);
-      for(const d of drops)if((!d.taken||days)&&plan.height(...d.pos)<.2){
-        if(footprint(...d.pos))d.pos=[x+(d.pos[0]<x?-1:1)*1.5,z+1.82];
-        d.g.position.set(d.pos[0],at(...d.pos),d.pos[1]);d.g.visible=!d.taken;
-      }
-      plan.packSnow?.(drops.map(d=>d.pos));
-      errands?.settle(footprint,camp.pos);
+      hmSettlePlot({plan,m,blocks,craft,place,scene},{owner:stage().owner,pos:camp.pos,colour},g,
+        {avoid:[...drops.filter(d=>!d.taken),...errands?.sites||[],...errands?.pits||[]].filter(o=>!o.tree||o.kind==='apple').map(o=>o.pos)});
+      for(const d of drops)if((!d.taken||days)&&plan.height(...d.pos)<.2)d.g.visible=!d.taken;
+      clearPlots();
       owned.delete('tent');active=owned.has('blade')?'blade':null;
       if(days)complete(stage(),false);else advance();brookSound('morning');plan.walk(0,p,true);return;
     }
@@ -479,7 +519,7 @@ function morningGame(scene,m,blocks,control,bar){
     finish({n:{pos:camp.pos}});
   }
   function doors(){
-    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:[x,z+1.78],post:[x-1.19,z+1.57]}));
+    const entries=plan.homes.map(({owner,pos:[x,z]})=>({owner,door:true,kind:'door',pos:hmPlot(owner,[x,z]).door,post:plan.posts?.[owner]||[x-1.7,z+2.1]}));
     if(plan.office)entries.push({owner:'host',door:true,kind:'door',pos:plan.host,post:plan.post});
     return entries;
   }
@@ -515,7 +555,7 @@ function morningGame(scene,m,blocks,control,bar){
     if(job.kind==='shop')return !islandOldVoices&&tale.hints.shopped?.()?['door']:['canvas','>','coin'];
     if(job.id==='speak')return tale.meeting()?['west','east']:job.actor==='host'&&plan.office?['canvas','>','host']:[job.actor];
     if(job.id==='pitch')return ['tent'];
-    if(job.id==='rest')return ['tent','>',market?.furniture.has('bed')?'rest':'bed'];
+    if(job.id==='rest')return ['tent','>',market?.hasBed?'rest':'bed'];
     if(job.id!=='work')return [];
     if(job.kind==='fire')return [...Object.entries(job.cost).map(([k,n])=>n-Math.max(0,missing(k))+'/'+n+' '+k),'>','fire'];
     if(job.replies||job.target&&job.source==='inventory'||job.kind==='apple')return islandDraftScene(tale,job);
@@ -543,8 +583,8 @@ function morningGame(scene,m,blocks,control,bar){
       'Gå till '+called[job.actor]+' i '+(job.actor==='west'?'väster':'öster')+'. Följ pilen!');
     if(job.id==='rest'){
       const spare=market.goods.some(k=>k!=='bed'&&k!=='goldRod'&&!market.furniture.has(k));
-      if(!market.furniture.has('bed'))return 'Gå in i ditt tält. Ställ upp sängen och sov.';
-      return spare?'Ställ din nya sak i ditt tält. Sov sedan när du vill.':job.tip;
+      if(!market.hasBed)return 'Gå in i ditt tält. Ställ upp sängen och sov.';
+      return spare?'Ställ din nya sak hemma. Sov sedan när du vill.':job.tip;
     }
     if(job.id==='favour'){
       const offer=tale.state.offers[tale.state.pin];
@@ -935,7 +975,21 @@ function morningGame(scene,m,blocks,control,bar){
   }
   function enterDoor(n){
     pip.rotation.y=Math.PI;
-    busy={id:'enter',n,time:0,duration:reduced?.05:.54,from:p.clone()};
+    const walk=reduced?null:hmDoorwalk(shelterOf(n.owner),stepUp(n.owner),at);
+    busy={id:'enter',n,time:0,duration:reduced?.05:walk?hmEnterTime.iris+1:.54,from:p.clone(),walk};
+    if(busy.walk)walk.step=new T.Vector3(n.pos[0],at(n.pos[0],n.pos[1]+.65),n.pos[1]+.65);
+  }
+  const stepUp=owner=>owner==='pip'&&market.house.level?.3:owner==='host'&&plan.festival?.24:0;
+  const shelterOf=owner=>owner==='host'?plan.hall:plan.shelters?.[owner];
+  // Coming home from a room: the door opens, Pip steps out and it shuts again.
+  // A workshop opened from the bag has no door behind Pip, only the circle.
+  function stepOut(owner){
+    const n=doors().find(d=>d.owner===owner);
+    const walk=n&&distance([n.pos[0],n.pos[1]+.65])<.8?hmDoorwalk(shelterOf(owner),stepUp(owner),at):null;
+    if(!busy&&walk){
+      busy={id:'exit',n,walk,time:0,duration:hmExitTime.all,to:p.clone()};
+      walk.step=busy.to;pip.rotation.y=0;walk.exit(p,busy);
+    }
   }
   // Let the player move or start the next action as soon as the item is theirs.
   // Recovery is cosmetic and must never commit a second inventory change.
@@ -944,6 +998,26 @@ function morningGame(scene,m,blocks,control,bar){
     const b=busy,id=b.id,phase=Math.min(1,(b.time+=dt)/b.duration);
     const pickup=id==='pickup'&&landing&&!morningPrevious;
     const u=b.fishing?riverAdvance(b.fishing,dt):pickup?morningPickupPhase(phase):phase;
+    if(id==='exit'){
+      strideStep(dt,b.walk.exit(p,b));
+      if(phase===1){b.walk.rest();busy=null;}
+      return;
+    }
+    if(id==='enter'&&b.walk){
+      strideStep(dt,b.walk.enter(p,b));b.walk.reach(b);
+      if(b.time>hmEnterTime.iris&&!b.shut){
+        b.shut=true;
+        hmIris.close(()=>hmPipOn(cam),()=>{
+          if(busy===b){
+            b.walk.rest();
+            p.set(b.n.pos[0],at(b.n.pos[0],b.n.pos[1]+.65),b.n.pos[1]+.65);
+            busy=null;market.enter(b.n);
+          }
+          hmIris.open(market.spot);
+        });
+      }
+      return;
+    }
     if(id==='enter'){
       p.x=b.from.x+(b.n.pos[0]-b.from.x)*u;
       p.z=b.from.z+(b.n.pos[1]-.86-b.from.z)*u;
@@ -1154,7 +1228,7 @@ function morningGame(scene,m,blocks,control,bar){
   const errands=days?islandErrands({angling,scene,m,plan,blocks,place,craft,v,stones,gear,arm,bag,drops,people,fire,flame,wallet,tale,owned}):null;
   const recipeTrial=days&&!plan.travel&&query.get('practice')==='1'&&query.get('recipes')==='1';
   const recipeBook=days?morningRecipes({wallet,bag,owned,plan,trial:recipeTrial,pack,hud,backpack,reduced}):null;
-  const market=days?islandMarket({recipeBook,wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
+  const market=days?islandMarket({stepOut,recipeBook,wares:errands.wares,basketMode,earn,reserve:k=>Math.max(tale.reserve(k),stage()?.cost?.[k]||0,...tale.state.offers.filter(o=>o&&!o.done&&!o.slot&&o.kind===k).map(o=>o.count)),awards,plan,craft,hud,bar,wallet,pack,stage,people,gear,bag,owned,complete,equip,mail,chat,guidance,dawn(){
     for(const d of drops){
       // Branches and stones wash in again where Pip can still reach them.
       if(blocks.some(([x,z,r])=>Math.hypot(x-d.pos[0],z-d.pos[1])<r+.45)){
@@ -1162,7 +1236,7 @@ function morningGame(scene,m,blocks,control,bar){
       }
       d.taken=false;d.g.visible=true;
     }
-    plan.packSnow?.(drops.map(d=>d.pos));
+    clearPlots();
     if(rushes)rushes(m.world.yard.wild,true);
     wallet.day++;tale.dawn();recipeBook.sync();creatorDawn?.(wallet.day);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
@@ -1497,6 +1571,7 @@ function morningGame(scene,m,blocks,control,bar){
     bubble.style.top=clamp(top,bubbleHeight+above,innerHeight-110)+'px';
   }
   const listen=morningListener(plan.outfit);
+  const idle=hmMoments();
   const cast=Object.entries(people);
   let supperProps;
   function supperHands(){
@@ -1528,22 +1603,27 @@ function morningGame(scene,m,blocks,control,bar){
     if(market.visit&&market.visit.phase!=='inside')return;
     const pos=market.visit?.out||p;
     return {wallet,index:tale.index,story:tale.save(),recipes:recipeBook.save(),bag,owned:Array.from(owned),active,colour,cuts,clock:state.clock,
-      homes:plan.homes,office:!!plan.office,position:[pos.x,pos.z],
+      homes:plan.homes,moved:m.trees.filter(t=>t.home).map(t=>({from:t.home,to:[t.x,t.z]})),
+      office:!!plan.office,position:[pos.x,pos.z],
       drops:drops.map(d=>({pos:d.pos,taken:!!d.taken})),
       errands:errands.exportState(),market:market.exportState()};
   },s=>{
-    if(s.drops.length!==drops.length)return;
+    if(s.drops.length!==drops.length)return false;
     // The chapter in the wallet decides how an older story step is read.
     Object.assign(wallet,s.wallet,{flash:0});tale.load(s.story);Object.assign(bag,s.bag);
     for(const k of s.owned)owned.add(k);
     recipeBook.load(s.recipes);
     active=s.active==='bait'&&baitCount()?'bait':owned.has(s.active)?s.active:null;colour=s.colour;
     for(const pos of s.cuts){cuts.push(pos);plan.mow(...pos,1.58);}
-    morningRebuild({plan,m,blocks,camps,people,craft,place,scene,intersects,homes:s.homes,office:s.office});
+    morningRebuild({plan,m,blocks,camps,people,craft,place,scene,homes:s.homes,office:s.office,moved:s.moved,
+      planted:[...(s.errands.trees||[]).map(o=>o.pos),...s.errands.planted||[]],avoid:[...s.drops.filter(d=>!d.taken),
+      ...['pits','fossils','rocks','scraps'].flatMap(k=>s.errands[k]||[]),...(s.errands.apples||[]).filter(o=>o.down)].filter(Boolean).map(o=>o.pos)});
     if(plan.homes.length)camp=plan.homes.at(-1);
     for(const [i,d] of drops.entries()){
+      const [u,v]=d.pos;
       Object.assign(d,s.drops[i]);
       const [x,z]=d.pos;
+      if(!d.taken&&Math.hypot(x-u,z-v)>.1)plan.mow(x,z,.8);
       d.g.position.set(x,at(x,z),z);
       d.g.visible=!d.taken;
     }
@@ -1551,9 +1631,12 @@ function morningGame(scene,m,blocks,control,bar){
     market.restoreState(s.market);creatorDawn?.(wallet.day);
     errands.start(stage());errands.restoreState(s.errands);
     if(wallet.day>=2&&!plan.office)errands.openOffice();
+    clearPlots();
     plan.walk(0,p,true);state.clock=s.clock;
     if(s.position){
-      const [x,z]=s.position;
+      // A larger home may now cover the spot where Pip stood. Wait at its door.
+      const near=plan.homes.find(h=>Math.abs(s.position[0]-h.pos[0])<2.6&&Math.abs(s.position[1]-h.pos[1])<1.75);
+      const [x,z]=near&&blocks.some(([u,v,r])=>Math.hypot(u-s.position[0],v-s.position[1])<r)?hmPlot(near.owner,near.pos).door:s.position;
       if(Number.isFinite(x)&&Number.isFinite(z)&&plan.edge(x,z)<0&&!m.wall(x,z)){
         p.set(x,m.travel(p,x,z),z);resumeHere=true;
       }
@@ -1626,7 +1709,18 @@ function morningGame(scene,m,blocks,control,bar){
     available:(display=false)=>fishingTool()&&!busy&&!talk&&!preview&&(display||!pockets)&&!reviewing&&!chartOpen&&!market.visit,
     cast:n=>{hold(true,n);hold(false);}
   }):null;
+  const smoke=hmChimneySmoke(scene);
+  const doorPools=hmDoorPools(scene,(x,z)=>m.field.at(x,z));
   function frame(dt,wide,t,moving){
+    const hour=dayFrac(),dark=Math.max(smooth(.62,.72,hour),1-smooth(.01,.05,hour));
+    doorPools(dark>0?doors().map(d=>d.pos):[],dark);
+    hmTentLights(plan.shelters,dark);
+    if(market)smoke(plan.pipShelter,market.house,dt,dark,season==='winter');
+    if(plan.hall){const lamps=plan.hall.getObjectByName('Workshop lamps');if(lamps)lamps.visible=dark>.3;}
+    if(plan.cottageGlow){
+      plan.cottageGlow.visible=dayFrac()>.68||dayFrac()<.04;
+      if(plan.doorGlow)plan.doorGlow.visible=plan.cottageGlow.visible;
+    }
     if(rushes)rushes(m.world.yard.wild);
     if(['pip','west','east','host'].includes(interior)){
       const demo=query.get('craft');
@@ -1714,6 +1808,7 @@ function morningGame(scene,m,blocks,control,bar){
     }
     if(landing&&!plan.lineup)plan.walk(dt,p,!!talk||!!busy||!!approaching||reviewing||pockets||chartOpen);
     listen(dt,t,talk,!walking&&!moving&&!busy&&!reviewing&&!preview,sightline);
+    idle(dt,!walking&&!moving&&!busy&&!reviewing&&!preview&&!talk&&!approaching&&!pockets&&!chartOpen&&!recovery,arm,cam.position,dark);
     if(talk?.job.actor&&!moving&&(morningOldAttention||talk.pipSpeaking))morningConversation(PIP2.refs,talk,dt,.76*sightline);
     if(recovery&&(moving||busy||talk||preview||reviewing||pockets||chartOpen))recovery=null;
     carry(t,moving,dt);
@@ -1778,8 +1873,42 @@ function morningGame(scene,m,blocks,control,bar){
   let focusTime=0,lookX=0,lookY=0,face=.5;
   const localFace=new T.Vector3();
   const catchEye=new T.Vector3(),catchRotation=new T.Quaternion();
+  // Step back until the whole reserved plot is on screen, clear of the buttons.
+  let plotBack=0,plotPan=0;
+  const plotSeen=Array.from({length:6},()=>new T.Vector3());
+  function plotView(dt,aspect){
+    const plot=preview?candidate?.plot:pending?.plot;
+    let back=0,pan=0;
+    // Clear the crowns between the camera and the yard, so no corner hides.
+    for(const t of m.trees){
+      const near=plot&&(cam.position.z-t.z)/(cam.position.z-plot.z-plot.front);
+      t.plotVeil=!!plot&&near>0&&t.z>plot.z&&Math.abs(t.x-cam.position.x-(plot.x-cam.position.x)*near)<plot.w*near+t.radius+.2;
+    }
+    if(plot){
+      cam.updateMatrixWorld();
+      const tall=Math.tan(cam.fov*Math.PI/360),low=1-210/innerHeight,y=at(plot.x,plot.z);
+      let left=1e3,right=-1e3;
+      // Four corners on the ground, and the height of the home along the back.
+      for(let i=0;i<6;i++){
+        const [u,v]=plot.corners[i%4],o=plotSeen[i].set(u,y+(i>3?2.8:0),v).applyMatrix4(cam.matrixWorldInverse);
+        left=Math.min(left,o.x);right=Math.max(right,o.x);
+      }
+      pan=(left+right)/2;
+      for(const {x,y,z} of plotSeen)
+        back=Math.max(back,Math.abs(x-pan)/(tall*aspect*.9)+z,Math.max(y/.82,-y/low)/tall+z);
+    }
+    const ease=reduced?1:1-Math.exp(-dt*4);
+    plotBack+=(back-plotBack)*ease;plotPan+=(pan-plotPan)*ease;
+    if(plotBack<.01&&!plot)return;
+    cam.translateX(plotPan);cam.translateZ(plotBack);
+    scene.fog.near+=plotBack;scene.fog.far+=plotBack;
+  }
   function menuView(dt,aspect){
     camera(cam,talk,dt,aspect);
+    if(landing)plotView(dt,aspect);
+    // A phone held upright needs a few steps back to fit a house with wings.
+    const wings=aspect<1&&market?.house.level>3&&plan.homes.find(h=>h.owner==='pip');
+    if(wings)cam.translateZ(2.4*smooth(.2,1,(1-aspect)*1.9)*(1-smooth(4.5,8,distance(wings.pos))));
     const pose=busy?.fishing?.pose;
     if(pose>.846){
       const blend=reduced?+(pose>=.858):smooth(.846,.895,pose)*(1-smooth(.94,1,pose));
@@ -1828,7 +1957,7 @@ function morningGame(scene,m,blocks,control,bar){
       for(const n of errands.sites)if(n.water&&!n.done)nearest=Math.min(nearest,distance(n.pos));
       return .56*(1-smooth(2,6,nearest));
     },get visit(){return market?.visit;},get sleepView(){return market?.sleepView;},roomInput:market?.key,roomKey:market?.key,roomFrame:market?.frame,
-    get crossing(){return busy?.id==='crossing'?busy:null;},
+    get crossing(){return busy?.id==='crossing'?busy:null;},get doorstep(){return busy?.walk?.step||null;},
     dogTarget:()=>talk?.pup||fieldPup,
     get pupAction(){return !morningPrevious&&(busy?.watch||busy?.id==='receive')?busy:null;},
     frame,conversationView:(dt,aspect)=>plan.lineup?lineup(aspect):menuView(dt,aspect),project:draw,hold,shortcut,dismissMap,baitTap:ray=>riverFrame?.water(ray),reelTap(){

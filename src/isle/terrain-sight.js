@@ -183,7 +183,8 @@ function buildingView(scene){
       }
     }
     // A triangle's steepest sightline at a given X lies on an edge.
-    shape.traverse(o=>{
+    // A separate roof shape stays hidden. A home hides the forms it outgrew.
+    shape[shape===root?'traverseVisible':'traverse'](o=>{
       if(!o.isMesh)return;
       const {index,attributes}=o.geometry,pos=attributes.position;
       for(let i=0;i<(index||pos).count;i+=3){
@@ -194,8 +195,15 @@ function buildingView(scene){
     return columns;
   }
   function add(root,shape=root){
-    root.traverse(reveal.include);
+    root.traverse(o=>{o.userData.sight=true;reveal.include(o);});
     buildings.push({root,shape,columns:profile(root,shape),rotation:root.quaternion.clone(),scale:root.scale.clone()});
+  }
+  // A home changed shape inside the same root. New meshes need the cutaway too.
+  function refresh(root){
+    const entry=buildings.find(b=>b.root===root);
+    if(!entry)return;
+    root.traverse(o=>{if(!o.isInstancedMesh&&!o.userData.sight){o.userData.sight=true;reveal.include(o);}});
+    entry.columns=profile(root,entry.shape);entry.scale.copy(root.scale);
   }
   // Sample a narrow band around Pip. The extra shoulder margin eases the
   // camera in at corners, without lifting anywhere along a clear side wall.
@@ -230,5 +238,5 @@ function buildingView(scene){
     }
     return need;
   }
-  return {add,lift,reveal};
+  return {add,refresh,lift,reveal};
 }
