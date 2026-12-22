@@ -1287,6 +1287,8 @@ function islandMarket({stepOut,recipeBook,setRod,wares,basketMode,earn,reserve,a
   // The same circle, a little quicker, between the rooms of the house.
   function pass(id){
     if(visit?.leaving)return;
+    // Going back gets Pip up first, as leave() does.
+    if(visit?.seat&&!id){visit.seat.then=null;stand(true);}
     if(reduced||!visit||dialog||edit||visit.seat){changeRoom(id);return;}
     const going=visit;
     letGo(going);

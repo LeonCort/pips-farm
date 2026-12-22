@@ -99,7 +99,7 @@ node tests/home-use.js                     # First Morning furniture by touch: t
 node tests/home-moments.js                 # First Morning: Pip's wave, stretch, look and hop when standing still; a step ends them; none with reduced motion
 node tests/tents.js                        # First Morning: three tent outlines, moving flaps, glow only after dark, gone once Pip has a cottage
 node tests/home-sound.js                   # First Morning piano, metronome, tape player and screen: what is really heard, when it stops, muted, on every wall (tablet, phone, Low)
-node tests/home-wings.js                   # First Morning side rooms: arrival, ways out, closed front, editor by the door, older saves (tablet, phone, Low)
+node tests/home-wings.js                   # First Morning side rooms: arrival, ways out (also from a seat), closed front, editor by the door, older saves (tablet, phone, Low)
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-warmth.js                  # First Morning fires and lamps: one room light, none on Low, switches, the mantel, saves (ultra, low)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
