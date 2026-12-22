@@ -253,7 +253,108 @@ function terrainBlockedOverlay(meadow,obstacles){
 
 // Interpolate the named finishes through each triangle. A whole-triangle
 // wetness switch leaves a sawtooth edge where dirt runs into wet grass.
+// Where turf meets earth, sand or rock the corners of the grid hold a blurred
+// mix of both. Leon's reference pictures (2026-12-21) show a crisp, ragged rim
+// instead. Keep the pure colour of each side in every corner nearby, so the
+// shader can cut the rim at the grain of the grass. ?rim=previous blurs again.
+const turfRim=new URLSearchParams(location.search).get('rim')!=='previous';
+function terrainRim(geo,original,field){
+  const n=field.nx+1,m=field.nz+1,count=n*m,share=new Float32Array(count),near=[],dirt=new T.Color('#dcb074');
+  // A faintly worn patch stays grass. A well-trodden line counts as a dirt path.
+  for(let i=0;i<count;i++)share[i]=smooth(.22,.72,smooth(.02,.16,original[i*3+1]-original[i*3]));
+  // The wear map is coarse. Round its corners before the grain cuts the edge.
+  for(let pass=0;pass<2;pass++){
+    const from=share.slice();
+    for(let j=1;j<m-1;j++)for(let i=1;i<n-1;i++){
+      const k=j*n+i;
+      share[k]=.36*from[k]+.12*(from[k-1]+from[k+1]+from[k-n]+from[k+n])+.04*(from[k-n-1]+from[k-n+1]+from[k+n-1]+from[k+n+1]);
+    }
+  }
+  // Drop thin streaks: a path needs earth on about a fifth of the metre around it.
+  const thin=[];
+  for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+    if(share[j*n+i]>.97)continue;
+    let earth=0,all=0;
+    for(let v=Math.max(0,j-5);v<=Math.min(m-1,j+5);v++)for(let u=Math.max(0,i-5);u<=Math.min(n-1,i+5);u++){
+      all++;if(share[v*n+u]<.5)earth++;
+    }
+    if(earth<all*.21)thin.push(j*n+i,smooth(.12,.21,earth/all));
+  }
+  for(let i=0;i<thin.length;i+=2)share[thin[i]]+=(1-share[thin[i]])*(1-thin[i+1]);
+  // Seasons repaint the same array later, so read the wear once, now.
+  const wear=new Float32Array(count),worn=i=>wear[i];
+  for(let i=0;i<count;i++)wear[i]=.72*smooth(-.05,.05,original[i*3+1]-original[i*3]);
+  for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+    const k=j*n+i,s=share[k];
+    let mixed=s>.03&&s<.97;
+    for(let b=-3;b<=3&&!mixed;b++)for(let a=-3;a<=3;a++){
+      const u=i+a,v=j+b;
+      if(u>=0&&v>=0&&u<n&&v<m&&Math.abs(share[v*n+u]-s)>.03){mixed=true;break;}
+    }
+    if(mixed)near.push(k);
+  }
+  const turf=new T.BufferAttribute(new Uint8Array(count*4),4,true),earth=new T.BufferAttribute(new Uint8Array(count*4),4,true);
+  geo.setAttribute('rimTurf',turf);geo.setAttribute('rimEarth',earth);
+  // Small half-sunk pebbles gather where a path meets the grass. They are far
+  // smaller and flatter than anything Pip can pick up.
+  const pebbles=[];
+  for(let j=2;j<m-2;j++)for(let i=2;i<n-2;i++){
+    const k=j*n+i;
+    if(share[k]>.5||share[k]<.08||wear[k]<.2||hash(i,j+811)>.34)continue;
+    const p=geo.attributes.position,rise=Math.max(Math.abs(p.getY(k+1)-p.getY(k-1)),Math.abs(p.getY(k+n)-p.getY(k-n)));
+    if(rise<.12)pebbles.push([p.getX(k),p.getY(k),p.getZ(k),i*31+j]);
+  }
+  // Called again whenever a season repaints the ground.
+  paint.pebbles=pebbles;return paint;
+  function paint(){
+    const c=geo.attributes.color.array,g=turf.array,e=earth.array,byte=v=>Math.max(0,Math.min(255,Math.round(v*255)));
+    for(let k=0;k<count;k++){
+      const mud=share[k]<.5?worn(k):0;
+      for(let q=0;q<3;q++)g[k*4+q]=e[k*4+q]=byte(c[k*3+q]*(1-mud)+(q?q>1?dirt.b:dirt.g:dirt.r)*mud);
+      g[k*4+3]=byte(share[k]);e[k*4+3]=255;
+    }
+    for(const k of near){
+      const i=k%n,j=(k-i)/n,a=[0,0,0,0],b=[0,0,0,0];
+      for(let v=Math.max(0,j-4);v<=Math.min(m-1,j+4);v++)for(let u=Math.max(0,i-4);u<=Math.min(n-1,i+4);u++){
+        const o=v*n+u,s=share[o],w=s>.9?1:s*s*.02,x=s<.1?1:(1-s)*(1-s)*.02,d=1/(1+(u-i)**2+(v-j)**2);
+        const mud=worn(o);
+        for(let q=0;q<3;q++){a[q]+=c[o*3+q]*w*d;b[q]+=(c[o*3+q]*(1-mud)+(q?q>1?dirt.b:dirt.g:dirt.r)*mud)*x*d;}
+        a[3]+=w*d;b[3]+=x*d;
+      }
+      for(let q=0;q<3;q++){
+        if(a[3]>.001)g[k*4+q]=byte(a[q]/a[3]);
+        if(b[3]>.001)e[k*4+q]=byte(b[q]/b[3]);
+      }
+    }
+    turf.needsUpdate=earth.needsUpdate=true;
+  };
+}
+// One draw for every pebble on the island.
+function terrainPebbles(spots){
+  const g=new T.IcosahedronGeometry(1,0),p=g.attributes.position,v=new T.Vector3();
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.multiplyScalar(.9+.16*Math.sin(v.x*2.7+v.z*3.1));p.setXYZ(i,v.x,v.y*.62,v.z*.84);}
+  g.computeVertexNormals();
+  // Rounded by the water: light it as a smooth stone, not as facets.
+  const o=g.attributes.normal;
+  for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);v.y*=1.9;v.normalize();o.setXYZ(i,v.x,v.y,v.z);}
+  g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(p.count*3).fill(1),3));
+  const list=gfxLow?spots.filter((_,i)=>i%2):spots,mesh=new T.InstancedMesh(g,islandScatterFinish('stone'),Math.max(1,list.length*2));
+  const pose=new T.Object3D(),tone=new T.Color(),tones=['#cdbb9f','#b3a593','#dccdb0','#a3978d'];let n=0;
+  for(const [x,y,z,s] of list)for(let k=0;k<1+(hash(s,3)>.55);k++){
+    const r=.035+.05*hash(s,k+17)**2+(k?0:.012);
+    pose.position.set(x+.24*(hash(s,k+5)-.5),y+r*.12,z+.24*(hash(s,k+9)-.5));
+    pose.rotation.set(0,hash(s,k)*6.28,0);pose.scale.setScalar(r);pose.updateMatrix();
+    mesh.setMatrixAt(n,pose.matrix);mesh.setColorAt(n++,tone.set(tones[Math.floor(hash(s,k+41)*4)]));
+  }
+  mesh.count=n;mesh.name='Path pebbles';mesh.receiveShadow=true;mesh.frustumCulled=false;
+  return mesh;
+}
 function terrainHillsideMaterials(geo,layer,names,meadow){
+  const rim=!!meadow&&turfRim&&islandCinema&&islandCoats;
+  if(rim){
+    meadow.rim=terrainRim(geo,geo.attributes.color.array,meadow.field);
+    meadow.rim();
+  }
   const beach=meadow && sandOn;
   if(beach){
     const p=geo.attributes.position, shore=new Float32Array(layer.length*2);
@@ -277,12 +378,12 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
     if(!islandCoats) return islandScatterFinish(name);
     const m=islandSpecial(MAT.clone(),name);
     m.color.setScalar(1);
-    m.customProgramCacheKey=()=> 'hillside-bank'+(stitch?'-fair':'')+(meadow?'-turf':'')+(beach?'-beach':'');
+    m.customProgramCacheKey=()=> 'hillside-bank'+(stitch?'-fair':'')+(meadow?'-turf':'')+(beach?'-beach':'')+(rim?'-rim':'');
     m.onBeforeCompile=sh=>{
       sh.uniforms.uRainFilm=islandFilm;
-      const vary='varying vec4 vBank; varying vec3 vHill;\n';
-      sh.vertexShader=vary+'attribute vec4 bankFilm;\n'+sh.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\n vBank=bankFilm; vHill=position;');
+      const vary='varying vec4 vBank; varying vec3 vHill;'+(rim?' varying vec4 vRimTurf,vRimEarth;':'')+'\n';
+      sh.vertexShader=vary+'attribute vec4 bankFilm;'+(rim?' attribute vec4 rimTurf,rimEarth;':'')+'\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n vBank=bankFilm; vHill=position;'+(rim?' vRimTurf=rimTurf; vRimEarth=rimEarth;':''));
       sh.fragmentShader=vary+'uniform vec2 uRainFilm;\n'+sh.fragmentShader
         .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n roughnessFactor=vBank.x-uRainFilm.x*vBank.y;')
         .replace('#include <color_fragment>',`
@@ -304,7 +405,20 @@ function terrainHillsideMaterials(geo,layer,names,meadow){
           vec3 stroke=texture2D(uTurf,vHill.xz*.17+.03*(wash.rg-.5)).rgb;
           float tuft=stroke.r-.5;
           ${stitch?'diffuseColor.rgb*=.5+texture2D(uStitch,vHill.xz*.19).rgb;':''}
-          float lawn=smoothstep(.02,.16,vColor.g-vColor.r);
+          ${rim?`
+          // The blades painted in the tile decide where the turf ends.
+          float ragged=mix(texture2D(uTurf,vHill.xz*.43).r,texture2D(uTurf,vec2(vHill.x+.3*vHill.z,vHill.y*.6)*.5).r,vBank.w)-.5
+            +.55*(wash.g-.5)+.16*(sin(vHill.x*2.3+1.4*sin(vHill.z*1.7))+sin(vHill.z*2.9-1.2*sin(vHill.x*1.9)))*(1.-vBank.w);
+          float rimAt=vRimTurf.a+ragged*3.4*vRimTurf.a*(1.-vRimTurf.a);
+          float rimSoft=clamp(fwidth(rimAt)*.8,.03,.4);
+          float turfOn=smoothstep(.5-rimSoft,.5+rimSoft,rimAt);
+          vec3 rimMix=mix(vRimEarth.rgb,vRimTurf.rgb,turfOn);
+          // The mat of grass is thick: a thin shade on the earth, a lit lip above.
+          rimMix*=1.-.17*(1.-turfOn)*smoothstep(.12,.5,rimAt)*step(.01,vRimTurf.a);
+          rimMix*=1.+.10*turfOn*(1.-smoothstep(.5,.82,rimAt));
+          diffuseColor.rgb*=rimMix/max(vColor,vec3(.004));
+          float lawn=turfOn*smoothstep(.02,.16,vRimTurf.g-vRimTurf.r);
+          `:'float lawn=smoothstep(.02,.16,vColor.g-vColor.r);'}
           diffuseColor.rgb*=mix(vec3(1.+.21*tuft),meadowTint(meadowGrowth(wash))*(1.+.65*tuft),lawn);
           // Sample in the plane of the bank to keep grain round on steep cuts.
           vec2 uvBank=vec2(vHill.x+.25*vHill.z,vHill.y);

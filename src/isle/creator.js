@@ -27,14 +27,16 @@ function creatorLocks(){
   hair.castShadow=hair.receiveShadow=true;
   return hair;
 }
-let creatorReopen=null,creatorDawn=null,creatorHatCuts=null;
+let creatorMagic=null,creatorReopen=null,creatorDawn=null,creatorHatCuts=null;
 async function morningCreator(model,q,draft){
   if(q.get('creator')==='previous'||q.get('cast')==='previous')return;
-  const slot=q.get('slot'),key='morning-look-v1-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
+  const slot=q.get('slot'),key='morning-look-v2-'+(q.has('practice')?'practice':/^[2-9]$/.test(slot)?slot:'1');
   const fitting=q.get('practice')==='1'&&q.get('fitting')==='1';
   let saved;
   try{saved=JSON.parse(localStorage.getItem(key));}catch(_){}
   if(fitting)saved={wardrobe:true,clothes:guideSets[0]};
+  const magic=q.get('practice')==='1'&&q.get('magic')==='1';
+  if(magic)saved={...saved,wardrobe:true,clothes:saved?.clothes||guideSets[0]};
   if(draft)saved=draft;
   const edit=fitting||!!draft||q.get('creator')==='1'||(!saved&&(!q.has('practice')||q.get('creator')==='auto')&&!q.has('interior'));
   if(!edit&&!saved)return;
@@ -61,7 +63,7 @@ async function morningCreator(model,q,draft){
   const cuts=await (await fetch('assets/isle/hair.json')).json();
   // A new player pays only for the five bare styles. The mirror and
   // travelling actor share the fitted data after the wardrobe opens.
-  if(fitted&&!creatorHatCuts&&(look.clothes.hat||edit&&look.wardrobe))
+  if(fitted&&!creatorHatCuts&&(magic||look.clothes.hat||edit&&look.wardrobe))
     creatorHatCuts=await (await fetch('assets/isle/hat-hair.json')).json();
   const hair=creatorLocks();
   bones.Skull.add(hair);
@@ -139,17 +141,22 @@ async function morningCreator(model,q,draft){
   if(edit){
     await creatorMirror(model,look,style,tint,paint,dress,guided,q.get('starter')==='previous',fitted);
     if(guided&&wardrobe&&q.get('starter')!=='previous'){look.newCloset=false;announce();}
-    if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+    if(!fitting&&!magic)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   }
   morningName=look.name||'Pip';
   for(const [id,g] of shapes)if(g!==hair.geometry){g.dispose();shapes.delete(id);}
   if(draft)return look;
+  // The travelling rig keeps its face, hair and name. Only change garments.
+  if(magic&&dress)creatorMagic={
+    read:()=>closetRead(look.clothes),
+    wear(clothes){look.clothes=closetRead(clothes);dress();}
+  };
   // The travelling rig has already been split over stride's sockets by
   // the time the pause sign opens. Pose a disposable copy for the mirror.
   creatorDawn=day=>{
     if(day<3||look.wardrobe)return;
     look.wardrobe=look.newCloset=true;announce();
-    if(!fitting)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
+    if(!fitting&&!magic)try{localStorage.setItem(key,JSON.stringify(look));}catch(_){}
   };
   creatorReopen=async()=>{
     const bytes=await (await fetch('assets/isle/pip.glb')).arrayBuffer();

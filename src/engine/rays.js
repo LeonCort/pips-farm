@@ -163,6 +163,7 @@ const moMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
       w.y -= worldCurveDrop(w);
       vec4 mv = viewMatrix * vec4(w, 1.0);
       vA = edge * pow(0.5 + 0.5 * sin(uT * (0.8 + aS * 2.2) + aS * 40.0), 3.0) * (0.35 + 0.65 * fract(aS * 7.3));
+      vA *= smoothstep(0.5, 1.7, cameraPosition.y - w.y); /* against the sky a speck reads as a star in daylight */
       vA *= smoothstep(4.5, 8.5, -mv.z); /* dissolve before they get close to the lens */
       gl_PointSize = (0.06 + 0.075 * fract(aS * 3.7)) * uScale / -mv.z;
       gl_Position = projectionMatrix * mv; }`,

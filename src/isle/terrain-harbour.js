@@ -1,14 +1,15 @@
 // The grass clock supplies direction, elapsed time and weather strength.
 // Work in tree space so a randomly rotated tree still catches the same gust.
-function harbourFoliage(source,pine){
+function harbourFoliage(source,pine,veins=false){
   const mat=source.clone();
-  mat.customProgramCacheKey=()=>pine?'harbour-pine':'harbour-linden';
+  mat.customProgramCacheKey=()=>pine?'harbour-pine':veins?'harbour-veins':'harbour-linden';
   mat.onBeforeCompile=sh=>{
     source.onBeforeCompile(sh);
     sh.uniforms.uBreeze=meadowWind;
     const header=`
       uniform vec4 uBreeze;
       ${pine?'':'attribute vec2 leafFold; attribute vec3 leafPivot; attribute vec3 leafAxis;'}
+      ${veins?'attribute vec2 leafSpot; varying vec2 vSpot;':''}
       // Apply the same small rotation to the surface normal and the blade.
       vec3 leafTurn(vec3 v,vec3 a){
         vec3 delta=cross(a,v);
@@ -49,12 +50,15 @@ function harbourFoliage(source,pine){
       sh.vertexShader=islandPatch(sh.vertexShader,'#include <color_vertex>',`
         #include <color_vertex>
         vColor.rgb*=leafFold.x;
+        ${veins?'vSpot=leafSpot;':''}
       `);
     }
+    if(veins)sh.fragmentShader='varying vec2 vSpot;\n'+islandPatch(sh.fragmentShader,'#include <color_fragment>','#include <color_fragment>\n'+crownVeins);
     sh.vertexShader=islandPatch(sh.vertexShader,'vBud=position;',`
       vBud=position;
       ${pine?'transformed=leafTurn(position,spin);':`
-        vBud.y=.64+(position.y-1.42)*.74;
+        // The new balls carry their own shade, so the height tint stays gentle.
+        vBud.y=${veins?'1.22+(position.y-1.42)*.44':'.64+(position.y-1.42)*.74'};
         transformed=leafPivot+leafTurn(position-leafPivot,spin);
       `}
     `);
@@ -80,23 +84,24 @@ function harbourLinden(seed,fair){
     const a=phase+i*1.257,dx=Math.cos(a),dz=Math.sin(a);
     const limb=new T.CylinderGeometry(.062,.144,.86,8).rotateZ(-.84).rotateY(-a);
     wood.push(fac(limb.translate(.31*dx,1.59,.31*dz),'#885533',seed+i));
-    layeredCrown(leaves,spread*dx,1.96+.26*hash(seed,i),spread*dz,.61+.09*hash(i,seed),seed+i,.87,folds);
+    if(crownsBefore)layeredCrown(leaves,spread*dx,1.96+.26*hash(seed,i),spread*dz,.61+.09*hash(i,seed),seed+i,.87,folds);
   }
-  for(let i=0;i<3;i++){
+  if(crownsBefore)for(let i=0;i<3;i++){
     const a=phase+.8+i*2.094;
     layeredCrown(leaves,.62*spread*Math.cos(a),2+.55*rise+.16*hash(seed,i),.62*spread*Math.sin(a),.68,seed+i+5,.9,folds);
   }
-  layeredCrown(leaves,.21*Math.cos(phase),2+1.09*rise,.21*Math.sin(phase),.59,seed+8,.88,folds);
+  if(crownsBefore)layeredCrown(leaves,.21*Math.cos(phase),2+1.09*rise,.21*Math.sin(phase),.59,seed+8,.88,folds);
   if(fair)for(let k=0;k<5;k++){
     const a=phase+1.257*k;
     wood.push(fac(new T.CylinderGeometry(.087,.15,.45,6).rotateZ(.97).translate(.38,.112,0).rotateY(a),'#a86633'));
   }
   part(islandUV(prJoin(wood)),g).material=islandMaterial('wood');
   const base=['#81b64a','#70ac50','#8ebc50','#67a955'][seed%4],y0=1.36,y1=3.56;
-  const crown=part(fac(mergeGeos(leaves),(x,y,z,k)=>leafY(base,y,y0,y1,k)),g);
-  crown.geometry.setAttribute('leafFold',new T.Float32BufferAttribute(folds.light,2));
-  crown.geometry.setAttribute('leafPivot',new T.Float32BufferAttribute(folds.pivots,3));
-  crown.geometry.setAttribute('leafAxis',new T.Int8BufferAttribute(folds.axes,3,true));
+  const crown=part(crownsBefore?fac(mergeGeos(leaves),(x,y,z,k)=>leafY(base,y,y0,y1,k)):
+    crownMesh('linden',seed%4,seed,base,y0,y1,seed%8>3),g);
+  if(crownsBefore)crown.geometry.setAttribute('leafFold',new T.Float32BufferAttribute(folds.light,2));
+  if(crownsBefore)crown.geometry.setAttribute('leafPivot',new T.Float32BufferAttribute(folds.pivots,3));
+  if(crownsBefore)crown.geometry.setAttribute('leafAxis',new T.Int8BufferAttribute(folds.axes,3,true));
   crown.userData={base,y0,y1};leafs.push(crown);
   return g;
 }
@@ -173,7 +178,7 @@ function harbourTerrain(world){
   });
   const terrainWall=(x,z)=>ridge?.blocked(x,z)?true:world.tide&&edge(x,z)>-1.48?!Number.isFinite(world.tide.step(x,z)):edge(x,z)>-1.42||bank(x,z)<.51;
   // Keep the slopes dressed across the river even while travel is closed.
-  const wall=ridge?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
+  const wall=ridge&&!plan.travel?(x,z)=>!plan.startBank(x,z)||terrainWall(x,z):terrainWall;
   const travel=(v,x,z)=>wall(x,z)?NaN:ridge?ridge.floor(x,z,field.at):field.at(x,z);
   const gold=new T.Color(ridge?'#ffe5ac':'#f5d399'),earth=new T.Color('#ce9353'),rim=new T.Color('#946744');
   function paint(c,pos,i,x,z,e,n){
@@ -203,11 +208,18 @@ function harbourTerrain(world){
     // Share geometry across rotations and sizes. Register the prototypes
     // once for seasonal repainting, while every tree can fade independently.
     const models=new Map(),planted=[];
-    const lindenMat=harbourFoliage(layeredMaterial(),false),pineMat=harbourFoliage(crownMaterial(),true);
+    const lindenMat=harbourFoliage(layeredMaterial(),false,!crownsBefore),
+      pineMat=crownsBefore?harbourFoliage(crownMaterial(),true):harbourFoliage(crownMaterial(),false,true);
     function tree(x,z,seed,pine=false){
       const id=pine?100+seed%3:seed%8;
       if(!models.has(id)){
         const model=pine?propTree('pine',510+id,2):harbourLinden(380+id,plan.festival);
+        if(pine&&!crownsBefore){
+          const crown=model.children[1],{base}=crown.userData;
+          crown.geometry.dispose();
+          crown.geometry=crownMesh('pine',id%2,510+id,base,.5,3,id===102);
+          Object.assign(crown.userData,{y0:.5,y1:3});
+        }
         model.children[1].material=pine?pineMat:lindenMat;
         if(plan.festival&&!pine)model.children[1].userData.keep=1;
         models.set(id,model);
@@ -310,7 +322,7 @@ function harbourTerrain(world){
         const c=new T.Color();
         for(let i=0;i<position.count;i++){
           const h=clamp((position.getY(i)-1.34)/2.25,0,1),t=fold.getY(i);
-          c.copy(base).lerp(tip,s==='winter'?smooth(.18,.84,h+t*.23):.26*h*h+(t>.84?.34:0)).multiplyScalar(.69+.32*h+.09*t);
+          c.copy(base).lerp(tip,s==='winter'?smooth(.18,.84,h+t*.23):.26*h*h+(t>.84?crownsBefore?.34:.13:0)).multiplyScalar(crownsBefore?.69+.32*h+.09*t:.86+.12*h+.08*t);
           color.setXYZ(i,c.r,c.g,c.b);
         }
         color.needsUpdate=true;

@@ -15,7 +15,7 @@ const root=path.resolve(__dirname,'..');
     });
     await page.addInitScript(()=>{
       window.__farmTest=1;
-      localStorage.setItem('pips-first-morning-v1','untouched');
+      localStorage.setItem('pips-first-morning-v2','untouched');
     });
     await page.goto('http://localhost/test.html?terrain=northwest&opening=landing&animations=all&quality=ultra&nolog=1');
     const deck=page.locator('.pipDeck');
@@ -89,7 +89,7 @@ const root=path.resolve(__dirname,'..');
     await deck.locator('[data-view]').tap();
     await deck.locator('[data-all]').tap();
     await page.waitForFunction(()=>document.querySelector('[data-clip=receive]').getAttribute('aria-pressed')==='true');
-    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v1')),'untouched');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('pips-first-morning-v2')),'untouched');
     assert.deepEqual(errors,[]);
     console.log('All 19 clips, touch selection, scrubbing, playlist advance and save isolation passed');
   }finally{await browser.close();}

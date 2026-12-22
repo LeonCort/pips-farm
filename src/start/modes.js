@@ -1,7 +1,7 @@
 // Leon's prototype picker. Inline the same little landscapes before Three.js
 // on direct visits, so the picture survives a slow or offline game startup.
 const modes={
-  morning:['Första morgonen','Res tält · Ny start','f9b37a','ffedb0','526645'],
+  morning:['Första morgonen','Bygg ditt hem','f9b37a','ffedb0','526645'],
   bay:['West Bay','Bygg en gård vid havet','6abdd7','fff3bf','156583'],
   island:['Pips ö','Lås upp öar','95c6ec','ffedbc','276f5a'],
   farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],

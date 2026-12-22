@@ -181,6 +181,6 @@ function morningHeadwaters(plan){
     }
     const water=new T.Mesh(geo,mat);water.receiveShadow=true;scene.add(water);
   }
-  return {height,floor,pose,blocked,paint,dress,brook,
+  return {height,rim,rung,floor,pose,blocked,paint,dress,brook,
     tick(p,q,t){clock.value=reduced?0:t;}};
 }

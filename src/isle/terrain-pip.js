@@ -104,20 +104,22 @@ const morningKeys={
     [.81,.216,.74,.34,.51,-1.09,-1.32,-1.06,.24,1.15],
     [.91,.085,.29,.12,.19,-.86,-1.51,-1.52,.07,.63],
     [1,0,.02,0,-.14,-.23,-1,-2.15,-.26,.18]],
+  // Pip faces local +Z, so +X is his left. Coil on that side and
+  // plant before the shoulders unwind. The blade travels across the grain.
   tree:[
-    [0,.025,.06,0,.03,.06,-.13,.23,-1.92,.22,0,0],
-    [.24,.09,-.19,.64,-.22,.16,.08,.23,-2.36,1.27,0,.11],
-    [.36,.035,-.26,.82,-.26,.17,.16,.21,-2.55,1.45,0,.16],
-    [.59,.16,.49,-.25,.25,.02,-.09,.34,-1.38,.05,0,.16],
-    [.66,.17,.51,-.39,.26,-.04,-.105,.31,-1.35,-.18,0,.16],
-    [.78,.12,.27,-.49,.16,-.08,-.04,.26,-1.64,-.41,0,.16],
-    [1,.025,.06,0,.03,.06,-.13,.23,-1.92,.22,0,0]],
+    [0,.025,.06,0,.03,-.12,-.17,.23,-2.14,-.22,0,0],
+    [.11,.062,.105,.17,.04,.05,-.16,.31,-1.71,.32,0,.023],
+    [.355,.106,.045,1.15,.025,.37,-.062,.025,-1.83,2.58,0,.16],
+    [.59,.124,.28,-.24,.035,-.015,-.12,.375,-1.59,.55,0,.16],
+    [.665,.166,.345,-.65,.21,-.117,-.145,.32,-1.535,.52,0,.16],
+    [.803,.122,.215,-.57,.14,-.205,-.175,.235,-1.56,-.11,0,.151],
+    [1,.025,.06,0,.03,-.12,-.17,.23,-2.14,-.22,0,0]],
   dig:[
     [0,.02,.08,0,.14,0,-.15,.25,-1.47,.15,0,0],
     [.17,.03,-.21,.34,.22,.11,.11,.24,-1.23,.52,0,.11],
     [.28,0,-.13,.24,.31,.07,.16,.29,-.73,.26,0,.18],
-    [.43,.18,.61,-.08,.44,0,-.16,.27,-.67,.02,0,.18],
-    [.51,.19,.64,-.1,.42,0,-.15,.26,-.67,.02,0,.18],
+    [.43,.18,.61,-.08,.34,.055,-.16,.32,-.67,.02,0,.18],
+    [.51,.19,.64,-.1,.32,.055,-.15,.31,-.67,.02,0,.18],
     [.63,.20,.71,-.19,.33,-.04,-.24,.21,-.96,.07,0,.18],
     [.76,.02,-.17,.23,-.27,.1,.07,.31,-1.95,.49,0,.17],
     [.83,0,-.25,.51,-.47,.12,.15,.25,-2.36,.98,0,.16],
@@ -193,32 +195,47 @@ const morningKeys={
     [.91,.09,.27,.08,.54,.15,-.31,0,0,.63],
     [1,0,.02,0,-.14,.21,-.21,0,0,.18]]
 };
+// The river catch holds the lift, then goes straight to rest. Replaying
+// the old airborne swing here would whip the rod sideways through the fish.
+const riverLanding=(()=>{
+  const keys=morningKeys.fish,i=keys.findIndex(k=>k[0]>.785);
+  const a=keys[i-1],b=keys[i],t=p2S(a[0],b[0],.785);
+  return [[.968,...a.slice(1).map((v,j)=>v+(b[j+1]-v)*t)],keys[keys.length-1]];
+})();
 function morningAct(r,lead,tool,keys,u){
   let i=1;
   while(i<keys.length-1&&u>keys[i][0])i++;
   const a=keys[i-1],b=keys[i],t=p2S(a[0],b[0],u);
   const pose=morningChannels;
   for(let j=1;j<a.length;j++)pose[j]=a[j]+(b[j]-a[j])*t;
+  // The head trails the shoulders, reaching peak speed at the bark.
+  if(keys===morningKeys.tree&&b[0]===.59){
+    const f=(u-a[0])/(b[0]-a[0]);
+    pose[9]=a[9]+(b[9]-a[9])*f*f;
+  }
   const [,dip,lean,turn,nod,upper,lower,pitch,yaw,spread]=pose;
   const hip=.624-dip,both=keys===morningKeys.shake||keys===morningKeys.dinner||keys===morningKeys.pitch;
   const dig=keys===morningKeys.dig,net=keys===morningKeys.bug,tree=keys===morningKeys.tree;
   const heavy=keys===morningKeys.rock||tree||dig;
   if(a.length===12&&lead.partner&&tool){
-    const step=pose[11],shift=step*(.14+.52*lean);
+    // Shift off the back foot before the hands come through. The planted
+    // foot stays fixed while the rear heel rolls up under the follow-through.
+    const drive=tree?smooth(.345,.565,u)*(1-smooth(.68,.92,u)):0;
+    const step=pose[11],shift=step*(.14+.52*lean)+.038*drive;
     const blink=dig?u>.397&&u<.484:net?u>.525&&u<.62:tree?u>.55&&u<.65:
       (u>.18&&u<.22||u>.745&&u<.79);
     const wow=dig?u>.715&&u<.91:net?u>.75&&u<.966:tree?false:
       (u>.62&&u<.702||u>.797&&u<.935);
     if(!reduced)r.expression?.(blink?1:wow?3:u>.055&&u<.8?2:0);
-    strideBody(r,hip,lean,turn,-turn*.17,.014+turn*.09,nod,turn*.42);
+    strideBody(r,hip,lean,turn,-turn*.17,.014+turn*.09,nod,turn*(tree?.17:.42));
     pb.position.z=shift*pb.scale.z;
-    morningHands(lead,lead.partner,tool,keys,pose);
+    morningHands(lead,lead.partner,tool,keys,pose,u);
     // Counter the hip translation at the ankles so the planted foot stays put.
     const lift=dig?.155:net?.22:.13,span=dig?.18:net?.2:tree?.16:.17;
     for(const l of limbs)if(!l.arm){
       const front=l.s<0;
       strideLeg(l,hip,l.s*.042+(front?step:-step*.28)-shift,
-        front?lift*Math.sin(Math.PI*Math.min(1,step/span)):0,0);
+        front?lift*Math.sin(Math.PI*Math.min(1,step/span)):0,front?0:.26*drive);
     }
     r.pack.group.position.copy(r.torso.position);r.pack.group.rotation.copy(r.torso.rotation);
     return;
@@ -273,12 +290,15 @@ const morningHands=(()=>{
     local.subVectors(point,l.g.position).sub(elbow).normalize().applyQuaternion(q.copy(l.g.quaternion).invert());
     b.quaternion.setFromUnitVectors(fore.normalize(),local);
   }
-  const paired=(lead,other,tool,keys,pose)=>{
+  const paired=(lead,other,tool,keys,pose,u)=>{
     const heavy=keys===morningKeys.tree||keys===morningKeys.dig;
     tool.rotation.set(pose[8],pose[9],pose[10],'YXZ');
-    // The shovel spans local Z. Turn its lip across the furrow so
-    // both corners touch together. The axe cuts toward the other hand.
-    if(heavy)tool.rotateY(keys===morningKeys.tree?-Math.PI/2:Math.PI/2);
+    // Roll the cutting edge from the carry grip to local -X for the
+    // left-to-right pass, then lower it only after it clears the trunk.
+    if(keys===morningKeys.tree){
+      const roll=smooth(0,.19,u)*(1-smooth(.8,1,u));
+      tool.rotateY(tool.userData.axe?Math.PI+roll*Math.PI/2:-Math.PI/2);
+    }else if(heavy)tool.rotateY(Math.PI/2);
     axis.set(0,heavy?-1:1,0).applyQuaternion(tool.quaternion);
     half.copy(axis).multiplyScalar(.068);
     centre.addVectors(lead.g.position,other.g.position).multiplyScalar(.5);
@@ -292,7 +312,8 @@ const morningHands=(()=>{
     solve(lead,target.copy(centre).sub(half));
     solve(other,target.copy(centre).add(half));
     tool.quaternion.premultiply(q.copy(lead.g.quaternion).invert());
-    tool.position.set(0,.36*tool.scale.y,0).applyQuaternion(tool.quaternion)
+    const grip=tool.userData.axe?.36-.068*smooth(.4,.59,u)*(1-smooth(.66,.84,u)):.36;
+    tool.position.set(0,grip*tool.scale.y,0).applyQuaternion(tool.quaternion)
       .add(local.copy(centre).sub(half).sub(lead.g.position).applyQuaternion(q));
     tool.visible=true;
   };
@@ -347,20 +368,26 @@ function morningConversation(r,card,dt,look){
 
 // Bed-local coordinates. Sit on the foot of the cot before reclining about
 // the hips. The same key poses run in reverse for a short wake-up stretch.
+// At home Pip already stands beside the bed ("near"), so Pip hops up instead
+// of walking: turn, tuck the legs, up and over the edge.
 const morningBedTime=3.65;
-function morningBedPose(r,t,wake=false){
-  const sit=smooth(.68,1.13,t),lie=smooth(1.69,2.52,t);
+function morningBedPose(r,t,wake=false,near=false){
+  const sit=near?smooth(.42,.68,t):smooth(.68,1.13,t),lie=smooth(1.69,2.52,t);
   const reach=smooth(.79,1.34,t)*(1-smooth(1.52,2.14,t));
   const rest=smooth(2.07,2.67,t),breath=.5-.5*Math.cos((t-2.5)*5);
-  const travel=smooth(0,.82,t),walk=Math.sin(Math.PI*travel);
-  const step=Math.sin(4*Math.PI*travel)*(wake?-1:1)*walk;
-  const curl=.19*rest,hip=.624-.081*sit*(1-lie)-.039*walk;
+  const travel=smooth(0,.82,t),walk=Math.sin(Math.PI*(near?smooth(.2,.58,t):travel));
+  const step=near?0:Math.sin(4*Math.PI*travel)*(wake?-1:1)*walk;
+  const curl=.19*rest,hip=.624-(near?0:.081*sit*(1-lie))-.039*walk;
   strideBody(r,hip,.025+.31*sit*(1-lie)-.37*reach+.046*rest*breath,0,
     .048*rest,0,-.12+.32*sit-.62*reach-.15*lie+.045*rest*breath,-.4*rest);
   for(const l of limbs){
     if(!l.arm){
       const knee=sit*(1-lie),bend=curl*(l.s>0?1:.52);
-      if(t<.68)strideLeg(l,hip,l.s*(.042+.22*step),.12*Math.max(0,step*l.s),0);
+      if(near){
+        const crouch=Math.acos(Math.min(1,(hip-.126)/.516))*(1-sit);
+        // Legs straight out on the covers. Only the back goes down from here.
+        l.bend(-1.48*knee-bend-crouch,-1.43*knee+bend+crouch,.1*rest-1.35*knee);
+      }else if(t<.68)strideLeg(l,hip,l.s*(.042+.22*step),.12*Math.max(0,step*l.s),0);
       else l.bend(-1.43*knee-bend,.11*knee+bend,.1*rest);
     }else{
       l.g.rotation.z=-l.s*(.18+1.93*reach+.22*sit*(1-lie)-.28*rest);
@@ -372,6 +399,7 @@ function morningBedPose(r,t,wake=false){
   r.expression(t>(wake?2.54:1.82)?1:reach>.52?3:t>.56&&t<.77?1:0);
 }
 function morningBedPlace(root,from,bed,t,wake){
+  if(bed.near){morningBedHop(root,from,bed,t);return;}
   const f=smooth(0,1.11,t),lie=smooth(1.69,2.52,t),a=bed.mesh.rotation.y;
   const z=.79-.22*lie;
   const x=bed.x+z*Math.sin(a),back=bed.z+z*Math.cos(a),hop=smooth(.66,1.11,t);
@@ -380,6 +408,25 @@ function morningBedPlace(root,from,bed,t,wake){
   root.position.set(x,0,back).lerp(from,1-f);
   root.position.y=from.y+(.3-from.y)*hop+.414*lie+.13*Math.sin(Math.PI*hop);
   root.rotation.set(-1.48*lie,a+turn*(1-smooth(.48,1,t)),0,'YXZ');
+}
+
+// Up first and then across, so the feet clear the edge. Runs backwards to get
+// up again. bed.yaw is where Pip looks while standing, or none to keep facing
+// the foot of the bed.
+function morningBedHop(root,from,bed,t){
+  const a=bed.mesh.rotation.y,tilt=1.48*smooth(1.69,2.52,t);
+  // Turn about the hips, so they and the legs stay put on the mattress.
+  const z=.494*Math.sin(tilt)+.078,y=.759-.494*Math.cos(tilt);
+  const rise=smooth(.42,.82,t),over=smooth(.54,1.08,t),turn=(bed.yaw??a)-a;
+  root.position.set(from.x+(bed.x+z*Math.sin(a)-from.x)*over,
+    from.y+(y-from.y)*rise+bed.leap*Math.sin(Math.PI*smooth(.42,1.12,t)),
+    from.z+(bed.z+z*Math.cos(a)-from.z)*over);
+  root.rotation.set(-tilt,a+Math.atan2(Math.sin(turn),Math.cos(turn))*(1-smooth(0,.4,t)),0,'YXZ');
+}
+// Breathing repeats. The earliest moment in bed that looks just like t.
+function morningBedRest(t){
+  const beat=(t-2.5)*5%(2*Math.PI);
+  return t<=2.7?t:Math.max(2.7,2.5+Math.min(beat,2*Math.PI-beat)/5);
 }
 
 // A bite has three beats: offer the fruit to the mouth, bite, then chew

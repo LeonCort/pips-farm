@@ -46,7 +46,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     const garment=label=>tap('#morningMirror [aria-label="'+label+'"]');
     await garment('Tröjor');await garment('Huvtröja 1');await garment('Skor');
     await tap('#morningMirror footer button:last-child');
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).name),'Åsa');
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v2-1')).name),'Åsa');
     await tap('#menuBtn');
     await page.keyboard.press('b');
     assert.equal(await page.locator('.pocketShade:visible').count(),0);
@@ -62,7 +62,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     await garment('Tröjor');
     assert.equal(await page.locator('#morningMirror [aria-label="Huvtröja 1"]').getAttribute('aria-pressed'),'true');
     await garment('Peter Pan-krage 5');await garment('Byxor och kjolar');await garment('Veckad kjol 3');await garment('Skor');await garment('Klar');
-    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')).clothes);
+    const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v2-1')).clothes);
     assert.equal(saved.top,undefined);
     assert.equal(saved.legs.id,'legs-1-2');
     assert.equal(saved.blouse.id,'blouse-0-4');
@@ -88,7 +88,7 @@ const {chromium}=require('playwright'),path=require('path'),assert=require('node
     assert.equal(await page.locator('#morningMirror [data-item]').count(),15);
     await shot('closet');
     await garment('Glasögon');await garment('Kattögon 2');await shot('glasses');await garment('Klar');
-    const unlocked=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v1-practice')));
+    const unlocked=await page.evaluate(()=>JSON.parse(localStorage.getItem('morning-look-v2-1')));
     assert.equal(unlocked.wardrobe,true);
     assert.equal(unlocked.newCloset,false);
     assert.equal(await page.locator('body.newCloset').count(),0);

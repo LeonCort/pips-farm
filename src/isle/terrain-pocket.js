@@ -1,9 +1,14 @@
 // First morning backpack. Stable slots double as number keys, even after
 // pitching the tent. Empty slots are room to grow, never locked buttons.
-function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false){
+const morningPocketPaper='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
+function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false,travel=false,inclines=false,workshop=false,angling=false){
   const tools=days?['tent','blade','rod','shovel','can','axe','pick','seed','net']:landing?['tent','blade']:['tent','axe','pole','pick','shovel','can'];
-  const keys=[...tools,'wood','stone',...(days?['apple','fish','fossil','shell','bug','scrap']:[])];
-  const names={blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
+  if(workshop)tools.push(...Object.keys(travelRecipes));
+  else if(inclines)tools.push("incline");
+  else if(travel)tools.push('pole','ladder');
+  const keys=[...tools,...(workshop?['timber','granite']:[]),'wood','stone',...(days?['apple','fish','fossil','shell','bug','scrap']:[])];
+  if(angling)keys.push('bait');
+  const names={bait:'Fiskbete',blade:'Machete',tent:'Tält',axe:'Yxa',pole:'Stav',pick:'Hacka',shovel:'Spade',can:'Vattenkanna',wood:'Grenar',stone:'Stenar'};
   const handle='<path d="M10 45L38 15" stroke="#674229" stroke-width="9"/><path d="M10 45L38 15" stroke="#da9153" stroke-width="5"/>';
   const art={
     blade:'<path d="M17 33L42 6Q52 16 42 27L25 40Z" fill="#accdd0"/><path d="M26 35L41 23Q46 18 43 12" stroke="#f6fffe" stroke-width="4"/><path d="M6 45L17 32L25 40L12 52Z" fill="#ba6940"/><path d="M15 31L26 42" stroke="#ebac42" stroke-width="5"/>',
@@ -16,18 +21,40 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
   };
   if(days){
     islandDayArt(art,names);
+    if(angling)art.bait=art.bread;
     names.scrap='Ogräs och skräp';
     art.scrap='<path fill="#8fc957" d="M27 29Q5 29 6 6Q25 6 27 29M27 29Q26 6 46 8Q46 25 27 29"/><path fill="#f78452" d="M31 12L49 17L43 36L25 31Z"/><path fill="#ffe5ae" d="M5 25H51L45 48H11Z"/><path stroke="#b87738" stroke-width="4" d="M17 33L19 42M28 33V42M39 33L37 42"/>';
   }
   const fresh=days&&new URLSearchParams(location.search).get('ui')!=='previous';
   if(fresh)art.blade='<path d="M6 48Q9 32 4 22Q14 26 17 37Q18 19 29 13L24 45Z" fill="#99cc57"/><path d="M22 33Q50 28 45 4Q64 29 29 41Z" fill="#98cbd4"/><path d="M23 32L9 45Q6 51 14 53L30 40Z" fill="#e99a46"/><path d="M21 32L31 41" stroke="#ffd14f" stroke-width="4"/>';
+  if(workshop){
+    // A teal cutting mat, vise and wooden legs distinguish the bench from a held axe.
+    art.bench='<path fill="#bb7137" d="M10 28H18V49H10ZM38 28H46V49H38Z"/><path fill="#ecaa54" d="M17 37H39V42H17Z"/><path fill="#f3b657" d="M4 23L11 12H45L52 23V31H4Z"/><path fill="#28b3a0" d="M4 23L11 12H45L52 23Z"/><path stroke="#baf7d5" stroke-width="2" d="M14 16H29M12 19H22"/><path fill="#ffdb7b" d="M35 6H42V17H35Z"/><path fill="#297c78" d="M9 24H23V34H9Z"/><circle fill="#ffda67" cx="16" cy="29" r="3.5"/>';
+    names.timber='Stockar';names.granite='Granitbitar';
+    art.timber='<g transform="rotate(-32 28 28)"><rect x="7" y="16" width="42" height="24" rx="8" fill="#ac6031"/><path stroke="#e19650" d="M17 21H40M14 30H30"/><ellipse cx="41" cy="28" rx="9" ry="12" fill="#ffda91"/><ellipse cx="41" cy="28" rx="4" ry="6" stroke="#b87741"/></g>';
+    art.granite='<path fill="#7789a5" d="M4 35L13 16L32 10L47 20L52 38L34 47L12 44Z"/><path fill="#c6d9e7" d="M13 16L32 10L47 20L26 27Z"/><path fill="#98abc3" d="M26 27L34 47L12 44L4 35L13 16Z"/>';
+  }
+  if(travel){
+    names.incline='Trappbyggsats';
+    art.incline='<path fill="#d88342" d="M5 46V34H17V23H29V12H48V46Z"/><path stroke="#ffda86" stroke-width="6" d="M6 33H19M18 22H31M30 11H48"/><path stroke="#178f80" stroke-width="5" d="M39 14V44"/>';
+    names.buildIncline='Bygg trappa';
+    art.buildIncline=art.incline+'<circle cx="40" cy="39" r="14" fill="#14896d"/><path stroke="white" stroke-width="5" d="M33 39L38 44L47 34"/>';
+  }
+  if(days||travel){
+    names.ladder='Stege';
+    art.ladder='<g transform="rotate(32 28 28)" stroke-width="7"><path d="M17 7V49M39 7V49M17 15H39M17 28H39M17 41H39" stroke="#874526"/><path d="M17 7V49M39 7V49M17 15H39M17 28H39M17 41H39" stroke="#ffba59" stroke-width="4"/><path d="M17 9V13M39 9V13" stroke="#26a799"/></g>';
+  }
   const icons={};
   for(const k in art)icons[k]='<svg viewBox="0 0 56 56" aria-hidden="true" fill="none" stroke="#61432f" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">'+art[k]+'</svg>';
+  if(days){
+    for(const k of ['rod','can','net','shovel'])icons[k]=morningTierArt(k,0);
+    icons.reelRod=morningTierArt('rod',1);icons.goldRod=morningTierArt('rod',2);
+  }
   const shade=document.createElement('div');shade.className='pocketShade';shade.hidden=true;hud.appendChild(shade);
   shade.onclick=e=>{if(e.target===shade)close();};
   const panel=document.createElement('div');panel.className='pocketPanel';shade.appendChild(panel);
   panel.setAttribute('role','group');panel.setAttribute('aria-label','Ryggsäck');
-  panel.innerHTML='<svg class="pocketPaper" preserveAspectRatio="none" viewBox="0 0 600 220" aria-hidden="true"><path fill="#fff9df" d="M3 107Q5 41 74 24Q292 -9 526 24Q595 36 597 108Q598 211 513 205Q304 179 87 205Q1 215 3 107Z"/></svg>';
+  panel.innerHTML=morningPocketPaper;
   const grid=document.createElement('div');grid.className='pocketGrid';panel.appendChild(grid);
   const exit=button('Stäng ryggsäcken','✕','pocketClose',close);panel.appendChild(exit);
   let cursor=0,ring=[],dirty=true,width,height;
@@ -53,12 +80,13 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     if(!fresh||!slots[i]?.hidden)cells[i].classList.add('pocketCursor');
   }
   if(days)panel.classList.add('dayPack');
-  const slots=Array.from({length:days?18:12},(_,i)=>{
+  const slots=Array.from({length:travel?keys.length:days?18:12},(_,i)=>{
     const k=keys[i],slot=document.createElement('div');grid.appendChild(slot);
     slot.className='pocketCell';cells.push(slot);
     if(!k){if(fresh)slot.style.order=2;return null;}
     const item=button(names[k],'','pocketItem',()=>choose(k));slot.appendChild(item);
-    item.disabled=!tools.includes(k);
+    item.disabled=!tools.includes(k)&&k!=='bait';
+    if(k==='bait')item.dataset.item=k;
     item.onfocus=item.onpointerenter=()=>point(i);
     return item;
   });
@@ -88,8 +116,9 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     return true;
   }
   grid.tabIndex=-1;
-  function show(owned,active,bag,colour,needed,quick=false){
+  function show(owned,active,bag,colour,needed,quick=false,bait=0){
     ring=quick?tools.map((k,i)=>owned.has(k)?i:-1).filter(i=>i>=0):[];
+    if(quick&&angling&&bait)ring.push(keys.indexOf('bait'));
     if(ring.length<2)ring=[];
     shade.classList.toggle('wheel',!!ring.length);
     cells.forEach((cell,i)=>{
@@ -103,19 +132,20 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     icons.tent=tentIcon(colour);
     shade.hidden=false;
     keys.forEach((k,i)=>{
-      const item=slots[i],count=bag[k]||0;
+      const item=slots[i],count=k==='bait'?bait:bag[k]||0;
       item.hidden=!owned.has(k)&&!count;
       // Pack visible items to the left while retaining their permanent number bindings.
       if(fresh)cells[i].style.order=item.hidden?2:1;
       if(item.hidden)return;
-      item.dataset.number=i+1;
-      item.innerHTML=icons[k]+(fresh&&!item.disabled?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
+      // The guide is clickable, but only tools have number shortcuts.
+      if(tools.includes(k))item.dataset.number=i+1;
+      item.innerHTML=icons[k]+(fresh&&tools.includes(k)&&i<9?'<span class="toolKey" aria-hidden="true">'+(i+1)+'</span>':'')+(count?'<b>'+count+'</b>':'');
       item.setAttribute('aria-label',names[k]+(count?' '+count:''));
       item.classList.toggle('pocketHint',k===needed);
       if(!item.disabled)item.setAttribute('aria-pressed',String(k===active));
     });
     const start=keys.indexOf(needed||active);
-    point(start>=0&&owned.has(keys[start])?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
+    point(start>=0&&(owned.has(keys[start])||keys[start]==='bait'&&bait)?start:Math.max(0,keys.findIndex(k=>owned.has(k))));
     if(fresh)(slots[cursor]?.hidden?exit:slots[cursor]).focus?.({preventScroll:true});
   }
   // Reuse the backpack layout and artwork without moving keyboard focus
@@ -137,7 +167,7 @@ function morningPocket(hud,button,tentIcon,choose,close,landing=false,days=false
     });
     return {copy,items};
   }
-  return {tools,icons,names,slots,saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
+  return {panel,tools,icons,names,slots,fishSlot:slots[keys.indexOf('fish')],saleGrid,show,navigate,target,get cursor(){return cursor;},hide(){shade.hidden=true;}};
 }
 
 // A small, optional tool lesson on the far bank. It never advances the story.

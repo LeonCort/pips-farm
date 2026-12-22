@@ -481,7 +481,7 @@ body.dressing > #boot{display:block!important}
 // Leon's prototype picker. Inline the same little landscapes before Three.js
 // on direct visits, so the picture survives a slow or offline game startup.
 const modes={
-  morning:['Första morgonen','Res tält · Ny start','f9b37a','ffedb0','526645'],
+  morning:['Första morgonen','Bygg ditt hem','f9b37a','ffedb0','526645'],
   bay:['West Bay','Bygg en gård vid havet','6abdd7','fff3bf','156583'],
   island:['Pips ö','Lås upp öar','95c6ec','ffedbc','276f5a'],
   farm:['Bondgården','Ta hand om djuren','8dcee9','ffebbc','a14933'],
@@ -616,7 +616,7 @@ function modeArt(id){
     <button type="button" class="wardDone" id="wardDone" aria-label="Klar"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 25 L20 35 L38 13" fill="none" stroke="#fff6e4" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg><b>OK</b></button>
   </div>
 </div>
-<meta name="app-ver" content="20261220185319">
+<meta name="app-ver" content="20261222102908">
 <div class="nogl" id="nogl" hidden>This game needs a browser with 3D graphics turned on.</div>
 <script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"){document.getElementById("homeBtn").hidden=false;}})();</script>
 <script>(function(){var h=location.hostname;if(!(/github\.io$/.test(h)||h==="localhost"||h==="127.0.0.1"))return;
@@ -1133,7 +1133,8 @@ XP['xp-donkey'].pad = [-8.4, 4.3];
 const Snd = {
   ctx: null, k: null, base: 0, out: null, until: 0, last: {},
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    /* 'interrupted' is what Safari calls it after a phone call or a locked screen */
+    if (this.ctx) { if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return; }
     try { const A = window.AudioContext || window.webkitAudioContext; this.ctx = new A(); this.out = this.ctx.createGain(); this.out.gain.value = state.sound ? 1 : 0; this.out.connect(this.ctx.destination); this.k = window.SOUND.kit(this.ctx, { dest: this.out }); this.base = this.ctx.currentTime; } catch (e) { this.ctx = null; this.k = null; }
   },
   set(on) { if (this.out) this.out.gain.value = on ? 1 : 0; },
@@ -12070,7 +12071,7 @@ function skyHorizon(sky, uniforms) {
   const s = CURVE.u.strength.value, H = cam.position.y + 0.45, back = Math.max(0, cam.position.z - CURVE.u.origin.value.z); let best = -1, bestT = 1e6;
   for (let t = 2; t < 180; t *= 1.04) { const gy = -s * (t - back) * (t - back); const a = (gy - H) / t; if (a > best) { best = a; bestT = t; } }
   CURVE.u.horD.value = s > 0 ? Math.hypot(bestT, H + s * (bestT - back) * (bestT - back)) : 1e6;
-  if (s > 0) CURVE.u.horD.value *= 1.22; /* the haze only touches the very edge of the bent world, not the yard in front of it */
+  if (s > 0) CURVE.u.horD.value *= typeof terrainRim === 'function' ? 1.42 : 1.22; /* the haze only touches the very edge of the bent world, not the yard in front of it */
   uniforms.uHz.value = clamp(best / Math.hypot(1, best), -0.6, 0) - 0.01;
 }
 function skyFrame(dt) {
@@ -12254,6 +12255,7 @@ const moMat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blend
       w.y -= worldCurveDrop(w);
       vec4 mv = viewMatrix * vec4(w, 1.0);
       vA = edge * pow(0.5 + 0.5 * sin(uT * (0.8 + aS * 2.2) + aS * 40.0), 3.0) * (0.35 + 0.65 * fract(aS * 7.3));
+      vA *= smoothstep(0.5, 1.7, cameraPosition.y - w.y); /* against the sky a speck reads as a star in daylight */
       vA *= smoothstep(4.5, 8.5, -mv.z); /* dissolve before they get close to the lens */
       gl_PointSize = (0.06 + 0.075 * fract(aS * 3.7)) * uScale / -mv.z;
       gl_Position = projectionMatrix * mv; }`,

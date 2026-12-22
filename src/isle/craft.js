@@ -60,7 +60,7 @@ function campPrint(mesh,top,zf) {
   }
   mesh.material=campPrint.shared;
 }
-function tentTrim(cloth,wood,sideP,hw,top,zf,nx,ny) {
+function tentTrim(cloth,wood,sideP,hw,top,zf,nx,ny,live) {
   for(const s of [-1,1]) {
     const dir=[s*nx,ny,0];
     const panel=(a,b,h)=>sideP(s,(a-.5)*zf*2,b,h);
@@ -69,8 +69,8 @@ function tentTrim(cloth,wood,sideP,hw,top,zf,nx,ny) {
     const edge=[];
     for(let k=0;k<=8;k++) edge.push(sideP(s,zf+.012,k/8,.026));
     craftCord(cloth,edge,.024,'#ffecad');
-    // Folded door curtains flare out to their ties.
-    prGrid(cloth,(a,b)=>{
+    // Folded door curtains flare out to their ties. A live tent hangs its own.
+    if(!live)prGrid(cloth,(a,b)=>{
       const w=hw*(1-b);
       return [s*w*(.439+.315*a+.045*Math.sin(b*5)),b*top*.74,
         zf+.05+(.022*Math.sin(a*14)+.05)*Math.sin(Math.PI*b)];

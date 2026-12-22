@@ -108,8 +108,10 @@ const C = {
     },
     setItem(k, v) {
       this[k] = v;
-      if(k==='pips-first-morning-v1'&&process.env.PIPS_MORNING_FIXTURE){
+      if(k==='pips-first-morning-v2'&&process.env.PIPS_MORNING_FIXTURE){
         const s=JSON.parse(v);
+        // The last journal before each tent, for tests/home-plot.js.
+        if(s.homes.length<3)fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.homes'+s.homes.length,v);
         if(s.story.key==='dinner')fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.dinner',v);
         if(s.wallet.day===1&&s.market.furniture?.some(item=>item.key==='bed'))
           fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE+'.bed',v);
@@ -166,6 +168,12 @@ if(fit && process.argv[6]==='phase')C.location.search+='&start=home&practice=1&p
 if(fit && process.argv[6]==='tide') C.location.search+='&grove=1';
 if(process.argv[8]==='days'){
  C.location.search+='&days=1';
+ if(process.argv[9]==='magic')C.location.search+='&magic=1';
+ if(process.argv[9]==='axes')C.location.search+='&axes=1';
+ if(process.argv[9]==='workshop')C.location.search+='&travel=1&workshop=1';
+ if(process.argv[9]==='incline')C.location.search+='&travel=1&incline=1';
+ if(process.argv[9]==='routes')C.location.search+='&travel=1&routes=1';
+ if(process.argv[9]==='travel')C.location.search+='&travel=1';
  if(process.env.PIPS_MORNING_FIXTURE)C.location.search=C.location.search.replace('&practice=1','');
 }
 if(fit) C.location.search+='&homes='+process.argv[4];
@@ -184,6 +192,303 @@ const test = fit && process.argv[6]==='opening' ? `
 const lab=window.__farmTest.terrain,y=lab.yard,p=pip.position;
 lab.tick(.02);
 const plan=y.morning.plan,other='${level}'==='full';
+if(y.morning.magic){
+ const {deck,rail,slots,balloon,box}=y.morning.magic;
+ assert.equal(slots.length,8);
+ function play(i,hit){
+   deck.children[i].onclick();const b=y.morning.busy;
+   assert.equal(b.hit,hit);
+   for(const u of [.38,.5,.75,1.01]){
+     b.time=b.duration*u-.001;lab.tick(.001);
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+     assert(b.tool.visible);assert(b.tool.position.toArray().every(Number.isFinite));
+   }
+   assert(!y.morning.busy);
+ }
+ play(0,true);assert(!balloon.visible&&box.visible);
+ play(0,false);assert(balloon.visible);
+ play(1,true);assert(!balloon.visible);
+ play(2);play(3);assert(!rail.hidden);
+ // The VM has no creator mirror. Record the outfits passed to the live rig.
+ let worn,count=0;
+ creatorMagic={wear(s){worn=s;count++;},read(){return closetRead(worn);}};
+ for(let i=0;i<8;i++){
+   rail.children[i].onclick();const b=y.morning.busy;
+   for(const u of [.32,.55,.72,1.01]){b.time=b.duration*u-.001;lab.tick(.001);}
+   assert.equal(worn,slots[i]);assert.equal(count,i+1);
+ }
+ rail.children[8].onclick();rail.children[0].onclick();assert.deepEqual(slots[0],slots[7]);
+ assert(!y.morning.busy);assert.equal(y.magicPortrait,1);
+ play(1,true);assert.equal(y.magicPortrait,0);
+ console.log('Magic equipment audit passed');return;
+}
+if(y.morning.grove){
+ const {tree,deck,stock}=y.morning.grove;
+ const source=lab.meadow.trees.find(t=>t.g.name==='Cove linden'&&t.g.userData.campTree).g;
+ assert.notEqual(tree,source);
+ for(let i=0;i<2;i++){
+   assert.equal(tree.children[i].geometry,source.children[i].geometry);
+   assert.equal(tree.children[i].material,source.children[i].material);
+ }
+ function edge(u){
+   const b=y.morning.busy;b.time=b.duration*u-.001;lab.tick(.001);
+   let tool;lab.scene.traverseVisible(n=>{if(n.userData.axe)tool=n;});
+   assert(tool,'axe must stay in the hands');tool.updateWorldMatrix(true,false);
+   const id=tool.userData.axe,h=id==='twig'?-1.01:id==='stone'?-1.04:-1.06;
+   const head=tool.localToWorld(new T.Vector3(0,h,0));
+   const bit=tool.localToWorld(new T.Vector3(0,h,id==='twig'?.35:id==='stone'?.39:.42));
+   return {head,bit,dist:Math.hypot(bit.x-tree.position.x,bit.z-tree.position.z)};
+ }
+ const check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ for(const button of deck.children){
+   button.onclick();check();
+   if(button.dataset.axe){
+     const wind=edge(.38),mid=edge(.52),hit=edge(.59),release=edge(.87);
+     const right=new T.Vector3(-1,0,0).applyQuaternion(pip.quaternion);
+     const across=v=>v.clone().sub(pip.position).dot(right);
+     assert(across(wind.bit)<-.8&&across(mid.bit)>across(wind.bit)+.22,'load on Pip’s left');
+     assert(across(hit.bit)>across(mid.bit)+.4,'accelerate to the right');
+     assert(Math.abs(wind.bit.y-hit.bit.y)<.22&&Math.abs(hit.bit.y-hit.head.y)<.08,'horizontal felling stroke');
+     assert(across(hit.bit)>across(hit.head)+.18,'cutting edge leads');
+     assert(hit.dist>.18&&hit.dist<.38,'edge meets the bark');
+     assert(release.dist>hit.dist+.1,'pull free');
+   }
+   for(let i=0;i<30&&y.morning.busy;i++)lab.tick(.05);
+   check();assert(tree.visible);
+   tree.traverse(n=>assert(n.matrixWorld.elements.every(Number.isFinite)));
+ }
+ assert.equal(stock.vine,2);
+ console.log('Axe grove audit passed');
+ return;
+}
+if(plan.workshop){
+ const {harvest,bag,market,pack,owned,chart}=y.morning;
+ const tick=n=>{for(let i=0;i<n;i++)lab.tick(.05);};
+ const use=()=>{y.hold(true);y.hold(false);assert(y.morning.busy);tick(60);assert(!y.morning.busy);};
+ const select=k=>{pack.slots[pack.tools.indexOf(k)].onclick();tick(16);assert.equal(y.morning.active,k);};
+ const make=k=>{chart.onclick();market.craftTool(k);tick(120);market.leave();market.leave();tick(2);};
+ const tree=harvest.aim('axe'),rock=harvest.aim('pick');
+ assert(tree&&rock,'missing targets at '+p.toArray());
+ assert(!owned.has('pole')&&!owned.has('ladder')&&!owned.has('incline'));
+ make('pole');assert(!owned.has('pole'));
+ use();use();assert.equal(bag.timber,0);
+ select('pick');use();assert.equal(rock.hits,1);
+ select('axe');use();assert.equal(bag.timber,3);assert(!tree.tree.cut);
+ assert(lab.meadow.support.blocked(p,...tree.pos));
+ use();assert(tree.model.parent);use();
+ assert(tree.tree.cut&&!tree.model.parent&&!harvest.aim('axe'));
+ assert(!lab.meadow.support.blocked(p,...tree.pos));
+ select('pick');use();assert.equal(bag.granite,0);use();assert.equal(bag.granite,2);
+ assert(lab.meadow.support.blocked(p,...rock.pos));use();use();
+ assert(!rock.model.parent&&!harvest.aim('pick'));
+ assert(!lab.meadow.support.blocked(p,...rock.pos));
+ assert.equal(bag.granite,2);assert.equal(bag.timber,3);
+ make('pole');make('pole');assert(owned.has('pole'));assert.equal(bag.timber,2);
+ make('incline');assert(!owned.has('incline'));assert.equal(bag.granite,2);
+ make('ladder');assert(owned.has('ladder'));assert.equal(bag.timber,0);
+ p.set(-9,.57,-.1);lab.goal.copy(p);select('axe');use();use();use();
+ make('incline');assert(owned.has('incline'));assert.equal(bag.granite,0);assert.equal(bag.timber,0);
+ assert.equal(bag.wood,0);assert.equal(bag.stone,0);
+ const stand=z=>{p.set(-13,.57,z);pip.rotation.y=Math.PI;lab.goal.copy(p);};
+ select('pole');stand(-4.2);use();assert(!plan.startBank(p.x,p.z));
+ select('ladder');stand(-11.8);use();assert(Math.abs(p.y-2.07)<.01);
+ pip.rotation.y=0;use();assert(Math.abs(p.y-.57)<.01);
+ select('incline');stand(-10.17);use();assert(plan.inclineBuilt&&!owned.has('incline'));
+ bag.timber=3;bag.granite=2;make('incline');
+ assert(!owned.has('incline'));assert.equal(bag.timber,3);assert.equal(bag.granite,2);
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ return;
+}
+if(plan.inclines){
+ const m=lab.meadow,check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ const use=()=>{y.hold(true);y.hold(false);for(let i=0;i<35&&y.morning.busy;i++)lab.tick(.05);};
+ assert(!y.checkpoint&&!m.incline);
+ assert(!morningInclineSite(m,-10,0)&&!morningInclineSite(m,-5,0));
+ assert(!morningInclineSite(m,NaN,0)&&!morningInclineSite(m,-13,3));
+ const site=morningInclineSite(m,-13,0);
+ assert(morningInclineSite(m,-14,0));
+ assert(!morningInclineSite({...m,support:{blocked:(v,x,z)=>x< -13.6}},-13,0));
+ assert(!morningInclineSite({...m,bank:(x,z)=>z> -11?0:1},-13,0));
+ assert(site);
+ let choices=0;
+ for(let a=-20;a<18;a+=.25)if(morningInclineSite(m,a,0))choices++;
+ assert(choices>8,'too few places for stairs');
+ const {x,z,base,foot,top}=site;
+ assert(!Number.isFinite(m.support.step(p,x,z)));
+ check();use();assert.equal(y.morning.active,'incline');
+ pip.rotation.y=0;use();assert(!m.incline&&y.morning.owned.has('incline'));
+ pip.rotation.y=Math.PI;
+ const here=p.clone();
+ p.set(-14,m.field.at(-14,-10),-10);lab.goal.copy(p);
+ use();assert(!m.incline&&y.morning.owned.has('incline'),'unsafe approach');
+ p.copy(here);lab.goal.copy(p);lab.tick(.05);check();
+ use();check();assert(m.incline&&!y.morning.owned.has('incline'));
+ assert.deepEqual(JSON.parse(localStorage.getItem('pips-practice-incline-v1')),{x,level:0});
+ const start=new T.Vector3(x,base,foot+.1),end=new T.Vector3(x,base+1.5,top-.12);
+ for(const [a,b] of [[start,end],[end,start]]){
+   assert(terrainRoute(a,b,m.anchors,[],m.support.step,m.support.layer));
+   const v=a.clone();
+   for(let i=1;i<=120;i++){
+     const w=a.z+(b.z-a.z)*i/120,h=m.support.step(v,x,w);
+     assert(Math.abs(h-v.y)<.1);v.set(x,h,w);
+   }
+   assert(Math.abs(v.y-b.y)<.01);
+ }
+ for(let i=0;i<8;i++){
+   const h=m.support.step(start,x,foot-(i+.5)*.24);
+   assert(Math.abs(h-base-(i+1)*.1875-.01)<.03,'tread height '+i);
+ }
+ const mid=new T.Vector3(x+.45,base+.75,foot-.96);
+ assert(!Number.isFinite(m.support.step(mid,x+.76,mid.z)));
+ for(const point of [end,start]){
+   lab.tapWalk(point);
+   for(let i=0;i<60;i++)lab.tick(.03);
+   assert(p.distanceTo(point)<.08,'walk to '+point.toArray()+' stopped at '+p.toArray());
+ }
+ for(const side of [-1,1]){
+   const u=x+side*.45;
+   p.set(u,base,foot+.1);lab.goal.copy(p);
+   for(const z of [foot-.24,foot-1.92])
+     assert(!Number.isFinite(m.support.step(p,x+side*.70,z)),'walked through post');
+   for(const dest of [end,start]){
+     lab.tapWalk(new T.Vector3(u,dest.y,dest.z));
+     for(let i=0;i<80;i++)lab.tick(.02);
+     assert(Math.abs(p.y-dest.y)<.03&&Math.abs(p.z-dest.z)<.06);
+   }
+ }
+ const count=m.anchors.length;use();assert.equal(m.anchors.length,count);
+ return;
+}
+if(plan.routes){
+ const routes=y.morning.routes,m=lab.meadow;
+ const finish=()=>{
+   assert(y.morning.busy);
+   for(let i=0;i<70&&y.morning.busy;i++){
+     lab.tick(.05);
+     assert(Number.isFinite(dog.g.position.y)&&Number.isFinite(dog.body.position.y));
+     if(i===9)assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+   }
+   assert(!y.morning.busy);
+ };
+ assert.equal(routes.sites.length,6);
+ for(const site of routes.sites){
+   const {up,top,bottom,button}=site;
+   button.onclick();button.onclick();finish();
+   assert(p.distanceTo(top)<.05,'wrong landing '+site.id);
+   if(up.fixed){
+     assert(!y.morning.active);
+     assert(site.model.visible&&site.model.scale.y===1);
+     assert(m.support.blocked(bottom,site.model.position.x+.345,site.model.position.z));
+     assert(!Number.isFinite(m.support.step(bottom,up.cx,up.cz)));
+     assert(routes.aim()===site.down);
+     y.hold(true);y.hold(false);finish();
+     assert(routes.aim()===up);
+     assert.equal(lab.scene.children.filter(o=>o.name==='Fixed ladder '+site.id).length,1);
+   }else{button.onclick();finish();}
+   assert(p.distanceTo(bottom)<.05,'wrong return '+site.id);
+ }
+ assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ console.log('Six crossings, four fixed ladders and return paths passed');
+ return;
+}
+if(plan.travel){
+ const m=lab.meadow;
+ const check=()=>assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ const use=()=>{
+   y.hold(true);y.hold(false);assert(y.morning.busy);
+   const action=y.morning.busy;
+   let previousGrip;
+   const tool=name=>lab.scene.children.find(g=>g.visible&&g.name===name);
+   const step=action.n?.kind==='pole'?.01:.05;
+   for(let i=0;i<Math.ceil(action.duration/step)+1&&y.morning.busy;i++){
+     lab.tick(step);if(i===12)check();
+     if(!y.morning.busy||action.id!=='crossing')continue;
+     const u=action.time/action.duration;
+     if(action.n.kind==='pole'){
+       const shaft=tool('Vault shaft');
+       assert(shaft&&shaft.scale.y>=.84&&shaft.scale.y<=.84*1.061,'pole stretched at '+u);
+       if(u>=.18&&u<.855){
+         shaft.updateWorldMatrix(true,false);
+         const heights=[];
+         for(const l of limbs)if(l.arm){
+           l.chain[2].updateWorldMatrix(true,false);
+           const hand=shaft.worldToLocal(l.chain[2].localToWorld(new T.Vector3(-l.s*.054,-.056,.003)));
+           assert(Math.hypot(hand.x,hand.z)<.075&&hand.y>0&&hand.y<3.6,'missed grip '+[u,hand.x,hand.y,hand.z]);
+           heights.push(hand.y);
+         }
+         for(const [i,grip] of heights.entries()){
+           assert(grip>3&&(!previousGrip||Math.abs(grip-previousGrip[i])<.05),'sliding grip '+[u,grip]);
+         }
+         previousGrip=heights;
+         if(u>.3&&u<.44)assert(Math.abs(shaft.position.y-action.n.surface)<.1,'missed the water');
+         assert(Math.abs(heights[0]-heights[1])>.12,'mittens overlap');
+       }
+       const tip=shaft.position;
+       if(u>.46&&m.bank(tip.x,tip.z)>0)
+         assert(tip.y>m.field.at(tip.x,tip.z)+.35,'second plant on the bank '+u);
+       if(u>.68)assert(shaft.position.y>action.n.surface+.1,'tip stuck at landing');
+     }else{
+       const ladder=tool('Climbing ladder');
+       assert(ladder,'ladder lost before pickup');
+       if(u>.68&&u<.85)assert(Math.abs(ladder.scale.y-1)<.001,'packed before reaching');
+       if(u>.82)assert(Math.cos(pip.rotation.y-action.n.yaw)<-.98,'Pip must face the ladder');
+       if(u>.96)assert(action.packed&&ladder.scale.y<.65,'ladder not retrieved');
+     }
+   }
+   assert(!y.morning.busy);
+ };
+ check();use();use();
+ assert.equal(y.morning.active,'pole');
+ lab.tick(.05);
+ const carried=pip.getObjectByName('Carried vault shaft');
+ carried.updateWorldMatrix(true,false);
+ assert(Math.abs(new T.Vector3().setFromMatrixColumn(carried.matrixWorld,1).length()-.84)<.001);
+ assert(!y.checkpoint);
+ const probe=(key,x,z,a)=>morningCrossing(m,new T.Vector3(x,m.field.at(x,z),z),a,key);
+ // Sweep approaches along the winding bank and lower terrace, including
+ // oblique landings. Test the return from the actual assisted heading.
+ for(const key of ['pole','ladder']){
+   let count=0;
+   for(let x=-21;x<=19;x+=.5)for(let z=-20;z<0;z+=.2){
+     if(!Number.isFinite(m.support.step(p,x,z)))continue;
+     if(key==='pole'?m.bank(x,z)>1.55:Math.abs(plan.ridge.rim(x,z,0))>1.55)continue;
+     const n=probe(key,x,z,Math.PI);
+     if(!n)continue;
+     count++;
+     assert(probe(key,...n.pos,n.yaw+Math.PI),'no return from '+n.pos);
+   }
+   assert(count>250,'too few '+key+' crossings');
+ }
+ const strip=width=>({...m,bank:(x,z)=>Math.abs(z-width/2)-width/2,
+   field:{at:()=>.57},edge:()=>-10,support:{step:()=>.57,blocked:()=>false}});
+ const foot=new T.Vector3(0,.57,-1);
+ assert(morningCrossing(strip(4),foot,0,'pole'));
+ assert(!morningCrossing(strip(5.5),foot,0,'pole'));
+ const obstructed=strip(4);
+ obstructed.support.blocked=(p,x,z)=>z>4;
+ assert(!morningCrossing(obstructed,foot,0,'pole'));
+ assert(!probe('pole',0,14,0));
+ assert(!probe('pole',0,25,0));
+ assert(!probe('ladder',-13,-4.2,Math.PI));
+ assert(!probe('pole',-13,-11.8,Math.PI));
+ assert(!probe('ladder',-5,-11.8,Math.PI));
+ for(const [key,x,z,a] of [['pole',-13,-4.2,Math.PI],['pole',-20.9,6,-Math.PI/2],['ladder',-13,-11.8,Math.PI],['ladder',-7,-11.8,Math.PI]]){
+   const n=probe(key,x,z,a);
+   assert(n,'missing '+[key,x,z]);
+   assert(Number.isFinite(m.support.step(p,...n.pos)));
+   assert(probe(key,...n.pos,n.yaw+Math.PI),'stranded '+n.pos);
+ }
+ use();assert(!plan.startBank(p.x,p.z));
+ pip.rotation.y=0;use();assert(plan.startBank(p.x,p.z));
+ // A leftward vault changes the leading arm and exposes the grip in profile.
+ p.set(-20.9,m.field.at(-20.9,6),6);pip.rotation.y=-Math.PI/2;lab.goal.copy(p);
+ use();assert(p.x<-26);
+ y.morning.pack.slots[y.morning.pack.tools.indexOf('ladder')].onclick();
+ p.set(-13,.57,-11.8);pip.rotation.y=Math.PI;lab.goal.copy(p);
+ use();assert(Math.abs(p.y-2.07)<.01);
+ pip.rotation.y=0;use();assert(Math.abs(p.y-.57)<.01);
+ check();return;
+}
 const choice=Number((plan.opening==='green')!==other);
 let travelTime=0;
 function go(x,z){
@@ -375,6 +680,12 @@ if(plan.landing){
  locks.geometry.dispose();locks.material.dispose();
 }
 if(plan.days){
+ // Catches are built lazily, so the ordinary story run misses most species.
+ const fishKit=brookResourceKit(!!plan.ridge);
+ for(const species of riverSpecies){
+   const catchModel=riverModel(fishKit.craft,species);
+   assert.deepEqual(islandFinishAudit(catchModel).gaps,[],species.id);
+ }
  const reach=flood(plan.spawn);
  for(const pos of [...plan.sites,...plan.wood,...plan.stone,[0,8],[-14,3],[19,5]])assert(reach(pos),'unreachable '+pos);
  if(plan.ridge){
@@ -442,6 +753,8 @@ if(plan.days){
    lab.home();
  }else assert(!reach([0,-12])&&!reach([-31,0]));
  const wait=n=>{for(let j=0;j<n;j++)lab.tick(.05);};
+ // No browser frames here, so the circle between scenes shuts at once. The walk through the door is played.
+ hmIris.close=(point,then)=>{then();return true;};hmIris.open=()=>true;
  // Measure a standing Pip at the same point in the entrance animation.
  const pipHeight=()=>{
    const camera=pip.parent.userData.testCamera;
@@ -492,7 +805,7 @@ if(plan.days){
    }
    assert(++turns<200,'loop '+stage.id+' '+stage.kind+' day '+wallet.day);
    const office=()=>{
-     viewAt(...plan.host);tap();wait(29);assert.equal(y.visit?.owner,'host');
+     viewAt(...plan.host);tap();wait(45);assert.equal(y.visit?.owner,'host');
      assert(Math.abs(homeHeight-pipHeight())<.01,'Pip changes scale between rooms');
      assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
      assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,0);
@@ -502,13 +815,18 @@ if(plan.days){
      const start=pip.position.z;
      y.roomKey('s',true);wait(9);
      assert(y.visit&&pip.position.z>start+1.3,'walk onto the porch before exiting');
-     wait(10);y.roomKey('s',false);assert(!y.visit);
+     wait(10);y.roomKey('s',false);assert(!y.visit);wait(30);
    };
    const {tale,bag}=y.morning;
    if(y.morning.busy){wait(110);continue;}
    if(!visited&&stage.kind==='fire'){
+     // Let Rut reach the hearth, then stand on the far side. A branch beside
+     // the path, or wood for the fire, comes before a chat.
+     const seat=plan.help.west;
+     for(let i=0;i<60&&Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])>.6;i++)wait(10);
+     assert(Math.hypot(plan.west[0]-seat[0],plan.west[1]-seat[1])<.61,'Rut walks to the hearth');
      const [x,z]=plan.west;
-     viewAt(x,z+1);p.x=plan.west[0];p.z=plan.west[1]+1;lab.goal.copy(p);tap();wait(5);
+     viewAt(x-1.2,z);p.x=plan.west[0]-1.2;p.z=plan.west[1];lab.goal.copy(p);tap();wait(5);
      assert(y.morning.talking,'talk to a friend without an assignment');
      for(let i=0;i<8&&y.morning.talking;i++)tap();
      assert.equal(y.morning.stage,stage,'a hint must not advance the story');
@@ -518,6 +836,17 @@ if(plan.days){
      wait(205);
      assert(Math.hypot(plan.east[0]-plan.help.east[0],plan.east[1]-plan.help.east[1])<1.4,'Tage arrives beside the water');
      assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+     const e=y.morning.errands;
+     const schools=e.sites.filter(n=>n.water&&n.pos[0]===-11);
+     assert.equal(schools.length,3);
+     for(const [id,count] of [['twig',1],['reel',2],['gold',3],['twig',1]]){
+       e.useRod(id);
+       assert.equal(schools.filter(n=>e.canReach(n)).length,count);
+       assert.equal(schools.filter(n=>n.model.visible).length,count,'only reachable fish get rings');
+       assert(schools.every(n=>n.shadow.visible&&plan.bank(n.water.x,n.water.z)<0));
+       assert.equal(e.find('fish').filter(n=>schools.includes(n)).length,count);
+       assert.deepEqual(islandFinishAudit(pip).gaps,[]);
+     }
      checkedBank=true;
    }
    if(stage.actor==='host'&&plan.office){
@@ -546,7 +875,7 @@ if(plan.days){
      wait(43);
    }else if(stage.id==='pitch'){
      const [x,z]=plan.sites[plan.homes.length];
-     y.shortcut('t');viewAt(x,z+2.36);
+     y.shortcut('t');viewAt(x,z+3.3);
      assert(y.morning.candidate.valid,'bad site '+x);
      tap();wait(115);assert(y.morning.reviewing);y.shortcut('e');wait(8);
    }else if(stage.id==='rest'){
@@ -566,9 +895,13 @@ if(plan.days){
        const saved=market.exportState();
        exitRoom();assert(market.restoreState(saved));
        assert.deepEqual(market.exportState(),saved);
+       if(key==='goldRod'){
+         assert.equal(y.morning.pack.icons.rod,y.morning.pack.icons.goldRod);
+         assert(y.morning.errands.sites.filter(n=>n.water).every(n=>y.morning.errands.canReach(n)));
+       }
        assert(market.furniture.has('plant'));
      }
-     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(30);assert(y.visit);
+     const [x,z]=targets[0].pos;viewAt(x,z);tap();wait(45);assert(y.visit);
      if(wallet.day===1){
        assert.equal(wallet.coins,12);market.sleep();assert.equal(y.visit.phase,'inside');
        homeHeight=pipHeight();assert(homeHeight>.25&&homeHeight<.35);
@@ -576,9 +909,22 @@ if(plan.days){
        assert.equal(market.furniture.get('bed').turn,0);
        market.decorate('bed');market.adjust(0,0,1);market.confirm();
        assert.equal(market.furniture.get('bed').turn,1);
+       const simpleRoom=market.exportState();
+       for(const id of ['mat','table','mug','mug2']){
+         market.decorate(id);market.confirm();assert(market.furniture.has(id),id);
+       }
+       assert.equal(market.furniture.get('mug').on,'table');
+       const fixed=JSON.stringify(market.exportState());
+       market.decorate('table');market.adjust(.25,0,1);
+       assert.equal(JSON.stringify(market.exportState()),fixed);
+       market.confirm(true);assert.equal(JSON.stringify(market.exportState()),fixed);
        assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
        assert.equal(pip.parent.children.filter(o=>o.isPointLight).length,1);
-       exitRoom();viewAt(x,z);tap();wait(30);
+       exitRoom();
+       const decorated=market.exportState();assert(market.restoreState(decorated));
+       assert.deepEqual(market.exportState(),decorated);
+       assert(market.restoreState(simpleRoom));
+       viewAt(x,z);tap();wait(45);
      }else if(wallet.day===2){
        market.decorate('plant');market.adjust(3,0);market.confirm();assert(market.furniture.has('plant'));
      }
@@ -601,6 +947,10 @@ if(plan.days){
      assert(plan.office,'mayor built workshop overnight');
      wait(32);assert.equal(y.visit?.owner,'pip','wake up in bed');
      assert.equal(y.visit.phase,'inside');
+     // Pip walked to bed last night, so the morning starts beside it.
+     const cot=market.furniture.get('bed');
+     assert(Math.abs(pip.position.x-cot.x)<cot.a+.33&&Math.abs(pip.position.z-cot.z)<cot.b+.33,'wake beside the bed');
+     pip.position.set(0,pip.position.y,1.16);
      exitRoom();
    }else if(targets[0]?.door){
      office();market.buy('goldRod');assert(!wallet.goldRod);
@@ -659,6 +1009,104 @@ if(plan.days){
    assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
    y.morning.market.leave();assert(!y.visit);
  }
+ // Keep fixture exports at the original tent. Exercise an ordered home on
+ // the real overnight transition in the regular coverage run.
+ if(!process.env.PIPS_MORNING_FIXTURE){
+   const {market,wallet}=y.morning,save=market.exportState(),coins=wallet.coins;
+   save.house.order={to:1,day:wallet.day+1};
+   assert(market.restoreState(JSON.parse(JSON.stringify(save))));
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(30);
+   market.sleep();wait(480);
+   const built=market.exportState();
+   assert.equal(built.house.level,1);assert.equal(built.house.balance,24);
+   assert.equal(wallet.coins,coins);assert.deepEqual(built.furniture,save.furniture);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+   market.key('arrowdown',true);market.key('arrowdown',false);assert(!market.dialog);
+   market.key('q',true);assert(market.dialog);market.leave();
+   market.decorate('light');market.confirm();wait(2);
+   assert(market.furniture.has('light'));
+   if(!gfxLow)assert(pip.parent.children.some(o=>o.isPointLight&&o.visible&&o.intensity>0));
+   market.leave();
+   built.house.decor=['velvet#1','reading#2','pendant#3','tide#4','quilt#5','sofa#6','monstera#7','smallMat#8'];
+   market.restoreState(built);market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['table',...built.house.decor]){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   assert.equal(market.furniture.get('reading#2').on,'table');
+   // Walk over, sit or lie down, and get up again on a free spot.
+   for(const [id,seat] of [['velvet#1',0],['sofa#6',0],['sofa#6',1],['quilt#5',0],['bed',0]]){
+     market.use(market.furniture.get(id),seat);wait(90);
+     assert.equal(market.visit.seat?.key,id);
+     market.key('w',true);market.key('w',false);wait(45);assert(!market.visit.seat,id);
+     assert(![...market.furniture.values()].some(o=>!o.rug&&!o.on&&!o.wall&&!o.ceiling&&Math.abs(pip.position.x-o.x)<o.a+.2&&Math.abs(pip.position.z-o.z)<o.b+.2),id);
+   }
+   market.leave();
+   // The pieces that sound, in the full-size home. Every setting plays and
+   // moves, one piece at a time, and leaving stops it.
+   market.restoreState({...built,furniture:[{key:'bed',x:3.3,z:-3.3,turn:0},{key:'table',x:1.65,z:-2.75,turn:0}],house:{...built.house,level:5,decor:['piano#1','metronome#2','tape#3','tv#4']}});
+   market.enter(plan.homes.find(h=>h.owner==='pip'));wait(25);
+   for(const id of ['tape#3','piano#1','tv#4']){
+     market.decorate(id);wait(2);market.confirm();wait(2);
+     assert(market.furniture.has(id),id);
+   }
+   for(const [id,steps] of [['tape#3',3],['tv#4',4]])for(let i=0;i<=steps;i++){
+     market.player.press(market.furniture.get(id));wait(20);
+     assert.equal(market.player.now?.key,i<steps?id:undefined);
+     if(i===steps-1)assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   }
+   market.player.press(market.furniture.get('tape#3'));wait(5);
+   market.decorate('tape#3');assert(!market.player.now);market.confirm(true);
+   market.use(market.furniture.get('piano#1'),0);wait(120);
+   assert.equal(market.visit.seat?.key,'piano#1');
+   for(let i=0;i<5;i++){market.player.key(market.furniture.get('piano#1'),i);wait(4);}
+   assert.equal(market.player.now.key,'piano#1');
+   market.key('w',true);market.key('w',false);wait(45);
+   assert(!market.visit.seat&&!market.player.now);
+   assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+   market.decorate('metronome#2');wait(2);market.confirm();
+   if(market.editing)market.confirm(true);
+   else{market.player.press(market.furniture.get('metronome#2'));wait(20);assert.equal(market.player.now.key,'metronome#2');}
+   market.leave();assert(!market.player.now);
+   const main=plan.homes.find(h=>h.owner==='pip');
+   for(let level=2;level<=7;level++){
+     const house={level,balance:0,floor:1,wall:2,roof:2,mailbox:2};
+     if(level>=3)house.door=2;
+     if(level>=4){house.siding=2;house.style=1;}
+     if(level>=5)house.side=1;
+     market.restoreState({...save,house});market.enter(main);wait(25);
+     assert.deepEqual(islandFinishAudit(pip.parent).gaps,[]);
+     assert.deepEqual(islandFinishAudit(plan.pipShelter).gaps,[]);
+     assert.equal(plan.pipPost[0],main.pos[0]+(level>=5?2.25:-2.25));
+     market.leave();
+   }
+   assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+ }
+ // Exercise every family on the same staggered beds, then return to wood.
+ const garden=y.morning.errands,origin={x:-1.35,z:16};
+ for(const level of [0,1,2,0]){
+   for(const key of ['can','net','shovel']){
+     garden.useGarden(key,level);
+     const action=garden.practicePlot(key,level,origin);
+     assert(garden.canReach(action));
+     if(key==='can'){
+       const wet=garden.wateringBeds(action.pit);
+       assert.equal(wet.length,[1,6,9][level]);
+       assert(wet.every(o=>o.planted&&!o.wet));
+     }else{
+       for(let other=0;other<3;other++){
+         const test=key==='net'?{flight:[1,1.55,2.2][other]}:{hardness:other+1};
+         assert.equal(garden.canReach(test),other<=level);
+         if(other>level)assert.equal(garden.begin(test),null);
+       }
+     }
+     assert.deepEqual(islandFinishAudit(lab.scene).gaps,[]);
+   }
+ }
+ const kit=brookResourceKit(true);
+ for(const id of Object.keys(morningTools.axe))assert.deepEqual(islandFinishAudit(morningAxe(kit.craft,kit.v,id)).gaps,[]);
+ for(const id of woodcraftSamples)assert.deepEqual(islandFinishAudit(morningMaterial(kit.craft,kit.v,id)).gaps,[]);
  console.log('Days complete');
 }else if(plan.landing){
 
@@ -894,11 +1342,11 @@ if(plan.days){
  }
  function pitch(i){
    const [x,z]=plan.sites[i];
-   y.shortcut('q');y.shortcut('e');
-   viewAt(x,z+2.36);
-   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
    const mask=m.world.yard.wild.image.data,prior=mask.slice();
-   const centre=4*((z+48)*4*384+(x+48)*4);
+   y.shortcut('q');y.shortcut('e');
+   viewAt(x,z+3.3);
+   assert(y.morning.preview&&y.morning.candidate.valid,'bad site '+i);
+   const centre=4*(Math.floor((z+48)*4)*384+Math.floor((x+48)*4));
    assert.equal(bundles()[0].userData.colour,i*2);
    y.morning.swap.onclick();wait(1);
    assert.equal(bundles()[0].userData.colour,i*2+1);
@@ -3536,4 +3984,4 @@ if(process.argv[3]==='district' && process.env.PIPS_COTTAGE_FIXTURE){
 
 // Use a real playthrough for the browser resume and daily offer review.
 if(process.argv[8]==='days'&&process.env.PIPS_MORNING_FIXTURE)
-  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v1'));
+  fs.writeFileSync(process.env.PIPS_MORNING_FIXTURE,C.localStorage.getItem('pips-first-morning-v2'));

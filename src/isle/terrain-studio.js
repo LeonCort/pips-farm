@@ -22,7 +22,7 @@ async function morningStudio(query){
   const {craft,v}=brookResourceKit(),gear=morningToolKit(craft,v),roll=tentBundle(craft,0);
   gear.blade=landingBlade(craft);
   const bench=morningBench(craft,true);
-  const bed={mesh:campFurnishing(craft,'bed'),x:0,z:0};
+  const bed={mesh:hmFurnishing(craft,'bed'),x:0,z:0};
   const from=v(0,.04,1.52),origin=v(0,0,0);
   const stage=new T.Group();studio.add(stage);stage.add(pip,bed.mesh);
   const meal=morningApple(craft,v);

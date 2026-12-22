@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "claude/home-stages": false,
+      "codex/fishing-save-menu": false,
+      "codex/fishing-triple": false,
+      "codex/home-decor": false,
+      "codex/home-plot": false,
+      "codex/home-rest": false,
+      "codex/home-sound": false,
+      "codex/home-warmth": false,
+      "codex/home-kitchen": true,
+      "codex/narrative-review": false
+    }
+  }
+}
