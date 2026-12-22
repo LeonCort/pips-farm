@@ -103,6 +103,7 @@ node tests/home-wings.js                   # First Morning side rooms: arrival, 
 node tests/home-furniture.js               # First Morning furniture contract: every piece in the data, no list to keep, about 30 s (rules, low, full or ultra alone)
 node tests/home-warmth.js                  # First Morning fires and lamps: one room light, none on Low, switches, the mantel, saves (ultra, low)
 node tests/home-wash.js                    # First Morning shower and big tables: in from the front, one tune, out again, dry and silent after, every early way out, side room, saving, four things on a table (tablet, phone, Low)
+node tests/home-try.js                     # First Morning furnished practice home: opens inside, every new piece, real saves untouched (tablet, phone)
 node tests/home-menus.js                   # First Morning shop and workshop with many cards: the way back stays, only cards scroll, arrow keys, iPhone safe areas (add notch for only those)
 node tests/home-projects.js                # First Morning cottage: loan, storage, and every upgrade must change the silhouette (no browser)
 node tests/home-plot.js                    # First Morning home plots: placing, levels, old saves, trees, apples, mailboxes, night, snow (needs the plot fixture named in the file)
@@ -215,6 +216,11 @@ coverage checks both river mouths and access to the starting objectives.
 On that route, `&festival=previous` restores the previous square, trees, ground,
 tools and tent floors while keeping both ladders. Use `&season=spring`, `summer`,
 `autumn` or `winter` with `&practice=1` to compare each fair without writing a save.
+
+To try furniture without playing up to it, add `&practice=1&interior=pip&home=furnished` to that route
+(with `start=home&projection=stable&days=1`). It opens inside a level 5 home with side rooms, the newest
+pieces in place and plenty of coins, wood and stone, and never writes a save. Reloading starts it afresh.
+The furniture is listed in `furnishedHome` in `src/isle/terrain-morning.js`: add new pieces there.
 
 Before animating First Morning, read [the acting rules](docs/ANIMATION.md).
 Use `&practice=1&fitting=1` for the save-free mirror rehearsal and
